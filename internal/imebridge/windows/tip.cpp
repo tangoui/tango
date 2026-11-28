@@ -30,7 +30,6 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
     uint64_t session_ = 0, next_session_ = 0, opened_generation_ = 0;
     std::optional<KeyOutcome> pending_;
     WPARAM tested_key_ = 0;
-    LPARAM tested_scan_ = 0;
     bool tested_down_ = false;
 
     class Edit final : public ITfEditSession {
@@ -339,7 +338,6 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
                 return S_OK;
             }
             tested_key_ = key;
-            tested_scan_ = scan;
             tested_down_ = pressed;
             pending_ = std::move(result);
             *eaten = TRUE;
@@ -349,15 +347,17 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
         return S_OK;
     }
 
-    HRESULT key_event(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten, bool pressed) {
+    HRESULT key_event(ITfContext* context, WPARAM key, BOOL* eaten, bool pressed) {
         if (!eaten) return E_POINTER;
         *eaten = FALSE;
         try {
             auto result = std::move(pending_);
             pending_.reset();
             PostMessageW(window_, bridge_message, 0, 0);
+            // TSF does not pass OnKeyDown the lParam it gave OnTestKeyDown
+            // (SendInput keys arrive as 1 then 0), so match only the key.
             if (!active_ || context != active_->context.get() || !result || key != tested_key_ ||
-                scan != tested_scan_ || pressed != tested_down_) return S_OK;
+                pressed != tested_down_) return S_OK;
             if ((result->edits.empty() && active_->queued.empty()) ||
                 edit(std::move(result->edits), TF_ES_SYNC | TF_ES_READWRITE) == S_OK)
                 *eaten = TRUE;
@@ -508,11 +508,11 @@ public:
     HRESULT STDMETHODCALLTYPE OnTestKeyUp(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
         return test_key(context, key, scan, eaten, false);
     }
-    HRESULT STDMETHODCALLTYPE OnKeyDown(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
-        return key_event(context, key, scan, eaten, true);
+    HRESULT STDMETHODCALLTYPE OnKeyDown(ITfContext* context, WPARAM key, LPARAM, BOOL* eaten) override {
+        return key_event(context, key, eaten, true);
     }
-    HRESULT STDMETHODCALLTYPE OnKeyUp(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
-        return key_event(context, key, scan, eaten, false);
+    HRESULT STDMETHODCALLTYPE OnKeyUp(ITfContext* context, WPARAM key, LPARAM, BOOL* eaten) override {
+        return key_event(context, key, eaten, false);
     }
     HRESULT STDMETHODCALLTYPE OnPreservedKey(ITfContext*, REFGUID, BOOL* eaten) override {
         if (!eaten) return E_POINTER;
