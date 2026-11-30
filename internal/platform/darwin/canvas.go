@@ -148,6 +148,7 @@ type canvas struct {
 	// Guarded by canvasQueue.mu.
 	queued    bool
 	qFrame    bool
+	qDrawable bool
 	qAt       time.Time
 	qFocus    bool
 	qAttached bool
@@ -422,6 +423,12 @@ func (c *canvas) Invalidate() {
 	c.enqueue(func(c *canvas) { c.qFrame = true })
 }
 
+// InvalidateDrawable runs the frame that was waiting for a Metal drawable.
+// It uses the same coalescing queue as ordinary invalidations.
+func (c *canvas) InvalidateDrawable() {
+	c.enqueue(func(c *canvas) { c.qDrawable = true })
+}
+
 // InvalidateAt implements platform.Canvas. Any goroutine.
 func (c *canvas) InvalidateAt(t time.Time) {
 	if f := c.threadClock.Load(); f != nil {
@@ -441,15 +448,16 @@ func canvasPerform() {
 	list := canvasQueue.dirty
 	canvasQueue.dirty = nil
 	type req struct {
-		c     *canvas
-		frame bool
-		at    time.Time
-		focus bool
+		c        *canvas
+		frame    bool
+		drawable bool
+		at       time.Time
+		focus    bool
 	}
 	reqs := make([]req, len(list))
 	for i, c := range list {
-		reqs[i] = req{c, c.qFrame, c.qAt, c.qFocus}
-		c.queued, c.qFrame, c.qAt, c.qFocus = false, false, time.Time{}, false
+		reqs[i] = req{c, c.qFrame, c.qDrawable, c.qAt, c.qFocus}
+		c.queued, c.qFrame, c.qDrawable, c.qAt, c.qFocus = false, false, false, time.Time{}, false
 	}
 	canvasQueue.mu.Unlock()
 	withPool(func() {
@@ -457,6 +465,9 @@ func canvasPerform() {
 			c := r.c
 			if c.closed {
 				continue
+			}
+			if r.drawable && !c.s.visibleForPresentation() {
+				r.drawable = false
 			}
 			if r.focus {
 				c.focusMaybeChanged()
@@ -471,7 +482,9 @@ func canvasPerform() {
 					c.armTimer()
 				}
 			}
-			if r.frame {
+			if r.drawable && c.metalLayer != 0 && !c.inFrame && !c.threadPrepared {
+				c.setNeedsDisplay()
+			} else if r.frame || r.drawable {
 				if f := c.threadClock.Load(); f != nil {
 					f.request()
 				} else {

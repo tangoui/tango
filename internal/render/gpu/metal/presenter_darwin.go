@@ -194,6 +194,7 @@ type presenter struct {
 
 	// nextDrawable is [layer nextDrawable] (tests wrap it to make it slow).
 	nextDrawable func(layer id) id
+	drawables    *drawableSource // hosted surfaces can acquire off the UI thread
 }
 
 // presenterRenderer is the Renderer NewPresenter returns: a gpu.Renderer
@@ -231,6 +232,13 @@ func (r *presenterRenderer) TrackNextPresent() <-chan time.Time {
 // PresentedDrawables counts drawable submissions on the presenter's thread.
 func (r *presenterRenderer) PresentedDrawables() int { return r.p.presented }
 
+// SetDrawableWake enables background drawable acquisition for a hosted
+// window. Call before rendering. wake queues a frame and may run on a
+// worker goroutine. The standalone presenter uses synchronous acquisition.
+func (r *presenterRenderer) SetDrawableWake(wake func()) {
+	r.p.drawables = &drawableSource{wake: wake}
+}
+
 var _ TimelineSource = (*presenterRenderer)(nil)
 
 func newPresenter(layer uintptr) (*presenter, error) {
@@ -262,11 +270,8 @@ func newPresenter(layer uintptr) (*presenter, error) {
 	msgSetID(l, sel("setDevice:"), dev.dev)
 	msgSetU64(l, sel("setPixelFormat:"), pixelFormatBGRA8Unorm)
 	msgSetBool(l, sel("setFramebufferOnly:"), true)
-	// nextDrawable gives up (returns nil) after Core Animation's fixed
-	// timeout of about one second instead of blocking forever. YES is the
-	// default; it is set explicitly because present relies on it. This is
-	// the only bound present has: a shorter one would need the drawable to
-	// be acquired off this path (not done; see the async present report).
+	// Bound the Core Animation call even when a hosted window acquires
+	// its drawable on a worker and closes before acquisition finishes.
 	msgSetBool(l, sel("setAllowsNextDrawableTimeout:"), true)
 	if kCGColorSpaceSRGB != 0 {
 		if cs := cgColorSpaceCreateWithName(kCGColorSpaceSRGB); cs != 0 {
@@ -374,7 +379,7 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	if !d.hasFrame {
 		return nil
 	}
-	if d.openCB != 0 && d.drawables.split() {
+	if p.drawables == nil && d.openCB != 0 && d.drawables.split() {
 		// Drawables have been scarce: let the GPU start on the frame
 		// while nextDrawable blocks, and present it separately. The frame
 		// counts toward the in-flight cap like the pre-merge path's.
@@ -389,17 +394,27 @@ func (p *presenter) present(size image.Point, scale float32) error {
 			return d.pendingErr
 		}
 	}
-	waitStart := time.Now()
-	drawable := p.nextDrawable(p.layer)
-	d.drawableWait = time.Since(waitStart)
-	if !fresh {
-		d.drawables.observe(d.drawableWait)
+	var drawable id
+	if p.drawables != nil {
+		drawable = p.drawables.take(size)
+		if drawable != 0 {
+			defer release(drawable)
+		}
+		defer p.drawables.prefetch(p.layer, p.nextDrawable)
+		d.drawableWait = 0
+	} else {
+		waitStart := time.Now()
+		drawable = p.nextDrawable(p.layer)
+		d.drawableWait = time.Since(waitStart)
+		if !fresh {
+			d.drawables.observe(d.drawableWait)
+		}
 	}
 	if drawable == 0 {
 		if d.timeline != nil {
 			d.timeline(Timing{Kind: submitPresent.String(), Frame: d.frames, DrawableWait: d.drawableWait})
 		}
-		return nil // not visible, or every drawable busy until the timeout
+		return nil // the worker will wake a hosted window when it can retry
 	}
 	if cb := d.openCB; cb != 0 {
 		// The frame's own command buffer: the copy follows its draws.
@@ -430,6 +445,9 @@ func (p *presenter) present(size image.Point, scale float32) error {
 // Close closes the Device and releases the layer. Safe to call more than
 // once.
 func (p *presenter) Close() {
+	if p.drawables != nil {
+		p.drawables.close()
+	}
 	if p.displayed != nil {
 		close(p.displayed)
 		p.displayed = nil
