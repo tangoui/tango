@@ -19,6 +19,7 @@ type Snapshot struct {
 	CursorVisible    bool
 	CursorStyle      CursorStyle
 	Title            string
+	Colors           *Colors // immutable OSC overrides, nil before the first update
 	StyleGeneration  uint64
 	StylesData       []Style
 	Rows             []SnapshotRow
@@ -48,6 +49,9 @@ type SnapshotCombining struct {
 // Snapshot returns a read-only copy of the current terminal state. The
 // caller serializes it with Terminal.Write, Resize and other state reads.
 func (t *Terminal) Snapshot() Snapshot {
+	if t.synchronized != nil {
+		return *t.synchronized
+	}
 	s := t.s
 	if t.snapshot != nil && t.snapTGen == t.generation && t.snapSGen == s.generation {
 		return *t.snapshot
@@ -69,6 +73,7 @@ func (t *Terminal) Snapshot() Snapshot {
 		CursorVisible:   visible,
 		CursorStyle:     t.cursorStyle,
 		Title:           t.Title(),
+		Colors:          t.colorOverrides,
 		StyleGeneration: styleGen,
 		Rows:            make([]SnapshotRow, rows),
 		rowIndex:        make(map[uint64]int, rows),
@@ -80,7 +85,7 @@ func (t *Terminal) Snapshot() Snapshot {
 		out.styles = prev.styles
 	} else {
 		out.StylesData = append([]Style(nil), s.styles.styles...)
-		out.styles = StyleTable{styles: append([]Style(nil), s.styles.styles...), gen: s.styles.gen}
+		out.styles = StyleTable{styles: out.StylesData, gen: s.styles.gen}
 	}
 	for y := range rows {
 		line := s.ViewLine(y)
@@ -107,6 +112,31 @@ func (t *Terminal) Snapshot() Snapshot {
 	return out
 }
 
+func (t *Terminal) startSynchronizedOutput() {
+	if t.modes.SyncOutput {
+		return
+	}
+	// A batch may already have drawn output before this sequence.
+	t.generation++
+	snap := t.Snapshot()
+	t.synchronized = &snap
+	t.syncDirty = true
+	t.modes.SyncOutput = true
+}
+
+// EndSynchronizedOutput publishes any synchronized updates immediately.
+// A host may call it on a watchdog timeout or when the connection ends.
+func (t *Terminal) EndSynchronizedOutput() {
+	if !t.modes.SyncOutput {
+		return
+	}
+	t.modes.SyncOutput = false
+	t.synchronized = nil
+	t.syncDirty = false
+	t.generation++
+	t.markAll()
+}
+
 func snapshotRow(line *Line, id uint64) SnapshotRow {
 	row := SnapshotRow{
 		ID:      id,
@@ -114,7 +144,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		Wrapped: line.Wrapped,
 		Size:    line.Size,
 	}
-	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped, Size: line.Size}
+	row.line = Line{Cells: row.Cells, Wrapped: line.Wrapped, Size: line.Size}
 	for x, c := range line.Cells {
 		if c.Rune == 0 {
 			continue
@@ -123,7 +153,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		if len(marks) > 0 {
 			copied := append([]rune(nil), marks...)
 			row.Combining = append(row.Combining, SnapshotCombining{Column: x, Runes: copied})
-			row.line.comb = append(row.line.comb, combMarks{x: x, r: append([]rune(nil), marks...)})
+			row.line.appendCombining(combMarks{x: x, r: copied})
 		}
 	}
 	row.Version = snapshotRowVersion(row)
@@ -139,7 +169,7 @@ func snapshotLineEqual(line *Line, row SnapshotRow) bool {
 			return false
 		}
 	}
-	return slices.EqualFunc(line.comb, row.Combining, func(a combMarks, b SnapshotCombining) bool {
+	return slices.EqualFunc(line.combiningMarks(), row.Combining, func(a combMarks, b SnapshotCombining) bool {
 		return a.x == b.Column && slices.Equal(a.r, b.Runes)
 	})
 }

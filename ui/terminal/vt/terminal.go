@@ -1,11 +1,5 @@
 package vt
 
-import (
-	"bytes"
-	"strings"
-	"unicode/utf8"
-)
-
 // Options configures a [Terminal].
 type Options struct {
 	Cols, Rows int // size in cells; raised to at least 1
@@ -16,6 +10,12 @@ type Options struct {
 	// such as cursor position and device attribute reports. It is called
 	// during Write and may be nil. b is only valid during the call.
 	Reply func(b []byte)
+	// OnEvent runs synchronously during Write. It may be nil. It must
+	// return promptly and must not reenter the terminal.
+	OnEvent func(Event)
+	// Clipboard receives OSC 52 operations during Write. A nil callback
+	// ignores OSC 52. The caller owns authorization and clipboard access.
+	Clipboard func(ClipboardRequest)
 }
 
 // DefaultScrollback is the scrollback length used when
@@ -41,6 +41,9 @@ type Modes struct {
 	Newline         bool
 	MouseTracking   MouseTracking
 	MouseFormat     MouseFormat
+	SyncOutput      bool
+	ModifyOtherKeys uint8
+	KittyKeys       KittyFlags
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
@@ -65,6 +68,12 @@ type Terminal struct {
 	p                  *Parser
 	s                  *Screen
 	reply              func([]byte)
+	onEvent            func(Event)
+	clipboard          func(ClipboardRequest)
+	baseColors         *Colors
+	colorOverrides     *Colors
+	kittyPrimary       kittyState
+	kittyAlternate     kittyState
 	primary, alternate *Screen
 	inactiveCursor     screenCursor
 	altSave            savedCursor
@@ -90,6 +99,8 @@ type Terminal struct {
 	snapshot      *Snapshot
 	snapTGen      uint64
 	snapSGen      uint64
+	synchronized  *Snapshot
+	syncDirty     bool
 
 	// pen is the style new characters get. penIdx caches its index in
 	// the style table while penOK is set and the table's generation is
@@ -103,6 +114,7 @@ type Terminal struct {
 	saved                                                                       savedCursor
 	modes                                                                       Modes
 	title                                                                       string
+	directory                                                                   Directory
 	cursorStyle                                                                 CursorStyle
 	scoX, scoY                                                                  int
 	charset                                                                     charsetState
@@ -128,7 +140,7 @@ func New(o Options) *Terminal {
 	if sb == 0 {
 		sb = DefaultScrollback
 	}
-	t := &Terminal{reply: o.Reply, modes: defaultModes()}
+	t := &Terminal{reply: o.Reply, onEvent: o.OnEvent, clipboard: o.Clipboard, modes: defaultModes()}
 	t.s = NewScreen(o.Cols, o.Rows, max(sb, 0))
 	t.primary = t.s
 	t.saved.autoWrap = true
@@ -214,6 +226,11 @@ func (t *Terminal) Resize(cols, rows int) {
 // Rows are relative to the viewport after the scroll TakeScroll reports:
 // a view shifts its old image up by TakeScroll() rows, then repaints rows.
 func (t *Terminal) TakeDirty() (rows []int, all bool) {
+	if t.modes.SyncOutput {
+		dirty := t.syncDirty
+		t.syncDirty = false
+		return nil, dirty
+	}
 	if t.allDirty || t.s.ViewOffset() != t.lastOffset {
 		t.allDirty = false
 		t.scrolled = 0
@@ -235,7 +252,7 @@ func (t *Terminal) TakeDirty() (rows []int, all bool) {
 // the last call and clears the count. It is 0 while a full redraw is
 // pending (see TakeDirty), so a view calls it before TakeDirty.
 func (t *Terminal) TakeScroll() int {
-	if t.allDirty || t.s.ViewOffset() != t.lastOffset {
+	if t.modes.SyncOutput || t.allDirty || t.s.ViewOffset() != t.lastOffset {
 		return 0
 	}
 	n := t.scrolled
@@ -475,7 +492,7 @@ func (t *Terminal) printASCII(b []byte) {
 			t.editChars(t.cy, n, true)
 		}
 		t.splitWide(l, x, x+n)
-		if len(l.comb) > 0 {
+		if len(l.combiningMarks()) != 0 {
 			l.clearCombining(x, x+n)
 		}
 		cells := l.Cells[x : x+n]
@@ -556,6 +573,10 @@ func (t *Terminal) sendReply(b []byte) {
 // execute handles a C0 control.
 func (t *Terminal) execute(c byte) {
 	switch c {
+	case 0x07: // BEL
+		if t.onEvent != nil {
+			t.onEvent(Event{Kind: EventBell})
+		}
 	case 0x08: // BS
 		if t.reverseWrap && t.modes.AutoWrap && t.cx == t.carriageColumn() && t.cy > t.margins.top && t.s.Line(t.cy-1).Wrapped {
 			t.cy--
@@ -638,6 +659,7 @@ func (t *Terminal) esc(inter []byte, final byte) {
 // resetAll is RIS: everything but the title and size back to the state
 // New leaves.
 func (t *Terminal) resetAll() {
+	t.EndSynchronizedOutput()
 	t.primary.reset()
 	if t.alternate != nil {
 		t.alternate.reset()
@@ -649,6 +671,9 @@ func (t *Terminal) resetAll() {
 	t.pen, t.penOK = Style{}, false
 	t.links = links{next: t.links.next}
 	t.modes = defaultModes()
+	t.directory = Directory{}
+	t.colorOverrides = nil
+	t.kittyPrimary, t.kittyAlternate = kittyState{}, kittyState{}
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
 	t.charset = charsetState{}
@@ -658,30 +683,6 @@ func (t *Terminal) resetAll() {
 	t.insertMode, t.newlineMode, t.allowColumns, t.keepColumns, t.columnMode, t.reverseWrap = false, false, false, false, false, false
 	t.layoutVersion++
 	t.markAll()
-}
-
-// osc handles an operating system command.
-func (t *Terminal) osc(data []byte) {
-	// Look at the command before converting: ignored payloads can be
-	// up to 1 MB.
-	cmd, rest, ok := bytes.Cut(data, []byte(";"))
-	if !ok {
-		return
-	}
-	switch string(cmd) {
-	case "8":
-		t.setLink(rest)
-	case "0", "2":
-		arg := strings.ToValidUTF8(string(rest[:min(len(rest), maxTitle+utf8.UTFMax)]), "�")
-		if len(arg) > maxTitle {
-			end := maxTitle
-			for !utf8.RuneStart(arg[end]) {
-				end--
-			}
-			arg = arg[:end]
-		}
-		t.title = arg
-	}
 }
 
 // handler is the [Handler] the terminal's parser reports to. It is a
@@ -706,4 +707,9 @@ func (h *handler) CSI(p *Params, inter []byte, final, private byte) {
 	h.joinable = false
 	(*Terminal)(h).csi(p, inter, final, private)
 }
-func (h *handler) DCS(*Params, []byte, byte, []byte) { h.joinable = false }
+func (h *handler) DCS(p *Params, inter []byte, final byte, data []byte) {
+	h.joinable = false
+	if p.Len() == 0 && string(inter) == "+" && final == 'q' {
+		(*Terminal)(h).replyTermcap(data)
+	}
+}

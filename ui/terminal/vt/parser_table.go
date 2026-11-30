@@ -11,8 +11,8 @@ package vt
 //     sending the sequence to the ignore state.
 //   - BEL ends an OSC string, as in xterm.
 //   - CAN and SUB abort an OSC or DCS string without dispatching it.
-//   - ESC ends OSC, DCS and SOS/PM/APC strings; a following '\' completes
-//     the ST and is swallowed (see Parser.afterString).
+//   - ESC leaves OSC, DCS and SOS/PM/APC strings. A following '\' completes
+//     ST; any other byte continues a new escape (see Parser.afterString).
 
 type state uint8
 

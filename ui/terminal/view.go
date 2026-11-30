@@ -60,11 +60,12 @@ const (
 // not reading, sends that would exceed the 8 MB queue are dropped whole
 // (see [Terminal.Send]).
 type ViewW struct {
-	c   *ui.Context
-	t   *Terminal
-	box *ui.Box
-	vs  *viewState
-	ia  ui.Interaction
+	quietOutput bool
+	c           *ui.Context
+	t           *Terminal
+	box         *ui.Box
+	vs          *viewState
+	ia          ui.Interaction
 
 	fontSize     float32
 	fontFamily   string
@@ -122,8 +123,10 @@ type viewState struct {
 	fastAwaitText bool
 	fastDeferred  bool
 
-	m       metrics
-	started bool
+	m             metrics
+	baseScheme    Scheme
+	baseSchemeSet bool
+	started       bool
 	// cols×rows is the size last sent to the Terminal, at lastResize.
 	cols, rows int
 	lastResize time.Time
@@ -159,9 +162,13 @@ type viewState struct {
 	needFull bool
 	dirty    []int // this frame's dirty rows (buffer)
 
-	a11yText     string
-	linkPress    LinkHit
-	linkPressPos geom.Point
+	a11yText                         string
+	a11yCursor                       string
+	a11yVersion, a11yLayout, a11yTop uint64
+	auxCtrl                          *bool
+	clipboardApprovals               []*clipboardApproval
+	linkPress                        LinkHit
+	linkPressPos                     geom.Point
 }
 
 func newViewState() viewState {
@@ -181,6 +188,9 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	w.box.Semantics(a11y.RoleTextbox, "Terminal").A11yState(a11y.Multiline | a11y.ReadOnly)
 	id := w.box.ID()
 	w.vs = ui.State(c, id, newViewState)
+	if _, mounted := c.RectOf(id); !mounted || w.vs.term != t {
+		w.cancelClipboardApprovals()
+	}
 	if w.vs.term != t {
 		if w.vs.term != nil {
 			w.vs.setFocus(false)
@@ -191,7 +201,9 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	}
 	if c.A11yEnabled() {
 		vs := w.vs
-		w.box.A11y(func(n *a11y.Node) { n.Value = vs.a11yText })
+		w.box.A11y(func(n *a11y.Node) {
+			n.Value, n.Description = vs.a11yText, vs.a11yCursor
+		})
 	}
 	w.ia = w.box.Focusable(input.CursorText)
 	if w.ia.Focused {
@@ -254,6 +266,10 @@ func (w *ViewW) fastEvent(ev input.Event) bool {
 	if !w.ia.Focused || w.vs.fastDeferred {
 		return false
 	}
+	if ctrl := w.vs.auxCtrl; ctrl != nil && *ctrl {
+		w.vs.fastDeferred = true
+		return false
+	}
 	if w.vs.fastSwallow {
 		if _, ok := ev.(input.TextInput); !ok {
 			w.vs.fastSwallow = false
@@ -284,6 +300,13 @@ func (w *ViewW) fastEvent(ev input.Event) bool {
 		w.sendInput(vt.EncodeText(e.Text), true)
 		return true
 	case input.KeyEvent:
+		v := w.t.Lock()
+		modes := v.Modes()
+		w.t.Unlock()
+		if modes.KittyKeys != 0 || modes.ModifyOtherKeys != 0 {
+			w.vs.fastDeferred = true
+			return false // keep the key and any associated text in frame order
+		}
 		if !e.Down {
 			return false
 		}
@@ -295,9 +318,6 @@ func (w *ViewW) fastEvent(ev input.Event) bool {
 			return false
 		}
 		mods := e.Mods
-		v := w.t.Lock()
-		modes := v.Modes()
-		w.t.Unlock()
 		if e.Repeat && modes.NoAutoRepeat {
 			w.vs.fastSwallow = true
 			return true
@@ -553,6 +573,11 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 		switch e := e.(type) {
 		case input.KeyEvent:
 			if !e.Down {
+				if !(e.Key == input.KeyTab && e.Mods.Has(input.ModCtrl)) && shortcutAction(e) == "" {
+					if b, ok := vt.EncodeKey(e, modes); ok {
+						out = append(out, effect{send: b})
+					}
+				}
 				continue
 			}
 			swallow = false
@@ -568,12 +593,14 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 				continue
 			}
 			ev := e
+			if ctrl := w.vs.auxCtrl; ctrl != nil && *ctrl && ev.Key.Modifier() == 0 {
+				if _, ok := vt.EncodeKey(input.KeyEvent{Key: ev.Key, Mods: ev.Mods | input.ModCtrl, Down: true}, modes); ok {
+					ev.Mods |= input.ModCtrl
+					*ctrl = false
+				}
+			}
 			if isMac && !w.optionAsMeta {
 				ev.Mods &^= input.ModAlt // Option composes characters
-			}
-			b, ok := vt.EncodeKey(ev, modes)
-			if !ok {
-				continue
 			}
 			// AltGr arrives as Ctrl+Alt on Windows: when the press also
 			// produced text (European layouts type @, € ... this way),
@@ -582,8 +609,17 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 				i+1 < len(evs) && isText(evs[i+1]) {
 				continue
 			}
+			associated := ""
+			if modes.KittyKeys&vt.KittyAllKeys != 0 && i+1 < len(evs) && isText(evs[i+1]) &&
+				(ev.Key.Rune() != 0 || ev.Key == input.KeyUnknown) {
+				associated = evs[i+1].(input.TextInput).Text
+			}
+			b, ok := vt.EncodeKeyWithText(ev, associated, modes)
+			if !ok {
+				continue
+			}
 			out = append(out, effect{send: b})
-			swallow = ev.Mods&(input.ModCtrl|input.ModAlt) != 0 || modes.AppKeypad && isNumpad(ev.Key)
+			swallow = associated != "" || ev.Mods&(input.ModCtrl|input.ModAlt) != 0 || modes.AppKeypad && isNumpad(ev.Key)
 		case input.TextInput:
 			if swallow {
 				swallow = false
@@ -591,6 +627,16 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 			}
 			if !isText(e) {
 				continue // control characters arrive as keys
+			}
+			if ctrl := w.vs.auxCtrl; ctrl != nil && *ctrl {
+				rs := []rune(e.Text)
+				if len(rs) == 1 {
+					if b, ok := vt.EncodeKey(input.KeyEvent{Key: input.KeyForRune(rs[0]), Mods: input.ModCtrl, Down: true}, modes); ok {
+						*ctrl = false
+						out = append(out, effect{send: b})
+						continue
+					}
+				}
 			}
 			out = append(out, effect{send: vt.EncodeText(e.Text), typed: true})
 		}

@@ -1,11 +1,18 @@
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardAllow ClipboardPolicy = 1
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardAsk ClipboardPolicy = 2
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardDefault ClipboardPolicy = 0
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardDeny ClipboardPolicy = 3
 pkg github.com/tangoui/tango/ui/terminal, const CursorBar CursorShape = "bar"
 pkg github.com/tangoui/tango/ui/terminal, const CursorBlock CursorShape = "block"
 pkg github.com/tangoui/tango/ui/terminal, const CursorUnderline CursorShape = "underline"
 pkg github.com/tangoui/tango/ui/terminal, func New(Options) *Terminal
 pkg github.com/tangoui/tango/ui/terminal, func ResolveColor(ui/terminal/vt.Color, *Scheme, bool) ui/theme.Color
 pkg github.com/tangoui/tango/ui/terminal, func View(*ui.Context, *Terminal) *ViewW
+pkg github.com/tangoui/tango/ui/terminal, func ViewWithAuxKeys(*ui.Context, *Terminal) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Close() error
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Exited() (bool, error)
+pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) JumpToNextPrompt() bool
+pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) JumpToPreviousPrompt() bool
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Lock() *ui/terminal/vt.Terminal
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Resize(int, int, int, int)
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Send([]byte)
@@ -14,6 +21,7 @@ pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) SetPredictiveEcho(b
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Snapshot() ui/terminal/vt.Snapshot
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Start(int, int, func())
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Unlock()
+pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) AnnounceOutput(bool) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Box() *ui.Box
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) CellAt(ui/geom.Point) (CellPosition, bool)
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Clear()
@@ -44,6 +52,7 @@ pkg github.com/tangoui/tango/ui/terminal, type CellPosition struct, Row int
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct, End CellPosition
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct, Start CellPosition
+pkg github.com/tangoui/tango/ui/terminal, type ClipboardPolicy uint8
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface { Close, Read, Resize, Write }
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface, Close() error
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface, Read([]byte) (int, error)
@@ -61,7 +70,11 @@ pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct
 pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct, Text string
 pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal, type Options struct
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, ClipboardRead ClipboardPolicy
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, ClipboardWrite ClipboardPolicy
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, Conn Conn
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnClipboardRequest func(ui/terminal/vt.ClipboardRequest, func(bool))
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnEvent func(ui/terminal/vt.Event)
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnExit func(error)
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, PredictiveEcho bool
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, Scrollback int

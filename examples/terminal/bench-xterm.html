@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xterm.js terminal throughput</title>
+<link rel="stylesheet" href="/node_modules/@xterm/xterm/css/xterm.css">
+<style>
+  body { margin: 16px; color: #eee; background: #151515; font: 14px system-ui; }
+  #terminal { margin-top: 12px; width: max-content; }
+  #result { margin-left: 10px; }
+</style>
+<button id="start" type="button">Run 100 MB throughput</button><output id="result" aria-live="polite"></output>
+<div id="terminal"></div>
+<script type="module">
+  import { Terminal } from '/node_modules/@xterm/xterm/lib/xterm.mjs';
+  import { WebglAddon } from '/node_modules/@xterm/addon-webgl/lib/addon-webgl.mjs';
+
+  const params = new URLSearchParams(location.search);
+  const cols = Number(params.get('cols') || 105);
+  const rows = Number(params.get('rows') || 37);
+  const marker = 'tango-bench-cat-done';
+  const term = new Terminal({
+    cols, rows, scrollback: 10000, fontSize: 13, fontFamily: 'Menlo, monospace',
+    lineHeight: 1.2, convertEol: true, cursorBlink: false,
+  });
+  term.open(document.querySelector('#terminal'));
+  const result = document.querySelector('#result');
+  const start = document.querySelector('#start');
+  try {
+    const webgl = new WebglAddon();
+    term.loadAddon(webgl);
+    webgl.onContextLoss(() => {
+      result.value = 'WebGL context lost';
+      start.disabled = true;
+    });
+  } catch (error) {
+    result.value = String(error);
+    start.disabled = true;
+  }
+
+  const write = (chunk) => new Promise((resolve) => term.write(chunk, resolve));
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    result.value = 'Running';
+    try {
+      term.reset();
+      const response = await fetch('/ascii.txt', { cache: 'no-store' });
+      if (!response.ok || !response.body) throw new Error('ascii.txt is unavailable');
+      const reader = response.body.getReader();
+      let bytes = 0;
+      let first = 0;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (!first) first = performance.now();
+        bytes += value.byteLength;
+        await write(value);
+      }
+      if (bytes !== 100_000_000) throw new Error('ascii.txt must be 100,000,000 bytes');
+      await write(marker + '\r\n');
+      await nextFrame();
+      await nextFrame();
+      const buffer = term.buffer.active;
+      const markerRow = buffer.getLine(buffer.baseY + buffer.cursorY - 1);
+      if (!markerRow?.translateToString(true).includes(marker)) throw new Error('completion marker missing');
+      const elapsed = performance.now() - first;
+      result.value = elapsed.toFixed(1) + ' ms · ' + (100_000 / elapsed).toFixed(1) + ' MB/s · WebGL';
+    } catch (error) {
+      result.value = String(error);
+    } finally {
+      start.disabled = result.value === 'WebGL context lost';
+    }
+  });
+</script>
+</html>

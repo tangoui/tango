@@ -84,9 +84,8 @@ var shiftedUS = map[rune]byte{
 // means the terminal does not handle the key and the caller may treat it
 // as an application shortcut or ignore it.
 //
-// Only presses (Down, including Repeat) are encoded. Printable characters
-// arrive as committed text (see [EncodeText]); EncodeKey handles letters,
-// digits, punctuation and Space only when Ctrl or Alt is held.
+// Without a negotiated keyboard protocol, only presses are encoded and
+// ordinary printable keys arrive separately as committed text.
 //
 // The encoding is xterm's legacy one: Enter "\r", Backspace "\x7f"
 // (Ctrl+Backspace "\x08"), Tab "\t", Shift+Tab "\x1b[Z", Esc "\x1b",
@@ -106,6 +105,10 @@ var shiftedUS = map[rune]byte{
 //
 // Each call returns a new slice.
 func EncodeKey(ev input.KeyEvent, m Modes) (b []byte, ok bool) {
+	return EncodeKeyWithText(ev, "", m)
+}
+
+func encodeLegacyKey(ev input.KeyEvent, m Modes) (b []byte, ok bool) {
 	if !ev.Down || ev.Repeat && m.NoAutoRepeat {
 		return nil, false
 	}

@@ -72,7 +72,7 @@ function write(term, data) {
   return new Promise((resolve) => term.write(data, resolve));
 }
 
-function snapshot(term, replies) {
+function snapshot(term, replies, extendedUnderline) {
   const buf = term.buffer.active;
   const lines = [];
   const cell = buf.getNullCell();
@@ -82,6 +82,7 @@ function snapshot(term, replies) {
     const cells = [];
     const wide = [];
     const chars = [];
+    const underlines = [];
     let seg = null;
     for (let x = 0; x < term.cols; x++) {
       line.getCell(x, cell);
@@ -92,6 +93,15 @@ function snapshot(term, replies) {
       const ch = cell.getChars();
       if (ch.length > 1 || (ch.length === 1 && ch.charCodeAt(0) > 0x7e)) chars.push([x, ch]);
       const fg = fgOf(cell), bg = bgOf(cell), at = attrsOf(cell);
+      if (extendedUnderline && cell.isUnderline()) {
+        const raw = cell.extended.underlineColor;
+        // xterm.js stores SGR 59 as a sentinel. Use the declared color,
+        // independent of the foreground used for default rendering.
+        const color = raw === 0 || raw === 0x3ffffff ? 0 :
+          cell.isUnderlineColorRGB() ? COLOR_RGB + cell.getUnderlineColor() :
+          COLOR_INDEXED + cell.getUnderlineColor();
+        underlines.push([x, cell.getUnderlineStyle(), color]);
+      }
       if (fg === 0 && bg === 0 && at === 0) {
         seg = null;
         continue;
@@ -106,10 +116,12 @@ function snapshot(term, replies) {
     if (cells.length) out.cells = cells;
     if (wide.length) out.wide = wide;
     if (chars.length) out.chars = chars;
+    if (underlines.length) out.underlines = underlines;
     if (line.isWrapped) out.wrapped = true;
     lines.push(out);
   }
   const snap = { cols: term.cols, rows: term.rows, cursor: [buf.cursorX, buf.cursorY], lines };
+  if (extendedUnderline) snap.extendedUnderline = true;
   if (replies) snap.replies = replies;
   return snap;
 }
@@ -117,6 +129,7 @@ function snapshot(term, replies) {
 async function gen(file) {
   const base = file.replace(/\.(vt|ops)$/, '');
   const [cols, rows] = sizeOf(base);
+  const extendedUnderline = /(?:^|\/)m3_/.test(base);
   const term = new Terminal({ cols, rows, scrollback: 10000, allowProposedApi: true });
   term.loadAddon(new UnicodeGraphemesAddon());
   if (term.unicode.activeVersion !== '15-graphemes') {
@@ -128,9 +141,9 @@ async function gen(file) {
   for (const op of opsOf(file)) {
     if (op.write) await write(term, op.write);
     else if (op.resize) term.resize(op.resize[0], op.resize[1]);
-    else if (op.checkpoint) checkpoints[op.checkpoint] = snapshot(term, replies);
+    else if (op.checkpoint) checkpoints[op.checkpoint] = snapshot(term, replies, extendedUnderline);
   }
-  const final = snapshot(term, replies);
+  const final = snapshot(term, replies, extendedUnderline);
   if (Object.keys(checkpoints).length > 0) final.checkpoints = checkpoints;
   const json = JSON.stringify(final, null, 0)
     // One line per screen row keeps diffs readable.

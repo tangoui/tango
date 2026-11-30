@@ -34,10 +34,13 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 			}
 			limit := max(cols/2, 1)
 			output.Size = line.Size
+			for _, mark := range line.promptColumns() {
+				output.addPrompt(min(mark, limit-1))
+			}
 			copy(output.Cells[:limit], line.Cells[:min(limit, len(line.Cells))])
-			for _, m := range line.comb {
+			for _, m := range line.combiningMarks() {
 				if m.x < limit {
-					output.comb = append(output.comb, m)
+					output.appendCombining(m)
 				}
 			}
 			if output.Cells[limit-1].Width == 2 {
@@ -53,6 +56,10 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 			continue
 		}
 		end := logicalRowEnd(line, y+1 < oldSB+s.rows)
+		marks := line.promptColumns()
+		if len(marks) > 0 && !line.Wrapped {
+			end = max(end, marks[len(marks)-1])
+		}
 		for i, p := range source {
 			if p.y+oldSB == y && i < activeAnchor {
 				target := p.x
@@ -68,6 +75,9 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 		}
 		for col := 0; col <= end; {
 			if col == end {
+				for _, mark := range marks {
+					output.addPrompt(min(x+max(mark-col, 0), cols-1))
+				}
 				for i, p := range source {
 					delta := p.x - col
 					if p.pending {
@@ -85,6 +95,10 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 			if x+drawWidth > cols {
 				flush(true)
 			}
+			for len(marks) > 0 && marks[0] < col+width {
+				output.addPrompt(x + min(marks[0]-col, drawWidth-1))
+				marks = marks[1:]
+			}
 			for i, p := range source {
 				target := p.x
 				if p.pending {
@@ -100,7 +114,7 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 				output.Cells[x+1] = line.Cells[col+1]
 			}
 			if marks := line.Combining(col); len(marks) != 0 {
-				output.comb = append(output.comb, combMarks{x: x, r: marks})
+				output.appendCombining(combMarks{x: x, r: marks})
 			}
 			x += drawWidth
 			col += width

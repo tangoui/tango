@@ -157,3 +157,20 @@ func TestViewOSC8OpenModifier(t *testing.T) {
 		t.Fatalf("modified click opened %v", opened)
 	}
 }
+
+func TestM3SecurityRegression(t *testing.T) {
+	g := newViewRig(t, 220, 140, nil)
+	g.term.feed([]byte("\x1b[?2026h\x1b]8;;https://hidden.example\x07secret\x1b]8;;\x07"))
+	g.d.Frame()
+	r, m := g.vw.Box().Rect(), g.vw.vs.m
+	p := geom.Pt(r.X+m.cellW/2, r.Y+m.lineH/2)
+	if hit, ok := g.vw.LinkAt(p); ok {
+		t.Fatalf("unpublished link was exposed: %+v", hit)
+	}
+	g.term.feed([]byte("\x1b[?2026l"))
+	g.d.Frame()
+	if hit, ok := g.vw.LinkAt(p); !ok || hit.Target != "https://hidden.example" {
+		t.Fatalf("published link is unavailable: %+v", hit)
+	}
+	g.d.Click(p)
+}

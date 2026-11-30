@@ -18,6 +18,19 @@ pkg github.com/tangoui/tango/ui/terminal/vt, const CursorSteadyBar CursorStyle =
 pkg github.com/tangoui/tango/ui/terminal/vt, const CursorSteadyBlock CursorStyle = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const CursorSteadyUnderline CursorStyle = 4
 pkg github.com/tangoui/tango/ui/terminal/vt, const DefaultScrollback untyped int = 10000
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventBell EventKind = 1
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventCommandEnd EventKind = 5
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventCommandInput EventKind = 3
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventCommandLine EventKind = 6
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventCommandStart EventKind = 4
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventDirectory EventKind = 7
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventNotification EventKind = 8
+pkg github.com/tangoui/tango/ui/terminal/vt, const EventPromptStart EventKind = 2
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAllKeys KittyFlags = 8
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAlternateKeys KittyFlags = 4
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAssociatedText KittyFlags = 16
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyDisambiguate KittyFlags = 1
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyReportEvents KittyFlags = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatSGR MouseFormat = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatSGRPixel MouseFormat = 4
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatURXVT MouseFormat = 3
@@ -39,8 +52,16 @@ pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleHeightBottom RowSize
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleHeightTop RowSize = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleWidth RowSize = 1
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowSingle RowSize = 0
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineCurly UnderlineStyle = 3
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineDashed UnderlineStyle = 5
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineDotted UnderlineStyle = 4
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineDouble UnderlineStyle = 2
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineNone UnderlineStyle = 0
+pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineSingle UnderlineStyle = 1
+pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeClipboardReply(string, string) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeFocus(bool, Modes) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeKey(ui/input.KeyEvent, Modes) ([]byte, bool)
+pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeKeyWithText(ui/input.KeyEvent, string, Modes) ([]byte, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeMouse(MouseEvent, Modes) ([]byte, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodePaste(string, Modes) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeText(string) []byte
@@ -80,18 +101,23 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Compact()
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Get(uint16) Style
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Intern(Style) uint16
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Len() int
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) ColorOverrides() Colors
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Cursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EchoCursor() (int, int, bool)
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EndSynchronizedOutput()
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LayoutVersion() uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LinkURL(uint64) string
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Modes() Modes
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) PromptMarks() []PromptMark
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Resize(int, int)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Screen() *Screen
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) SetBaseColors(Colors)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) SetPixelSize(int, int)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Snapshot() Snapshot
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) TakeDirty() ([]int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) TakeScroll() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Title() string
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) WorkingDirectory() Directory
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Write([]byte)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (Color) Index() uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, method (Color) Kind() int
@@ -101,8 +127,30 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Rune rune
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Style uint16
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Width uint8
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Read bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Selection string
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Text string
 pkg github.com/tangoui/tango/ui/terminal/vt, type Color uint32
+pkg github.com/tangoui/tango/ui/terminal/vt, type Colors struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Colors struct, Background Color
+pkg github.com/tangoui/tango/ui/terminal/vt, type Colors struct, Cursor Color
+pkg github.com/tangoui/tango/ui/terminal/vt, type Colors struct, Foreground Color
+pkg github.com/tangoui/tango/ui/terminal/vt, type Colors struct, Palette [256]Color
 pkg github.com/tangoui/tango/ui/terminal/vt, type CursorStyle uint8
+pkg github.com/tangoui/tango/ui/terminal/vt, type Directory struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Directory struct, Host string
+pkg github.com/tangoui/tango/ui/terminal/vt, type Directory struct, Path string
+pkg github.com/tangoui/tango/ui/terminal/vt, type Directory struct, URI string
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, Body string
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, CommandLine string
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, Directory Directory
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, ExitCode int
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, HasExitCode bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, Kind EventKind
+pkg github.com/tangoui/tango/ui/terminal/vt, type Event struct, Title string
+pkg github.com/tangoui/tango/ui/terminal/vt, type EventKind uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface { CSI, DCS, ESC, Execute, OSC, Print, PrintASCII }
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, CSI(*Params, []byte, byte, byte)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, DCS(*Params, []byte, byte, []byte)
@@ -111,6 +159,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, Execute(byt
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, OSC([]byte)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, Print(rune)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, PrintASCII([]byte)
+pkg github.com/tangoui/tango/ui/terminal/vt, type KittyFlags uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct, Cells []Cell
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct, Dirty bool
@@ -130,12 +179,15 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, AutoWrap bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, Backarrow bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, BracketedPaste bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, FocusReporting bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, KittyKeys KittyFlags
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ModifyOtherKeys uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, MouseFormat MouseFormat
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, MouseTracking MouseTracking
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, Newline bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, NoAutoRepeat bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ReverseVideo bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ShowCursor bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, SyncOutput bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseAction uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct, Action MouseAction
@@ -149,7 +201,9 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct, Row int
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseFormat uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseTracking uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Clipboard func(ClipboardRequest)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Cols int
+pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, OnEvent func(Event)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Reply func([]byte)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Rows int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Scrollback int
@@ -157,10 +211,14 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal/vt, type Params struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Parser struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Parser struct, noncomparable
+pkg github.com/tangoui/tango/ui/terminal/vt, type PromptMark struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type PromptMark struct, Column int
+pkg github.com/tangoui/tango/ui/terminal/vt, type PromptMark struct, Row int
 pkg github.com/tangoui/tango/ui/terminal/vt, type RowSize uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Screen struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Screen struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Colors *Colors
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Cols int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, CursorStyle CursorStyle
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, CursorVisible bool
@@ -195,8 +253,11 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Attr Attr
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Bg Color
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Fg Color
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, LinkID uint64
+pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Underline UnderlineStyle
+pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, UnderlineColor Color
 pkg github.com/tangoui/tango/ui/terminal/vt, type StyleTable struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type StyleTable struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal/vt, type Terminal struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Terminal struct, noncomparable
+pkg github.com/tangoui/tango/ui/terminal/vt, type UnderlineStyle uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, var BlankCell Cell

@@ -125,9 +125,9 @@ type Parser struct {
 	tooLong bool
 	buf     []byte // OSC or DCS payload
 
-	// afterString is set when ESC ended an OSC, DCS or ignored string, so
-	// that the '\' completing ST is swallowed instead of dispatched.
-	afterString bool
+	// afterString holds the pending action until the byte after ESC
+	// confirms ST or starts a fresh escape.
+	afterString action
 
 	utf  [utf8.UTFMax]byte // incomplete UTF-8 sequence from the last Write
 	nUTF int
@@ -209,14 +209,33 @@ func (p *Parser) finishUTF8(b []byte) int {
 }
 
 func (p *Parser) step(c byte) {
-	if p.afterString {
-		p.afterString = false
-		if p.state == sEscape && c == '\\' {
+	if p.afterString != aNone {
+		pending := p.afterString
+		p.afterString = aNone
+		if c == '\\' {
+			if !p.tooLong {
+				switch pending {
+				case aOSCEnd:
+					p.h.OSC(p.buf)
+				case aDCSEnd:
+					p.h.DCS(&p.params, p.inter[:p.nInter], p.final, p.buf)
+				}
+			}
+			p.clear()
 			p.state = sGround
 			return
 		}
+		p.clear()
 	}
 	e := table[p.state][c]
+	if c == 0x1b {
+		switch e.action() {
+		case aOSCEnd, aDCSEnd, aStringEnd:
+			p.afterString = e.action()
+			p.state = sEscape
+			return
+		}
+	}
 	switch e.action() {
 	case aNone:
 	case aExecute:
@@ -269,12 +288,6 @@ func (p *Parser) step(c byte) {
 	switch next {
 	case sEscape, sCSIEntry, sDCSEntry, sOSC:
 		p.clear()
-	}
-	if next == sEscape {
-		switch e.action() {
-		case aOSCEnd, aDCSEnd, aStringEnd:
-			p.afterString = true
-		}
 	}
 }
 

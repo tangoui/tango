@@ -107,11 +107,12 @@ func (c *segCache) get(k segKey, make func() *segShape) *segShape {
 
 // frame is the per-paint drawing context.
 type frame struct {
-	l      *paint.List
-	r      geom.Rect
-	m      metrics
-	sch    *Scheme
-	styles *vt.StyleTable
+	overrides *vt.Colors
+	l         *paint.List
+	r         geom.Rect
+	m         metrics
+	sch       *Scheme
+	styles    *vt.StyleTable
 	// selFg is the text color of selected cells when the selection color
 	// is opaque (zero alpha: keep the cells' colors).
 	selFg theme.Color
@@ -160,6 +161,12 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	c, vs := w.c, w.vs
 	tok := &c.ThemeFor(theme.CompTerminal).Components.Terminal
 	sch := w.schemeFrom(tok)
+	if !vs.baseSchemeSet || vs.baseScheme != sch {
+		vs.baseScheme, vs.baseSchemeSet = sch, true
+		v := w.t.Lock()
+		v.SetBaseColors(sch.vtColors())
+		w.t.Unlock()
+	}
 	px := w.fontSize
 	if px <= 0 {
 		px = tok.ContentFontSize
@@ -211,13 +218,26 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		}
 	}
 	snap := v.Snapshot()
+	clipboard := w.t.clipboard.queue
+	w.t.clipboard.queue, w.t.clipboard.bytes = nil, 0
 	w.t.Unlock()
 	w.t.perf.snapshotBytes.Store(uint64(snapshotBytes(snap)))
 
+	if colors := snap.Colors; colors != nil {
+		if colors.Foreground != vt.ColorDefault {
+			sch.Foreground = ResolveColor(colors.Foreground, &sch, true)
+		}
+		if colors.Background != vt.ColorDefault {
+			sch.Background = ResolveColor(colors.Background, &sch, false)
+		}
+		if colors.Cursor != vt.ColorDefault {
+			sch.Cursor = ResolveColor(colors.Cursor, &sch, true)
+		}
+	}
 	if snap.Modes.ReverseVideo {
 		sch.Foreground, sch.Background = sch.Background, sch.Foreground
 	}
-	f := &frame{l: l, r: r, m: m, sch: &sch, styles: snap.Styles()}
+	f := &frame{l: l, r: r, m: m, sch: &sch, styles: snap.Styles(), overrides: snap.Colors}
 	if sch.SelectionForeground.A != 0 {
 		f.selFg = sch.SelectionForeground
 	} else if sch.Selection.A == 255 {
@@ -265,7 +285,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		l.Fill(geom.Rect{X: thumb.X + 1, Y: thumb.Y, W: thumb.W - 2, H: thumb.H}, geom.Rad(3), tok.ScrollbarThumb)
 	}
 	if c.A11yEnabled() {
-		vs.a11yText = snapshotText(&snap)
+		w.updateAccessibility(&snap)
 	}
 	w.t.perf.cacheHits.Store(vs.rowCache.hits)
 	w.t.perf.cacheMisses.Store(vs.rowCache.misses)
@@ -279,19 +299,31 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	vs.needFull = false
 
 	w.runEffects(out)
+	if len(clipboard) > 0 || len(vs.clipboardApprovals) > 0 {
+		w.runClipboard(clipboard)
+	}
 }
 
 // colors returns the foreground and background of style st.
 func (f *frame) colors(st vt.Style) (fg, bg theme.Color) {
 	if st.Attr&vt.AttrInverse != 0 {
-		fg, bg = ResolveColor(st.Bg, f.sch, false), ResolveColor(st.Fg, f.sch, true)
+		fg, bg = f.resolve(st.Bg, false), f.resolve(st.Fg, true)
 	} else {
-		fg, bg = ResolveColor(st.Fg, f.sch, true), ResolveColor(st.Bg, f.sch, false)
+		fg, bg = f.resolve(st.Fg, true), f.resolve(st.Bg, false)
 	}
 	if st.Attr&vt.AttrFaint != 0 {
 		fg.A /= 2
 	}
 	return fg, bg
+}
+
+func (f *frame) resolve(c vt.Color, fg bool) theme.Color {
+	if f.overrides != nil && c.Kind() == vt.ColorIndexed {
+		if override := f.overrides.Palette[c.Index()]; override != vt.ColorDefault {
+			c = override
+		}
+	}
+	return ResolveColor(c, f.sch, fg)
 }
 
 // cellRect returns the rect of cells [x0, x1) of the row at top.
@@ -406,7 +438,50 @@ func (w *ViewW) drawText(f *frame, rs []rune, x, n int, top float32, idx uint16,
 	if sel {
 		fg = f.selFg
 	}
+	if st.Attr&vt.AttrUnderline != 0 && st.Attr&vt.AttrInvisible == 0 {
+		color := fg
+		if st.UnderlineColor != vt.ColorDefault {
+			color = f.resolve(st.UnderlineColor, true)
+		}
+		style := st.Underline
+		if style == vt.UnderlineNone {
+			style = vt.UnderlineSingle
+		}
+		drawUnderline(f.l, f.cellRect(x, x+n, top), style, color, f.m.scale)
+	}
 	w.drawRunes(f, rs, x, n, top, st.Attr, fg, single)
+}
+
+func drawUnderline(l *paint.List, cell geom.Rect, style vt.UnderlineStyle, color theme.Color, scale float32) {
+	pixel := 1 / scale
+	y := cell.Bottom() - pixel
+	fill := func(x, y, w float32) {
+		l.Fill(geom.Rect{X: x, Y: y, W: w, H: pixel}, geom.Radii{}, color)
+	}
+	switch style {
+	case vt.UnderlineSingle:
+		fill(cell.X, y, cell.W)
+	case vt.UnderlineDouble:
+		fill(cell.X, y-2*pixel, cell.W)
+		fill(cell.X, y, cell.W)
+	case vt.UnderlineCurly:
+		top, bottom := y-2*pixel, y-pixel/2
+		for x := cell.X; x < cell.Right(); x += 4 * pixel {
+			mid := min(x+2*pixel, cell.Right())
+			l.Line(geom.Pt(x, bottom), geom.Pt(mid, top), pixel, color)
+			if mid < cell.Right() {
+				l.Line(geom.Pt(mid, top), geom.Pt(min(x+4*pixel, cell.Right()), bottom), pixel, color)
+			}
+		}
+	case vt.UnderlineDotted, vt.UnderlineDashed:
+		width := pixel
+		if style == vt.UnderlineDashed {
+			width = 3 * pixel
+		}
+		for x := cell.X; x < cell.Right(); x += width + pixel {
+			fill(x, y, min(width, cell.Right()-x))
+		}
+	}
 }
 
 // drawRunes draws rs with attributes attr in color fg (see drawText).
@@ -416,9 +491,6 @@ func (w *ViewW) drawRunes(f *frame, rs []rune, x, n int, top float32, attr vt.At
 	}
 	l := f.l
 	cell := f.cellRect(x, x+n, top)
-	if attr&vt.AttrUnderline != 0 {
-		l.Fill(geom.Rect{X: cell.X, Y: cell.Bottom() - 1, W: cell.W, H: 1}, geom.Radii{}, fg)
-	}
 	if attr&vt.AttrStrike != 0 {
 		l.Fill(geom.Rect{X: cell.X, Y: top + float32(int(f.m.lineH/2)), W: cell.W, H: 1}, geom.Radii{}, fg)
 	}
@@ -608,19 +680,7 @@ func snapshotText(s *vt.Snapshot) string {
 	var sb strings.Builder
 	for y := range rows {
 		var line strings.Builder
-		l := s.ViewLine(y)
-		for x, c := range l.Cells {
-			switch {
-			case c.Width == 0:
-			case c.Rune == 0:
-				line.WriteByte(' ')
-			default:
-				line.WriteRune(c.Rune)
-				for _, m := range l.Combining(x) {
-					line.WriteRune(m)
-				}
-			}
-		}
+		appendLineText(&line, s.ViewLine(y))
 		if y > 0 {
 			sb.WriteByte('\n')
 		}

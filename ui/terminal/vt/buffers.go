@@ -70,6 +70,10 @@ func (t *Terminal) setAlternate(mode int, on bool) {
 		t.altSaved = false
 	}
 	t.modes.AlternateScreen = on
+	t.modes.KittyKeys = t.kittyPrimary.active
+	if on {
+		t.modes.KittyKeys = t.kittyAlternate.active
+	}
 	t.penOK = false
 	t.joinable = false
 	t.layoutVersion++

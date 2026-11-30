@@ -118,7 +118,7 @@ func (t *Terminal) shiftColumnsBetweenRows(top, bottom, n, left, end int) {
 		if from := y + n; from >= top && from <= bottom {
 			src := t.s.Line(from)
 			copy(dst.Cells[left:end], src.Cells[left:end])
-			for _, marks := range src.comb {
+			for _, marks := range src.combiningMarks() {
 				if marks.x >= left && marks.x < end {
 					for _, r := range marks.r {
 						dst.addCombining(marks.x, r)

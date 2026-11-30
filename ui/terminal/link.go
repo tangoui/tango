@@ -53,6 +53,10 @@ func (w *ViewW) linkAt(r geom.Rect, p geom.Point) LinkHit {
 
 func (w *ViewW) linkAtKind(r geom.Rect, p geom.Point) (hit LinkHit, explicit bool) {
 	v := w.t.Lock()
+	if v.Modes().SyncOutput {
+		w.t.Unlock()
+		return LinkHit{}, false
+	}
 	s := v.Screen()
 	cell, ok := w.gridCell(s, r, p)
 	if !ok || s.ScrollbackLen() != 0 && p.X >= r.Right()-scrollbarWidth {
