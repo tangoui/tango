@@ -1,39 +1,33 @@
 package main
 
 import (
-	"slices"
+	"path/filepath"
 	"testing"
 )
 
 func TestParseLaunchRole(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
+		exe  string
 		role string
+		arg  string
 	}{
-		{nil, "window"},
-		{[]string{"window"}, "window"},
-		{[]string{"daemon", "--open"}, "daemon"},
+		{nil, "TrayOnlyDemo", "window", ""},
+		{[]string{"window"}, "TrayOnlyDemo", "window", ""},
+		{[]string{"daemon", "--open"}, "TrayOnlyDemo.exe", "daemon", "--open"},
+		{nil, filepath.Join("Tray Only Demo.app", "Contents", "Helpers", "daemon.app", "Contents", "MacOS", "daemon"), "daemon", ""},
+		{[]string{"--send"}, filepath.Join("daemon.app", "Contents", "MacOS", "daemon"), "daemon", "--send"},
 	} {
-		if got, _ := parseLaunchRole(tc.args); got != tc.role {
-			t.Fatalf("parseLaunchRole(%q) = %q, want %q", tc.args, got, tc.role)
+		role, args := parseLaunchRole(tc.args, tc.exe)
+		if role != tc.role || tc.arg == "" && len(args) != 0 || tc.arg != "" && (len(args) != 1 || args[0] != tc.arg) {
+			t.Fatalf("parseLaunchRole(%q, %q) = %q %q, want %q %q", tc.args, tc.exe, role, args, tc.role, tc.arg)
 		}
-	}
-}
-
-func TestWindowLaunchArguments(t *testing.T) {
-	exe := "/Applications/Tray Only.app/Contents/MacOS/trayonly"
-	target := []string{"window", "--target", "notice 1", "8J-YgA"}
-	got, err := macLaunchArguments(exe, target, true)
-	want := []string{"-n", "-g", "--env", "TANGO_LAUNCH_BACKGROUND=1",
-		"/Applications/Tray Only.app", "--args", "window", "--target", "notice 1", "8J-YgA"}
-	if err != nil || !slices.Equal(got, want) {
-		t.Fatalf("arguments = %q, %v, want %q", got, err, want)
 	}
 }
 
 func TestNotificationLaunchArguments(t *testing.T) {
 	args := notificationArgs("daemon", "--clicked", "notice-1", "\x00窗")
-	role, cmd := parseLaunchRole(args)
+	role, cmd := parseLaunchRole(args, "TrayOnlyDemo")
 	id, data, ok := notificationTarget(cmd, "--clicked")
 	if role != "daemon" || !ok || id != "notice-1" || data != "\x00窗" {
 		t.Fatalf("forwarded click = %q %q %q %v", role, id, data, ok)
