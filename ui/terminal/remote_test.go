@@ -20,12 +20,13 @@ type remoteStep struct {
 }
 
 type testRemoteConn struct {
-	updates chan remoteStep
-	closed  chan struct{}
-	once    sync.Once
-	mu      sync.Mutex
-	resizes [][4]int
-	written strings.Builder
+	updates      chan remoteStep
+	closed       chan struct{}
+	writeBlocked chan struct{}
+	once         sync.Once
+	mu           sync.Mutex
+	resizes      [][4]int
+	written      strings.Builder
 }
 
 func newTestRemoteConn() *testRemoteConn {
@@ -53,6 +54,11 @@ func (c *testRemoteConn) ReadUpdate(dst []byte) (int, Update, error) {
 }
 
 func (c *testRemoteConn) Write(b []byte) (int, error) {
+	if c.writeBlocked != nil {
+		close(c.writeBlocked)
+		<-c.closed
+		return 0, io.ErrClosedPipe
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.written.Write(b)
@@ -303,7 +309,10 @@ func TestRemoteRepliesAndInput(t *testing.T) {
 
 func TestRemoteReconnectAndClose(t *testing.T) {
 	conn := newTestRemoteConn()
-	term, exited := remoteTerminalForTest(t, conn, RemoteOptions{})
+	conn.writeBlocked = make(chan struct{})
+	term, exited := remoteTerminalForTest(t, conn, RemoteOptions{OnReplayError: func(err error) {
+		t.Errorf("clean Close reported a replay error: %v", err)
+	}})
 	term.Start(40, 20, nil)
 	conn.update(Update{Kind: UpdateStart, Cols: 8, Rows: 3})
 	conn.update(Update{Kind: UpdateOutput}, []byte("\x1b[?2026hfirst"))
@@ -344,6 +353,15 @@ func TestRemoteReconnectAndClose(t *testing.T) {
 	if text := snapshotText(&frozen); text != "third" {
 		t.Fatalf("third stream = %q", text)
 	}
+	term.Send([]byte("blocked"))
+	select {
+	case <-conn.writeBlocked:
+	case <-time.After(time.Second):
+		t.Fatal("write did not start")
+	}
+	conn.update(Update{Kind: UpdateStart, Cols: 10, Rows: 2, Replay: true})
+	conn.update(Update{Kind: UpdateReplay}, []byte("\x1bP>1+z"))
+	conn.flush(t)
 	closed := make(chan error, 1)
 	go func() { closed <- term.Close() }()
 	if err := awaitRemoteExit(t, closed); err != nil {
@@ -351,6 +369,11 @@ func TestRemoteReconnectAndClose(t *testing.T) {
 	}
 	if err := awaitRemoteExit(t, exited); err != nil {
 		t.Fatal(err)
+	}
+	term.mu.Lock()
+	defer term.mu.Unlock()
+	if term.remote.candidate != nil {
+		t.Fatal("closed terminal retained a partial replay")
 	}
 }
 

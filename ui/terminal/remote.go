@@ -112,7 +112,7 @@ func (t *Terminal) readRemote(invalidate func()) {
 			continue
 		}
 		if update.Kind != UpdateReplay && update.Kind != UpdateReplayEnd {
-			t.abandonRemoteReplay()
+			t.abandonRemoteReplay(true)
 		}
 		present, updateErr := t.applyRemoteUpdate(update, buf[:n])
 		if present {
@@ -122,13 +122,11 @@ func (t *Terminal) readRemote(invalidate func()) {
 			err = updateErr
 		}
 	}
-	if !t.isClosing() {
-		t.abandonRemoteReplay()
-	}
+	t.abandonRemoteReplay(!t.isClosing())
 	t.finishRead(err, invalidate)
 }
 
-func (t *Terminal) abandonRemoteReplay() {
+func (t *Terminal) abandonRemoteReplay(notify bool) {
 	// Only the read goroutine changes candidate. Most updates are live
 	// output and need no additional lock before feeding the bytes.
 	if t.remote.candidate == nil {
@@ -137,7 +135,7 @@ func (t *Terminal) abandonRemoteReplay() {
 	t.mu.Lock()
 	t.remote.rejectReplay()
 	t.mu.Unlock()
-	if t.remote.replayErr != nil {
+	if notify && t.remote.replayErr != nil {
 		t.remote.replayErr(errIncompleteReplay)
 	}
 }
