@@ -435,6 +435,9 @@ func (t *Terminal) startPrint(w int) bool {
 		l.Cells[t.cx] = Cell{Style: t.penIndex(), Width: 1}
 		t.markRow(t.cy)
 		t.wrap()
+		if t.cx == t.printRight() {
+			return false
+		}
 	}
 	return true
 }
@@ -497,6 +500,7 @@ func (t *Terminal) printASCII(b []byte) {
 // print writes one non-ASCII code point at the cursor.
 func (t *Terminal) print(r rune) {
 	if r >= 0x80 && r <= 0x9F {
+		t.joinable = false
 		return // C1 controls are not printable
 	}
 	if r == 0xFEFF {

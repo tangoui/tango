@@ -28,7 +28,8 @@ func (t *Terminal) captureCursor() savedCursor {
 }
 
 func (t *Terminal) restoreCursor(c savedCursor) {
-	t.cx, t.cy = min(c.x, t.cols-1), min(c.y, t.rows-1)
+	t.cy = min(c.y, t.rows-1)
+	t.cx = min(c.x, t.rowRight())
 	t.pending = c.pending && c.x == t.printRight()
 	t.setPen(c.pen)
 	t.charset = c.charset

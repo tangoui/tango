@@ -65,6 +65,7 @@ func (t *Terminal) resizeTabs(cols int) {
 
 func (t *Terminal) tab(n, direction int) {
 	t.pending = false
+	t.cx = min(t.cx, t.rowRight())
 	edge := t.carriageColumn()
 	if direction > 0 {
 		edge = t.printRight()
