@@ -708,6 +708,10 @@ func TestProcessExitStatus(t *testing.T) {
 }
 
 func TestDevDir(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("LocalAppData", root)
+	t.Setenv("XDG_CACHE_HOME", root)
+	t.Setenv("HOME", root)
 	cfg := &Config{ID: "com.example.devdir", Name: "Dev Dir"}
 	out, err := devBinary(cfg)
 	if err != nil {
@@ -715,11 +719,13 @@ func TestDevDir(t *testing.T) {
 	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		cache = os.TempDir()
+		t.Fatal(err)
 	}
 	want := filepath.Join(cache, "tango", "dev", cfg.ID)
 	if got := devDir(out); got != want {
 		t.Fatalf("devDir(%s) = %s, want %s", out, got, want)
 	}
-	os.RemoveAll(want)
+	if rel, err := filepath.Rel(root, want); err != nil || !filepath.IsLocal(rel) {
+		t.Fatalf("cache path outside test directory: %s", want)
+	}
 }

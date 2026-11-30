@@ -432,6 +432,8 @@ func TestResourceObject(t *testing.T) {
 // TestWindowsExecutable cross-compiles a minimal program for Windows the
 // way tan build does, then reads the resources back from the executable.
 func TestWindowsExecutable(t *testing.T) {
+	// The fixture module is independent of the caller's workspace.
+	t.Setenv("GOWORK", "off")
 	if testing.Short() {
 		t.Skip("cross-compiles")
 	}
