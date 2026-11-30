@@ -29,8 +29,7 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
     HWND window_ = nullptr;
     uint64_t session_ = 0, next_session_ = 0, opened_generation_ = 0;
     std::optional<KeyOutcome> pending_;
-    WPARAM tested_key_ = 0;
-    bool tested_down_ = false;
+    TestedKey tested_;
 
     class Edit final : public ITfEditSession {
         ULONG refs_ = 1;
@@ -316,6 +315,7 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
         *eaten = FALSE;
         try {
             pending_.reset();
+            tested_.reset();
             if (!context || key == VK_PACKET || !pipe_.connected()) return S_OK;
             if (!foreground_) foreground_ = true;
             use_context(context);
@@ -325,6 +325,7 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
             frame.session = session_;
             translate(frame, key, scan, pressed);
             edit({}, TF_ES_SYNC | TF_ES_READ, false, &frame);
+            tested_.tested(key, pressed);
             auto result = pipe_.request(std::move(frame), std::chrono::steady_clock::now() + key_timeout);
             if (!result) return S_OK;
             // The reader enqueues unsolicited frames sent before the
@@ -337,8 +338,6 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
                 PostMessageW(window_, bridge_message, 0, 0);
                 return S_OK;
             }
-            tested_key_ = key;
-            tested_down_ = pressed;
             pending_ = std::move(result);
             *eaten = TRUE;
         } catch (...) {
@@ -347,17 +346,26 @@ class Tip final : public TipProcessorEx, public ITfKeyEventSink,
         return S_OK;
     }
 
-    HRESULT key_event(ITfContext* context, WPARAM key, BOOL* eaten, bool pressed) {
+    HRESULT key_event(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten, bool pressed) {
         if (!eaten) return E_POINTER;
         *eaten = FALSE;
         try {
             auto result = std::move(pending_);
             pending_.reset();
-            PostMessageW(window_, bridge_message, 0, 0);
             // TSF does not pass OnKeyDown the lParam it gave OnTestKeyDown
             // (SendInput keys arrive as 1 then 0), so match only the key.
-            if (!active_ || context != active_->context.get() || !result || key != tested_key_ ||
-                pressed != tested_down_) return S_OK;
+            if (!tested_.take(key, pressed)) {
+                // Some hosts, such as Windows 11 Notepad, deliver keys
+                // without testing them first. Ask the host now.
+                BOOL decided = FALSE;
+                test_key(context, key, scan, &decided, pressed);
+                tested_.reset();
+                if (!decided) return S_OK;
+                result = std::move(pending_);
+                pending_.reset();
+            }
+            PostMessageW(window_, bridge_message, 0, 0);
+            if (!active_ || context != active_->context.get() || !result) return S_OK;
             if ((result->edits.empty() && active_->queued.empty()) ||
                 edit(std::move(result->edits), TF_ES_SYNC | TF_ES_READWRITE) == S_OK)
                 *eaten = TRUE;
@@ -508,11 +516,11 @@ public:
     HRESULT STDMETHODCALLTYPE OnTestKeyUp(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
         return test_key(context, key, scan, eaten, false);
     }
-    HRESULT STDMETHODCALLTYPE OnKeyDown(ITfContext* context, WPARAM key, LPARAM, BOOL* eaten) override {
-        return key_event(context, key, eaten, true);
+    HRESULT STDMETHODCALLTYPE OnKeyDown(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
+        return key_event(context, key, scan, eaten, true);
     }
-    HRESULT STDMETHODCALLTYPE OnKeyUp(ITfContext* context, WPARAM key, LPARAM, BOOL* eaten) override {
-        return key_event(context, key, eaten, false);
+    HRESULT STDMETHODCALLTYPE OnKeyUp(ITfContext* context, WPARAM key, LPARAM scan, BOOL* eaten) override {
+        return key_event(context, key, scan, eaten, false);
     }
     HRESULT STDMETHODCALLTYPE OnPreservedKey(ITfContext*, REFGUID, BOOL* eaten) override {
         if (!eaten) return E_POINTER;

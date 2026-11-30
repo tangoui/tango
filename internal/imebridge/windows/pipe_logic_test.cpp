@@ -27,6 +27,20 @@ int main() {
     reply.disconnect();
     assert(!reply.wait(steady_clock::now() + key_timeout));
 
+    // OnKeyDown without a matching OnTestKeyDown must ask the host itself.
+    TestedKey tested;
+    assert(!tested.take(0x4e, true));
+    tested.tested(0x4e, true);
+    assert(!tested.take(0x4e, false));
+    tested.tested(0x4e, true);
+    assert(!tested.take(0x49, true));
+    tested.tested(0x4e, true);
+    assert(tested.take(0x4e, true));
+    assert(!tested.take(0x4e, true));
+    tested.tested(0x20, false);
+    tested.reset();
+    assert(!tested.take(0x20, false));
+
     Reconnect backoff;
     assert(backoff.ready(0));
     backoff.fail(0);

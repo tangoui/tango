@@ -38,6 +38,28 @@ public:
     }
 };
 
+// TSF usually tests a key before delivering it, but some hosts (Windows 11
+// Notepad) call OnKeyDown and OnKeyUp without OnTestKeyDown. TestedKey
+// records the key the host was last asked about, so a delivery can tell a
+// decided key from one that still needs a decision, and no key is sent to
+// the host twice.
+class TestedKey {
+    uint64_t key_ = 0;
+    bool down_ = false, set_ = false;
+public:
+    void reset() { set_ = false; }
+    void tested(uint64_t key, bool down) {
+        key_ = key;
+        down_ = down;
+        set_ = true;
+    }
+    bool take(uint64_t key, bool down) {
+        const bool matches = set_ && key_ == key && down_ == down;
+        set_ = false;
+        return matches;
+    }
+};
+
 class EditQueue {
     std::vector<Frame> queued_;
 public:
