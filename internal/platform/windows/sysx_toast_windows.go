@@ -24,8 +24,11 @@ package windows
 // TANGO_WINDOWS_TOAST=0 forces balloons (for testing).
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -38,10 +41,16 @@ var (
 )
 
 var (
-	sxIIDIToastManagerStatics = guid("50ac103f-d235-4598-bbef-98fe4d1a3ad4")
-	sxIIDIToastFactory        = guid("04124b20-82c6-4229-b109-fd9ed4662b53")
-	sxIIDIXmlDocumentIO       = guid("6cd0e74e-ee65-4489-9ebf-ca43e87ba637")
-	sxIIDIXmlDocument         = guid("f7f3a506-1e87-42d6-bcfb-b8c809fa5494")
+	_ platform.NotificationRemover = (*Backend)(nil)
+)
+
+var (
+	sxIIDIToastManagerStatics  = guid("50ac103f-d235-4598-bbef-98fe4d1a3ad4")
+	sxIIDIToastManagerStatics2 = guid("7ab93c52-0e48-4750-ba9d-1a4113981847")
+	sxIIDIToastFactory         = guid("04124b20-82c6-4229-b109-fd9ed4662b53")
+	sxIIDIToastNotification2   = guid("9dfb9fd1-143a-490e-90bf-b9fba7132de7")
+	sxIIDIXmlDocumentIO        = guid("6cd0e74e-ee65-4489-9ebf-ca43e87ba637")
+	sxIIDIXmlDocument          = guid("f7f3a506-1e87-42d6-bcfb-b8c809fa5494")
 	// TypedEventHandler<ToastNotification, IInspectable>
 	sxIIDToastActivatedHandler = guid("ab54de2d-97d9-5528-b6ad-105afe156530")
 )
@@ -49,6 +58,10 @@ var (
 const (
 	// IToastNotificationManagerStatics (IInspectable: 3-5)
 	sxTNMCreateToastNotifierWithID = 7
+	// IToastNotificationManagerStatics2, IToastNotificationHistory
+	sxTNMGetHistory            = 6
+	sxTHRemoveGroupedTagWithID = 8
+	sxTHClearWithID            = 12
 	// IToastNotifier
 	sxTNShow       = 6
 	sxTNGetSetting = 8
@@ -58,18 +71,28 @@ const (
 	sxTFCreate = 6
 	// IToastNotification
 	sxTOAddActivated = 11
+	// IToastNotification2
+	sxTOSetTag   = 6
+	sxTOSetGroup = 8
 
 	sxMaxLiveToasts = 32
 )
 
 var errSxNoToast = errors.New("tango: toast notifications unavailable")
 
+const sxToastGroup = "tango"
+
+type sxLiveToast struct {
+	id  string
+	obj uintptr
+}
+
 var sxToasts struct {
 	once     sync.Once
 	ok       bool
 	notifier uintptr // IToastNotifier
 	factory  uintptr // IToastNotificationFactory
-	live     []uintptr
+	live     []sxLiveToast
 }
 
 func (b *Backend) sxToastSetup() bool {
@@ -162,6 +185,10 @@ func (b *Backend) sxToast(n platform.Notification, onClick func()) error {
 	if hr := comCall(sxToasts.factory, sxTFCreate, doc, uintptr(unsafe.Pointer(&toast))); failed(hr) || toast == 0 {
 		return hresultError("ToastNotification constructor", hr)
 	}
+	if err := sxTagToast(toast, n.ID); err != nil {
+		release(toast)
+		return err
+	}
 	if onClick != nil {
 		// Activated arrives on a thread-pool thread.
 		d := sxNewDelegate(sxIIDToastActivatedHandler, func(_, _ uintptr) { sxPost(onClick) })
@@ -175,10 +202,79 @@ func (b *Backend) sxToast(n platform.Notification, onClick func()) error {
 	}
 	// Keep recent toasts alive so clicks from the Action Center still
 	// reach their Activated handler while the app runs.
-	sxToasts.live = append(sxToasts.live, toast)
+	sxToasts.live = append(sxToasts.live, sxLiveToast{id: n.ID, obj: toast})
 	if len(sxToasts.live) > sxMaxLiveToasts {
-		release(sxToasts.live[0])
+		release(sxToasts.live[0].obj)
 		sxToasts.live = sxToasts.live[1:]
 	}
+	return nil
+}
+
+// Older Windows builds limit a toast tag to sixteen characters. The tag
+// must be reproducible by a later process so it can retract the toast.
+func toastTag(id string) string {
+	digest := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(digest[:8])
+}
+
+func sxTagToast(toast uintptr, id string) error {
+	ext := queryInterface(toast, &sxIIDIToastNotification2)
+	if ext == 0 {
+		return errSxNoToast
+	}
+	defer release(ext)
+	tag, group := sxHString(toastTag(id)), sxHString(sxToastGroup)
+	defer sxFreeHString(tag)
+	defer sxFreeHString(group)
+	if hr := comCall(ext, sxTOSetTag, tag); failed(hr) {
+		return hresultError("ToastNotification.Tag", hr)
+	}
+	if hr := comCall(ext, sxTOSetGroup, group); failed(hr) {
+		return hresultError("ToastNotification.Group", hr)
+	}
+	return nil
+}
+
+// sxRemoveToastHistory removes a single tagged toast, or clears history for
+// this AUMID when id is empty. It works independently of toast delivery
+// settings and does not require a retained toast object.
+func sxRemoveToastHistory(id string) error {
+	if os.Getenv("TANGO_WINDOWS_TOAST") == "0" || sxAppID == "" || !sxWinRT() {
+		return nil // balloons only
+	}
+	statics, _ := sxActivationFactory("Windows.UI.Notifications.ToastNotificationManager", &sxIIDIToastManagerStatics2)
+	if statics == 0 {
+		return nil // history API is unavailable
+	}
+	defer release(statics)
+	var history uintptr
+	if hr := comCall(statics, sxTNMGetHistory, uintptr(unsafe.Pointer(&history))); failed(hr) {
+		return hresultError("ToastNotificationManager.History", hr)
+	}
+	if history == 0 {
+		return platform.ErrUnsupported
+	}
+	defer release(history)
+	app := sxHString(sxAppID)
+	defer sxFreeHString(app)
+	if id == "" {
+		if hr := comCall(history, sxTHClearWithID, app); failed(hr) {
+			return hresultError("ToastNotificationHistory.Clear", hr)
+		}
+	} else {
+		tag, group := sxHString(toastTag(id)), sxHString(sxToastGroup)
+		defer sxFreeHString(tag)
+		defer sxFreeHString(group)
+		if hr := comCall(history, sxTHRemoveGroupedTagWithID, tag, group, app); failed(hr) {
+			return hresultError("ToastNotificationHistory.Remove", hr)
+		}
+	}
+	sxToasts.live = slices.DeleteFunc(sxToasts.live, func(toast sxLiveToast) bool {
+		if id == "" || id == toast.id {
+			release(toast.obj)
+			return true
+		}
+		return false
+	})
 	return nil
 }

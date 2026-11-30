@@ -78,6 +78,7 @@ var sys = struct {
 	iconAdded bool
 	icon      uintptr
 	balloon   func() // click handler of the balloon showing
+	balloonID string
 }{hotkeys: map[uint32]sysHotkey{}, byCore: map[uint32]uint32{}}
 
 type sysHotkey struct {
@@ -195,7 +196,7 @@ func removeNotifyIcon() {
 		return
 	}
 	sysShellNotify(nimDelete, newNotifyIconData(sys.hwnd, notifyIconUID, 0, 0, 0))
-	sys.iconAdded, sys.balloon = false, nil
+	sys.iconAdded, sys.balloon, sys.balloonID = false, nil, ""
 }
 
 func (b *Backend) Notify(n platform.Notification, onClick func()) error {
@@ -232,8 +233,27 @@ func (b *Backend) Notify(n platform.Notification, onClick func()) error {
 	if !sysShellNotify(nimModify, d) {
 		return errors.New("tango: Shell_NotifyIconW(NIM_MODIFY) failed")
 	}
-	sys.balloon = onClick
+	sys.balloon, sys.balloonID = onClick, n.ID
 	return nil
+}
+
+func matchesBalloon(current, id string) bool {
+	return current != "" && (id == "" || id == current)
+}
+
+func (b *Backend) RemoveDeliveredNotification(id string) error {
+	if matchesBalloon(sys.balloonID, id) {
+		removeNotifyIcon()
+		return nil
+	}
+	return sxRemoveToastHistory(id)
+}
+
+func (b *Backend) RemoveAllDeliveredNotifications() error {
+	if matchesBalloon(sys.balloonID, "") {
+		removeNotifyIcon()
+	}
+	return sxRemoveToastHistory("")
 }
 
 // ---- Rich clipboard ----
