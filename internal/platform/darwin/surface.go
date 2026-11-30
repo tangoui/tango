@@ -292,6 +292,13 @@ func (s *surface) contentSize() nsSize {
 var _ platform.SurfaceStatus = (*surface)(nil)
 
 // IsVisible: on screen or in the Dock (minimized), and the app not hidden.
+// visibleForPresentation uses AppKit's compositor visibility, which also
+// accounts for windows on another Space and completely covered windows.
+func (s *surface) visibleForPresentation() bool {
+	const visible = 1 << 1 // NSWindowOcclusionStateVisible
+	return s.win != 0 && sendInt(s.win, "occlusionState")&visible != 0
+}
+
 func (s *surface) IsVisible() bool {
 	if s.closed || sendBool(s.b.app, "isHidden") {
 		return false
@@ -461,6 +468,11 @@ func registerWindowClasses() {
 		}),
 		onNotify("windowDidBecomeKey:", focusChanged(platform.SurfaceFocused)),
 		onNotify("windowDidResignKey:", focusChanged(platform.SurfaceBlurred)),
+		onNotify("windowDidChangeOcclusionState:", func(s *surface) {
+			if s.canvas != nil && s.canvas.metalLayer != 0 && s.visibleForPresentation() {
+				s.canvas.Invalidate()
+			}
+		}),
 		// WKNavigationDelegate
 		onSurface("webView:didFinishNavigation:", func(s *surface, nav id) {
 			s.webNavigation(nav, platform.WebNavigationFinished, "", "")

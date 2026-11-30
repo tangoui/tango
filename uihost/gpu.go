@@ -255,6 +255,11 @@ func buildGPU(cv platform.Canvas, forced bool, target uintptr, err error) *gpuRe
 		// the window uses the gpuRenderer in CPU mode.
 		return &gpuRenderer{cpu: paint.NewCPU()}
 	}
+	if source, ok := r.(interface{ SetDrawableWake(func()) }); ok {
+		if canvas, ok := cv.(interface{ InvalidateDrawable() }); ok {
+			source.SetDrawableWake(canvas.InvalidateDrawable)
+		}
+	}
 	return &gpuRenderer{gpu: r, present: present}
 }
 
@@ -442,12 +447,11 @@ func (g *gpuRenderer) presentFrame1(cv platform.Canvas, id platform.SurfaceID, s
 		TrackNextPresent() <-chan time.Time
 		PresentedDrawables() int
 	}
-	var feedback displayFeedback
+	feedback, _ := g.gpu.(displayFeedback)
 	var before int
-	if first != nil && px.X > 0 && px.Y > 0 {
-		feedback, _ = g.gpu.(displayFeedback)
-		if feedback != nil {
-			before = feedback.PresentedDrawables()
+	if feedback != nil {
+		before = feedback.PresentedDrawables()
+		if first != nil && px.X > 0 && px.Y > 0 {
 			first.displayed = feedback.TrackNextPresent()
 		}
 	}
@@ -464,8 +468,11 @@ func (g *gpuRenderer) presentFrame1(cv platform.Canvas, id platform.SurfaceID, s
 		}
 		return err
 	}
+	if feedback != nil && before == feedback.PresentedDrawables() {
+		return nil // preserve any CPU fallback until a drawable is submitted
+	}
 	if first != nil {
-		first.submitted = px.X > 0 && px.Y > 0 && (feedback == nil || before != feedback.PresentedDrawables())
+		first.submitted = px.X > 0 && px.Y > 0
 	}
 	g.nativePresented()
 	return cv.Present(nil) // hides a CPU frame shown before, if any
