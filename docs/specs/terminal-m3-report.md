@@ -17,6 +17,8 @@
 | `960b7389` | 按需分配提示符标记，增加 100 MB 纯 ASCII 基准 |
 | `344053b9` | 合并行的组合字符和提示符标记存储 |
 | `b1642d72` | 按环形缓冲顺序标记滚动脏行 |
+| `bdb306bf` | 记录短 ASCII 与单脏行的分配归因 |
+| `aa349255` | 按行数扩容，消除短 ASCII 的额外扩容 |
 
 报告提交可用 `git log --oneline 6770a5ad..feat/terminal-m3` 查看。
 
@@ -116,7 +118,7 @@
 
 这组 100 MB 的 M3 中位吞吐为 500.88 MB/s，Cat 为 247.91 MB/s，回滚堆增量仍为 18.47 MB。B/op 及 allocs/op 的最大增幅仍为 0.34% 和 0.02%。同步输出及扩展样式专项分别为 159.21 和 212.01 MB/s。两组不同负载的采样结果均保留，普通短 ASCII 单独复测以核实 +10% 门槛。
 
-普通短 ASCII 单项交替再跑五轮，参数为 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 250x -test.benchmem`，一分钟负载从 15.00 到 13.89。中位数为 1.342 ms → 2.485 ms（+85.11%），B/op 增加 0.34%，每次多 1 次分配。用 M3 测试二进制另跑 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 750x -test.cpuprofile ascii-cpu.prof`，用 `go tool pprof -top -nodecount=15 current-view.test ascii-cpu.prof` 查看画像。CPU 时间主要落在运行时页回收、线程等待和滚动新增行的分配。短 ASCII 的 +10% 耗时门槛仍未通过，性能验收保留这一项。100 MB 数据流、内存额度和两轮采样的分配门槛均已通过。
+普通短 ASCII 单项交替再跑五轮，参数为 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 250x -test.benchmem`，一分钟负载从 15.00 到 13.89。中位数为 1.342 ms → 2.485 ms（+85.11%），B/op 增加 0.34%，每次多 1 次分配。用 M3 测试二进制另跑 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 750x -test.cpuprofile ascii-cpu.prof`，用 `go tool pprof -top -nodecount=15 current-view.test ascii-cpu.prof` 查看画像。CPU 时间主要落在运行时页回收、线程等待和滚动新增行的分配。这轮短 ASCII 超过 +10% 耗时门槛，随后用每边 30 个样本复核。100 MB 数据流、内存额度和两轮采样的分配门槛均已通过。
 
 最终代码上重新运行了涉及包全量单测、race、Linux/Windows 全仓 vet 及 API golden 检查，均通过。同机基准和独立用例复跑原始日志留在工作树的忽略目录 `.superpowers/sdd/2026-11-30-terminal-m3/`。
 
@@ -133,7 +135,30 @@
 - 滚动创建的单元格来自 `ui/terminal/vt/cell.go:242` 的 `make([]Cell, cols)`，基线对应 `cell.go:193`。两个完整分配剖析各记录 53,261 次该分配。短 ASCII 的分配调用图以函数为单位聚合后，终端路径的净新增全部来自环形缓冲扩容。累计分配字节在 `ScrollUp` 增加 208 KiB，在 `NewScreen` 减少 208 KiB。基准的计时区间从 `vt.New` 之后开始，因此常规 B/op 只计到 `ScrollUp` 的增加。
 - 单脏行在 `ui/terminal/vt/snapshot.go:143` 复制单元格，在第 147 行让绘制和快照共用该副本。基线 `snapshot.go:117` 曾创建第二份副本。12 次测量加校准与视图初始化的调用图显示，去掉第二份副本后，共少 174 次分配与 152.25 KiB。初次绘制设置基色会分配 `Colors`，后续同色帧走已保存的方案。默认 OSC 事件回调在这两条基准路径中没有触发，也没有创建事件分配。
 
-两边对每个基准使用 `-test.run '^$' -test.bench '^<基准名>$' -test.benchtime 12x -test.memprofilerate 1 -test.memprofile <文件> -test.benchmem`。调用图以 `go tool pprof -alloc_objects -dot -diff_base=<基线剖析> <M3 二进制> <M3 剖析>` 和 `-alloc_space` 生成，并用 `-top` 按函数汇总、`-list` 按行核查。原始分配剖析及调用图输出在 `/tmp/tango-m3-perf.kxLiyYNa/profiles`。计时对照等待协调者单独放行。
+两边对每个基准使用 `-test.run '^$' -test.bench '^<基准名>$' -test.benchtime 12x -test.memprofilerate 1 -test.memprofile <文件> -test.benchmem`。调用图以 `go tool pprof -alloc_objects -dot -diff_base=<基线剖析> <M3 二进制> <M3 剖析>` 和 `-alloc_space` 生成，并用 `-top` 按函数汇总、`-list` 按行核查。另以 `-test.benchtime 1200x -test.cpuprofile <文件>` 对两条路径分别采样，使用同一 `-diff_base` 方式比较 CPU。短 ASCII 的主要 CPU 差额来自运行时等待、扫描和页回收，`printASCII` 的直接采样减少 20 ms。单脏行的最大差额为运行时唤醒的 30 ms。调用图中没有与此前所见耗时增幅同量级的新增终端热点。原始剖析及差分调用图在 `/tmp/tango-m3-perf.kxLiyYNa/profiles`。
+
+### 30 个样本的交替计时
+
+在同一台机器依次比较 `6770a5ad` 对 `b1642d72`、`6770a5ad` 对 `aa349255`。每组按基线、M3，再按 M3、基线顺序配对。每次启动使用 `GOMAXPROCS=4`、`-test.run '^$' -test.bench '^(BenchmarkTerminalASCII|BenchmarkViewFrameOneDirtyRow)$' -test.benchtime 250x -test.count 15 -test.benchmem`，每个基准每边 30 个样本。按要求等满 20 分钟后开始，此时一分钟负载仍为 16.38。优化前组负载由 16.38 降到 14.94，优化后组为 14.94 到 15.24。
+
+用 `GOBIN=/tmp/tango-m3-perf.kxLiyYNa/bin go install golang.org/x/perf/cmd/benchstat@latest` 安装临时工具，解析版本为 `v0.0.0-20261117185222-4febdb082b2c`。对两组分别执行 `benchstat -confidence 0.95 <基线日志> <M3 日志>`。下表为中位耗时及 benchstat 的 95% 置信区间表示。
+
+| 比较 | 基准 | 基线 | M3 | 中位变化 | p 值 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 扩容优化前 | 短 ASCII | 680.24 µs ± 7% | 686.23 µs ± 4% | +0.88% | 0.343 |
+| 扩容优化前 | 单脏行 | 154.85 µs ± 2% | 150.96 µs ± 1% | −2.52% | 0.012 |
+| 扩容优化后 | 短 ASCII | 688.08 µs ± 2% | 647.68 µs ± 3% | −5.87% | <0.001 |
+| 扩容优化后 | 单脏行 | 154.87 µs ± 4% | 153.70 µs ± 2% | −0.75% | 0.406 |
+
+优化前短 ASCII 的耗时差异不显著，单脏行略快。早期五样本结果的 +52%/+85% 在约束采样中未重现。按行扩容修复了剖析定位到的额外分配，短 ASCII 的耗时、B/op 和 allocs/op 均达到 +10% 门槛。优化后的单脏行耗时无显著差异，分配开销更低。
+
+| 比较 | 基准 | 基线 B/op → M3 | 基线 allocs/op → M3 |
+| --- | --- | ---: | ---: |
+| 扩容优化前 | 短 ASCII | 4,794,582 → 4,810,898（+0.34%） | 4,061 → 4,062 |
+| 扩容优化后 | 短 ASCII | 4,794,582 → 4,688,019（−2.22%） | 4,061 → 4,061 |
+| 扩容优化后 | 单脏行 | 19,083 → 17,291（−9.39%） | 212 → 210 |
+
+单脏行每个进程首次样本的分配次数与早期单次启动测量一致。进程后续样本复用热缓存，表内为 30 个样本的中位数。短 ASCII 的环形缓冲按约 1.5 倍行数增长，容量受配置的滚动上限约束。新增 `TestScrollbackRingGrowthBudget` 在修复前观察到 5 次扩容，修复后最多 4 次。终端包全量单测与 race 通过。计时原始样本与负载记录在 `/tmp/tango-m3-perf.kxLiyYNa/timed-before` 和 `/tmp/tango-m3-perf.kxLiyYNa/timed-fixed`。
 
 ## 前台实机交接
 
