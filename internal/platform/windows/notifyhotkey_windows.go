@@ -223,13 +223,14 @@ func (b *Backend) Notify(n platform.Notification, onClick func()) error {
 	if title == "" {
 		title = b.opts.Name
 	}
-	flags := uint32(niifUser)
+	// Explorer can reject a balloon with NIIF_USER even after adding its
+	// tray icon. Use the shell's information icon for the balloon.
+	flags := uint32(niifInfo)
 	if n.Silent {
 		flags |= niifNoSound
 	}
 	d := newNotifyIconData(hwnd, notifyIconUID, 0, 0, 0)
 	d.setBalloon(title, balloonText(n.Subtitle, n.Body), flags)
-	*(*uint64)(unsafe.Pointer(&d[nidOffBalloonIco])) = uint64(sys.icon)
 	if !sysShellNotify(nimModify, d) {
 		return errors.New("tango: Shell_NotifyIconW(NIM_MODIFY) failed")
 	}
