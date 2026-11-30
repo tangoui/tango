@@ -48,6 +48,9 @@ type SnapshotCombining struct {
 // Snapshot returns a read-only copy of the current terminal state. The
 // caller serializes it with Terminal.Write, Resize and other state reads.
 func (t *Terminal) Snapshot() Snapshot {
+	if t.synchronized != nil {
+		return *t.synchronized
+	}
 	s := t.s
 	if t.snapshot != nil && t.snapTGen == t.generation && t.snapSGen == s.generation {
 		return *t.snapshot
@@ -105,6 +108,29 @@ func (t *Terminal) Snapshot() Snapshot {
 	t.snapshot = &out
 	t.snapTGen, t.snapSGen = t.generation, s.generation
 	return out
+}
+
+func (t *Terminal) startSynchronizedOutput() {
+	if t.modes.SyncOutput {
+		return
+	}
+	// A batch may already have drawn output before this sequence.
+	t.generation++
+	snap := t.Snapshot()
+	t.synchronized = &snap
+	t.modes.SyncOutput = true
+}
+
+// EndSynchronizedOutput publishes any synchronized updates immediately.
+// A host may call it on a watchdog timeout or when the connection ends.
+func (t *Terminal) EndSynchronizedOutput() {
+	if !t.modes.SyncOutput {
+		return
+	}
+	t.modes.SyncOutput = false
+	t.synchronized = nil
+	t.generation++
+	t.markAll()
 }
 
 func snapshotRow(line *Line, id uint64) SnapshotRow {

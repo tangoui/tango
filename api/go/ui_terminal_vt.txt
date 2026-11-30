@@ -90,6 +90,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Intern(Style) 
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Len() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Cursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EchoCursor() (int, int, bool)
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EndSynchronizedOutput()
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LayoutVersion() uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LinkURL(uint64) string
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Modes() Modes
@@ -159,6 +160,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, Newline bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, NoAutoRepeat bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ReverseVideo bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ShowCursor bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, SyncOutput bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseAction uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct, Action MouseAction

@@ -86,6 +86,8 @@ type Terminal struct {
 	resizeVersion     uint64
 	focusedView       *viewState // guarded by mu
 	prompt            promptNavigation
+	syncTimer         *time.Timer
+	syncVersion       uint64
 
 	conn   Conn
 	onExit func(error)
@@ -208,8 +210,9 @@ func (t *Terminal) readLoop(invalidate func()) {
 		var n int
 		n, err = t.conn.Read(buf)
 		if n > 0 {
-			t.feed(buf[:n])
-			invalidate()
+			if t.feed(buf[:n]) {
+				invalidate()
+			}
 		}
 		if err != nil {
 			break
@@ -218,6 +221,10 @@ func (t *Terminal) readLoop(invalidate func()) {
 	if err == io.EOF || t.isClosing() {
 		err = nil
 	}
+	t.mu.Lock()
+	t.stopSyncTimerLocked()
+	t.vt.EndSynchronizedOutput()
+	t.mu.Unlock()
 	// The writer drains what is queued, then stops.
 	t.qmu.Lock()
 	t.readEnded = true
@@ -296,7 +303,7 @@ type queued struct {
 // that floods queries without reading its input is slowed down rather
 // than growing the queue. Queued input does not count against the
 // allowance. After Close, replies are dropped instead.
-func (t *Terminal) feed(b []byte) {
+func (t *Terminal) feed(b []byte) (present bool) {
 	for len(b) > 0 {
 		n := min(len(b), maxLockBytes)
 		waitStart := time.Now()
@@ -306,6 +313,7 @@ func (t *Terminal) feed(b []byte) {
 		t.perf.feedBatches.Add(1)
 		oldCols, oldRows := t.vt.Screen().Size()
 		t.vt.Write(b[:n])
+		present = t.updateSyncTimerLocked() || present
 		cols, rows := t.vt.Screen().Size()
 		var version uint64
 		wpx, hpx := t.widthPx, t.heightPx
@@ -326,9 +334,47 @@ func (t *Terminal) feed(b []byte) {
 		b = b[n:]
 		for _, r := range pending {
 			if !t.queueReply(r) {
-				return
+				return present
 			}
 		}
+	}
+	return present
+}
+
+const syncOutputTimeout = time.Second
+
+// updateSyncTimerLocked reports whether a new presentation is available.
+func (t *Terminal) updateSyncTimerLocked() bool {
+	if !t.vt.Modes().SyncOutput {
+		t.stopSyncTimerLocked()
+		return true
+	}
+	version := t.vt.Snapshot().Version
+	if t.syncTimer != nil && t.syncVersion == version {
+		return false
+	}
+	t.stopSyncTimerLocked()
+	t.syncVersion = version
+	t.syncTimer = time.AfterFunc(syncOutputTimeout, func() {
+		t.mu.Lock()
+		active := t.syncTimer != nil && t.syncVersion == version && !t.isClosing()
+		invalidate := t.invalidate
+		if active {
+			t.syncTimer = nil
+			t.vt.EndSynchronizedOutput()
+		}
+		t.mu.Unlock()
+		if active && invalidate != nil {
+			invalidate()
+		}
+	})
+	return true
+}
+
+func (t *Terminal) stopSyncTimerLocked() {
+	if t.syncTimer != nil {
+		t.syncTimer.Stop()
+		t.syncTimer = nil
 	}
 }
 

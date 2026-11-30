@@ -75,6 +75,8 @@ func (t *Terminal) mode(n int, dec bool) (bool, bool) {
 		return t.modes.AlternateScroll, true
 	case 2004:
 		return t.modes.BracketedPaste, true
+	case 2026:
+		return t.modes.SyncOutput, true
 	}
 	if tracking, ok := mouseTrackingModes[n]; ok {
 		return t.modes.MouseTracking == tracking, true
@@ -156,6 +158,12 @@ func (t *Terminal) setMode(n int, dec, on bool) {
 		}
 	case 2004:
 		t.modes.BracketedPaste = on
+	case 2026:
+		if on {
+			t.startSynchronizedOutput()
+		} else {
+			t.EndSynchronizedOutput()
+		}
 	default:
 		if tracking, ok := mouseTrackingModes[n]; ok {
 			if on {
@@ -191,6 +199,7 @@ func (t *Terminal) saveModes(p *Params, save bool) {
 }
 
 func (t *Terminal) softReset() {
+	t.EndSynchronizedOutput()
 	t.modes.AppCursor = false
 	t.modes.AppKeypad = false
 	t.modes.ShowCursor = true

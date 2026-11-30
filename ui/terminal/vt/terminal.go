@@ -38,6 +38,7 @@ type Modes struct {
 	Newline         bool
 	MouseTracking   MouseTracking
 	MouseFormat     MouseFormat
+	SyncOutput      bool
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
@@ -88,6 +89,7 @@ type Terminal struct {
 	snapshot      *Snapshot
 	snapTGen      uint64
 	snapSGen      uint64
+	synchronized  *Snapshot
 
 	// pen is the style new characters get. penIdx caches its index in
 	// the style table while penOK is set and the table's generation is
@@ -213,6 +215,9 @@ func (t *Terminal) Resize(cols, rows int) {
 // Rows are relative to the viewport after the scroll TakeScroll reports:
 // a view shifts its old image up by TakeScroll() rows, then repaints rows.
 func (t *Terminal) TakeDirty() (rows []int, all bool) {
+	if t.modes.SyncOutput {
+		return nil, false
+	}
 	if t.allDirty || t.s.ViewOffset() != t.lastOffset {
 		t.allDirty = false
 		t.scrolled = 0
@@ -234,7 +239,7 @@ func (t *Terminal) TakeDirty() (rows []int, all bool) {
 // the last call and clears the count. It is 0 while a full redraw is
 // pending (see TakeDirty), so a view calls it before TakeDirty.
 func (t *Terminal) TakeScroll() int {
-	if t.allDirty || t.s.ViewOffset() != t.lastOffset {
+	if t.modes.SyncOutput || t.allDirty || t.s.ViewOffset() != t.lastOffset {
 		return 0
 	}
 	n := t.scrolled
@@ -641,6 +646,7 @@ func (t *Terminal) esc(inter []byte, final byte) {
 // resetAll is RIS: everything but the title and size back to the state
 // New leaves.
 func (t *Terminal) resetAll() {
+	t.EndSynchronizedOutput()
 	t.primary.reset()
 	if t.alternate != nil {
 		t.alternate.reset()
