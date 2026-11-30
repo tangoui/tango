@@ -11,13 +11,16 @@ namespace tango::ime {
 
 inline constexpr auto key_timeout = std::chrono::milliseconds(150);
 
+// Reconnect paces attempts to reach the host. A missing pipe or socket
+// fails at once, so retrying every 2 s costs little, and keys reach a
+// host that restarted within about 2 s instead of typing raw text.
 class Reconnect {
     uint64_t ready_at_ = 0, delay_ = 1000;
 public:
     bool ready(uint64_t now) const { return now >= ready_at_; }
     void fail(uint64_t now) {
         ready_at_ = now + delay_;
-        delay_ = std::min<uint64_t>(delay_ * 2, 30000);
+        delay_ = std::min<uint64_t>(delay_ * 2, 2000);
     }
     void connected() { ready_at_ = 0; delay_ = 1000; }
 };

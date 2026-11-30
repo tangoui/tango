@@ -47,7 +47,11 @@ int main() {
     assert(!backoff.ready(999) && backoff.ready(1000));
     backoff.fail(1000);
     assert(!backoff.ready(2999) && backoff.ready(3000));
+    // The delay stops growing at 2 s, so keys reach a restarted host
+    // within about 2 s instead of up to 30 s.
     backoff.fail(3000);
+    assert(!backoff.ready(4999) && backoff.ready(5000));
+    backoff.fail(5000);
     assert(!backoff.ready(6999) && backoff.ready(7000));
     backoff.connected();
     backoff.fail(7000);

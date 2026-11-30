@@ -57,7 +57,7 @@ int main() {
 
     Reconnect retry;
     uint64_t now = 0;
-    for (auto backoff : {1000, 2000, 4000, 8000, 16000, 30000, 30000}) {
+    for (auto backoff : {1000, 2000, 2000, 2000}) {
         retry.fail(now);
         assert(!retry.ready(now + backoff - 1));
         now += backoff;
