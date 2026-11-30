@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path"
 	"path/filepath"
 	"time"
 
@@ -28,19 +29,20 @@ func logDir(goos, home, cache, xdgState string) string {
 			return ""
 		}
 		return filepath.Join(cache, "Tango Pinyin")
+	// macOS and Linux paths always use slashes, whatever the build host.
 	case "darwin":
 		if home == "" {
 			return ""
 		}
-		return filepath.Join(home, "Library", "Logs", "Tango Pinyin")
+		return path.Join(home, "Library", "Logs", "Tango Pinyin")
 	default:
 		if xdgState != "" {
-			return filepath.Join(xdgState, "tango-pinyin")
+			return path.Join(xdgState, "tango-pinyin")
 		}
 		if home == "" {
 			return ""
 		}
-		return filepath.Join(home, ".local", "state", "tango-pinyin")
+		return path.Join(home, ".local", "state", "tango-pinyin")
 	}
 }
 
