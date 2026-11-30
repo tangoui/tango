@@ -26,6 +26,11 @@ pkg github.com/tangoui/tango/ui/terminal/vt, const EventCommandStart EventKind =
 pkg github.com/tangoui/tango/ui/terminal/vt, const EventDirectory EventKind = 7
 pkg github.com/tangoui/tango/ui/terminal/vt, const EventNotification EventKind = 8
 pkg github.com/tangoui/tango/ui/terminal/vt, const EventPromptStart EventKind = 2
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAllKeys KittyFlags = 8
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAlternateKeys KittyFlags = 4
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyAssociatedText KittyFlags = 16
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyDisambiguate KittyFlags = 1
+pkg github.com/tangoui/tango/ui/terminal/vt, const KittyReportEvents KittyFlags = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatSGR MouseFormat = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatSGRPixel MouseFormat = 4
 pkg github.com/tangoui/tango/ui/terminal/vt, const MouseFormatURXVT MouseFormat = 3
@@ -56,6 +61,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, const UnderlineSingle UnderlineStyl
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeClipboardReply(string, string) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeFocus(bool, Modes) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeKey(ui/input.KeyEvent, Modes) ([]byte, bool)
+pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeKeyWithText(ui/input.KeyEvent, string, Modes) ([]byte, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeMouse(MouseEvent, Modes) ([]byte, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodePaste(string, Modes) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeText(string) []byte
@@ -153,6 +159,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, Execute(byt
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, OSC([]byte)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, Print(rune)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Handler interface, PrintASCII([]byte)
+pkg github.com/tangoui/tango/ui/terminal/vt, type KittyFlags uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct, Cells []Cell
 pkg github.com/tangoui/tango/ui/terminal/vt, type Line struct, Dirty bool
@@ -172,6 +179,8 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, AutoWrap bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, Backarrow bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, BracketedPaste bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, FocusReporting bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, KittyKeys KittyFlags
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, ModifyOtherKeys uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, MouseFormat MouseFormat
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, MouseTracking MouseTracking
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, Newline bool

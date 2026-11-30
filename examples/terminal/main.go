@@ -40,6 +40,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -101,7 +102,12 @@ func page(c *ui.Context) {
 	in.Bottom = max(in.Bottom, c.KeyboardInset().Bottom)
 	var vw *terminal.ViewW
 	ui.Column(c, func() {
-		vw = terminal.View(c, term).FontSize(fontSize).Layout(layout.Grow(1))
+		if runtime.GOOS == "ios" || runtime.GOOS == "android" {
+			vw = terminal.ViewWithAuxKeys(c, term)
+		} else {
+			vw = terminal.View(c, term)
+		}
+		vw.FontSize(fontSize).Layout(layout.Grow(1))
 		if scheme != nil {
 			vw.Scheme(*scheme)
 		}

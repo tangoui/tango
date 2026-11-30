@@ -8,6 +8,7 @@ pkg github.com/tangoui/tango/ui/terminal, const CursorUnderline CursorShape = "u
 pkg github.com/tangoui/tango/ui/terminal, func New(Options) *Terminal
 pkg github.com/tangoui/tango/ui/terminal, func ResolveColor(ui/terminal/vt.Color, *Scheme, bool) ui/theme.Color
 pkg github.com/tangoui/tango/ui/terminal, func View(*ui.Context, *Terminal) *ViewW
+pkg github.com/tangoui/tango/ui/terminal, func ViewWithAuxKeys(*ui.Context, *Terminal) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Close() error
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Exited() (bool, error)
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) JumpToNextPrompt() bool
@@ -20,6 +21,7 @@ pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) SetPredictiveEcho(b
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Snapshot() ui/terminal/vt.Snapshot
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Start(int, int, func())
 pkg github.com/tangoui/tango/ui/terminal, method (*Terminal) Unlock()
+pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) AnnounceOutput(bool) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Box() *ui.Box
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) CellAt(ui/geom.Point) (CellPosition, bool)
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Clear()

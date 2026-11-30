@@ -2,6 +2,16 @@ package vt
 
 // csi dispatches ANSI and DEC control sequences.
 func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
+	if len(inter) == 0 && final == 'u' && (private == '?' || private == '>' || private == '<' || private == '=') {
+		t.kittySequence(p, private)
+		return
+	}
+	if len(inter) == 0 && private == '>' && final == 'm' && p.Get(0, 0) == 4 && p.Len() <= 2 {
+		if mode := p.Get(1, 0); mode <= 2 {
+			t.modes.ModifyOtherKeys = uint8(mode)
+		}
+		return
+	}
 	if len(inter) == 0 && private == '>' && final == 'q' && p.Len() <= 1 && p.Get(0, 0) == 0 {
 		t.sendReply([]byte("\x1bP>|Tango\x1b\\"))
 		return

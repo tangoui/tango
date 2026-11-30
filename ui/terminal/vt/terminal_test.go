@@ -379,10 +379,10 @@ func TestTerminalSGR(t *testing.T) {
 		sgr  string
 		want Style
 	}{
-		{"1;2;3;4;5;7;8;9", Style{Attr: AttrBold | AttrFaint | AttrItalic | AttrUnderline | AttrBlink | AttrInverse | AttrInvisible | AttrStrike}},
+		{"1;2;3;4;5;7;8;9", Style{Attr: AttrBold | AttrFaint | AttrItalic | AttrUnderline | AttrBlink | AttrInverse | AttrInvisible | AttrStrike, Underline: UnderlineSingle}},
 		{"1;2;3;4;5;7;8;9;22;23;24;25;27;28;29", Style{}},
-		{"21", Style{Attr: AttrUnderline}},
-		{"4:3", Style{Attr: AttrUnderline}},
+		{"21", Style{Attr: AttrUnderline, Underline: UnderlineDouble}},
+		{"4:3", Style{Attr: AttrUnderline, Underline: UnderlineCurly}},
 		{"4;4:0", Style{}},
 		{"37;47", Style{Fg: IndexedColor(7), Bg: IndexedColor(7)}},
 		{"90;107", Style{Fg: IndexedColor(8), Bg: IndexedColor(15)}},
@@ -394,14 +394,14 @@ func TestTerminalSGR(t *testing.T) {
 		{"48:2:0:4:5:6", Style{Bg: RGBColor(4, 5, 6)}},
 		{"48:5:9", Style{Bg: IndexedColor(9)}},
 		{"38;2;300;0;0;1", Style{Fg: RGBColor(44, 0, 0), Attr: AttrBold}},
-		{"58;2;1;2;3;1", Style{Attr: AttrBold}},
-		{"58;5;3;3", Style{Attr: AttrItalic}},
+		{"58;2;1;2;3;1", Style{Attr: AttrBold, UnderlineColor: RGBColor(1, 2, 3)}},
+		{"58;5;3;3", Style{Attr: AttrItalic, UnderlineColor: IndexedColor(3)}},
 		{"38;5", Style{Fg: IndexedColor(0)}}, // missing values are 0, as xterm.js
 		{"38;2;1;2", Style{Fg: RGBColor(1, 2, 0)}},
 		{"38:5", Style{Fg: IndexedColor(0)}},
 		{"38:2:1:2", Style{Fg: RGBColor(2, 0, 0)}}, // color space 1, r 2
 		{"38:2:0:1:2:3:9", Style{Fg: RGBColor(1, 2, 3)}},
-		{"38;5;;4", Style{Fg: IndexedColor(0), Attr: AttrUnderline}},
+		{"38;5;;4", Style{Fg: IndexedColor(0), Attr: AttrUnderline, Underline: UnderlineSingle}},
 		{"38;3;4;1;31", Style{}}, // unknown kind: skips it and four more
 		{"38;3;1;2;3;4;5;3", Style{Attr: AttrBlink | AttrItalic}},
 		{"38;0;1;2;3;4;5;3", Style{Attr: AttrItalic}}, // kind 0: five more

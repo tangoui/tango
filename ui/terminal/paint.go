@@ -285,7 +285,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		l.Fill(geom.Rect{X: thumb.X + 1, Y: thumb.Y, W: thumb.W - 2, H: thumb.H}, geom.Rad(3), tok.ScrollbarThumb)
 	}
 	if c.A11yEnabled() {
-		vs.a11yText = snapshotText(&snap)
+		w.updateAccessibility(&snap)
 	}
 	w.t.perf.cacheHits.Store(vs.rowCache.hits)
 	w.t.perf.cacheMisses.Store(vs.rowCache.misses)
@@ -680,19 +680,7 @@ func snapshotText(s *vt.Snapshot) string {
 	var sb strings.Builder
 	for y := range rows {
 		var line strings.Builder
-		l := s.ViewLine(y)
-		for x, c := range l.Cells {
-			switch {
-			case c.Width == 0:
-			case c.Rune == 0:
-				line.WriteByte(' ')
-			default:
-				line.WriteRune(c.Rune)
-				for _, m := range l.Combining(x) {
-					line.WriteRune(m)
-				}
-			}
-		}
+		appendLineText(&line, s.ViewLine(y))
 		if y > 0 {
 			sb.WriteByte('\n')
 		}

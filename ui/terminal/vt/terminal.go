@@ -42,6 +42,8 @@ type Modes struct {
 	MouseTracking   MouseTracking
 	MouseFormat     MouseFormat
 	SyncOutput      bool
+	ModifyOtherKeys uint8
+	KittyKeys       KittyFlags
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
@@ -70,6 +72,8 @@ type Terminal struct {
 	clipboard          func(ClipboardRequest)
 	baseColors         *Colors
 	colorOverrides     *Colors
+	kittyPrimary       kittyState
+	kittyAlternate     kittyState
 	primary, alternate *Screen
 	inactiveCursor     screenCursor
 	altSave            savedCursor
@@ -666,6 +670,7 @@ func (t *Terminal) resetAll() {
 	t.modes = defaultModes()
 	t.directory = Directory{}
 	t.colorOverrides = nil
+	t.kittyPrimary, t.kittyAlternate = kittyState{}, kittyState{}
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
 	t.charset = charsetState{}
