@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,11 +22,12 @@ import (
 
 // replaySnap is a reference snapshot, in refgen's JSON format.
 type replaySnap struct {
-	Cols    int          `json:"cols"`
-	Rows    int          `json:"rows"`
-	Cursor  [2]int       `json:"cursor"` // x is cols while a wrap is pending
-	Lines   []replayLine `json:"lines"`
-	Replies string       `json:"replies,omitempty"`
+	Cols        int                   `json:"cols"`
+	Rows        int                   `json:"rows"`
+	Cursor      [2]int                `json:"cursor"` // x is cols while a wrap is pending
+	Lines       []replayLine          `json:"lines"`
+	Replies     string                `json:"replies,omitempty"`
+	Checkpoints map[string]replaySnap `json:"checkpoints,omitempty"`
 }
 
 // replayLine is one row of a snapshot. Text is the row's characters with
@@ -62,8 +64,11 @@ func (c *replayChar) UnmarshalJSON(b []byte) error {
 
 // replayStep is one step of a .ops sample.
 type replayStep struct {
-	Write  *string `json:"write"`
-	Resize []int   `json:"resize"`
+	Write       *string `json:"write"`
+	WriteBase64 []byte  `json:"writeBase64"`
+	Resize      []int   `json:"resize"`
+	Checkpoint  string  `json:"checkpoint"`
+	InputBase64 *[]byte `json:"inputBase64"`
 }
 
 func TestReplay(t *testing.T) {
@@ -119,8 +124,14 @@ func readSteps(t *testing.T, path string) []replayStep {
 		t.Fatalf("%s: %v", path, err)
 	}
 	for i, st := range steps {
-		if (st.Write == nil) == (len(st.Resize) != 2) {
-			t.Fatalf("%s: step %d: want one of write or resize [cols, rows]", path, i)
+		count := 0
+		for _, present := range []bool{st.Write != nil, st.WriteBase64 != nil, len(st.Resize) == 2, st.Checkpoint != "", st.InputBase64 != nil} {
+			if present {
+				count++
+			}
+		}
+		if count != 1 {
+			t.Fatalf("%s: step %d: expected exactly one operation", path, i)
 		}
 	}
 	return steps
@@ -149,12 +160,22 @@ func readSize(t *testing.T, path string) (cols, rows int) {
 func replay(steps []replayStep, cols, rows, chunk int) replaySnap {
 	var replies bytes.Buffer
 	term := New(Options{Cols: cols, Rows: rows, Reply: func(b []byte) { replies.Write(b) }})
+	checkpoints := make(map[string]replaySnap)
 	for _, st := range steps {
-		if st.Write == nil {
+		switch {
+		case st.Checkpoint != "":
+			checkpoints[st.Checkpoint] = snapOf(term, replies.String())
+			continue
+		case st.InputBase64 != nil:
+			continue
+		case st.Resize != nil:
 			term.Resize(st.Resize[0], st.Resize[1])
 			continue
 		}
-		b := []byte(*st.Write)
+		b := st.WriteBase64
+		if st.Write != nil {
+			b = []byte(*st.Write)
+		}
 		for len(b) > 0 {
 			n := len(b)
 			if chunk > 0 {
@@ -164,7 +185,9 @@ func replay(steps []replayStep, cols, rows, chunk int) replaySnap {
 			b = b[n:]
 		}
 	}
-	return snapOf(term, replies.String())
+	snap := snapOf(term, replies.String())
+	snap.Checkpoints = checkpoints
+	return snap
 }
 
 // snapOf takes a terminal's snapshot in refgen's format.
@@ -282,6 +305,14 @@ func columns(l replayLine, cols int) []replayCol {
 // diffSnap describes the first difference between the reference want and
 // got, or returns "".
 func diffSnap(want, got replaySnap) string {
+	if len(want.Checkpoints) != len(got.Checkpoints) {
+		return fmt.Sprintf("checkpoint count: got %d, want %d", len(got.Checkpoints), len(want.Checkpoints))
+	}
+	for _, name := range slices.Sorted(maps.Keys(want.Checkpoints)) {
+		if diff := diffSnap(want.Checkpoints[name], got.Checkpoints[name]); diff != "" {
+			return fmt.Sprintf("checkpoint %s: %s", name, diff)
+		}
+	}
 	if want.Cols != got.Cols || want.Rows != got.Rows {
 		return fmt.Sprintf("size: got %dx%d, want %dx%d", got.Cols, got.Rows, want.Cols, want.Rows)
 	}
@@ -335,5 +366,29 @@ func TestReplaySamplesSmall(t *testing.T) {
 		if bytes.Contains(b, []byte("/Users/")) {
 			t.Errorf("%s: contains a home directory path", f)
 		}
+		if strings.HasPrefix(filepath.Base(f), "m2_") && strings.HasSuffix(f, ".ops") {
+			for _, step := range readSteps(t, f) {
+				data := step.WriteBase64
+				if bytes.Contains(data, []byte("/Users/")) || bytes.Contains(bytes.ReplaceAll(data, []byte("/home/user"), nil), []byte("/home/")) {
+					t.Errorf("%s: contains a home directory path in its recording", f)
+				}
+			}
+		}
+	}
+}
+
+func TestReplayM2Checkpoints(t *testing.T) {
+	for _, app := range []string{"vim", "htop", "tmux", "less", "man", "nano", "top"} {
+		t.Run(app, func(t *testing.T) {
+			base := filepath.Join("testdata", "replay", "m2_"+app)
+			steps := readSteps(t, base+".ops")
+			if len(steps) < 5 {
+				t.Fatal("recording is missing")
+			}
+			snap := readSnap(t, base+".json")
+			if len(snap.Checkpoints) < 3 || snap.Checkpoints["ready"].Rows == 0 || snap.Checkpoints["exit"].Rows == 0 {
+				t.Fatal("recording requires ready, an interaction, and exit checkpoints")
+			}
+		})
 	}
 }

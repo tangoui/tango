@@ -355,13 +355,17 @@ func fixWideAt(l *Line, x int) {
 // index moves the cursor down a line, scrolling the screen up at the
 // bottom row (LF, IND).
 func (t *Terminal) index() {
-	if t.cy == t.margins.bottom && t.cx >= t.margins.left && t.cx <= t.margins.right {
-		if t.margins.top == 0 && t.margins.bottom == t.rows-1 &&
-			t.margins.left == 0 && t.margins.right == t.cols-1 {
+	if t.margins.top == 0 && t.margins.bottom == t.rows-1 &&
+		t.margins.left == 0 && t.margins.right == t.cols-1 {
+		if t.cy == t.rows-1 {
 			t.scrollUp()
 		} else {
-			t.shiftRegion(t.margins.top, t.margins.bottom, 1)
+			t.cy++
 		}
+		return
+	}
+	if t.cy == t.margins.bottom && t.cx >= t.margins.left && t.cx <= t.margins.right {
+		t.shiftRegion(t.margins.top, t.margins.bottom, 1)
 		return
 	}
 	t.cy = min(t.cy+1, t.rows-1)
@@ -446,15 +450,22 @@ func (t *Terminal) printASCII(b []byte) {
 		b = b[1:]
 	}
 	for len(b) > 0 {
-		t.startPrint(1)
-		right := t.printRight()
+		if t.pending {
+			if t.modes.AutoWrap {
+				t.wrap()
+			} else {
+				t.pending = false
+			}
+		}
+		l := t.s.Line(t.cy)
+		right := t.lineRight(l)
+		t.cx = min(t.cx, right)
 		if !t.modes.AutoWrap && t.cx == right && len(b) > 1 {
 			// Without autowrap only the last byte survives in the last
 			// column.
 			b = b[len(b)-1:]
 		}
 		st := t.penIndex()
-		l := t.s.Line(t.cy)
 		x := t.cx
 		n := min(len(b), right+1-x)
 		if t.insertMode {

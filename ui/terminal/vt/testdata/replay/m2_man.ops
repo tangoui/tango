@@ -1,0 +1,35 @@
+[
+  {
+    "write": "M2 reference shell\r\n"
+  },
+  {
+    "writeBase64": "G1s/MTA0OWgbWzIyOzA7MHQbWz8xaBs9DQ=="
+  },
+  {
+    "writeBase64": "VEFOR08oMSkgICAgICAgICAgICAgICAgICAgIEdlbmVyYWwgQ29tbWFuZHMgTWFudWFsICAgICAgICAgICAgICAgICAgIFRBTkdPKDEpG1ttDQobW20NChtbMW1OQU1FG1swbRtbbQ0KICAgICAgIHRhbmdvIC0gdGVybWluYWwgY29tcGF0aWJpbGl0eSBmaXh0dXJlG1ttDQobW20NCiAgICAgICBMaW5lIDAxIFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDAyIFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDAzIFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA0IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA1IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA2IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA3IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA4IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NCiAgICAgICBMaW5lIDA5IFRhbmdvIHRlcm1pbmFsIHRleHQuG1ttDQobW20NChtbN20gTWFudWFsIHBhZ2UgdGFuZ28uMSBsaW5lIDEgKHByZXNzIGggZm9yIGhlbHAgb3IgcSB0byBxdWl0KRtbMjdtG1tL"
+  },
+  {
+    "checkpoint": "ready"
+  },
+  {
+    "inputBase64": "IA=="
+  },
+  {
+    "writeBase64": "DRtbSw=="
+  },
+  {
+    "writeBase64": "ICAgICAgIExpbmUgMTAgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTEgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTIgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTMgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTQgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTUgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTYgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTcgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTggVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMTkgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMjAgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbbQ0KICAgICAgIExpbmUgMjEgVGFuZ28gdGVybWluYWwgdGV4dC4bW20NChtbN20gTWFudWFsIHBhZ2UgdGFuZ28uMSBsaW5lIDI0IChwcmVzcyBoIGZvciBoZWxwIG9yIHEgdG8gcXVpdCkbWzI3bRtbSw=="
+  },
+  {
+    "checkpoint": "page"
+  },
+  {
+    "inputBase64": "cQ=="
+  },
+  {
+    "writeBase64": "DRtbSxtbPzFsGz4bWz8xMDQ5bBtbMjM7MDswdA=="
+  },
+  {
+    "checkpoint": "exit"
+  }
+]

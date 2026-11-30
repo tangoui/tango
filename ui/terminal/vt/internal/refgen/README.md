@@ -29,6 +29,11 @@ For each `x.vt` or `x.ops`, refgen writes `x.json`.
   `{"write": "text"}` writes the UTF-8 text (use `\u001b` for ESC) and
   `{"resize": [cols, rows]}` resizes. Use it for anything that needs a
   resize between writes.
+- The recorded M2 samples use `{"writeBase64":"..."}` for raw PTY output,
+  `{"inputBase64":"..."}` to record the driver's input, and
+  `{"checkpoint":"name"}` to compare the entire active screen before
+  exiting. Replay feeds output only. The recording program sends the
+  input and the independent reference emulator's replies to the PTY.
 - `x.size` — optional, `COLSxROWS` (for example `10x4`); the default is
   `80x24`.
 
@@ -85,3 +90,21 @@ Places where Tango deliberately differs from xterm.js are listed in
 test stays exact. When a new sample disagrees, fix the Go code if xterm.js
 is right, otherwise add an entry there and keep the case out of the
 sample (or cover it with a unit test).
+
+## Record the M2 programs
+
+On Linux with Node, Python 3, Vim, htop, tmux, less, man-db, nano and
+procps installed, run these commands from the repository root.
+
+```sh
+npm ci --prefix ui/terminal/vt/internal/refgen
+python3 ui/terminal/vt/internal/refgen/capture_m2.py ui/terminal/vt/testdata/replay
+node ui/terminal/vt/internal/refgen/refgen.mjs ui/terminal/vt/testdata/replay/m2_*.ops
+go test ./ui/terminal/vt -run '^TestReplay'
+```
+
+An optional list of application names after the output directory selects
+individual cases. Recordings use a private PTY, an isolated tmux socket, a
+fixed locale, and temporary sample files. Process counters and timing
+shown by htop and top vary between recordings. The committed snapshots
+correspond to the committed input bytes. See the M2 report for versions.

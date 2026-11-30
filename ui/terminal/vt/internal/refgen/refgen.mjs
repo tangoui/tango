@@ -61,6 +61,8 @@ function opsOf(file) {
   const ops = JSON.parse(readFileSync(file, 'utf8'));
   return ops.map((op) => {
     if (typeof op.write === 'string') return { write: Buffer.from(op.write, 'utf8') };
+    if (typeof op.writeBase64 === 'string') return { write: Buffer.from(op.writeBase64, 'base64') };
+    if (typeof op.checkpoint === 'string' || typeof op.inputBase64 === 'string') return op;
     if (Array.isArray(op.resize) && op.resize.length === 2) return { resize: op.resize };
     throw new Error(`${file}: bad step ${JSON.stringify(op)}`);
   });
@@ -121,12 +123,16 @@ async function gen(file) {
     throw new Error(`unicode version is ${term.unicode.activeVersion}, want 15-graphemes`);
   }
   let replies = '';
+  const checkpoints = {};
   term.onData((d) => { replies += d; });
   for (const op of opsOf(file)) {
     if (op.write) await write(term, op.write);
-    else term.resize(op.resize[0], op.resize[1]);
+    else if (op.resize) term.resize(op.resize[0], op.resize[1]);
+    else if (op.checkpoint) checkpoints[op.checkpoint] = snapshot(term, replies);
   }
-  const json = JSON.stringify(snapshot(term, replies), null, 0)
+  const final = snapshot(term, replies);
+  if (Object.keys(checkpoints).length > 0) final.checkpoints = checkpoints;
+  const json = JSON.stringify(final, null, 0)
     // One line per screen row keeps diffs readable.
     .replace(/,\{"text"/g, ',\n{"text"').replace('"lines":[{', '"lines":[\n{');
   writeFileSync(base + '.json', json + '\n');

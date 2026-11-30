@@ -10,7 +10,8 @@ type reflowPoint struct {
 func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 	oldSB := s.sbLen
 	viewport := oldSB - s.offset
-	viewAnchor := len(points) - 1
+	activeAnchor, viewAnchor := len(points)-2, len(points)-1
+	points[activeAnchor] = reflowPoint{}
 	points[viewAnchor] = reflowPoint{y: viewport - oldSB}
 	source := append([]reflowPoint(nil), points...)
 	var result []Line
@@ -53,7 +54,7 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 		}
 		end := logicalRowEnd(line, y+1 < oldSB+s.rows)
 		for i, p := range source {
-			if p.y+oldSB == y && i != viewAnchor {
+			if p.y+oldSB == y && i < activeAnchor {
 				target := p.x
 				if p.pending {
 					target++
@@ -115,6 +116,13 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 	// every line below it. This matches shrinking the screen by rows.
 	end := min(len(result), points[0].y+rows)
 	result = result[:end]
+	for len(result) > points[activeAnchor].y+rows && len(result) > points[0].y+1 {
+		last := &result[len(result)-1]
+		if last.Size != RowSingle || last.Wrapped || logicalRowEnd(last, false) != 0 {
+			break
+		}
+		result = result[:len(result)-1]
+	}
 	for len(result) < rows {
 		line := Line{}
 		line.clear(cols)
@@ -172,7 +180,7 @@ func resizePrimary(s *Screen, c screenCursor, altSave *savedCursor, cols, rows i
 	if altSave != nil {
 		points = append(points, reflowPoint{altSave.x, altSave.y, altSave.pending})
 	}
-	points = append(points, reflowPoint{}) // anchor the top of a scrolled viewport
+	points = append(points, reflowPoint{}, reflowPoint{}) // active top and viewport
 	s.reflow(cols, rows, points)
 	c.x, c.y, c.pending = points[0].x, points[0].y, points[0].pending
 	c.saved.x, c.saved.y, c.saved.pending = points[1].x, points[1].y, points[1].pending

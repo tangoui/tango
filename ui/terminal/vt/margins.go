@@ -56,7 +56,14 @@ func (t *Terminal) rowRight() int {
 }
 
 func (t *Terminal) printRight() int {
-	end := t.rowRight()
+	return t.lineRight(t.s.Line(t.cy))
+}
+
+func (t *Terminal) lineRight(l *Line) int {
+	end := t.cols - 1
+	if l.Size != RowSingle {
+		end = max(t.cols/2, 1) - 1
+	}
 	if t.cx <= t.margins.right {
 		return min(end, t.margins.right)
 	}
