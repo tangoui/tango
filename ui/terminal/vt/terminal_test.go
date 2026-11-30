@@ -559,7 +559,7 @@ func TestTerminalRIS(t *testing.T) {
 
 func TestTerminalIgnoresUnknown(t *testing.T) {
 	term := newTerm(5, 2, nil)
-	write(term, "\x1b[?1049h\x1b[>c\x1b[!p\x1b[5 q\x1b(0\x1bP1$qm\x1b\\\x1b_x\x1b\\\x07\x0e\x0fa\x1b[99z")
+	write(term, "\x1b[?9999h\x1b[>c\x1b[!Q\x1b[5 Q\x1b(Q\x1bP1$qm\x1b\\\x1b_x\x1b\\\x07\x0e\x0fa\x1b[99z")
 	wantText(t, term, "a")
 }
 

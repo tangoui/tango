@@ -10,6 +10,9 @@ const da1Reply = "\x1b[?1;2c"
 // ignored.
 func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 	if len(inter) > 0 {
+		if len(inter) == 1 && inter[0] == '!' && private == 0 && final == 'p' {
+			t.softReset()
+		}
 		if len(inter) == 1 && inter[0] == ' ' && private == 0 && final == 'q' {
 			t.setCursorStyle(p)
 		}
@@ -33,9 +36,11 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 	case '?':
 		switch final {
 		case 'h':
-			t.setModes(p, true)
+			t.setModes(p, true, true)
 		case 'l':
-			t.setModes(p, false)
+			t.setModes(p, true, false)
+		case 's', 'r':
+			t.saveModes(p, final == 's')
 		case 'J': // DECSED: no protected cells yet, so as ED
 			t.eraseDisplay(p.Get(0, 0))
 		case 'K': // DECSEL
@@ -50,6 +55,19 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 	// overflow a 32-bit int; no count does more than the screen size.
 	n := min(p.Get(0, 1), max(t.cols, t.rows))
 	switch final {
+	case 'h', 'l':
+		t.setModes(p, false, final == 'h')
+	case 'I':
+		t.tab(n, 1)
+	case 'Z':
+		t.tab(n, -1)
+	case 'g':
+		switch p.Get(0, 0) {
+		case 0:
+			t.tabs[t.cx] = false
+		case 3:
+			clear(t.tabs)
+		}
 	case 'A': // CUU
 		t.relative(t.cx, t.cy-n)
 	case 'B', 'e': // CUD, VPR
@@ -141,42 +159,15 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 // moveTo puts the cursor at (x, y), clamped to the screen, and cancels a
 // pending wrap.
 func (t *Terminal) moveTo(x, y int) {
-	t.cx = min(max(x, 0), t.cols-1)
 	t.cy = min(max(y, 0), t.rows-1)
+	t.cx = min(max(x, 0), t.rowRight())
 	t.pending = false
 }
 
 // setModes handles DECSET (on) and DECRST.
-func (t *Terminal) setModes(p *Params, on bool) {
+func (t *Terminal) setModes(p *Params, dec, on bool) {
 	for i := range p.Len() {
-		switch mode := p.Sub(i)[0]; mode {
-		case 47, 1047, 1049:
-			t.setAlternate(mode, on)
-		case 1048:
-			if on {
-				t.saved = t.captureCursor()
-			} else {
-				t.restoreCursor(t.saved)
-			}
-		case 1:
-			t.modes.AppCursor = on
-		case 6:
-			t.margins.origin = on
-			t.address(0, 0)
-		case 7:
-			t.modes.AutoWrap = on
-		case 12:
-			t.setCursorBlink(on)
-		case 25:
-			t.modes.ShowCursor = on
-		case 69:
-			t.margins.horizontal = on
-			if !on {
-				t.margins.left, t.margins.right = 0, t.cols-1
-			}
-		case 2004:
-			t.modes.BracketedPaste = on
-		}
+		t.setMode(p.Get(i, 0), dec, on)
 	}
 }
 

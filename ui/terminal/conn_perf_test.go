@@ -84,3 +84,17 @@ func TestStartResizeDoesNotBlockClose(t *testing.T) {
 		t.Fatal("Start did not finish after Close released the Conn")
 	}
 }
+
+func TestTerminalDECCOLMResizesConn(t *testing.T) {
+	conn := newPipeConn()
+	term := New(Options{Conn: conn})
+	t.Cleanup(func() { _ = term.Close() })
+	term.Resize(80, 24, 800, 480)
+	term.feed([]byte("\x1b[?3h\x1b[?40h\x1b[?3h"))
+	term.feed([]byte("\x1b[?3h"))
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
+	if n := len(conn.resizes); n != 2 || conn.resizes[n-1] != [4]int{132, 24, 1320, 480} {
+		t.Fatalf("resize calls = %v", conn.resizes)
+	}
+}

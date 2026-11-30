@@ -48,16 +48,24 @@ func (t *Terminal) setMarginPair(p *Params, horizontal bool) {
 	t.address(0, 0)
 }
 
-func (t *Terminal) printRight() int {
-	if t.cx <= t.margins.right {
-		return t.margins.right
+func (t *Terminal) rowRight() int {
+	if t.s.Line(t.cy).Size != RowSingle {
+		return max(t.cols/2, 1) - 1
 	}
 	return t.cols - 1
 }
 
+func (t *Terminal) printRight() int {
+	end := t.rowRight()
+	if t.cx <= t.margins.right {
+		return min(end, t.margins.right)
+	}
+	return end
+}
+
 func (t *Terminal) carriageColumn() int {
 	if t.cx >= t.margins.left {
-		return t.margins.left
+		return min(t.margins.left, t.rowRight())
 	}
 	return 0
 }

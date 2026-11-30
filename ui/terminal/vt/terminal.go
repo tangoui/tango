@@ -32,6 +32,15 @@ type Modes struct {
 	ShowCursor      bool // DECTCEM (?25): the cursor is visible
 	AutoWrap        bool // DECAWM (?7): printing past the last column wraps
 	AlternateScreen bool // the alternate screen buffer is active
+	AppKeypad       bool
+	ReverseVideo    bool
+	AlternateScroll bool
+	FocusReporting  bool
+	Backarrow       bool
+	NoAutoRepeat    bool
+	Newline         bool
+	MouseTracking   MouseTracking
+	MouseFormat     MouseFormat
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
@@ -41,7 +50,7 @@ type savedCursor struct {
 	x, y     int
 	pending  bool
 	pen      Style
-	gl       uint8
+	charset  charsetState
 	autoWrap bool
 	origin   bool
 }
@@ -88,12 +97,15 @@ type Terminal struct {
 	penGen uint32
 	penOK  bool
 
-	saved       savedCursor
-	modes       Modes
-	title       string
-	cursorStyle CursorStyle
-	scoX, scoY  int
-	gl          uint8 // 0 after SI (G0), 1 after SO (G1); mapping is M2
+	saved                                                                       savedCursor
+	modes                                                                       Modes
+	title                                                                       string
+	cursorStyle                                                                 CursorStyle
+	scoX, scoY                                                                  int
+	charset                                                                     charsetState
+	tabs                                                                        []bool
+	savedModes                                                                  map[int]bool
+	insertMode, newlineMode, allowColumns, keepColumns, columnMode, reverseWrap bool
 
 	// Rows of the viewport changed since TakeDirty; see TakeDirty and
 	// TakeScroll.
@@ -120,6 +132,7 @@ func New(o Options) *Terminal {
 	t.inactiveCursor.saved.autoWrap = true
 	t.cols, t.rows = t.s.Size()
 	t.resetMargins()
+	t.resizeTabs(t.cols)
 	t.dirty = make([]bool, t.rows)
 	t.allDirty = true
 	t.p = NewParser((*handler)(t))
@@ -180,6 +193,7 @@ func (t *Terminal) Resize(cols, rows int) {
 		t.altSave.pending = false
 	}
 	t.cols, t.rows = cols, rows
+	t.resizeTabs(cols)
 	oldMargins := t.margins
 	t.resetMargins()
 	t.margins.origin, t.margins.horizontal = oldMargins.origin, oldMargins.horizontal
@@ -348,6 +362,7 @@ func (t *Terminal) index() {
 		return
 	}
 	t.cy = min(t.cy+1, t.rows-1)
+	t.cx = min(t.cx, t.rowRight())
 }
 
 // scrollUp scrolls the whole screen up a line into the scrollback.
@@ -383,7 +398,7 @@ func (t *Terminal) scrollUp() {
 // wrap performs the pending wrap: it marks the current line as continued
 // and moves to the start of the next.
 func (t *Terminal) wrap() {
-	if t.margins.left == 0 && t.printRight() == t.cols-1 {
+	if t.margins.left == 0 && t.printRight() == t.rowRight() {
 		t.s.Line(t.cy).Wrapped = true
 	}
 	t.pending = false
@@ -394,6 +409,7 @@ func (t *Terminal) wrap() {
 // startPrint resolves a pending wrap before a character of width w is
 // printed and reports whether it can be printed.
 func (t *Terminal) startPrint(w int) bool {
+	t.cx = min(t.cx, t.rowRight())
 	if t.pending {
 		if t.modes.AutoWrap {
 			t.wrap()
@@ -418,6 +434,10 @@ func (t *Terminal) startPrint(w int) bool {
 
 // printASCII writes a run of printable ASCII at the cursor.
 func (t *Terminal) printASCII(b []byte) {
+	for len(b) != 0 && (t.charset.g[t.charset.gl] != 0 && t.charset.g[t.charset.gl] != 'B' || t.charset.single != 0) {
+		t.print(t.charset.mapGL(b[0]))
+		b = b[1:]
+	}
 	for len(b) > 0 {
 		t.startPrint(1)
 		right := t.printRight()
@@ -430,6 +450,9 @@ func (t *Terminal) printASCII(b []byte) {
 		l := t.s.Line(t.cy)
 		x := t.cx
 		n := min(len(b), right+1-x)
+		if t.insertMode {
+			t.editChars(t.cy, n, true)
+		}
 		t.splitWide(l, x, x+n)
 		if len(l.comb) > 0 {
 			l.clearCombining(x, x+n)
@@ -479,6 +502,9 @@ func (t *Terminal) print(r rune) {
 	st := t.penIndex()
 	l := t.s.Line(t.cy)
 	x := t.cx
+	if t.insertMode {
+		t.editChars(t.cy, w, true)
+	}
 	t.splitWide(l, x, x+w)
 	l.clearCombining(x, x+w)
 	l.Cells[x] = Cell{Rune: r, Style: st, Width: uint8(w)}
@@ -530,23 +556,31 @@ func (t *Terminal) sendReply(b []byte) {
 func (t *Terminal) execute(c byte) {
 	switch c {
 	case 0x08: // BS
+		if t.reverseWrap && t.modes.AutoWrap && t.cx == t.carriageColumn() && t.cy > t.margins.top && t.s.Line(t.cy-1).Wrapped {
+			t.cy--
+			t.cx = t.rowRight()
+			t.pending = false
+			return
+		}
 		t.pending = false
 		if t.cx > 0 {
 			t.cx--
 		}
 	case 0x09: // HT: next multiple of 8, stopping at the last column
-		t.pending = false
-		t.cx = min((t.cx/8+1)*8, t.cols-1)
+		t.tab(1, 1)
 	case 0x0A, 0x0B, 0x0C: // LF, VT, FF
 		t.pending = false
+		if t.newlineMode {
+			t.cx = t.carriageColumn()
+		}
 		t.index()
 	case 0x0D: // CR
 		t.pending = false
 		t.cx = t.carriageColumn()
 	case 0x0E: // SO
-		t.gl = 1
+		t.charset.gl = 1
 	case 0x0F: // SI
-		t.gl = 0
+		t.charset.gl = 0
 	}
 	// BEL and the rest are ignored.
 }
@@ -554,13 +588,32 @@ func (t *Terminal) execute(c byte) {
 // esc handles an escape sequence.
 func (t *Terminal) esc(inter []byte, final byte) {
 	if len(inter) > 0 {
-		return // charset designations and the rest are M2
+		if len(inter) == 1 {
+			if inter[0] == '#' {
+				t.setRowSize(final)
+			} else {
+				t.charset.designate(inter[0], final)
+			}
+		}
+		return
 	}
 	switch final {
 	case '7': // DECSC
 		t.saved = t.captureCursor()
 	case '8': // DECRC
 		t.restoreCursor(t.saved)
+	case '=':
+		t.modes.AppKeypad = true
+	case '>':
+		t.modes.AppKeypad = false
+	case 'H':
+		t.tabs[t.cx] = true
+	case 'N', 'O':
+		t.charset.single = final - 'N' + 2
+	case 'n', 'o':
+		t.charset.gl = final - 'n' + 2
+	case '~', '}', '|':
+		t.charset.gr = '~' - final + 1
 	case 'D': // IND
 		t.pending = false
 		t.index()
@@ -574,6 +627,7 @@ func (t *Terminal) esc(inter []byte, final byte) {
 			t.shiftRegion(t.margins.top, t.margins.bottom, -1)
 		} else {
 			t.cy = max(t.cy-1, 0)
+			t.cx = min(t.cx, t.rowRight())
 		}
 	case 'c': // RIS
 		t.resetAll()
@@ -595,7 +649,11 @@ func (t *Terminal) resetAll() {
 	t.modes = defaultModes()
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
-	t.gl = 0
+	t.charset = charsetState{}
+	t.tabs = t.tabs[:0]
+	t.resizeTabs(t.cols)
+	t.savedModes = nil
+	t.insertMode, t.newlineMode, t.allowColumns, t.keepColumns, t.columnMode, t.reverseWrap = false, false, false, false, false, false
 	t.layoutVersion++
 	t.markAll()
 }

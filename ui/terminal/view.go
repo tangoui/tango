@@ -281,9 +281,15 @@ func (w *ViewW) fastEvent(ev input.Event) bool {
 		}
 		mods := e.Mods
 		v := w.t.Lock()
-		b, ok := vt.EncodeKey(e, v.Modes())
+		modes := v.Modes()
 		w.t.Unlock()
+		if e.Repeat && modes.NoAutoRepeat {
+			w.vs.fastSwallow = true
+			return true
+		}
+		b, ok := vt.EncodeKey(e, modes)
 		if ok && mods&(input.ModCtrl|input.ModAlt|input.ModMeta) == 0 {
+			w.vs.fastSwallow = modes.AppKeypad && isNumpad(e.Key)
 			w.fastInputSideEffects()
 			w.sendInput(b, false)
 			return true // Enter, arrows, Backspace and other non-text keys
@@ -500,6 +506,10 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 			if e.Key == input.KeyTab && e.Mods.Has(input.ModCtrl) {
 				continue // the toolkit's "leave the terminal" key
 			}
+			if e.Repeat && modes.NoAutoRepeat {
+				swallow = true
+				continue
+			}
 			ev := e
 			if isMac && !w.optionAsMeta {
 				ev.Mods &^= input.ModAlt // Option composes characters
@@ -516,7 +526,7 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 				continue
 			}
 			out = append(out, effect{send: b})
-			swallow = ev.Mods&(input.ModCtrl|input.ModAlt) != 0
+			swallow = ev.Mods&(input.ModCtrl|input.ModAlt) != 0 || modes.AppKeypad && isNumpad(ev.Key)
 		case input.TextInput:
 			if swallow {
 				swallow = false
@@ -529,6 +539,10 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 		}
 	}
 	return out
+}
+
+func isNumpad(key input.Key) bool {
+	return key >= input.KeyNumpad0 && key <= input.KeyNumpadEnter
 }
 
 // isText reports whether e is committed text other than a lone control

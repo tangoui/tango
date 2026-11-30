@@ -22,7 +22,7 @@ func (t *Terminal) loadScreenCursor(c screenCursor) {
 
 func (t *Terminal) captureCursor() savedCursor {
 	return savedCursor{
-		x: t.cx, y: t.cy, pending: t.pending, pen: t.pen, gl: t.gl,
+		x: t.cx, y: t.cy, pending: t.pending, pen: t.pen, charset: t.charset,
 		autoWrap: t.modes.AutoWrap, origin: t.margins.origin,
 	}
 }
@@ -31,7 +31,7 @@ func (t *Terminal) restoreCursor(c savedCursor) {
 	t.cx, t.cy = min(c.x, t.cols-1), min(c.y, t.rows-1)
 	t.pending = c.pending && c.x == t.printRight()
 	t.setPen(c.pen)
-	t.gl = c.gl
+	t.charset = c.charset
 	t.modes.AutoWrap = c.autoWrap
 	t.margins.origin = c.origin
 }

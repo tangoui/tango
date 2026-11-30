@@ -213,6 +213,9 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	w.t.Unlock()
 	w.t.perf.snapshotBytes.Store(uint64(snapshotBytes(snap)))
 
+	if snap.Modes.ReverseVideo {
+		sch.Foreground, sch.Background = sch.Background, sch.Foreground
+	}
 	f := &frame{l: l, r: r, m: m, sch: &sch, styles: snap.Styles()}
 	if sch.SelectionForeground.A != 0 {
 		f.selFg = sch.SelectionForeground
@@ -230,7 +233,24 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 			lo, hi, _ = rowRange(line, vs.evicted+snap.ScrollbackLen()-snap.ViewOffset()+y, selA, selB)
 		}
 		key := rowCacheKey{id: snap.Rows[y].ID, version: snap.Rows[y].Version, cols: snap.Cols, metrics: m, scheme: sch, selLo: lo, selHi: hi}
-		w.paintRow(f, line, top, lo, hi, key)
+		if line.Size == vt.RowSingle {
+			w.paintRow(f, line, top, lo, hi, key)
+		} else {
+			l.Clip(geom.Rect{X: r.X, Y: top, W: r.W, H: m.lineH}, geom.Radii{})
+			origin := geom.Pt(r.X, top)
+			scaleY := float32(1)
+			if line.Size != vt.RowDoubleWidth {
+				scaleY = 2
+			}
+			transform := geom.ScaleAround(2, scaleY, origin)
+			if line.Size == vt.RowDoubleHeightBottom {
+				transform.F -= m.lineH
+			}
+			l.Transform(transform)
+			w.paintRow(f, line, top, lo, hi, key)
+			l.Pop()
+			l.Pop()
+		}
 	}
 	first := int(snap.Evicted()) + snap.ScrollbackLen() - snap.ViewOffset()
 	link := w.hoverLink(f, first, vrows, snap.Cols)
@@ -346,6 +366,12 @@ func buildRowPlan(line *vt.Line, selLo, selHi int, selectionColor bool) *rowPlan
 		}
 		sel := selectionColor && x >= selLo && x < selHi
 		marks := line.Combining(x)
+		if len(marks) == 0 && isGridGlyph(c.Rune) {
+			flush()
+			plan.segments = append(plan.segments, rowSegment{x: x, n: int(c.Width), idx: c.Style, runes: []rune{c.Rune}, selected: sel, single: true})
+			x += int(c.Width)
+			continue
+		}
 		if c.Width > 1 || len(marks) > 0 {
 			flush()
 			if c.Rune != 0 {
@@ -394,6 +420,10 @@ func (w *ViewW) drawRunes(f *frame, rs []rune, x, n int, top float32, attr vt.At
 	}
 	if attr&vt.AttrStrike != 0 {
 		l.Fill(geom.Rect{X: cell.X, Y: top + float32(int(f.m.lineH/2)), W: cell.W, H: 1}, geom.Radii{}, fg)
+	}
+	if len(rs) == 1 && isGridGlyph(rs[0]) {
+		drawGridGlyph(l, cell, rs[0], fg)
+		return
 	}
 	lead, trail := 0, len(rs)
 	if !single {

@@ -82,6 +82,7 @@ type Line struct {
 	Cells   []Cell
 	Wrapped bool // the line continues on the next row (soft wrap)
 	Dirty   bool // changed since the flag was last cleared
+	Size    RowSize
 
 	// comb holds the combining marks of cells that have any, sorted by
 	// column. Most lines have none.
@@ -194,6 +195,7 @@ func (l *Line) clear(cols int) {
 	clear(l.comb)
 	l.comb = l.comb[:0]
 	l.Wrapped = false
+	l.Size = RowSingle
 	l.Dirty = true
 }
 

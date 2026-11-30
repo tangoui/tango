@@ -34,6 +34,7 @@ type SnapshotRow struct {
 	Version   uint64
 	Cells     []Cell
 	Wrapped   bool
+	Size      RowSize
 	Combining []SnapshotCombining
 	line      Line
 }
@@ -111,8 +112,9 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		ID:      id,
 		Cells:   append([]Cell(nil), line.Cells...),
 		Wrapped: line.Wrapped,
+		Size:    line.Size,
 	}
-	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped}
+	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped, Size: line.Size}
 	for x, c := range line.Cells {
 		if c.Rune == 0 {
 			continue
@@ -129,7 +131,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 }
 
 func snapshotLineEqual(line *Line, row SnapshotRow) bool {
-	if line.Wrapped != row.Wrapped || len(line.Cells) != len(row.Cells) {
+	if line.Wrapped != row.Wrapped || line.Size != row.Size || len(line.Cells) != len(row.Cells) {
 		return false
 	}
 	for i := range line.Cells {
@@ -157,6 +159,9 @@ func (s *Snapshot) Release() {}
 
 func snapshotRowVersion(row SnapshotRow) uint64 {
 	h := fnv.New64a()
+	if row.Size != RowSingle {
+		_, _ = h.Write([]byte{byte(row.Size)})
+	}
 	for _, c := range row.Cells {
 		_, _ = h.Write([]byte{byte(c.Rune), byte(c.Rune >> 8), byte(c.Rune >> 16), byte(c.Rune >> 24), byte(c.Style), byte(c.Style >> 8), c.Width})
 	}
