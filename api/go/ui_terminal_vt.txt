@@ -121,6 +121,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) TakeScroll() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Title() string
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) WorkingDirectory() Directory
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Write([]byte)
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) WriteReplay([]byte) error
 pkg github.com/tangoui/tango/ui/terminal/vt, method (Color) Index() uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, method (Color) Kind() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (Color) RGB() (uint8, uint8, uint8)

@@ -21,6 +21,57 @@ func stateStream(t testing.TB, src *Terminal, options StateOptions) []byte {
 	return wire[len("prefix"):]
 }
 
+func TestWriteReplayRejectsTrailingOutput(t *testing.T) {
+	src := New(Options{Cols: 8, Rows: 3})
+	src.Write([]byte("state"))
+	wire := stateStream(t, src, StateOptions{})
+	var completed, events, replies int
+	var reported error
+	dst := NewReplayTarget(Options{
+		Cols: 8, Rows: 3,
+		OnEvent: func(Event) { events++ },
+		Reply:   func([]byte) { replies++ },
+	}, func(err error) {
+		completed++
+		reported = err
+	})
+	data := append(wire, []byte("\x1b]0;unexpected\x07\x1b[6nprint")...)
+	if err := dst.WriteReplay(data); err == nil || err != reported {
+		t.Fatalf("WriteReplay error %v, callback error %v", err, reported)
+	}
+	if completed != 1 || events != 0 || replies != 0 || dst.Title() != "" || dst.Screen().ViewLine(0).Cells[0].Rune != 0 {
+		t.Fatalf("rejected prelude changed state: callbacks=%d, events=%d, replies=%d", completed, events, replies)
+	}
+}
+
+func TestWriteReplayAfterCompletion(t *testing.T) {
+	src := New(Options{Cols: 8, Rows: 3})
+	src.Write([]byte("before"))
+	wire := stateStream(t, src, StateOptions{})
+	var completed int
+	dst := NewReplayTarget(Options{Cols: 8, Rows: 3}, func(err error) {
+		if err != nil {
+			t.Fatalf("replay rejected: %v", err)
+		}
+		completed++
+	})
+	for i := range wire {
+		if err := dst.WriteReplay(wire[i : i+1]); err != nil {
+			t.Fatalf("byte %d: %v", i, err)
+		}
+	}
+	if completed != 1 {
+		t.Fatalf("completion calls = %d, want 1", completed)
+	}
+	if err := dst.WriteReplay([]byte("X")); err == nil {
+		t.Fatal("accepted a prelude fragment after completion")
+	}
+	dst.Write([]byte("Y"))
+	if c := dst.Screen().ViewLine(0).Cells[6].Rune; c != 'Y' {
+		t.Fatalf("first live cell = %q, want Y", c)
+	}
+}
+
 func restoreState(t testing.TB, src *Terminal, options Options, wire []byte, chunk int) *Terminal {
 	t.Helper()
 	options.Cols, options.Rows = src.cols, src.rows

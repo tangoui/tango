@@ -52,7 +52,7 @@ func (t *Terminal) WriteReplay(b []byte) error
 
 | 方案 | 取舍 |
 | --- | --- |
-| 显式 `NewRemote` 与单一 `ReadUpdate` | 构造时验证 `Options.Conn`，所有更新走同一个读泵，远端配置集中，`Conn`、`Options` 以及 `New` 的签名和普通读循环可以原样保留。ohtty 能直接映射其 `AttachStart`、`ReplayChunk`、`ReplayEnd`、`Output` 和 `GridResize`。选择此方案。 |
+| 显式 `NewRemote` 与单一 `ReadUpdate` | 构造时验证 `Options.Conn`，所有更新走同一个读泵，远端配置集中，`Conn`、`Options` 以及 `New` 的签名和普通读循环可以原样保留。ohssh 能直接映射其 `AttachStart`、`ReplayChunk`、`ReplayEnd`、`Output` 和 `GridResize`。选择此方案。 |
 | 在 `New` 中自动识别 `ReadUpdate`，通过 `Options` 配置 | 调用最短，但同一个 Conn 会因方法集变化而切换语义。扩展 `Options` 字段会影响使用未命名复合字面量的调用方，连接包装也容易意外丢掉该能力。 |
 | 保持 `Read`，由宿主单独推送重放和尺寸 | 现有适配容易加方法，但宿主还得协调 Read 批次边界、尺寸插入顺序和锁。复用普通 VT 控制序列做流标记又会把接入元数据与 PTY 字节混在一起。 |
 
