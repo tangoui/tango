@@ -45,7 +45,7 @@ StartAccessory bool
 - 撤回接受 `Send` 返回的 id，重复撤回或撤回已消失的 id 可以成功。空 id 报错。后端缺少能力时返回 `notify.ErrUnsupported`，已退出应用返回 `tango.ErrNotRunning`。macOS 撤回本 bundle 的已送达通知，也会取消同进程内尚待授权或原生提交的对应即时通知。Linux 的全部撤回覆盖本进程追踪的通知。Windows toast 使用当前 AUMID 的历史，气泡仅支持本进程当前一条。
 - `StartAccessory` 的零值保留原启动策略。需要它时，在 macOS 的 `NSApplication` 初始化阶段选 accessory，沿用 `LSBackgroundOnly` 优先级。Windows、Linux 用现有托盘和末窗选项。已有函数签名保留。新增字段保留零值行为，使用无键结构体字面量的调用者须补字段，仓库调用点检查后在变更日志写明影响。
 
-## 任务 1　建立最小验证样例
+### Task 1: 建立最小验证样例
 
 - [ ] 编写 `TestParseLaunchRole` 和 `TestWindowLaunchArguments`。显式 `daemon` 进入菜单栏角色，默认启动和 `window` 进入窗口角色。启动目标来自当前可执行文件的 `.app`，带空格的路径完整保留，数据随窗口角色参数传入。后台测试命令含 `-g` 与 `--env TANGO_LAUNCH_BACKGROUND=1`。
 - [ ] 运行 `go test ./examples/trayonly-demo -run 'TestParseLaunchRole|TestWindowLaunchArguments'`，确认缺失入口导致失败。实现最小样例后重跑。
@@ -54,21 +54,24 @@ StartAccessory bool
 - [ ] 运行 `go run ./cmd/tan build -C examples/trayonly-demo -o "$TRAYONLY_BUILD_DIR"` 并用 `codesign --verify --strict` 校验样例 `.app`。安装测试 bundle 到 `~/Applications`。用 `open -g -n --env TANGO_LAUNCH_BACKGROUND=1 <样例 .app> --args daemon` 启动。记录菜单栏 PID、零窗口、托盘菜单响应、窗口角色 PID、各自第二次启动走 IPC、关闭窗口后的进程状态。用后台可访问性或按 bundle 标识采样 `NSRunningApplication.activationPolicy` 检查启动首段是否为 regular，并记录采样间隔与局限。
 - [ ] `go test ./examples/trayonly-demo ./sys/{appctl,tray,single}` 通过后提交 `examples: demonstrate a windowless tray app`。
 
-## 任务 2　通知数据与撤回公共入口
+### Task 2: 通知数据与撤回公共入口
 
 - [ ] 编写 fake 测试。`TestClickWithData` 断言两种回调在主线程各收到一次且 `Data` 字节一致。`TestClickWithDataLaunch` 覆盖 `Run` 前注册、`OnReady` 注册以及旧通知没有数据的三种情况。`TestClickWithDataAfterHandlerPanic` 确认一个回调 panic 后后续仍运行。`TestNotificationDataLimit` 覆盖空值、恰好 1024 字节、超过上限及多字节文本。`TestRemoveDelivered` 覆盖单条、整批、无关 id、重复撤回、空 id、后端错误、缺少可选能力与退出后调用。
 - [ ] 运行 `go test ./sys/notify -run 'TestClickWithData|TestNotificationDataLimit|TestRemoveDelivered'`，确认新 API 尚不存在。保留 `platform.Notifier` 签名，将 `Data` 传入 `platform.Notification`，添加可选 `platform.NotificationRemover`，方法为 `RemoveDeliveredNotification(id string) error` 和 `RemoveAllDeliveredNotifications() error`。
 - [ ] 复用 `AppNotificationOpened` 和现有启动重放。共享一个 `OnEventKind` 监听器，两种注册进入同一有序回调列表。保留当前通知的直接回调，由 `Send` 捕获数据。fake 用现有 `AppEvent` 模拟旧通知点击，并移除被撤回记录的点击闭包。
 - [ ] 同步公开 API 快照及 `CHANGELOG.md`。运行 `go test ./sys/notify ./internal/platform/fake .`、`go test -race ./sys/notify`、`go run ./internal/cmd/apitxt -check`，通过后提交 `notify: expose notification data and retraction`。
 
-## 任务 3　平台能力
+### Task 3: 平台能力
 
 - [ ] **macOS**。`TestNotificationUserInfoData` 直接检查 Foundation 对象上的空值、旧键缺失及非 ASCII、含 NUL 的数据往返。`TestNotificationRemoveWhileAuthorizing` 检查单条撤回与全部撤回后首次授权回调不会重新发出已撤回的消息。将数据写入 `UNMutableNotificationContent.userInfo` 的 Tango 命名键。委托在原生回调有效期内拷贝 request id 和数据后通过 `mainHop` 转交。当前运行使用已有闭包路径，旧通知走 `AppNotificationOpened` 并带 `NotificationData`。用 UNUserNotificationCenter 的按 id 与全部 delivered 撤回 API，同时清理本进程对应的点击、待授权任务及提交竞态。执行 `go test ./internal/platform/darwin ./sys/notify`，先确认测试失败再实现并重跑。
 - [ ] **Linux**。`TestNotifyCloseArgs` 验证 `CloseNotification` 参数为 `(uint32,)`。`TestNotificationCleanup` 验证收到 `NotificationClosed` 后不再追踪该 ID，调用撤回失败可重试，服务所有者变化后旧 ID 不会用于新服务。复用 D-Bus 连接和 `Notify` 返回的服务端 ID，按 Tango ID 映射拥有者及其服务端 ID。`ActionInvoked` 消费回调，`NotificationClosed` 清除记录。`RemoveAllDelivered` 遍历已追踪的 ID 并保留失败项。
 - [ ] **Windows**。`TestToastTag` 验证 tag 对同一 ID 稳定、不同输入有区分且长度不超过 16。沿用 WinRT COM 封装，给 toast 设置 tag，以 AUMID 调 `ToastNotificationHistory` 的按 tag 删除和 `Clear`。toast 已从 Go 的活跃列表中淘汰仍可按 tag 撤回。`TestBalloonRetraction` 验证撤回只涉及通知气泡，撤回的 id 与当前气泡对应才清理回调。旧系统或 toast 不可用时使用气泡路径，注明系统启动应用及传回上次运行数据的限制。对应 Linux、Windows 测试沿用源码构建约束。
 - [ ] 运行 `GOOS=linux GOARCH=amd64 go vet ./internal/platform/linux ./sys/notify`、`GOOS=windows GOARCH=amd64 go vet ./internal/platform/windows ./sys/notify`，并分别用 `go test -c -o` 输出到外部临时目录验证原生测试文件编译。按平台拆分小提交。macOS 用真实系统通知验收，Linux、Windows 写明编译与实机验证的差别。
 
-## 任务 4　样例集成、macOS 实测及指南
+### Task 4: 样例集成、macOS 实测及指南
+
+- [ ] 分别在只有 daemon、两个角色都运行、两个角色都退出时点击 daemon 发出的通知。记录 OS 首先把 `OnClickWithData` 交给哪个 PID，以及 daemon 最终收到的 id 和数据。窗口收到点击时通过同一 bundle 的 `daemon` 参数和 `sys/single` 转交，daemon 已退出时由该启动承接同一组参数。
+- [ ] 验收结束时只撤回样例 bundle 的测试通知，退出两个角色，移除本次安装的样例 bundle，核对进程和安装路径已清理。
 
 - [ ] 若任务 1 的常规策略在 `OnReady` 前已生效，扩充 `TestPolicyFor` 验证显式 accessory 优先于普通启动，`LSBackgroundOnly` 保留最高优先级，默认值及热重载行为保持原语义。验证用例先失败，再将 `Options.StartAccessory` 通过 `platform.AppOptions` 接到 AppKit 设定初始策略。显式 accessory 也跳过启动中的主动激活。重新打包，用任务 1 的相同方法核验。更新 `api/go/tango.txt` 及变更日志。
 - [ ] 样例发出两条可区分通知，使用测试数据标识不同会话与分屏。`OnClickWithData` 在 `Run` 前注册，菜单栏收到点击会携带数据启动或通知已有窗口，窗口记录目标并展示。覆盖进程已运行时的点击、完全退出后正常打开再点击旧通知、完全退出后由通知点击冷启动、两条通知的单条撤回和全部撤回。记录 PID、通知 id、数据与后台 GUI 操作证据。测试过程中只撤回样例 bundle 的通知。
