@@ -194,7 +194,7 @@ func buildTarget(ctx context.Context, cfg *Config, t target, dir string, debug b
 		if err := buildDesktopHelpers(ctx, cfg, &a); err != nil {
 			return a, err
 		}
-		return a, adhocSign(ctx, a.path)
+		return a, adhocSignMacApp(ctx, a.path)
 	case "windows":
 		// The icon, manifest and version information go in as a .syso
 		// that exists only while go build runs (winres.go).
@@ -352,7 +352,10 @@ func writeBundle(cfg *Config, app string) error {
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), infoPlist(cfg, icon), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(contents, "PkgInfo"), []byte("APPL????"), 0o644)
+	if err := os.WriteFile(filepath.Join(contents, "PkgInfo"), []byte("APPL????"), 0o644); err != nil {
+		return err
+	}
+	return writeMacHelperApps(cfg, app, icon)
 }
 
 // adhocSign signs a bundle ad hoc, on macOS, so its code signature covers

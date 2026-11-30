@@ -113,11 +113,11 @@ app := tango.New(tango.Options{
 })
 ```
 
-在 `OnReady` 中使用 `tray.New` 创建图标和菜单。应用可以从零窗口启动，事件循环持续运行到调用 `App.Quit`。`StartAccessory` 在 macOS 的 AppKit 启动前设定策略，`appctl.SetDockVisible` 可在运行中切换。macOS 在应用接管前可能短暂登记普通进程，后台测试用 `open -g` 启动。
+在 `OnReady` 中使用 `tray.New` 创建图标和菜单。应用可以从零窗口启动，事件循环持续运行到调用 `App.Quit`。`StartAccessory` 设置 AppKit 的策略，`appctl.SetDockVisible` 可在运行中切换。独立的后台角色可使用 `macos.helperApps` 打包，系统从进程启动时就读取辅助包的 `LSUIElement`。 [macOS 辅助 App](/guide/packaging#macos-辅助-app)
 
-同一个 `.app` 可以按启动参数分为 `daemon` 和 `window` 两个进程。给两个角色不同的 `single.Claim` 键，各自只保留一个主实例。在 macOS，菜单通过 `open -n <应用.app> --args window` 打开窗口角色。窗口角色采用普通 Dock 策略，可设置 `QuitOnLastClose` 在关闭窗口后退出。
+用 `appctl.LaunchHelper("daemon", "daemon")` 从主 App 启动后台角色，从后台菜单调用 `appctl.LaunchMain("window")` 打开主窗口。Linux 和 Windows 用相同入口启动当前可执行文件，应用通过传入的参数区分角色。给两个角色不同的 `single.Claim` 键，重复启动时由各自的主实例接收参数。
 
-两个角色都注册 `notify.OnClickWithData`。如果窗口先收到点击，将 id 和数据转发给 daemon。daemon 已退出时，以同样的参数启动它。完整示例见 `examples/trayonly-demo`。[通知](/guide/system/notify)
+macOS 给发通知的辅助 App 单独授权，按其显示名和图标展示通知。点击送回辅助 App，系统可为此冷启动它。辅助进程应能识别无参数启动，并注册 `notify.OnClickWithData` 来接收 ID 和目标数据，再按需启动主窗口。两个包都发送通知时，给辅助 App 使用可区分的显示名，便于用户在系统设置里管理各自的权限。完整示例见 `examples/trayonly-demo`。 [通知](/guide/system/notify)
 
 ## 相关
 

@@ -157,6 +157,10 @@ func TestRunSignMacHelpers(t *testing.T) {
 	if err := os.WriteFile(helper, []byte("helper"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	agent := filepath.Join(helpers, "agent.app")
+	if err := os.MkdirAll(filepath.Join(agent, "Contents", "MacOS"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(helpers, "README"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +170,9 @@ func TestRunSignMacHelpers(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "codesign"), []byte(`#!/bin/sh
 printf '%s\t' "$@" >> "$TAN_TEST_CODESIGN_LOG"
 printf '\n' >> "$TAN_TEST_CODESIGN_LOG"
+for arg do
+	if [ -n "$TAN_TEST_CODESIGN_FAIL" ] && [ "$arg" = "$TAN_TEST_CODESIGN_FAIL" ]; then exit 1; fi
+done
 `), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -177,10 +184,22 @@ printf '\n' >> "$TAN_TEST_CODESIGN_LOG"
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Join(codesignArgs(identity, "", helper), "\t") + "\t\n" +
+	want := strings.Join(codesignArgs(identity, "", agent), "\t") + "\t\n" +
+		strings.Join(codesignArgs(identity, "", helper), "\t") + "\t\n" +
 		strings.Join(codesignArgs(identity, entitlements, app), "\t") + "\t\n" +
-		"--verify\t--strict\t--verbose=2\t" + app + "\t\n"
+		"--verify\t--deep\t--strict\t--verbose=2\t" + app + "\t\n"
 	if string(got) != want {
 		t.Fatalf("codesign calls:\n%s\nwant:\n%s", got, want)
+	}
+	t.Setenv("TAN_TEST_CODESIGN_FAIL", agent)
+	if err := os.Remove(log); err != nil {
+		t.Fatal(err)
+	}
+	if err := runSign([]string{"-identity", identity, "-notarize", app}); err == nil || !strings.Contains(err.Error(), "agent.app") {
+		t.Fatalf("sign helper failure = %v", err)
+	}
+	got, err = os.ReadFile(log)
+	if err != nil || string(got) != strings.Join(codesignArgs(identity, "", agent), "\t")+"\t\n" {
+		t.Fatalf("codesign continued after helper failure: %s, %v", got, err)
 	}
 }

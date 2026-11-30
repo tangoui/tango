@@ -4,7 +4,11 @@ pkg github.com/tangoui/tango/sys/appctl, const CtlBadgeText internal/platform.Ap
 pkg github.com/tangoui/tango/sys/appctl, const CtlDock internal/platform.AppControlOp = 32
 pkg github.com/tangoui/tango/sys/appctl, const CtlHide internal/platform.AppControlOp = 1
 pkg github.com/tangoui/tango/sys/appctl, const CtlProgress internal/platform.AppControlOp = 8
+pkg github.com/tangoui/tango/sys/appctl, func HelperBundlePath(string) (string, error)
 pkg github.com/tangoui/tango/sys/appctl, func Hide(*tango.App) error
+pkg github.com/tangoui/tango/sys/appctl, func LaunchHelper(string, ...string) error
+pkg github.com/tangoui/tango/sys/appctl, func LaunchMain(...string) error
+pkg github.com/tangoui/tango/sys/appctl, func MainBundlePath() (string, error)
 pkg github.com/tangoui/tango/sys/appctl, func RequestAttention(*tango.App, bool) error
 pkg github.com/tangoui/tango/sys/appctl, func SetBadge(*tango.App, string) error
 pkg github.com/tangoui/tango/sys/appctl, func SetDockVisible(*tango.App, bool) error

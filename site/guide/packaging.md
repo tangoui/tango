@@ -32,6 +32,24 @@ Linux 可用 `-format tar,appimage,deb,rpm,flatpak` 中的任意子集。`deb` �
 
 `desktopHelpers` 为每个桌面目标运行配置里的构建命令。macOS 随 `.app` 放入 `Contents/Helpers/`。Windows 随 NSIS 或 MSIX 放入 `cli/`。Linux 的 tar 包将辅助程序放入 `cli/`，安装脚本安装到 `$PREFIX/lib/<Exe>/`。AppImage 放入 `usr/bin/cli/`，deb / rpm 放入 `/usr/lib/<Exe>/`，Flatpak 放入 `/app/lib/<Exe>/`。 [配置字段](/reference/tan-json#桌面构建)
 
+### macOS 辅助 App
+
+通过 `macos.helperApps` 为后台角色声明独立的应用包。
+
+```json
+{
+  "macos": {
+    "helperApps": [
+      {"name": "daemon", "displayName": "Notes Menu Bar"}
+    ]
+  }
+}
+```
+
+`tan build` 在主包内生成 `Contents/Helpers/daemon.app`。辅助包的 `LSUIElement` 让 macOS 从启动时就按菜单栏应用处理。包 ID 默认为主包 ID 加 `.daemon`，可用 `id` 指定。辅助 App 继承主 App 的版本和图标，使用独立的可执行文件副本。生成一个辅助 App 会多占一份可执行文件的空间，通用构建的每份副本都包含 arm64 和 x86_64。
+
+ad-hoc 签名和 `tan sign` 都先签辅助包，再签主包。公证提交包含全部辅助包的主 App。可用 `codesign --verify --deep --strict MyApp.app` 验证整包。 [菜单栏应用](/guide/menu-tray#后台常驻-菜单栏应用)
+
 ## macOS：签名与公证
 
 `tan build` 给 `.app` 做 ad-hoc 签名，本机能运行；分发给别人需要 Developer ID 签名和公证：

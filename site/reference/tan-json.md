@@ -89,6 +89,7 @@
 |---|---|
 | `macos.minVersion` | `LSMinimumSystemVersion`，默认 11.0 |
 | `macos.entitlements` | `tan sign` 使用的 entitlements |
+| `macos.helperApps` | macOS 辅助 App。每项填写 `name`（字母或数字开头，可含连字符），可选 `id` 和 `displayName`。ID 默认取主 ID 加点和小写名称，显示名默认在主 App 名后加括号和辅助名称。 [macOS 辅助 App](/guide/packaging#macos-辅助-app) |
 | `windows.certificate` | Authenticode 证书（`.pfx` / `.p12`）；密码只来自 `TANGO_WINDOWS_CERT_PASSWORD` 或 `-password` |
 | `windows.timestampURL` | RFC 3161 时间戳服务器，默认 `http://timestamp.digicert.com` |
 | `windows.publisher` | 证书主题，`CN=` 开头；打 MSIX 时必填，必须与证书一致 |

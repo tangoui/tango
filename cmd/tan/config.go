@@ -149,9 +149,17 @@ func (f FileAssociation) MIMEType(c *Config) string {
 
 // MacOS holds macOS-only settings.
 type MacOS struct {
-	MinVersion   string       `json:"minVersion,omitempty"`   // LSMinimumSystemVersion; default 11.0
-	Entitlements string       `json:"entitlements,omitempty"` // plist used by tan sign
-	InputMethod  *InputMethod `json:"inputMethod,omitempty"`  // deprecated alias for the top-level inputMethod
+	MinVersion   string         `json:"minVersion,omitempty"`   // LSMinimumSystemVersion; default 11.0
+	Entitlements string         `json:"entitlements,omitempty"` // plist used by tan sign
+	InputMethod  *InputMethod   `json:"inputMethod,omitempty"`  // deprecated alias for the top-level inputMethod
+	HelperApps   []MacHelperApp `json:"helperApps,omitempty"`   // Nested macOS agent apps that use copies of the main executable.
+}
+
+// MacHelperApp declares an independent macOS bundle for a background role.
+type MacHelperApp struct {
+	Name        string `json:"name"`                  // Bundle and executable name. Starts with an ASCII letter or digit and may contain hyphens.
+	ID          string `json:"id,omitempty"`          // Reverse-DNS bundle ID. Defaults to the main ID plus a dot and the lowercase name.
+	DisplayName string `json:"displayName,omitempty"` // Name shown by macOS. Defaults to the main app name followed by the helper name in parentheses.
 }
 
 // InputMethod declares the application's input method and its modes.
@@ -482,6 +490,7 @@ func (c *Config) validate() error {
 	errs = append(errs, c.validateLinux()...)
 	errs = append(errs, c.Installer.validate()...)
 	errs = append(errs, validateDesktopHelpers(c.DesktopHelpers)...)
+	errs = append(errs, validateMacHelperApps(c)...)
 	for _, p := range []string{c.Icon, c.Frontend.Dir, c.Frontend.Dist, c.MacOS.Entitlements,
 		c.IOS.ProvisioningProfile, c.IOS.Entitlements, c.Android.Keystore, c.Windows.Certificate} {
 		if configPathAbs(p) {

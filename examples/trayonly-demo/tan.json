@@ -1,5 +1,11 @@
 {
   "name": "Tray Only Demo",
   "id": "dev.tango.trayonly-demo",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "icon": "icon.png",
+  "macos": {
+    "helperApps": [
+      {"name": "daemon", "displayName": "Tray Only Demo"}
+    ]
+  }
 }

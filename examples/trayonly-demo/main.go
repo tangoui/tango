@@ -1,11 +1,10 @@
 // Command trayonly-demo demonstrates a tray daemon and a window process
-// sharing one application bundle.
+// shipped together in a main application and its macOS helper app.
 package main
 
 import (
 	"bytes"
 	"encoding/base64"
-	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -13,20 +12,26 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/tangoui/tango"
+	"github.com/tangoui/tango/sys/appctl"
 	"github.com/tangoui/tango/sys/menu"
 	"github.com/tangoui/tango/sys/notify"
 	"github.com/tangoui/tango/sys/single"
 	"github.com/tangoui/tango/sys/tray"
 )
 
-const appID = "dev.tango.trayonly-demo"
+const (
+	appID        = "dev.tango.trayonly-demo"
+	daemonHelper = "daemon"
+)
 
-func parseLaunchRole(args []string) (string, []string) {
-	if len(args) > 0 && (args[0] == "daemon" || args[0] == "window") {
+func parseLaunchRole(args []string, executable string) (string, []string) {
+	if len(args) > 0 && (args[0] == daemonHelper || args[0] == "window") {
 		return args[0], args[1:]
+	}
+	if filepath.Base(executable) == daemonHelper && filepath.Base(filepath.Dir(executable)) == "MacOS" {
+		return daemonHelper, args
 	}
 	return "window", args
 }
@@ -43,21 +48,9 @@ func notificationTarget(args []string, action string) (id, data string, ok bool)
 	return args[1], string(raw), err == nil
 }
 
-func macLaunchArguments(executable string, args []string, background bool) ([]string, error) {
-	dir := filepath.Dir(executable)
-	bundle := filepath.Dir(filepath.Dir(dir))
-	if filepath.Base(dir) != "MacOS" || filepath.Base(filepath.Dir(dir)) != "Contents" || !strings.HasSuffix(bundle, ".app") {
-		return nil, errors.New("run the demo from its .app bundle")
-	}
-	flags := []string{"-n"}
-	if background {
-		flags = append(flags, "-g", "--env", "TANGO_LAUNCH_BACKGROUND=1")
-	}
-	return append(append(flags, bundle, "--args"), args...), nil
-}
-
 func main() {
-	role, args := parseLaunchRole(os.Args[1:])
+	executable, _ := os.Executable()
+	role, args := parseLaunchRole(os.Args[1:], executable)
 	log.SetPrefix("")
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 	if f := openLog(); f != nil {
@@ -66,7 +59,7 @@ func main() {
 	}
 	log.SetPrefix(role + " ")
 	log.Printf("START pid=%d", os.Getpid())
-	daemon := role == "daemon"
+	daemon := role == daemonHelper
 	quitOnLastClose := !daemon
 	app := tango.New(tango.Options{
 		Name: "Tray Only Demo", ID: appID, QuitOnLastClose: &quitOnLastClose,
@@ -86,7 +79,7 @@ func main() {
 	primary, err := single.Claim(app, single.Options{
 		Key: appID + "." + role, NoFocus: true,
 		OnSecondInstance: func(forwarded []string, _ string) {
-			_, commandArgs := parseLaunchRole(forwarded)
+			_, commandArgs := parseLaunchRole(forwarded, executable)
 			log.Printf("IPC pid=%d args=%q", os.Getpid(), commandArgs)
 			command(commandArgs)
 		},
@@ -129,9 +122,10 @@ func daemonRole(app *tango.App) func([]string) {
 	open := func() { startRole("window") }
 	send := func() {
 		go func() {
+			log.Printf("PERMISSION_REQUEST pid=%d", os.Getpid())
 			ok, err := notify.RequestPermission(app)
+			log.Printf("PERMISSION pid=%d granted=%t err=%v", os.Getpid(), ok, err)
 			if err != nil || !ok {
-				log.Printf("PERMISSION granted=%t err=%v", ok, err)
 				return
 			}
 			for _, data := range []string{"session-1/pane-1", "session-2/pane-2"} {
@@ -227,7 +221,9 @@ func windowRole(app *tango.App) func([]string) {
 	notify.OnClickWithData(app, func(id, data string) {
 		log.Printf("CLICK pid=%d id=%q data=%q", os.Getpid(), id, data)
 		showTarget(id, data)
-		startRole(notificationArgs("daemon", "--clicked", id, data)...)
+		err := notify.RemoveDelivered(app, id)
+		log.Printf("REMOVE id=%q err=%v", id, err)
+		startRole(notificationArgs(daemonHelper, "--clicked", id, data)...)
 	})
 	app.OnReady(func() {
 		var err error
@@ -244,6 +240,8 @@ func windowRole(app *tango.App) func([]string) {
 	return func(args []string) {
 		if id, data, ok := notificationTarget(args, "--target"); ok {
 			showTarget(id, data)
+		} else if len(args) > 0 && args[0] == "--start-daemon" {
+			startRole(append([]string{daemonHelper}, args[1:]...)...)
 		} else if win != nil && len(args) > 0 && args[0] == "--close" {
 			win.Close()
 		} else if win != nil && len(args) == 0 && os.Getenv("TANGO_LAUNCH_BACKGROUND") != "1" {
@@ -254,7 +252,11 @@ func windowRole(app *tango.App) func([]string) {
 }
 
 func startRole(args ...string) {
-	if err := launchRole(args); err != nil {
+	launch := appctl.LaunchMain
+	if args[0] == daemonHelper {
+		launch = func(args ...string) error { return appctl.LaunchHelper(daemonHelper, args...) }
+	}
+	if err := launch(args...); err != nil {
 		log.Printf("launch %q: %v", args[0], err)
 	}
 }
