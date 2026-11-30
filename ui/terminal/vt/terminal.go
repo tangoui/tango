@@ -13,6 +13,9 @@ type Options struct {
 	// OnEvent runs synchronously during Write. It may be nil. It must
 	// return promptly and must not reenter the terminal.
 	OnEvent func(Event)
+	// Clipboard receives OSC 52 operations during Write. A nil callback
+	// ignores OSC 52. The caller owns authorization and clipboard access.
+	Clipboard func(ClipboardRequest)
 }
 
 // DefaultScrollback is the scrollback length used when
@@ -64,6 +67,7 @@ type Terminal struct {
 	s                  *Screen
 	reply              func([]byte)
 	onEvent            func(Event)
+	clipboard          func(ClipboardRequest)
 	primary, alternate *Screen
 	inactiveCursor     screenCursor
 	altSave            savedCursor
@@ -129,7 +133,7 @@ func New(o Options) *Terminal {
 	if sb == 0 {
 		sb = DefaultScrollback
 	}
-	t := &Terminal{reply: o.Reply, onEvent: o.OnEvent, modes: defaultModes()}
+	t := &Terminal{reply: o.Reply, onEvent: o.OnEvent, clipboard: o.Clipboard, modes: defaultModes()}
 	t.s = NewScreen(o.Cols, o.Rows, max(sb, 0))
 	t.primary = t.s
 	t.saved.autoWrap = true

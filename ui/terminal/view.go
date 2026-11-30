@@ -159,9 +159,10 @@ type viewState struct {
 	needFull bool
 	dirty    []int // this frame's dirty rows (buffer)
 
-	a11yText     string
-	linkPress    LinkHit
-	linkPressPos geom.Point
+	a11yText           string
+	clipboardApprovals []*clipboardApproval
+	linkPress          LinkHit
+	linkPressPos       geom.Point
 }
 
 func newViewState() viewState {
@@ -181,6 +182,9 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	w.box.Semantics(a11y.RoleTextbox, "Terminal").A11yState(a11y.Multiline | a11y.ReadOnly)
 	id := w.box.ID()
 	w.vs = ui.State(c, id, newViewState)
+	if _, mounted := c.RectOf(id); !mounted || w.vs.term != t {
+		w.cancelClipboardApprovals()
+	}
 	if w.vs.term != t {
 		if w.vs.term != nil {
 			w.vs.setFocus(false)

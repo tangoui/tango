@@ -47,6 +47,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleHeightBottom RowSize
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleHeightTop RowSize = 2
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowDoubleWidth RowSize = 1
 pkg github.com/tangoui/tango/ui/terminal/vt, const RowSingle RowSize = 0
+pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeClipboardReply(string, string) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeFocus(bool, Modes) []byte
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeKey(ui/input.KeyEvent, Modes) ([]byte, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, func EncodeMouse(MouseEvent, Modes) ([]byte, bool)
@@ -112,6 +113,10 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Rune rune
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Style uint16
 pkg github.com/tangoui/tango/ui/terminal/vt, type Cell struct, Width uint8
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Read bool
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Selection string
+pkg github.com/tangoui/tango/ui/terminal/vt, type ClipboardRequest struct, Text string
 pkg github.com/tangoui/tango/ui/terminal/vt, type Color uint32
 pkg github.com/tangoui/tango/ui/terminal/vt, type CursorStyle uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Directory struct
@@ -174,6 +179,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type MouseEvent struct, Row int
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseFormat uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type MouseTracking uint8
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Clipboard func(ClipboardRequest)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Cols int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, OnEvent func(Event)
 pkg github.com/tangoui/tango/ui/terminal/vt, type Options struct, Reply func([]byte)

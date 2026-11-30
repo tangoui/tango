@@ -84,6 +84,8 @@ func (t *Terminal) osc(data []byte) {
 		if t.onEvent != nil && !bytes.HasPrefix(rest, []byte("4;")) {
 			t.onEvent(Event{Kind: EventNotification, Body: boundedOSCText(rest, true)})
 		}
+	case "52":
+		t.oscClipboard(rest)
 	case "133", "633":
 		t.oscShellIntegration(rest, string(cmd) == "633")
 	case "777":

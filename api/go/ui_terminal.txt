@@ -1,3 +1,7 @@
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardAllow ClipboardPolicy = 1
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardAsk ClipboardPolicy = 2
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardDefault ClipboardPolicy = 0
+pkg github.com/tangoui/tango/ui/terminal, const ClipboardDeny ClipboardPolicy = 3
 pkg github.com/tangoui/tango/ui/terminal, const CursorBar CursorShape = "bar"
 pkg github.com/tangoui/tango/ui/terminal, const CursorBlock CursorShape = "block"
 pkg github.com/tangoui/tango/ui/terminal, const CursorUnderline CursorShape = "underline"
@@ -46,6 +50,7 @@ pkg github.com/tangoui/tango/ui/terminal, type CellPosition struct, Row int
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct, End CellPosition
 pkg github.com/tangoui/tango/ui/terminal, type CellRange struct, Start CellPosition
+pkg github.com/tangoui/tango/ui/terminal, type ClipboardPolicy uint8
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface { Close, Read, Resize, Write }
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface, Close() error
 pkg github.com/tangoui/tango/ui/terminal, type Conn interface, Read([]byte) (int, error)
@@ -63,7 +68,10 @@ pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct
 pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct, Text string
 pkg github.com/tangoui/tango/ui/terminal, type LogicalLine struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal, type Options struct
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, ClipboardRead ClipboardPolicy
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, ClipboardWrite ClipboardPolicy
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, Conn Conn
+pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnClipboardRequest func(ui/terminal/vt.ClipboardRequest, func(bool))
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnEvent func(ui/terminal/vt.Event)
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnExit func(error)
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, PredictiveEcho bool

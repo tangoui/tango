@@ -39,7 +39,11 @@ type Options struct {
 	// OnEvent receives program events synchronously during VT writes with
 	// the terminal lock held. It must be nonblocking and must not reenter
 	// the terminal.
-	OnEvent func(vt.Event)
+	OnEvent                       func(vt.Event)
+	ClipboardRead, ClipboardWrite ClipboardPolicy
+	// OnClipboardRequest handles ClipboardAsk on the UI thread. Call
+	// decide once on that thread. No decision leaves the request denied.
+	OnClipboardRequest func(req vt.ClipboardRequest, decide func(bool))
 }
 
 const (
@@ -88,6 +92,7 @@ type Terminal struct {
 	prompt            promptNavigation
 	syncTimer         *time.Timer
 	syncVersion       uint64
+	clipboard         clipboardRequests
 
 	conn   Conn
 	onExit func(error)
@@ -140,6 +145,7 @@ func New(o Options) *Terminal {
 		rlimit:      replyQueueBytes,
 		wake:        make(chan struct{}, 1),
 		space:       make(chan struct{}, 1),
+		clipboard:   clipboardRequests{read: o.ClipboardRead, write: o.ClipboardWrite, ask: o.OnClipboardRequest},
 	}
 	t.vt = vt.New(vt.Options{
 		Cols:       defaultCols,
@@ -147,6 +153,7 @@ func New(o Options) *Terminal {
 		Scrollback: o.Scrollback,
 		Reply:      t.reply,
 		OnEvent:    o.OnEvent,
+		Clipboard:  t.clipboard.collect,
 	})
 	return t
 }
@@ -313,7 +320,7 @@ func (t *Terminal) feed(b []byte) (present bool) {
 		t.perf.feedBatches.Add(1)
 		oldCols, oldRows := t.vt.Screen().Size()
 		t.vt.Write(b[:n])
-		present = t.updateSyncTimerLocked() || present
+		present = t.updateSyncTimerLocked() || present || len(t.clipboard.queue) > 0
 		cols, rows := t.vt.Screen().Size()
 		var version uint64
 		wpx, hpx := t.widthPx, t.heightPx

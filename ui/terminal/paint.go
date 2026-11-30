@@ -211,6 +211,8 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		}
 	}
 	snap := v.Snapshot()
+	clipboard := w.t.clipboard.queue
+	w.t.clipboard.queue, w.t.clipboard.bytes = nil, 0
 	w.t.Unlock()
 	w.t.perf.snapshotBytes.Store(uint64(snapshotBytes(snap)))
 
@@ -279,6 +281,9 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	vs.needFull = false
 
 	w.runEffects(out)
+	if len(clipboard) > 0 || len(vs.clipboardApprovals) > 0 {
+		w.runClipboard(clipboard)
+	}
 }
 
 // colors returns the foreground and background of style st.
