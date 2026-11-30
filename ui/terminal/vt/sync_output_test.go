@@ -5,10 +5,17 @@ import "testing"
 func TestSynchronizedOutputMode(t *testing.T) {
 	var replies string
 	v := New(Options{Cols: 10, Rows: 3, Reply: func(b []byte) { replies += string(b) }})
+	v.TakeDirty()
 	v.Write([]byte("a\x1b[?2026hbc\x1b[?2026$p"))
 	locked := v.Snapshot()
 	if !v.Modes().SyncOutput || locked.ViewLine(0).Cells[1].Rune != 0 || v.Screen().Line(0).Cells[1].Rune != 'b' {
 		t.Fatal("sync did not freeze the presentation with a live grid")
+	}
+	if _, all := v.TakeDirty(); !all {
+		t.Fatal("presentation before sync start lacks damage")
+	}
+	if rows, all := v.TakeDirty(); len(rows) != 0 || all {
+		t.Fatal("unpublished writes leaked damage")
 	}
 	v.Write([]byte("\x1b[?2026h"))
 	if v.Snapshot().Version != locked.Version {

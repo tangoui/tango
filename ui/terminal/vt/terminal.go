@@ -100,6 +100,7 @@ type Terminal struct {
 	snapTGen      uint64
 	snapSGen      uint64
 	synchronized  *Snapshot
+	syncDirty     bool
 
 	// pen is the style new characters get. penIdx caches its index in
 	// the style table while penOK is set and the table's generation is
@@ -226,7 +227,9 @@ func (t *Terminal) Resize(cols, rows int) {
 // a view shifts its old image up by TakeScroll() rows, then repaints rows.
 func (t *Terminal) TakeDirty() (rows []int, all bool) {
 	if t.modes.SyncOutput {
-		return nil, false
+		dirty := t.syncDirty
+		t.syncDirty = false
+		return nil, dirty
 	}
 	if t.allDirty || t.s.ViewOffset() != t.lastOffset {
 		t.allDirty = false

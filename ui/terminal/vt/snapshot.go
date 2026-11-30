@@ -85,7 +85,7 @@ func (t *Terminal) Snapshot() Snapshot {
 		out.styles = prev.styles
 	} else {
 		out.StylesData = append([]Style(nil), s.styles.styles...)
-		out.styles = StyleTable{styles: append([]Style(nil), s.styles.styles...), gen: s.styles.gen}
+		out.styles = StyleTable{styles: out.StylesData, gen: s.styles.gen}
 	}
 	for y := range rows {
 		line := s.ViewLine(y)
@@ -120,6 +120,7 @@ func (t *Terminal) startSynchronizedOutput() {
 	t.generation++
 	snap := t.Snapshot()
 	t.synchronized = &snap
+	t.syncDirty = true
 	t.modes.SyncOutput = true
 }
 
@@ -131,6 +132,7 @@ func (t *Terminal) EndSynchronizedOutput() {
 	}
 	t.modes.SyncOutput = false
 	t.synchronized = nil
+	t.syncDirty = false
 	t.generation++
 	t.markAll()
 }
@@ -142,7 +144,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		Wrapped: line.Wrapped,
 		Size:    line.Size,
 	}
-	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped, Size: line.Size}
+	row.line = Line{Cells: row.Cells, Wrapped: line.Wrapped, Size: line.Size}
 	for x, c := range line.Cells {
 		if c.Rune == 0 {
 			continue
@@ -151,7 +153,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		if len(marks) > 0 {
 			copied := append([]rune(nil), marks...)
 			row.Combining = append(row.Combining, SnapshotCombining{Column: x, Runes: copied})
-			row.line.comb = append(row.line.comb, combMarks{x: x, r: append([]rune(nil), marks...)})
+			row.line.comb = append(row.line.comb, combMarks{x: x, r: copied})
 		}
 	}
 	row.Version = snapshotRowVersion(row)
