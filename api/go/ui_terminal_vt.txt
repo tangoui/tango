@@ -69,6 +69,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, func FillBlank([]Cell)
 pkg github.com/tangoui/tango/ui/terminal/vt, func IndexedColor(uint8) Color
 pkg github.com/tangoui/tango/ui/terminal/vt, func New(Options) *Terminal
 pkg github.com/tangoui/tango/ui/terminal/vt, func NewParser(Handler) *Parser
+pkg github.com/tangoui/tango/ui/terminal/vt, func NewReplayTarget(Options, func(error)) *Terminal
 pkg github.com/tangoui/tango/ui/terminal/vt, func NewScreen(int, int, int) *Screen
 pkg github.com/tangoui/tango/ui/terminal/vt, func RGBColor(uint8, uint8, uint8) Color
 pkg github.com/tangoui/tango/ui/terminal/vt, func Width(rune) int
@@ -101,6 +102,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Compact()
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Get(uint16) Style
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Intern(Style) uint16
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Len() int
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) AppendState([]byte, StateOptions) ([]byte, error)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) ColorOverrides() Colors
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Cursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EchoCursor() (int, int, bool)
@@ -248,6 +250,8 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type SnapshotRow struct, Size RowSi
 pkg github.com/tangoui/tango/ui/terminal/vt, type SnapshotRow struct, Version uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, type SnapshotRow struct, Wrapped bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type SnapshotRow struct, noncomparable
+pkg github.com/tangoui/tango/ui/terminal/vt, type StateOptions struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type StateOptions struct, MaxHistory int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Attr Attr
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Bg Color

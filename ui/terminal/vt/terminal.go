@@ -129,8 +129,9 @@ type Terminal struct {
 	scrolled   int
 	lastOffset int // the viewport offset dirty is relative to
 
-	buf []byte // scratch for replies
-	out []int  // reused result of TakeDirty
+	buf    []byte // scratch for replies
+	out    []int  // reused result of TakeDirty
+	replay *replayReceiver
 }
 
 // New returns a terminal with a blank screen and the cursor at the top
@@ -157,6 +158,12 @@ func New(o Options) *Terminal {
 // Write feeds program output to the terminal. Input may be split across
 // calls at any byte, including inside a UTF-8 sequence.
 func (t *Terminal) Write(b []byte) {
+	if t.replay != nil {
+		b = t.consumeReplay(b)
+		if len(b) == 0 {
+			return
+		}
+	}
 	t.generation++
 	t.p.Write(b)
 }
