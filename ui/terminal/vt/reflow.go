@@ -84,7 +84,10 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 						delta++
 					}
 					if p.y+oldSB == y && delta >= 0 {
-						points[i] = reflowPoint{x: min(x, cols-1), y: len(result), pending: x == cols && p.pending}
+						// An insertion point just past a full row must
+						// wrap on the next print, even if it was not at
+						// the right edge before resizing.
+						points[i] = reflowPoint{x: min(x, cols-1), y: len(result), pending: x == cols}
 					}
 				}
 				break

@@ -21,6 +21,19 @@ func TestReflowHistoryWithSavedCursor(t *testing.T) {
 	}
 }
 
+func TestReflowCursorAtNewRightEdge(t *testing.T) {
+	term := New(Options{Cols: 10, Rows: 3})
+	term.Write([]byte("abcde"))
+	term.Resize(5, 3)
+	term.Write([]byte("f"))
+	if got := marginRowText(term.Screen(), 0); got != "abcde" {
+		t.Fatalf("resize caused input to overwrite the previous line: %q", got)
+	}
+	if got := marginRowText(term.Screen(), 1); got != "f    " {
+		t.Fatalf("next line = %q, want f followed by blanks", got)
+	}
+}
+
 func TestReflowAlternateNoHistory(t *testing.T) {
 	term := New(Options{Cols: 10, Rows: 3})
 	term.Write([]byte("\x1b[?47habcdefghi"))
