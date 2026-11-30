@@ -70,6 +70,9 @@ func (w *ViewW) runClipboard(reqs []vt.ClipboardRequest) {
 	}
 	w.applyClipboardApprovals()
 	for _, req := range reqs {
+		if !w.clipboardStreamCurrent() {
+			break
+		}
 		switch t.clipboard.policy(req) {
 		case ClipboardAllow:
 			w.applyClipboard(req)
@@ -117,7 +120,7 @@ func (w *ViewW) cancelClipboardApprovals() {
 }
 
 func (w *ViewW) applyClipboard(req vt.ClipboardRequest) {
-	if w.t.isClosing() {
+	if w.t.isClosing() || !w.clipboardStreamCurrent() {
 		return
 	}
 	if exited, _ := w.t.Exited(); exited {
@@ -128,7 +131,26 @@ func (w *ViewW) applyClipboard(req vt.ClipboardRequest) {
 		win.WriteClipboard(req.Text)
 		return
 	}
-	w.t.tryClipboardReply(vt.EncodeClipboardReply(req.Selection, win.ReadClipboard()))
+	reply := vt.EncodeClipboardReply(req.Selection, win.ReadClipboard())
+	t := w.t
+	if t.remote != nil {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		if t.remote.generation != w.vs.remoteGeneration {
+			return
+		}
+	}
+	t.tryClipboardReply(reply)
+}
+
+func (w *ViewW) clipboardStreamCurrent() bool {
+	t := w.t
+	if t.remote == nil {
+		return true
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.remote.generation == w.vs.remoteGeneration
 }
 
 // tryClipboardReply uses the protocol reply queue without blocking UI frames.

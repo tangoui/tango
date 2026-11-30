@@ -10,6 +10,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/terminal/vt"
 )
 
 type remoteViewRig struct {
@@ -184,6 +185,17 @@ func TestRemoteViewHistoryAndPixelMouse(t *testing.T) {
 		defer g.conn.mu.Unlock()
 		return g.conn.written.String() == want
 	})
+	g.conn.update(Update{Kind: UpdateResize, Cols: 30, Rows: 20, WidthPx: 300, HeightPx: 400})
+	g.conn.flush(t)
+	g.d.Frame()
+	g.d.Click(p)
+	// Each authoritative cell is 10×20 physical pixels.
+	want += "\x1b[<0;13;391M\x1b[<0;13;391m"
+	waitFor(t, time.Second, "pixel reports scaled to the daemon's pixel size", func() bool {
+		g.conn.mu.Lock()
+		defer g.conn.mu.Unlock()
+		return g.conn.written.String() == want
+	})
 }
 
 func TestRemoteViewReconnectClearsState(t *testing.T) {
@@ -205,5 +217,31 @@ func TestRemoteViewReconnectClearsState(t *testing.T) {
 	g.d.Frame()
 	if node, ok := g.d.A11yFind(a11y.RoleTextbox, "Terminal"); !ok || node.Value != "new" || g.view.Box().ID() != id {
 		t.Fatalf("same view did not paint the new stream: %+v", node)
+	}
+}
+
+func TestRemoteViewDropsClipboardApprovalDuringReconnect(t *testing.T) {
+	conn := newTestRemoteConn()
+	term, err := NewRemote(Options{
+		Conn: conn, ClipboardWrite: ClipboardAsk,
+		OnClipboardRequest: func(_ vt.ClipboardRequest, decide func(bool)) {
+			conn.update(Update{Kind: UpdateStart, Cols: 10, Rows: 3})
+			conn.flush(t)
+			decide(true)
+		},
+	}, RemoteOptions{AllowReplies: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer term.Close()
+	d := ui.NewDriver(func(c *ui.Context) { View(c, term) }, ui.DriverOptions{Width: 200, Height: 100})
+	d.SetClipboard("local")
+	d.Settle()
+	conn.update(Update{Kind: UpdateStart, Cols: 10, Rows: 3})
+	conn.update(Update{Kind: UpdateOutput}, []byte("\x1b]52;c;c3RhbGU=\x07"))
+	conn.flush(t)
+	d.Settle()
+	if got := d.Clipboard(); got != "local" {
+		t.Fatalf("old stream replaced the clipboard with %q", got)
 	}
 }

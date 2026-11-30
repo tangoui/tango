@@ -11,17 +11,25 @@ func (w *ViewW) mouseEvent(action vt.MouseAction, p geom.Point, mods input.Modif
 	width, height := w.vs.m.cellW, w.vs.m.lineH
 	x := min(max(p.X-r.X, 0), float32(cols)*width-0.01)
 	y := min(max(p.Y-r.Y, 0), float32(rows)*height-0.01)
-	if w.t.remote != nil {
+	scale := w.vs.m.scale
+	pixelX, pixelY := int(x*scale), int(y*scale)
+	if remote := w.t.remote; remote != nil {
 		history := v.Screen().ViewOffset()
 		grid := w.remoteGrid(r, cols, rows, history)
 		x = min(max(p.X-r.X, 0), max(grid.rect.W-0.01, 0))
 		y = min(max(p.Y-r.Y, 0), max(grid.rect.H-0.01, 0))
 		y = max(y+float32(grid.top-history)*height, 0)
+		pixelX, pixelY = int(x*scale), int(y*scale)
+		if remote.widthPx > 0 {
+			pixelX = int(float64(x) * float64(remote.widthPx) / (float64(cols) * float64(width)))
+		}
+		if remote.heightPx > 0 {
+			pixelY = int(float64(y) * float64(remote.heightPx) / (float64(rows) * float64(height)))
+		}
 	}
-	scale := w.vs.m.scale
 	return vt.MouseEvent{
 		Action: action, Modifiers: mods,
-		Col: int(x / width), Row: int(y / height), PixelX: int(x * scale), PixelY: int(y * scale),
+		Col: int(x / width), Row: int(y / height), PixelX: pixelX, PixelY: pixelY,
 	}
 }
 

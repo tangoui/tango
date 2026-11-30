@@ -63,11 +63,12 @@ type remoteTerminal struct {
 
 	// The read goroutine is the sole writer. The view reads generation
 	// with the terminal lock held to discard coordinates after a swap.
-	generation uint64
-	started    bool
-	candidate  *vt.Terminal
-	complete   bool
-	rejected   bool
+	generation        uint64
+	widthPx, heightPx int
+	started           bool
+	candidate         *vt.Terminal
+	complete          bool
+	rejected          bool
 }
 
 // NewRemote constructs a terminal whose grid follows its RemoteConn.
@@ -180,7 +181,7 @@ func (t *Terminal) applyRemoteUpdate(update Update, b []byte) (bool, error) {
 		r.started, r.rejected = true, false
 		r.options.Cols, r.options.Rows = update.Cols, update.Rows
 		t.replaceRemoteVT(vt.New(r.options))
-		t.vt.SetPixelSize(update.WidthPx, update.HeightPx)
+		t.setRemotePixelSize(update)
 		if update.Replay {
 			r.candidate = vt.NewReplayTarget(r.options, func(err error) { r.complete = err == nil })
 			r.candidate.SetPixelSize(update.WidthPx, update.HeightPx)
@@ -212,7 +213,7 @@ func (t *Terminal) applyRemoteUpdate(update Update, b []byte) (bool, error) {
 		}
 	case UpdateResize:
 		t.vt.Resize(update.Cols, update.Rows)
-		t.vt.SetPixelSize(update.WidthPx, update.HeightPx)
+		t.setRemotePixelSize(update)
 		t.echo = echoState{}
 		present = t.updateSyncTimerLocked()
 	}
@@ -221,6 +222,11 @@ func (t *Terminal) applyRemoteUpdate(update Update, b []byte) (bool, error) {
 		r.replayErr(replayErr)
 	}
 	return present, nil
+}
+
+func (t *Terminal) setRemotePixelSize(update Update) {
+	t.remote.widthPx, t.remote.heightPx = update.WidthPx, update.HeightPx
+	t.vt.SetPixelSize(update.WidthPx, update.HeightPx)
 }
 
 // replaceRemoteVT installs a new grid with the lock held.
