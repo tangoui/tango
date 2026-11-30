@@ -130,7 +130,7 @@ func (b *backend) Init(h platform.Host, opts platform.AppOptions) error {
 // setUpApplication creates NSApp and the objects that hang off it.
 func (b *backend) setUpApplication(processName string) {
 	b.app = send(class("NSApplication"), "sharedApplication")
-	send(b.app, "setActivationPolicy:", activationPolicy()) // devrole.go
+	send(b.app, "setActivationPolicy:", activationPolicy(b.opts.StartAccessory)) // devrole.go
 	// Tango manages its own windows; AppKit's automatic tab grouping would
 	// merge them behind the app's back.
 	send(class("NSWindow"), "setAllowsAutomaticWindowTabbing:", boolArg(false))
@@ -335,7 +335,7 @@ func registerAppDelegate() {
 		l := l
 		methods = append(methods, method(l.selector, func(_ id, _ objc.SEL, _ id) {
 			b := theBackend
-			if l.activate && !devWorker && !launchBackground {
+			if l.activate && !devWorker && !launchBackground && !b.opts.StartAccessory {
 				send(b.app, "activateIgnoringOtherApps:", boolArg(true))
 			}
 			b.h.OnLifecycle(l.event)

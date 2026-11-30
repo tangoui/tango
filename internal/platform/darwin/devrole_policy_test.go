@@ -6,18 +6,19 @@ import "testing"
 
 func TestPolicyFor(t *testing.T) {
 	for _, tc := range []struct {
-		name                   string
-		worker, background, ui bool
-		want                   uintptr
+		name                              string
+		worker, background, ui, accessory bool
+		want                              uintptr
 	}{
-		{"regular", false, false, false, 0},
-		{"background", false, true, false, 2},
-		{"ui element", false, false, true, 1},
-		{"dev worker", true, false, false, 1},
-		{"background takes precedence", true, true, true, 2},
+		{"regular", false, false, false, false, 0},
+		{"background", false, true, false, false, 2},
+		{"ui element", false, false, true, false, 1},
+		{"dev worker", true, false, false, false, 1},
+		{"explicit accessory", false, false, false, true, 1},
+		{"background takes precedence", true, true, true, true, 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := policyFor(tc.worker, tc.background, tc.ui); got != tc.want {
+			if got := policyFor(tc.worker, tc.background, tc.ui, tc.accessory); got != tc.want {
 				t.Errorf("policy = %d, want %d", got, tc.want)
 			}
 		})

@@ -306,6 +306,7 @@ pkg github.com/tangoui/tango, type Options struct, ID string
 pkg github.com/tangoui/tango, type Options struct, Name string
 pkg github.com/tangoui/tango, type Options struct, OnPanic func(Panic) bool
 pkg github.com/tangoui/tango, type Options struct, QuitOnLastClose *bool
+pkg github.com/tangoui/tango, type Options struct, StartAccessory bool
 pkg github.com/tangoui/tango, type Options struct, URLSchemes []string
 pkg github.com/tangoui/tango, type Options struct, noncomparable
 pkg github.com/tangoui/tango, type PDFOptions = internal/platform.PDFOptions

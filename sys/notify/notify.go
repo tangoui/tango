@@ -6,7 +6,10 @@
 //		id, err := notify.Send(a, notify.Message{Title: "Build done", Body: "3 warnings"})
 //		...
 //	}
-//	notify.OnClick(a, func(id string) { win.Show(); win.Focus() })
+//	notify.OnClickWithData(a, func(id, data string) { openSession(data) })
+//
+// Set Message.Data to attach an application value. Store the returned id
+// to withdraw the notification with RemoveDelivered when it is read.
 //
 // Functions are safe from any goroutine once the app runs. They return
 // ErrUnsupported when the backend has no notifications and

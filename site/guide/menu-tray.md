@@ -104,16 +104,20 @@ t.OnClick(showMain)
 
 `SetIcon`、`SetTitle`（macOS 图标旁的文字）、`SetTooltip`、`Bounds`（图标位置，用于在旁边弹窗口；Linux 拿不到）、`Remove`。
 
-### 常驻托盘的应用
+### 后台常驻／菜单栏应用
 
 ```go
 keep := false
-app := tango.New(tango.Options{Name: "Notes", QuitOnLastClose: &keep})
-// 可选：macOS 上隐藏 Dock 图标，只留托盘
-appctl.SetDockVisible(app, false)
+app := tango.New(tango.Options{
+    Name: "Notes", QuitOnLastClose: &keep, StartAccessory: true,
+})
 ```
 
-完整示例见 `examples/showcase`（托盘菜单里的「发送通知」「暂停行情流」通过事件回传给页面）。
+在 `OnReady` 中使用 `tray.New` 创建图标和菜单。应用可以从零窗口启动，事件循环持续运行到调用 `App.Quit`。`StartAccessory` 在 macOS 的 AppKit 启动前设定策略，`appctl.SetDockVisible` 可在运行中切换。macOS 在应用接管前可能短暂登记普通进程，后台测试用 `open -g` 启动。
+
+同一个 `.app` 可以按启动参数分为 `daemon` 和 `window` 两个进程。给两个角色不同的 `single.Claim` 键，各自只保留一个主实例。在 macOS，菜单通过 `open -n <应用.app> --args window` 打开窗口角色。窗口角色采用普通 Dock 策略，可设置 `QuitOnLastClose` 在关闭窗口后退出。
+
+两个角色都注册 `notify.OnClickWithData`。如果窗口先收到点击，将 id 和数据转发给 daemon。daemon 已退出时，以同样的参数启动它。完整示例见 `examples/trayonly-demo`。[通知](/guide/system/notify)
 
 ## 相关
 

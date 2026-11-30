@@ -89,6 +89,11 @@ type Options struct {
 	// environment variable TANGO_IPC_LANES=0 does the same in any build,
 	// for troubleshooting. See App.OnBinary.
 	DisableFastLanes bool
+
+	// StartAccessory starts the app without a Dock icon on macOS, before
+	// OnReady. It can run a menu bar item and create windows. Ignored on
+	// other platforms. Use sys/appctl to change Dock visibility at runtime.
+	StartAccessory bool
 }
 
 // Lifecycle is an application lifecycle event.
@@ -193,7 +198,9 @@ func (a *App) Run() error {
 	if native.RunOwnsMainThread {
 		defer a.enterMain()()
 	}
-	if err := a.b.Init(host{a}, platform.AppOptions{Name: a.opts.Name, ID: a.opts.ID}); err != nil {
+	if err := a.b.Init(host{a}, platform.AppOptions{
+		Name: a.opts.Name, ID: a.opts.ID, StartAccessory: a.opts.StartAccessory,
+	}); err != nil {
 		a.shutdown()
 		return err
 	}

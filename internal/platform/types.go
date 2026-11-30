@@ -4,8 +4,9 @@ package platform
 type SurfaceID uint64
 
 type AppOptions struct {
-	Name string // display name, e.g. "My App"
-	ID   string // reverse-DNS identifier, e.g. "com.example.myapp"
+	Name           string // display name, e.g. "My App"
+	ID             string // reverse-DNS identifier, e.g. "com.example.myapp"
+	StartAccessory bool   // macOS initial activation policy
 }
 
 type SurfaceOptions struct {

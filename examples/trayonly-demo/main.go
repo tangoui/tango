@@ -16,7 +16,6 @@ import (
 	"strings"
 
 	"github.com/tangoui/tango"
-	"github.com/tangoui/tango/sys/appctl"
 	"github.com/tangoui/tango/sys/menu"
 	"github.com/tangoui/tango/sys/notify"
 	"github.com/tangoui/tango/sys/single"
@@ -71,6 +70,7 @@ func main() {
 	quitOnLastClose := !daemon
 	app := tango.New(tango.Options{
 		Name: "Tray Only Demo", ID: appID, QuitOnLastClose: &quitOnLastClose,
+		StartAccessory: daemon,
 		Assets: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte("<!doctype html><title>Tray Only Demo</title><p>The window process is running.</p>"))
@@ -134,20 +134,32 @@ func daemonRole(app *tango.App) func([]string) {
 				log.Printf("PERMISSION granted=%t err=%v", ok, err)
 				return
 			}
-			id, err := notify.Send(app, notify.Message{
-				Title: "Tray Only Demo", Body: "An agent is waiting for approval", Silent: true,
-			})
-			log.Printf("SENT id=%q err=%v", id, err)
+			for _, data := range []string{"session-1/pane-1", "session-2/pane-2"} {
+				id, err := notify.Send(app, notify.Message{
+					Title: "Tray Only Demo", Subtitle: data,
+					Body: "An agent is waiting for approval", Silent: true, Data: data,
+				})
+				log.Printf("SENT id=%q data=%q err=%v", id, data, err)
+			}
 		}()
 	}
-	notify.OnClick(app, func(id string) {
-		log.Printf("CLICK pid=%d id=%q", os.Getpid(), id)
-		open()
+	remove := func(id string) {
+		err := notify.RemoveDelivered(app, id)
+		log.Printf("REMOVE id=%q err=%v", id, err)
+	}
+	clearNotes := func() {
+		log.Printf("REMOVE_ALL err=%v", notify.RemoveAllDelivered(app))
+	}
+	markRead := func(id, data string) {
+		log.Printf("READ pid=%d id=%q data=%q", os.Getpid(), id, data)
+		remove(id)
+	}
+	notify.OnClickWithData(app, func(id, data string) {
+		log.Printf("CLICK pid=%d id=%q data=%q", os.Getpid(), id, data)
+		markRead(id, data)
+		startRole(notificationArgs("window", "--target", id, data)...)
 	})
 	app.OnReady(func() {
-		if err := appctl.SetDockVisible(app, false); err != nil && err != appctl.ErrUnsupported {
-			log.Printf("hide Dock icon: %v", err)
-		}
 		icon, err := tray.New(app, tray.Options{Icon: statusIcon(), Template: true, Tooltip: "Tray Only Demo"})
 		if err != nil {
 			log.Printf("tray: %v", err)
@@ -157,6 +169,7 @@ func daemonRole(app *tango.App) func([]string) {
 		m := menu.New()
 		m.Add("Open Window", open)
 		m.Add("Send Test Notification", send)
+		m.Add("Clear Test Notifications", clearNotes)
 		m.Add("Quit Daemon", app.Quit)
 		if err := icon.SetMenu(m); err != nil {
 			log.Printf("tray menu: %v", err)
@@ -164,6 +177,10 @@ func daemonRole(app *tango.App) func([]string) {
 		}
 	})
 	return func(args []string) {
+		if id, data, ok := notificationTarget(args, "--clicked"); ok {
+			markRead(id, data)
+			return
+		}
 		if len(args) == 0 {
 			return
 		}
@@ -172,6 +189,12 @@ func daemonRole(app *tango.App) func([]string) {
 			open()
 		case "--send":
 			send()
+		case "--remove":
+			if len(args) == 2 {
+				remove(args[1])
+			}
+		case "--clear":
+			clearNotes()
 		case "--quit":
 			app.Quit()
 		case "--probe-last-window":
@@ -188,17 +211,44 @@ func daemonRole(app *tango.App) func([]string) {
 
 func windowRole(app *tango.App) func([]string) {
 	var win *tango.Surface
+	var pendingTarget string
+	showTarget := func(id, data string) {
+		log.Printf("TARGET pid=%d id=%q data=%q", os.Getpid(), id, data)
+		if win == nil {
+			pendingTarget = data
+			return
+		}
+		win.SetTitle("Tray Only Demo — " + data)
+		if os.Getenv("TANGO_LAUNCH_BACKGROUND") != "1" {
+			win.Show()
+			win.Focus()
+		}
+	}
+	notify.OnClickWithData(app, func(id, data string) {
+		log.Printf("CLICK pid=%d id=%q data=%q", os.Getpid(), id, data)
+		showTarget(id, data)
+		startRole(notificationArgs("daemon", "--clicked", id, data)...)
+	})
 	app.OnReady(func() {
 		var err error
 		win, err = app.NewSurface(tango.SurfaceOptions{Title: "Tray Only Demo", Width: 400, Height: 200})
 		if err != nil {
 			log.Printf("window: %v", err)
 			app.Quit()
+			return
+		}
+		if pendingTarget != "" {
+			win.SetTitle("Tray Only Demo — " + pendingTarget)
 		}
 	})
 	return func(args []string) {
-		if win != nil && len(args) > 0 && args[0] == "--close" {
+		if id, data, ok := notificationTarget(args, "--target"); ok {
+			showTarget(id, data)
+		} else if win != nil && len(args) > 0 && args[0] == "--close" {
 			win.Close()
+		} else if win != nil && len(args) == 0 && os.Getenv("TANGO_LAUNCH_BACKGROUND") != "1" {
+			win.Show()
+			win.Focus()
 		}
 	}
 }
