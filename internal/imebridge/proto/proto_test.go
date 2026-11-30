@@ -97,6 +97,15 @@ func TestReadUnversionedCandidatePick(t *testing.T) {
 	}
 }
 
+// testExe returns a temporary path for a compiled C++ test; on Windows
+// clang++ appends .exe to the -o name.
+func testExe(t *testing.T, name string) string {
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	return filepath.Join(t.TempDir(), name)
+}
+
 // cxxFlags returns the clang++ arguments for the C++ protocol tests.
 // On Windows clang++ uses the MSVC STL, which refuses any clang older
 // than the one its toolset ships with; runner images often pair a new
@@ -114,7 +123,7 @@ func TestCPPProtocol(t *testing.T) {
 	if err != nil {
 		t.Skip("clang++ not available")
 	}
-	test := filepath.Join(t.TempDir(), "proto_test")
+	test := testExe(t, "proto_test")
 	if out, err := exec.Command(clang, cxxFlags(
 		"../windows/proto_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile C++ protocol tests: %v\n%s", err, out)
@@ -129,7 +138,7 @@ func TestCPPBridgeLogic(t *testing.T) {
 	if err != nil {
 		t.Skip("clang++ not available")
 	}
-	test := filepath.Join(t.TempDir(), "pipe_logic_test")
+	test := testExe(t, "pipe_logic_test")
 	if out, err := exec.Command(clang, cxxFlags("-pthread", "../windows/pipe_logic_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile C++ bridge logic: %v\n%s", err, out)
 	}
@@ -203,7 +212,7 @@ func TestFcitx5PipeLogic(t *testing.T) {
 	if err != nil {
 		t.Skip("clang++ not available")
 	}
-	test := filepath.Join(t.TempDir(), "fcitx-pipe")
+	test := testExe(t, "fcitx-pipe")
 	if out, err := exec.Command(clang, cxxFlags("-pthread", "../fcitx5/pipe_logic_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile Fcitx5 pipe logic: %v\n%s", err, out)
 	}
