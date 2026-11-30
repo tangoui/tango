@@ -70,6 +70,9 @@ func writeInputMethodResources(cfg *Config, res string) error {
 			if err := copyFile(cfg.Path(mode.Icon), filepath.Join(res, mode.iconFile()), 0o644); err != nil {
 				return fmt.Errorf("inputMethod mode %q icon %q: %w", mode.ID, mode.Icon, err)
 			}
+			if msg := inputModeIconWarning(cfg.Path(mode.Icon)); msg != "" {
+				warnf("inputMethod mode %q icon %q: %s", mode.ID, mode.Icon, msg)
+			}
 		}
 		plistString(&names, "\t", cfg.ID+"."+mode.ID, mode.Label)
 	}
