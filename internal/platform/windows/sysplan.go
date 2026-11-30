@@ -270,18 +270,17 @@ func pngToDIBV5(data []byte) ([]byte, error) {
 // ---- NOTIFYICONDATAW (shellapi.h), 64-bit layout ----
 
 const (
-	nidSize          = 976
-	nidOffHwnd       = 8
-	nidOffID         = 16
-	nidOffFlags      = 20
-	nidOffCallback   = 24
-	nidOffIcon       = 32
-	nidOffTip        = 40  // WCHAR[128]
-	nidOffInfo       = 304 // WCHAR[256]
-	nidOffVersion    = 816 // union { uTimeout; uVersion }
-	nidOffInfoTitle  = 820 // WCHAR[64]
-	nidOffInfoFlags  = 948
-	nidOffBalloonIco = 968
+	nidSize         = 976
+	nidOffHwnd      = 8
+	nidOffID        = 16
+	nidOffFlags     = 20
+	nidOffCallback  = 24
+	nidOffIcon      = 32
+	nidOffTip       = 40  // WCHAR[128]
+	nidOffInfo      = 304 // WCHAR[256]
+	nidOffVersion   = 816 // union { uTimeout; uVersion }
+	nidOffInfoTitle = 820 // WCHAR[64]
+	nidOffInfoFlags = 948
 
 	nifMessage = 0x01
 	nifIcon    = 0x02
@@ -290,7 +289,6 @@ const (
 	nifShowTip = 0x80
 
 	niifInfo    = 0x01
-	niifUser    = 0x04
 	niifNoSound = 0x10
 	niifLarge   = 0x20
 )
