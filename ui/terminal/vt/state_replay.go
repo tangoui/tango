@@ -178,7 +178,7 @@ func (t *Terminal) installReplay(state *Terminal) {
 	state.reply, state.onEvent, state.clipboard = t.reply, t.onEvent, t.clipboard
 	state.baseColors = t.baseColors
 	state.widthPx, state.heightPx = t.widthPx, t.heightPx
-	state.generation, state.layoutVersion = t.generation, t.layoutVersion+1
+	state.generation, state.layoutVersion = t.generation+1, t.layoutVersion+1
 	state.dirty = t.dirty
 	state.allDirty = true
 	state.syncDirty = state.modes.SyncOutput

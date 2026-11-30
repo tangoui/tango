@@ -241,6 +241,23 @@ func assertFrozenEqual(t testing.TB, a, b *Snapshot) {
 	}
 }
 
+func TestStateReplayPublishesNewSnapshotVersion(t *testing.T) {
+	for _, frozen := range []bool{false, true} {
+		src := New(Options{Cols: 12, Rows: 5})
+		src.Write([]byte("ready"))
+		if frozen {
+			src.startSynchronizedOutput()
+		}
+		dst := NewReplayTarget(Options{Cols: 12, Rows: 5}, nil)
+		before := dst.Snapshot().Version
+		dst.Write(stateStream(t, src, StateOptions{}))
+		after := dst.Snapshot()
+		if after.Version <= before || after.Rows[0].Cells[0].Rune != 'r' {
+			t.Errorf("frozen=%v: version %d -> %d, first cell %q", frozen, before, after.Version, after.Rows[0].Cells[0].Rune)
+		}
+	}
+}
+
 func TestStateReplayRoundTrip(t *testing.T) {
 	cases := []struct{ name, input, tail string }{
 		{"blank", "", "after"},
