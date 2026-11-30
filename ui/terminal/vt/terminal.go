@@ -159,7 +159,7 @@ func New(o Options) *Terminal {
 // calls at any byte, including inside a UTF-8 sequence.
 func (t *Terminal) Write(b []byte) {
 	if t.replay != nil {
-		b = t.consumeReplay(b, false)
+		b = t.consumeReplay(b)
 		if len(b) == 0 {
 			return
 		}

@@ -79,7 +79,9 @@ func (t *Terminal) WriteReplay(b []byte) error {
 	if r == nil {
 		return errReplayTrailing
 	}
-	t.consumeReplay(b, true)
+	r.strict = true
+	t.consumeReplay(b)
+	r.strict = false
 	return r.err
 }
 
@@ -88,13 +90,14 @@ type replayReceiver struct {
 	// prefix is the number of matched bytes of the current DCS introducer.
 	prefix         int
 	sawESC         bool
+	strict         bool
 	err            error
 	frame, payload []byte
 }
 
 // consumeReplay consumes only the prelude, returning any PTY bytes that
 // follow it after the validated state has been installed.
-func (t *Terminal) consumeReplay(input []byte, onlyReplay bool) []byte {
+func (t *Terminal) consumeReplay(input []byte) []byte {
 	r := t.replay
 	if r.err != nil {
 		return nil
@@ -131,7 +134,7 @@ func (t *Terminal) consumeReplay(input []byte, onlyReplay bool) []byte {
 		}
 		input = input[1:]
 		if len(r.frame) == 0 {
-			if onlyReplay && len(input) != 0 {
+			if r.strict && len(input) != 0 {
 				r.reject(errReplayTrailing)
 				return nil
 			}

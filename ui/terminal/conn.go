@@ -92,6 +92,7 @@ type Terminal struct {
 	prompt            promptNavigation
 	syncTimer         *time.Timer
 	syncVersion       uint64
+	syncEpoch         uint64
 	clipboard         clipboardRequests
 	remote            *remoteTerminal
 
@@ -377,10 +378,10 @@ func (t *Terminal) updateSyncTimerLocked() bool {
 	}
 	t.stopSyncTimerLocked()
 	t.syncVersion = version
-	var timer *time.Timer
-	timer = time.AfterFunc(syncOutputTimeout, func() {
+	epoch := t.syncEpoch
+	t.syncTimer = time.AfterFunc(syncOutputTimeout, func() {
 		t.mu.Lock()
-		active := t.syncTimer == timer && !t.isClosing()
+		active := t.syncTimer != nil && t.syncEpoch == epoch && !t.isClosing()
 		invalidate := t.invalidate
 		if active {
 			t.syncTimer = nil
@@ -391,7 +392,6 @@ func (t *Terminal) updateSyncTimerLocked() bool {
 			invalidate()
 		}
 	})
-	t.syncTimer = timer
 	return true
 }
 
@@ -399,6 +399,7 @@ func (t *Terminal) stopSyncTimerLocked() {
 	if t.syncTimer != nil {
 		t.syncTimer.Stop()
 		t.syncTimer = nil
+		t.syncEpoch++
 	}
 }
 
