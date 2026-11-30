@@ -34,6 +34,7 @@
 | 命令 | 结果 |
 | --- | --- |
 | `go test ./ui/terminal/... -count=1` | 基线 terminal、VT 通过 |
+| `go test ./ui/terminal/... -count=1`（加入常规回归测试后） | 在 `d24178bd` 的产品代码上通过，直接运行 [TestCompositionAcrossTerminalModes](../../ui/terminal/input_fastpath_test.go) |
 | `go test -overlay <版本>-test.json ./ui/terminal -run 'TestT7CompositionAcrossTerminalModes\|TestTerminalEvents\|TestProtocolInputRouting' -count=1 -v` | 基线与 M3 通过，协议测试仅存在于 M3 |
 | `go build -overlay <版本>-build.json -o <版本> ./examples/terminal` | 两个诊断二进制均构建成功并完成前台测试 |
 | `git ls-files -z '*.go' \| xargs -0 gofmt -l` | 无输出 |
