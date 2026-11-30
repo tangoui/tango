@@ -344,3 +344,27 @@ return "not found"`
 	r.win.Type("sleep 0.5; exit")
 	r.win.Press("Enter")
 }
+
+func TestAcceptFullscreenReplay(t *testing.T) {
+	onlyMac(t)
+	app := automation.Launch(t, ".", "-shell", "/bin/zsh -f")
+	win := app.Window("Tango Terminal")
+	r := &rig{t: t, app: app, win: win, tb: win.Find(a11y.RoleTextbox, "Terminal")}
+	r.tb.Wait()
+	r.waitFor("a prompt", 10*time.Second, func(s string) bool { return strings.TrimSpace(s) != "" })
+	r.run("PS1='$ '; clear; printf 'primary-marker\\n'; /usr/bin/vim -Nu NONE -i NONE -n")
+	r.waitText("VIM - Vi IMproved")
+	if state := r.screen(); strings.Contains(state, "primary-marker") {
+		t.Fatal("primary screen leaked into the Vim alternate screen")
+	}
+	r.win.Type("i")
+	r.waitText("-- INSERT --")
+	r.win.Type("alternate-marker")
+	r.waitText("alternate-marker")
+	r.win.Press("Escape")
+	r.win.Type(":q!")
+	r.win.Press("Enter")
+	r.waitFor("primary screen restored", 5*time.Second, func(s string) bool {
+		return strings.Contains(s, "primary-marker") && !strings.Contains(s, "alternate-marker")
+	})
+}

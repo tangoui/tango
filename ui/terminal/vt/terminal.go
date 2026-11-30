@@ -27,20 +27,32 @@ const maxTitle = 4096
 
 // Modes are the terminal modes a view or input encoder needs to know.
 type Modes struct {
-	AppCursor      bool // DECCKM (?1): cursor keys send application sequences
-	BracketedPaste bool // ?2004: wrap pasted text in ESC [200~ … ESC [201~
-	ShowCursor     bool // DECTCEM (?25): the cursor is visible
-	AutoWrap       bool // DECAWM (?7): printing past the last column wraps
+	AppCursor       bool // DECCKM (?1): cursor keys send application sequences
+	BracketedPaste  bool // ?2004: wrap pasted text in ESC [200~ … ESC [201~
+	ShowCursor      bool // DECTCEM (?25): the cursor is visible
+	AutoWrap        bool // DECAWM (?7): printing past the last column wraps
+	AlternateScreen bool // the alternate screen buffer is active
+	AppKeypad       bool
+	ReverseVideo    bool
+	AlternateScroll bool
+	FocusReporting  bool
+	Backarrow       bool
+	NoAutoRepeat    bool
+	Newline         bool
+	MouseTracking   MouseTracking
+	MouseFormat     MouseFormat
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
 
 // savedCursor is the state ESC 7 saves and ESC 8 restores.
 type savedCursor struct {
-	x, y    int
-	pending bool
-	pen     Style
-	gl      uint8
+	x, y     int
+	pending  bool
+	pen      Style
+	charset  charsetState
+	autoWrap bool
+	origin   bool
 }
 
 // Terminal is a terminal emulator: it parses the bytes a program writes
@@ -49,12 +61,18 @@ type savedCursor struct {
 // A Terminal is not safe for concurrent use; the caller serializes Write
 // with reads of its state.
 type Terminal struct {
-	p     *Parser
-	s     *Screen
-	reply func([]byte)
+	margins            margins
+	p                  *Parser
+	s                  *Screen
+	reply              func([]byte)
+	primary, alternate *Screen
+	inactiveCursor     screenCursor
+	altSave            savedCursor
+	altSaved           bool
 
-	cols, rows int
-	cx, cy     int
+	cols, rows        int
+	widthPx, heightPx int
+	cx, cy            int
 	// pending is DECAWM's "wrap on next character" state: the last
 	// column was just written and cx stays on it until the next
 	// printable character wraps.
@@ -63,13 +81,15 @@ type Terminal struct {
 	// a zero-width code point joins it; any control, escape or control
 	// sequence clears it, as in xterm.js.
 	joinable bool
+	grapheme graphemeState
 
 	// generation advances whenever program output or a resize may have
 	// changed the snapshot.
-	generation uint64
-	snapshot   *Snapshot
-	snapTGen   uint64
-	snapSGen   uint64
+	generation    uint64
+	layoutVersion uint64
+	snapshot      *Snapshot
+	snapTGen      uint64
+	snapSGen      uint64
 
 	// pen is the style new characters get. penIdx caches its index in
 	// the style table while penOK is set and the table's generation is
@@ -78,13 +98,17 @@ type Terminal struct {
 	penIdx uint16
 	penGen uint32
 	penOK  bool
+	links  links
 
-	saved         savedCursor
-	modes         Modes
-	title         string
-	cursorStyle   CursorStyle
-	alternateMode int
-	gl            uint8 // 0 after SI (G0), 1 after SO (G1); mapping is M2
+	saved                                                                       savedCursor
+	modes                                                                       Modes
+	title                                                                       string
+	cursorStyle                                                                 CursorStyle
+	scoX, scoY                                                                  int
+	charset                                                                     charsetState
+	tabs                                                                        []bool
+	savedModes                                                                  map[int]bool
+	insertMode, newlineMode, allowColumns, keepColumns, columnMode, reverseWrap bool
 
 	// Rows of the viewport changed since TakeDirty; see TakeDirty and
 	// TakeScroll.
@@ -106,7 +130,12 @@ func New(o Options) *Terminal {
 	}
 	t := &Terminal{reply: o.Reply, modes: defaultModes()}
 	t.s = NewScreen(o.Cols, o.Rows, max(sb, 0))
+	t.primary = t.s
+	t.saved.autoWrap = true
+	t.inactiveCursor.saved.autoWrap = true
 	t.cols, t.rows = t.s.Size()
+	t.resetMargins()
+	t.resizeTabs(t.cols)
 	t.dirty = make([]bool, t.rows)
 	t.allDirty = true
 	t.p = NewParser((*handler)(t))
@@ -120,8 +149,8 @@ func (t *Terminal) Write(b []byte) {
 	t.p.Write(b)
 }
 
-// Screen returns the terminal's screen. The pointer stays valid for the
-// terminal's lifetime.
+// Screen returns the active screen. The pointer remains valid for the
+// terminal's lifetime and continues to refer to the same buffer.
 func (t *Terminal) Screen() *Screen { return t.s }
 
 // Cursor returns the cursor's active-area position and whether it is
@@ -137,33 +166,39 @@ func (t *Terminal) Title() string { return t.title }
 // Modes returns the current modes.
 func (t *Terminal) Modes() Modes { return t.modes }
 
+// LayoutVersion advances when previously obtained grid coordinates expire.
+func (t *Terminal) LayoutVersion() uint64 { return t.layoutVersion }
+
 // Resize changes the terminal to cols×rows cells (each at least 1). Lines
-// are truncated or padded, not reflowed. Losing rows keeps the cursor's
-// line on screen by moving lines into the scrollback; gaining rows brings
-// them back while the cursor is on the last row. The cursor and the saved
-// cursor are clamped to the new size; as in xterm.js, a pending wrap
-// counts as a cursor just past the last column, so gaining columns moves
-// the cursor there and otherwise the wrap is cancelled.
+// in the primary scrollback and screen reflow when changing width. The
+// alternate buffer stays a fixed grid. Losing rows keeps the cursor's
+// line on screen by moving lines into scrollback when possible.
 func (t *Terminal) Resize(cols, rows int) {
-	if max(cols, 1) == t.cols && max(rows, 1) == t.rows {
+	cols, rows = max(cols, 1), max(rows, 1)
+	if cols == t.cols && rows == t.rows {
 		return // keep the pending wrap and skip the redraw, as xterm.js
 	}
 	t.generation++
-	// As in xterm.js, a pending wrap counts as being just past the last
-	// column: gaining columns puts the cursor there.
-	if t.pending {
-		t.cx++
+	t.layoutVersion++
+	var altSave *savedCursor
+	if t.altSaved {
+		altSave = &t.altSave
 	}
-	if t.saved.pending {
-		t.saved.x++
+	if t.modes.AlternateScreen {
+		t.loadScreenCursor(resizeScreenCursor(t.alternate, t.cursorOfScreen(), cols, rows))
+		t.inactiveCursor = resizePrimary(t.primary, t.inactiveCursor, altSave, cols, rows)
+	} else {
+		t.loadScreenCursor(resizePrimary(t.primary, t.cursorOfScreen(), nil, cols, rows))
+		if t.alternate != nil {
+			t.inactiveCursor = resizeScreenCursor(t.alternate, t.inactiveCursor, cols, rows)
+		}
 	}
-	t.cy = t.s.resize(cols, rows, t.cy)
-	t.cols, t.rows = t.s.Size()
-	t.cx = min(t.cx, t.cols-1)
-	t.pending = false
-	t.saved.x = min(t.saved.x, t.cols-1)
-	t.saved.y = min(t.saved.y, t.rows-1)
-	t.saved.pending = false
+	t.cols, t.rows = cols, rows
+	t.resizeTabs(cols)
+	oldMargins := t.margins
+	t.resetMargins()
+	t.margins.origin, t.margins.horizontal = oldMargins.origin, oldMargins.horizontal
+	t.joinable = false
 	if len(t.dirty) != t.rows {
 		t.dirty = make([]bool, t.rows)
 	}
@@ -232,9 +267,11 @@ func (t *Terminal) penIndex() uint16 {
 	if t.penOK && t.penGen == tb.gen {
 		return t.penIdx
 	}
-	i := tb.Intern(t.pen)
+	pen := t.pen
+	pen.LinkID = t.links.active
+	i := tb.Intern(pen)
 	t.penIdx, t.penGen = i, tb.gen
-	t.penOK = i != 0 || t.pen == Style{}
+	t.penOK = i != 0 || pen == Style{}
 	return i
 }
 
@@ -318,11 +355,21 @@ func fixWideAt(l *Line, x int) {
 // index moves the cursor down a line, scrolling the screen up at the
 // bottom row (LF, IND).
 func (t *Terminal) index() {
-	if t.cy < t.rows-1 {
-		t.cy++
+	if t.margins.top == 0 && t.margins.bottom == t.rows-1 &&
+		t.margins.left == 0 && t.margins.right == t.cols-1 {
+		if t.cy == t.rows-1 {
+			t.scrollUp()
+		} else {
+			t.cy++
+		}
 		return
 	}
-	t.scrollUp()
+	if t.cy == t.margins.bottom && t.cx >= t.margins.left && t.cx <= t.margins.right {
+		t.shiftRegion(t.margins.top, t.margins.bottom, 1)
+		return
+	}
+	t.cy = min(t.cy+1, t.rows-1)
+	t.cx = min(t.cx, t.rowRight())
 }
 
 // scrollUp scrolls the whole screen up a line into the scrollback.
@@ -358,15 +405,18 @@ func (t *Terminal) scrollUp() {
 // wrap performs the pending wrap: it marks the current line as continued
 // and moves to the start of the next.
 func (t *Terminal) wrap() {
-	t.s.Line(t.cy).Wrapped = true
+	if t.margins.left == 0 && t.printRight() == t.rowRight() {
+		t.s.Line(t.cy).Wrapped = true
+	}
 	t.pending = false
-	t.cx = 0
+	t.cx = t.carriageColumn()
 	t.index()
 }
 
 // startPrint resolves a pending wrap before a character of width w is
 // printed and reports whether it can be printed.
 func (t *Terminal) startPrint(w int) bool {
+	t.cx = min(t.cx, t.rowRight())
 	if t.pending {
 		if t.modes.AutoWrap {
 			t.wrap()
@@ -374,8 +424,8 @@ func (t *Terminal) startPrint(w int) bool {
 			t.pending = false
 		}
 	}
-	if w == 2 && t.cx == t.cols-1 {
-		if !t.modes.AutoWrap || t.cols < 2 {
+	if w == 2 && t.cx == t.printRight() {
+		if !t.modes.AutoWrap || t.cx-t.carriageColumn() < 1 {
 			return false // as xterm.js: dropped
 		}
 		// It does not fit: blank the last column and wrap.
@@ -385,23 +435,45 @@ func (t *Terminal) startPrint(w int) bool {
 		l.Cells[t.cx] = Cell{Style: t.penIndex(), Width: 1}
 		t.markRow(t.cy)
 		t.wrap()
+		if t.cx == t.printRight() {
+			return false
+		}
 	}
 	return true
 }
 
 // printASCII writes a run of printable ASCII at the cursor.
 func (t *Terminal) printASCII(b []byte) {
+	if len(b) != 0 && t.joinable && t.grapheme.prev == gbPrepend {
+		t.print(t.charset.mapGL(b[0]))
+		b = b[1:]
+	}
+	for len(b) != 0 && (t.charset.g[t.charset.gl] != 0 && t.charset.g[t.charset.gl] != 'B' || t.charset.single != 0) {
+		t.print(t.charset.mapGL(b[0]))
+		b = b[1:]
+	}
 	for len(b) > 0 {
-		t.startPrint(1)
-		if !t.modes.AutoWrap && t.cx == t.cols-1 && len(b) > 1 {
+		if t.pending {
+			if t.modes.AutoWrap {
+				t.wrap()
+			} else {
+				t.pending = false
+			}
+		}
+		l := t.s.Line(t.cy)
+		right := t.lineRight(l)
+		t.cx = min(t.cx, right)
+		if !t.modes.AutoWrap && t.cx == right && len(b) > 1 {
 			// Without autowrap only the last byte survives in the last
 			// column.
 			b = b[len(b)-1:]
 		}
 		st := t.penIndex()
-		l := t.s.Line(t.cy)
 		x := t.cx
-		n := min(len(b), t.cols-x)
+		n := min(len(b), right+1-x)
+		if t.insertMode {
+			t.editChars(t.cy, n, true)
+		}
 		t.splitWide(l, x, x+n)
 		if len(l.comb) > 0 {
 			l.clearCombining(x, x+n)
@@ -415,8 +487,9 @@ func (t *Terminal) printASCII(b []byte) {
 		}
 		b = b[n:]
 		t.joinable = true
-		if x+n >= t.cols {
-			t.cx = t.cols - 1
+		t.grapheme = graphemeState{}
+		if x+n > right {
+			t.cx = right
 			t.pending = true
 		} else {
 			t.cx = x + n
@@ -427,16 +500,17 @@ func (t *Terminal) printASCII(b []byte) {
 // print writes one non-ASCII code point at the cursor.
 func (t *Terminal) print(r rune) {
 	if r >= 0x80 && r <= 0x9F {
+		t.joinable = false
 		return // C1 controls are not printable
 	}
 	if r == 0xFEFF {
 		return // a byte order mark is dropped, as in xterm.js
 	}
-	w := Width(r)
+	w, class := Width(r), classOf(r)
+	if t.appendGrapheme(r, class, w) {
+		return
+	}
 	if w == 0 {
-		if t.combine(r) {
-			return
-		}
 		// Nothing to join: as xterm.js, the mark takes a cell of its
 		// own, two for the emoji presentation selector.
 		w = 1
@@ -445,12 +519,18 @@ func (t *Terminal) print(r rune) {
 		}
 	}
 	if !t.startPrint(w) {
+		t.joinable = false
 		return
 	}
 	t.joinable = true
+	t.grapheme = graphemeState{}
+	t.grapheme.accept(r, class)
 	st := t.penIndex()
 	l := t.s.Line(t.cy)
 	x := t.cx
+	if t.insertMode {
+		t.editChars(t.cy, w, true)
+	}
 	t.splitWide(l, x, x+w)
 	l.clearCombining(x, x+w)
 	l.Cells[x] = Cell{Rune: r, Style: st, Width: uint8(w)}
@@ -458,37 +538,12 @@ func (t *Terminal) print(r rune) {
 		l.Cells[x+1] = Cell{Style: st}
 	}
 	t.markRow(t.cy)
-	if x+w >= t.cols {
-		t.cx = t.cols - 1
+	if right := t.printRight(); x+w > right {
+		t.cx = right
 		t.pending = true
 	} else {
 		t.cx = x + w
 	}
-}
-
-// combine attaches a zero-width code point to the character printed
-// just before it and reports whether it did. It does not when anything
-// but printing came in between (a control, escape or control sequence,
-// including cursor movement), or there is no character before the
-// cursor.
-func (t *Terminal) combine(r rune) bool {
-	if !t.joinable {
-		return false
-	}
-	x := t.cx - 1
-	if t.pending {
-		x = t.cx
-	}
-	l := t.s.Line(t.cy)
-	if x >= 0 && l.Cells[x].Width == 0 {
-		x--
-	}
-	if x < 0 {
-		return false
-	}
-	l.addCombining(x, r)
-	t.markRow(t.cy)
-	return true
 }
 
 // sendReply sends b to the program.
@@ -502,23 +557,31 @@ func (t *Terminal) sendReply(b []byte) {
 func (t *Terminal) execute(c byte) {
 	switch c {
 	case 0x08: // BS
+		if t.reverseWrap && t.modes.AutoWrap && t.cx == t.carriageColumn() && t.cy > t.margins.top && t.s.Line(t.cy-1).Wrapped {
+			t.cy--
+			t.cx = t.rowRight()
+			t.pending = false
+			return
+		}
 		t.pending = false
 		if t.cx > 0 {
 			t.cx--
 		}
 	case 0x09: // HT: next multiple of 8, stopping at the last column
-		t.pending = false
-		t.cx = min((t.cx/8+1)*8, t.cols-1)
+		t.tab(1, 1)
 	case 0x0A, 0x0B, 0x0C: // LF, VT, FF
 		t.pending = false
+		if t.newlineMode {
+			t.cx = t.carriageColumn()
+		}
 		t.index()
 	case 0x0D: // CR
 		t.pending = false
-		t.cx = 0
+		t.cx = t.carriageColumn()
 	case 0x0E: // SO
-		t.gl = 1
+		t.charset.gl = 1
 	case 0x0F: // SI
-		t.gl = 0
+		t.charset.gl = 0
 	}
 	// BEL and the rest are ignored.
 }
@@ -526,31 +589,47 @@ func (t *Terminal) execute(c byte) {
 // esc handles an escape sequence.
 func (t *Terminal) esc(inter []byte, final byte) {
 	if len(inter) > 0 {
-		return // charset designations and the rest are M2
+		if len(inter) == 1 {
+			if inter[0] == '#' {
+				t.setRowSize(final)
+			} else {
+				t.charset.designate(inter[0], final)
+			}
+		}
+		return
 	}
 	switch final {
 	case '7': // DECSC
-		t.saved = savedCursor{x: t.cx, y: t.cy, pending: t.pending, pen: t.pen, gl: t.gl}
+		t.saved = t.captureCursor()
 	case '8': // DECRC
-		sv := t.saved
-		t.cx, t.cy = min(sv.x, t.cols-1), min(sv.y, t.rows-1)
-		t.pending = sv.pending && sv.x == t.cols-1
-		t.setPen(sv.pen)
-		t.gl = sv.gl
+		t.restoreCursor(t.saved)
+	case '=':
+		t.modes.AppKeypad = true
+	case '>':
+		t.modes.AppKeypad = false
+	case 'H':
+		t.tabs[t.cx] = true
+	case 'N', 'O':
+		t.charset.single = final - 'N' + 2
+	case 'n', 'o':
+		t.charset.gl = final - 'n' + 2
+	case '~', '}', '|':
+		t.charset.gr = '~' - final + 1
 	case 'D': // IND
 		t.pending = false
 		t.index()
 	case 'E': // NEL
 		t.pending = false
-		t.cx = 0
+		t.cx = t.carriageColumn()
 		t.index()
 	case 'M': // RI
 		t.pending = false
-		if t.cy > 0 {
-			t.cy--
-			return
+		if t.cy == t.margins.top && t.withinMargins() {
+			t.shiftRegion(t.margins.top, t.margins.bottom, -1)
+		} else {
+			t.cy = max(t.cy-1, 0)
+			t.cx = min(t.cx, t.rowRight())
 		}
-		t.scrollDown(0, 1)
 	case 'c': // RIS
 		t.resetAll()
 	}
@@ -559,14 +638,25 @@ func (t *Terminal) esc(inter []byte, final byte) {
 // resetAll is RIS: everything but the title and size back to the state
 // New leaves.
 func (t *Terminal) resetAll() {
-	t.s.reset()
-	t.cx, t.cy, t.pending = 0, 0, false
+	t.primary.reset()
+	if t.alternate != nil {
+		t.alternate.reset()
+	}
+	t.s = t.primary
+	t.inactiveCursor = screenCursor{saved: savedCursor{autoWrap: true}}
+	t.loadScreenCursor(t.inactiveCursor)
+	t.altSave, t.altSaved = savedCursor{}, false
 	t.pen, t.penOK = Style{}, false
-	t.saved = savedCursor{}
+	t.links = links{next: t.links.next}
 	t.modes = defaultModes()
+	t.resetMargins()
 	t.cursorStyle = CursorDefault
-	t.alternateMode = 0
-	t.gl = 0
+	t.charset = charsetState{}
+	t.tabs = t.tabs[:0]
+	t.resizeTabs(t.cols)
+	t.savedModes = nil
+	t.insertMode, t.newlineMode, t.allowColumns, t.keepColumns, t.columnMode, t.reverseWrap = false, false, false, false, false, false
+	t.layoutVersion++
 	t.markAll()
 }
 
@@ -579,17 +669,18 @@ func (t *Terminal) osc(data []byte) {
 		return
 	}
 	switch string(cmd) {
+	case "8":
+		t.setLink(rest)
 	case "0", "2":
-		arg := string(rest[:min(len(rest), maxTitle+utf8.UTFMax)])
+		arg := strings.ToValidUTF8(string(rest[:min(len(rest), maxTitle+utf8.UTFMax)]), "�")
 		if len(arg) > maxTitle {
-			// Cut before the character straddling the limit.
-			i := maxTitle
-			for i > maxTitle-utf8.UTFMax && !utf8.RuneStart(arg[i]) {
-				i--
+			end := maxTitle
+			for !utf8.RuneStart(arg[end]) {
+				end--
 			}
-			arg = arg[:i]
+			arg = arg[:end]
 		}
-		t.title = strings.ToValidUTF8(arg, "�")
+		t.title = arg
 	}
 }
 

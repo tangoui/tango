@@ -7,6 +7,26 @@ import (
 	"github.com/tangoui/tango/ui/terminal/vt"
 )
 
+func TestViewSearchAfterScreenSwapAndReflow(t *testing.T) {
+	g := newViewRig(t, 400, 200, nil)
+	g.output("alpha alpha", func(v *vt.Terminal) bool { return rowText(v, 0) == "alpha alpha" })
+	if n, _ := g.vw.Search("alpha", true); n != 2 {
+		t.Fatalf("main query found %d, want 2", n)
+	}
+	g.output("\x1b[?1049halpha", func(v *vt.Terminal) bool { return rowText(v, 0) == "alpha" })
+	if n, _ := g.vw.SearchInfo(); n != 1 {
+		t.Fatalf("alternate screen query found %d, want 1", n)
+	}
+	g.term.Resize(6, 8, 60, 120)
+	g.output("\x1b[?1049l", func(v *vt.Terminal) bool { return rowText(v, 0) == "alpha" })
+	if n, _ := g.vw.SearchInfo(); n != 2 {
+		t.Fatalf("reflowed main query found %d, want 2", n)
+	}
+	if n, at := g.vw.SearchStep(1); n != 2 || at != 2 || g.vw.SelectedText() != "alpha" {
+		t.Fatalf("current result after reflow = %d/%d %q", at, n, g.vw.SelectedText())
+	}
+}
+
 func TestViewSearch(t *testing.T) {
 	g := newViewRig(t, 400, 200, nil)
 	g.output("alpha\r\nbeta alpha\r\ngamma\r\n", func(v *vt.Terminal) bool { return rowText(v, 2) == "gamma" })

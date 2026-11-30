@@ -83,17 +83,23 @@ type ViewW struct {
 // per frame when it paints.
 type pending struct {
 	events     []input.Event // input.KeyEvent and input.TextInput, in order
+	eventBytes int
+	pointers   []input.Pointer
 	press      bool
 	pressPos   geom.Point
 	clicks     int
 	shift      bool
 	modified   bool
+	shortcut   bool
 	drag       bool
 	dragPos    geom.Point
 	release    bool
 	releasePos geom.Point
 	clicked    bool
 	wheel      float32
+	wheelX     float32
+	wheelPos   geom.Point
+	wheelMods  input.Modifiers
 }
 
 // metrics are the cell geometry for a font size and scale.
@@ -127,9 +133,15 @@ type viewState struct {
 	sel selection
 	// evicted is the screen's Evicted count this frame, the base of the
 	// stable line numbers of selections (see selPos).
-	evicted  int
-	wheelAcc float32
-	bar      barState
+	evicted         int
+	layoutVersion   uint64
+	wheelAcc        float32
+	wheelHorizontal float32
+	mouseButtons    uint8
+	inputFocused    bool
+	focusCallback   func(bool)
+	staleComp       string
+	bar             barState
 
 	// Search state (search.go): hits in stable line numbers, the current
 	// hit highlighted through sel.
@@ -171,9 +183,11 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	w.vs = ui.State(c, id, newViewState)
 	if w.vs.term != t {
 		if w.vs.term != nil {
+			w.vs.setFocus(false)
 			*w.vs = newViewState()
 		}
 		w.vs.term = t
+		w.vs.focusCallback = w.vs.setFocus
 	}
 	if c.A11yEnabled() {
 		vs := w.vs
@@ -185,6 +199,7 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 		c.ClaimEscape(id)
 	}
 	c.TerminalEvents(id, w.fastEvent)
+	c.TerminalFocus(id, w.vs.focusCallback)
 	w.collect()
 	return w
 }
@@ -281,9 +296,15 @@ func (w *ViewW) fastEvent(ev input.Event) bool {
 		}
 		mods := e.Mods
 		v := w.t.Lock()
-		b, ok := vt.EncodeKey(e, v.Modes())
+		modes := v.Modes()
 		w.t.Unlock()
+		if e.Repeat && modes.NoAutoRepeat {
+			w.vs.fastSwallow = true
+			return true
+		}
+		b, ok := vt.EncodeKey(e, modes)
 		if ok && mods&(input.ModCtrl|input.ModAlt|input.ModMeta) == 0 {
+			w.vs.fastSwallow = modes.AppKeypad && isNumpad(e.Key)
 			w.fastInputSideEffects()
 			w.sendInput(b, false)
 			return true // Enter, arrows, Backspace and other non-text keys
@@ -311,8 +332,13 @@ func (w *ViewW) collect() {
 	c, id, vs := w.c, w.box.ID(), w.vs
 	vs.fastDeferred = false
 	p := &vs.pend
-	if !w.ia.Focused {
+	if !w.ia.Focused || !c.WindowFocused() {
+		if vs.comp != "" {
+			vs.staleComp = vs.comp
+		}
 		vs.comp, vs.compCur = "", 0
+		vs.fastCompose = false
+		p.events, p.eventBytes = nil, 0
 	} else {
 		// Keys pressed while a composition is in progress belong to the
 		// input method (as in the code editor, ui/editor/input.go).
@@ -321,24 +347,33 @@ func (w *ViewW) collect() {
 		for _, e := range c.EventsFor(id) {
 			switch e := e.(type) {
 			case input.KeyEvent:
-				if !composing {
+				if !composing && len(p.events) < 512 {
 					p.events = append(p.events, e)
 				}
 			case input.TextInput:
-				p.events = append(p.events, e)
+				if len(p.events) < 512 && len(e.Text) <= 64<<10-p.eventBytes {
+					p.events = append(p.events, e)
+					p.eventBytes += len(e.Text)
+				}
 				committed = true
 				composing = false
 			case input.Composition:
 				composing = e.Text != ""
+				vs.staleComp = ""
 			}
 		}
 		vs.comp, vs.compCur = c.CompositionFor(id)
+		if vs.staleComp != "" && vs.staleComp == vs.comp {
+			vs.comp, vs.compCur = "", 0
+		}
 		vs.fastCompose = !committed && vs.comp != ""
 	}
 	pos, _ := c.Pointer()
+	p.pointers = append(p.pointers, c.PointerEvents()[:min(512-len(p.pointers), len(c.PointerEvents()))]...)
 	if w.ia.PressedNow {
 		p.press, p.pressPos, p.clicks = true, c.PressPos(), (c.PressCount()-1)%3+1
 		p.shift = c.PressMods().Has(input.ModShift)
+		p.shortcut = c.PressMods().Shortcut() && !p.shift
 		p.modified = c.PressMods()&(input.ModShift|input.ModCtrl|input.ModAlt|input.ModMeta) != 0
 	}
 	if c.Dragging(id) {
@@ -348,8 +383,10 @@ func (w *ViewW) collect() {
 		p.release, p.releasePos, p.clicked = true, release, w.ia.Clicked
 	}
 	vs.hover = w.ia.Hovered || c.Dragging(id)
-	if _, dy, ok := c.WheelFor(id); ok {
+	if dx, dy, ok := c.WheelFor(id); ok {
 		p.wheel += dy
+		p.wheelX += dx
+		p.wheelPos, p.wheelMods = pos, c.PointerMods()
 	}
 }
 
@@ -394,9 +431,6 @@ func (w *ViewW) sizeTo(cols, rows int, m metrics) {
 		return
 	}
 	w.t.Resize(cols, rows, wpx, hpx)
-	if cols != vs.cols || rows != vs.rows {
-		vs.sel.clear() // lines may move between the screen and the scrollback
-	}
 	vs.cols, vs.rows, vs.wpx, vs.hpx, vs.lastResize = cols, rows, wpx, hpx, now
 }
 
@@ -416,21 +450,22 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 	vs := w.vs
 	p := vs.pend
 	vs.pend = pending{}
-	w.pointerInput(v, p, r)
-	if p.wheel != 0 {
-		vs.wheelAcc += p.wheel
-		n := int(vs.wheelAcc / vs.m.lineH)
-		vs.wheelAcc -= float32(n) * vs.m.lineH
-		s := v.Screen()
-		s.SetViewOffset(s.ViewOffset() - n)
+	modes := v.Modes()
+	out := w.reportMouse(v, p, r, nil)
+	if modes.MouseTracking == vt.MouseTrackingOff || p.shift || vs.sel.dragging {
+		w.pointerInput(v, p, r)
 	}
-	out := w.keyInput(v, p.events)
+	if p.wheel != 0 || p.wheelX != 0 {
+		out = w.wheelInput(v, p, r, out)
+	}
+	inputStart := len(out)
+	out = append(out, w.keyInput(v, p.events)...)
 	if exited, _ := w.t.Exited(); exited {
 		// Clipboard copies still work after the program exits.
 		out = slices.DeleteFunc(out, func(e effect) bool { return !e.isCopy })
 		return out
 	}
-	for _, e := range out {
+	for _, e := range out[inputStart:] {
 		if len(e.send) != 0 {
 			v.Screen().SetViewOffset(0)
 			vs.sel.clear()
@@ -438,6 +473,34 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 		}
 	}
 	return out
+}
+
+func (vs *viewState) setFocus(focused bool) {
+	if focused == vs.inputFocused {
+		return
+	}
+	vs.inputFocused = focused
+	if !focused {
+		vs.mouseButtons = 0
+	}
+	t := vs.term
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if focused {
+		previous := t.focusedView
+		t.focusedView = vs
+		if previous != nil {
+			return // ownership moved between views of this terminal
+		}
+	} else {
+		if t.focusedView != vs {
+			return
+		}
+		t.focusedView = nil
+	}
+	if b := vt.EncodeFocus(focused, t.vt.Modes()); len(b) != 0 {
+		t.sendInputLocked(b, false)
+	}
 }
 
 // effect is one result of the frame's input, carried out in order after
@@ -500,6 +563,10 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 			if e.Key == input.KeyTab && e.Mods.Has(input.ModCtrl) {
 				continue // the toolkit's "leave the terminal" key
 			}
+			if e.Repeat && modes.NoAutoRepeat {
+				swallow = true
+				continue
+			}
 			ev := e
 			if isMac && !w.optionAsMeta {
 				ev.Mods &^= input.ModAlt // Option composes characters
@@ -516,7 +583,7 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 				continue
 			}
 			out = append(out, effect{send: b})
-			swallow = ev.Mods&(input.ModCtrl|input.ModAlt) != 0
+			swallow = ev.Mods&(input.ModCtrl|input.ModAlt) != 0 || modes.AppKeypad && isNumpad(ev.Key)
 		case input.TextInput:
 			if swallow {
 				swallow = false
@@ -529,6 +596,10 @@ func (w *ViewW) keyInput(v *vt.Terminal, evs []input.Event) []effect {
 		}
 	}
 	return out
+}
+
+func isNumpad(key input.Key) bool {
+	return key >= input.KeyNumpad0 && key <= input.KeyNumpadEnter
 }
 
 // isText reports whether e is committed text other than a lone control

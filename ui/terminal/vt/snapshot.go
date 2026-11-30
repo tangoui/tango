@@ -1,11 +1,16 @@
 package vt
 
-import "hash/fnv"
+import (
+	"hash/fnv"
+	"slices"
+)
 
 // Snapshot is an immutable copy of the terminal state needed by a view. Its
 // slices are owned by the snapshot and remain valid until Release.
 type Snapshot struct {
 	Version          uint64
+	LayoutVersion    uint64
+	Modes            Modes
 	Cols, Height     int
 	ViewOffsetN      int
 	EvictedN         uint64
@@ -29,6 +34,7 @@ type SnapshotRow struct {
 	Version   uint64
 	Cells     []Cell
 	Wrapped   bool
+	Size      RowSize
 	Combining []SnapshotCombining
 	line      Line
 }
@@ -51,6 +57,8 @@ func (t *Terminal) Snapshot() Snapshot {
 	styleGen := uint64(s.styles.gen)<<32 | uint64(len(s.styles.styles))
 	out := Snapshot{
 		Version:         t.generation,
+		LayoutVersion:   t.layoutVersion,
+		Modes:           t.modes,
 		Cols:            cols,
 		Height:          rows,
 		ViewOffsetN:     s.ViewOffset(),
@@ -66,8 +74,8 @@ func (t *Terminal) Snapshot() Snapshot {
 		rowIndex:        make(map[uint64]int, rows),
 	}
 	prev := t.snapshot
-	reuseRows := prev != nil && prev.Cols == cols && prev.Height == rows && prev.StyleGeneration == styleGen
-	if reuseRows {
+	reuse := prev != nil && prev.LayoutVersion == out.LayoutVersion && prev.StyleGeneration == styleGen
+	if reuse {
 		out.StylesData = prev.StylesData
 		out.styles = prev.styles
 	} else {
@@ -78,8 +86,11 @@ func (t *Terminal) Snapshot() Snapshot {
 		line := s.ViewLine(y)
 		abs := s.sbLen - s.offset + y
 		id := s.dropped + uint64(abs)
+		if t.modes.AlternateScreen {
+			id |= 1 << 63
+		}
 		reused := false
-		if reuseRows {
+		if reuse {
 			if i, ok := prev.rowIndex[id]; ok && snapshotLineEqual(line, prev.Rows[i]) {
 				out.Rows[y] = prev.Rows[i]
 				reused = true
@@ -101,8 +112,9 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		ID:      id,
 		Cells:   append([]Cell(nil), line.Cells...),
 		Wrapped: line.Wrapped,
+		Size:    line.Size,
 	}
-	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped}
+	row.line = Line{Cells: append([]Cell(nil), line.Cells...), Wrapped: line.Wrapped, Size: line.Size}
 	for x, c := range line.Cells {
 		if c.Rune == 0 {
 			continue
@@ -119,7 +131,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 }
 
 func snapshotLineEqual(line *Line, row SnapshotRow) bool {
-	if line.Wrapped != row.Wrapped || len(line.Cells) != len(row.Cells) {
+	if line.Wrapped != row.Wrapped || line.Size != row.Size || len(line.Cells) != len(row.Cells) {
 		return false
 	}
 	for i := range line.Cells {
@@ -127,7 +139,9 @@ func snapshotLineEqual(line *Line, row SnapshotRow) bool {
 			return false
 		}
 	}
-	return snapshotRowVersion(SnapshotRow{Cells: row.Cells, Wrapped: row.Wrapped, Combining: row.Combining}) == row.Version
+	return slices.EqualFunc(line.comb, row.Combining, func(a combMarks, b SnapshotCombining) bool {
+		return a.x == b.Column && slices.Equal(a.r, b.Runes)
+	})
 }
 
 // Size returns the copied viewport dimensions.
@@ -145,6 +159,9 @@ func (s *Snapshot) Release() {}
 
 func snapshotRowVersion(row SnapshotRow) uint64 {
 	h := fnv.New64a()
+	if row.Size != RowSingle {
+		_, _ = h.Write([]byte{byte(row.Size)})
+	}
 	for _, c := range row.Cells {
 		_, _ = h.Write([]byte{byte(c.Rune), byte(c.Rune >> 8), byte(c.Rune >> 16), byte(c.Rune >> 24), byte(c.Style), byte(c.Style >> 8), c.Width})
 	}

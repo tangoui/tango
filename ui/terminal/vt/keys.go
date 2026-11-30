@@ -106,10 +106,13 @@ var shiftedUS = map[rune]byte{
 //
 // Each call returns a new slice.
 func EncodeKey(ev input.KeyEvent, m Modes) (b []byte, ok bool) {
-	if !ev.Down {
+	if !ev.Down || ev.Repeat && m.NoAutoRepeat {
 		return nil, false
 	}
 	mods := ev.Mods
+	if m.AppKeypad && mods == 0 && ev.Key >= input.KeyNumpad0 && ev.Key <= input.KeyNumpadEnter {
+		return []byte{0x1b, 'O', "pqrstuvwxykmjonM"[ev.Key-input.KeyNumpad0]}, true
+	}
 	if ck, found := csiKeys[ev.Key]; found {
 		return ck.encode(mods, m.AppCursor), true
 	}
@@ -121,8 +124,11 @@ func EncodeKey(ev input.KeyEvent, m Modes) (b []byte, ok bool) {
 	switch ev.Key {
 	case input.KeyEnter, input.KeyNumpadEnter:
 		c = []byte{'\r'}
+		if m.Newline {
+			c = append(c, '\n')
+		}
 	case input.KeyBackspace:
-		if ctrl {
+		if ctrl != m.Backarrow {
 			c = []byte{0x08}
 		} else {
 			c = []byte{0x7f}

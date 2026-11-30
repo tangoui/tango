@@ -7,6 +7,7 @@ import (
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/terminal/vt"
 )
 
 // LinkMatch identifies a link in a logical line by its UTF-8 byte offsets
@@ -30,9 +31,9 @@ func (w *ViewW) LinkMatcher(match func(string) []LinkMatch) *ViewW {
 	return w
 }
 
-// OnOpenLink sets the callback for a primary click on a link. A
-// drag or a modified click selects text instead. The application opens
-// the target, which may be a URL or a filesystem path.
+// OnOpenLink sets the callback for primary clicks on identified URLs and
+// paths. OSC 8 targets require Cmd on macOS and Ctrl elsewhere. The
+// application controls opening and can use sys/shell.OpenURL for URLs.
 func (w *ViewW) OnOpenLink(fn func(target string)) *ViewW {
 	w.openLink = fn
 	return w
@@ -46,21 +47,40 @@ func (w *ViewW) LinkAt(p geom.Point) (LinkHit, bool) {
 }
 
 func (w *ViewW) linkAt(r geom.Rect, p geom.Point) LinkHit {
+	hit, _ := w.linkAtKind(r, p)
+	return hit
+}
+
+func (w *ViewW) linkAtKind(r geom.Rect, p geom.Point) (hit LinkHit, explicit bool) {
 	v := w.t.Lock()
 	s := v.Screen()
 	cell, ok := w.gridCell(s, r, p)
 	if !ok || s.ScrollbackLen() != 0 && p.X >= r.Right()-scrollbarWidth {
 		w.t.Unlock()
-		return LinkHit{}
+		return LinkHit{}, false
 	}
 	line := logicalLine(s, cell.Row)
-	w.t.Unlock()
 	i := sort.Search(len(line.cells), func(i int) bool {
 		return !positionLess(line.cells[i].span.Start, cell)
 	})
 	if i == len(line.cells) || line.cells[i].span.Start != cell {
-		return LinkHit{}
+		w.t.Unlock()
+		return LinkHit{}, false
 	}
+	if id := linkIDAt(s, cell); id != 0 {
+		if target := v.LinkURL(id); target != "" {
+			lo, hi := i, i
+			for lo > 0 && linkIDAt(s, line.cells[lo-1].span.Start) == id {
+				lo--
+			}
+			for hi+1 < len(line.cells) && linkIDAt(s, line.cells[hi+1].span.Start) == id {
+				hi++
+			}
+			w.t.Unlock()
+			return LinkHit{target, CellRange{line.cells[lo].span.Start, line.cells[hi].span.End}}, true
+		}
+	}
+	w.t.Unlock()
 	under := line.cells[i]
 	match := w.matchLink
 	if match == nil {
@@ -75,9 +95,14 @@ func (w *ViewW) linkAt(r geom.Rect, p geom.Point) LinkHit {
 		if target == "" {
 			target = line.Text[candidate.From:candidate.To]
 		}
-		return LinkHit{target, span}
+		return LinkHit{target, span}, false
 	}
-	return LinkHit{}
+	return LinkHit{}, false
+}
+
+func linkIDAt(s *vt.Screen, cell CellPosition) uint64 {
+	line := s.BufferLine(cell.Row - int(s.Evicted()))
+	return s.Styles().Get(line.Cells[cell.Column].Style).LinkID
 }
 
 func positionLess(a, b CellPosition) bool {
@@ -120,9 +145,12 @@ func (w *ViewW) linkInput(p pending, r geom.Rect) []effect {
 	}
 	if p.press {
 		vs.linkPress = LinkHit{}
-		if p.clicks == 1 && !p.modified {
-			vs.linkPress = w.linkAt(r, p.pressPos)
-			vs.linkPressPos = p.pressPos
+		if p.clicks == 1 {
+			hit, explicit := w.linkAtKind(r, p.pressPos)
+			if explicit && p.shortcut || !explicit && !p.modified {
+				vs.linkPress = hit
+				vs.linkPressPos = p.pressPos
+			}
 		}
 	}
 	if p.drag && p.dragPos != vs.linkPressPos {

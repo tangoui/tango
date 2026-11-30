@@ -101,6 +101,20 @@ func TestPTYEcho(t *testing.T) {
 	}
 }
 
+func TestPTYSignal(t *testing.T) {
+	p, err := Start(Options{Path: "/bin/sh", Args: []string{"sh", "-c", "exec sleep 30"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	if err := p.Signal(os.Kill); err != nil {
+		t.Fatal(err)
+	}
+	if code, err := p.Wait(); err == nil || code >= 0 {
+		t.Fatalf("killed process Wait = %v, %v", code, err)
+	}
+}
+
 func TestPTYExitStatus(t *testing.T) {
 	p := start(t, "exit 0")
 	if _, err := readAll(t, p); err != io.EOF {

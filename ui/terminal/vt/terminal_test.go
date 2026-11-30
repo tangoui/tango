@@ -559,7 +559,7 @@ func TestTerminalRIS(t *testing.T) {
 
 func TestTerminalIgnoresUnknown(t *testing.T) {
 	term := newTerm(5, 2, nil)
-	write(term, "\x1b[?1049h\x1b[>c\x1b[!p\x1b[5 q\x1b(0\x1bP1$qm\x1b\\\x1b_x\x1b\\\x07\x0e\x0fa\x1b[99z")
+	write(term, "\x1b[?9999h\x1b[>c\x1b[!Q\x1b[5 Q\x1b(Q\x1bP1$qm\x1b\\\x1b_x\x1b\\\x07\x0e\x0fa\x1b[99z")
 	wantText(t, term, "a")
 }
 
@@ -676,12 +676,12 @@ func TestTerminalResize(t *testing.T) {
 		t.Errorf("scrollback line width %d, want 4", n)
 	}
 	s.SetViewOffset(0)
-	// A wide character cut by the new edge becomes a blank.
+	// A wide character that cannot fit starts the next physical row.
 	term.Resize(3, 2)
-	wantText(t, term, "3", "ab")
-	// Growing pulls them back.
+	wantText(t, term, "ab", "中")
+	// Growing joins the two rows and pulls the earlier history back.
 	term.Resize(8, 4)
-	wantText(t, term, "1", "2", "3", "ab") // no reflow: the cut 中 stays lost
+	wantText(t, term, "1", "2", "3", "ab中")
 	if n := s.ScrollbackLen(); n != 0 {
 		t.Errorf("ScrollbackLen = %d, want 0", n)
 	}
@@ -761,10 +761,12 @@ func checkInvariants(tb testing.TB, term *Terminal) {
 				tb.Fatalf("line %d: style %d out of range", i, c.Style)
 			}
 		}
+		prev := -1
 		for _, m := range l.comb {
-			if m.x >= cols || l.Cells[m.x].Width == 0 {
+			if m.x <= prev || m.x >= cols || l.Cells[m.x].Width == 0 || l.Cells[m.x].Rune == 0 || len(m.r) > maxCombining {
 				tb.Fatalf("line %d: combining mark at %d", i, m.x)
 			}
+			prev = m.x
 		}
 	}
 }
@@ -775,6 +777,8 @@ func FuzzTerminal(f *testing.F) {
 		"é̂\x1b[3L\x1b[2M\x1b[S\x1b[T\x1bM\x1bD\x1bE",
 		"\x1b[31;48;2;1;2;3mX\x1b[0m\x1b[J\x1b[1J\x1b[3J\x1bc",
 		"\x1b[?7labcdefghij中\x1b[?7h\x1b7\x1b[99;99H\x1b8",
+		"split❤️👨‍👩‍👧\x1b[2;3H\x1b[@\x1b[P🇨🇳",
+		"\x1b[?1049h\x1b#6split❤️\x1b[?1049l",
 	} {
 		f.Add([]byte(s), uint8(5), uint8(3))
 	}

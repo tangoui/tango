@@ -4,6 +4,7 @@ pkg github.com/tangoui/tango/sys/pty, method (*PTY) Close() error
 pkg github.com/tangoui/tango/sys/pty, method (*PTY) Pid() int
 pkg github.com/tangoui/tango/sys/pty, method (*PTY) Read([]byte) (int, error)
 pkg github.com/tangoui/tango/sys/pty, method (*PTY) Resize(int, int, int, int) error
+pkg github.com/tangoui/tango/sys/pty, method (*PTY) Signal(os.Signal) error
 pkg github.com/tangoui/tango/sys/pty, method (*PTY) Wait() (int, error)
 pkg github.com/tangoui/tango/sys/pty, method (*PTY) Write([]byte) (int, error)
 pkg github.com/tangoui/tango/sys/pty, type Options struct

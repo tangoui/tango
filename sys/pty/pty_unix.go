@@ -16,7 +16,8 @@ import (
 // non-blocking and registered with the runtime poller, so closing it
 // unblocks a pending Read or Write.
 type sysPTY struct {
-	master *os.File
+	master  *os.File
+	process *os.Process
 }
 
 // Start starts the program described by o on a new pseudo-terminal.
@@ -70,7 +71,7 @@ func Start(o Options) (*PTY, error) {
 		return nil, err
 	}
 	p := &PTY{
-		sys:  sysPTY{master: master},
+		sys:  sysPTY{master: master, process: cmd.Process},
 		pid:  cmd.Process.Pid,
 		done: make(chan struct{}),
 	}
@@ -118,6 +119,13 @@ func (s *sysPTY) resize(cols, rows, wpx, hpx int) error {
 }
 
 func (s *sysPTY) close() error { return s.master.Close() }
+
+func (s *sysPTY) signal(sig os.Signal) error {
+	if s.process == nil {
+		return os.ErrProcessDone
+	}
+	return s.process.Signal(sig)
+}
 
 // setSize sets the window size of the terminal fd belongs to; the
 // kernel sends SIGWINCH to its foreground process group.

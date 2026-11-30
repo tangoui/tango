@@ -132,6 +132,10 @@ func (p *PTY) Wait() (exitCode int, err error) {
 // Pid returns the program's process ID.
 func (p *PTY) Pid() int { return p.pid }
 
+// Signal sends sig to the initially started program. Windows supports
+// os.Kill. For an interactive Ctrl+C, write the input byte to the PTY.
+func (p *PTY) Signal(sig os.Signal) error { return p.sys.signal(sig) }
+
 // normalize validates o and fills in the defaults.
 func (o Options) normalize() (Options, error) {
 	if o.Path == "" {
@@ -205,10 +209,18 @@ func clamp(n int) int { return max(0, min(n, 0x7fff)) }
 // this explicitly. Rooted paths (/x, \x, C:x, C:\x) are left alone.
 func resolvePath(path, dir string) string {
 	if dir == "" || filepath.IsAbs(path) || filepath.VolumeName(path) != "" ||
-		strings.HasPrefix(path, "/") || strings.HasPrefix(path, string(filepath.Separator)) {
+		strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\") ||
+		len(path) >= 2 && path[1] == ':' {
 		return path
 	}
-	return filepath.Join(dir, path)
+	joined := filepath.Join(dir, path)
+	if filepath.IsAbs(joined) {
+		return joined
+	}
+	if abs, err := filepath.Abs(joined); err == nil {
+		return abs
+	}
+	return joined
 }
 
 // addSystemRoot returns env with SYSTEMROOT=root appended if env has no

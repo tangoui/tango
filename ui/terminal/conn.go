@@ -73,11 +73,14 @@ type Terminal struct {
 	vt *vt.Terminal
 	// pending collects replies made during vt.Write; the read loop
 	// queues them once it has released mu.
-	pending     [][]byte
-	echo        echoState
-	echoEnabled bool
-	echoReset   atomic.Bool // raw sends bypass the emulator lock
-	invalidate  func()
+	pending           [][]byte
+	echo              echoState
+	echoEnabled       bool
+	echoReset         atomic.Bool // raw sends bypass the emulator lock
+	invalidate        func()
+	widthPx, heightPx int
+	resizeVersion     uint64
+	focusedView       *viewState // guarded by mu
 
 	conn   Conn
 	onExit func(error)
@@ -295,7 +298,15 @@ func (t *Terminal) feed(b []byte) {
 		t.perf.feedLockWait.Add(uint64(time.Since(waitStart)))
 		t.perf.feedBytes.Add(uint64(n))
 		t.perf.feedBatches.Add(1)
+		oldCols, oldRows := t.vt.Screen().Size()
 		t.vt.Write(b[:n])
+		cols, rows := t.vt.Screen().Size()
+		var version uint64
+		wpx, hpx := t.widthPx, t.heightPx
+		if cols != oldCols || rows != oldRows {
+			wpx, hpx = wpx*cols/oldCols, hpx*rows/oldRows
+			version = t.setPixelSizeLocked(wpx, hpx)
+		}
 		if t.echoEnabled {
 			t.dropStaleEcho()
 			t.echo.output(t.vt, b[:n], time.Now())
@@ -303,6 +314,9 @@ func (t *Terminal) feed(b []byte) {
 		pending := t.pending
 		t.pending = nil
 		t.mu.Unlock()
+		if version != 0 {
+			t.resizeConnVersion(cols, rows, wpx, hpx, version)
+		}
 		b = b[n:]
 		for _, r := range pending {
 			if !t.queueReply(r) {
@@ -455,14 +469,33 @@ func (t *Terminal) Send(b []byte) {
 // returns an error, which is ignored. No call starts once Close has
 // returned.
 func (t *Terminal) resizeConn(cols, rows, wpx, hpx int) {
+	t.resizeConnVersion(cols, rows, wpx, hpx, 0)
+}
+
+func (t *Terminal) resizeConnVersion(cols, rows, wpx, hpx int, version uint64) {
 	t.resizeMu.Lock()
 	defer t.resizeMu.Unlock()
+	if version != 0 {
+		t.mu.Lock()
+		current := t.resizeVersion == version
+		t.mu.Unlock()
+		if !current {
+			return
+		}
+	}
 	t.smu.Lock()
 	closing := t.closing
 	t.smu.Unlock()
 	if !closing {
 		t.conn.Resize(cols, rows, wpx, hpx)
 	}
+}
+
+func (t *Terminal) setPixelSizeLocked(wpx, hpx int) uint64 {
+	t.widthPx, t.heightPx = wpx, hpx
+	t.vt.SetPixelSize(wpx, hpx)
+	t.resizeVersion++
+	return t.resizeVersion
 }
 
 // Resize resizes the emulator to cols×rows cells and tells the program
@@ -477,9 +510,10 @@ func (t *Terminal) Resize(cols, rows, wpx, hpx int) {
 	}
 	t.mu.Lock()
 	t.vt.Resize(cols, rows)
+	version := t.setPixelSizeLocked(wpx, hpx)
 	t.echo = echoState{}
 	t.mu.Unlock()
-	t.resizeConn(cols, rows, wpx, hpx)
+	t.resizeConnVersion(cols, rows, wpx, hpx, version)
 }
 
 // Exited reports whether the read loop has ended and, if it ended with

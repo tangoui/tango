@@ -155,6 +155,15 @@ func (p *Parser) Write(b []byte) {
 				i = j
 				continue
 			}
+			// Almost every styled run ends with CSI 0 m. The exact
+			// four-byte form has no state to carry into the next write.
+			if b[i] == 0x1b && len(b)-i >= 4 && string(b[i+1:i+4]) == "[0m" {
+				p.params.reset()
+				p.params.add('0')
+				p.h.CSI(&p.params, nil, 'm', 0)
+				i += 4
+				continue
+			}
 			if b[i] >= 0x80 {
 				if !utf8.FullRune(b[i:]) {
 					p.nUTF = copy(p.utf[:], b[i:])

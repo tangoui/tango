@@ -46,12 +46,18 @@ func TestAddSystemRoot(t *testing.T) {
 func TestResolvePath(t *testing.T) {
 	dir := filepath.Join("base", "dir")
 	rel := filepath.Join("bin", "tool")
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ path, dir, want string }{
-		{rel, dir, filepath.Join(dir, rel)},
+		{rel, dir, filepath.Join(absolute, rel)},
 		{rel, "", rel},
 		{"/abs/tool", dir, "/abs/tool"},
 		{string(filepath.Separator) + "rooted", dir, string(filepath.Separator) + "rooted"},
-		{"tool", dir, filepath.Join(dir, "tool")}, // bare names are looked up before this
+		{"tool", dir, filepath.Join(absolute, "tool")}, // bare names are looked up before this
+		{`C:tool.exe`, dir, `C:tool.exe`},
+		{`\tool.exe`, dir, `\tool.exe`},
 	} {
 		if got := resolvePath(tc.path, tc.dir); got != tc.want {
 			t.Errorf("resolvePath(%q, %q) = %q, want %q", tc.path, tc.dir, got, tc.want)

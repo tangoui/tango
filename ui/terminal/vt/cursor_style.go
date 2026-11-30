@@ -25,10 +25,24 @@ func (t *Terminal) setCursorStyle(p *Params) {
 	}
 }
 
+func (t *Terminal) setCursorBlink(blink bool) {
+	style := t.cursorStyle
+	if style == CursorDefault {
+		style = CursorBlinkBlock
+	}
+	if style%2 == 0 {
+		style--
+	}
+	if !blink {
+		style++
+	}
+	t.cursorStyle = style
+}
+
 // EchoCursor returns a position suitable for considering local echo. It
 // requires plain text parser state, the normal screen at its live end and a
 // visible cursor without a pending wrap. Callers still need to confirm echo.
 func (t *Terminal) EchoCursor() (x, y int, ok bool) {
 	return t.cx, t.cy, t.p.state == sGround && t.p.nUTF == 0 &&
-		t.alternateMode == 0 && t.s.offset == 0 && t.modes.ShowCursor && !t.pending
+		!t.modes.AlternateScreen && t.s.offset == 0 && t.modes.ShowCursor && !t.pending
 }

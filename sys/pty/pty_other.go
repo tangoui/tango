@@ -2,6 +2,8 @@
 
 package pty
 
+import "os"
+
 // sysPTY is never created on platforms without local terminals.
 type sysPTY struct{}
 
@@ -19,3 +21,4 @@ func (sysPTY) read([]byte) (int, error)    { return 0, ErrUnsupported }
 func (sysPTY) write([]byte) (int, error)   { return 0, ErrUnsupported }
 func (sysPTY) resize(_, _, _, _ int) error { return ErrUnsupported }
 func (sysPTY) close() error                { return ErrUnsupported }
+func (sysPTY) signal(os.Signal) error      { return ErrUnsupported }
