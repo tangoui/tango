@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+func BenchmarkTerminalM3ASCII100MB(b *testing.B) {
+	p := []byte(strings.Repeat(strings.Repeat("x", 99)+"\n", 10000))
+	v := New(Options{Cols: 120, Rows: 40})
+	v.Write([]byte("\x1b[20h")) // process LF as the PTY's CRLF
+	b.SetBytes(100 * int64(len(p)))
+	b.ReportAllocs()
+	for b.Loop() {
+		for range 100 {
+			v.Write(p)
+		}
+	}
+}
+
 func BenchmarkTerminalM3Sync(b *testing.B) {
 	v := New(Options{Cols: 100, Rows: 30, Scrollback: 1000})
 	payload := []byte("\x1b[?2026h" + strings.Repeat(strings.Repeat("a", 99)+"\r\n", 100) + "\x1b[?2026l")

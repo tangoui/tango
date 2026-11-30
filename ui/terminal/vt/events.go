@@ -55,7 +55,7 @@ func (t *Terminal) WorkingDirectory() Directory { return t.directory }
 func (t *Terminal) PromptMarks() []PromptMark {
 	var marks []PromptMark
 	for row := range t.primary.sbLen + t.primary.rows {
-		for _, col := range t.primary.at(row).prompts {
+		for _, col := range t.primary.at(row).promptColumns() {
 			marks = append(marks, PromptMark{Row: row, Column: col})
 		}
 	}
@@ -63,9 +63,19 @@ func (t *Terminal) PromptMarks() []PromptMark {
 }
 
 func (l *Line) addPrompt(col int) {
-	if i, found := slices.BinarySearch(l.prompts, col); !found {
-		l.prompts = slices.Insert(l.prompts, i, col)
+	if l.prompts == nil {
+		l.prompts = &linePromptMarks{}
 	}
+	if i, found := slices.BinarySearch(l.prompts.columns, col); !found {
+		l.prompts.columns = slices.Insert(l.prompts.columns, i, col)
+	}
+}
+
+func (l *Line) promptColumns() []int {
+	if l.prompts == nil {
+		return nil
+	}
+	return l.prompts.columns
 }
 
 func (t *Terminal) osc(data []byte) {

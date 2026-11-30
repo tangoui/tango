@@ -34,7 +34,7 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 			}
 			limit := max(cols/2, 1)
 			output.Size = line.Size
-			for _, mark := range line.prompts {
+			for _, mark := range line.promptColumns() {
 				output.addPrompt(min(mark, limit-1))
 			}
 			copy(output.Cells[:limit], line.Cells[:min(limit, len(line.Cells))])
@@ -56,7 +56,7 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 			continue
 		}
 		end := logicalRowEnd(line, y+1 < oldSB+s.rows)
-		marks := line.prompts
+		marks := line.promptColumns()
 		if len(marks) > 0 && !line.Wrapped {
 			end = max(end, marks[len(marks)-1])
 		}
