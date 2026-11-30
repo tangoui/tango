@@ -4,7 +4,7 @@
 
 后台服务用通知标识会话和分屏，窗口进程查看后可撤回通知。带签名的同一个 macOS `.app` 根据启动参数运行菜单栏进程或窗口进程。通知继续使用平台通知中心，示例通过独立的 `sys/single` 键保留两种进程角色。
 
-依据 [T2 任务](../../../../outputs/agent-terminal-design/tasks/t2-notify-trayonly.md)、[通用规则](../../../../outputs/agent-terminal-design/tasks/common-rules.md) 和 [Agent 终端设计 §10](../../../../outputs/agent-terminal-design/2026-11-30-agent-terminal-design.md#10-第-0-期先补-tango-能力用户要求先做)。工作树为 `/Users/admin/min/tango-agent-sys`，分支 `feat/notify-data-trayonly`，基线为本地 `main` 的 `166d18ac`。作者与提交者均使用 `tango <903300326@qq.com>`，提交不附加联名尾注。交付留在本地分支。
+依据 T2 任务（`/Users/admin/min/outputs/agent-terminal-design/tasks/t2-notify-trayonly.md`）、通用规则（`/Users/admin/min/outputs/agent-terminal-design/tasks/common-rules.md`） 和 Agent 终端设计 §10（`/Users/admin/min/outputs/agent-terminal-design/2026-11-30-agent-terminal-design.md`）。工作树为 `/Users/admin/min/tango-agent-sys`，分支 `feat/notify-data-trayonly`，基线为本地 `main` 的 `166d18ac`。作者与提交者均使用 `tango <903300326@qq.com>`，提交不附加联名尾注。交付留在本地分支。
 
 ## 文件结构
 

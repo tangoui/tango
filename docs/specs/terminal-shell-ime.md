@@ -14,12 +14,12 @@
 
 | 版本 | 输入源 | 原生回调及 PTY 记录 | 窗口证据 |
 | --- | --- | --- | --- |
-| `d24178bd` | `com.baidu.inputmethod.BaiduIM.pinyin` | `ni'hao` → 提交 `你好` → 写入 `你好` 一次 | [提交截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-baidu-commit.png) · [日志第 29 行起](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log#L29) |
-| `d24178bd` | `com.tangoui.inputmethod.example.zh` | `nihao` → 提交 `你好` → 写入 `你好` 一次 | [组字截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-tango-preedit.png) · [提交截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-tango-commit.png) · [日志第 14 行起](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log#L14) |
-| `3bed9c93` | `com.baidu.inputmethod.BaiduIM.pinyin` | `ni'hao` → 提交 `你好` → 写入 `你好` 一次 | [提交截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/m3-baidu-commit.png) · [日志](../../../outputs/agent-terminal-design/archive/t7-shell-ime/m3-native.log) |
-| `3bed9c93` | `com.tangoui.inputmethod.example.zh` | `nihao` → 提交 `你好` → 写入 `你好` 一次 | [提交截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/m3-tango-confirmed.png) · [日志](../../../outputs/agent-terminal-design/archive/t7-shell-ime/m3-tango-native.log) |
+| `d24178bd` | `com.baidu.inputmethod.BaiduIM.pinyin` | `ni'hao` → 提交 `你好` → 写入 `你好` 一次 | 提交截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-baidu-commit.png`） · 日志第 29 行起（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log`） |
+| `d24178bd` | `com.tangoui.inputmethod.example.zh` | `nihao` → 提交 `你好` → 写入 `你好` 一次 | 组字截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-tango-preedit.png`） · 提交截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-tango-commit.png`） · 日志第 14 行起（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log`） |
+| `3bed9c93` | `com.baidu.inputmethod.BaiduIM.pinyin` | `ni'hao` → 提交 `你好` → 写入 `你好` 一次 | 提交截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/m3-baidu-commit.png`） · 日志（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/m3-native.log`） |
+| `3bed9c93` | `com.tangoui.inputmethod.example.zh` | `nihao` → 提交 `你好` → 写入 `你好` 一次 | 提交截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/m3-tango-confirmed.png`） · 日志（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/m3-tango-native.log`） |
 
-基线上的投递对照使用相同的 zsh 窗口。`delivery_mode: foreground` 逐键指定窗口时，输入源查询仍显示百度拼音，Tango 收到了五个原生键码，三个键生成了 ASCII 提交 `n`、`i`、`a` 并写入 PTY。这次没有组字回调。切换到持续前台的桌面键码路径后，同一窗口和百度拼音成功组字。该试验复现了原现象的 ASCII 直入路径，具体字符为 `nia`。[对照截图](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-shell-preedit.png) · [日志第 1 行起](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log#L1)
+基线上的投递对照使用相同的 zsh 窗口。`delivery_mode: foreground` 逐键指定窗口时，输入源查询仍显示百度拼音，Tango 收到了五个原生键码，三个键生成了 ASCII 提交 `n`、`i`、`a` 并写入 PTY。这次没有组字回调。切换到持续前台的桌面键码路径后，同一窗口和百度拼音成功组字。该试验复现了原现象的 ASCII 直入路径，具体字符为 `nia`。对照截图（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-shell-preedit.png`） · 日志第 1 行起（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-native.log`）
 
 测量结束后确认诊断窗口、应用和对应 zsh 子进程均退出，输入源恢复到百度拼音，前台恢复到原 Orca 进程。`agent-progress` 已发布前台解除通知。
 
@@ -27,7 +27,7 @@
 
 - macOS 画布在焦点处启用文本输入后，会先将未被快捷键拦截的原生按键交给 `interpretKeyEvents:`。IME 的 `setMarkedText:` 生成 `Composition`，`insertText:` 生成 `TextInput`。`Runner.HandleEvent` 此后才选择终端输入快路径。 [画布按键](../../internal/platform/darwin/canvas_view.go#L260) · [IME 回调](../../internal/platform/darwin/canvas_view.go#L438) · [Runner](../../ui/runner.go#L208)
 - 终端在主屏与备用屏都根据组件焦点请求文本输入和报告光标坐标。`ViewW.fastEvent` 将组字及其提交交给帧处理，`ViewW.collect` 消费 `EventsFor` 并用 `CompositionFor` 获取预编辑字符串。`TextFor` 是读取提交文本的通用接口，这里用有序事件保留组字、按键和提交的顺序。应用光标、键盘及焦点上报模式会改变对应协议字节。括号粘贴标记仅由粘贴路径生成，IME 提交直接编码为 UTF-8。 [终端输入](../../ui/terminal/view.go#L250) · [光标](../../ui/terminal/paint.go#L482) · [VT 编码](../../ui/terminal/vt/keys.go#L225)
-- `TestT7CompositionAcrossTerminalModes` 通过 `ui.Driver` 给两个版本注入同一序列，对照 zsh 主屏加括号粘贴和 Vim 备用屏加应用光标、应用键盘、括号粘贴及焦点上报。两者都启用文本输入，绘制 `nihao` 预编辑，吸收组字期间的 Space，按顺序发送 `你好\r`，随后继续在下一帧前发送普通字符 `x`。Vim 配置在字节流开头另有预期的 `ESC [ I` 聚焦上报。 [测试源码](../../../outputs/agent-terminal-design/archive/t7-shell-ime/mode_test.go) · [基线输出](../../../outputs/agent-terminal-design/archive/t7-shell-ime/baseline-targeted.log) · [M3 输出](../../../outputs/agent-terminal-design/archive/t7-shell-ime/m3-targeted.log)
+- `TestT7CompositionAcrossTerminalModes` 通过 `ui.Driver` 给两个版本注入同一序列，对照 zsh 主屏加括号粘贴和 Vim 备用屏加应用光标、应用键盘、括号粘贴及焦点上报。两者都启用文本输入，绘制 `nihao` 预编辑，吸收组字期间的 Space，按顺序发送 `你好\r`，随后继续在下一帧前发送普通字符 `x`。Vim 配置在字节流开头另有预期的 `ESC  I` 聚焦上报。 [测试源码（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/mode_test.go`） · 基线输出（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/baseline-targeted.log`） · M3 输出（`/Users/admin/min/outputs/agent-terminal-design/archive/t7-shell-ime/m3-targeted.log`）
 
 ## 验证结果
 
