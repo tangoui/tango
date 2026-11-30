@@ -6,6 +6,7 @@
 //	go run ./examples/terminal -renderer cpu -font-size 15 -scheme dracula
 //	go run ./examples/terminal -echo                    # no PTY: input is echoed back
 //	go run ./examples/terminal -replay out.vt           # no PTY: plays recorded output
+//	go run ./examples/terminal -remote                  # observes an in-memory daemon
 //
 // Where there is no local pseudo-terminal (iOS, Android, js/wasm) the
 // example falls back to the echo connection, so the same program shows
@@ -314,12 +315,14 @@ func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 // runFlags are the flags that choose the connection and the measurements.
 type runFlags struct {
 	shell, replay, bench string
-	echo, auto           bool
+	echo, auto, remote   bool
 }
 
 // checkFlags rejects combinations that cannot work.
 func checkFlags(o runFlags) error {
 	switch {
+	case o.remote && (o.echo || o.replay != "" || o.shell != "" || o.auto || o.bench != ""):
+		return errors.New("-remote must be used without -echo, -replay, -shell, -auto or -bench-cat")
 	case o.shell != "" && strings.TrimSpace(o.shell) == "":
 		return errors.New("-shell is blank")
 	case o.echo && o.replay != "":
@@ -390,6 +393,7 @@ func main() {
 	shell := flag.String("shell", "", "program to run, with arguments separated by spaces (default: the user's shell)")
 	replay := flag.String("replay", "", "play this file's bytes instead of running a shell")
 	echo := flag.Bool("echo", false, "echo input back instead of running a shell")
+	remote := flag.Bool("remote", false, "observe an in-memory daemon with its own grid and replay prelude")
 	autoFlag := flag.Bool("auto", false, "type 100 characters once the shell is up; log key-to-echo latency and frame intervals")
 	benchFile := flag.String("bench-cat", "", "run cat on this file in the shell; log the time until the shell is back")
 	scroll := flag.Int("bench-scroll", 0, "load and scroll this many retained rows (requires -echo)")
@@ -412,10 +416,18 @@ func main() {
 	}
 	scheme, fontSize = sch, float32(*size)
 
-	if err := checkFlags(runFlags{shell: *shell, replay: *replay, bench: *benchFile, echo: *echo, auto: *autoFlag}); err != nil {
+	if err := checkFlags(runFlags{shell: *shell, replay: *replay, bench: *benchFile, echo: *echo, auto: *autoFlag, remote: *remote}); err != nil {
 		log.Fatalf("terminal: %v", err)
 	}
-	conn, what, err := connect(*shell, *replay, *echo)
+	var conn terminal.Conn
+	var what string
+	var err error
+	if *remote {
+		conn, err = newRemoteDemo()
+		what = "remote demo"
+	} else {
+		conn, what, err = connect(*shell, *replay, *echo)
+	}
 	if err != nil {
 		log.Fatalf("terminal: %v", err)
 	}
@@ -434,16 +446,27 @@ func main() {
 	}
 	quit := true
 	app = tango.New(tango.Options{Name: defaultTitle, ID: "dev.tango.terminal", QuitOnLastClose: &quit})
-	counter = &countConn{Conn: conn}
-	if bench != nil {
-		counter.watch(benchMarker)
-	}
-	term = terminal.New(terminal.Options{Conn: counter, Scrollback: scrollRows, OnExit: func(err error) {
+	options := terminal.Options{Conn: conn, Scrollback: scrollRows, OnExit: func(err error) {
 		if err != nil {
 			log.Printf("terminal: connection ended: %v", err)
 		}
 		app.Post(app.Quit)
-	}})
+	}}
+	if *remote {
+		term, err = terminal.NewRemote(options, terminal.RemoteOptions{OnReplayError: func(err error) {
+			log.Printf("terminal: replay failed, receiving live output: %v", err)
+		}})
+		if err != nil {
+			log.Fatalf("terminal: %v", err)
+		}
+	} else {
+		counter = &countConn{Conn: conn}
+		if bench != nil {
+			counter.watch(benchMarker)
+		}
+		options.Conn = counter
+		term = terminal.New(options)
+	}
 	defer term.Close()
 
 	ropts := ui.RunnerOptions{Theme: uitheme.AntDesign(uitheme.Dark())}
