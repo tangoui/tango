@@ -51,7 +51,7 @@ func ProSkeleton(c *Context, kind string) *ProSkeletonW {
 	}
 	// ConfigProvider.Defaults("ProSkeleton", ...) keys: "active",
 	// "pageHeader", "toolbar" (bool), "statistic", "list" (number).
-	s := &ProSkeletonW{c: c, kind: kind, active: true, pageHeader: true, statistic: 2, list: 5, toolbar: true}
+	s := needShow(c, &ProSkeletonW{c: c, kind: kind, active: true, pageHeader: true, statistic: 2, list: 5, toolbar: true})
 	s.active = Prop(c, "ProSkeleton", "active", s.active)
 	s.pageHeader = Prop(c, "ProSkeleton", "pageHeader", s.pageHeader)
 	s.toolbar = Prop(c, "ProSkeleton", "toolbar", s.toolbar)
@@ -90,6 +90,7 @@ func (s *ProSkeletonW) Layout(o ...layout.Option) *ProSkeletonW {
 
 // Show builds the skeleton.
 func (s *ProSkeletonW) Show() *Box {
+	s.c.didShow(s)
 	c := s.c
 	opts := append([]layout.Option{layout.Gap(24), layout.MinW(0)}, s.opts...)
 	b := pro2Box(c, "pro2-skeleton", s.kind, layout.Column, opts)

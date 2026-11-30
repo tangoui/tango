@@ -75,7 +75,7 @@ type StepsW struct {
 // Out-of-range Current values are kept: below 0 every step waits, past
 // the last one every step is finished (antd).
 func Steps(c *Context, items []StepItem) *StepsW {
-	s := &StepsW{c: c, items: items, src: items, finish: "finish", percent: -1}
+	s := needShow(c, &StepsW{c: c, items: items, src: items, finish: "finish", percent: -1})
 	s.Type(Prop(c, "Steps", "type", ""))
 	if v, ok := c.ConfigProp("Steps", "size"); ok {
 		if sz, ok := v.(ControlSize); ok {
@@ -417,6 +417,7 @@ func (s *StepsW) dotColor(st string) theme.Color {
 
 // Show builds the steps.
 func (s *StepsW) Show() *StepsW {
+	s.c.didShow(s)
 	c := s.c
 	if !s.sizeSet {
 		if sz, ok := c.ComponentSize(); ok && sz == Small {

@@ -24,7 +24,7 @@ func TableDropdown(c *Context, items []MenuItem) *TableDropdownW {
 	d.Disabled(Prop(c, "TableDropdown", "disabled", false))
 	d.Trigger(Prop(c, "TableDropdown", "trigger", TriggerHover))
 	d.Placement(Prop(c, "TableDropdown", "placement", BottomStart))
-	return &TableDropdownW{c: c, d: d}
+	return needShow(c, &TableDropdownW{c: c, d: d})
 }
 
 // Label replaces the ellipsis with text.
@@ -51,6 +51,7 @@ func (w *TableDropdownW) OnSelect(fn func(string)) *TableDropdownW { w.onSelect 
 
 // Show builds the trigger and menu.
 func (w *TableDropdownW) Show() *TableDropdownW {
+	w.c.didShow(w)
 	c := w.c
 	w.d.Body(func() {
 		Disabled(c, w.d.disabled, func() {

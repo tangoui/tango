@@ -67,7 +67,7 @@ type pro2StatDesc struct{ title, value, trend string }
 // StatisticCard starts a statistic card titled title (the statistic's
 // label; use CardTitle for a card header). Chain options, then Show.
 func StatisticCard(c *Context, title string) *StatisticCardW {
-	w := &StatisticCardW{c: c, title: title, value: "0", chartPlace: ChartBottom, statLayout: StatisticVertical, card: ProCard(c, "")}
+	w := needShow(c, &StatisticCardW{c: c, title: title, value: "0", chartPlace: ChartBottom, statLayout: StatisticVertical, card: ProCard(c, "")})
 	// ConfigProvider.Defaults("StatisticCard", ...) keys: "bordered",
 	// "hoverable" (bool), "chartPlacement" ("bottom" | "left" | "right").
 	if v, ok := p2bBool(c, "StatisticCard", "bordered"); ok {
@@ -217,6 +217,7 @@ func (w *StatisticCardW) trendMark(dir string, size float32) {
 
 // Show builds the card.
 func (w *StatisticCardW) Show() *StatisticCardW {
+	w.c.didShow(w)
 	c := w.c
 	w.card.Body(func() {
 		if w.chart == nil || (w.chartPlace != ChartLeft && w.chartPlace != ChartRight) {
@@ -401,6 +402,7 @@ func (w *ProStatisticW) StatisticLayout(s string) *ProStatisticW {
 // Show builds a standalone statistic. Consecutive standalone statistics
 // have a 4px block gap, as in Pro's `& + &` rule.
 func (w *ProStatisticW) Show() *ProStatisticW {
+	w.stat.c.didShow(w.stat)
 	c := w.stat.c
 	previous := pro2LastKid(c)
 	w.stat.statistic()

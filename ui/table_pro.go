@@ -224,7 +224,7 @@ type proState[T any] struct {
 // Props{"pageSize": n}), "size" (density: "small" | "middle" | "large"),
 // "headerTitle" (string), "polling" (time.Duration or milliseconds).
 func ProTable[T any](c *Context, cols []ProColumn[T]) *ProTableW[T] {
-	p := &ProTableW[T]{c: c, cols: cols, search: true, pageSize: 10}
+	p := needShow(c, &ProTableW[T]{c: c, cols: cols, search: true, pageSize: 10})
 	p.search = Prop(c, "ProTable", "search", true)
 	p.bordered = Prop(c, "ProTable", "bordered", false)
 	p.noOptions = !Prop(c, "ProTable", "options", true)
@@ -515,6 +515,7 @@ func (r ProRequest) signature() string {
 
 // Show builds the ProTable.
 func (p *ProTableW[T]) Show() *ProTableW[T] {
+	p.c.didShow(p)
 	c := p.c
 	root := c.box("protable", layout.Column, nil)
 	p.id = root.n.id

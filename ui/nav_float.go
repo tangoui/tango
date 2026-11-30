@@ -500,7 +500,7 @@ type BackTopW struct {
 // a FloatButton.
 func BackTop(c *Context, target ID) *BackTopW {
 	tk := &c.ThemeFor(theme.CompFloatButton).Components.FloatButton
-	b := &BackTopW{c: c, target: target, visible: tk.BackTopVisibilityHeight, right: tk.BackTopRight, bottom: tk.BackTopBottom, dur: 450 * time.Millisecond}
+	b := needShow(c, &BackTopW{c: c, target: target, visible: tk.BackTopVisibilityHeight, right: tk.BackTopRight, bottom: tk.BackTopBottom, dur: 450 * time.Millisecond})
 	b.configDefaults() // Defaults("BackTop", ...): visibilityHeight, duration
 	return b
 }
@@ -538,6 +538,7 @@ func (b *BackTopW) Clicked() bool { return b.clicked }
 
 // Show builds the button.
 func (b *BackTopW) Show() *BackTopW {
+	b.c.didShow(b)
 	c, th := b.c, b.c.Theme
 	navScrollStep(c, b.target)
 	s := scrollStateOf(c, b.target)

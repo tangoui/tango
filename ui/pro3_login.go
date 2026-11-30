@@ -78,7 +78,7 @@ type pro3LoginState struct {
 
 // LoginForm starts a login form; chain options, then Show.
 func LoginForm(c *Context) *LoginFormW {
-	w := &LoginFormW{c: c, width: 328, interval: 60, mobileRe: `^1\d{10}$`}
+	w := needShow(c, &LoginFormW{c: c, width: 328, interval: 60, mobileRe: `^1\d{10}$`})
 	if shad2d(c) {
 		w.width = 384 // login block: max-w-sm
 	}
@@ -237,6 +237,7 @@ func (w *LoginFormW) Values() ProValues {
 
 // Show builds the form (or the page).
 func (w *LoginFormW) Show() *LoginFormW {
+	w.c.didShow(w)
 	if w.page {
 		w.showPage()
 		return w

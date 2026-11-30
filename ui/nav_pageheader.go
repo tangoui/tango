@@ -44,7 +44,7 @@ var pageTitleLevel = semFunc(func(s *a11y.Node) { s.Level = 1 })
 // Pro's non-ghost header.
 func PageHeader(c *Context, title string) *PageHeaderW {
 	// ConfigProvider.Defaults("PageHeader", ...) keys: "ghost" (bool).
-	return &PageHeaderW{c: c, title: title, ghost: Prop(c, "PageHeader", "ghost", true), crumbClick: -1}
+	return needShow(c, &PageHeaderW{c: c, title: title, ghost: Prop(c, "PageHeader", "ghost", true), crumbClick: -1})
 }
 
 // SubTitle sets the secondary title.
@@ -159,6 +159,7 @@ func (p *PageHeaderW) backButton(tk *theme.PageHeaderToken) {
 
 // Show builds the header.
 func (p *PageHeaderW) Show() *PageHeaderW {
+	p.c.didShow(p)
 	c, th := p.c, p.c.ThemeFor(theme.CompPageHeader)
 	tk := &th.Components.PageHeader
 	el := navEl(c) // structural: the Element divider after the back label

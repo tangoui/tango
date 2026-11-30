@@ -34,6 +34,7 @@ func (b *ProBreadcrumbW) Len() int { return len(b.items) }
 
 // Show builds the breadcrumb. Empty route breadcrumbs produce no landmark.
 func (b *ProBreadcrumbW) Show() *ProBreadcrumbW {
+	b.c.didShow(b.BreadcrumbW)
 	if len(b.items) > 0 {
 		b.BreadcrumbW.Show()
 	}

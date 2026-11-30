@@ -92,7 +92,7 @@ type MenuW struct {
 // Menu token: Ant 100 / 100 ms, Element 300 / 300 ms, shadcn 200 / 150 ms),
 // "triggerSubMenuAction" ("hover" | "click").
 func Menu(c *Context, items []MenuItem, selected *string) *MenuW {
-	m := &MenuW{c: c, th: c.ThemeFor(theme.CompMenu), items: items, sel: selected, act: -1}
+	m := needShow(c, &MenuW{c: c, th: c.ThemeFor(theme.CompMenu), items: items, sel: selected, act: -1})
 	tk := &m.th.Components.Menu
 	m.mode = Prop(c, "Menu", "mode", MenuInline)
 	m.dark = Prop(c, "Menu", "theme", "light") == "dark"
@@ -210,6 +210,7 @@ func (m *MenuW) colors() (bg, fg, fgActive, hoverBg, selBg, selFg, subBg theme.C
 
 // Show builds the menu.
 func (m *MenuW) Show() *MenuW {
+	m.c.didShow(m)
 	c, th := m.c, m.th
 	bg, _, _, _, _, _, _ := m.colors()
 	dir := layout.Column

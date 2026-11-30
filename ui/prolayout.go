@@ -426,7 +426,7 @@ type DefaultFooterW struct {
 }
 
 // DefaultFooter starts a footer; chain options, then Show.
-func DefaultFooter(c *Context) *DefaultFooterW { return &DefaultFooterW{c: c} }
+func DefaultFooter(c *Context) *DefaultFooterW { return needShow(c, &DefaultFooterW{c: c}) }
 
 // Links sets the link row.
 func (f *DefaultFooterW) Links(links []FooterLink) *DefaultFooterW { f.links = links; return f }
@@ -441,6 +441,7 @@ func (f *DefaultFooterW) Clicked() string { return f.clicked }
 
 // Show builds the footer.
 func (f *DefaultFooterW) Show() *DefaultFooterW {
+	f.c.didShow(f)
 	c := f.c
 	tk := &c.ThemeFor(theme.CompLayout).Components.Layout
 	if len(f.links) == 0 && f.copyright == "" {

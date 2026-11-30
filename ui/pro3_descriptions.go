@@ -99,7 +99,7 @@ type pro3DescSave struct {
 // ProDescriptions starts a description list over items; chain options,
 // then Show.
 func ProDescriptions(c *Context, items []ProDescItem) *ProDescriptionsW {
-	p := &ProDescriptionsW{c: c, items: items}
+	p := needShow(c, &ProDescriptionsW{c: c, items: items})
 	// ConfigProvider.Defaults("ProDescriptions", ...) keys: "column"
 	// (number or map[Breakpoint]int), "bordered" (bool), "size",
 	// "layout" ("horizontal" | "vertical").
@@ -222,6 +222,7 @@ func (p *ProDescriptionsW) valsRef() ProValues {
 
 // Show builds the list.
 func (p *ProDescriptionsW) Show() *ProDescriptionsW {
+	p.c.didShow(p)
 	c := p.c
 	root := c.box("pro-descriptions", layout.Column, nil)
 	p.id = root.n.id

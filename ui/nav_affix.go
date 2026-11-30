@@ -231,7 +231,7 @@ type AnchorW struct {
 // Anchor starts a table of contents; call Target with the scroll container
 // holding the AnchorSections, then Show.
 func Anchor(c *Context, items []AnchorItem) *AnchorW {
-	a := &AnchorW{c: c, items: items, bounds: c.ThemeFor(theme.CompAnchor).Components.Anchor.Bounds}
+	a := needShow(c, &AnchorW{c: c, items: items, bounds: c.ThemeFor(theme.CompAnchor).Components.Anchor.Bounds})
 	// ConfigProvider.Defaults("Anchor", ...) keys: "targetOffset" /
 	// "offsetTop", "bounds" (numbers), "direction" ("vertical" |
 	// "horizontal"), "type" ("default" | "underline").
@@ -336,6 +336,7 @@ func (a *AnchorW) computeActive(flat []anchorFlat) string {
 
 // Show builds the anchor.
 func (a *AnchorW) Show() *AnchorW {
+	a.c.didShow(a)
 	c := a.c
 	th := c.ThemeFor(theme.CompAnchor)
 	tk := &th.Components.Anchor

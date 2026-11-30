@@ -76,7 +76,7 @@ type carouselState struct {
 // The index bound with Current is clamped to [0, n): an index past the
 // ends shows the first or last slide.
 func Carousel(c *Context, n int, slide func(i int)) *CarouselW {
-	w := &CarouselW{c: c, n: n, slide: slide, dots: true, dotPos: "bottom", height: 160, speed: 500 * time.Millisecond, th: c.ThemeFor(theme.CompCarousel)}
+	w := needShow(c, &CarouselW{c: c, n: n, slide: slide, dots: true, dotPos: "bottom", height: 160, speed: 500 * time.Millisecond, th: c.ThemeFor(theme.CompCarousel)})
 	w.tk = &w.th.Components.Carousel
 	w.arrows = "never"
 	if c.Theme.Flavor == theme.Element {
@@ -196,6 +196,7 @@ func (w *CarouselW) mod(i int) int { return ((i % w.n) + w.n) % w.n }
 
 // Show builds the carousel.
 func (w *CarouselW) Show() *Box {
+	w.c.didShow(w)
 	c := w.c
 	outer := c.box("carousel-outer", layout.Column, nil)
 	var box *Box

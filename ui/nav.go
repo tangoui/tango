@@ -244,7 +244,7 @@ func Tabs(c *Context, active *string, items []TabItem) *TabsW {
 
 // newTabs builds a TabsW without reading ConfigProvider.Defaults.
 func newTabs(c *Context, active *string, items []TabItem) *TabsW {
-	return &TabsW{c: c, th: c.ThemeFor(theme.CompTabs), items: items, active: active, size: c.defaultSize(), place: Top, loc: c.Locale()}
+	return needShow(c, &TabsW{c: c, th: c.ThemeFor(theme.CompTabs), items: items, active: active, size: c.defaultSize(), place: Top, loc: c.Locale()})
 }
 
 // dockTabs builds the tab strip of a Dock group: no Defaults("Tabs", ...)
@@ -570,6 +570,7 @@ func (t *TabsW) tabSem(n *node, it TabItem) {
 
 // Show builds the tab bar.
 func (t *TabsW) Show() *TabsW {
+	t.c.didShow(t)
 	c := t.c
 	switch {
 	case t.place == Bottom || t.borderCard && t.place == Top:
@@ -1613,7 +1614,7 @@ func Breadcrumb(c *Context, items ...string) *BreadcrumbW {
 //
 // ConfigProvider.Defaults("Breadcrumb", ...) keys: "separator" (string).
 func BreadcrumbItems(c *Context, items []BreadcrumbItem) *BreadcrumbW {
-	return &BreadcrumbW{c: c, items: items, clicked: -1, sep: Prop(c, "Breadcrumb", "separator", "")}
+	return needShow(c, &BreadcrumbW{c: c, items: items, clicked: -1, sep: Prop(c, "Breadcrumb", "separator", "")})
 }
 
 // Separator replaces the "/" between items (Ant separator, Element
@@ -1644,6 +1645,7 @@ func (b *BreadcrumbW) MenuClicked() string { return b.menuKey }
 
 // Show builds the breadcrumb.
 func (b *BreadcrumbW) Show() *BreadcrumbW {
+	b.c.didShow(b)
 	c := b.c
 	b.th = c.ThemeFor(theme.CompBreadcrumb)
 	b.tk = &b.th.Components.Breadcrumb
@@ -1891,7 +1893,7 @@ type pagerState struct {
 // outline button and Previous / Next carry their label next to the
 // chevron (icon only in the small and simple pagers).
 func Pagination(c *Context, page *int, total, pageSize int) *PaginationW {
-	p := &PaginationW{c: c, th: c.ThemeFor(theme.CompPagination), page: page, total: max(0, total), pageSize: max(1, pageSize)}
+	p := needShow(c, &PaginationW{c: c, th: c.ThemeFor(theme.CompPagination), page: page, total: max(0, total), pageSize: max(1, pageSize)})
 	tk := &p.th.Components.Pagination
 	p.Size(c.defaultSize())
 	p.bg = tk.Background
@@ -2049,6 +2051,7 @@ func (p *PaginationW) goTo(n, pages int) {
 
 // Show builds the pager.
 func (p *PaginationW) Show() *PaginationW {
+	p.c.didShow(p)
 	c, th := p.c, p.th
 	tk := &th.Components.Pagination
 	pages := max(1, (p.total+p.pageSize-1)/p.pageSize)

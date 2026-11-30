@@ -93,7 +93,7 @@ type pro3ListRes struct {
 
 // ProList starts a list over rows; chain options, then Show.
 func ProList[T any](c *Context, rows []T, metas ProListMetas[T]) *ProListW[T] {
-	p := &ProListW[T]{c: c, rows: rows, metas: metas, split: true, defaultExpand: true}
+	p := needShow(c, &ProListW[T]{c: c, rows: rows, metas: metas, split: true, defaultExpand: true})
 	// ConfigProvider.Defaults("ProList", ...) keys: "pagination" (false,
 	// a page size, or Props{"pageSize": n}), "split", "bordered" (bool),
 	// "grid" (column count).
@@ -255,6 +255,7 @@ func (p *ProListW[T]) toggle(k string) {
 
 // Show builds the list.
 func (p *ProListW[T]) Show() *ProListW[T] {
+	p.c.didShow(p)
 	c, th := p.c, p.c.Theme
 	root := c.box("pro-list", layout.Column, nil)
 	p.id = root.n.id

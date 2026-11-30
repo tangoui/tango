@@ -207,6 +207,7 @@ type tblTip struct {
 
 // Show builds the table.
 func (t *TableW) Show() *TableW {
+	t.c.didShow(t)
 	if t.tp != nil && t.tp.on && !t.tp.view {
 		return t.showTransposed()
 	}

@@ -619,7 +619,7 @@ type ProFieldW struct {
 //
 // ConfigProvider.Defaults("ProField", ...) keys: "mode" ("read" | "edit").
 func ProFieldOf(c *Context, fd ProField, val *any) *ProFieldW {
-	w := &ProFieldW{c: c, fd: fd, val: val, mode: ProFieldRead}
+	w := needShow(c, &ProFieldW{c: c, fd: fd, val: val, mode: ProFieldRead})
 	if Prop(c, "ProField", "mode", "") == string(ProFieldEdit) {
 		w.mode = ProFieldEdit
 	}
@@ -637,6 +637,7 @@ func (w *ProFieldW) ID() ID { return w.id }
 
 // Show builds the field.
 func (w *ProFieldW) Show() *ProFieldW {
+	w.c.didShow(w)
 	c := w.c
 	fd := &w.fd
 	if fd.Key == "" {

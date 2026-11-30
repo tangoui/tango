@@ -130,7 +130,7 @@ func Tree(c *Context, nodes []TreeNode) *TreeW {
 	st := State(c, id, func() treeState {
 		return treeState{loading: map[string]bool{}, loaded: map[string]bool{}}
 	})
-	w := &TreeW{c: c, nodes: nodes, st: st}
+	w := needShow(c, &TreeW{c: c, nodes: nodes, st: st})
 	w.useTheme()
 	w.expanded, w.selected, w.checked = &st.expanded, &st.selected, &st.checked
 	// ConfigProvider.Defaults("Tree", ...) keys: "showLine", "showIcon",
@@ -627,6 +627,7 @@ func (w *TreeW) searchParents() []string {
 
 // Show builds the tree.
 func (w *TreeW) Show() *TreeW {
+	w.c.didShow(w)
 	if w.disabled {
 		Disabled(w.c, true, func() { w.show() })
 		return w

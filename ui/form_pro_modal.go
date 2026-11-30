@@ -38,7 +38,7 @@ type modalFormState struct {
 // ConfigProvider.Defaults("ModalForm" / "DrawerForm", ...) keys: "width",
 // "columns" (number).
 func ModalForm(c *Context, open *bool, title string, fields []ProField) *ModalFormW {
-	return (&ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, width: 800, keep: true}).defaults("ModalForm")
+	return (needShow(c, &ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, width: 800, keep: true})).defaults("ModalForm")
 }
 
 func (m *ModalFormW) defaults(comp string) *ModalFormW {
@@ -54,7 +54,7 @@ func (m *ModalFormW) defaults(comp string) *ModalFormW {
 // DrawerForm is ModalForm in a right-side drawer (Ant Design Pro
 // DrawerForm).
 func DrawerForm(c *Context, open *bool, title string, fields []ProField) *ModalFormW {
-	return (&ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, drawer: true, width: 800, keep: true}).defaults("DrawerForm")
+	return (needShow(c, &ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, drawer: true, width: 800, keep: true})).defaults("DrawerForm")
 }
 
 // Values binds the values.
@@ -89,6 +89,7 @@ func (m *ModalFormW) Finished() bool { return m.finished }
 
 // Show builds the dialog (nothing while closed).
 func (m *ModalFormW) Show() *ModalFormW {
+	m.c.didShow(m)
 	c := m.c
 	loc := c.Locale()
 	st := State[modalFormState](c, hashID(c.scope, "modal-form", m.title), nil)

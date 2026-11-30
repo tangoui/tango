@@ -51,7 +51,7 @@ type CheckCardW struct {
 // CheckCard starts a checkable card bound to checked; chain options, then
 // Show.
 func CheckCard(c *Context, title string, checked *bool) *CheckCardW {
-	w := &CheckCardW{c: c, title: title, checked: checked, size: c.defaultSize(), bordered: true, role: a11y.RoleCheckbox}
+	w := needShow(c, &CheckCardW{c: c, title: title, checked: checked, size: c.defaultSize(), bordered: true, role: a11y.RoleCheckbox})
 	// ConfigProvider.Defaults("CheckCard", ...) keys: "size", "bordered",
 	// "disabled", "loading", "defaultChecked".
 	if sz, ok := proPropSize(c, "CheckCard"); ok {
@@ -142,6 +142,7 @@ func (w *CheckCardW) cardWidth() float32 {
 
 // Show builds the card and toggles it on click / Enter / Space.
 func (w *CheckCardW) Show() *CheckCardW {
+	w.c.didShow(w)
 	c, th := w.c, w.c.Theme
 	group := checkCardCurrentGroup(c)
 	if group != nil {
@@ -411,7 +412,7 @@ type CheckCardGroupW struct {
 // without a binding the group owns its state, initialized by DefaultValue
 // or DefaultValues. Values also selects multiple-choice mode.
 func CheckCardGroup(c *Context, opts []CheckCardOption) *CheckCardGroupW {
-	g := &CheckCardGroupW{c: c, opts: opts, size: c.defaultSize(), bordered: Prop(c, "CheckCardGroup", "bordered", true)}
+	g := needShow(c, &CheckCardGroupW{c: c, opts: opts, size: c.defaultSize(), bordered: Prop(c, "CheckCardGroup", "bordered", true)})
 	if sz, ok := proPropSize(c, "CheckCard"); ok {
 		g.size = sz
 	}
@@ -616,6 +617,7 @@ func (g *CheckCardGroupW) Show() *CheckCardGroupW { return g.Body(func() { g.ren
 
 // Body builds custom CheckCards linked to this group by Value.
 func (g *CheckCardGroupW) Body(fn func()) *CheckCardGroupW {
+	g.c.didShow(g)
 	c := g.c
 	opts := append([]layout.Option{layout.Gap(16), layout.WrapItems(), layout.AlignItems(layout.AlignStart)}, g.layout...)
 	b := pro2Box(c, "pro2-checkcard-group", "", layout.Row, opts)

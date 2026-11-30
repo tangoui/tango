@@ -16,7 +16,8 @@
 - 修饰方法用动词或形容词，不带 `Set`：`Disabled(true)`、`Placeholder("…")`、`Size(ui.Small)`、`Status("error")`。布尔开关型修饰器若常与变量搭配，就接收 `bool`（`Disabled(on bool)`、`Loading(on bool)`）。
 - 值由应用持有，组件接收指针：`ui.Input(c, &name)`、`ui.Switch(c, &on)`；选项统一用 `[]ui.Option`（`ui.Opts("a","b")` 快速构造）。
 - 带子内容的组件有两种形态：容器型 `ui.Card(c, "标题").Extra(...).Body(func(){...})`（修饰器在 `Body` 之前）；包裹型 `ui.Tooltip(c, "提示", func(){ trigger })`。
-- 尺寸用 `ui.ControlSize`（`ui.Small / ui.Middle / ui.Large`）；状态色用字符串 `"success" | "warning" | "error" | "info" | "processing"`，经 `th.ColorOf(status)` 取色板。
+- 只在 `Show()` 里画的构建器（Tabs、Table、Pro 组件……）：分配时包一层 `needShow(c, &XxxW{...})`，并在 `Show()`（以及同样能收尾的 `Body`）开头调用 `w.c.didShow(w)`。开发构建据此报告漏写 `Show()` 的调用位置，见 `showcheck.go`。组件内部临时创建、不对外返回的构建器不要登记。
+- 尺寸用 `ui.ControlSize`（`ui.Small / ui.Middle / ui.Large`）；状态色用字符串 `"success" | "warning" | "error" | "info" | "processing"`（应用侧可写常量 `ui.StatusSuccess` 等），经 `th.ColorOf(status)` 取色板。
 
 ## 2. 每帧发生了什么
 

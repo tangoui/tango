@@ -125,7 +125,7 @@ func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 	st := State(c, id, func() fillVTState {
 		return fillVTState{expanded: map[string]bool{}, loading: map[string]bool{}, loaded: map[string]bool{}}
 	})
-	w := &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200}
+	w := needShow(c, &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200})
 	w.expanded, w.checked, w.current = &st.expandedKeys, &st.checkedKeys, &st.currentKey
 	w.configDefaults() // Defaults("VirtualTree", ...): checkStrictly, expandOnClickNode, checkOnClickNode
 	// Defaults("VirtualTree", ...) also: "accordion", "checkOnClickLeaf".
@@ -562,6 +562,7 @@ func fillVTRowOf(rows []int32, item int32) int {
 
 // Show builds the tree.
 func (w *VirtualTreeW) Show() *VirtualTreeW {
+	w.c.didShow(w)
 	c, st := w.c, w.st
 	w.paint = &TreeW{c: c, search: w.query}
 	w.paint.useTheme()

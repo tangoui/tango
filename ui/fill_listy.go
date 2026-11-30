@@ -117,7 +117,7 @@ func Listy(c *Context, n int, item func(i int)) *ListyW {
 	tk := &th.Components.List
 	// antd: itemHeight = fontHeight + itemPaddingBlock * 2 (46).
 	est := th.LineHeightFor(th.FontSize) + 2*tk.ListyItemPaddingBlock
-	w := &ListyW{c: c, count: max(0, n), item: item, est: est, hoverable: true, split: true, st: st, clicked: -1, th: th, tk: tk}
+	w := needShow(c, &ListyW{c: c, count: max(0, n), item: item, est: est, hoverable: true, split: true, st: st, clicked: -1, th: th, tk: tk})
 	w.configDefaults() // Defaults("Listy", ...): split, rowHoverable
 	return w
 }
@@ -291,6 +291,7 @@ func (w *ListyW) heightOf(r fillListyRow) float32 {
 
 // Show builds the list.
 func (w *ListyW) Show() *ListyW {
+	w.c.didShow(w)
 	c, st := w.c, w.st
 	rk := fillListyRowsKey{n: w.count, version: w.version, grouped: w.groupKey != nil}
 	if rk != st.rowsKey || st.rows == nil {

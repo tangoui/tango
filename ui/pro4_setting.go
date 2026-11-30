@@ -131,7 +131,7 @@ type pro4DrawerState struct{ open bool }
 // ConfigProvider.Defaults("SettingDrawer", ...) keys: "hideColors",
 // "hideLayout", "hideOther" (bool) hide those sections.
 func SettingDrawer(c *Context, s *ProSettings) *SettingDrawerW {
-	w := &SettingDrawerW{c: c, s: s, trigger: true, colors: ProSettingsPresetColors, hideItems: map[string]bool{}}
+	w := needShow(c, &SettingDrawerW{c: c, s: s, trigger: true, colors: ProSettingsPresetColors, hideItems: map[string]bool{}})
 	for _, k := range []string{"hideColors", "hideLayout", "hideOther"} {
 		if Prop(c, "SettingDrawer", k, false) {
 			w.hideItems[k] = true
@@ -154,6 +154,7 @@ func (w *SettingDrawerW) Changed() bool { return w.changed }
 
 // Show builds the trigger and, when open, the drawer.
 func (w *SettingDrawerW) Show() *SettingDrawerW {
+	w.c.didShow(w)
 	c := w.c
 	t := c.Locale().SettingDrawer
 	open := w.open

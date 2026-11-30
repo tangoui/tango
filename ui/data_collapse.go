@@ -105,7 +105,7 @@ func Collapse(c *Context, active *[]string, items []CollapseItem) *CollapseW {
 	if active == nil {
 		active = &State[struct{ keys []string }](c, c.newID("collapse-state", ""), nil).keys
 	}
-	w := &CollapseW{c: c, active: active, items: items, size: c.defaultSize()}
+	w := needShow(c, &CollapseW{c: c, active: active, items: items, size: c.defaultSize()})
 	// ConfigProvider.Defaults("Collapse", ...) keys: "size", "bordered"
 	// (bool), "accordion" (bool), "ghost" (bool), "collapsible"
 	// ("header" | "icon" | "disabled"), "expandIconPlacement" ("start" |
@@ -241,6 +241,7 @@ func (w *CollapseW) contentPad() (v, h float32) {
 
 // Show builds the panels.
 func (w *CollapseW) Show() *CollapseW {
+	w.c.didShow(w)
 	c := w.c
 	w.th = c.ThemeFor(theme.CompCollapse)
 	w.tk = &w.th.Components.Collapse

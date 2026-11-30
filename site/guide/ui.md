@@ -57,6 +57,30 @@ func main() {
 
 编写新组件的约定（文件命名、节点与保留状态、布局、主题令牌、绘制、焦点与输入法、浮层、测试）在仓库的 [ui/AUTHORING.md](https://github.com/tangoui/tango/blob/main/ui/AUTHORING.md)。
 
+### 链式调用怎么收尾
+
+组件按画法分三类，收尾方式不同：
+
+| 类型 | 写法 | 组件 |
+| --- | --- | --- |
+| 直接画 | 调用即画，修饰器链在帧末生效；`Clicked()`、`Changed()` 等查询放在链尾 | `Button`、`Input`、`Select`、`Switch`、`Text`、`Tag`、`Badge` 等大多数组件 |
+| 带内容 | 以 `.Body(func(){...})` 结尾，修饰器写在 `Body` 之前 | `Card`、`Form`、`Modal`、`Drawer`、`Space`、`ConfigProvider` 等 |
+| 配置后画 | 必须以 `.Show()` 结尾，**漏写不会画出任何东西** | `Tabs`、`Table`、`Menu`、`Steps`、`Pagination`、`Breadcrumb`、`Tree`、`VirtualTree`、`Timeline`、`Collapse`、`Carousel`、`Alert`、`Result`、`Skeleton`、`Tour`、`Anchor`、`BackTop`、`PageHeader`、`Listy`、`Masonry`、`Dock`，以及 `ProTable`、`ProForm`、`ProList` 等 Pro 组件和 `ui/chart` 的图表 |
+
+`Result`、`Skeleton`、`CheckCardGroup` 既可用 `Show()` 也可用 `Body(...)` 收尾。
+
+```go
+ui.Tabs(c, &tab, items).Show()                    // 少了 .Show() 就不显示
+ui.Card(c, "统计").Extra(more).Body(func() { ... })
+if ui.Button(c, "保存").Primary().Clicked() { ... }
+```
+
+用 `tan dev`（或 `-tags tango_dev`）运行时，第三类组件创建后到这一轮构建结束都没调用 `Show()`，会在日志里打印一次组件类型和调用位置，例如 `tango/ui: TabsW created at main.go:42 is never shown; end the chain with .Show()`。发布构建不做这项检查。`ui/chart` 的图表暂不在检查范围内。
+
+状态色可以写字符串，也可以用常量：`ui.StatusSuccess`、`ui.StatusInfo`、`ui.StatusWarning`、`ui.StatusError`、`ui.StatusProcessing`。常量能补全，拼错会在编译时报错。
+
+组件的保留状态按创建顺序认身份。列表行会增删时，把每一行包在 `ui.Key(c, 行的稳定 ID, func(){...})` 里，否则输入框、展开状态等可能跑到相邻行上。
+
 ### AI 对话组件
 
 从 [BubbleList 消息流演示](/components/catalog/bubblelist) 可以试玩消息气泡、输入框和模拟流式回复。其余组件见侧栏「AI 对话」，包括会话列表、工具调用和权限确认。这些组件只负责界面；应用自行接入模型或后端。

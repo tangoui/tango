@@ -538,9 +538,9 @@ const (
 func Alert(c *Context, status, title string) *AlertW {
 	th := c.ThemeFor(theme.CompAlert)
 	_, iconSet := c.ConfigProp("Alert", "showIcon")
-	return &AlertW{c: c, status: status, title: title, showIcon: Prop(c, "Alert", "showIcon", false), iconSet: iconSet,
+	return needShow(c, &AlertW{c: c, status: status, title: title, showIcon: Prop(c, "Alert", "showIcon", false), iconSet: iconSet,
 		closable: Prop(c, "Alert", "closable", false), banner: Prop(c, "Alert", "banner", false),
-		variant: Prop(c, "Alert", "variant", "outlined"), th: th, tk: &th.Components.Alert}
+		variant: Prop(c, "Alert", "variant", "outlined"), th: th, tk: &th.Components.Alert})
 }
 
 // alertLook is the box and icon colors of an alert status.
@@ -775,6 +775,7 @@ func (a *AlertW) Closed() bool { return a.closed }
 
 // Show builds the alert.
 func (a *AlertW) Show() *AlertW {
+	a.c.didShow(a)
 	c, th, tk := a.c, a.th, a.tk
 	lk := a.frame()
 	if th.Flavor == theme.StyleShadcn {

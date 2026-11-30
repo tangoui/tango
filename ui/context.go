@@ -220,6 +220,8 @@ type Context struct {
 	wakeAt        time.Time
 	disabledDepth int
 	deferred      []func()
+	unshown       []unshown        // Show builders of this pass (showcheck.go)
+	shownSites    map[uintptr]bool // call sites already reported
 	contentSize   geom.Size
 	itemStatus    string // validation status of the enclosing FormItem
 	scrollTargets []scrollTarget

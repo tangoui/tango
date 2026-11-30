@@ -69,7 +69,7 @@ func Masonry(c *Context, n int, render func(i int)) *MasonryW {
 	st := State(c, id, func() fillMasonryState {
 		return fillMasonryState{heights: map[any]float32{}, ids: map[any]ID{}}
 	})
-	w := &MasonryW{c: c, count: max(0, n), render: render, cols: 3, est: 120, overscan: 200, st: st}
+	w := needShow(c, &MasonryW{c: c, count: max(0, n), render: render, cols: 3, est: 120, overscan: 200, st: st})
 	// ConfigProvider.Defaults("Masonry", ...) keys: "columns" (int or
 	// map[Breakpoint]int), "gutter" (px).
 	var resp dataRespCols
@@ -186,6 +186,7 @@ func fillMasonryPlace(heights []float32, cols int, gap float32, pin func(i int) 
 
 // Show builds the layout.
 func (w *MasonryW) Show() *MasonryW {
+	w.c.didShow(w)
 	c, st := w.c, w.st
 	cols := w.columns()
 	// Measured heights of the items built last frame.

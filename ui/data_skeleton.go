@@ -46,8 +46,8 @@ type SkeletonW struct {
 //
 // ConfigProvider.Defaults("Skeleton", ...) keys: "active", "round" (bool).
 func Skeleton(c *Context) *SkeletonW {
-	return &SkeletonW{c: c, title: true, rows: 3, loading: true, count: 1,
-		active: Prop(c, "Skeleton", "active", false), round: Prop(c, "Skeleton", "round", false)}
+	return needShow(c, &SkeletonW{c: c, title: true, rows: 3, loading: true, count: 1,
+		active: Prop(c, "Skeleton", "active", false), round: Prop(c, "Skeleton", "round", false)})
 }
 
 // Active turns on the shimmer animation.
@@ -117,6 +117,7 @@ func skelWidth(b *skelW, w float32) {
 
 // Body builds the skeleton while loading, else fn.
 func (s *SkeletonW) Body(fn func()) *Box {
+	s.c.didShow(s)
 	c := s.c
 	if s.throttle {
 		// A stable holder keys the throttle state whichever side shows.

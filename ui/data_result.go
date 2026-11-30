@@ -30,7 +30,7 @@ type ResultW struct {
 
 // Result starts a result page; set options, then call Show or Body.
 func Result(c *Context, status, title string) *ResultW {
-	return &ResultW{c: c, status: status, title: title}
+	return needShow(c, &ResultW{c: c, status: status, title: title})
 }
 
 // SubTitle sets the secondary text below the title.
@@ -48,6 +48,7 @@ func (w *ResultW) Show() *Box { return w.Body(nil) }
 // Body builds the result; fn (optional) fills the grey content panel below
 // the actions (Ant) or the bottom slot (Element).
 func (w *ResultW) Body(fn func()) *Box {
+	w.c.didShow(w)
 	c := w.c
 	tk := &c.ThemeFor(theme.CompResult).Components.Result
 	pad := geom.VH(tk.PaddingBlock, tk.PaddingInline)

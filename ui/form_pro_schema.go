@@ -45,7 +45,7 @@ type SchemaFormW struct {
 // ConfigProvider.Defaults("SchemaForm", ...) keys: "layoutType" (one of
 // the SchemaLayout* names).
 func SchemaForm(c *Context, schema []ProField) *SchemaFormW {
-	s := &SchemaFormW{c: c, schema: schema, lt: SchemaLayoutForm, cols: 1}
+	s := needShow(c, &SchemaFormW{c: c, schema: schema, lt: SchemaLayoutForm, cols: 1})
 	if v := Prop(c, "SchemaForm", "layoutType", ""); v != "" {
 		s.lt = SchemaLayoutType(v)
 	}
@@ -92,6 +92,7 @@ func (s *SchemaFormW) Params() map[string]string { return s.params }
 
 // Show builds the shell.
 func (s *SchemaFormW) Show() *SchemaFormW {
+	s.c.didShow(s)
 	c := s.c
 	switch s.lt {
 	case SchemaLayoutModalForm, SchemaLayoutDrawerForm:

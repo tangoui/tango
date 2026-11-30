@@ -621,6 +621,7 @@ func (r *Runner) build() {
 	runDeferred()
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
+	c.checkShown()
 	c.running = false
 }
 

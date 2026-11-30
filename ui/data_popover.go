@@ -560,8 +560,8 @@ type tourMaskKey struct {
 
 // Tour starts a tour bound to *open and *current; call Show.
 func Tour(c *Context, open *bool, current *int, steps []TourStep) *TourW {
-	t := &TourW{c: c, open: open, cur: current, steps: steps, mask: true, arrow: true, gap: 6, reveal: true, id: c.newID("tour", ""),
-		keyboard: true, closable: true, gapRadius: -1}
+	t := needShow(c, &TourW{c: c, open: open, cur: current, steps: steps, mask: true, arrow: true, gap: 6, reveal: true, id: c.newID("tour", ""),
+		keyboard: true, closable: true, gapRadius: -1})
 	t.configDefaults() // Defaults("Tour", ...): type, mask, arrow
 	t.keyboard = Prop(c, "Tour", "keyboard", t.keyboard)
 	t.noInteract = Prop(c, "Tour", "disabledInteraction", false)
@@ -700,6 +700,7 @@ func (t *TourW) Changed() bool { return t.changed }
 
 // Show builds the tour layers when open.
 func (t *TourW) Show() *TourW {
+	t.c.didShow(t)
 	c := t.c
 	if !*t.open || len(t.steps) == 0 {
 		t.revealTarget(0, false)

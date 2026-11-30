@@ -88,7 +88,7 @@ type proSubResult struct{ err error }
 
 // ProForm starts a form over fields; chain options, then Show.
 func ProForm(c *Context, fields []ProField) *ProFormW {
-	p := &ProFormW{c: c, fields: fields, cols: 1, labelWidth: 100, gutter: 24}
+	p := needShow(c, &ProFormW{c: c, fields: fields, cols: 1, labelWidth: 100, gutter: 24})
 	// ConfigProvider.Defaults("ProForm", ...) keys: "layout"
 	// ("vertical" | "horizontal"), "labelWidth", "columns", "gutter"
 	// (number), "submitter" (false hides the buttons).
@@ -210,6 +210,7 @@ func (p *ProFormW) valsRef() ProValues {
 
 // Show builds the form.
 func (p *ProFormW) Show() *ProFormW {
+	p.c.didShow(p)
 	c := p.c
 	root := c.box("proform", layout.Column, nil)
 	p.id = root.n.id

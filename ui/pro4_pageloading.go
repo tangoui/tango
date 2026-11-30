@@ -24,10 +24,10 @@ type PageLoadingW struct {
 // ConfigProvider.Defaults("PageLoading", ...): "spinning", "size",
 // "delay" (time.Duration), "description".
 func PageLoading(c *Context) *PageLoadingW {
-	return &PageLoadingW{c: c, spinning: Prop(c, "PageLoading", "spinning", true),
+	return needShow(c, &PageLoadingW{c: c, spinning: Prop(c, "PageLoading", "spinning", true),
 		size:        Prop(c, "PageLoading", "size", Large),
 		delay:       Prop(c, "PageLoading", "delay", time.Duration(0)),
-		description: Prop(c, "PageLoading", "description", "")}
+		description: Prop(c, "PageLoading", "description", "")})
 }
 
 // Spinning controls the loading indicator, not the surrounding page.
@@ -44,6 +44,7 @@ func (p *PageLoadingW) Description(s string) *PageLoadingW { p.description = s; 
 
 // Show builds the page loading wrapper using the shared Spin implementation.
 func (p *PageLoadingW) Show() *PageLoadingW {
+	p.c.didShow(p)
 	// Pro es/layout/components/PageLoading/index.js paddingBlockStart: 100.
 	Column(p.c, func() {
 		Row(p.c, func() {

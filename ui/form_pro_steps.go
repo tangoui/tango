@@ -37,7 +37,7 @@ type stepsFormState struct {
 // StepsForm starts a step form; chain options, then Show.
 func StepsForm(c *Context, steps []StepsFormStep) *StepsFormW {
 	// ConfigProvider.Defaults("StepsForm", ...) keys: "width" (number).
-	s := &StepsFormW{c: c, steps: steps, width: 600}
+	s := needShow(c, &StepsFormW{c: c, steps: steps, width: 600})
 	if v, ok := p2bNum(c, "StepsForm", "width"); ok && v > 0 {
 		s.width = float32(v)
 	}
@@ -79,6 +79,7 @@ func (s *StepsFormW) Finished() bool { return s.finished }
 
 // Show builds the steps and the current step's form.
 func (s *StepsFormW) Show() *StepsFormW {
+	s.c.didShow(s)
 	c := s.c
 	loc := c.Locale()
 	root := c.box("steps-form", layout.Column, nil)

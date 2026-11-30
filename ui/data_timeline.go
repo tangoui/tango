@@ -64,8 +64,8 @@ type TimelineW struct {
 // ("vertical" | "horizontal"), "variant" ("outlined" | "filled").
 func Timeline(c *Context, items []TimelineItem) *TimelineW {
 	th := c.ThemeFor(theme.CompTimeline)
-	w := &TimelineW{c: c, items: items, mode: Prop(c, "Timeline", "mode", "start"), reverse: Prop(c, "Timeline", "reverse", false),
-		th: th, tk: &th.Components.Timeline}
+	w := needShow(c, &TimelineW{c: c, items: items, mode: Prop(c, "Timeline", "mode", "start"), reverse: Prop(c, "Timeline", "reverse", false),
+		th: th, tk: &th.Components.Timeline})
 	w.Orientation(Prop(c, "Timeline", "orientation", "vertical"))
 	w.variant = Prop(c, "Timeline", "variant", "")
 	return w
@@ -175,6 +175,7 @@ func (w *TimelineW) dotColor(it tlEntry) theme.Color {
 
 // Show builds the timeline.
 func (w *TimelineW) Show() *TimelineW {
+	w.c.didShow(w)
 	c := w.c
 	entries := make([]tlEntry, 0, len(w.items)+1)
 	for _, it := range w.items {

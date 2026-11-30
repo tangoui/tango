@@ -294,7 +294,7 @@ type TableW struct {
 
 // Table starts a table over rows data rows; chain modifiers, then Show.
 func Table(c *Context, cols []TableColumn, rows int) *TableW {
-	t := &TableW{c: c, cols: cols, rows: rows, clickRow: -1, dblRow: -1, indent: 15}
+	t := needShow(c, &TableW{c: c, cols: cols, rows: rows, clickRow: -1, dblRow: -1, indent: 15})
 	t.size, t.sizeSet = c.ComponentSize()
 	// ConfigProvider.Defaults("Table", ...) keys: "size" ("small" |
 	// "middle" | "large" or a ControlSize), "bordered" (bool), "striped"

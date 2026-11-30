@@ -62,6 +62,30 @@ r, _, err := uihost.Open(app, opts, page, ui.RunnerOptions{Theme: t})
 
 `theme.ShadcnOptions` can change the base palette, radius, color theme or primary color. The default base is `neutral`, with a 10 px radius. `Primary` overrides the primary color from `Color` when both are set. `t.Shadcn` retains the original shadcn values, which `t.CSSVars()` exports.
 
+### Ending a builder chain
+
+Components fall into three groups by how they finish:
+
+| Group | How | Components |
+| --- | --- | --- |
+| Draw on call | Drawn when called; modifiers apply at the end of the frame. Queries such as `Clicked()` and `Changed()` go last | Most components: `Button`, `Input`, `Select`, `Switch`, `Text`, `Tag`, `Badge`, ... |
+| With content | End with `.Body(func(){...})`; modifiers come before `Body` | `Card`, `Form`, `Modal`, `Drawer`, `Space`, `ConfigProvider`, ... |
+| Configure, then draw | Must end with `.Show()`. **Without it nothing is drawn** | `Tabs`, `Table`, `Menu`, `Steps`, `Pagination`, `Breadcrumb`, `Tree`, `VirtualTree`, `Timeline`, `Collapse`, `Carousel`, `Alert`, `Result`, `Skeleton`, `Tour`, `Anchor`, `BackTop`, `PageHeader`, `Listy`, `Masonry`, `Dock`, the Pro components such as `ProTable`, `ProForm` and `ProList`, and the charts in `ui/chart` |
+
+`Result`, `Skeleton` and `CheckCardGroup` accept either `Show()` or `Body(...)`.
+
+```go
+ui.Tabs(c, &tab, items).Show()                    // nothing shows without .Show()
+ui.Card(c, "Stats").Extra(more).Body(func() { ... })
+if ui.Button(c, "Save").Primary().Clicked() { ... }
+```
+
+Under `tan dev` (or `-tags tango_dev`), a component of the third group that is still not shown when the build pass ends is logged once with its type and call site, for example `tango/ui: TabsW created at main.go:42 is never shown; end the chain with .Show()`. Release builds skip the check. Charts in `ui/chart` are not checked yet.
+
+Status colors take a string or a constant: `ui.StatusSuccess`, `ui.StatusInfo`, `ui.StatusWarning`, `ui.StatusError`, `ui.StatusProcessing`. The constants complete in editors and a typo fails to compile.
+
+Retained component state is identified by creation order. When list rows can be inserted or removed, wrap each row in `ui.Key(c, stableRowID, func(){...})`; otherwise inputs and expanded state can move to a neighboring row.
+
 ### Large data sets
 
 - `AutoComplete`, `Mentions`, `Command`, `Cascader` and `CascaderPanel` accept `Virtual(bool)` to force virtualization on or off. Increment `DataVersion(int)` when changing option data in place to invalidate the cache.

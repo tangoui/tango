@@ -46,7 +46,7 @@ type queryState struct {
 // (number), "defaultCollapsed" (bool, false = start expanded),
 // "searchText", "resetText" (string).
 func QueryFilter(c *Context, fields []ProField) *QueryFilterW {
-	q := &QueryFilterW{c: c, fields: fields, labelWidth: 80}
+	q := needShow(c, &QueryFilterW{c: c, fields: fields, labelWidth: 80})
 	if v, ok := p2bNum(c, "QueryFilter", "labelWidth"); ok {
 		q.labelWidth = float32(v)
 	}
@@ -115,6 +115,7 @@ func queryPerRow(w float32) int {
 
 // Show builds the query form.
 func (q *QueryFilterW) Show() *QueryFilterW {
+	q.c.didShow(q)
 	c := q.c
 	th := c.Theme
 	loc := c.Locale()

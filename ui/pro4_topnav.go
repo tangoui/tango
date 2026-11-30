@@ -25,9 +25,9 @@ type TopNavHeaderW struct {
 // ConfigProvider.Defaults("TopNavHeader", ...): "title", "contentWidth",
 // "userName" (string). Navigation selection is owned by selected.
 func TopNavHeader(c *Context, menu []MenuItem, selected *string) *TopNavHeaderW {
-	return &TopNavHeaderW{c: c, cfg: ProLayoutConfig{Layout: "top", Menu: menu, Selected: selected,
+	return needShow(c, &TopNavHeaderW{c: c, cfg: ProLayoutConfig{Layout: "top", Menu: menu, Selected: selected,
 		Title: Prop(c, "TopNavHeader", "title", ""), UserName: Prop(c, "TopNavHeader", "userName", ""),
-		ContentWidth: Prop(c, "TopNavHeader", "contentWidth", "Fluid"), LightSider: true}}
+		ContentWidth: Prop(c, "TopNavHeader", "contentWidth", "Fluid"), LightSider: true}})
 }
 
 // Title sets the logo area's title.
@@ -51,6 +51,7 @@ func (w *TopNavHeaderW) fromLayout(pl *proLayout) *TopNavHeaderW    { w.pl = pl;
 
 // Show builds the header using ProLayout's existing header implementation.
 func (w *TopNavHeaderW) Show() *TopNavHeaderW {
+	w.c.didShow(w)
 	c := w.c
 	pl := w.pl
 	if pl == nil {

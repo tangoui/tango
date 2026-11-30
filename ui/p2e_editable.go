@@ -141,7 +141,7 @@ func EditableProTable[T any](c *Context, cols []ProColumn[T], rows *[]T) *Editab
 	// ConfigProvider.Defaults("EditableProTable", ...) keys: "size",
 	// "bordered" (bool), "pagination" (page size or Props{"pageSize": n}),
 	// "maxLength" (number).
-	e := &EditableProTableW[T]{c: c, cols: cols, rows: rows}
+	e := needShow(c, &EditableProTableW[T]{c: c, cols: cols, rows: rows})
 	if sz, ok := proPropSize(c, "EditableProTable"); ok {
 		e.size, e.sizeSet = sz, true
 	}
@@ -459,6 +459,7 @@ func (e *EditableProTableW[T]) stopEdit(k string) {
 
 // Show builds the table.
 func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
+	e.c.didShow(e)
 	c, th := e.c, e.c.Theme
 	root := c.box("editable-protable", layout.Column, nil)
 	e.id = root.n.id

@@ -48,7 +48,7 @@ type pro3LightState struct {
 // ConfigProvider.Defaults("LightFilter", ...) keys: "size", "bordered",
 // "collapse" (number of pills before "more filters").
 func LightFilter(c *Context, fields []ProField) *LightFilterW {
-	f := &LightFilterW{c: c, fields: fields, maxText: 160}
+	f := needShow(c, &LightFilterW{c: c, fields: fields, maxText: 160})
 	if sz, ok := proPropSize(c, "LightFilter"); ok {
 		f.size, f.sizeSet = sz, true
 	}
@@ -101,6 +101,7 @@ func (f *LightFilterW) valsRef() ProValues {
 
 // Show builds the bar.
 func (f *LightFilterW) Show() *LightFilterW {
+	f.c.didShow(f)
 	c := f.c
 	if !f.sizeSet {
 		f.size = c.defaultSize()

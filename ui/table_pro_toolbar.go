@@ -33,7 +33,7 @@ type listToolBarState struct{ search, tab, menu string }
 // ConfigProvider.Defaults keys: "title", "subTitle", "tooltip" (strings),
 // "search" (bool, default false), "multipleLine" (bool, default false).
 func ListToolBar(c *Context) *ListToolBarW {
-	return &ListToolBarW{c: c, title: Prop(c, "ListToolBar", "title", ""), sub: Prop(c, "ListToolBar", "subTitle", ""), tip: Prop(c, "ListToolBar", "tooltip", ""), searchDefault: Prop(c, "ListToolBar", "search", false), multiple: Prop(c, "ListToolBar", "multipleLine", false), menuType: "inline"}
+	return needShow(c, &ListToolBarW{c: c, title: Prop(c, "ListToolBar", "title", ""), sub: Prop(c, "ListToolBar", "subTitle", ""), tip: Prop(c, "ListToolBar", "tooltip", ""), searchDefault: Prop(c, "ListToolBar", "search", false), multiple: Prop(c, "ListToolBar", "multipleLine", false), menuType: "inline"})
 }
 
 // Title sets the heading.
@@ -86,6 +86,7 @@ func (w *ListToolBarW) ID() ID { return w.id }
 
 // Show builds the toolbar.
 func (w *ListToolBarW) Show() *ListToolBarW {
+	w.c.didShow(w)
 	c, th := w.c, w.c.Theme
 	root := c.box("list-toolbar", layout.Column, nil)
 	w.id = root.n.id

@@ -35,10 +35,10 @@ func init() {
 	registerPerf(
 		perfFixture{Name: "ProLayout", Build: func(c *Context) { ProLayout(c, ProLayoutConfig{}, func() { Button(c, "工作台") }) }},
 		perfFixture{Name: "PageContainer", Build: func(c *Context) { PageContainer(c, "页面").Body(func() { Button(c, "内容") }) }},
-		perfFixture{Name: "PageHeader", Build: func(c *Context) { PageHeader(c, "页面标题") }},
+		perfFixture{Name: "PageHeader", Build: func(c *Context) { PageHeader(c, "页面标题").Show() }},
 		perfFixture{Name: "GridContent", Build: func(c *Context) { GridContent(c).Body(func() { Button(c, "内容") }) }},
 		perfFixture{Name: "FooterToolbar", Build: func(c *Context) { FooterToolbar(c).Body(func() { Button(c, "保存") }) }},
-		perfFixture{Name: "DefaultFooter", Build: func(c *Context) { DefaultFooter(c) }},
+		perfFixture{Name: "DefaultFooter", Build: func(c *Context) { DefaultFooter(c).Show() }},
 		perfFixture{Name: "SettingDrawer", Overlay: true, Build: func(c *Context) {
 			s := &ProSettings{}
 			open := State(c, hashID("perf.pro.open"), func() bool { return true })
@@ -97,8 +97,8 @@ func init() {
 		perfFixture{Name: "ProFormFieldSet", Build: func(c *Context) { _ = ProFormFieldSet(c, ProFieldSet{}); Button(c, "字段") }},
 		perfFixture{Name: "ProFormGroup", Build: func(c *Context) { ProFormGroup(c, "分组").Body(func() { Button(c, "字段") }) }},
 		perfFixture{Name: "ProFormItems", Build: func(c *Context) { f := Form(c); ProFormItems(c, f, perfProFields(), ProValues{}); Button(c, "表单") }},
-		perfFixture{Name: "ProFieldOf", Build: func(c *Context) { v := any("值"); ProFieldOf(c, perfProFields()[0], &v) }},
-		perfFixture{Name: "ProSkeleton", Build: func(c *Context) { ProSkeleton(c, "list") }},
+		perfFixture{Name: "ProFieldOf", Build: func(c *Context) { v := any("值"); ProFieldOf(c, perfProFields()[0], &v).Show() }},
+		perfFixture{Name: "ProSkeleton", Build: func(c *Context) { ProSkeleton(c, "list").Show() }},
 		perfFixture{Name: "QueryFilter", Build: func(c *Context) { QueryFilter(c, perfProFields()).Show() }},
 		perfFixture{Name: "LightFilter", Build: func(c *Context) { LightFilter(c, perfProFields()).Show() }},
 		perfFixture{Name: "SchemaForm", Build: func(c *Context) { SchemaForm(c, perfProFields()).Show() }},

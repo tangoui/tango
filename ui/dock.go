@@ -105,7 +105,7 @@ type dockGutterState struct {
 // Experimental: the API may change in any 0.x release.
 func Dock(c *Context, l *DockLayout) *DockW {
 	th := c.ThemeFor(theme.CompDock)
-	return &DockW{c: c, th: th, tk: &th.Components.Dock, sp: &th.Components.Splitter, loc: c.Locale(), l: l}
+	return needShow(c, &DockW{c: c, th: th, tk: &th.Components.Dock, sp: &th.Components.Splitter, loc: c.Locale(), l: l})
 }
 
 // Tab sets how a tab key is shown (label, icon, NoClose, Disabled; Key
@@ -147,6 +147,7 @@ func (d *DockW) TornOff() (key string, pos geom.Point, ok bool) {
 
 // Show builds the dock.
 func (d *DockW) Show() *DockW {
+	d.c.didShow(d)
 	c, tk := d.c, d.tk
 	d.l.Normalize() // cheap; repairs edits the application made by hand
 	d.root = c.box("dock", layout.Column, nil)
