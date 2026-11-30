@@ -91,6 +91,8 @@ Apple M4、Go 1.27.2。用同一套输入和基线提交交替复测，编译后
 | `gofmt -l` 和 `git diff --check 166d18ac...HEAD` | 改动中的 Go 源文件与文本差异通过 |
 | `go test -p 4 ./...` | 首轮发现 terminal-workspace 隐藏输出的重排回归，已修复并复测通过 |
 | `go test -p 4 -timeout 90s ./...` | 全仓复跑的 `examples/ui-gallery`、`ui` 和 `ui/editor` 超时。本地 main 对这三包复跑时 Gallery、UI 各在 120 秒超时，editor 用时 109.9 秒 |
+| `go test -p 4 -timeout 5m ./...` | 仅 `examples/ui-gallery` 的 `TestGalleryTextContrast` 在 5 分钟超时，其余包通过 |
+| `go test -p 4 ./ui/terminal -run '^TestViewFocusReportsOnUnmount$' -count=1` | 临时回归测试复现移除已聚焦 View 时只收到 focus-in。现有 Runner 在帧结尾清除被移除控件的焦点，该 View 已无法发出 focus-out |
 
 性能复跑先将基线和分支各自用 `go test -p 4 -c` 构建 `ui/terminal/vt` 和 `ui/terminal` 测试二进制。分别以 `-test.run '^$' -test.benchmem` 运行。VT 与视图初次固定复测用 350 次 Cat 和 250 次其余基准。优化后的 Cat 用 `-test.benchtime 400x` 复跑五组。日志在本工作树的忽略目录 `.superpowers/sdd/2026-11-30-terminal-m2`。
 
