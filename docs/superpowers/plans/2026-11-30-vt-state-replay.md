@@ -61,7 +61,7 @@ func NewReplayTarget(o Options, done func(error)) *Terminal
 
 - [ ] 增加表驱动 `TestStateReplayRoundTrip`。覆盖默认终端、历史环头跨界和不同历史容量、主备屏及三种保存光标、原点和两轴边距、列模式保存与恢复、四个字符集、制表位、所有输入模式和两屏 Kitty push/pop、三类 DEC 行属性、带宽度变化的组合簇、各类 SGR、OSC 4/7/8/10/11/12、历史提示标记、链接淘汰和样式表满载。每例核对源端编码前后等价、`dst` 已有前缀不受影响、重放后等价以及用于揭露隐藏状态的继续输入后等价。
 - [ ] 增加 `TestStateReplayAuthorization` 和 `TestStateReplayInvalidFrames`。对照携带普通提示符、有效 OSC 8 链接和剪贴板回调的终端，证明完整私有流无法替换普通终端或重放完毕终端的状态。验证已存在主屏指针、成功回调、零历史事件、同次 `Write` 上的增量；验证错尺寸、版本、非法 Base64、越界索引、过大长度、未完成帧及结束后的多余二进制字段，以及错误后可观察的原始空状态。独立对照前导流与同样种类的未知 DCS 对普通解析器的影响。
-- [ ] 运行 `go test ./ui/terminal/vt -run '^(TestStateReplayRoundTrip|TestStateReplayAuthorization|TestStateReplayInvalidFrames)$' -count=1`，确认 API 不存在的红灯。按文件职责实现元数据、屏幕、帧及安装。实现接口后按用例分次验证失败原因与修复。新增文档及 `go run ./internal/cmd/apitxt -w`，检查 golden diff 仅有两条新增 API。
+- [ ] 运行 `go test ./ui/terminal/vt -run '^(TestStateReplayRoundTrip|TestStateReplayAuthorization|TestStateReplayInvalidFrames)$' -count=1`，确认 API 不存在的红灯。按文件职责实现元数据、屏幕、帧及安装。实现接口后按用例分次验证失败原因与修复。新增文档及 `go run ./internal/cmd/apitxt -w`，检查 golden diff 仅有重放方法、构造器及选项类型。
 - [ ] 复跑上述筛选与 `go test ./ui/terminal/... -count=1`，通过后提交 `feat(vt): encode and restore terminal state`。
 
 ## 任务 2　恢复解析器中间态与同步输出
