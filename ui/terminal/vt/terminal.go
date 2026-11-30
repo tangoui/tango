@@ -80,6 +80,7 @@ type Terminal struct {
 	// a zero-width code point joins it; any control, escape or control
 	// sequence clears it, as in xterm.js.
 	joinable bool
+	grapheme graphemeState
 
 	// generation advances whenever program output or a resize may have
 	// changed the snapshot.
@@ -434,6 +435,10 @@ func (t *Terminal) startPrint(w int) bool {
 
 // printASCII writes a run of printable ASCII at the cursor.
 func (t *Terminal) printASCII(b []byte) {
+	if len(b) != 0 && t.joinable && t.grapheme.prev == gbPrepend {
+		t.print(t.charset.mapGL(b[0]))
+		b = b[1:]
+	}
 	for len(b) != 0 && (t.charset.g[t.charset.gl] != 0 && t.charset.g[t.charset.gl] != 'B' || t.charset.single != 0) {
 		t.print(t.charset.mapGL(b[0]))
 		b = b[1:]
@@ -466,6 +471,7 @@ func (t *Terminal) printASCII(b []byte) {
 		}
 		b = b[n:]
 		t.joinable = true
+		t.grapheme = graphemeState{}
 		if x+n > right {
 			t.cx = right
 			t.pending = true
@@ -483,11 +489,11 @@ func (t *Terminal) print(r rune) {
 	if r == 0xFEFF {
 		return // a byte order mark is dropped, as in xterm.js
 	}
-	w := Width(r)
+	w, class := Width(r), classOf(r)
+	if t.appendGrapheme(r, class, w) {
+		return
+	}
 	if w == 0 {
-		if t.combine(r) {
-			return
-		}
 		// Nothing to join: as xterm.js, the mark takes a cell of its
 		// own, two for the emoji presentation selector.
 		w = 1
@@ -496,9 +502,12 @@ func (t *Terminal) print(r rune) {
 		}
 	}
 	if !t.startPrint(w) {
+		t.joinable = false
 		return
 	}
 	t.joinable = true
+	t.grapheme = graphemeState{}
+	t.grapheme.accept(r, class)
 	st := t.penIndex()
 	l := t.s.Line(t.cy)
 	x := t.cx
@@ -518,31 +527,6 @@ func (t *Terminal) print(r rune) {
 	} else {
 		t.cx = x + w
 	}
-}
-
-// combine attaches a zero-width code point to the character printed
-// just before it and reports whether it did. It does not when anything
-// but printing came in between (a control, escape or control sequence,
-// including cursor movement), or there is no character before the
-// cursor.
-func (t *Terminal) combine(r rune) bool {
-	if !t.joinable {
-		return false
-	}
-	x := t.cx - 1
-	if t.pending {
-		x = t.cx
-	}
-	l := t.s.Line(t.cy)
-	if x >= 0 && l.Cells[x].Width == 0 {
-		x--
-	}
-	if x < 0 {
-		return false
-	}
-	l.addCombining(x, r)
-	t.markRow(t.cy)
-	return true
 }
 
 // sendReply sends b to the program.

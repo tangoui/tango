@@ -761,10 +761,12 @@ func checkInvariants(tb testing.TB, term *Terminal) {
 				tb.Fatalf("line %d: style %d out of range", i, c.Style)
 			}
 		}
+		prev := -1
 		for _, m := range l.comb {
-			if m.x >= cols || l.Cells[m.x].Width == 0 {
+			if m.x <= prev || m.x >= cols || l.Cells[m.x].Width == 0 || l.Cells[m.x].Rune == 0 || len(m.r) > maxCombining {
 				tb.Fatalf("line %d: combining mark at %d", i, m.x)
 			}
+			prev = m.x
 		}
 	}
 }
@@ -775,6 +777,8 @@ func FuzzTerminal(f *testing.F) {
 		"é̂\x1b[3L\x1b[2M\x1b[S\x1b[T\x1bM\x1bD\x1bE",
 		"\x1b[31;48;2;1;2;3mX\x1b[0m\x1b[J\x1b[1J\x1b[3J\x1bc",
 		"\x1b[?7labcdefghij中\x1b[?7h\x1b7\x1b[99;99H\x1b8",
+		"split❤️👨‍👩‍👧\x1b[2;3H\x1b[@\x1b[P🇨🇳",
+		"\x1b[?1049h\x1b#6split❤️\x1b[?1049l",
 	} {
 		f.Add([]byte(s), uint8(5), uint8(3))
 	}

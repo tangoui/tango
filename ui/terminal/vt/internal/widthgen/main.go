@@ -5,12 +5,14 @@
 //
 //	go run ./internal/widthgen -data DIR [-o width_table.go]
 //
-// DIR must hold these three files directly (flat, no subdirectories),
+// DIR must hold these five files directly (flat, no subdirectories),
 // downloaded from:
 //
 //	https://www.unicode.org/Public/15.1.0/ucd/EastAsianWidth.txt
 //	https://www.unicode.org/Public/15.1.0/ucd/emoji/emoji-data.txt
 //	https://www.unicode.org/Public/15.1.0/ucd/extracted/DerivedGeneralCategory.txt
+//	https://www.unicode.org/Public/15.1.0/ucd/auxiliary/GraphemeBreakProperty.txt
+//	https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt
 //
 // Each file's header must name Unicode (or Emoji) version 15.1. The data
 // files are not kept in the repository.
@@ -131,12 +133,48 @@ func main() {
 	fmt.Fprintf(&buf, "// unicodeVersion is the Unicode version the width tables come from.\nconst unicodeVersion = %q\n\n", unicodeVersion)
 	writeTable(&buf, "zeroWidth", "zeroWidth lists code points of width 0, sorted.", ranges(zero))
 	writeTable(&buf, "wideWidth", "wideWidth lists code points of width 2, sorted.", ranges(wide))
+	writeGraphemeTables(&buf, *data)
 	src, err := format.Source(buf.Bytes())
 	if err != nil {
 		log.Fatalf("widthgen: format: %v", err)
 	}
 	if err := os.WriteFile(*out, src, 0o644); err != nil {
 		log.Fatal(err)
+	}
+}
+
+func writeGraphemeTables(buf *bytes.Buffer, dir string) {
+	type span struct {
+		lo, hi rune
+		class  string
+	}
+	var spans []span
+	mustParse(filepath.Join(dir, "GraphemeBreakProperty.txt"), "-"+unicodeVersion+".txt", func(lo, hi rune, property string) {
+		if property != "LV" && property != "LVT" {
+			spans = append(spans, span{lo, hi, "gb" + strings.ReplaceAll(property, "_", "")})
+		}
+	})
+	slices.SortFunc(spans, func(a, b span) int { return int(a.lo - b.lo) })
+	buf.WriteString("var graphemeClasses = []graphemeRange{\n")
+	for _, s := range spans {
+		fmt.Fprintf(buf, "{0x%04X, 0x%04X, %s},\n", s.lo, s.hi, s.class)
+	}
+	buf.WriteString("}\n\n")
+	for _, source := range []struct {
+		file, header, property, table string
+	}{
+		{"emoji-data.txt", "Emoji Version " + emojiVersion, "Extended_Pictographic", "extendedPictographic"},
+		{"DerivedCoreProperties.txt", "-" + unicodeVersion + ".txt", "InCB;Consonant", "indicConsonant"},
+		{"DerivedCoreProperties.txt", "-" + unicodeVersion + ".txt", "InCB;Extend", "indicExtend"},
+		{"DerivedCoreProperties.txt", "-" + unicodeVersion + ".txt", "InCB;Linker", "indicLinker"},
+	} {
+		rs := map[rune]bool{}
+		mustParse(filepath.Join(dir, source.file), source.header, func(lo, hi rune, property string) {
+			if property == source.property {
+				mark(rs, lo, hi)
+			}
+		})
+		writeTable(buf, source.table, source.table+" contains sorted Unicode ranges.", ranges(rs))
 	}
 }
 
@@ -209,7 +247,11 @@ func mustParse(path, marker string, fn func(lo, hi rune, prop string)) {
 		if err != nil {
 			log.Fatalf("%s:%d: %v", path, n, err)
 		}
-		fn(lo, hi, strings.TrimSpace(field[1]))
+		property := strings.TrimSpace(field[1])
+		if len(field) > 2 {
+			property += ";" + strings.TrimSpace(field[2])
+		}
+		fn(lo, hi, property)
 	}
 	if err := sc.Err(); err != nil {
 		log.Fatal(err)
