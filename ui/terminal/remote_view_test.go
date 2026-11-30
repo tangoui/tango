@@ -44,6 +44,24 @@ func (g *remoteViewRig) point(x, y float32) geom.Point {
 	return geom.Pt(r.X+x*m.cellW, r.Y+y*m.lineH)
 }
 
+func TestRemoteAuxKeyReturnsToLiveView(t *testing.T) {
+	g := newRemoteViewRig(t, 160, 100, nil)
+	g.start(t, 60, 20, "")
+	g.d.Scroll(g.point(1.2, 0.2), -1000)
+	before, ok := g.view.CellAt(g.point(0.25, 0.25))
+	liveRow := 20 - g.view.vs.rows
+	if !ok || before.Row >= liveRow {
+		t.Fatalf("scroll did not reveal earlier rows: %+v, %v", before, ok)
+	}
+	ctrl := false
+	g.view.vs.auxCtrl = &ctrl
+	g.view.sendAuxKey(input.KeyUp)
+	after, ok := g.view.CellAt(g.point(0.25, 0.25))
+	if !ok || after.Row != liveRow {
+		t.Fatalf("top visible cell after auxiliary key = %+v, %v; want row %d", after, ok, liveRow)
+	}
+}
+
 func TestRemoteViewClipAndLetterbox(t *testing.T) {
 	g := newRemoteViewRig(t, 160, 100, nil)
 	g.start(t, 60, 20, "\x1b[1;1Hhidden row\x1b[20;1Hlast row\x1b[20;42Hhidden column")

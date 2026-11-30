@@ -68,7 +68,7 @@ func (w *ViewW) sendAuxKey(key input.Key) {
 	}
 	if b, ok := vt.EncodeKey(ev, m); ok {
 		w.t.sendInputLocked(b, false)
-		v.Screen().SetViewOffset(0)
+		w.toLive(v.Screen())
 		w.vs.sel.clear()
 	}
 	ev.Down = false
