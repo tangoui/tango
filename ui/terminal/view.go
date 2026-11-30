@@ -158,9 +158,11 @@ type viewState struct {
 	rowCache *rowCache
 
 	// What the last paint drew, for the redraw hints (paint.go).
-	dmg      damageRec
-	needFull bool
-	dirty    []int // this frame's dirty rows (buffer)
+	dmg              damageRec
+	needFull         bool
+	dirty            []int // this frame's dirty rows (buffer)
+	remoteGeneration uint64
+	remotePan        int
 
 	a11yText                         string
 	a11yCursor                       string
@@ -253,7 +255,7 @@ func measure(maxW, maxH float32) geom.Size {
 
 func (w *ViewW) fastInputSideEffects() {
 	v := w.t.Lock()
-	v.Screen().SetViewOffset(0)
+	w.toLive(v.Screen())
 	w.t.Unlock()
 	w.vs.sel.clear()
 }
@@ -487,7 +489,7 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 	}
 	for _, e := range out[inputStart:] {
 		if len(e.send) != 0 {
-			v.Screen().SetViewOffset(0)
+			w.toLive(v.Screen())
 			vs.sel.clear()
 			break
 		}
@@ -707,10 +709,18 @@ func (w *ViewW) shortcut(v *vt.Terminal, e input.KeyEvent, out *[]effect) bool {
 	switch action {
 	case "":
 		return false
-	case "pageUp":
-		s.SetViewOffset(s.ViewOffset() + max(rows-1, 1))
-	case "pageDown":
-		s.SetViewOffset(s.ViewOffset() - max(rows-1, 1))
+	case "pageUp", "pageDown":
+		dir := 1
+		if action == "pageDown" {
+			dir = -1
+		}
+		if w.t.remote != nil {
+			r := w.box.Rect()
+			offset, _, visible := w.remoteScroll(s, r)
+			w.setRemoteScroll(s, r, offset+dir*max(visible-1, 1))
+		} else {
+			s.SetViewOffset(s.ViewOffset() + dir*max(rows-1, 1))
+		}
 	case "copy":
 		if txt := w.selectedText(s); txt != "" {
 			*out = append(*out, effect{isCopy: true, copy: txt})

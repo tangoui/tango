@@ -46,6 +46,7 @@ func (w *ViewW) findHits(s *vt.Screen) {
 // syncLayout discards coordinates from a previous buffer or dimension
 // and repeats the active query through the same search path.
 func (w *ViewW) syncLayout(v *vt.Terminal) {
+	w.syncRemoteView(v)
 	vs := w.vs
 	if vs.layoutVersion == v.LayoutVersion() {
 		return
@@ -115,5 +116,12 @@ func (w *ViewW) searchGoto(s *vt.Screen) {
 	vs.sel.anchor, vs.sel.head = selPos{h.row, h.from}, selPos{h.row, h.to}
 	vs.sel.on, vs.sel.dragging, vs.sel.unit = true, false, unitChar
 	abs := h.row - int(s.Evicted())
-	s.SetViewOffset(s.ScrollbackLen() - abs + 2)
+	if w.t.remote != nil {
+		r := w.box.Rect()
+		_, _, visible := w.remoteScroll(s, r)
+		_, rows := s.Size()
+		w.setRemoteScroll(s, r, s.ScrollbackLen()+rows-visible-abs+min(2, max(visible-1, 0)))
+	} else {
+		s.SetViewOffset(s.ScrollbackLen() - abs + 2)
+	}
 }

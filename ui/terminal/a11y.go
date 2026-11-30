@@ -15,16 +15,16 @@ func (w *ViewW) AnnounceOutput(enabled bool) *ViewW {
 	return w
 }
 
-func (w *ViewW) updateAccessibility(s *vt.Snapshot) {
+func (w *ViewW) updateAccessibility(s *vt.Snapshot, top, rows, cols int) {
 	vs := w.vs
 	previous := vs.a11yText
-	fullText := snapshotText(s)
+	fullText := snapshotTextGrid(s, top, rows, cols)
 	vs.a11yText = fullText
 	cursorRow := s.CursorY + s.ViewOffset()
 	vs.a11yCursor = ""
-	if cursorRow >= 0 && cursorRow < s.Height {
+	if cursorRow >= top && cursorRow < top+rows && s.CursorX < cols {
 		var line strings.Builder
-		appendLineText(&line, s.ViewLine(cursorRow))
+		appendLineText(&line, s.ViewLine(cursorRow), cols)
 		vs.a11yCursor = "Cursor line: " + strings.TrimRight(line.String(), " ")
 	}
 	if !w.quietOutput && vs.a11yVersion != s.Version && s.ViewOffset() == 0 &&
@@ -63,8 +63,11 @@ func (w *ViewW) updateAccessibility(s *vt.Snapshot) {
 	vs.a11yTop = s.Evicted() + uint64(s.ScrollbackLen()-s.ViewOffset())
 }
 
-func appendLineText(out *strings.Builder, line *vt.Line) {
+func appendLineText(out *strings.Builder, line *vt.Line, cols int) {
 	for x, c := range line.Cells {
+		if x >= cols {
+			break
+		}
 		if c.Width == 0 {
 			continue
 		}

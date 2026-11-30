@@ -12,9 +12,24 @@ func (w *ViewW) mouseEvent(action vt.MouseAction, p geom.Point, mods input.Modif
 	x := min(max(p.X-r.X, 0), float32(cols)*width-0.01)
 	y := min(max(p.Y-r.Y, 0), float32(rows)*height-0.01)
 	scale := w.vs.m.scale
+	pixelX, pixelY := int(x*scale), int(y*scale)
+	if remote := w.t.remote; remote != nil {
+		history := v.Screen().ViewOffset()
+		grid := w.remoteGrid(r, cols, rows, history)
+		x = min(max(p.X-r.X, 0), max(grid.rect.W-0.01, 0))
+		y = min(max(p.Y-r.Y, 0), max(grid.rect.H-0.01, 0))
+		y = max(y+float32(grid.top-history)*height, 0)
+		pixelX, pixelY = int(x*scale), int(y*scale)
+		if remote.widthPx > 0 {
+			pixelX = int(float64(x) * float64(remote.widthPx) / (float64(cols) * float64(width)))
+		}
+		if remote.heightPx > 0 {
+			pixelY = int(float64(y) * float64(remote.heightPx) / (float64(rows) * float64(height)))
+		}
+	}
 	return vt.MouseEvent{
 		Action: action, Modifiers: mods,
-		Col: int(x / width), Row: int(y / height), PixelX: int(x * scale), PixelY: int(y * scale),
+		Col: int(x / width), Row: int(y / height), PixelX: pixelX, PixelY: pixelY,
 	}
 }
 
@@ -29,6 +44,9 @@ func (w *ViewW) reportMouse(v *vt.Terminal, p pending, r geom.Rect, out []effect
 			continue
 		}
 		inside := r.Contains(pointer.Pos)
+		if w.t.remote != nil {
+			inside = w.overRemoteMouseGrid(v.Screen(), r, pointer.Pos)
+		}
 		switch pointer.Kind {
 		case input.Press:
 			if !inside || pointer.Mods.Has(input.ModShift) || !(w.ia.Hovered || p.press || w.ia.Focused) {
@@ -80,7 +98,15 @@ func (w *ViewW) wheelInput(v *vt.Terminal, p pending, r geom.Rect, out []effect)
 	n, horizontal = min(max(n, -256), 256), min(max(horizontal, -256), 256)
 	if p.wheelMods.Has(input.ModShift) || modes.MouseTracking == vt.MouseTrackingOff && !modes.AlternateScreen {
 		s := v.Screen()
-		s.SetViewOffset(s.ViewOffset() - n)
+		if w.t.remote != nil {
+			offset, _, _ := w.remoteScroll(s, r)
+			w.setRemoteScroll(s, r, offset-n)
+		} else {
+			s.SetViewOffset(s.ViewOffset() - n)
+		}
+		return out
+	}
+	if w.t.remote != nil && !w.overRemoteMouseGrid(v.Screen(), r, p.wheelPos) {
 		return out
 	}
 	if modes.MouseTracking != vt.MouseTrackingOff {

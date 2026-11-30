@@ -25,9 +25,10 @@ const (
 )
 
 var (
-	replayBase64   = base64.StdEncoding.Strict()
-	errReplayState = errors.New("vt: invalid replay state or replay limits exceeded")
-	errReplayFrame = errors.New("vt: invalid replay frame or unsupported replay version")
+	replayBase64      = base64.StdEncoding.Strict()
+	errReplayState    = errors.New("vt: invalid replay state or replay limits exceeded")
+	errReplayFrame    = errors.New("vt: invalid replay frame or unsupported replay version")
+	errReplayTrailing = errors.New("vt: unexpected bytes after replay prelude")
 )
 
 // AppendState appends a replay prelude for a same-size [NewReplayTarget].
@@ -65,11 +66,32 @@ func NewReplayTarget(o Options, done func(error)) *Terminal {
 	return t
 }
 
+// WriteReplay consumes a fragment containing only a trusted replay prelude.
+// Use it with [NewReplayTarget] and use [Terminal.Write] for live output
+// after the prelude completes. Trailing bytes in the final fragment are
+// rejected before installation. A nonempty fragment after installation
+// also returns an error.
+func (t *Terminal) WriteReplay(b []byte) error {
+	if len(b) == 0 {
+		return nil
+	}
+	r := t.replay
+	if r == nil {
+		return errReplayTrailing
+	}
+	r.strict = true
+	t.consumeReplay(b)
+	r.strict = false
+	return r.err
+}
+
 type replayReceiver struct {
 	done func(error)
 	// prefix is the number of matched bytes of the current DCS introducer.
 	prefix         int
-	sawESC, failed bool
+	sawESC         bool
+	strict         bool
+	err            error
 	frame, payload []byte
 }
 
@@ -77,7 +99,7 @@ type replayReceiver struct {
 // follow it after the validated state has been installed.
 func (t *Terminal) consumeReplay(input []byte) []byte {
 	r := t.replay
-	if r.failed {
+	if r.err != nil {
 		return nil
 	}
 	for len(input) != 0 {
@@ -112,6 +134,10 @@ func (t *Terminal) consumeReplay(input []byte) []byte {
 		}
 		input = input[1:]
 		if len(r.frame) == 0 {
+			if r.strict && len(input) != 0 {
+				r.reject(errReplayTrailing)
+				return nil
+			}
 			state := decodeReplay(r.payload, t.cols, t.rows)
 			if state == nil {
 				r.reject(errReplayState)
@@ -141,7 +167,7 @@ func (t *Terminal) consumeReplay(input []byte) []byte {
 
 func (r *replayReceiver) reject(err error) {
 	done := r.done
-	*r = replayReceiver{failed: true}
+	*r = replayReceiver{err: err}
 	if done != nil {
 		done(err)
 	}

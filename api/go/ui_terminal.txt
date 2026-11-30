@@ -5,7 +5,13 @@ pkg github.com/tangoui/tango/ui/terminal, const ClipboardDeny ClipboardPolicy = 
 pkg github.com/tangoui/tango/ui/terminal, const CursorBar CursorShape = "bar"
 pkg github.com/tangoui/tango/ui/terminal, const CursorBlock CursorShape = "block"
 pkg github.com/tangoui/tango/ui/terminal, const CursorUnderline CursorShape = "underline"
+pkg github.com/tangoui/tango/ui/terminal, const UpdateOutput UpdateKind = 0
+pkg github.com/tangoui/tango/ui/terminal, const UpdateReplay UpdateKind = 2
+pkg github.com/tangoui/tango/ui/terminal, const UpdateReplayEnd UpdateKind = 3
+pkg github.com/tangoui/tango/ui/terminal, const UpdateResize UpdateKind = 4
+pkg github.com/tangoui/tango/ui/terminal, const UpdateStart UpdateKind = 1
 pkg github.com/tangoui/tango/ui/terminal, func New(Options) *Terminal
+pkg github.com/tangoui/tango/ui/terminal, func NewRemote(Options, RemoteOptions) (*Terminal, error)
 pkg github.com/tangoui/tango/ui/terminal, func ResolveColor(ui/terminal/vt.Color, *Scheme, bool) ui/theme.Color
 pkg github.com/tangoui/tango/ui/terminal, func View(*ui.Context, *Terminal) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, func ViewWithAuxKeys(*ui.Context, *Terminal) *ViewW
@@ -79,6 +85,16 @@ pkg github.com/tangoui/tango/ui/terminal, type Options struct, OnExit func(error
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, PredictiveEcho bool
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, Scrollback int
 pkg github.com/tangoui/tango/ui/terminal, type Options struct, noncomparable
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface { Close, Read, ReadUpdate, Resize, Write }
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface, Close() error
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface, Read([]byte) (int, error)
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface, ReadUpdate([]byte) (int, Update, error)
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface, Resize(int, int, int, int) error
+pkg github.com/tangoui/tango/ui/terminal, type RemoteConn interface, Write([]byte) (int, error)
+pkg github.com/tangoui/tango/ui/terminal, type RemoteOptions struct
+pkg github.com/tangoui/tango/ui/terminal, type RemoteOptions struct, AllowReplies bool
+pkg github.com/tangoui/tango/ui/terminal, type RemoteOptions struct, OnReplayError func(error)
+pkg github.com/tangoui/tango/ui/terminal, type RemoteOptions struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal, type Scheme struct
 pkg github.com/tangoui/tango/ui/terminal, type Scheme struct, Background ui/theme.Color
 pkg github.com/tangoui/tango/ui/terminal, type Scheme struct, Cursor ui/theme.Color
@@ -92,6 +108,14 @@ pkg github.com/tangoui/tango/ui/terminal, type SendResult struct, AcceptedBytes 
 pkg github.com/tangoui/tango/ui/terminal, type SendResult struct, Truncated bool
 pkg github.com/tangoui/tango/ui/terminal, type Terminal struct
 pkg github.com/tangoui/tango/ui/terminal, type Terminal struct, noncomparable
+pkg github.com/tangoui/tango/ui/terminal, type Update struct
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, Cols int
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, HeightPx int
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, Kind UpdateKind
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, Replay bool
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, Rows int
+pkg github.com/tangoui/tango/ui/terminal, type Update struct, WidthPx int
+pkg github.com/tangoui/tango/ui/terminal, type UpdateKind uint8
 pkg github.com/tangoui/tango/ui/terminal, type ViewW struct
 pkg github.com/tangoui/tango/ui/terminal, type ViewW struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal, var SchemeDark Scheme

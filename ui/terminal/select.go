@@ -90,6 +90,11 @@ func (vs *viewState) trackEviction(s *vt.Screen) {
 // at r, and the cell column under p.
 func (w *ViewW) cellAt(s *vt.Screen, r geom.Rect, p geom.Point) (row, bound, cell int) {
 	cols, rows := s.Size()
+	top := 0
+	if w.t.remote != nil {
+		grid := w.remoteGrid(r, cols, rows, s.ViewOffset())
+		cols, rows, top = grid.cols, grid.rows, grid.top
+	}
 	m := w.vs.m
 	y := int((p.Y - r.Y) / m.lineH)
 	if p.Y < r.Y {
@@ -102,7 +107,7 @@ func (w *ViewW) cellAt(s *vt.Screen, r geom.Rect, p geom.Point) (row, bound, cel
 	if fx < 0 {
 		cell = 0
 	}
-	return row, bound, cell
+	return row + top, bound, cell
 }
 
 // stableRow returns the stable number of view row y.
@@ -165,7 +170,7 @@ func (w *ViewW) pointerInput(v *vt.Terminal, p pending, r geom.Rect) {
 				vs.bar.grab = thumb.H / 2
 				w.dragBar(s, r, p.pressPos.Y)
 			}
-		} else {
+		} else if w.t.remote == nil || w.overRemoteGrid(s, r, p.pressPos) {
 			y, bound, cell := w.cellAt(s, r, p.pressPos)
 			row := w.stableRow(s, y)
 			sel.dragging = true
@@ -215,6 +220,10 @@ func (w *ViewW) pointerInput(v *vt.Terminal, p pending, r geom.Rect) {
 // thumbRect returns the scrollbar thumb in the grid at r, and false when
 // there is no scrollback.
 func (w *ViewW) thumbRect(s *vt.Screen, r geom.Rect) (geom.Rect, bool) {
+	if w.t.remote != nil {
+		offset, limit, visible := w.remoteScroll(s, r)
+		return remoteThumb(r, offset, limit, visible)
+	}
 	sb := s.ScrollbackLen()
 	if sb == 0 {
 		return geom.Rect{}, false
@@ -232,9 +241,14 @@ func (w *ViewW) dragBar(s *vt.Screen, r geom.Rect, y float32) {
 	if !ok || r.H <= thumb.H {
 		return
 	}
-	sb := s.ScrollbackLen()
 	f := (y - w.vs.bar.grab - r.Y) / (r.H - thumb.H)
 	f = min(max(f, 0), 1)
+	if w.t.remote != nil {
+		_, limit, _ := w.remoteScroll(s, r)
+		w.setRemoteScroll(s, r, limit-int(f*float32(limit)+0.5))
+		return
+	}
+	sb := s.ScrollbackLen()
 	s.SetViewOffset(sb - int(f*float32(sb)+0.5))
 }
 

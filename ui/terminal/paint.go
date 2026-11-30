@@ -118,6 +118,7 @@ type frame struct {
 	selFg theme.Color
 	runes []rune
 	one   []rune // a wide or combining character
+	grid  viewportGrid
 }
 
 // cursorKey is what the cursor drawing depends on.
@@ -164,7 +165,11 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	if !vs.baseSchemeSet || vs.baseScheme != sch {
 		vs.baseScheme, vs.baseSchemeSet = sch, true
 		v := w.t.Lock()
-		v.SetBaseColors(sch.vtColors())
+		colors := sch.vtColors()
+		v.SetBaseColors(colors)
+		if remote := w.t.remote; remote != nil {
+			remote.baseColors = &colors
+		}
 		w.t.Unlock()
 	}
 	px := w.fontSize
@@ -244,16 +249,23 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		f.selFg = sch.Foreground
 	}
 	l.Fill(r, geom.Radii{}, sch.Background)
-	_, vrows := snap.Size()
+	vcols, vrows := snap.Size()
+	topRow := 0
+	if w.t.remote != nil {
+		f.grid = w.remoteGrid(r, vcols, vrows, snap.ViewOffset())
+		topRow, vrows, vcols = f.grid.top, f.grid.rows, f.grid.cols
+		l.Clip(f.grid.rect, geom.Radii{})
+	}
 	selA, selB, selOK := vs.sel.bounds()
 	for y := range vrows {
-		line := snap.ViewLine(y)
+		line := snap.ViewLine(topRow + y)
 		top := r.Y + float32(y)*m.lineH
 		lo, hi := 0, 0
 		if selOK {
-			lo, hi, _ = rowRange(line, vs.evicted+snap.ScrollbackLen()-snap.ViewOffset()+y, selA, selB)
+			lo, hi, _ = rowRange(line, vs.evicted+snap.ScrollbackLen()-snap.ViewOffset()+topRow+y, selA, selB)
 		}
-		key := rowCacheKey{id: snap.Rows[y].ID, version: snap.Rows[y].Version, cols: snap.Cols, metrics: m, scheme: sch, selLo: lo, selHi: hi}
+		row := snap.Rows[topRow+y]
+		key := rowCacheKey{id: row.ID, version: row.Version, cols: snap.Cols, metrics: m, scheme: sch, selLo: lo, selHi: hi}
 		if line.Size == vt.RowSingle {
 			w.paintRow(f, line, top, lo, hi, key)
 		} else {
@@ -273,19 +285,31 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 			l.Pop()
 		}
 	}
-	first := int(snap.Evicted()) + snap.ScrollbackLen() - snap.ViewOffset()
-	link := w.hoverLink(f, first, vrows, snap.Cols)
+	first := int(snap.Evicted()) + snap.ScrollbackLen() - snap.ViewOffset() + topRow
+	link := w.hoverLink(f, first, vrows, vcols)
 	cur := w.paintCursor(f, &snap, focused, echo)
 	if exited {
 		w.paintExited(f, &snap)
 	}
+	if w.t.remote != nil {
+		l.Pop()
+	}
 	bar := geom.Rect{}
-	if thumb, ok := thumbRectSnapshot(&snap, r); ok && (vs.hover || vs.bar.drag) {
+	var thumb geom.Rect
+	var hasThumb bool
+	if w.t.remote == nil {
+		thumb, hasThumb = thumbRectSnapshot(&snap, r)
+	} else {
+		extra := snap.Height - vrows
+		offset := extra - topRow + snap.ViewOffset()
+		thumb, hasThumb = remoteThumb(r, offset, extra+snap.ScrollbackLen(), vrows)
+	}
+	if hasThumb && (vs.hover || vs.bar.drag) {
 		bar = thumb
 		l.Fill(geom.Rect{X: thumb.X + 1, Y: thumb.Y, W: thumb.W - 2, H: thumb.H}, geom.Rad(3), tok.ScrollbarThumb)
 	}
 	if c.A11yEnabled() {
-		w.updateAccessibility(&snap)
+		w.updateAccessibility(&snap, topRow, vrows, vcols)
 	}
 	w.t.perf.cacheHits.Store(vs.rowCache.hits)
 	w.t.perf.cacheMisses.Store(vs.rowCache.misses)
@@ -294,6 +318,13 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 
 	rec := damageRec{ok: true, r: r, m: m, sch: sch, cur: cur, selA: selA, selB: selB, selOK: selOK,
 		bar: bar, exited: exited, viewRows: vrows, echo: echo, link: link, firstRow: first}
+	if w.t.remote != nil {
+		all = all || n != 0 || vs.dmg.firstRow != first
+		// Row indices reported by the VT are relative to its full grid.
+		for i := range dirty {
+			dirty[i] -= topRow
+		}
+	}
 	w.declareDamage(rec, n, dirty, all)
 	vs.dmg = rec
 	vs.needFull = false
@@ -556,19 +587,20 @@ func (w *ViewW) paintCursor(f *frame, snap *vt.Snapshot, focused bool, echo echo
 	cols, rows := snap.Size()
 	cx, cy, shown := snap.CursorX, snap.CursorY, snap.CursorVisible
 	if echo.text != "" {
-		top := f.r.Y + float32(echo.y)*f.m.lineH
+		top := f.r.Y + float32(echo.y-f.grid.top)*f.m.lineH
 		w.drawRunes(f, []rune(echo.text), echo.x, len(echo.text), top, 0, f.sch.Foreground, false)
 		cx = echo.x + len(echo.text)
 	}
-	vy := cy + snap.ViewOffset()
+	snapRow := cy + snap.ViewOffset()
+	vy := snapRow - f.grid.top
 	key := cursorKey{vy: vy, x: cx, n: 1, shown: shown, focused: focused, comp: vs.comp, compCur: vs.compCur}
-	if vy >= rows {
+	if vy < 0 || snapRow >= rows || f.grid.rows > 0 && (vy >= f.grid.rows || cx >= f.grid.cols) {
 		key.vy, key.shown = -1, false
 	}
 	top := f.r.Y + float32(vy)*f.m.lineH
 	var cell vt.Cell
 	if key.vy >= 0 {
-		line := snap.ViewLine(vy)
+		line := snap.ViewLine(snapRow)
 		cx = min(cx, cols-1)
 		if cx > 0 && line.Cells[cx].Width == 0 {
 			cx-- // on the right half: the cursor covers the wide character
@@ -577,7 +609,7 @@ func (w *ViewW) paintCursor(f *frame, snap *vt.Snapshot, focused bool, echo echo
 		key.x, key.n = cx, max(int(cell.Width), 1)
 	}
 	rect := f.cellRect(key.x, key.x+key.n, top)
-	if w.ia.Focused {
+	if w.ia.Focused && (w.t.remote == nil || key.vy >= 0) {
 		w.c.WantTextInput(rect)
 	}
 	if key.vy < 0 {
@@ -618,7 +650,7 @@ func (w *ViewW) paintCursor(f *frame, snap *vt.Snapshot, focused bool, echo echo
 	l.Fill(rect, geom.Radii{}, f.sch.Cursor)
 	if cell.Rune != 0 {
 		st := f.styles.Get(cell.Style)
-		rs := append([]rune{cell.Rune}, snap.ViewLine(vy).Combining(cx)...)
+		rs := append([]rune{cell.Rune}, snap.ViewLine(snapRow).Combining(cx)...)
 		w.drawRunes(f, rs, cx, key.n, top, st.Attr&^(vt.AttrUnderline|vt.AttrStrike|vt.AttrInvisible), f.sch.CursorText, true)
 	}
 	return key
@@ -645,6 +677,12 @@ func (w *ViewW) paintExited(f *frame, snap *vt.Snapshot) {
 			return // below the viewport
 		}
 		vy = rows - 1
+	}
+	if f.grid.rows > 0 {
+		vy -= f.grid.top
+		if vy < 0 || vy >= f.grid.rows {
+			return
+		}
 	}
 	top := f.r.Y + float32(vy)*f.m.lineH
 	f.l.Fill(geom.Rect{X: f.r.X, Y: top, W: f.r.W, H: f.m.lineH}, geom.Radii{}, f.sch.Background)
@@ -676,11 +714,15 @@ func thumbRectSnapshot(s *vt.Snapshot, r geom.Rect) (geom.Rect, bool) {
 }
 
 func snapshotText(s *vt.Snapshot) string {
-	_, rows := s.Size()
+	cols, rows := s.Size()
+	return snapshotTextGrid(s, 0, rows, cols)
+}
+
+func snapshotTextGrid(s *vt.Snapshot, top, rows, cols int) string {
 	var sb strings.Builder
 	for y := range rows {
 		var line strings.Builder
-		appendLineText(&line, s.ViewLine(y))
+		appendLineText(&line, s.ViewLine(top+y), cols)
 		if y > 0 {
 			sb.WriteByte('\n')
 		}
