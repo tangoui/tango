@@ -195,3 +195,29 @@ func TestInputModesValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestInputModesStringsName(t *testing.T) {
+	cfg := &Config{Name: "Toy & Co", ID: "com.example.inputmethod.toy", Version: "1.0.0",
+		InputMethod: &InputMethod{Modes: []InputMode{{ID: "zh", Label: "中文", Short: "中"}}},
+	}
+	res := t.TempDir()
+	if err := writeInputMethodResources(cfg, res); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(res, "en.lproj", "InfoPlist.strings"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	// The input menu titles the method's group with the localized
+	// CFBundleName; a strings file without it shows the raw key.
+	for _, want := range []string{
+		"<key>CFBundleName</key>\n\t<string>Toy &amp; Co</string>",
+		"<key>CFBundleDisplayName</key>\n\t<string>Toy &amp; Co</string>",
+		"<key>com.example.inputmethod.toy.zh</key>\n\t<string>中文</string>",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("InfoPlist.strings lacks %q:\n%s", want, got)
+		}
+	}
+}

@@ -61,6 +61,10 @@ func writeInputMethodResources(cfg *Config, res string) error {
 <plist version="1.0">
 <dict>
 `)
+	// The input menu titles the method's group with the localized bundle
+	// name; without these keys it shows the literal "CFBundleName".
+	plistString(&names, "\t", "CFBundleName", cfg.Name)
+	plistString(&names, "\t", "CFBundleDisplayName", cfg.Name)
 	for _, mode := range im.Modes {
 		if mode.Icon != "" {
 			if err := copyFile(cfg.Path(mode.Icon), filepath.Join(res, mode.iconFile()), 0o644); err != nil {
