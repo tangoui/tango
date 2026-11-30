@@ -83,6 +83,8 @@ type ViewW struct {
 // per frame when it paints.
 type pending struct {
 	events     []input.Event // input.KeyEvent and input.TextInput, in order
+	eventBytes int
+	pointers   []input.Pointer
 	press      bool
 	pressPos   geom.Point
 	clicks     int
@@ -94,6 +96,9 @@ type pending struct {
 	releasePos geom.Point
 	clicked    bool
 	wheel      float32
+	wheelX     float32
+	wheelPos   geom.Point
+	wheelMods  input.Modifiers
 }
 
 // metrics are the cell geometry for a font size and scale.
@@ -127,10 +132,14 @@ type viewState struct {
 	sel selection
 	// evicted is the screen's Evicted count this frame, the base of the
 	// stable line numbers of selections (see selPos).
-	evicted       int
-	layoutVersion uint64
-	wheelAcc      float32
-	bar           barState
+	evicted         int
+	layoutVersion   uint64
+	wheelAcc        float32
+	wheelHorizontal float32
+	mouseButtons    uint8
+	inputFocused    bool
+	staleComp       string
+	bar             barState
 
 	// Search state (search.go): hits in stable line numbers, the current
 	// hit highlighted through sel.
@@ -318,8 +327,13 @@ func (w *ViewW) collect() {
 	c, id, vs := w.c, w.box.ID(), w.vs
 	vs.fastDeferred = false
 	p := &vs.pend
-	if !w.ia.Focused {
+	if !w.ia.Focused || !c.WindowFocused() {
+		if vs.comp != "" {
+			vs.staleComp = vs.comp
+		}
 		vs.comp, vs.compCur = "", 0
+		vs.fastCompose = false
+		p.events, p.eventBytes = nil, 0
 	} else {
 		// Keys pressed while a composition is in progress belong to the
 		// input method (as in the code editor, ui/editor/input.go).
@@ -328,21 +342,29 @@ func (w *ViewW) collect() {
 		for _, e := range c.EventsFor(id) {
 			switch e := e.(type) {
 			case input.KeyEvent:
-				if !composing {
+				if !composing && len(p.events) < 512 {
 					p.events = append(p.events, e)
 				}
 			case input.TextInput:
-				p.events = append(p.events, e)
+				if len(p.events) < 512 && len(e.Text) <= 64<<10-p.eventBytes {
+					p.events = append(p.events, e)
+					p.eventBytes += len(e.Text)
+				}
 				committed = true
 				composing = false
 			case input.Composition:
 				composing = e.Text != ""
+				vs.staleComp = ""
 			}
 		}
 		vs.comp, vs.compCur = c.CompositionFor(id)
+		if vs.staleComp != "" && vs.staleComp == vs.comp {
+			vs.comp, vs.compCur = "", 0
+		}
 		vs.fastCompose = !committed && vs.comp != ""
 	}
 	pos, _ := c.Pointer()
+	p.pointers = append(p.pointers, c.PointerEvents()[:min(512-len(p.pointers), len(c.PointerEvents()))]...)
 	if w.ia.PressedNow {
 		p.press, p.pressPos, p.clicks = true, c.PressPos(), (c.PressCount()-1)%3+1
 		p.shift = c.PressMods().Has(input.ModShift)
@@ -355,8 +377,10 @@ func (w *ViewW) collect() {
 		p.release, p.releasePos, p.clicked = true, release, w.ia.Clicked
 	}
 	vs.hover = w.ia.Hovered || c.Dragging(id)
-	if _, dy, ok := c.WheelFor(id); ok {
+	if dx, dy, ok := c.WheelFor(id); ok {
 		p.wheel += dy
+		p.wheelX += dx
+		p.wheelPos, p.wheelMods = pos, c.PointerMods()
 	}
 }
 
@@ -420,21 +444,33 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 	vs := w.vs
 	p := vs.pend
 	vs.pend = pending{}
-	w.pointerInput(v, p, r)
-	if p.wheel != 0 {
-		vs.wheelAcc += p.wheel
-		n := int(vs.wheelAcc / vs.m.lineH)
-		vs.wheelAcc -= float32(n) * vs.m.lineH
-		s := v.Screen()
-		s.SetViewOffset(s.ViewOffset() - n)
+	modes := v.Modes()
+	focused := w.ia.Focused && w.c.WindowFocused()
+	var out []effect
+	if focused != vs.inputFocused {
+		vs.inputFocused = focused
+		if b := vt.EncodeFocus(focused, modes); len(b) != 0 {
+			out = append(out, effect{send: b})
+		}
+		if !focused {
+			vs.mouseButtons = 0
+		}
 	}
-	out := w.keyInput(v, p.events)
+	out = w.reportMouse(v, p, r, out)
+	if modes.MouseTracking == vt.MouseTrackingOff || p.shift || vs.sel.dragging {
+		w.pointerInput(v, p, r)
+	}
+	if p.wheel != 0 || p.wheelX != 0 {
+		out = w.wheelInput(v, p, r, out)
+	}
+	inputStart := len(out)
+	out = append(out, w.keyInput(v, p.events)...)
 	if exited, _ := w.t.Exited(); exited {
 		// Clipboard copies still work after the program exits.
 		out = slices.DeleteFunc(out, func(e effect) bool { return !e.isCopy })
 		return out
 	}
-	for _, e := range out {
+	for _, e := range out[inputStart:] {
 		if len(e.send) != 0 {
 			v.Screen().SetViewOffset(0)
 			vs.sel.clear()

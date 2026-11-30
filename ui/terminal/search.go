@@ -54,6 +54,7 @@ func (w *ViewW) syncLayout(v *vt.Terminal) {
 	vs.evicted = int(v.Screen().Evicted())
 	vs.sel.clear()
 	vs.bar = barState{}
+	vs.mouseButtons = 0
 	vs.linkPress = LinkHit{}
 	if vs.searchOn {
 		w.findHits(v.Screen())
