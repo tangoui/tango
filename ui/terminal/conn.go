@@ -80,6 +80,7 @@ type Terminal struct {
 	invalidate        func()
 	widthPx, heightPx int
 	resizeVersion     uint64
+	focusedView       *viewState // guarded by mu
 
 	conn   Conn
 	onExit func(error)

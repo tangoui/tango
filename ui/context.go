@@ -182,6 +182,7 @@ type Context struct {
 	escClaim       escapeClaim   // ClaimEscape declarations (escape_claim.go)
 	events         []input.Event // ordered key / text / composition events of this frame (events_for.go)
 	terminalEvents map[ID]func(input.Event) bool
+	terminalFocus  *terminalFocusHooks
 	winBlurred     bool     // the window lost key focus (WindowFocused)
 	dir            dirState // resolved layout direction of the current scope (direction.go)
 	env            *env     // current configuration scope (env.go); swapped during paint / measure

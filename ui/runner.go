@@ -584,6 +584,9 @@ func (c *Context) updateHot() {
 
 func (r *Runner) build() {
 	c := r.c
+	if h := c.terminalFocus; h != nil {
+		clear(h.handlers)
+	}
 	c.pass++
 	c.stashShifts()
 	clear(c.counters)
@@ -879,6 +882,13 @@ func (r *Runner) afterFrame() {
 	}
 	if c.focus != 0 && !c.focusOrder.Contains(c.focus) {
 		c.focus = 0
+	}
+	if h := c.terminalFocus; h != nil {
+		focused := c.focus
+		if !c.WindowFocused() {
+			focused = 0
+		}
+		h.dispatch(focused)
 	}
 	oldHot := c.hot
 	c.updateHot()

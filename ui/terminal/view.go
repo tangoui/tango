@@ -139,6 +139,7 @@ type viewState struct {
 	wheelHorizontal float32
 	mouseButtons    uint8
 	inputFocused    bool
+	focusCallback   func(bool)
 	staleComp       string
 	bar             barState
 
@@ -182,9 +183,11 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	w.vs = ui.State(c, id, newViewState)
 	if w.vs.term != t {
 		if w.vs.term != nil {
+			w.vs.setFocus(false)
 			*w.vs = newViewState()
 		}
 		w.vs.term = t
+		w.vs.focusCallback = w.vs.setFocus
 	}
 	if c.A11yEnabled() {
 		vs := w.vs
@@ -196,6 +199,7 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 		c.ClaimEscape(id)
 	}
 	c.TerminalEvents(id, w.fastEvent)
+	c.TerminalFocus(id, w.vs.focusCallback)
 	w.collect()
 	return w
 }
@@ -447,18 +451,7 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 	p := vs.pend
 	vs.pend = pending{}
 	modes := v.Modes()
-	focused := w.ia.Focused && w.c.WindowFocused()
-	var out []effect
-	if focused != vs.inputFocused {
-		vs.inputFocused = focused
-		if b := vt.EncodeFocus(focused, modes); len(b) != 0 {
-			out = append(out, effect{send: b})
-		}
-		if !focused {
-			vs.mouseButtons = 0
-		}
-	}
-	out = w.reportMouse(v, p, r, out)
+	out := w.reportMouse(v, p, r, nil)
 	if modes.MouseTracking == vt.MouseTrackingOff || p.shift || vs.sel.dragging {
 		w.pointerInput(v, p, r)
 	}
@@ -480,6 +473,34 @@ func (w *ViewW) applyInput(v *vt.Terminal, r geom.Rect) []effect {
 		}
 	}
 	return out
+}
+
+func (vs *viewState) setFocus(focused bool) {
+	if focused == vs.inputFocused {
+		return
+	}
+	vs.inputFocused = focused
+	if !focused {
+		vs.mouseButtons = 0
+	}
+	t := vs.term
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if focused {
+		previous := t.focusedView
+		t.focusedView = vs
+		if previous != nil {
+			return // ownership moved between views of this terminal
+		}
+	} else {
+		if t.focusedView != vs {
+			return
+		}
+		t.focusedView = nil
+	}
+	if b := vt.EncodeFocus(focused, t.vt.Modes()); len(b) != 0 {
+		t.sendInputLocked(b, false)
+	}
 }
 
 // effect is one result of the frame's input, carried out in order after
