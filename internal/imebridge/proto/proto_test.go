@@ -97,14 +97,26 @@ func TestReadUnversionedCandidatePick(t *testing.T) {
 	}
 }
 
+// cxxFlags returns the clang++ arguments for the C++ protocol tests.
+// On Windows clang++ uses the MSVC STL, which refuses any clang older
+// than the one its toolset ships with; runner images often pair a new
+// Visual Studio with an older LLVM.
+func cxxFlags(args ...string) []string {
+	flags := []string{"-std=c++17", "-Wall", "-Wextra", "-Werror"}
+	if runtime.GOOS == "windows" {
+		flags = append(flags, "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
+	}
+	return append(flags, args...)
+}
+
 func TestCPPProtocol(t *testing.T) {
 	clang, err := exec.LookPath("clang++")
 	if err != nil {
 		t.Skip("clang++ not available")
 	}
 	test := filepath.Join(t.TempDir(), "proto_test")
-	if out, err := exec.Command(clang, "-std=c++17", "-Wall", "-Wextra", "-Werror",
-		"../windows/proto_test.cpp", "-o", test).CombinedOutput(); err != nil {
+	if out, err := exec.Command(clang, cxxFlags(
+		"../windows/proto_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile C++ protocol tests: %v\n%s", err, out)
 	}
 	if out, err := exec.Command(test, "testdata").CombinedOutput(); err != nil {
@@ -118,7 +130,7 @@ func TestCPPBridgeLogic(t *testing.T) {
 		t.Skip("clang++ not available")
 	}
 	test := filepath.Join(t.TempDir(), "pipe_logic_test")
-	if out, err := exec.Command(clang, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pthread", "../windows/pipe_logic_test.cpp", "-o", test).CombinedOutput(); err != nil {
+	if out, err := exec.Command(clang, cxxFlags("-pthread", "../windows/pipe_logic_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile C++ bridge logic: %v\n%s", err, out)
 	}
 	if out, err := exec.Command(test).CombinedOutput(); err != nil {
@@ -192,7 +204,7 @@ func TestFcitx5PipeLogic(t *testing.T) {
 		t.Skip("clang++ not available")
 	}
 	test := filepath.Join(t.TempDir(), "fcitx-pipe")
-	if out, err := exec.Command(clang, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-pthread", "../fcitx5/pipe_logic_test.cpp", "-o", test).CombinedOutput(); err != nil {
+	if out, err := exec.Command(clang, cxxFlags("-pthread", "../fcitx5/pipe_logic_test.cpp", "-o", test)...).CombinedOutput(); err != nil {
 		t.Fatalf("compile Fcitx5 pipe logic: %v\n%s", err, out)
 	}
 	if out, err := exec.Command(test).CombinedOutput(); err != nil {

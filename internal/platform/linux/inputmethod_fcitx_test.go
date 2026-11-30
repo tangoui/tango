@@ -2,7 +2,6 @@ package linux
 
 import (
 	"encoding/binary"
-	"path/filepath"
 	"testing"
 
 	"github.com/tangoui/tango/internal/imebridge/proto"
@@ -11,7 +10,7 @@ import (
 func TestFcitxSocketPath(t *testing.T) {
 	const root = "/run/user/1000"
 	got, err := fcitxSocketPath(root, "app_Connection")
-	if err != nil || got != filepath.Join(root, "tango-ime", "app_Connection.sock") {
+	if err != nil || got != "/run/user/1000/tango-ime/app_Connection.sock" {
 		t.Fatalf("socket = %q, %v", got, err)
 	}
 	if fcitxSocketMode != 0o600 || fcitxSocketDirMode != 0o700 {

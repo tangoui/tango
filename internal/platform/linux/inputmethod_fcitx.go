@@ -3,7 +3,7 @@ package linux
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
+	"path"
 	"unicode/utf8"
 
 	"github.com/tangoui/tango/internal/imebridge/proto"
@@ -25,17 +25,19 @@ func fcitxMessageForPeer(msg proto.Message, hello proto.Hello) proto.Message {
 }
 
 func fcitxSocketPath(runtime, connection string) (string, error) {
-	if !filepath.IsAbs(runtime) {
+	// Linux socket paths use slashes on every build host, so this must
+	// not depend on the host's path/filepath rules.
+	if !path.IsAbs(runtime) {
 		return "", errors.New("XDG_RUNTIME_DIR must name an absolute directory")
 	}
 	if !linuxIMEID.MatchString(connection) || len(connection) > 120 {
 		return "", fmt.Errorf("invalid Fcitx5 connection name %q", connection)
 	}
-	path := filepath.Join(runtime, "tango-ime", connection+".sock")
-	if len(path) > 107 {
+	sock := path.Join(runtime, "tango-ime", connection+".sock")
+	if len(sock) > 107 {
 		return "", errors.New("Fcitx5 socket path exceeds the Linux limit of 107 bytes")
 	}
-	return path, nil
+	return sock, nil
 }
 
 func fcitxPeerAllowed(local, peer uint32) bool { return local == peer }
