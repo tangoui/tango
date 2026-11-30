@@ -93,6 +93,7 @@ type Terminal struct {
 	syncTimer         *time.Timer
 	syncVersion       uint64
 	clipboard         clipboardRequests
+	remote            *remoteTerminal
 
 	conn   Conn
 	onExit func(error)
@@ -136,7 +137,20 @@ type Terminal struct {
 // New returns a Terminal for o.Conn. It does not start reading; the
 // view calls [Terminal.Start] once it knows its size.
 func New(o Options) *Terminal {
-	t := &Terminal{
+	t := newTerminal(o)
+	t.vt = vt.New(vt.Options{
+		Cols:       defaultCols,
+		Rows:       defaultRows,
+		Scrollback: o.Scrollback,
+		Reply:      t.reply,
+		OnEvent:    o.OnEvent,
+		Clipboard:  t.clipboard.collect,
+	})
+	return t
+}
+
+func newTerminal(o Options) *Terminal {
+	return &Terminal{
 		conn:        o.Conn,
 		echoEnabled: o.PredictiveEcho,
 		onExit:      o.OnExit,
@@ -147,15 +161,6 @@ func New(o Options) *Terminal {
 		space:       make(chan struct{}, 1),
 		clipboard:   clipboardRequests{read: o.ClipboardRead, write: o.ClipboardWrite, ask: o.OnClipboardRequest},
 	}
-	t.vt = vt.New(vt.Options{
-		Cols:       defaultCols,
-		Rows:       defaultRows,
-		Scrollback: o.Scrollback,
-		Reply:      t.reply,
-		OnEvent:    o.OnEvent,
-		Clipboard:  t.clipboard.collect,
-	})
-	return t
 }
 
 // reply is the emulator's Reply callback. It runs during vt.Write with
@@ -185,7 +190,9 @@ func (t *Terminal) Start(cols, rows int, invalidate func()) {
 		invalidate = func() {}
 	}
 	t.mu.Lock()
-	t.vt.Resize(cols, rows)
+	if t.remote == nil {
+		t.vt.Resize(cols, rows)
+	}
 	t.echo = echoState{}
 	t.invalidate = invalidate
 	t.mu.Unlock()
@@ -200,7 +207,11 @@ func (t *Terminal) Start(cols, rows int, invalidate func()) {
 	}
 	t.wg.Add(2)
 	go t.writeLoop()
-	go t.readLoop(invalidate)
+	if t.remote == nil {
+		go t.readLoop(invalidate)
+	} else {
+		go t.readRemote(invalidate)
+	}
 }
 
 // readLoop feeds the program's output to the emulator until Read fails.
@@ -225,6 +236,10 @@ func (t *Terminal) readLoop(invalidate func()) {
 			break
 		}
 	}
+	t.finishRead(err, invalidate)
+}
+
+func (t *Terminal) finishRead(err error, invalidate func()) {
 	if err == io.EOF || t.isClosing() {
 		err = nil
 	}
@@ -362,9 +377,10 @@ func (t *Terminal) updateSyncTimerLocked() bool {
 	}
 	t.stopSyncTimerLocked()
 	t.syncVersion = version
-	t.syncTimer = time.AfterFunc(syncOutputTimeout, func() {
+	var timer *time.Timer
+	timer = time.AfterFunc(syncOutputTimeout, func() {
 		t.mu.Lock()
-		active := t.syncTimer != nil && t.syncVersion == version && !t.isClosing()
+		active := t.syncTimer == timer && !t.isClosing()
 		invalidate := t.invalidate
 		if active {
 			t.syncTimer = nil
@@ -375,6 +391,7 @@ func (t *Terminal) updateSyncTimerLocked() bool {
 			invalidate()
 		}
 	})
+	t.syncTimer = timer
 	return true
 }
 
@@ -568,8 +585,16 @@ func (t *Terminal) Resize(cols, rows, wpx, hpx int) {
 		return
 	}
 	t.mu.Lock()
-	t.vt.Resize(cols, rows)
-	version := t.setPixelSizeLocked(wpx, hpx)
+	var version uint64
+	if t.remote == nil {
+		t.vt.Resize(cols, rows)
+		version = t.setPixelSizeLocked(wpx, hpx)
+	} else {
+		// A remote connection receives local viewport reports, while
+		// its ordered stream controls the emulator's cell and pixel sizes.
+		t.resizeVersion++
+		version = t.resizeVersion
+	}
 	t.echo = echoState{}
 	t.mu.Unlock()
 	t.resizeConnVersion(cols, rows, wpx, hpx, version)
