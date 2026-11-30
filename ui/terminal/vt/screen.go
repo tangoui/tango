@@ -136,9 +136,17 @@ func (s *Screen) ScrollUp(top, bottom int) {
 	if s.sbLen < s.scrollback {
 		s.sbLen++
 		if s.sbLen+s.rows > len(s.ring) {
-			// The slot is new: grow the ring. Until the ring is full,
-			// head is 0, so appending keeps the order.
-			s.ring = append(s.ring, Line{})
+			// Until the ring is full, head is 0 and the next slot is unused.
+			if len(s.ring) == cap(s.ring) {
+				// Grow in rows so shrinking Line doesn't move the next
+				// logical capacity down to an allocator size boundary.
+				capacity := cap(s.ring)
+				extra := min(max(capacity/2, 1), s.scrollback-(capacity-s.rows))
+				ring := make([]Line, len(s.ring), capacity+extra)
+				copy(ring, s.ring)
+				s.ring = ring
+			}
+			s.ring = s.ring[:len(s.ring)+1]
 		}
 	} else {
 		s.head++ // evict the oldest line; its slot becomes the new last row

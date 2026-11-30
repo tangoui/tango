@@ -210,6 +210,25 @@ func TestScrollUpClearsNewLine(t *testing.T) {
 	}
 }
 
+func TestScrollbackRingGrowthBudget(t *testing.T) {
+	const rows, lines = 40, 4096
+	s := NewScreen(1, rows, DefaultScrollback)
+	capacity, grows := cap(s.ring), 0
+	for range lines - rows + 1 {
+		s.ScrollUp(0, rows-1)
+		if cap(s.ring) != capacity {
+			grows++
+			capacity = cap(s.ring)
+		}
+	}
+	if s.ScrollbackLen() != lines-rows+1 || s.Evicted() != 0 {
+		t.Fatalf("scrollback = %d, evicted = %d", s.ScrollbackLen(), s.Evicted())
+	}
+	if grows > 4 {
+		t.Fatalf("row ring grew %d times while retaining %d lines, want at most 4", grows, lines+1)
+	}
+}
+
 func TestScrollbackEvicts(t *testing.T) {
 	s := NewScreen(10, 3, 3)
 	e := &emitter{s: s}
