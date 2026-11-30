@@ -127,7 +127,7 @@ func TestRemoteViewSelectionMouseAndSearch(t *testing.T) {
 	g.d.Settle()
 	g.d.Key(input.KeyUp, 0)
 	g.d.SetClipboard("pasted")
-	g.d.Key(input.KeyV, mod)
+	g.d.Key(input.KeyV, copyMods())
 	defer func() {
 		if t.Failed() {
 			g.conn.mu.Lock()
