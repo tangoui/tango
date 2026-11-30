@@ -27,20 +27,22 @@ const maxTitle = 4096
 
 // Modes are the terminal modes a view or input encoder needs to know.
 type Modes struct {
-	AppCursor      bool // DECCKM (?1): cursor keys send application sequences
-	BracketedPaste bool // ?2004: wrap pasted text in ESC [200~ … ESC [201~
-	ShowCursor     bool // DECTCEM (?25): the cursor is visible
-	AutoWrap       bool // DECAWM (?7): printing past the last column wraps
+	AppCursor       bool // DECCKM (?1): cursor keys send application sequences
+	BracketedPaste  bool // ?2004: wrap pasted text in ESC [200~ … ESC [201~
+	ShowCursor      bool // DECTCEM (?25): the cursor is visible
+	AutoWrap        bool // DECAWM (?7): printing past the last column wraps
+	AlternateScreen bool // the alternate screen buffer is active
 }
 
 func defaultModes() Modes { return Modes{ShowCursor: true, AutoWrap: true} }
 
 // savedCursor is the state ESC 7 saves and ESC 8 restores.
 type savedCursor struct {
-	x, y    int
-	pending bool
-	pen     Style
-	gl      uint8
+	x, y     int
+	pending  bool
+	pen      Style
+	gl       uint8
+	autoWrap bool
 }
 
 // Terminal is a terminal emulator: it parses the bytes a program writes
@@ -49,9 +51,13 @@ type savedCursor struct {
 // A Terminal is not safe for concurrent use; the caller serializes Write
 // with reads of its state.
 type Terminal struct {
-	p     *Parser
-	s     *Screen
-	reply func([]byte)
+	p                  *Parser
+	s                  *Screen
+	reply              func([]byte)
+	primary, alternate *Screen
+	inactiveCursor     screenCursor
+	altSave            savedCursor
+	altSaved           bool
 
 	cols, rows int
 	cx, cy     int
@@ -66,10 +72,11 @@ type Terminal struct {
 
 	// generation advances whenever program output or a resize may have
 	// changed the snapshot.
-	generation uint64
-	snapshot   *Snapshot
-	snapTGen   uint64
-	snapSGen   uint64
+	generation    uint64
+	layoutVersion uint64
+	snapshot      *Snapshot
+	snapTGen      uint64
+	snapSGen      uint64
 
 	// pen is the style new characters get. penIdx caches its index in
 	// the style table while penOK is set and the table's generation is
@@ -79,12 +86,12 @@ type Terminal struct {
 	penGen uint32
 	penOK  bool
 
-	saved         savedCursor
-	modes         Modes
-	title         string
-	cursorStyle   CursorStyle
-	alternateMode int
-	gl            uint8 // 0 after SI (G0), 1 after SO (G1); mapping is M2
+	saved       savedCursor
+	modes       Modes
+	title       string
+	cursorStyle CursorStyle
+	scoX, scoY  int
+	gl          uint8 // 0 after SI (G0), 1 after SO (G1); mapping is M2
 
 	// Rows of the viewport changed since TakeDirty; see TakeDirty and
 	// TakeScroll.
@@ -106,6 +113,9 @@ func New(o Options) *Terminal {
 	}
 	t := &Terminal{reply: o.Reply, modes: defaultModes()}
 	t.s = NewScreen(o.Cols, o.Rows, max(sb, 0))
+	t.primary = t.s
+	t.saved.autoWrap = true
+	t.inactiveCursor.saved.autoWrap = true
 	t.cols, t.rows = t.s.Size()
 	t.dirty = make([]bool, t.rows)
 	t.allDirty = true
@@ -120,8 +130,8 @@ func (t *Terminal) Write(b []byte) {
 	t.p.Write(b)
 }
 
-// Screen returns the terminal's screen. The pointer stays valid for the
-// terminal's lifetime.
+// Screen returns the active screen. The pointer remains valid for the
+// terminal's lifetime and continues to refer to the same buffer.
 func (t *Terminal) Screen() *Screen { return t.s }
 
 // Cursor returns the cursor's active-area position and whether it is
@@ -145,25 +155,29 @@ func (t *Terminal) Modes() Modes { return t.modes }
 // counts as a cursor just past the last column, so gaining columns moves
 // the cursor there and otherwise the wrap is cancelled.
 func (t *Terminal) Resize(cols, rows int) {
-	if max(cols, 1) == t.cols && max(rows, 1) == t.rows {
+	cols, rows = max(cols, 1), max(rows, 1)
+	if cols == t.cols && rows == t.rows {
 		return // keep the pending wrap and skip the redraw, as xterm.js
 	}
 	t.generation++
-	// As in xterm.js, a pending wrap counts as being just past the last
-	// column: gaining columns puts the cursor there.
-	if t.pending {
-		t.cx++
+	t.layoutVersion++
+	t.loadScreenCursor(resizeScreenCursor(t.s, t.cursorOfScreen(), cols, rows))
+	if t.alternate != nil {
+		inactive := t.alternate
+		if t.modes.AlternateScreen {
+			inactive = t.primary
+		}
+		t.inactiveCursor = resizeScreenCursor(inactive, t.inactiveCursor, cols, rows)
 	}
-	if t.saved.pending {
-		t.saved.x++
+	if t.altSaved {
+		if t.altSave.pending {
+			t.altSave.x++
+		}
+		t.altSave.x, t.altSave.y = min(t.altSave.x, cols-1), min(t.altSave.y, rows-1)
+		t.altSave.pending = false
 	}
-	t.cy = t.s.resize(cols, rows, t.cy)
-	t.cols, t.rows = t.s.Size()
-	t.cx = min(t.cx, t.cols-1)
-	t.pending = false
-	t.saved.x = min(t.saved.x, t.cols-1)
-	t.saved.y = min(t.saved.y, t.rows-1)
-	t.saved.pending = false
+	t.cols, t.rows = cols, rows
+	t.joinable = false
 	if len(t.dirty) != t.rows {
 		t.dirty = make([]bool, t.rows)
 	}
@@ -530,13 +544,9 @@ func (t *Terminal) esc(inter []byte, final byte) {
 	}
 	switch final {
 	case '7': // DECSC
-		t.saved = savedCursor{x: t.cx, y: t.cy, pending: t.pending, pen: t.pen, gl: t.gl}
+		t.saved = t.captureCursor()
 	case '8': // DECRC
-		sv := t.saved
-		t.cx, t.cy = min(sv.x, t.cols-1), min(sv.y, t.rows-1)
-		t.pending = sv.pending && sv.x == t.cols-1
-		t.setPen(sv.pen)
-		t.gl = sv.gl
+		t.restoreCursor(t.saved)
 	case 'D': // IND
 		t.pending = false
 		t.index()
@@ -559,14 +569,19 @@ func (t *Terminal) esc(inter []byte, final byte) {
 // resetAll is RIS: everything but the title and size back to the state
 // New leaves.
 func (t *Terminal) resetAll() {
-	t.s.reset()
-	t.cx, t.cy, t.pending = 0, 0, false
+	t.primary.reset()
+	if t.alternate != nil {
+		t.alternate.reset()
+	}
+	t.s = t.primary
+	t.inactiveCursor = screenCursor{saved: savedCursor{autoWrap: true}}
+	t.loadScreenCursor(t.inactiveCursor)
+	t.altSave, t.altSaved = savedCursor{}, false
 	t.pen, t.penOK = Style{}, false
-	t.saved = savedCursor{}
 	t.modes = defaultModes()
 	t.cursorStyle = CursorDefault
-	t.alternateMode = 0
 	t.gl = 0
+	t.layoutVersion++
 	t.markAll()
 }
 

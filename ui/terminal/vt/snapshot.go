@@ -1,11 +1,16 @@
 package vt
 
-import "hash/fnv"
+import (
+	"hash/fnv"
+	"slices"
+)
 
 // Snapshot is an immutable copy of the terminal state needed by a view. Its
 // slices are owned by the snapshot and remain valid until Release.
 type Snapshot struct {
 	Version          uint64
+	LayoutVersion    uint64
+	Modes            Modes
 	Cols, Height     int
 	ViewOffsetN      int
 	EvictedN         uint64
@@ -51,6 +56,8 @@ func (t *Terminal) Snapshot() Snapshot {
 	styleGen := uint64(s.styles.gen)<<32 | uint64(len(s.styles.styles))
 	out := Snapshot{
 		Version:         t.generation,
+		LayoutVersion:   t.layoutVersion,
+		Modes:           t.modes,
 		Cols:            cols,
 		Height:          rows,
 		ViewOffsetN:     s.ViewOffset(),
@@ -66,8 +73,8 @@ func (t *Terminal) Snapshot() Snapshot {
 		rowIndex:        make(map[uint64]int, rows),
 	}
 	prev := t.snapshot
-	reuseRows := prev != nil && prev.Cols == cols && prev.Height == rows && prev.StyleGeneration == styleGen
-	if reuseRows {
+	reuse := prev != nil && prev.LayoutVersion == out.LayoutVersion && prev.StyleGeneration == styleGen
+	if reuse {
 		out.StylesData = prev.StylesData
 		out.styles = prev.styles
 	} else {
@@ -78,8 +85,11 @@ func (t *Terminal) Snapshot() Snapshot {
 		line := s.ViewLine(y)
 		abs := s.sbLen - s.offset + y
 		id := s.dropped + uint64(abs)
+		if t.modes.AlternateScreen {
+			id |= 1 << 63
+		}
 		reused := false
-		if reuseRows {
+		if reuse {
 			if i, ok := prev.rowIndex[id]; ok && snapshotLineEqual(line, prev.Rows[i]) {
 				out.Rows[y] = prev.Rows[i]
 				reused = true
@@ -127,7 +137,9 @@ func snapshotLineEqual(line *Line, row SnapshotRow) bool {
 			return false
 		}
 	}
-	return snapshotRowVersion(SnapshotRow{Cells: row.Cells, Wrapped: row.Wrapped, Combining: row.Combining}) == row.Version
+	return slices.EqualFunc(line.comb, row.Combining, func(a combMarks, b SnapshotCombining) bool {
+		return a.x == b.Column && slices.Equal(a.r, b.Runes)
+	})
 }
 
 // Size returns the copied viewport dimensions.

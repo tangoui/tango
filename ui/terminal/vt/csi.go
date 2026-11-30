@@ -76,6 +76,14 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 		t.scrollDown(0, n)
 	case 'm':
 		t.sgr(p)
+	case 's': // SCOSC (DECSLRM when DECLRMM is enabled)
+		if p.Len() == 0 || p.Len() == 1 && p.Get(0, 0) == 0 {
+			t.scoX, t.scoY = t.cx, t.cy
+		}
+	case 'u': // SCORC
+		if p.Len() == 0 || p.Len() == 1 && p.Get(0, 0) == 0 {
+			t.moveTo(t.scoX, t.scoY)
+		}
 	case 'n': // DSR
 		switch p.Get(0, 0) {
 		case 5:
@@ -110,15 +118,19 @@ func (t *Terminal) setModes(p *Params, on bool) {
 	for i := range p.Len() {
 		switch mode := p.Sub(i)[0]; mode {
 		case 47, 1047, 1049:
+			t.setAlternate(mode, on)
+		case 1048:
 			if on {
-				t.alternateMode = mode
-			} else if t.alternateMode == mode {
-				t.alternateMode = 0
+				t.saved = t.captureCursor()
+			} else {
+				t.restoreCursor(t.saved)
 			}
 		case 1:
 			t.modes.AppCursor = on
 		case 7:
 			t.modes.AutoWrap = on
+		case 12:
+			t.setCursorBlink(on)
 		case 25:
 			t.modes.ShowCursor = on
 		case 2004:

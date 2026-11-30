@@ -95,6 +95,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Match struct, From int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Match struct, Line int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Match struct, To int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct
+pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, AlternateScreen bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, AppCursor bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, AutoWrap bool
 pkg github.com/tangoui/tango/ui/terminal/vt, type Modes struct, BracketedPaste bool
@@ -118,6 +119,8 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, CursorX int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, CursorY int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, EvictedN uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Height int
+pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, LayoutVersion uint64
+pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Modes Modes
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Rows []SnapshotRow
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, Scrollback int
 pkg github.com/tangoui/tango/ui/terminal/vt, type Snapshot struct, StyleGeneration uint64
