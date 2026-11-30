@@ -42,8 +42,10 @@ type sysPTY struct {
 	in  windows.Handle // write end of the console's input pipe
 	out windows.Handle // read end of the console's output pipe
 
-	mu  sync.Mutex     // guards hpc
-	hpc windows.Handle // the pseudo console; 0 once closed
+	mu        sync.Mutex     // guards hpc
+	hpc       windows.Handle // the pseudo console; 0 once closed
+	processMu sync.Mutex
+	process   windows.Handle
 
 	closed   atomic.Bool
 	rmu, wmu sync.RWMutex
@@ -90,6 +92,7 @@ func Start(o Options) (*PTY, error) {
 	}
 	windows.CloseHandle(pi.Thread)
 	p.pid = int(pi.ProcessId)
+	p.sys.process = pi.Process
 	go p.reap(pi.Process)
 	return p, nil
 }
@@ -151,7 +154,10 @@ func (p *PTY) reap(process windows.Handle) {
 	if err == nil {
 		err = windows.GetExitCodeProcess(process, &code)
 	}
+	p.sys.processMu.Lock()
 	windows.CloseHandle(process)
+	p.sys.process = 0
+	p.sys.processMu.Unlock()
 	p.code = int(code)
 	if err != nil {
 		p.code, p.waitErr = -1, os.NewSyscallError("GetExitCodeProcess", err)
@@ -233,10 +239,22 @@ func (s *sysPTY) resize(cols, rows, _, _ int) error {
 	if s.hpc == 0 {
 		return os.ErrClosed
 	}
-	if r, _, _ := procResizePseudoConsole.Call(uintptr(s.hpc), coord(cols, rows)); r != 0 {
+	if r, _, _ := procResizePseudoConsole.Call(uintptr(s.hpc), coord(max(cols, 1), max(rows, 1))); r != 0 {
 		return fmt.Errorf("pty: ResizePseudoConsole: HRESULT %#x", uint32(r))
 	}
 	return nil
+}
+
+func (s *sysPTY) signal(sig os.Signal) error {
+	if sig != os.Kill {
+		return ErrUnsupported
+	}
+	s.processMu.Lock()
+	defer s.processMu.Unlock()
+	if s.process == 0 {
+		return os.ErrProcessDone
+	}
+	return windows.TerminateProcess(s.process, 1)
 }
 
 // closeConsole closes the pseudo console, once. The console then ends

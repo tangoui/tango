@@ -70,8 +70,9 @@ type Terminal struct {
 	altSave            savedCursor
 	altSaved           bool
 
-	cols, rows int
-	cx, cy     int
+	cols, rows        int
+	widthPx, heightPx int
+	cx, cy            int
 	// pending is DECAWM's "wrap on next character" state: the last
 	// column was just written and cx stays on it until the next
 	// printable character wraps.
@@ -97,6 +98,7 @@ type Terminal struct {
 	penIdx uint16
 	penGen uint32
 	penOK  bool
+	links  links
 
 	saved                                                                       savedCursor
 	modes                                                                       Modes
@@ -265,9 +267,11 @@ func (t *Terminal) penIndex() uint16 {
 	if t.penOK && t.penGen == tb.gen {
 		return t.penIdx
 	}
-	i := tb.Intern(t.pen)
+	pen := t.pen
+	pen.LinkID = t.links.active
+	i := tb.Intern(pen)
 	t.penIdx, t.penGen = i, tb.gen
-	t.penOK = i != 0 || t.pen == Style{}
+	t.penOK = i != 0 || pen == Style{}
 	return i
 }
 
@@ -628,6 +632,7 @@ func (t *Terminal) resetAll() {
 	t.loadScreenCursor(t.inactiveCursor)
 	t.altSave, t.altSaved = savedCursor{}, false
 	t.pen, t.penOK = Style{}, false
+	t.links = links{next: t.links.next}
 	t.modes = defaultModes()
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
@@ -649,17 +654,18 @@ func (t *Terminal) osc(data []byte) {
 		return
 	}
 	switch string(cmd) {
+	case "8":
+		t.setLink(rest)
 	case "0", "2":
-		arg := string(rest[:min(len(rest), maxTitle+utf8.UTFMax)])
+		arg := strings.ToValidUTF8(string(rest[:min(len(rest), maxTitle+utf8.UTFMax)]), "�")
 		if len(arg) > maxTitle {
-			// Cut before the character straddling the limit.
-			i := maxTitle
-			for i > maxTitle-utf8.UTFMax && !utf8.RuneStart(arg[i]) {
-				i--
+			end := maxTitle
+			for !utf8.RuneStart(arg[end]) {
+				end--
 			}
-			arg = arg[:i]
+			arg = arg[:end]
 		}
-		t.title = strings.ToValidUTF8(arg, "�")
+		t.title = arg
 	}
 }
 

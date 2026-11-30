@@ -56,6 +56,7 @@ const (
 type Style struct {
 	Fg, Bg Color
 	Attr   Attr
+	LinkID uint64
 }
 
 // Cell is one character cell.

@@ -492,6 +492,7 @@ func (t *Terminal) resizeConnVersion(cols, rows, wpx, hpx int, version uint64) {
 
 func (t *Terminal) setPixelSizeLocked(wpx, hpx int) uint64 {
 	t.widthPx, t.heightPx = wpx, hpx
+	t.vt.SetPixelSize(wpx, hpx)
 	t.resizeVersion++
 	return t.resizeVersion
 }

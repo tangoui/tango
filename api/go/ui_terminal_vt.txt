@@ -83,9 +83,11 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Len() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Cursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EchoCursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LayoutVersion() uint64
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LinkURL(uint64) string
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Modes() Modes
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Resize(int, int)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Screen() *Screen
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) SetPixelSize(int, int)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Snapshot() Snapshot
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) TakeDirty() ([]int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) TakeScroll() int
@@ -192,6 +194,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Attr Attr
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Bg Color
 pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, Fg Color
+pkg github.com/tangoui/tango/ui/terminal/vt, type Style struct, LinkID uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, type StyleTable struct
 pkg github.com/tangoui/tango/ui/terminal/vt, type StyleTable struct, noncomparable
 pkg github.com/tangoui/tango/ui/terminal/vt, type Terminal struct

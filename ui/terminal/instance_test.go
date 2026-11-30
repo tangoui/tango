@@ -128,3 +128,32 @@ func TestLinkAtAndPrimaryClick(t *testing.T) {
 		t.Fatalf("opened = %v", opened)
 	}
 }
+
+func TestViewOSC8OpenModifier(t *testing.T) {
+	var opened []string
+	g := newViewRig(t, 240, 140, nil, func(w *ViewW) {
+		w.OnOpenLink(func(target string) { opened = append(opened, target) })
+	})
+	g.term.feed([]byte("\x1b]8;;https://example.test/one\x07link\x1b]8;;\x07"))
+	g.d.Frame()
+	r, m := g.vw.Box().Rect(), g.vw.vs.m
+	p := geom.Pt(r.X+m.cellW/2, r.Y+m.lineH/2)
+	if hit, ok := g.vw.LinkAt(p); !ok || hit.Target != "https://example.test/one" || hit.Range.End.Column != 4 {
+		t.Fatalf("OSC 8 hit = %+v, %v", hit, ok)
+	}
+	g.d.Click(p)
+	if len(opened) != 0 {
+		t.Fatalf("unmodified click opened %v", opened)
+	}
+	g.d.Advance(time.Second)
+	mod := input.ModCtrl
+	if isMac {
+		mod = input.ModMeta
+	}
+	g.d.Inject(input.Pointer{Kind: input.Press, Pos: p, Mods: mod})
+	g.d.Inject(input.Pointer{Kind: input.Release, Pos: p, Mods: mod})
+	g.d.Frame()
+	if len(opened) != 1 || opened[0] != "https://example.test/one" {
+		t.Fatalf("modified click opened %v", opened)
+	}
+}

@@ -1,15 +1,16 @@
 package vt
 
-import "strconv"
-
-// da1Reply answers primary device attributes like xterm.js: a VT100 with
-// advanced video.
-const da1Reply = "\x1b[?1;2c"
-
-// csi handles a control sequence. Sequences M1 does not implement are
-// ignored.
+// csi dispatches ANSI and DEC control sequences.
 func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
+	if len(inter) == 0 && final == 'c' {
+		t.replyDA(private, p)
+		return
+	}
 	if len(inter) > 0 {
+		if len(inter) == 1 && inter[0] == '$' && (private == 0 || private == '?') && final == 'p' {
+			t.replyMode(private != 0, p)
+			return
+		}
 		if len(inter) == 1 && inter[0] == '!' && private == 0 && final == 'p' {
 			t.softReset()
 		}
@@ -35,6 +36,8 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 	case 0:
 	case '?':
 		switch final {
+		case 'n':
+			t.replyDSR(true, p)
 		case 'h':
 			t.setModes(p, true, true)
 		case 'l':
@@ -130,30 +133,11 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 		if p.Len() == 0 || p.Len() == 1 && p.Get(0, 0) == 0 {
 			t.moveTo(t.scoX, t.scoY)
 		}
-	case 'n': // DSR
-		switch p.Get(0, 0) {
-		case 5:
-			t.sendReply([]byte("\x1b[0n"))
-		case 6: // CPR
-			x, y := t.cx, t.cy
-			if t.margins.origin {
-				x -= t.margins.left
-				y -= t.margins.top
-			}
-			b := append(t.buf[:0], "\x1b["...)
-			b = strconv.AppendInt(b, int64(y+1), 10)
-			b = append(b, ';')
-			b = strconv.AppendInt(b, int64(x+1), 10)
-			b = append(b, 'R')
-			t.buf = b
-			t.sendReply(b)
-		}
-	case 'c': // DA1
-		if p.Get(0, 0) == 0 {
-			t.sendReply([]byte(da1Reply))
-		}
+	case 'n':
+		t.replyDSR(false, p)
+	case 't':
+		t.replyWindow(p)
 	}
-	// SM/RM ('h'/'l') without '?' set ANSI modes M1 does not have.
 }
 
 // moveTo puts the cursor at (x, y), clamped to the screen, and cancels a

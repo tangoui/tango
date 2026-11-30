@@ -90,6 +90,7 @@ type pending struct {
 	clicks     int
 	shift      bool
 	modified   bool
+	shortcut   bool
 	drag       bool
 	dragPos    geom.Point
 	release    bool
@@ -368,6 +369,7 @@ func (w *ViewW) collect() {
 	if w.ia.PressedNow {
 		p.press, p.pressPos, p.clicks = true, c.PressPos(), (c.PressCount()-1)%3+1
 		p.shift = c.PressMods().Has(input.ModShift)
+		p.shortcut = c.PressMods().Shortcut() && !p.shift
 		p.modified = c.PressMods()&(input.ModShift|input.ModCtrl|input.ModAlt|input.ModMeta) != 0
 	}
 	if c.Dragging(id) {
