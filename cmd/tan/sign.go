@@ -64,7 +64,8 @@ func runSign(args []string) error {
 		return fmt.Errorf("no signing identity: pass -identity or set %s (list yours with: security find-identity -v -p codesigning)", envSignIdentity)
 	}
 	ctx := context.Background()
-	if strings.EqualFold(filepath.Ext(filepath.Clean(target)), notarizeAppSuffix) {
+	isApp := strings.EqualFold(filepath.Ext(filepath.Clean(target)), notarizeAppSuffix)
+	if isApp {
 		if err := signMacHelpers(ctx, target, id); err != nil {
 			return err
 		}
@@ -72,7 +73,11 @@ func runSign(args []string) error {
 	if err := runIn(ctx, "", nil, "codesign", codesignArgs(id, ent, target)...); err != nil {
 		return err
 	}
-	if err := runIn(ctx, "", nil, "codesign", "--verify", "--strict", "--verbose=2", target); err != nil {
+	verify := []string{"--verify"}
+	if isApp {
+		verify = append(verify, "--deep")
+	}
+	if err := runIn(ctx, "", nil, "codesign", append(verify, "--strict", "--verbose=2", target)...); err != nil {
 		return err
 	}
 	logf("Signed %s", target)
@@ -88,11 +93,7 @@ func runSign(args []string) error {
 
 // signMacHelpers replaces the ad-hoc signatures before the outer app is signed.
 func signMacHelpers(ctx context.Context, app, identity string) error {
-	dir := filepath.Join(app, "Contents", "Helpers")
-	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	dir, entries, err := macHelperEntries(app)
 	if err != nil {
 		return err
 	}
@@ -101,7 +102,7 @@ func signMacHelpers(ctx context.Context, app, identity string) error {
 		if err != nil {
 			return err
 		}
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+		if !isMacHelperApp(entry) && (!info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0) {
 			continue
 		}
 		if err := runIn(ctx, "", nil, "codesign", codesignArgs(identity, "", filepath.Join(dir, entry.Name()))...); err != nil {

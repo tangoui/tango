@@ -432,6 +432,28 @@
       },
       "type": "object"
     },
+    "MacHelperApp": {
+      "additionalProperties": false,
+      "description": "MacHelperApp declares an independent macOS bundle for a background role.",
+      "properties": {
+        "displayName": {
+          "description": "Name shown by macOS. Defaults to the main app name followed by the helper name in parentheses.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Reverse-DNS bundle ID. Defaults to the main ID plus a dot and the lowercase name.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Bundle and executable name. Starts with an ASCII letter or digit and may contain hyphens.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "MacInstaller": {
       "additionalProperties": false,
       "description": "MacInstaller customises the macOS disk image (package_dmg.go).",
@@ -449,6 +471,13 @@
         "entitlements": {
           "description": "plist used by tan sign",
           "type": "string"
+        },
+        "helperApps": {
+          "description": "Nested macOS agent apps that use copies of the main executable.",
+          "items": {
+            "$ref": "#/$defs/MacHelperApp"
+          },
+          "type": "array"
         },
         "inputMethod": {
           "$ref": "#/$defs/InputMethod",

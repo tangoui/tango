@@ -63,7 +63,7 @@ func (s *devSession) publishAndStart(ctx context.Context, binary string, consume
 		if !lookTool("codesign") {
 			return nil, errors.New("codesign is required to publish a macOS dev app")
 		}
-		if err := adhocSign(ctx, src); err != nil {
+		if err := adhocSignMacApp(ctx, src); err != nil {
 			return nil, err
 		}
 	}
