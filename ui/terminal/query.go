@@ -48,6 +48,7 @@ func (l LogicalLine) Range(from, to int) (CellRange, bool) {
 func (w *ViewW) CellAt(p geom.Point) (CellPosition, bool) {
 	v := w.t.Lock()
 	defer w.t.Unlock()
+	w.syncRemoteView(v)
 	return w.gridCell(v.Screen(), w.box.Rect(), p)
 }
 
@@ -58,6 +59,13 @@ func (w *ViewW) gridCell(s *vt.Screen, r geom.Rect, p geom.Point) (CellPosition,
 	}
 	x, y := int((p.X-r.X)/m.cellW), int((p.Y-r.Y)/m.lineH)
 	cols, rows := s.Size()
+	if w.t.remote != nil {
+		grid := w.remoteGrid(r, cols, rows, s.ViewOffset())
+		if !grid.rect.Contains(p) {
+			return CellPosition{}, false
+		}
+		y += grid.top
+	}
 	if x >= cols || y >= rows {
 		return CellPosition{}, false
 	}
@@ -77,6 +85,7 @@ func (w *ViewW) logicalLineAt(r geom.Rect, p geom.Point) (LogicalLine, bool) {
 	v := w.t.Lock()
 	defer w.t.Unlock()
 	s := v.Screen()
+	w.syncRemoteView(v)
 	cell, ok := w.gridCell(s, r, p)
 	if !ok {
 		return LogicalLine{}, false
@@ -146,6 +155,7 @@ func appendCellText(out *strings.Builder, line *vt.Line, x int) {
 func (w *ViewW) Selection() (CellRange, bool) {
 	v := w.t.Lock()
 	defer w.t.Unlock()
+	w.syncRemoteView(v)
 	s := v.Screen()
 	w.vs.trackEviction(s)
 	a, b, ok := w.vs.sel.bounds()
@@ -169,6 +179,7 @@ func (w *ViewW) Selection() (CellRange, bool) {
 func (w *ViewW) SelectedText() string {
 	v := w.t.Lock()
 	defer w.t.Unlock()
+	w.syncRemoteView(v)
 	w.vs.trackEviction(v.Screen())
 	return w.selectedText(v.Screen())
 }
@@ -184,6 +195,7 @@ func (w *ViewW) CopySelection() {
 // content or cursor row.
 func (w *ViewW) SelectAll() {
 	v := w.t.Lock()
+	w.syncRemoteView(v)
 	w.vs.trackEviction(v.Screen())
 	w.selectAll(v)
 	w.t.Unlock()
@@ -191,6 +203,7 @@ func (w *ViewW) SelectAll() {
 }
 
 // Clear clears scrollback and keeps the cursor's current line at the top.
+// A remote view returns to live output and clears its selection.
 func (w *ViewW) Clear() {
 	v := w.t.Lock()
 	w.clear(v)
@@ -199,7 +212,11 @@ func (w *ViewW) Clear() {
 }
 
 func (w *ViewW) clear(v *vt.Terminal) {
-	clearScreen(v)
+	if w.t.remote == nil {
+		clearScreen(v)
+	} else {
+		w.toLive(v.Screen())
+	}
 	w.vs.sel.clear()
 	w.vs.trackEviction(v.Screen())
 	w.vs.needFull = true

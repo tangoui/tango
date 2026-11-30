@@ -53,13 +53,18 @@ func (w *ViewW) linkAt(r geom.Rect, p geom.Point) LinkHit {
 
 func (w *ViewW) linkAtKind(r geom.Rect, p geom.Point) (hit LinkHit, explicit bool) {
 	v := w.t.Lock()
+	w.syncRemoteView(v)
 	if v.Modes().SyncOutput {
 		w.t.Unlock()
 		return LinkHit{}, false
 	}
 	s := v.Screen()
 	cell, ok := w.gridCell(s, r, p)
-	if !ok || s.ScrollbackLen() != 0 && p.X >= r.Right()-scrollbarWidth {
+	hasBar := s.ScrollbackLen() != 0
+	if w.t.remote != nil {
+		_, hasBar = w.thumbRect(s, r)
+	}
+	if !ok || hasBar && p.X >= r.Right()-scrollbarWidth {
 		w.t.Unlock()
 		return LinkHit{}, false
 	}

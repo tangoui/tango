@@ -33,9 +33,11 @@ func (w *ViewW) Paste(text string) {
 		v := w.t.Lock()
 		b := vt.EncodePaste(value, v.Modes())
 		if w.t.sendInputLocked(b, false).AcceptedBytes > 0 {
-			v.Screen().SetViewOffset(0)
 			if w.vs.term == w.t {
+				w.toLive(v.Screen())
 				w.vs.sel.clear()
+			} else {
+				v.Screen().SetViewOffset(0)
 			}
 		}
 		w.t.Unlock()

@@ -11,6 +11,13 @@ func (w *ViewW) mouseEvent(action vt.MouseAction, p geom.Point, mods input.Modif
 	width, height := w.vs.m.cellW, w.vs.m.lineH
 	x := min(max(p.X-r.X, 0), float32(cols)*width-0.01)
 	y := min(max(p.Y-r.Y, 0), float32(rows)*height-0.01)
+	if w.t.remote != nil {
+		history := v.Screen().ViewOffset()
+		grid := w.remoteGrid(r, cols, rows, history)
+		x = min(max(p.X-r.X, 0), max(grid.rect.W-0.01, 0))
+		y = min(max(p.Y-r.Y, 0), max(grid.rect.H-0.01, 0))
+		y = max(y+float32(grid.top-history)*height, 0)
+	}
 	scale := w.vs.m.scale
 	return vt.MouseEvent{
 		Action: action, Modifiers: mods,
@@ -29,6 +36,9 @@ func (w *ViewW) reportMouse(v *vt.Terminal, p pending, r geom.Rect, out []effect
 			continue
 		}
 		inside := r.Contains(pointer.Pos)
+		if w.t.remote != nil {
+			inside = w.overRemoteMouseGrid(v.Screen(), r, pointer.Pos)
+		}
 		switch pointer.Kind {
 		case input.Press:
 			if !inside || pointer.Mods.Has(input.ModShift) || !(w.ia.Hovered || p.press || w.ia.Focused) {
@@ -80,7 +90,15 @@ func (w *ViewW) wheelInput(v *vt.Terminal, p pending, r geom.Rect, out []effect)
 	n, horizontal = min(max(n, -256), 256), min(max(horizontal, -256), 256)
 	if p.wheelMods.Has(input.ModShift) || modes.MouseTracking == vt.MouseTrackingOff && !modes.AlternateScreen {
 		s := v.Screen()
-		s.SetViewOffset(s.ViewOffset() - n)
+		if w.t.remote != nil {
+			offset, _, _ := w.remoteScroll(s, r)
+			w.setRemoteScroll(s, r, offset-n)
+		} else {
+			s.SetViewOffset(s.ViewOffset() - n)
+		}
+		return out
+	}
+	if w.t.remote != nil && !w.overRemoteMouseGrid(v.Screen(), r, p.wheelPos) {
 		return out
 	}
 	if modes.MouseTracking != vt.MouseTrackingOff {
