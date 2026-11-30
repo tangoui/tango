@@ -43,6 +43,7 @@ type savedCursor struct {
 	pen      Style
 	gl       uint8
 	autoWrap bool
+	origin   bool
 }
 
 // Terminal is a terminal emulator: it parses the bytes a program writes
@@ -51,6 +52,7 @@ type savedCursor struct {
 // A Terminal is not safe for concurrent use; the caller serializes Write
 // with reads of its state.
 type Terminal struct {
+	margins            margins
 	p                  *Parser
 	s                  *Screen
 	reply              func([]byte)
@@ -117,6 +119,7 @@ func New(o Options) *Terminal {
 	t.saved.autoWrap = true
 	t.inactiveCursor.saved.autoWrap = true
 	t.cols, t.rows = t.s.Size()
+	t.resetMargins()
 	t.dirty = make([]bool, t.rows)
 	t.allDirty = true
 	t.p = NewParser((*handler)(t))
@@ -177,6 +180,9 @@ func (t *Terminal) Resize(cols, rows int) {
 		t.altSave.pending = false
 	}
 	t.cols, t.rows = cols, rows
+	oldMargins := t.margins
+	t.resetMargins()
+	t.margins.origin, t.margins.horizontal = oldMargins.origin, oldMargins.horizontal
 	t.joinable = false
 	if len(t.dirty) != t.rows {
 		t.dirty = make([]bool, t.rows)
@@ -332,11 +338,16 @@ func fixWideAt(l *Line, x int) {
 // index moves the cursor down a line, scrolling the screen up at the
 // bottom row (LF, IND).
 func (t *Terminal) index() {
-	if t.cy < t.rows-1 {
-		t.cy++
+	if t.cy == t.margins.bottom && t.cx >= t.margins.left && t.cx <= t.margins.right {
+		if t.margins.top == 0 && t.margins.bottom == t.rows-1 &&
+			t.margins.left == 0 && t.margins.right == t.cols-1 {
+			t.scrollUp()
+		} else {
+			t.shiftRegion(t.margins.top, t.margins.bottom, 1)
+		}
 		return
 	}
-	t.scrollUp()
+	t.cy = min(t.cy+1, t.rows-1)
 }
 
 // scrollUp scrolls the whole screen up a line into the scrollback.
@@ -372,9 +383,11 @@ func (t *Terminal) scrollUp() {
 // wrap performs the pending wrap: it marks the current line as continued
 // and moves to the start of the next.
 func (t *Terminal) wrap() {
-	t.s.Line(t.cy).Wrapped = true
+	if t.margins.left == 0 && t.printRight() == t.cols-1 {
+		t.s.Line(t.cy).Wrapped = true
+	}
 	t.pending = false
-	t.cx = 0
+	t.cx = t.carriageColumn()
 	t.index()
 }
 
@@ -388,8 +401,8 @@ func (t *Terminal) startPrint(w int) bool {
 			t.pending = false
 		}
 	}
-	if w == 2 && t.cx == t.cols-1 {
-		if !t.modes.AutoWrap || t.cols < 2 {
+	if w == 2 && t.cx == t.printRight() {
+		if !t.modes.AutoWrap || t.cx-t.carriageColumn() < 1 {
 			return false // as xterm.js: dropped
 		}
 		// It does not fit: blank the last column and wrap.
@@ -407,7 +420,8 @@ func (t *Terminal) startPrint(w int) bool {
 func (t *Terminal) printASCII(b []byte) {
 	for len(b) > 0 {
 		t.startPrint(1)
-		if !t.modes.AutoWrap && t.cx == t.cols-1 && len(b) > 1 {
+		right := t.printRight()
+		if !t.modes.AutoWrap && t.cx == right && len(b) > 1 {
 			// Without autowrap only the last byte survives in the last
 			// column.
 			b = b[len(b)-1:]
@@ -415,7 +429,7 @@ func (t *Terminal) printASCII(b []byte) {
 		st := t.penIndex()
 		l := t.s.Line(t.cy)
 		x := t.cx
-		n := min(len(b), t.cols-x)
+		n := min(len(b), right+1-x)
 		t.splitWide(l, x, x+n)
 		if len(l.comb) > 0 {
 			l.clearCombining(x, x+n)
@@ -429,8 +443,8 @@ func (t *Terminal) printASCII(b []byte) {
 		}
 		b = b[n:]
 		t.joinable = true
-		if x+n >= t.cols {
-			t.cx = t.cols - 1
+		if x+n > right {
+			t.cx = right
 			t.pending = true
 		} else {
 			t.cx = x + n
@@ -472,8 +486,8 @@ func (t *Terminal) print(r rune) {
 		l.Cells[x+1] = Cell{Style: st}
 	}
 	t.markRow(t.cy)
-	if x+w >= t.cols {
-		t.cx = t.cols - 1
+	if right := t.printRight(); x+w > right {
+		t.cx = right
 		t.pending = true
 	} else {
 		t.cx = x + w
@@ -528,7 +542,7 @@ func (t *Terminal) execute(c byte) {
 		t.index()
 	case 0x0D: // CR
 		t.pending = false
-		t.cx = 0
+		t.cx = t.carriageColumn()
 	case 0x0E: // SO
 		t.gl = 1
 	case 0x0F: // SI
@@ -552,15 +566,15 @@ func (t *Terminal) esc(inter []byte, final byte) {
 		t.index()
 	case 'E': // NEL
 		t.pending = false
-		t.cx = 0
+		t.cx = t.carriageColumn()
 		t.index()
 	case 'M': // RI
 		t.pending = false
-		if t.cy > 0 {
-			t.cy--
-			return
+		if t.cy == t.margins.top && t.withinMargins() {
+			t.shiftRegion(t.margins.top, t.margins.bottom, -1)
+		} else {
+			t.cy = max(t.cy-1, 0)
 		}
-		t.scrollDown(0, 1)
 	case 'c': // RIS
 		t.resetAll()
 	}
@@ -579,6 +593,7 @@ func (t *Terminal) resetAll() {
 	t.altSave, t.altSaved = savedCursor{}, false
 	t.pen, t.penOK = Style{}, false
 	t.modes = defaultModes()
+	t.resetMargins()
 	t.cursorStyle = CursorDefault
 	t.gl = 0
 	t.layoutVersion++

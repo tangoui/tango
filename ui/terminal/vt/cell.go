@@ -150,6 +150,20 @@ func (l *Line) shiftCombining(x, d, cols int) {
 	l.comb = slices.DeleteFunc(l.comb, func(m combMarks) bool { return m.x < 0 || m.x >= cols })
 }
 
+// moveCombining shifts marks in [first,end), leaving marks outside that
+// region untouched. A right shift discards marks that cross end.
+func (l *Line) moveCombining(first, end, distance int) {
+	if distance > 0 {
+		l.clearCombining(max(first, end-distance), end)
+	}
+	for i := range l.comb {
+		m := &l.comb[i]
+		if m.x >= first && m.x < end {
+			m.x += distance
+		}
+	}
+}
+
 // resize sets the line's width to cols, truncating or padding with
 // blanks. A wide character cut in half at the new edge becomes a blank.
 func (l *Line) resize(cols int) {

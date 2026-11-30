@@ -13,6 +13,19 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 		if len(inter) == 1 && inter[0] == ' ' && private == 0 && final == 'q' {
 			t.setCursorStyle(p)
 		}
+		if len(inter) == 1 && inter[0] == '\'' && private == 0 && t.withinMargins() {
+			n := min(p.Get(0, 1), t.cols)
+			switch final {
+			case '}': // DECIC
+				for y := t.margins.top; y <= t.margins.bottom; y++ {
+					t.editChars(y, n, true)
+				}
+			case '~': // DECDC
+				for y := t.margins.top; y <= t.margins.bottom; y++ {
+					t.editChars(y, n, false)
+				}
+			}
+		}
 		return
 	}
 	switch private {
@@ -38,46 +51,61 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 	n := min(p.Get(0, 1), max(t.cols, t.rows))
 	switch final {
 	case 'A': // CUU
-		t.moveTo(t.cx, t.cy-n)
+		t.relative(t.cx, t.cy-n)
 	case 'B', 'e': // CUD, VPR
-		t.moveTo(t.cx, t.cy+n)
+		t.relative(t.cx, t.cy+n)
 	case 'C', 'a': // CUF, HPR
-		t.moveTo(t.cx+n, t.cy)
+		t.relative(t.cx+n, t.cy)
 	case 'D': // CUB
-		t.moveTo(t.cx-n, t.cy)
+		t.relative(t.cx-n, t.cy)
 	case 'E': // CNL
-		t.moveTo(0, t.cy+n)
+		t.relative(t.cx, t.cy+n)
+		t.cx = t.carriageColumn()
 	case 'F': // CPL
-		t.moveTo(0, t.cy-n)
+		t.relative(t.cx, t.cy-n)
+		t.cx = t.carriageColumn()
 	case 'G', '`': // CHA, HPA
-		t.moveTo(n-1, t.cy)
+		x := n - 1
+		if t.margins.origin {
+			x = t.margins.left + min(x, t.margins.right-t.margins.left)
+		}
+		t.moveTo(x, t.cy)
 	case 'H', 'f': // CUP, HVP
-		t.moveTo(p.Get(1, 1)-1, n-1)
+		t.address(p.Get(1, 1)-1, n-1)
 	case 'd': // VPA
-		t.moveTo(t.cx, n-1)
+		y := n - 1
+		if t.margins.origin {
+			y = t.margins.top + min(y, t.margins.bottom-t.margins.top)
+		}
+		t.moveTo(t.cx, y)
+	case 'r': // DECSTBM
+		t.setMarginPair(p, false)
 	case 'J': // ED
 		t.eraseDisplay(p.Get(0, 0))
 	case 'K': // EL
 		t.eraseLine(p.Get(0, 0))
 	case 'X': // ECH
 		t.pending = false
-		t.eraseRange(t.cy, t.cx, t.cx+min(n, t.cols))
+		t.eraseRange(t.cy, t.cx, t.cx+min(n, t.printRight()+1-t.cx))
 	case 'P': // DCH
-		t.deleteChars(n)
+		t.editChars(t.cy, n, false)
 	case '@': // ICH
-		t.insertChars(n)
+		t.editChars(t.cy, n, true)
 	case 'L': // IL
-		t.insertLines(n)
+		t.editLines(n, true)
 	case 'M': // DL
-		t.deleteLines(n)
+		t.editLines(n, false)
 	case 'S': // SU
 		t.scrollUpRegion(n)
 	case 'T': // SD
-		t.scrollDown(0, n)
+		m := t.margins
+		t.shiftRegion(m.top, m.bottom, -min(n, m.bottom-m.top+1))
 	case 'm':
 		t.sgr(p)
 	case 's': // SCOSC (DECSLRM when DECLRMM is enabled)
-		if p.Len() == 0 || p.Len() == 1 && p.Get(0, 0) == 0 {
+		if t.margins.horizontal {
+			t.setMarginPair(p, true)
+		} else if p.Len() == 0 || p.Len() == 1 && p.Get(0, 0) == 0 {
 			t.scoX, t.scoY = t.cx, t.cy
 		}
 	case 'u': // SCORC
@@ -89,10 +117,15 @@ func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
 		case 5:
 			t.sendReply([]byte("\x1b[0n"))
 		case 6: // CPR
+			x, y := t.cx, t.cy
+			if t.margins.origin {
+				x -= t.margins.left
+				y -= t.margins.top
+			}
 			b := append(t.buf[:0], "\x1b["...)
-			b = strconv.AppendInt(b, int64(t.cy+1), 10)
+			b = strconv.AppendInt(b, int64(y+1), 10)
 			b = append(b, ';')
-			b = strconv.AppendInt(b, int64(t.cx+1), 10)
+			b = strconv.AppendInt(b, int64(x+1), 10)
 			b = append(b, 'R')
 			t.buf = b
 			t.sendReply(b)
@@ -127,12 +160,20 @@ func (t *Terminal) setModes(p *Params, on bool) {
 			}
 		case 1:
 			t.modes.AppCursor = on
+		case 6:
+			t.margins.origin = on
+			t.address(0, 0)
 		case 7:
 			t.modes.AutoWrap = on
 		case 12:
 			t.setCursorBlink(on)
 		case 25:
 			t.modes.ShowCursor = on
+		case 69:
+			t.margins.horizontal = on
+			if !on {
+				t.margins.left, t.margins.right = 0, t.cols-1
+			}
 		case 2004:
 			t.modes.BracketedPaste = on
 		}
@@ -224,34 +265,28 @@ func (t *Terminal) eraseLine(mode int) {
 	}
 }
 
-// deleteChars is DCH: it removes n characters at the cursor, moving the
-// rest of the line left and filling the end with blanks.
-func (t *Terminal) deleteChars(n int) {
+// editChars implements ICH/DCH in row y, from the cursor column to the
+// right margin. DECIC/DECDC call it once per row in the region.
+func (t *Terminal) editChars(y, n int, insert bool) {
 	t.pending = false
-	x := t.cx
-	n = min(n, t.cols-x)
-	l := t.s.Line(t.cy)
-	t.splitWide(l, x, x+n)
-	l.clearCombining(x, x+n)
-	l.shiftCombining(x+n, -n, t.cols)
-	copy(l.Cells[x:], l.Cells[x+n:])
-	t.fillErase(l.Cells[t.cols-n:])
-	t.markRow(t.cy)
-}
-
-// insertChars is ICH: it inserts n blanks at the cursor, moving the rest
-// of the line right; characters pushed past the end are lost.
-func (t *Terminal) insertChars(n int) {
-	t.pending = false
-	x := t.cx
-	n = min(n, t.cols-x)
-	l := t.s.Line(t.cy)
-	t.splitWide(l, x, x)
-	l.shiftCombining(x, n, t.cols)
-	copy(l.Cells[x+n:], l.Cells[x:t.cols-n])
-	t.fillErase(l.Cells[x : x+n])
-	fixWideAt(l, t.cols-1)
-	t.markRow(t.cy)
+	x, end := t.cx, t.printRight()+1
+	n = min(n, end-x)
+	l := t.s.Line(y)
+	t.splitWide(l, x, end)
+	if insert {
+		t.splitWide(l, x, x)
+		l.moveCombining(x, end, n)
+		copy(l.Cells[x+n:end], l.Cells[x:end-n])
+		t.fillErase(l.Cells[x : x+n])
+		fixWideAt(l, end-1)
+	} else {
+		t.splitWide(l, x, x+n)
+		l.clearCombining(x, x+n)
+		l.moveCombining(x+n, end, -n)
+		copy(l.Cells[x:end-n], l.Cells[x+n:end])
+		t.fillErase(l.Cells[end-n : end])
+	}
+	t.markRow(y)
 }
 
 // fillRowsErase fills active rows y0 through y1-1, freshly blanked by a
@@ -269,30 +304,26 @@ func (t *Terminal) fillRowsErase(y0, y1 int) {
 	}
 }
 
-// insertLines is IL: n blank lines at the cursor row, pushing the rows
-// below down and off the bottom. The cursor goes to column 0.
-func (t *Terminal) insertLines(n int) {
-	n = min(n, t.rows-t.cy)
-	t.s.shiftRows(t.cy, t.rows-1, -n)
-	t.fillRowsErase(t.cy, t.cy+n)
-	t.cx, t.pending = 0, false
-	t.markRows(t.cy, t.rows-1)
-}
-
-// deleteLines is DL: it removes n lines at the cursor row, pulling the
-// rows below up and adding blank rows at the bottom. The cursor goes to
-// column 0.
-func (t *Terminal) deleteLines(n int) {
-	n = min(n, t.rows-t.cy)
-	t.s.shiftRows(t.cy, t.rows-1, n)
-	t.fillRowsErase(t.rows-n, t.rows)
-	t.cx, t.pending = 0, false
-	t.markRows(t.cy, t.rows-1)
+func (t *Terminal) editLines(n int, insert bool) {
+	if !t.withinMargins() {
+		return
+	}
+	n = min(n, t.margins.bottom-t.cy+1)
+	if insert {
+		n = -n
+	}
+	t.shiftRegion(t.cy, t.margins.bottom, n)
+	t.cx, t.pending = t.margins.left, false
 }
 
 // scrollUpRegion is SU: the screen scrolls up n lines. As in xterm.js,
 // the lines scrolled off are discarded, not kept in the scrollback.
 func (t *Terminal) scrollUpRegion(n int) {
+	m := t.margins
+	if m.top != 0 || m.bottom != t.rows-1 || m.left != 0 || m.right != t.cols-1 {
+		t.shiftRegion(m.top, m.bottom, min(n, m.bottom-m.top+1))
+		return
+	}
 	n = min(n, t.rows)
 	t.s.shiftRows(0, t.rows-1, n)
 	t.fillRowsErase(t.rows-n, t.rows)
@@ -308,15 +339,6 @@ func (t *Terminal) scrollUpRegion(n int) {
 	for y := t.rows - n; y < t.rows; y++ {
 		t.dirty[y] = true
 	}
-}
-
-// scrollDown scrolls rows top to the bottom down n lines (SD, and RI at
-// the top row), adding blank rows at top.
-func (t *Terminal) scrollDown(top, n int) {
-	n = min(n, t.rows-top)
-	t.s.shiftRows(top, t.rows-1, -n)
-	t.fillRowsErase(top, top+n)
-	t.markRows(top, t.rows-1)
 }
 
 // sgr is SGR: it sets the pen's colors and attributes.
