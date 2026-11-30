@@ -211,6 +211,7 @@ pkg github.com/tangoui/tango, type AppEvent struct
 pkg github.com/tangoui/tango, type AppEvent struct, Insets internal/platform.Insets
 pkg github.com/tangoui/tango, type AppEvent struct, Kind AppEventKind
 pkg github.com/tangoui/tango, type AppEvent struct, Notification string
+pkg github.com/tangoui/tango, type AppEvent struct, NotificationData string
 pkg github.com/tangoui/tango, type AppEvent struct, Orientation internal/platform.Orientation
 pkg github.com/tangoui/tango, type AppEvent struct, Paths []string
 pkg github.com/tangoui/tango, type AppEvent struct, Push internal/platform.PushEvent

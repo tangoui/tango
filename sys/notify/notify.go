@@ -43,6 +43,7 @@
 package notify
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -57,19 +58,23 @@ import (
 // ErrUnsupported is platform.ErrUnsupported.
 var ErrUnsupported = platform.ErrUnsupported
 
+// MaxDataBytes is the maximum size of Message.Data in bytes.
+const MaxDataBytes = 1024
+
 // Message is the content of a notification.
 type Message struct {
 	Title    string
 	Subtitle string // shown under the title on macOS; merged into the body elsewhere
 	Body     string
-	Silent   bool // no sound
+	Silent   bool   // no sound
+	Data     string // optional application data, at most MaxDataBytes bytes
 }
 
 // appState holds the click handlers of one App.
 type appState struct {
 	a        *tango.App
 	mu       sync.Mutex
-	handlers []func(id string)
+	handlers []func(id, data string)
 	hooked   bool // listening for EventNotificationOpened
 }
 
@@ -125,15 +130,18 @@ type sendResult struct {
 // Send shows a notification and returns its id, which OnClick handlers
 // receive when the user clicks it.
 func Send(a *tango.App, m Message) (string, error) {
+	if len(m.Data) > MaxDataBytes {
+		return "", fmt.Errorf("notify: data exceeds %d bytes", MaxDataBytes)
+	}
 	n, err := notifier(a)
 	if err != nil {
 		return "", err
 	}
 	id := fmt.Sprintf("%s-%d", prefix, seq.Add(1))
 	st := state(a)
-	pn := platform.Notification{ID: id, Title: m.Title, Subtitle: m.Subtitle, Body: m.Body, Silent: m.Silent}
+	pn := platform.Notification{ID: id, Title: m.Title, Subtitle: m.Subtitle, Body: m.Body, Silent: m.Silent, Data: m.Data}
 	r := tango.Await(a, func() sendResult {
-		return sendResult{n.Notify(pn, func() { st.clicked(id) }), true}
+		return sendResult{n.Notify(pn, func() { st.clicked(id, m.Data) }), true}
 	})
 	if !r.ran {
 		return "", tango.ErrNotRunning
@@ -150,6 +158,15 @@ func Send(a *tango.App, m Message) (string, error) {
 // the app. Register before Run or in OnReady to receive the launch click.
 // IDs stay unique across runs.
 func OnClick(a *tango.App, fn func(id string)) {
+	OnClickWithData(a, func(id, _ string) { fn(id) })
+}
+
+// OnClickWithData registers fn to receive a notification's id and Data on
+// the main thread. Register before Run or in OnReady for launch clicks.
+// macOS preserves Data across runs. On other platforms Data is available for
+// clicks handled by the process that sent the notification. A notification
+// sent without data delivers an empty string.
+func OnClickWithData(a *tango.App, fn func(id, data string)) {
 	st := state(a)
 	st.mu.Lock()
 	st.handlers = append(st.handlers, fn)
@@ -158,12 +175,12 @@ func OnClick(a *tango.App, fn func(id string)) {
 	st.mu.Unlock()
 	if hook {
 		a.OnEventKind(tango.EventNotificationOpened, func(ev tango.AppEvent) {
-			st.clicked(ev.Notification)
+			st.clicked(ev.Notification, ev.NotificationData)
 		})
 	}
 }
 
-func (st *appState) clicked(id string) {
+func (st *appState) clicked(id, data string) {
 	st.mu.Lock()
 	fns := slices.Clone(st.handlers)
 	st.mu.Unlock()
@@ -171,6 +188,33 @@ func (st *appState) clicked(id string) {
 	// app event: guard each handler on its own so a panic in one does not
 	// skip the rest.
 	for _, fn := range fns {
-		corehook.Guard(st.a, "event handler", func() { fn(id) })
+		corehook.Guard(st.a, "event handler", func() { fn(id, data) })
 	}
+}
+
+// RemoveDelivered withdraws a delivered notification using its Send id.
+// A missing notification is a no-op. An empty id returns an error.
+func RemoveDelivered(a *tango.App, id string) error {
+	if id == "" {
+		return errors.New("notify: missing notification id")
+	}
+	return remove(a, func(r platform.NotificationRemover) error { return r.RemoveDeliveredNotification(id) })
+}
+
+// RemoveAllDelivered withdraws the application's delivered notifications.
+// Some platforms can only withdraw notifications tracked by this process.
+func RemoveAllDelivered(a *tango.App) error {
+	return remove(a, platform.NotificationRemover.RemoveAllDeliveredNotifications)
+}
+
+func remove(a *tango.App, fn func(platform.NotificationRemover) error) error {
+	remover, ok := a.Backend().(platform.NotificationRemover)
+	if !ok {
+		return ErrUnsupported
+	}
+	r := tango.Await(a, func() sendResult { return sendResult{fn(remover), true} })
+	if !r.ran {
+		return tango.ErrNotRunning
+	}
+	return r.err
 }

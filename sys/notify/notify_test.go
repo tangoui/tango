@@ -7,9 +7,135 @@ import (
 	"time"
 
 	"github.com/tangoui/tango"
+	"github.com/tangoui/tango/internal/platform"
 	"github.com/tangoui/tango/internal/platform/fake/faketest"
 	"github.com/tangoui/tango/sys/notify"
 )
+
+type click struct{ id, data string }
+
+func readClick(t *testing.T, ch <-chan click, want click) {
+	t.Helper()
+	select {
+	case got := <-ch:
+		if got != want {
+			t.Fatalf("click = %+v, want %+v", got, want)
+		}
+	case <-time.After(faketest.Timeout):
+		t.Fatal("no click")
+	}
+}
+
+func TestClickWithData(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	got := make(chan click, 3)
+	notify.OnClick(a, func(id string) { got <- click{id, ""} })
+	notify.OnClickWithData(a, func(id, data string) {
+		if !fb.IsMainThread() {
+			t.Error("callback ran off main thread")
+		}
+		got <- click{id, data}
+	})
+	data := "会话\x00\xff"
+	id, err := notify.Send(a, notify.Message{Title: "T", Data: data})
+	if err != nil || !fb.ClickNotification(id) {
+		t.Fatalf("send/click %q: %v", id, err)
+	}
+	readClick(t, got, click{id, ""})
+	readClick(t, got, click{id, data})
+	if len(got) != 0 {
+		t.Fatal("duplicate click")
+	}
+	if shown := fb.Notifications(); len(shown) != 1 || shown[0].Data != data {
+		t.Fatalf("backend notification = %+v", shown)
+	}
+}
+
+func TestClickWithDataLaunch(t *testing.T) {
+	for _, atReady := range []bool{false, true} {
+		a, fb := faketest.NewApp(tango.Options{})
+		got := make(chan click, 2)
+		register := func() { notify.OnClickWithData(a, func(id, data string) { got <- click{id, data} }) }
+		if atReady {
+			a.OnReady(register)
+		} else {
+			register()
+		}
+		faketest.Start(t, a, fb)
+		fb.AppEvent(platform.AppEvent{
+			Kind: platform.AppNotificationOpened, Notification: "tango-old-2", NotificationData: "split-2",
+		})
+		fb.NotificationOpened("tango-legacy-1")
+		readClick(t, got, click{"tango-old-2", "split-2"})
+		readClick(t, got, click{"tango-legacy-1", ""})
+	}
+}
+
+func TestClickWithDataAfterHandlerPanic(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{OnPanic: func(tango.Panic) bool { return true }})
+	got := make(chan click, 1)
+	notify.OnClickWithData(a, func(string, string) { panic("handler") })
+	notify.OnClickWithData(a, func(id, data string) { got <- click{id, data} })
+	id, err := notify.Send(a, notify.Message{Title: "T", Data: "split-3"})
+	if err != nil || !fb.ClickNotification(id) {
+		t.Fatalf("send/click %q: %v", id, err)
+	}
+	readClick(t, got, click{id, "split-3"})
+}
+
+func TestNotificationDataLimit(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	for _, data := range []string{"", strings.Repeat("窗", 341) + "a"} {
+		if _, err := notify.Send(a, notify.Message{Title: "T", Data: data}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, err := notify.Send(a, notify.Message{Title: "T", Data: strings.Repeat("窗", 342)})
+	if err == nil || id != "" || len(fb.Notifications()) != 2 || notify.MaxDataBytes != 1024 {
+		t.Fatalf("oversize send = %q, %v, delivered count = %d", id, err, len(fb.Notifications()))
+	}
+}
+
+func TestRemoveDelivered(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	first, err := notify.Send(a, notify.Message{Title: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := notify.Send(a, notify.Message{Title: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"unknown", first, first} {
+		if err := notify.RemoveDelivered(a, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := notify.RemoveDelivered(a, ""); err == nil {
+		t.Fatal("removing empty id succeeded")
+	}
+	if fb.ClickNotification(first) || !fb.ClickNotification(second) {
+		t.Fatal("single removal changed the wrong notifications")
+	}
+	boom := errors.New("notification service unavailable")
+	fb.SetNotifyErr(boom)
+	if err := notify.RemoveDelivered(a, second); !errors.Is(err, boom) {
+		t.Fatalf("backend error = %v", err)
+	}
+	fb.SetNotifyErr(nil)
+	if err := notify.RemoveAllDelivered(a); err != nil || fb.ClickNotification(second) {
+		t.Fatalf("remove all: %v", err)
+	}
+	minimal, _ := faketest.RunMinimal(t, tango.Options{})
+	if err := notify.RemoveDelivered(minimal, first); !errors.Is(err, notify.ErrUnsupported) {
+		t.Fatal(err)
+	}
+	a.Quit()
+	<-fb.Done()
+	if err := notify.RemoveAllDelivered(a); !errors.Is(err, tango.ErrNotRunning) {
+		t.Fatal(err)
+	}
+}
 
 func TestSendAndClick(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
