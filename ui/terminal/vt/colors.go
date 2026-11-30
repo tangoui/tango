@@ -141,7 +141,8 @@ func (t *Terminal) oscColorValue(slot, index int, override *Color, base Color, v
 
 func parseOSCColor(s []byte) (Color, bool) {
 	var fields [3][]byte
-	if hex, ok := bytes.CutPrefix(s, []byte("#")); ok {
+	hex, legacy := bytes.CutPrefix(s, []byte("#"))
+	if legacy {
 		if len(hex)%3 != 0 || len(hex) < 3 || len(hex) > 12 {
 			return 0, false
 		}
@@ -166,8 +167,13 @@ func parseOSCColor(s []byte) (Color, bool) {
 		if err != nil {
 			return 0, false
 		}
-		maxValue := uint64(1)<<(4*len(field)) - 1
-		rgb[i] = byte((n*255 + maxValue/2) / maxValue)
+		if legacy {
+			// X11's # notation places the digits in the high bits.
+			rgb[i] = byte((n << (16 - 4*len(field))) >> 8)
+		} else {
+			maxValue := uint64(1)<<(4*len(field)) - 1
+			rgb[i] = byte((n*255 + maxValue/2) / maxValue)
+		}
 	}
 	return RGBColor(rgb[0], rgb[1], rgb[2]), true
 }

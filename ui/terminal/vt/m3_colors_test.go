@@ -7,12 +7,12 @@ func TestOSCColors(t *testing.T) {
 	v := New(Options{Cols: 12, Rows: 2, Reply: func(b []byte) { reply += string(b) }})
 	v.Write([]byte("\x1b]4;200;#f80;1;rgb:f/0/8;200;?\x07\x1b]10;#123456;#000;#fff\x07\x1b]10;?;?;?\x1b\\"))
 	c := v.ColorOverrides()
-	if c.Palette[200] != RGBColor(255, 136, 0) || c.Palette[1] != RGBColor(255, 0, 136) ||
-		c.Foreground != RGBColor(18, 52, 86) || c.Background != RGBColor(0, 0, 0) || c.Cursor != RGBColor(255, 255, 255) {
+	if c.Palette[200] != RGBColor(240, 128, 0) || c.Palette[1] != RGBColor(255, 0, 136) ||
+		c.Foreground != RGBColor(18, 52, 86) || c.Background != RGBColor(0, 0, 0) || c.Cursor != RGBColor(240, 240, 240) {
 		t.Fatalf("colors %+v", c)
 	}
-	const want = "\x1b]4;200;rgb:ffff/8888/0000\x1b\\\x1b]10;rgb:1212/3434/5656\x1b\\" +
-		"\x1b]11;rgb:0000/0000/0000\x1b\\\x1b]12;rgb:ffff/ffff/ffff\x1b\\"
+	const want = "\x1b]4;200;rgb:f0f0/8080/0000\x1b\\\x1b]10;rgb:1212/3434/5656\x1b\\" +
+		"\x1b]11;rgb:0000/0000/0000\x1b\\\x1b]12;rgb:f0f0/f0f0/f0f0\x1b\\"
 	if reply != want {
 		t.Fatalf("reply = %q", reply)
 	}
