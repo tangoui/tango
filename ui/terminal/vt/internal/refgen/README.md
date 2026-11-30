@@ -41,6 +41,23 @@ The Go test runs each sample twice, once with whole writes and once in
 7-byte chunks, so sequences and UTF-8 characters split across writes are
 covered too.
 
+The M3 capture driver uses the same private PTY and reference emulator.
+With Python 3, Node.js, Git, Neovim, lazygit and btop available in a
+Linux environment, capture and regenerate the three TUI fixtures:
+
+```sh
+npm ci
+PYTHONDONTWRITEBYTECODE=1 python3 capture_m3.py ../../testdata/replay
+node refgen.mjs ../../testdata/replay/m3_*.ops
+go test ../.. -run 'TestReplay/m3_' -count=1 -v
+```
+
+The capture records Neovim's Kitty negotiation, cursor motion and edit,
+lazygit's file panel, and btop's graphs at 80 × 24. Capture versions were
+Neovim 0.10.4, lazygit 0.50.0+ds1-1+b2, and btop 1.4.8+87bb161 in
+Linux arm64. The m3 snapshots also carry the xterm.js underline style
+and explicitly set underline color for each underlined cell.
+
 Recorded samples came from real programs on macOS through
 `script -q FILE CMD </dev/null`, with the leading `^D` echo removed and
 home paths, user and host names replaced by fixed strings

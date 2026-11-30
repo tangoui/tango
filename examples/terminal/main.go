@@ -59,17 +59,19 @@ import (
 const defaultTitle = "Tango Terminal"
 
 var (
-	app      *tango.App
-	runner   *ui.Runner
-	surface  *tango.Surface
-	term     *terminal.Terminal
-	counter  *countConn
-	fontSize float32
-	scheme   *terminal.Scheme
-	focused  bool
-	title    = defaultTitle
-	auto     *autoRun
-	bench    *benchCat
+	app               *tango.App
+	runner            *ui.Runner
+	surface           *tango.Surface
+	term              *terminal.Terminal
+	counter           *countConn
+	fontSize          float32
+	scheme            *terminal.Scheme
+	focused           bool
+	title             = defaultTitle
+	auto              *autoRun
+	bench             *benchCat
+	scrollMeasurement *scrollBench
+	scrollRows        int
 )
 
 var schemes = map[string]*terminal.Scheme{
@@ -122,16 +124,21 @@ func page(c *ui.Context) {
 	if bench != nil {
 		bench.frame(c)
 	}
+	if scrollMeasurement != nil {
+		scrollMeasurement.frame(c, scrollRows)
+	}
 }
 
 // countConn counts the bytes the program wrote and, for -bench-cat,
 // watches the output for a marker (the read loop is its only reader).
 type countConn struct {
 	terminal.Conn
-	n      atomic.Int64
-	marker []byte
-	tail   []byte // the last len(marker)-1 bytes read, for a marker split across reads
-	seen   atomic.Bool
+	n           atomic.Int64
+	marker      []byte
+	tail        []byte // the last len(marker)-1 bytes read, for a marker split across reads
+	seen        atomic.Bool
+	armed       atomic.Bool
+	firstByteNS atomic.Int64
 }
 
 // watch makes Read look for marker in the output.
@@ -141,12 +148,29 @@ func (c *countConn) Read(b []byte) (int, error) {
 	n, err := c.Conn.Read(b)
 	c.n.Add(int64(n))
 	if len(c.marker) > 0 && n > 0 && !c.seen.Load() {
-		buf := append(c.tail, b[:n]...)
-		if bytes.Contains(buf, c.marker) {
+		if c.armed.Load() && c.firstByteNS.Load() == 0 {
+			c.firstByteNS.Store(time.Now().UnixNano())
+		}
+		tailSize := len(c.marker) - 1
+		var boundary [128]byte
+		if tailSize*2 <= len(boundary) {
+			cross := append(boundary[:0], c.tail...)
+			cross = append(cross, b[:min(n, tailSize)]...)
+			if bytes.Contains(cross, c.marker) {
+				c.seen.Store(true)
+			}
+		} else if bytes.Contains(append(c.tail, b[:min(n, tailSize)]...), c.marker) {
 			c.seen.Store(true)
 		}
-		keep := min(len(buf), len(c.marker)-1)
-		c.tail = append(c.tail[:0], buf[len(buf)-keep:]...)
+		if bytes.Contains(b[:n], c.marker) {
+			c.seen.Store(true)
+		}
+		if n >= tailSize {
+			c.tail = append(c.tail[:0], b[n-tailSize:n]...)
+		} else {
+			start := max(0, len(c.tail)+n-tailSize)
+			c.tail = append(c.tail[:copy(c.tail, c.tail[start:])], b[:n]...)
+		}
 	}
 	return n, err
 }
@@ -228,13 +252,14 @@ func keepFraming() { runner.Post(func() {}) } // Post requests the frame
 // benchCat runs cat on a file in the shell and waits for the title the
 // command line sets after it.
 type benchCat struct {
-	file    string
-	ready   time.Time
-	start   time.Time
-	bytes0  int64
-	frames  int
-	lastNow time.Time
-	done    bool
+	file        string
+	ready       time.Time
+	start       time.Time
+	bytes0      int64
+	frames      int
+	lastNow     time.Time
+	done        bool
+	markerFrame bool
 }
 
 const benchMarker = "tango-bench-cat-done"
@@ -257,13 +282,24 @@ func (b *benchCat) frame(c *ui.Context) {
 			return
 		}
 		b.start, b.bytes0 = now, counter.n.Load()
+		counter.armed.Store(true)
 		// The marker is split in the command line, so only printf's
 		// output contains it.
 		h := len(benchMarker) / 2
 		term.Send(fmt.Appendf(nil, "cat %s; printf '%%s%%s\\n' '%s' '%s'\r", shellQuote(b.file), benchMarker[:h], benchMarker[h:]))
 	case counter.seen.Load():
+		if !b.markerFrame {
+			// This build still precedes paint. Give the marker a full
+			// presentation before sampling the frame clock again.
+			b.markerFrame = true
+			keepFraming()
+			return
+		}
 		b.done = true
 		d := now.Sub(b.start)
+		if first := counter.firstByteNS.Load(); first != 0 {
+			d = time.Duration(now.UnixNano() - first)
+		}
 		n := counter.n.Load() - b.bytes0
 		log.Printf("terminal: bench-cat %s: %.1f MB in %v (%.1f MB/s), %d frames (%.1f fps)",
 			b.file, float64(n)/1e6, d.Round(time.Millisecond), float64(n)/1e6/d.Seconds(), b.frames, float64(b.frames)/d.Seconds())
@@ -356,8 +392,13 @@ func main() {
 	echo := flag.Bool("echo", false, "echo input back instead of running a shell")
 	autoFlag := flag.Bool("auto", false, "type 100 characters once the shell is up; log key-to-echo latency and frame intervals")
 	benchFile := flag.String("bench-cat", "", "run cat on this file in the shell; log the time until the shell is back")
+	scroll := flag.Int("bench-scroll", 0, "load and scroll this many retained rows (requires -echo)")
 	quitAfter := flag.Duration("quit-after", 0, "quit after this long (0: run until the program exits or the window closes)")
 	flag.Parse()
+	parseScrollBenchRows(*scroll)
+	if *scroll != 0 && (!*echo || *autoFlag || *benchFile != "") {
+		log.Fatal("terminal: -bench-scroll requires -echo and its own measurement run")
+	}
 	switch *renderer {
 	case "":
 	case "cpu", "gpu":
@@ -387,13 +428,17 @@ func main() {
 	if *benchFile != "" {
 		bench = &benchCat{file: *benchFile}
 	}
+	if *scroll != 0 {
+		scrollMeasurement, scrollRows = &scrollBench{}, *scroll
+		conn = scrollBenchmarkConnection(conn, scrollRows)
+	}
 	quit := true
 	app = tango.New(tango.Options{Name: defaultTitle, ID: "dev.tango.terminal", QuitOnLastClose: &quit})
 	counter = &countConn{Conn: conn}
 	if bench != nil {
 		counter.watch(benchMarker)
 	}
-	term = terminal.New(terminal.Options{Conn: counter, OnExit: func(err error) {
+	term = terminal.New(terminal.Options{Conn: counter, Scrollback: scrollRows, OnExit: func(err error) {
 		if err != nil {
 			log.Printf("terminal: connection ended: %v", err)
 		}

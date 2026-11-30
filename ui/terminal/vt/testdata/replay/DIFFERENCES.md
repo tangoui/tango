@@ -5,6 +5,13 @@ XTGETTCAP, and XTVERSION replies. The corresponding replay cases filter
 those replies when comparing the original snapshots. TestOSCColors and
 TestXTermVersionAndTermcap check their wire formats separately.
 
+The Neovim capture uses a headless xterm.js bridge that answers the
+initial Kitty query to enable Neovim's enhanced input path. The reference
+snapshot generator itself omits Kitty, OSC color and XTGETTCAP replies
+and replies to DECRQSS SGR, which Tango ignores. The Neovim replay checks
+the screen and the shared replies. The Kitty, color and terminal
+capability unit tests check the additional Tango replies directly.
+
 The replay reference is headless xterm.js 6.0.0 with
 `@xterm/addon-unicode-graphemes` 0.4.0 (Unicode version `15-graphemes`);
 see `../../internal/refgen/README.md`. These are the places where

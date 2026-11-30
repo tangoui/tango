@@ -18,14 +18,15 @@ import termios
 import time
 
 
-def record(args, actions, dest, cwd):
+def record(args, actions, dest, cwd, label="M2 reference shell", overrides=None):
     env = dict(os.environ, TERM="xterm-256color", LC_ALL="C.UTF-8",
                MANPAGER="less", MANWIDTH="80", LESSHISTFILE="-",
                XDG_CONFIG_HOME=str(cwd), TMPDIR=str(cwd))
-    operations = [{"write": "M2 reference shell\r\n"}]
+    env.update(overrides or {})
+    operations = [{"write": label + "\r\n"}]
     bridge = subprocess.Popen(
         ["node", str(Path(__file__).with_name("reply.mjs"))],
-        text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
 
     def ask(command):
         bridge.stdin.write(json.dumps(command) + "\n")
@@ -92,7 +93,9 @@ def record(args, actions, dest, cwd):
             if result:
                 pid = None
                 if status != 0:
-                    raise RuntimeError(f"{args[0]} exited with status {status}")
+                    tail = b"".join(base64.b64decode(op["writeBase64"]) for op in operations
+                                    if "writeBase64" in op)[-1024:]
+                    raise RuntimeError(f"{args[0]} exited with status {status}: {tail!r}")
                 break
             time.sleep(0.05)
         if pid is not None:

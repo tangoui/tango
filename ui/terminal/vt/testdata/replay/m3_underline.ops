@@ -1,0 +1,4 @@
+[
+  {"write":"\u001b[4mA\u001b[4:2mB\u001b[4:3;58:2::1:2:3mC\u001b[4:4;59mD\u001b[4:5;58;5;200mE\u001b[24mF\u001b[mG"},
+  {"checkpoint":"underline"}
+]

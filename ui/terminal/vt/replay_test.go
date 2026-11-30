@@ -23,12 +23,13 @@ import (
 
 // replaySnap is a reference snapshot, in refgen's JSON format.
 type replaySnap struct {
-	Cols        int                   `json:"cols"`
-	Rows        int                   `json:"rows"`
-	Cursor      [2]int                `json:"cursor"` // x is cols while a wrap is pending
-	Lines       []replayLine          `json:"lines"`
-	Replies     string                `json:"replies,omitempty"`
-	Checkpoints map[string]replaySnap `json:"checkpoints,omitempty"`
+	Cols              int                   `json:"cols"`
+	Rows              int                   `json:"rows"`
+	Cursor            [2]int                `json:"cursor"` // x is cols while a wrap is pending
+	Lines             []replayLine          `json:"lines"`
+	Replies           string                `json:"replies,omitempty"`
+	ExtendedUnderline bool                  `json:"extendedUnderline,omitempty"`
+	Checkpoints       map[string]replaySnap `json:"checkpoints,omitempty"`
 }
 
 // replayLine is one row of a snapshot. Text is the row's characters with
@@ -39,11 +40,12 @@ type replaySnap struct {
 // printable ASCII character as [x, "text"]; Wrapped is set when the row
 // continues the one above it.
 type replayLine struct {
-	Text    string       `json:"text"`
-	Cells   [][5]uint32  `json:"cells,omitempty"`
-	Wide    []int        `json:"wide,omitempty"`
-	Chars   []replayChar `json:"chars,omitempty"`
-	Wrapped bool         `json:"wrapped,omitempty"`
+	Text       string       `json:"text"`
+	Cells      [][5]uint32  `json:"cells,omitempty"`
+	Wide       []int        `json:"wide,omitempty"`
+	Chars      []replayChar `json:"chars,omitempty"`
+	Underlines [][3]uint32  `json:"underlines,omitempty"`
+	Wrapped    bool         `json:"wrapped,omitempty"`
 }
 
 // replayChar is the content of one cell, [x, "text"] in JSON.
@@ -90,6 +92,9 @@ func TestReplay(t *testing.T) {
 			for _, chunk := range []int{0, 7} {
 				got := replay(steps, cols, rows, chunk)
 				normalizeHeadlessReplies(&got, filepath.Base(f))
+				if filepath.Base(f) == "m3_neovim.ops" {
+					normalizeHeadlessStatusString(&want)
+				}
 				if msg := diffSnap(want, got); msg != "" {
 					t.Fatalf("chunk size %d: %s", chunk, msg)
 				}
@@ -100,6 +105,8 @@ func TestReplay(t *testing.T) {
 
 var headlessColorReplies = regexp.MustCompile("\x1b\\](?:10|11);rgb:[0-9a-f/]+\x1b\\\\")
 var headlessTermcapReplies = regexp.MustCompile("\x1bP[01]\\+r[0-9a-f]+(?:=[0-9a-f]+)?\x1b\\\\")
+var headlessKittyReplies = regexp.MustCompile("\x1b\\[\\?[0-9]+u")
+var headlessStatusStringReplies = regexp.MustCompile("\x1bP1\\$r0m\x1b\\\\")
 
 func normalizeHeadlessReplies(s *replaySnap, fixture string) {
 	switch fixture {
@@ -108,9 +115,21 @@ func normalizeHeadlessReplies(s *replaySnap, fixture string) {
 		s.Replies = headlessTermcapReplies.ReplaceAllString(s.Replies, "")
 	case "m2_tmux.ops":
 		s.Replies = strings.ReplaceAll(s.Replies, "\x1bP>|Tango\x1b\\", "")
+	case "m3_neovim.ops":
+		s.Replies = headlessColorReplies.ReplaceAllString(s.Replies, "")
+		s.Replies = headlessTermcapReplies.ReplaceAllString(s.Replies, "")
+		s.Replies = headlessKittyReplies.ReplaceAllString(s.Replies, "")
 	}
 	for key, checkpoint := range s.Checkpoints {
 		normalizeHeadlessReplies(&checkpoint, fixture)
+		s.Checkpoints[key] = checkpoint
+	}
+}
+
+func normalizeHeadlessStatusString(s *replaySnap) {
+	s.Replies = headlessStatusStringReplies.ReplaceAllString(s.Replies, "")
+	for key, checkpoint := range s.Checkpoints {
+		normalizeHeadlessStatusString(&checkpoint)
 		s.Checkpoints[key] = checkpoint
 	}
 }
@@ -254,6 +273,9 @@ func snapOf(t *Terminal, replies string) replaySnap {
 				}
 			}
 			st := tb.Get(c.Style)
+			if st.Attr&AttrUnderline != 0 {
+				rl.Underlines = append(rl.Underlines, [3]uint32{uint32(x), uint32(st.Underline), uint32(st.UnderlineColor)})
+			}
 			if st == (Style{}) {
 				continue
 			}
@@ -343,6 +365,9 @@ func diffSnap(want, got replaySnap) string {
 	}
 	for y := range want.Rows {
 		w, g := want.Lines[y], got.Lines[y]
+		if want.ExtendedUnderline && !slices.Equal(w.Underlines, g.Underlines) {
+			return fmt.Sprintf("row %d underline data: got %v, want %v", y, g.Underlines, w.Underlines)
+		}
 		wc, gc := columns(w, want.Cols), columns(g, got.Cols)
 		for x := range wc {
 			if wc[x] != gc[x] {
