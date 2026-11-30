@@ -12,6 +12,11 @@
 | `66206f3f` | modifyOtherKeys、Kitty 按键、无障碍和移动端辅助键 |
 | `69e008bb` | 同步帧损伤与 OSC 8 命中修复，减少快照副本 |
 | `1c50d76e` | 三种 TUI 回放、下划线参考和性能测量入口 |
+| `28aa6a56` | 验收报告与实机交接 |
+| `b4f1aae7` | 记录全仓复测结果 |
+| `960b7389` | 按需分配提示符标记，增加 100 MB 纯 ASCII 基准 |
+| `344053b9` | 合并行的组合字符和提示符标记存储 |
+| `b1642d72` | 按环形缓冲顺序标记滚动脏行 |
 
 报告提交可用 `git log --oneline 6770a5ad..feat/terminal-m3` 查看。
 
@@ -60,11 +65,60 @@
 
 录制使用 Debian trixie arm64 容器（镜像 digest `sha256:65d15c0ac2dd6639a130a05ffaf36b9d60697ef8d07125d79aecaaa9871bc97b`）、`TERM=xterm-256color`、`C.UTF-8`、80×24 和隔离配置。Neovim 0.10.4 和 lazygit 0.50.0+ds1-1+b2 来自 Debian，btop 1.4.8+87bb161 使用发行版静态二进制。录制命令为 `PYTHONDONTWRITEBYTECODE=1 python3 /refgen/capture_m3.py /replay`。最初 apt HTTP 镜像或 TLS 握手失败，临时容器改走 HTTPS 并保留仓库签名验证后安装成功。Debian 的 btop 1.3.2 录制退出码为 1，宿主 PTY 套接 Podman 的试跑也卡在进程等待。改在容器内直接录制 btop 1.4.8，得到通过比对的快照。Neovim 录制的 Kitty 查询桥与 headless xterm.js 的协议差异见 `ui/terminal/vt/testdata/replay/DIFFERENCES.md`。Claude Code 和 Codex 输出未录制。
 
+## 全仓异常对照复测
+
+在 `6770a5ad` 的独立归档目录和 M3 工作树依次执行同一命令。共用参数为 `go test -p 2 -timeout 5m -count=1 -v`，下表列包及其筛选参数。测试各自独立启动，避免前序全仓用例消耗同一包的超时预算。
+
+| 包与筛选参数 | 基线 | M3 |
+| --- | --- | --- |
+| `./ui -run '^TestPerfCollLarge$/^InfiniteScroll$'` | 通过，23.91 s | 通过，23.63 s |
+| `./ui -run '^TestPerfProLargeRenderedAndScrolled$/^ProList$'` | 通过，33.08 s | 通过，31.94 s |
+| `./ui/editor -run '^(TestActiveGuideFirstCallFast\|TestManyCursorsUndoMultiChar\|TestManyCursorsTyping)$'` | 三项通过。首次 active guide 1.93 ms，撤销 1.04 ms，a.txt 输入 2.74 ms | 三项通过。首次 active guide 3.10 ms，撤销 1.76 ms，a.txt 输入 7.01 ms |
+| `./examples/ui-gallery -run '^TestGalleryTextContrast$'` | 通过，193.66 s | 通过，199.43 s |
+
+两边六项独立复跑均通过。基线的 M2 报告已有 Gallery 全仓超时记录。当前分支在受影响包的源码与依赖图上没有差异，`go list -deps -test ./ui ./ui/editor ./examples/ui-gallery` 也未列出终端包。UI 集合与编辑器的全仓超时和耗时断言暂时仅在组合运行中出现。
+
 ## 性能验证
 
-按任务要求，同机基准要等协调者单独放行。已准备 `BenchmarkTerminalM3Sync`、`BenchmarkTerminalM3Styled`、`TestM3ScrollbackHeap` 及基线交替的参数。快照的渲染行和只读公开数据复用同一份不可变单元格与样式，保留基线的按行复用路径。此处暂未填入测量值。
+在协调者放行后于 Apple M4（Mac16,10、10 核、macOS arm64、Go 1.27.2）测量。首轮在一分钟负载 8.56 开始，结束为 10.14。普通 VT 输入的 B/op 增幅均为 13.16%，超过 10% 门槛。提示符改为按需存储后，三项 B/op 增幅降至 7.86%。进一步将组合字符和提示符共用行的附加存储后，增幅降至 0.34%。滚动时直接遍历环形缓冲中的脏行区间，减少热路径的逐行查找。快照的渲染行和公开只读数据复用同一份不可变单元格与样式。
 
 对 `6770a5ad` 和本分支分别执行 `go test -p 2 -c -o <输出文件> ./ui/terminal/vt` 与 `go test -p 2 -c -o <输出文件> ./ui/terminal`。使用同一 Go 版本和 `GOMAXPROCS=4`，交替执行两组测试二进制。每组用 `-test.run '^$' -test.benchmem`，Cat 用 `-test.bench '^BenchmarkTerminalCat$' -test.benchtime 400x`，其余用 `-test.bench '^(Benchmark(Terminal(ASCII|ANSI|PTYReplay)|ViewFrame(Idle|OneDirtyRow|Scroll)))$' -test.benchtime 250x`。共五轮，比较 ns/op、B/op 和 allocs/op 的中位数，门槛为基线 +10%，Cat 同时至少 200 MB/s。内存命令为 `TANGO_M3_HEAP=1 go test -p 2 ./ui/terminal/vt -run '^TestM3ScrollbackHeap$' -count=1 -v`。
+
+100 MB 纯 ASCII 模拟器测试对两边二进制使用同一份基准源码，五轮交替执行 `-test.run '^$' -test.bench '^BenchmarkTerminalM3ASCII100MB$' -test.benchtime 3x -test.benchmem`。每次向模拟器写入 100 MB，内容与前台示例的文本一致。基线归档仅额外复制该测试文件。同步及扩展样式单独执行 `-test.run '^$' -test.bench '^(BenchmarkTerminalM3(Sync|Styled))$' -test.benchtime 400x -test.benchmem`。
+
+提交 `b1642d72` 的第一组复测从一分钟负载 18.38 等到 13.19 后开始，期间升至 21.24，结束为 20.14。各项中位数如下，耗时增幅超过 10% 的项目保留在表中。
+
+| 基准 | 基线耗时 | M3 耗时 | 耗时变化 | B/op 变化 | allocs/op |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cat 样式流 | 5.037 ms | 5.057 ms | +0.41% | −6.09% | 25 → 25 |
+| 普通 ASCII | 1.990 ms | 1.816 ms | −8.76% | +0.34% | 4061 → 4062 |
+| ANSI | 1.324 ms | 2.400 ms | +81.34% | +0.34% | 4062 → 4063 |
+| PTY 回放 | 1.555 ms | 2.235 ms | +43.71% | +0.34% | 4062 → 4063 |
+| 空闲帧 | 115.29 µs | 214.65 µs | +86.18% | 0.00% | 21 → 21 |
+| 单脏行 | 272.84 µs | 505.13 µs | +85.14% | −6.59% | 393 → 391 |
+| 滚动帧 | 224.54 µs | 316.67 µs | +41.03% | −6.47% | 395 → 393 |
+| 100 MB 纯 ASCII | 163.11 ms | 142.81 ms | −12.45% | −6.09% | 3336 → 3336 |
+
+100 MB 纯 ASCII 的中位吞吐为 700.22 MB/s，基线为 613.08 MB/s。Cat 样式流为 207.34 MB/s，基线为 208.19 MB/s。10,000 行 × 200 列回滚的 Go 堆增量为 18.47 MB，低于 30 MB 上限。同步输出和扩展样式专项分别为 116.80 和 168.78 MB/s。
+
+用相同二进制和次数再做五轮，开始、常规基准结束、100 MB 基准结束的一分钟负载分别为 12.12、11.41、11.13。
+
+| 基准 | 基线耗时 | M3 耗时 | 耗时变化 |
+| --- | ---: | ---: | ---: |
+| Cat 样式流 | 3.936 ms | 4.230 ms | +7.45% |
+| 普通 ASCII | 1.329 ms | 2.028 ms | +52.51% |
+| ANSI | 1.689 ms | 1.497 ms | −11.38% |
+| PTY 回放 | 1.717 ms | 1.538 ms | −10.43% |
+| 空闲帧 | 173.26 µs | 108.19 µs | −37.55% |
+| 单脏行 | 360.15 µs | 347.27 µs | −3.58% |
+| 滚动帧 | 584.77 µs | 281.02 µs | −51.94% |
+| 100 MB 纯 ASCII | 230.87 ms | 199.65 ms | −13.52% |
+
+这组 100 MB 的 M3 中位吞吐为 500.88 MB/s，Cat 为 247.91 MB/s，回滚堆增量仍为 18.47 MB。B/op 及 allocs/op 的最大增幅仍为 0.34% 和 0.02%。同步输出及扩展样式专项分别为 159.21 和 212.01 MB/s。两组不同负载的采样结果均保留，普通短 ASCII 单独复测以核实 +10% 门槛。
+
+普通短 ASCII 单项交替再跑五轮，参数为 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 250x -test.benchmem`，一分钟负载从 15.00 到 13.89。中位数为 1.342 ms → 2.485 ms（+85.11%），B/op 增加 0.34%，每次多 1 次分配。用 M3 测试二进制另跑 `-test.run '^$' -test.bench '^BenchmarkTerminalASCII$' -test.benchtime 750x -test.cpuprofile ascii-cpu.prof`，用 `go tool pprof -top -nodecount=15 current-view.test ascii-cpu.prof` 查看画像。CPU 时间主要落在运行时页回收、线程等待和滚动新增行的分配。短 ASCII 的 +10% 耗时门槛仍未通过，性能验收保留这一项。100 MB 数据流、内存额度和两轮采样的分配门槛均已通过。
+
+最终代码上重新运行了涉及包全量单测、race、Linux/Windows 全仓 vet 及 API golden 检查，均通过。同机基准和独立用例复跑原始日志留在工作树的忽略目录 `.superpowers/sdd/2026-11-30-terminal-m3/`。
 
 ## 前台实机交接
 
