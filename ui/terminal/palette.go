@@ -130,3 +130,12 @@ func ResolveColor(c vt.Color, s *Scheme, fg bool) theme.Color {
 	}
 	return s.Background
 }
+
+func (s *Scheme) vtColors() vt.Colors {
+	rgb := func(c theme.Color) vt.Color { return vt.RGBColor(c.R, c.G, c.B) }
+	c := vt.Colors{Foreground: rgb(s.Foreground), Background: rgb(s.Background), Cursor: rgb(s.Cursor)}
+	for i := range c.Palette {
+		c.Palette[i] = rgb(ResolveColor(vt.IndexedColor(uint8(i)), s, true))
+	}
+	return c
+}

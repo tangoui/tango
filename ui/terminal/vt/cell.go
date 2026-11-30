@@ -54,9 +54,32 @@ const (
 // Style is how a cell is drawn. Cells refer to styles by their index in
 // the screen's [StyleTable]; the zero Style (index 0) is the default.
 type Style struct {
-	Fg, Bg Color
-	Attr   Attr
-	LinkID uint64
+	Fg, Bg         Color
+	Attr           Attr
+	Underline      UnderlineStyle
+	UnderlineColor Color
+	LinkID         uint64
+}
+
+// UnderlineStyle selects the stroke of an SGR underline.
+type UnderlineStyle uint8
+
+const (
+	UnderlineNone UnderlineStyle = iota
+	UnderlineSingle
+	UnderlineDouble
+	UnderlineCurly
+	UnderlineDotted
+	UnderlineDashed
+)
+
+func (s *Style) setUnderline(underline UnderlineStyle) {
+	s.Underline = underline
+	if underline == UnderlineNone {
+		s.Attr &^= AttrUnderline
+	} else {
+		s.Attr |= AttrUnderline
+	}
 }
 
 // Cell is one character cell.

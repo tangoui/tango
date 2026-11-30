@@ -19,6 +19,7 @@ type Snapshot struct {
 	CursorVisible    bool
 	CursorStyle      CursorStyle
 	Title            string
+	Colors           *Colors // immutable OSC overrides, nil before the first update
 	StyleGeneration  uint64
 	StylesData       []Style
 	Rows             []SnapshotRow
@@ -72,6 +73,7 @@ func (t *Terminal) Snapshot() Snapshot {
 		CursorVisible:   visible,
 		CursorStyle:     t.cursorStyle,
 		Title:           t.Title(),
+		Colors:          t.colorOverrides,
 		StyleGeneration: styleGen,
 		Rows:            make([]SnapshotRow, rows),
 		rowIndex:        make(map[uint64]int, rows),

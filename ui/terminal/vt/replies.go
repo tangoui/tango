@@ -1,6 +1,48 @@
 package vt
 
-import "strconv"
+import (
+	"bytes"
+	"encoding/hex"
+	"strconv"
+)
+
+var termcaps = map[string]string{
+	"TN":     "xterm-256color",
+	"Co":     "256",
+	"RGB":    "",
+	"Su":     "",
+	"Smulx":  "\x1b[4:%p1%dm",
+	"Setulc": "\x1b[58:2::%p1%{65536}%/%d:%p1%{256}%/%{255}%&%d:%p1%{255}%&%dm",
+}
+
+func (t *Terminal) replyTermcap(data []byte) {
+	if t.reply == nil {
+		return
+	}
+	for i := 0; i < 32 && len(data) > 0; i++ {
+		name, rest, _ := bytes.Cut(data, []byte(";"))
+		data = rest
+		if len(name) == 0 || len(name) > 64 || len(name)%2 != 0 {
+			continue
+		}
+		var decoded [32]byte
+		n, err := hex.Decode(decoded[:], name)
+		if err != nil {
+			continue
+		}
+		value, found := termcaps[string(decoded[:n])]
+		prefix := "\x1bP0+r"
+		if found {
+			prefix = "\x1bP1+r"
+		}
+		b := append(append(t.buf[:0], prefix...), name...)
+		if value != "" {
+			b = hex.AppendEncode(append(b, '='), []byte(value))
+		}
+		t.buf = append(b, '\x1b', '\\')
+		t.sendReply(t.buf)
+	}
+}
 
 // SetPixelSize updates the content dimensions used for terminal queries.
 // A zero dimension means that the caller does not know the pixel size.

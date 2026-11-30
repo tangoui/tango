@@ -68,6 +68,8 @@ type Terminal struct {
 	reply              func([]byte)
 	onEvent            func(Event)
 	clipboard          func(ClipboardRequest)
+	baseColors         *Colors
+	colorOverrides     *Colors
 	primary, alternate *Screen
 	inactiveCursor     screenCursor
 	altSave            savedCursor
@@ -663,6 +665,7 @@ func (t *Terminal) resetAll() {
 	t.links = links{next: t.links.next}
 	t.modes = defaultModes()
 	t.directory = Directory{}
+	t.colorOverrides = nil
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
 	t.charset = charsetState{}
@@ -696,4 +699,9 @@ func (h *handler) CSI(p *Params, inter []byte, final, private byte) {
 	h.joinable = false
 	(*Terminal)(h).csi(p, inter, final, private)
 }
-func (h *handler) DCS(*Params, []byte, byte, []byte) { h.joinable = false }
+func (h *handler) DCS(p *Params, inter []byte, final byte, data []byte) {
+	h.joinable = false
+	if p.Len() == 0 && string(inter) == "+" && final == 'q' {
+		(*Terminal)(h).replyTermcap(data)
+	}
+}

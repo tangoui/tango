@@ -70,12 +70,14 @@ func (l *Line) addPrompt(col int) {
 
 func (t *Terminal) osc(data []byte) {
 	cmd, rest, ok := bytes.Cut(data, []byte(";"))
-	if !ok {
+	if !ok && string(cmd) != "104" && string(cmd) != "110" && string(cmd) != "111" && string(cmd) != "112" {
 		return
 	}
 	switch string(cmd) {
 	case "0", "2":
 		t.title = boundedOSCText(rest, true)
+	case "4", "10", "11", "12", "104", "110", "111", "112":
+		t.oscColors(string(cmd), rest)
 	case "7":
 		t.oscDirectory(rest)
 	case "8":

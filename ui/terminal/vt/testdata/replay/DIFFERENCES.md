@@ -1,5 +1,10 @@
 # Differences from xterm.js
 
+The M2 Vim and tmux reference captures omit client-side dynamic color,
+XTGETTCAP, and XTVERSION replies. The corresponding replay cases filter
+those replies when comparing the original snapshots. TestOSCColors and
+TestXTermVersionAndTermcap check their wire formats separately.
+
 The replay reference is headless xterm.js 6.0.0 with
 `@xterm/addon-unicode-graphemes` 0.4.0 (Unicode version `15-graphemes`);
 see `../../internal/refgen/README.md`. These are the places where

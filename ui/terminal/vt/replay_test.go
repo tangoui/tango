@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,11 +89,29 @@ func TestReplay(t *testing.T) {
 			// split escape sequences and UTF-8 characters.
 			for _, chunk := range []int{0, 7} {
 				got := replay(steps, cols, rows, chunk)
+				normalizeHeadlessReplies(&got, filepath.Base(f))
 				if msg := diffSnap(want, got); msg != "" {
 					t.Fatalf("chunk size %d: %s", chunk, msg)
 				}
 			}
 		})
+	}
+}
+
+var headlessColorReplies = regexp.MustCompile("\x1b\\](?:10|11);rgb:[0-9a-f/]+\x1b\\\\")
+var headlessTermcapReplies = regexp.MustCompile("\x1bP[01]\\+r[0-9a-f]+(?:=[0-9a-f]+)?\x1b\\\\")
+
+func normalizeHeadlessReplies(s *replaySnap, fixture string) {
+	switch fixture {
+	case "m2_vim.ops":
+		s.Replies = headlessColorReplies.ReplaceAllString(s.Replies, "")
+		s.Replies = headlessTermcapReplies.ReplaceAllString(s.Replies, "")
+	case "m2_tmux.ops":
+		s.Replies = strings.ReplaceAll(s.Replies, "\x1bP>|Tango\x1b\\", "")
+	}
+	for key, checkpoint := range s.Checkpoints {
+		normalizeHeadlessReplies(&checkpoint, fixture)
+		s.Checkpoints[key] = checkpoint
 	}
 }
 

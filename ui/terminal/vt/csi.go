@@ -2,6 +2,10 @@ package vt
 
 // csi dispatches ANSI and DEC control sequences.
 func (t *Terminal) csi(p *Params, inter []byte, final, private byte) {
+	if len(inter) == 0 && private == '>' && final == 'q' && p.Len() <= 1 && p.Get(0, 0) == 0 {
+		t.sendReply([]byte("\x1bP>|Tango\x1b\\"))
+		return
+	}
 	if len(inter) == 0 && final == 'c' {
 		t.replyDA(private, p)
 		return
@@ -334,11 +338,11 @@ func (t *Terminal) sgr(p *Params) {
 		case 3:
 			st.Attr |= AttrItalic
 		case 4:
-			if len(sub) > 1 && sub[1] == 0 { // 4:0 is "no underline"
-				st.Attr &^= AttrUnderline
-			} else {
-				st.Attr |= AttrUnderline
+			underline := UnderlineSingle
+			if len(sub) > 1 && sub[1] <= int(UnderlineDashed) {
+				underline = UnderlineStyle(sub[1])
 			}
+			st.setUnderline(underline)
 		case 5:
 			st.Attr |= AttrBlink
 		case 7:
@@ -347,14 +351,14 @@ func (t *Terminal) sgr(p *Params) {
 			st.Attr |= AttrInvisible
 		case 9:
 			st.Attr |= AttrStrike
-		case 21: // double underline, drawn single in M1
-			st.Attr |= AttrUnderline
+		case 21:
+			st.setUnderline(UnderlineDouble)
 		case 22:
 			st.Attr &^= AttrBold | AttrFaint
 		case 23:
 			st.Attr &^= AttrItalic
 		case 24:
-			st.Attr &^= AttrUnderline
+			st.setUnderline(UnderlineNone)
 		case 25:
 			st.Attr &^= AttrBlink
 		case 27:
@@ -376,9 +380,11 @@ func (t *Terminal) sgr(p *Params) {
 				st.Fg = c
 			case v == 48:
 				st.Bg = c
+			case v == 58:
+				st.UnderlineColor = c
 			}
-			// 58 (underline color) is parsed so its arguments are not
-			// taken as attributes; it is drawn from M3.
+		case 59:
+			st.UnderlineColor = ColorDefault
 		default:
 			switch {
 			case v >= 30 && v <= 37:

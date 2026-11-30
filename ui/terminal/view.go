@@ -122,8 +122,10 @@ type viewState struct {
 	fastAwaitText bool
 	fastDeferred  bool
 
-	m       metrics
-	started bool
+	m             metrics
+	baseScheme    Scheme
+	baseSchemeSet bool
+	started       bool
 	// cols×rows is the size last sent to the Terminal, at lastResize.
 	cols, rows int
 	lastResize time.Time
