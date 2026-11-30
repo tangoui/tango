@@ -25,9 +25,10 @@ import (
 )
 
 var (
-	_ platform.Notifier      = (*backend)(nil)
-	_ platform.Hotkeys       = (*backend)(nil)
-	_ platform.ClipboardRich = (*backend)(nil)
+	_ platform.Notifier            = (*backend)(nil)
+	_ platform.NotificationRemover = (*backend)(nil)
+	_ platform.Hotkeys             = (*backend)(nil)
+	_ platform.ClipboardRich       = (*backend)(nil)
 )
 
 var (
@@ -132,14 +133,23 @@ const (
 )
 
 var (
-	notifyConn   ptr
-	notifyClicks = map[uint32]func(){} // server id -> click, main thread
-	notifySubOK  bool
+	notifyConn    ptr
+	notifyEntries = map[nativeNotification]notificationEntry{} // main thread
 
 	// GDBusSignalCallback(conn, sender, path, iface, signal, params, data).
 	notifySignalCB     ptr
 	notifySignalCBOnce sync.Once
 )
+
+type nativeNotification struct {
+	owner string // unique bus name, so a restarted service cannot reuse our IDs
+	id    uint32
+}
+
+type notificationEntry struct {
+	id    string // Tango ID
+	click func()
+}
 
 func notifyConnection() (ptr, error) {
 	if err := loadSystemLibs(); err != nil {
@@ -156,7 +166,10 @@ func notifyConnection() (ptr, error) {
 	notifyConn = c
 	notifySignalCBOnce.Do(func() {
 		notifySignalCB = purego.NewCallback(func(conn, sender, path, iface, signal, params, data ptr) {
-			onNotifySignal(goStr(signal), params)
+			idv := gVariantGetChildValue(params, 0)
+			native := nativeNotification{owner: goStr(sender), id: gVariantGetUint32(idv)}
+			gVariantUnref(idv)
+			handleNotifySignal(native, goStr(signal))
 		})
 	})
 	for _, member := range []string{"ActionInvoked", "NotificationClosed"} {
@@ -165,23 +178,21 @@ func notifyConnection() (ptr, error) {
 	return c, nil
 }
 
-// onNotifySignal runs on the main loop (the subscription's context).
-func onNotifySignal(signal string, params ptr) {
-	idv := gVariantGetChildValue(params, 0)
-	nid := gVariantGetUint32(idv)
-	gVariantUnref(idv)
-	fn, ok := notifyClicks[nid]
+// handleNotifySignal runs on the main loop (the subscription's context).
+func handleNotifySignal(native nativeNotification, signal string) {
+	entry, ok := notifyEntries[native]
 	if !ok {
 		return
 	}
 	switch signal {
 	case "ActionInvoked":
-		delete(notifyClicks, nid)
-		if fn != nil {
-			fn()
+		if click := entry.click; click != nil {
+			entry.click = nil
+			notifyEntries[native] = entry
+			click()
 		}
 	case "NotificationClosed":
-		delete(notifyClicks, nid)
+		delete(notifyEntries, native)
 	}
 }
 
@@ -203,23 +214,82 @@ func (b *backend) Notify(n platform.Notification, onClick func()) error {
 			name = filepath.Base(exe)
 		}
 	}
+	owner, err := notifyOwner(conn)
+	if err != nil {
+		return err
+	}
+	for native := range notifyEntries {
+		if native.owner != owner {
+			delete(notifyEntries, native)
+		}
+	}
 	text := notifyArgs(name, b.opts.ID, n.Title, n.Subtitle, n.Body, n.Silent)
-	var gerr ptr
-	params := gVariantParse(0, text, 0, 0, &gerr)
-	if params == 0 {
-		return fmt.Errorf("tango/linux: building notification: %s", gErrorMessage(gerr))
+	reply, err := dbusCall(conn, owner, notifyPath, notifyBus, "Notify", text, 5000)
+	if err != nil {
+		return err
 	}
-	defer gVariantUnref(params)
-	reply := gDBusConnectionCallSync(conn, notifyBus, notifyPath, notifyBus, "Notify", params, 0, 0, 5000, 0, &gerr)
-	if reply == 0 {
-		return fmt.Errorf("tango/linux: Notify: %s", gErrorMessage(gerr))
-	}
+	defer gVariantUnref(reply)
 	idv := gVariantGetChildValue(reply, 0)
 	nid := gVariantGetUint32(idv)
 	gVariantUnref(idv)
-	gVariantUnref(reply)
-	notifyClicks[nid] = onClick
+	notifyEntries[nativeNotification{owner: owner, id: nid}] = notificationEntry{id: n.ID, click: onClick}
 	return nil
+}
+
+func notifyOwner(conn ptr) (string, error) {
+	const bus, path = "org.freedesktop.DBus", "/org/freedesktop/DBus"
+	const name = "('org.freedesktop.Notifications',)"
+	reply, err := dbusCall(conn, bus, path, bus, "GetNameOwner", name, 5000)
+	if isMissing(err) {
+		// Preserve D-Bus activation for a service that is installed but
+		// has not started yet.
+		started, startErr := dbusCall(conn, bus, path, bus, "StartServiceByName", "('org.freedesktop.Notifications', uint32 0)", 5000)
+		if startErr != nil {
+			return "", startErr
+		}
+		gVariantUnref(started)
+		reply, err = dbusCall(conn, bus, path, bus, "GetNameOwner", name, 5000)
+	}
+	if err != nil {
+		return "", err
+	}
+	defer gVariantUnref(reply)
+	child := gVariantGetChildValue(reply, 0)
+	defer gVariantUnref(child)
+	return goStr(gVariantGetString(child, 0)), nil
+}
+
+func notifyCloseArgs(id uint32) string {
+	return fmt.Sprintf("(uint32 %d,)", id)
+}
+
+func closeNativeNotification(native nativeNotification) error {
+	reply, err := dbusCall(notifyConn, native.owner, notifyPath, notifyBus, "CloseNotification", notifyCloseArgs(native.id), 5000)
+	if err != nil && !isMissing(err) {
+		return err
+	}
+	if reply != 0 {
+		gVariantUnref(reply)
+	}
+	delete(notifyEntries, native)
+	return nil
+}
+
+func (b *backend) RemoveDeliveredNotification(id string) error {
+	for native, entry := range notifyEntries {
+		if entry.id == id {
+			return closeNativeNotification(native)
+		}
+	}
+	return nil
+}
+
+func (b *backend) RemoveAllDeliveredNotifications() error {
+	var result error
+	for native := range notifyEntries {
+		result = errors.Join(result, closeNativeNotification(native))
+	}
+	return result
 }
 
 // ---------------------------------------------------------------------------
