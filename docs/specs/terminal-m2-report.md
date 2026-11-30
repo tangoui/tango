@@ -6,7 +6,7 @@
 
 `ui/terminal/vt` 保存主屏、备用屏、回滚、保存光标、滚动区域、制表位、字符集、输入模式和链接状态。改变列宽时主屏重排，备用屏保留固定网格。快照在原屏幕身份或坐标失效时更新布局版本，视图据此重算现有搜索查询和选区坐标。终端输入通道处理应用键盘、鼠标、焦点、备用屏滚轮和括号粘贴。视图绘制 DEC 线框、块字符和双高行，通过应用回调打开 OSC 8 链接。 `sys/pty` 增加子进程信号接口。终端及 PTY 的 API golden 已同步。
 
-实际路径范围为 `ui/terminal/**`、`sys/pty/**`、`api/go/ui_terminal_vt.txt`、`api/go/sys_pty.txt`、`examples/terminal/e2e_test.go`、实施计划和本报告。
+实际路径范围为 `ui/terminal/**`、`sys/pty/**`、公共 UI 的 `ui/{context,input_hook,input_hook_test,runner}.go`、三个 API golden、`examples/terminal/e2e_test.go`、实施计划和本报告。
 
 | 提交 | 内容 |
 | --- | --- |
@@ -20,6 +20,7 @@
 | `3a2a5b8f` | 设备回复、OSC 8 链接和 PTY Signal |
 | `cc30da56` | 七种程序的参考回放、后台 Vim 测试及重排回归 |
 | `fcebcc38` | 50 页原生 xterm 参考和解析热路径 |
+| `9b1a6920` | 实验性 `Context.TerminalFocus`，修复卸载、共享终端和窗口复焦的上报 |
 
 报告提交可在 `git log --oneline 166d18ac..HEAD` 查到。作者与提交者使用 `tango <903300326@qq.com>`。
 
@@ -73,6 +74,8 @@ Apple M4、Go 1.27.2。用同一套输入和基线提交交替复测，编译后
 
 首轮自适应跑法的 Cat 中位数为 196.14 MB/s。固定迭代并限制运行时核数的第一组中位数为 284.81 MB/s，对该组基线的 327.29 MB/s 仍慢约 13%。优化普通 ASCII 打印、整屏滚动检查以及完整 `CSI 0 m` 的解析后，五轮交替 Cat 复测中位数为 **320.72 MB/s**，该组基线为 **297.91 MB/s**。普通 10,000×200 回滚使用 17.77 MiB Go 堆增量。每个格写入 32 个重复组合码点的压力样本为 233.10 MiB，每格仍限制保留 16 个附加码点。该压力样本和滚动重排的瞬时内存峰值值得在后续性能任务分别测量。
 
+焦点回调补丁复跑三组 500 次 `BenchmarkViewFrameIdle`，补丁前后均为 960 B/op、21 allocs/op，中位耗时从 88.32 µs 到 89.06 µs。未注册焦点回调的普通 UI 帧在分配测试中为 0 allocs/op。
+
 ## 验证命令
 
 | 命令 | 结果 |
@@ -81,7 +84,7 @@ Apple M4、Go 1.27.2。用同一套输入和基线提交交替复测，编译后
 | `go test -race -p 4 ./ui/terminal/... ./sys/pty/...` | 通过 |
 | `go test -p 4 ./ui/terminal/vt -run '^(TestReplay|TestVttestRecordings)$'` | 通过 |
 | `go test -p 4 ./ui/terminal/vt -run '^TestReplay'` | 通过，含七种程序及检查点完整性 |
-| `TANGO_E2E=1 TANGO_LAUNCH_BACKGROUND=1 go test -p 4 ./examples/terminal -run '^TestAccept' -count=1 -v` | 原有两个后台验收用例通过；新增 `-run '^TestAcceptFullscreenReplay$'` 单跑通过 |
+| `TANGO_E2E=1 TANGO_LAUNCH_BACKGROUND=1 go test -p 4 ./examples/terminal -run '^TestAccept' -count=1 -v` | 焦点补丁前原有两个后台验收用例通过，新增 Vim 用例单跑通过。补丁后的重跑在窗口打开后找不到 Terminal 无障碍节点。在补丁前的 `f469e044` 单跑 `TestAcceptFullscreenReplay` 同时复现该故障 |
 | `go test -p 4 ./ui/terminal/vt -run '^$' -fuzz '^FuzzParser$' -fuzztime 30s -parallel 2` 及 `FuzzTerminal` | 两项各 30 秒通过，最终复跑分别执行 292,372 和 323,214 例 |
 | `GOOS=linux GOARCH=386 CGO_ENABLED=0 go test -p 4 -c -o vt-linux386.test ./ui/terminal/vt`，在录制容器运行测试二进制 | 通过 |
 | `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -p 4 -c -o pty.test.exe ./sys/pty` | 交叉编译通过 |
@@ -92,7 +95,9 @@ Apple M4、Go 1.27.2。用同一套输入和基线提交交替复测，编译后
 | `go test -p 4 ./...` | 首轮发现 terminal-workspace 隐藏输出的重排回归，已修复并复测通过 |
 | `go test -p 4 -timeout 90s ./...` | 全仓复跑的 `examples/ui-gallery`、`ui` 和 `ui/editor` 超时。本地 main 对这三包复跑时 Gallery、UI 各在 120 秒超时，editor 用时 109.9 秒 |
 | `go test -p 4 -timeout 5m ./...` | 仅 `examples/ui-gallery` 的 `TestGalleryTextContrast` 在 5 分钟超时，其余包通过 |
-| `go test -p 4 ./ui/terminal -run '^TestViewFocusReportsOnUnmount$' -count=1` | 临时回归测试复现移除已聚焦 View 时只收到 focus-in。现有 Runner 在帧结尾清除被移除控件的焦点，该 View 已无法发出 focus-out |
+| `go test -p 4 -timeout 5m -skip '^TestGalleryTextContrast$' ./...` | 焦点补丁后的全仓复跑通过 |
+| `go test -p 4 ./ui ./ui/terminal/... -run '^Test(TerminalFocusUnregisteredFrameAllocations|ViewFocusReports|ViewFocusReportsOnUnmount|SharedTerminalFocusTransfer)$' -count=1` | 通过。修复前已复现终端卸载漏报和双视图切换重复上报 |
+| 上述焦点定向测试在 `./ui` 和 `./ui/terminal` 以 `-count=10` 和 `-race -count=1` 复跑 | 通过 |
 
 性能复跑先将基线和分支各自用 `go test -p 4 -c` 构建 `ui/terminal/vt` 和 `ui/terminal` 测试二进制。分别以 `-test.run '^$' -test.benchmem` 运行。VT 与视图初次固定复测用 350 次 Cat 和 250 次其余基准。优化后的 Cat 用 `-test.benchtime 400x` 复跑五组。日志在本工作树的忽略目录 `.superpowers/sdd/2026-11-30-terminal-m2`。
 
@@ -101,5 +106,5 @@ Apple M4、Go 1.27.2。用同一套输入和基线提交交替复测，编译后
 - 前台 macOS 测量由协调者安排。`go run ./examples/terminal -auto -quit-after 20s` 三轮各 100 键，验收 p95 ≤17 ms、p99 ≤18 ms。`-bench-cat` 输入 50 MB，和历史下限 89 MB/s、57 fps 比较。
 - macOS 与 Linux 前台打开 Vim、htop、tmux、less、man、nano、top。检查真实键鼠、Shift 绕过、鼠标拖出控件、改窗口列数、IME 失焦复焦、OSC 8 链接及恢复主屏。在 Windows ConPTY 核对同等行为，并实测 Signal、尺寸零值、关闭及尾帧。在 iOS/Android 模拟器用回放连接验证渲染与软键盘。
 - Claude Code 与 Codex CLI 在 Tango 终端示例里实跑。检查进入、滚动输出、审批提示和退出，交接给协调者。两种工具的输出均未录制。
-- 控件移除及多个视图共用终端时的焦点上报生命周期、模拟器常规基准以外的重排峰值、Windows 慢读尾帧、前台双高绘制观感和 M1 台账中推迟的事项保留待测。历史 DEC 硬件模式、附加字符集及 M3 协议以终端规格的后续工作为准。
+- 模拟器常规基准以外的重排峰值、Windows 慢读尾帧、前台双高绘制观感和 M1 台账中推迟的事项保留待测。历史 DEC 硬件模式、附加字符集及 M3 协议以终端规格的后续工作为准。
 - 终端状态编码与重放由独立任务处理。M2 将所需的屏幕和协议状态放在 VT。
