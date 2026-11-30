@@ -153,15 +153,33 @@ func (s *Screen) ScrollUp(top, bottom int) {
 	}
 	// The slot now at the last row is free. Rows below the region keep
 	// their place, so move the free slot up to row bottom.
-	free := *s.Line(s.rows - 1)
-	for y := s.rows - 1; y > bottom; y-- {
-		*s.Line(y) = *s.Line(y - 1)
-		s.Line(y).Dirty = true
+	last := s.Line(s.rows - 1)
+	if bottom == s.rows-1 {
+		last.clear(s.cols)
+	} else {
+		free := *last
+		for y := s.rows - 1; y > bottom; y-- {
+			dst := s.Line(y)
+			*dst = *s.Line(y - 1)
+			dst.Dirty = true
+		}
+		free.clear(s.cols)
+		*s.Line(bottom) = free
 	}
-	free.clear(s.cols)
-	*s.Line(bottom) = free
-	for y := 0; y < bottom; y++ {
-		s.Line(y).Dirty = true
+	// Flag the shifted rows in physical ring order. At most two spans
+	// are needed even when the live screen crosses the end of the ring.
+	start := s.head + s.sbLen
+	if start >= len(s.ring) {
+		start -= len(s.ring)
+	}
+	n := min(bottom, len(s.ring)-start)
+	markLinesDirty(s.ring[start : start+n])
+	markLinesDirty(s.ring[:bottom-n])
+}
+
+func markLinesDirty(lines []Line) {
+	for i := range lines {
+		lines[i].Dirty = true
 	}
 }
 
