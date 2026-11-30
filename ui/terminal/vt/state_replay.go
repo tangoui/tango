@@ -32,7 +32,9 @@ var (
 
 // AppendState appends a replay prelude for a same-size [NewReplayTarget].
 // Serialize the call with terminal access and resume with the PTY bytes
-// immediately following the capture. An error leaves dst unchanged.
+// immediately following the capture. Version 1 limits the decoded prelude
+// to 128 MiB and the sum of its grids to 16 Mi cells. An error leaves dst
+// unchanged.
 func (t *Terminal) AppendState(dst []byte, options StateOptions) ([]byte, error) {
 	payload := t.encodeReplay(options)
 	if payload == nil {

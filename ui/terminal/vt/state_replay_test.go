@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"math/rand"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -412,4 +414,179 @@ func TestStateReplaySynchronizedOutput(t *testing.T) {
 		current.ViewLine(0).Cells[4].Rune != '!' || got.Modes().SyncOutput {
 		t.Fatal("sync end did not publish the continued live state")
 	}
+}
+
+func TestStateReplayRecordings(t *testing.T) {
+	dir := filepath.Join("testdata", "replay")
+	var files []string
+	for _, ext := range []string{"*.vt", "*.ops"} {
+		matches, err := filepath.Glob(filepath.Join(dir, ext))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, matches...)
+	}
+	if len(files) == 0 {
+		t.Fatal("no replay recordings")
+	}
+	for _, path := range files {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			cols, rows := readSize(t, path[:len(path)-len(filepath.Ext(path))]+".size")
+			steps := readSteps(t, path)
+			type operation struct {
+				data   []byte
+				resize []int
+			}
+			var ops []operation
+			var length int
+			for _, step := range steps {
+				if step.Resize != nil {
+					ops = append(ops, operation{resize: step.Resize})
+					length++
+				}
+				data := step.WriteBase64
+				if step.Write != nil {
+					data = []byte(*step.Write)
+				}
+				if len(data) != 0 {
+					ops = append(ops, operation{data: data})
+					length += len(data)
+				}
+			}
+			// Count each resize as one position alongside the byte stream.
+			rng := rand.New(rand.NewSource(8))
+			for trial := range 10 {
+				cut := length
+				switch trial {
+				case 0:
+					cut = 0
+				case 1:
+				default:
+					cut = rng.Intn(length + 1)
+				}
+				t.Run(fmt.Sprint(cut), func(t *testing.T) {
+					var srcReplies, gotReplies bytes.Buffer
+					src := New(Options{Cols: cols, Rows: rows, Reply: func(b []byte) { srcReplies.Write(b) }})
+					var target *Terminal
+					attach := func() {
+						srcReplies.Reset()
+						target = restoreState(t, src, Options{Reply: func(b []byte) { gotReplies.Write(b) }},
+							stateStream(t, src, StateOptions{}), 241)
+						assertStateEqual(t, src, target)
+					}
+					pos := 0
+					for _, op := range ops {
+						if target == nil && cut == pos {
+							attach()
+						}
+						if op.resize != nil {
+							src.Resize(op.resize[0], op.resize[1])
+							if target != nil {
+								target.Resize(op.resize[0], op.resize[1])
+							}
+							pos++
+							continue
+						}
+						data := op.data
+						if target == nil && cut < pos+len(data) {
+							n := cut - pos
+							src.Write(data[:n])
+							data = data[n:]
+							attach()
+						}
+						src.Write(data)
+						if target != nil {
+							target.Write(data)
+						}
+						pos += len(op.data)
+					}
+					if target == nil {
+						attach()
+					}
+					assertStateEqual(t, src, target)
+					if !bytes.Equal(srcReplies.Bytes(), gotReplies.Bytes()) {
+						t.Fatalf("suffix replies: want %q, got %q", srcReplies.Bytes(), gotReplies.Bytes())
+					}
+				})
+			}
+		})
+	}
+}
+
+func FuzzStateReplay(f *testing.F) {
+	for i, s := range []string{
+		"abc\u0301👩\u200d💻🇦🇺\xe2\x82X", "\x1b[2;\a3H\x1b[?1;25s",
+		"\x1b]2;test\x1b\\\x1bP+q5463\x1b\\", "\x1b[?2026htext\x1b[?2026l",
+		"\x1b[?1049hwide界\x1b[?1049l", "\x1b[?40;3h\x1b#3hello",
+	} {
+		f.Add([]byte(s), uint32(i+3), uint32(0x85127e9a+i))
+	}
+	f.Fuzz(func(t *testing.T, data []byte, split, sizes uint32) {
+		if len(data) > 16384 {
+			return
+		}
+		cut := int(split % uint32(len(data)+1))
+		dim := func(shift uint) (int, int) {
+			v := sizes >> shift
+			return 1 + int(v&15), 1 + int(v>>4&7)
+		}
+		var sourceReplies, targetReplies []byte
+		cols, rows := dim(0)
+		src := New(Options{Cols: cols, Rows: rows, Scrollback: 12,
+			Reply: func(b []byte) { sourceReplies = append(sourceReplies, b...) }})
+		src.Write(data[:cut/2])
+		src.Resize(dim(8))
+		src.Write(data[cut/2 : cut])
+		sourceReplies = nil
+		got := restoreState(t, src, Options{Reply: func(b []byte) { targetReplies = append(targetReplies, b...) }},
+			stateStream(t, src, StateOptions{}), 1+int(sizes%511))
+		assertStateEqual(t, src, got)
+		tail := data[cut:]
+		for _, term := range []*Terminal{src, got} {
+			term.Write(tail[:len(tail)/2])
+			term.Resize(dim(16))
+			term.Write(tail[len(tail)/2:])
+		}
+		assertStateEqual(t, src, got)
+		if !bytes.Equal(sourceReplies, targetReplies) {
+			t.Fatalf("suffix replies: want %q, got %q", sourceReplies, targetReplies)
+		}
+	})
+}
+
+func FuzzStateReplayFrames(f *testing.F) {
+	src := New(Options{Cols: 12, Rows: 4})
+	src.Write([]byte("e\u0301\x1b[?2026h\x1b]133;A\x07\x1b[?45"))
+	f.Add(src.encodeReplay(StateOptions{}), true)
+	f.Add([]byte("\x1bP>2+zAA==\x1b\\"), false)
+	f.Add([]byte{12, 4, 0xff}, true)
+	f.Fuzz(func(t *testing.T, input []byte, pack bool) {
+		if len(input) > 4096 {
+			return
+		}
+		if pack {
+			frame := append([]byte(nil), replayPrefix...)
+			frame = replayBase64.AppendEncode(frame, input)
+			frame = append(frame, replayEnd...)
+			frame = append(frame, replayPrefix...)
+			input = append(frame, replayEnd...)
+		}
+		calls, events := 0, 0
+		var rejected error
+		dst := NewReplayTarget(Options{Cols: 12, Rows: 4, OnEvent: func(Event) { events++ }}, func(err error) {
+			calls++
+			rejected = err
+		})
+		for i := 0; i < len(input); i += 13 {
+			dst.Write(input[i:min(i+13, len(input))])
+		}
+		if calls > 1 || pack && events != 0 {
+			t.Fatal("prelude emitted callbacks more than once or replayed historical events")
+		}
+		if calls == 0 || rejected != nil {
+			if dst.Screen().Line(0).Cells[0] != BlankCell || dst.Title() != "" {
+				t.Fatal("invalid or incomplete prelude installed terminal state")
+			}
+		}
+	})
 }

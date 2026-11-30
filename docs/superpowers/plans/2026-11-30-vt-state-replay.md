@@ -20,11 +20,12 @@
 | `docs/specs/terminal-state-replay.md` | 使用合同、协议、验证、性能及交付说明 |
 
 ```go
-func (t *Terminal) AppendState(dst []byte) ([]byte, error)
+type StateOptions struct { MaxHistory int }
+func (t *Terminal) AppendState(dst []byte, options StateOptions) ([]byte, error)
 func NewReplayTarget(o Options, done func(error)) *Terminal
 ```
 
-- `AppendState` 将前导流追加到 `dst`，保留其原有前缀。遇到大小上限时返回原切片长度及错误。调用方把它与 `Write`、resize 及其他终端访问串行化，并在同一临界区确定首条增量的切点。
+- `AppendState` 将前导流追加到 `dst`，保留其原有前缀。遇到大小上限时返回原切片长度及错误。调用方把它与 `Write`、resize 及其他终端访问串行化，并在同一临界区确定首条增量的切点。`MaxHistory` 为零时保留全部历史，正数保留最近 N 行，负数只保留活动网格。截断增加 `Evicted`、收窄偏移范围，保留滚动历史容量和已有冻结视口。
 - `NewReplayTarget` 创建同尺寸的接收终端。状态和增量均使用现有 `(*Terminal).Write`。`done` 可为 nil，提供时在成功安装或拒绝前导流的 `Write` 中同步调用一次，禁止重入。调用方分开传输可信状态和 PTY 增量，只在收完可信状态后转交增量，连接中断时丢弃未完成的接收终端。编码携带源端滚动历史容量，以保持后续滚动的保留行为。
 
 ## 流格式和信任边界
@@ -33,7 +34,7 @@ func NewReplayTarget(o Options, done func(error)) *Terminal
 - 显式接收从第一字节起要求上述串连续出现。先缓冲并校验前导流，再在一次提交中安装状态。成功后立即关闭入口，同次 `Write` 的余字节交给恢复的解析器。遇到未知版本、坏帧、尺寸不符或无效记录时保留原空状态、释放缓冲并报告错误，调用方销毁接收终端。普通 `New` 及完成交接的终端都只走现有解析语义。前导流无需发查询、通知、铃声、OSC 52 或触发链接动作。
 - 授权来自宿主构造及来源隔离。宿主从受信任的本机或远端守护进程接收 `AppendState` 输出，PTY 原始字节在交接之后才进入这个接收终端。原始 PTY 输出无法启用门控，嵌在解析器挂起状态中的字节继续按普通 VT 输入处理。常规 OSC 8、OSC 133、OSC 633 原有行为继续由现有 handler 处理。
 - 二进制使用定义明确的字段顺序与宽度，避免直接复制 Go 对象布局。顺序为终端元数据、链接注册表、主屏、可选备用屏、可选冻结视口、解析器。整数派生长度用无符号 varint，小端定宽值用于单元格、颜色等批量字段。解码后的总量上限为 128 MiB。构造单元格切片、样式表、标记和字符串前，验证记录长度、尺寸乘积及剩余字节。逐行布局避免按声明的历史长度一次性分配大网格。完整安装前核对终止位置并拒绝多余记录。
-- 屏幕块保存列数、行数、历史容量和长度、视口偏移、移除计数及样式表，然后按从最旧历史到最后一行的顺序编码网格。每行保存软换行和 `RowSize`。单元格记录是 4 字节 rune、2 字节样式索引、1 字节宽度，另有按列排列的组合 rune 和提示符列。保留样式表顺序、`backoff`、`refused`、`evicted`，以保留满表压缩和拒绝新样式的行为。保留 OSC 8 ID 原值、全部有效映射及分配游标，过期 ID 继续解析为空。复用 VT 原有颜色、行、cursor 和链接结构来安装经校验的字段。
+- 屏幕块保存历史容量和长度、视口偏移、移除计数及样式表，然后按从最旧保留历史到最后一行的顺序编码网格。每行保存软换行和 `RowSize`，省略行尾默认空白格。相邻同样式、同宽度单元格按游程存储，rune 用 varint，并另存组合 rune 和提示符列。所有网格合计最多 16,777,216 格，约束空白压缩后的展开分配。保留样式表顺序、`backoff`、`refused`、`evicted`，以保留满表压缩和拒绝新样式的行为。保留 OSC 8 ID 原值、全部有效映射及分配游标，过期 ID 继续解析为空。复用 VT 原有颜色、行、cursor 和链接结构来安装经校验的字段。
 - 服务端的 `Parser` 直接序列化继续解析所用的状态，包括尚未提交的 OSC/DCS 内容及 `afterString`。不保留已执行的原始前缀，避免重复执行 CSI 中的 C0 控制字符。恢复时重绑定接收端的 handler。前导流识别在终端入口完成，避免在 `Parser.step` 内替换正在执行的解析器或在每个输入字节上增加分支。
 
 ## 等价性及可见的例外
@@ -90,5 +91,7 @@ func NewReplayTarget(o Options, done func(error)) *Terminal
 - [ ] 在 `site` 下运行 `node tools/checklinks.mjs` 并保留退出码与输出，`^docs/` 开头的失效链接为 0。基线未生成站点资产时有 541 条 `site/` 诊断，按需要使用独立 worktree 生成资产或记录基线。报告检查通过后提交 `docs(vt): report terminal state replay verification`。交接时列完整提交及报告路径。
 
 ## 工作树和评审
+
+评审补充的验收项是三类 10,000×200 历史的线上体积（满行样式文本、稀疏 shell、空行）、稀疏 shell 相比 7 字节固定单元格方案至少缩小 5 倍、截断历史的等价性例外，以及拒绝高版本后宿主以空终端接续 PTY 增量。用 `TestStateReplayCompressesSparseRows`、`TestStateReplayHistoryLimit`、`TestStateReplayInvalidFrames/higher_version` 和性能报告验收。
 
 在 `/Users/admin/min/tango-vt-replay` 的 `feat/vt-state-replay` 上工作，基线 `4b2dbf54`。提交作者及提交者均为 `tango <903300326@qq.com>`，提交范围限该分支，不合并 main、不推送。逐任务先证实失败再实现，关键节点使用 `agent-progress note`。计划提交后按 T8 指定的 Orca `ask` 送审并结束本轮，收到通过回复后自行实施。
