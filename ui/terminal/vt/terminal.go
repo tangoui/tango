@@ -1,11 +1,5 @@
 package vt
 
-import (
-	"bytes"
-	"strings"
-	"unicode/utf8"
-)
-
 // Options configures a [Terminal].
 type Options struct {
 	Cols, Rows int // size in cells; raised to at least 1
@@ -16,6 +10,9 @@ type Options struct {
 	// such as cursor position and device attribute reports. It is called
 	// during Write and may be nil. b is only valid during the call.
 	Reply func(b []byte)
+	// OnEvent runs synchronously during Write. It may be nil. It must
+	// return promptly and must not reenter the terminal.
+	OnEvent func(Event)
 }
 
 // DefaultScrollback is the scrollback length used when
@@ -65,6 +62,7 @@ type Terminal struct {
 	p                  *Parser
 	s                  *Screen
 	reply              func([]byte)
+	onEvent            func(Event)
 	primary, alternate *Screen
 	inactiveCursor     screenCursor
 	altSave            savedCursor
@@ -103,6 +101,7 @@ type Terminal struct {
 	saved                                                                       savedCursor
 	modes                                                                       Modes
 	title                                                                       string
+	directory                                                                   Directory
 	cursorStyle                                                                 CursorStyle
 	scoX, scoY                                                                  int
 	charset                                                                     charsetState
@@ -128,7 +127,7 @@ func New(o Options) *Terminal {
 	if sb == 0 {
 		sb = DefaultScrollback
 	}
-	t := &Terminal{reply: o.Reply, modes: defaultModes()}
+	t := &Terminal{reply: o.Reply, onEvent: o.OnEvent, modes: defaultModes()}
 	t.s = NewScreen(o.Cols, o.Rows, max(sb, 0))
 	t.primary = t.s
 	t.saved.autoWrap = true
@@ -556,6 +555,10 @@ func (t *Terminal) sendReply(b []byte) {
 // execute handles a C0 control.
 func (t *Terminal) execute(c byte) {
 	switch c {
+	case 0x07: // BEL
+		if t.onEvent != nil {
+			t.onEvent(Event{Kind: EventBell})
+		}
 	case 0x08: // BS
 		if t.reverseWrap && t.modes.AutoWrap && t.cx == t.carriageColumn() && t.cy > t.margins.top && t.s.Line(t.cy-1).Wrapped {
 			t.cy--
@@ -649,6 +652,7 @@ func (t *Terminal) resetAll() {
 	t.pen, t.penOK = Style{}, false
 	t.links = links{next: t.links.next}
 	t.modes = defaultModes()
+	t.directory = Directory{}
 	t.resetMargins()
 	t.cursorStyle = CursorDefault
 	t.charset = charsetState{}
@@ -658,30 +662,6 @@ func (t *Terminal) resetAll() {
 	t.insertMode, t.newlineMode, t.allowColumns, t.keepColumns, t.columnMode, t.reverseWrap = false, false, false, false, false, false
 	t.layoutVersion++
 	t.markAll()
-}
-
-// osc handles an operating system command.
-func (t *Terminal) osc(data []byte) {
-	// Look at the command before converting: ignored payloads can be
-	// up to 1 MB.
-	cmd, rest, ok := bytes.Cut(data, []byte(";"))
-	if !ok {
-		return
-	}
-	switch string(cmd) {
-	case "8":
-		t.setLink(rest)
-	case "0", "2":
-		arg := strings.ToValidUTF8(string(rest[:min(len(rest), maxTitle+utf8.UTFMax)]), "�")
-		if len(arg) > maxTitle {
-			end := maxTitle
-			for !utf8.RuneStart(arg[end]) {
-				end--
-			}
-			arg = arg[:end]
-		}
-		t.title = arg
-	}
 }
 
 // handler is the [Handler] the terminal's parser reports to. It is a

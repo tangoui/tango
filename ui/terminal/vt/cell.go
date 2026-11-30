@@ -88,6 +88,8 @@ type Line struct {
 	// comb holds the combining marks of cells that have any, sorted by
 	// column. Most lines have none.
 	comb []combMarks
+	// prompts holds sorted prompt-start columns on this row.
+	prompts []int
 }
 
 // combMarks are the combining marks that follow the base character in
@@ -195,6 +197,7 @@ func (l *Line) clear(cols int) {
 	FillBlank(l.Cells)
 	clear(l.comb)
 	l.comb = l.comb[:0]
+	l.prompts = l.prompts[:0]
 	l.Wrapped = false
 	l.Size = RowSingle
 	l.Dirty = true

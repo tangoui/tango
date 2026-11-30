@@ -36,6 +36,10 @@ type Options struct {
 	// ends: err is nil at EOF or when [Terminal.Close] ended it,
 	// otherwise the read error. It may call [Terminal.Close].
 	OnExit func(err error)
+	// OnEvent receives program events synchronously during VT writes with
+	// the terminal lock held. It must be nonblocking and must not reenter
+	// the terminal.
+	OnEvent func(vt.Event)
 }
 
 const (
@@ -81,6 +85,7 @@ type Terminal struct {
 	widthPx, heightPx int
 	resizeVersion     uint64
 	focusedView       *viewState // guarded by mu
+	prompt            promptNavigation
 
 	conn   Conn
 	onExit func(error)
@@ -139,6 +144,7 @@ func New(o Options) *Terminal {
 		Rows:       defaultRows,
 		Scrollback: o.Scrollback,
 		Reply:      t.reply,
+		OnEvent:    o.OnEvent,
 	})
 	return t
 }
