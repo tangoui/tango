@@ -18,6 +18,7 @@ func TestLogDir(t *testing.T) {
 		{"darwin", "/Users/a", "/Users/a/Library/Caches", "", "/Users/a/Library/Logs/Tango Pinyin"},
 		{"linux", "/home/a", "/home/a/.cache", "/home/a/.st", "/home/a/.st/tango-pinyin"},
 		{"linux", "/home/a", "/home/a/.cache", "", "/home/a/.local/state/tango-pinyin"},
+		{"linux", "/home/a", "/home/a/.cache", "state", "/home/a/.local/state/tango-pinyin"},
 		{"darwin", "", "", "", ""},
 	} {
 		if got := logDir(tc.goos, tc.home, tc.cache, tc.state); got != tc.want {

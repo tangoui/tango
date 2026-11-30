@@ -14,8 +14,8 @@ func TestInputModeIconPoints(t *testing.T) {
 		w, h float64
 		ok   bool
 	}{
-		{"../../examples/inputmethod/icons/zh.tiff", 16, 16, true},
-		{"../../examples/inputmethod/icons/en.tiff", 16, 16, true},
+		{"testdata/ime-icons/zh.tiff", 16, 16, true},
+		{"testdata/ime-icons/en.tiff", 16, 16, true},
 	} {
 		data, err := os.ReadFile(tc.file)
 		if err != nil {

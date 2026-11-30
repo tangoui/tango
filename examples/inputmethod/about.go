@@ -36,7 +36,7 @@ func logDir(goos, home, cache, xdgState string) string {
 		}
 		return path.Join(home, "Library", "Logs", "Tango Pinyin")
 	default:
-		if xdgState != "" {
+		if path.IsAbs(xdgState) {
 			return path.Join(xdgState, "tango-pinyin")
 		}
 		if home == "" {

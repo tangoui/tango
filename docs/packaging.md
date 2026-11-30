@@ -191,7 +191,7 @@ SectionEnd
 - `language` 是输入法的主要语言，默认为 `zh-Hans`。
 - `icon` 是项目内的菜单图标 PNG。省略时使用应用图标（如果有）。
 - `connection` 默认为 `<id>_Connection`。macOS 从应用包读取该值。若在 `ime.Handler.Connection` 中设置覆盖值，两者必须一致。
-- `modes` 按显示顺序声明可选模式。每项需要唯一的 `id`、显示名 `label` 和状态短文字 `short`。应用用 `ime.SetMode` 传入模式 `id`。macOS 输入源 ID 采用 `<应用 id>.<模式 id>`。模式 `en` 的语言为英语，其余模式沿用 `language`。每个模式可以覆盖菜单图标，省略时使用输入法的默认图标。输入菜单按 16×16 pt 绘制模式图标：用 16 pt 的 PDF，或包含 16 px（72 dpi）和 32 px（144 dpi）两张图的 TIFF，风格建议与系统一致（实心圆角方块，字镂空）。尺寸不对时图标会和系统的图标错位，`tan build` 会给出警告。示例的图标由 `examples/inputmethod/icons/gen.swift` 生成。
+- `modes` 按显示顺序声明可选模式。每项需要唯一的 `id`、显示名 `label` 和状态短文字 `short`。应用用 `ime.SetMode` 传入模式 `id`。macOS 输入源 ID 采用 `<应用 id>.<模式 id>`。模式 `en` 的语言为英语，其余模式沿用 `language`。每个模式可以覆盖菜单图标，省略时使用输入法的默认图标。输入菜单按 16×16 pt 绘制模式图标：用 16 pt 的 PDF，或包含 16 px（72 dpi）和 32 px（144 dpi）两张图的 TIFF，风格建议与系统一致（实心圆角方块，字镂空）。尺寸不对时图标会和系统的图标错位。`tan build` 会检查可读取尺寸的 TIFF 和 PNG；PDF 的页面尺寸需自行确认。示例的图标由 `examples/inputmethod/icons/gen.swift` 生成。
 - `windows.clsid`、`windows.profile` 和 `windows.langid` 配置 Windows TSF 注册。`linux.ibus` 和 `linux.fcitx5` 配置 Linux 引擎名称。
 
 `macos.inputMethod` 是已弃用的兼容别名。迁移时把整个配置段移到顶层，两种写法只能使用一种。
