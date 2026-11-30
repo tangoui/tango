@@ -75,6 +75,12 @@ func main() {
 			if err != nil && !errors.Is(err, tango.ErrUnsupported) {
 				log.Printf("Tango Pinyin candidates: %v", err)
 			}
+			// Only the Windows bridge has a key deadline that a slow first
+			// panel frame can miss.
+			if candidates != nil && runtime.GOOS == "windows" {
+				done := candidates.warm()
+				time.AfterFunc(time.Second, func() { app.Post(done) })
+			}
 		}
 		err = ime.Serve(app, ime.Handler{
 			Key: func(s *ime.Session, k ime.Key) bool {

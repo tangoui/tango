@@ -7,6 +7,7 @@ import (
 	"github.com/tangoui/tango/examples/inputmethod/engine"
 	"github.com/tangoui/tango/internal/platform/fake/faketest"
 	"github.com/tangoui/tango/sys/ime"
+	"github.com/tangoui/tango/ui/theme"
 )
 
 func TestCandidateBounds(t *testing.T) {
@@ -93,5 +94,38 @@ func TestUnknownCaretClearsPreviousSessionsCandidates(t *testing.T) {
 	})
 	if candidates.current != nil || surface.IsVisible() {
 		t.Fatal("previous session's candidates survived an unknown caret")
+	}
+}
+
+func TestWarmHidesOnlyItsOwnList(t *testing.T) {
+	a, _ := faketest.Run(t, tango.Options{})
+	surface, err := a.NewSurface(tango.SurfaceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	candidates := &candidateWindow{surface: surface, app: a, theme: theme.AntDesign()}
+
+	done := tango.Await(a, func() func() { return candidates.warm() })
+	if candidates.current == nil || !surface.IsVisible() {
+		t.Fatal("warm did not show the window")
+	}
+	if b := surface.Bounds(); b.X+b.Width > 0 || b.Y+b.Height > 0 {
+		t.Fatalf("warm window on screen at %+v", b)
+	}
+	tango.Await(a, func() bool { done(); return true })
+	if candidates.current != nil || surface.IsVisible() {
+		t.Fatal("warm window still shown after done")
+	}
+
+	// Real candidates shown before the warm-up ends stay up.
+	done = tango.Await(a, func() func() { return candidates.warm() })
+	real := &candidateList{session: new(ime.Session), words: []string{"你"}}
+	tango.Await(a, func() bool {
+		candidates.current = real
+		done()
+		return true
+	})
+	if candidates.current != real || !surface.IsVisible() {
+		t.Fatal("warm-up end hid real candidates")
 	}
 }

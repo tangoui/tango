@@ -90,6 +90,37 @@ func (w *candidateWindow) show(s *ime.Session, caret tango.Rect, words []string)
 	w.runner.Invalidate()
 }
 
+// warmWords fill the off-screen warm-up list: CJK text, as real
+// candidates are, so the font the panel needs is loaded too.
+var warmWords = []string{"你", "泥", "尼", "拟", "逆"}
+
+// warm shows the panel once off screen. The first frame of the panel and
+// the CJK font load cost more than the bridge's key deadline on some
+// machines (CPU drawing); paid during the first composition, they made
+// the next key time out and the bridge reconnect, so those keys typed
+// raw letters. The returned func hides the panel unless real candidates
+// have replaced the warm-up list by then.
+func (w *candidateWindow) warm() (done func()) {
+	list := &candidateList{words: warmWords}
+	th := w.theme
+	width := 2*th.PaddingXS + float32(len(warmWords)-1)*th.PaddingXXS
+	for _, word := range warmWords {
+		width += float32(utf8.RuneCountInString(word)+2)*th.FontSize + 2*th.PaddingXS
+	}
+	height := int(th.ControlHeightSM + 2*th.PaddingXS)
+	w.current = list
+	w.surface.SetBounds(tango.Rect{X: -32000, Y: -32000, Width: int(math.Ceil(float64(width))), Height: height})
+	w.surface.Show()
+	if w.runner != nil {
+		w.runner.Invalidate()
+	}
+	return func() {
+		if w.current == list {
+			w.dismiss()
+		}
+	}
+}
+
 func (w *candidateWindow) hide(s *ime.Session) {
 	if w != nil && w.current != nil && w.current.session == s {
 		w.dismiss()
