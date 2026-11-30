@@ -50,7 +50,7 @@
 | `cd cmd/tan && GOWORK=off CGO_ENABLED=0 go build -p 2 -mod=readonly -o <工作树临时目录>/tan .` | 通过 |
 | `go test -p 2 ./ui/terminal/vt -run '^$' -fuzz '^FuzzParser$' -fuzztime 30s -parallel 2` 与同参数的 `FuzzTerminal` | 均通过。分别执行 223,158 和 102,692 例 |
 | `go test -p 2 -timeout 5m ./...` | `examples/ui-gallery.TestGalleryTextContrast` 和 `ui.TestPerfCollLarge/InfiniteScroll` 超时。`ui/editor.TestActiveGuideFirstCallFast` 的 5 ms 断言实测 5.40 ms。终端相关包通过，M2 报告已记录 Gallery 的基线问题 |
-| `GOFLAGS=-p=2 go test -timeout 5m -skip '^TestGalleryTextContrast$' ./...` | 运行中 |
+| `GOFLAGS=-p=2 go test -timeout 5m -skip '^TestGalleryTextContrast$' ./...` | Gallery 包通过。`ui.TestPerfProLargeRenderedAndScrolled/ProList` 超时。`ui/editor.TestManyCursorsUndoMultiChar` 的 undo 实测 54.65 ms，`TestManyCursorsTyping` 在 a.txt 中实测 110.12 ms，两者上限均为 50 ms。终端相关包通过 |
 | `go test -p 2 ./ui/editor -run '^TestActiveGuideFirstCallFast$' -count=3` | 分支 2 次超过 5 ms，基线归档 3 次通过。`go list -deps -test ./ui/editor` 未列终端包 |
 | `git diff --check 6770a5ad...HEAD` 与分支改动中全部 Go 文件的 `gofmt -l` | 通过 |
 | `npm ci --no-audit --no-fund`，`node ui/terminal/vt/internal/refgen/refgen.mjs ui/terminal/vt/testdata/replay/m3_*.ops` | 生成四组参考数据通过 |
