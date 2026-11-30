@@ -120,6 +120,21 @@
 
 最终代码上重新运行了涉及包全量单测、race、Linux/Windows 全仓 vet 及 API golden 检查，均通过。同机基准和独立用例复跑原始日志留在工作树的忽略目录 `.superpowers/sdd/2026-11-30-terminal-m3/`。
 
+### 短 ASCII 与单脏行的分配归因
+
+对 `6770a5ad` 和当前 M3 代码 `b1642d72` 使用同版 Go 编译的测试二进制，以 `GOMAXPROCS=4` 分别运行两个基准。以下 B/op 和 allocs/op 为上一轮未开启剖析的五组中位数。本节剖析只用于归因，剖析运行中的耗时不用于比较。
+
+| 基准 | 基线 B/op | M3 B/op | 基线 allocs/op | M3 allocs/op |
+| --- | ---: | ---: | ---: | ---: |
+| `BenchmarkTerminalASCII` | 4,794,612 | 4,810,939 | 4,061 | 4,062 |
+| `BenchmarkViewFrameOneDirtyRow` | 27,227 | 25,433 | 393 | 391 |
+
+- 短 ASCII 多出的 1 次分配来自 `ui/terminal/vt/screen.go:141` 的 `s.ring = append(s.ring, Line{})`。用分配对象调用图逐行比较，基线为 52 次，M3 为 65 次。12 次测量加 1 次 Go 测试校准，共 13 次完整写入，环形缓冲的每次写入扩容由 4 次变为 5 次。M3 将 `Line` 从 56 字节压缩为 40 字节。Go 1.27.2 的分配取整使基线的 slice capacity 序列为 1064、1609、2340、3218、4242，M3 为 1064、1638、2252、3072、4096、5324。4096 行输入含末尾换行，需 4097 个行槽，M3 会跨过 4096 的扩容边界。
+- 滚动创建的单元格来自 `ui/terminal/vt/cell.go:242` 的 `make([]Cell, cols)`，基线对应 `cell.go:193`。两个完整分配剖析各记录 53,261 次该分配。短 ASCII 的分配调用图以函数为单位聚合后，终端路径的净新增全部来自环形缓冲扩容。累计分配字节在 `ScrollUp` 增加 208 KiB，在 `NewScreen` 减少 208 KiB。基准的计时区间从 `vt.New` 之后开始，因此常规 B/op 只计到 `ScrollUp` 的增加。
+- 单脏行在 `ui/terminal/vt/snapshot.go:143` 复制单元格，在第 147 行让绘制和快照共用该副本。基线 `snapshot.go:117` 曾创建第二份副本。12 次测量加校准与视图初始化的调用图显示，去掉第二份副本后，共少 174 次分配与 152.25 KiB。初次绘制设置基色会分配 `Colors`，后续同色帧走已保存的方案。默认 OSC 事件回调在这两条基准路径中没有触发，也没有创建事件分配。
+
+两边对每个基准使用 `-test.run '^$' -test.bench '^<基准名>$' -test.benchtime 12x -test.memprofilerate 1 -test.memprofile <文件> -test.benchmem`。调用图以 `go tool pprof -alloc_objects -dot -diff_base=<基线剖析> <M3 二进制> <M3 剖析>` 和 `-alloc_space` 生成，并用 `-top` 按函数汇总、`-list` 按行核查。原始分配剖析及调用图输出在 `/tmp/tango-m3-perf.kxLiyYNa/profiles`。计时对照等待协调者单独放行。
+
 ## 前台实机交接
 
 - 用 `go run ./examples/terminal -renderer gpu` 打开终端。实机进 Claude Code 测 Shift+Enter、审批提示、流式输出和退出。启动 Neovim、lazygit、btop，操作导航、编辑或面板，调整窗口，确认退出后主屏和普通按键恢复。Windows、Linux 实机以及移动端软键盘、辅助键、读屏由协调者验收。
