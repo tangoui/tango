@@ -181,6 +181,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	}
 	v := w.t.Lock()
 	s := v.Screen()
+	w.syncLayout(v)
 	n := v.TakeScroll()
 	dirty, all := v.TakeDirty()
 	dirty = append(vs.dirty[:0], dirty...) // TakeDirty reuses its slice

@@ -164,13 +164,13 @@ func (t *Terminal) Title() string { return t.title }
 // Modes returns the current modes.
 func (t *Terminal) Modes() Modes { return t.modes }
 
+// LayoutVersion advances when previously obtained grid coordinates expire.
+func (t *Terminal) LayoutVersion() uint64 { return t.layoutVersion }
+
 // Resize changes the terminal to cols×rows cells (each at least 1). Lines
-// are truncated or padded, not reflowed. Losing rows keeps the cursor's
-// line on screen by moving lines into the scrollback; gaining rows brings
-// them back while the cursor is on the last row. The cursor and the saved
-// cursor are clamped to the new size; as in xterm.js, a pending wrap
-// counts as a cursor just past the last column, so gaining columns moves
-// the cursor there and otherwise the wrap is cancelled.
+// in the primary scrollback and screen reflow when changing width. The
+// alternate buffer stays a fixed grid. Losing rows keeps the cursor's
+// line on screen by moving lines into scrollback when possible.
 func (t *Terminal) Resize(cols, rows int) {
 	cols, rows = max(cols, 1), max(rows, 1)
 	if cols == t.cols && rows == t.rows {
@@ -178,20 +178,18 @@ func (t *Terminal) Resize(cols, rows int) {
 	}
 	t.generation++
 	t.layoutVersion++
-	t.loadScreenCursor(resizeScreenCursor(t.s, t.cursorOfScreen(), cols, rows))
-	if t.alternate != nil {
-		inactive := t.alternate
-		if t.modes.AlternateScreen {
-			inactive = t.primary
-		}
-		t.inactiveCursor = resizeScreenCursor(inactive, t.inactiveCursor, cols, rows)
-	}
+	var altSave *savedCursor
 	if t.altSaved {
-		if t.altSave.pending {
-			t.altSave.x++
+		altSave = &t.altSave
+	}
+	if t.modes.AlternateScreen {
+		t.loadScreenCursor(resizeScreenCursor(t.alternate, t.cursorOfScreen(), cols, rows))
+		t.inactiveCursor = resizePrimary(t.primary, t.inactiveCursor, altSave, cols, rows)
+	} else {
+		t.loadScreenCursor(resizePrimary(t.primary, t.cursorOfScreen(), nil, cols, rows))
+		if t.alternate != nil {
+			t.inactiveCursor = resizeScreenCursor(t.alternate, t.inactiveCursor, cols, rows)
 		}
-		t.altSave.x, t.altSave.y = min(t.altSave.x, cols-1), min(t.altSave.y, rows-1)
-		t.altSave.pending = false
 	}
 	t.cols, t.rows = cols, rows
 	t.resizeTabs(cols)

@@ -127,9 +127,10 @@ type viewState struct {
 	sel selection
 	// evicted is the screen's Evicted count this frame, the base of the
 	// stable line numbers of selections (see selPos).
-	evicted  int
-	wheelAcc float32
-	bar      barState
+	evicted       int
+	layoutVersion uint64
+	wheelAcc      float32
+	bar           barState
 
 	// Search state (search.go): hits in stable line numbers, the current
 	// hit highlighted through sel.
@@ -400,9 +401,6 @@ func (w *ViewW) sizeTo(cols, rows int, m metrics) {
 		return
 	}
 	w.t.Resize(cols, rows, wpx, hpx)
-	if cols != vs.cols || rows != vs.rows {
-		vs.sel.clear() // lines may move between the screen and the scrollback
-	}
 	vs.cols, vs.rows, vs.wpx, vs.hpx, vs.lastResize = cols, rows, wpx, hpx, now
 }
 

@@ -64,6 +64,10 @@ func lineRunes(l *Line) (text []rune, colOf []int) {
 		}
 		text = append(text, r)
 		colOf = append(colOf, x)
+		for _, mark := range l.Combining(x) {
+			text = append(text, mark)
+			colOf = append(colOf, x)
+		}
 	}
 	for len(text) > 0 && text[len(text)-1] == ' ' {
 		text = text[:len(text)-1]

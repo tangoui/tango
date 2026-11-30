@@ -73,6 +73,7 @@ pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Intern(Style) 
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*StyleTable) Len() int
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Cursor() (int, int, bool)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) EchoCursor() (int, int, bool)
+pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) LayoutVersion() uint64
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Modes() Modes
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Resize(int, int)
 pkg github.com/tangoui/tango/ui/terminal/vt, method (*Terminal) Screen() *Screen

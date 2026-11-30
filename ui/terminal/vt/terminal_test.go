@@ -676,12 +676,12 @@ func TestTerminalResize(t *testing.T) {
 		t.Errorf("scrollback line width %d, want 4", n)
 	}
 	s.SetViewOffset(0)
-	// A wide character cut by the new edge becomes a blank.
+	// A wide character that cannot fit starts the next physical row.
 	term.Resize(3, 2)
-	wantText(t, term, "3", "ab")
-	// Growing pulls them back.
+	wantText(t, term, "ab", "中")
+	// Growing joins the two rows and pulls the earlier history back.
 	term.Resize(8, 4)
-	wantText(t, term, "1", "2", "3", "ab") // no reflow: the cut 中 stays lost
+	wantText(t, term, "1", "2", "3", "ab中")
 	if n := s.ScrollbackLen(); n != 0 {
 		t.Errorf("ScrollbackLen = %d, want 0", n)
 	}
