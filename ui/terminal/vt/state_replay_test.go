@@ -333,3 +333,83 @@ func TestStateReplayCompressesSparseRows(t *testing.T) {
 	}
 	assertStateEqual(t, src, restoreState(t, src, Options{}, wire, 0))
 }
+
+func TestStateReplayEveryByteBoundary(t *testing.T) {
+	cases := []struct{ name, input string }{
+		{"UTF8 and grapheme", "a\u0301👩\u200d💻🇦🇺\xe2\x82X\x80"},
+		{"CSI with executed C0", "hello\x1b[2;\a3H\x1b[4:3;58:2::1:2:3mX"},
+		{"parameter overflow", "\x1b[999999999999999999999999;2mX\x1b[" + strings.Repeat("1;", 35) + "2H"},
+		{"escape intermediates", "text\x1b#3\r\n\x1b(0q\x1b(BX\x1b!!!!!!!q"},
+		{"OSC BEL and ST", "\x1b]2;héllo\x07\x1b]7;file:///tmp/a\x1b\\\x1b]133;A\x1b\\"},
+		{"DCS ST", "\x1bP+q5463\x1b\\\x1bP0~ignored\x1b\\"},
+		{"after ST escape", "\x1b]2;abandoned\x1b[31mX\x1bP+q5463\x1b[0m"},
+		{"ignored and aborted", "\x1b_Pa\x1b\\\x1b[1??q\x1bP1??q\x1b\\\x1b]2;x\x18\x1bPqzzz\x1aZ"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for cut := 0; cut <= len(tc.input); cut++ {
+				t.Run(fmt.Sprint(cut), func(t *testing.T) {
+					testReplayCut(t, tc.input, cut, 1)
+				})
+			}
+		})
+	}
+	for _, prefix := range []string{"\x1b]2;", "\x1bP+q"} {
+		input := prefix + strings.Repeat("x", maxStringLen+1) + "\x1b\\done"
+		for delta := -1; delta <= 3; delta++ {
+			testReplayCut(t, input, len(prefix)+maxStringLen+delta, 4093)
+		}
+	}
+}
+
+func testReplayCut(t *testing.T, input string, cut, chunk int) {
+	t.Helper()
+	var srcEvents, gotEvents []Event
+	var srcReplies, gotReplies []byte
+	src := New(Options{Cols: 12, Rows: 4, Scrollback: 10,
+		OnEvent: func(event Event) { srcEvents = append(srcEvents, event) },
+		Reply:   func(reply []byte) { srcReplies = append(srcReplies, reply...) },
+	})
+	src.Write([]byte(input[:cut]))
+	srcEvents, srcReplies = nil, nil
+	wire := stateStream(t, src, StateOptions{})
+	got := restoreState(t, src, Options{
+		OnEvent: func(event Event) { gotEvents = append(gotEvents, event) },
+		Reply:   func(reply []byte) { gotReplies = append(gotReplies, reply...) },
+	}, wire, chunk)
+	assertStateEqual(t, src, got)
+	src.Write([]byte(input[cut:]))
+	got.Write([]byte(input[cut:]))
+	assertStateEqual(t, src, got)
+	if !slices.Equal(srcEvents, gotEvents) || !bytes.Equal(srcReplies, gotReplies) {
+		t.Fatalf("cut %d: events %v vs %v, replies %q vs %q", cut, srcEvents, gotEvents, srcReplies, gotReplies)
+	}
+}
+
+func TestStateReplaySynchronizedOutput(t *testing.T) {
+	src := New(Options{Cols: 12, Rows: 3, Scrollback: 10})
+	src.Write([]byte("older\r\nolder\r\nfrozen\r\n\x1b]2;before\x07\x1b[31mframe\u0301"))
+	src.Screen().SetViewOffset(1)
+	src.Write([]byte("\x1b[?2026h"))
+	src.Write([]byte("\x1b[?1049h\x1b]2;after\x07\x1b[32mlive"))
+	src.Resize(16, 5)
+	got := restoreState(t, src, Options{}, stateStream(t, src, StateOptions{}), 11)
+	assertStateEqual(t, src, got)
+	old, live := got.Snapshot(), got.Screen()
+	if old.Title != "before" || old.Cols != 12 || old.Height != 3 || old.ViewOffset() != 1 ||
+		live.Line(0).Cells[0].Rune != 'l' || got.Title() != "after" {
+		t.Fatal("did not preserve both frozen and live state")
+	}
+	if _, all := got.TakeDirty(); !all {
+		t.Fatal("restored frozen viewport needs its initial redraw")
+	}
+	for _, p := range []*Terminal{src, got} {
+		p.Write([]byte("!\x1b[?2026l"))
+	}
+	assertStateEqual(t, src, got)
+	current := got.Snapshot()
+	if current.Title != "after" || current.Cols != 16 || current.Height != 5 ||
+		current.ViewLine(0).Cells[4].Rune != '!' || got.Modes().SyncOutput {
+		t.Fatal("sync end did not publish the continued live state")
+	}
+}

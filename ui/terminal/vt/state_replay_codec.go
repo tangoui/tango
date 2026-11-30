@@ -125,11 +125,6 @@ func (r *replayReader) geometry(cols, rows int) {
 const replayMaxInt = int(^uint(0) >> 1)
 
 func (t *Terminal) encodeReplay(options StateOptions) []byte {
-	// Parser continuation and frozen screens are handled in the next
-	// section of the format.
-	if t.p.state != sGround || t.p.nUTF != 0 || t.modes.SyncOutput {
-		return nil
-	}
 	w := replayWriter{}
 	w.count(t.cols)
 	w.count(t.rows)
@@ -184,6 +179,10 @@ func (t *Terminal) encodeReplay(options StateOptions) []byte {
 	if t.alternate != nil {
 		w.screen(t.alternate, 0)
 	}
+	if t.synchronized != nil {
+		w.frozen(t.synchronized)
+	}
+	w.parser(t.p)
 	if w.invalid || len(w.buf) > replayBytes {
 		return nil
 	}
@@ -244,9 +243,12 @@ func decodeReplay(data []byte, cols, rows int) *Terminal {
 	if f.has(8) {
 		t.alternate = r.screen(cols, rows, true)
 	}
-	t.p = NewParser((*handler)(t))
+	if t.modes.SyncOutput {
+		t.synchronized = r.frozen()
+	}
+	t.p = r.parser()
 	if r.invalid || len(r.buf) != 0 || t.modes.AlternateScreen && t.alternate == nil ||
-		t.modes.SyncOutput || t.margins.top > t.margins.bottom || t.margins.left > t.margins.right {
+		t.margins.top > t.margins.bottom || t.margins.left > t.margins.right {
 		return nil
 	}
 	return t
@@ -410,4 +412,66 @@ func (r *replayReader) links() links {
 		r.invalid = true
 	}
 	return l
+}
+
+func (w *replayWriter) parser(p *Parser) {
+	w.octets(byte(p.state), byte(p.nUTF))
+	w.octets(p.utf[:p.nUTF]...)
+	if p.state == sGround {
+		return
+	}
+	w.octets(byte(p.afterString), p.private, p.final, byte(p.nInter))
+	w.octets(p.inter[:p.nInter]...)
+	w.flags(p.tooLong, p.params.skip)
+	w.octets(byte(p.params.k))
+	for i := range p.params.k {
+		sub := p.params.Sub(i)
+		w.octets(byte(len(sub)))
+		for _, n := range sub {
+			w.count(n)
+		}
+	}
+	w.count(len(p.buf))
+	w.octets(p.buf...)
+}
+
+func (r *replayReader) parser() *Parser {
+	p := &Parser{state: state(r.octet(byte(numStates - 1)))}
+	p.nUTF = int(r.octet(utf8.UTFMax - 1))
+	copy(p.utf[:], r.take(p.nUTF))
+	if p.nUTF != 0 && (p.state != sGround || utf8.FullRune(p.utf[:p.nUTF])) {
+		r.invalid = true
+	}
+	if p.state == sGround {
+		return p
+	}
+	p.afterString = action(r.octet(byte(aStringEnd)))
+	switch p.afterString {
+	case aNone:
+	case aOSCEnd, aDCSEnd, aStringEnd:
+		if p.state != sEscape {
+			r.invalid = true
+		}
+	default:
+		r.invalid = true
+	}
+	p.private, p.final = r.octet(255), r.octet(255)
+	p.nInter = int(r.octet(maxInter))
+	copy(p.inter[:], r.take(p.nInter))
+	f := r.flags(2)
+	p.tooLong, p.params.skip = f.has(0), f.has(1)
+	p.params.k = int(r.octet(maxParams))
+	for i := range p.params.k {
+		n := r.octet(maxSubParams)
+		if n == 0 {
+			r.invalid = true
+			break
+		}
+		p.params.n[i] = n
+		for j := range int(n) {
+			p.params.v[i][j] = r.count(maxParamVal)
+		}
+	}
+	p.buf = slices.Clone(r.take(r.count(maxStringLen)))
+	return p
 }

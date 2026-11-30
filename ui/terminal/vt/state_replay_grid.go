@@ -181,3 +181,61 @@ func (r *replayReader) line(cols, styleCount int) Line {
 	}
 	return l
 }
+
+func (w *replayWriter) frozen(s *Snapshot) {
+	w.geometry(s.Cols, s.Height)
+	w.count(s.Cols)
+	w.count(s.Height)
+	w.count(s.Scrollback)
+	w.count(s.ViewOffsetN)
+	w.number(s.EvictedN)
+	w.count(s.CursorX)
+	w.count(s.CursorY)
+	w.flags(s.CursorVisible)
+	w.octets(byte(s.CursorStyle))
+	w.modes(s.Modes)
+	w.str(s.Title)
+	w.colors(s.Colors)
+	w.styles(s.StylesData)
+	for y := range s.Rows {
+		if w.invalid {
+			return
+		}
+		w.number(s.Rows[y].ID)
+		w.line(s.ViewLine(y))
+	}
+}
+
+func (r *replayReader) frozen() *Snapshot {
+	s := &Snapshot{Cols: r.count(replayCells), Height: r.count(replayCells)}
+	r.geometry(s.Cols, s.Height)
+	if r.invalid {
+		return nil
+	}
+	s.Scrollback = r.count(replayMaxInt - s.Height)
+	s.ViewOffsetN = r.count(s.Scrollback)
+	s.EvictedN = r.number()
+	s.CursorX, s.CursorY = r.count(s.Cols-1), r.count(s.Height-1)
+	s.CursorVisible = r.flags(1).has(0)
+	s.CursorStyle = CursorStyle(r.octet(byte(CursorSteadyBar)))
+	s.Modes = r.modes()
+	s.Title, s.Colors = r.text(maxTitle), r.colors()
+	s.StylesData = r.styles()
+	if r.invalid || s.Height > len(r.buf)/6 {
+		r.invalid = true
+		return nil
+	}
+	s.styles.styles = s.StylesData
+	s.Rows = make([]SnapshotRow, s.Height)
+	s.rowIndex = make(map[uint64]int, s.Height)
+	for y := range s.Rows {
+		id := r.number()
+		line := r.line(s.Cols, len(s.StylesData))
+		if r.invalid {
+			return nil
+		}
+		s.Rows[y] = snapshotRow(&line, id)
+		s.rowIndex[id] = y
+	}
+	return s
+}

@@ -154,6 +154,10 @@ func (t *Terminal) installReplay(state *Terminal) {
 	state.dirty = t.dirty
 	state.allDirty = true
 	state.syncDirty = state.modes.SyncOutput
+	if state.synchronized != nil {
+		state.synchronized.Version = state.generation
+		state.synchronized.LayoutVersion = state.layoutVersion
+	}
 	*t.primary = *state.primary
 	state.primary = t.primary
 	state.primary.styles.screen = t.primary

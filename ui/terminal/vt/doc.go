@@ -30,6 +30,8 @@
 // An incompatible layout needs a new protocol version. Replay targets
 // reject unknown versions before installing any state. The host may fall
 // back to a fresh blank terminal and forward only subsequent PTY output.
+// Replay preserves unfinished input and the frozen and live views during a
+// synchronized output batch. [StateOptions] can limit retained history.
 //
 // Experimental: this package's API may change in any 0.x release (see
 // docs/release.md, "API 稳定性").
