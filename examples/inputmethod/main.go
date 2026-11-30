@@ -17,16 +17,9 @@ import (
 )
 
 func main() {
-	if runtime.GOOS == "windows" {
-		if cache, err := os.UserCacheDir(); err == nil {
-			dir := filepath.Join(cache, "Tango Pinyin")
-			if err := os.MkdirAll(dir, 0o755); err == nil {
-				if file, err := os.OpenFile(filepath.Join(dir, "ime.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
-					log.SetOutput(file)
-					defer file.Close()
-				}
-			}
-		}
+	if file := openLog(); file != nil {
+		log.SetOutput(file)
+		defer file.Close()
 	}
 	quitOnLastClose := false
 	app := tango.New(tango.Options{
@@ -35,6 +28,7 @@ func main() {
 	})
 	composers := make(map[uint64]*engine.Composer)
 	var candidates *candidateWindow
+	var about *aboutCard
 	var active *ime.Session
 	var tap shiftTap
 	systemCandidates := ime.SystemDrawsCandidates()
@@ -61,17 +55,28 @@ func main() {
 				flush(active)
 			}
 		},
-		about: func() { log.Print("关于 Tango Pinyin") },
+		about: func() {
+			log.Print("关于 Tango Pinyin")
+			if about != nil {
+				about.show()
+			}
+		},
 	}
 	app.OnReady(func() {
+		var err error
+		if about, err = newAboutCard(app); err != nil {
+			about = nil
+			if !errors.Is(err, tango.ErrUnsupported) {
+				log.Printf("Tango Pinyin about: %v", err)
+			}
+		}
 		if !systemCandidates {
-			var err error
 			candidates, err = newCandidateWindow(app)
 			if err != nil && !errors.Is(err, tango.ErrUnsupported) {
 				log.Printf("Tango Pinyin candidates: %v", err)
 			}
 		}
-		err := ime.Serve(app, ime.Handler{
+		err = ime.Serve(app, ime.Handler{
 			Key: func(s *ime.Session, k ime.Key) bool {
 				tap.Key()
 				c := composers[s.ID()]
@@ -202,4 +207,19 @@ func handle(c *engine.Composer, k ime.Key, mode string) (res engine.Result, flus
 	}
 	res = c.Feed(key)
 	return res, "", res.Handled
+}
+
+// openLog opens ime.log in logDir, or returns nil when it cannot.
+func openLog() *os.File {
+	home, _ := os.UserHomeDir()
+	cache, _ := os.UserCacheDir()
+	dir := logDir(runtime.GOOS, home, cache, os.Getenv("XDG_STATE_HOME"))
+	if dir == "" || os.MkdirAll(dir, 0o755) != nil {
+		return nil
+	}
+	file, err := os.OpenFile(filepath.Join(dir, "ime.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return nil
+	}
+	return file
 }

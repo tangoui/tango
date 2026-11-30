@@ -6,7 +6,7 @@
 
 在示例目录运行 `tan build`。按打包文档将生成的 `Tango Pinyin.app` 安装为输入源。[安装说明](../../docs/packaging.md#macos-输入法)
 
-单击左 Shift 或右 Shift 切换中英文，菜单栏随之显示「中」或「英」。切到英文时，正在组字的拼音会原样上屏。也可以从系统输入源菜单选择模式，或使用输入法菜单里的「切换中/英」。点击「关于」会写入一条日志。
+单击左 Shift 或右 Shift 切换中英文，菜单栏随之显示「中」或「英」。切到英文时，正在组字的拼音会原样上屏。也可以从系统输入源菜单选择模式，或使用输入法菜单里的「切换中/英」。点击「关于」会在屏幕上方弹出一张说明卡片（macOS、Windows；Linux 只写日志），并写入一条日志。日志位置：macOS `~/Library/Logs/Tango Pinyin/ime.log`，Windows `%LOCALAPPDATA%/Tango Pinyin/ime.log`，Linux `$XDG_STATE_HOME/tango-pinyin/ime.log`（默认 `~/.local/state/tango-pinyin/ime.log`）。输入法由系统启动、标准输出被丢弃，所以日志文件是唯一能看到运行信息的地方。
 
 ## Linux
 
