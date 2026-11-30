@@ -48,6 +48,9 @@ type backend struct {
 	quitAfterModal bool // Quit arrived during a modal session
 	askingQuit     bool // HostEx.ShouldQuit in progress (appevents.go)
 
+	notificationsReady bool
+	launchClicks       []platform.AppEvent
+
 	surfaces   map[platform.SurfaceID]*surface
 	byDelegate map[id]*surface
 	byWebView  map[id]*surface
@@ -336,6 +339,14 @@ func registerAppDelegate() {
 				send(b.app, "activateIgnoringOtherApps:", boolArg(true))
 			}
 			b.h.OnLifecycle(l.event)
+			if l.event == platform.LifecycleStarted {
+				b.notificationsReady = true
+				clicks := b.launchClicks
+				b.launchClicks = nil
+				for _, ev := range clicks {
+					b.appEvent(ev)
+				}
+			}
 		}))
 	}
 	methods = append(methods,
