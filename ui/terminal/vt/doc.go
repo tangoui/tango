@@ -21,6 +21,16 @@
 // [EncodeKey], [EncodeText] and [EncodePaste] encode keyboard input the
 // way xterm.js does (legacy xterm sequences, bracketed paste).
 //
+// [Terminal.AppendState] emits a one-time replay prelude for a same-size
+// [NewReplayTarget]. Use [Terminal.Write] for the prelude and for subsequent
+// PTY bytes. Tango reserves DCS >1+z with a Base64 payload and ST terminator
+// for version 1 replay chunks. An empty chunk ends the prelude. Ordinary
+// terminals and completed replay targets ignore this private command.
+// Hosts must supply the prelude from a trusted source before raw PTY output.
+// An incompatible layout needs a new protocol version. Replay targets
+// reject unknown versions before installing any state. The host may fall
+// back to a fresh blank terminal and forward only subsequent PTY output.
+//
 // Experimental: this package's API may change in any 0.x release (see
 // docs/release.md, "API 稳定性").
 package vt
