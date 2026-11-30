@@ -52,9 +52,10 @@ func (b *Backend) sys() *sysState {
 }
 
 var (
-	_ platform.Notifier      = (*Backend)(nil)
-	_ platform.Hotkeys       = (*Backend)(nil)
-	_ platform.ClipboardRich = (*Backend)(nil)
+	_ platform.Notifier            = (*Backend)(nil)
+	_ platform.NotificationRemover = (*Backend)(nil)
+	_ platform.Hotkeys             = (*Backend)(nil)
+	_ platform.ClipboardRich       = (*Backend)(nil)
 )
 
 // ---- platform.Notifier ----
@@ -100,7 +101,33 @@ func (b *Backend) Notify(n platform.Notification, onClick func()) error {
 	return nil
 }
 
-// Notifications returns every notification shown, in order.
+func (b *Backend) RemoveDeliveredNotification(id string) error {
+	b.mustMain("RemoveDeliveredNotification")
+	s := b.sys()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.notifyErr != nil {
+		return s.notifyErr
+	}
+	s.notes = slices.DeleteFunc(s.notes, func(n platform.Notification) bool { return n.ID == id })
+	delete(s.noteClicks, id)
+	return nil
+}
+
+func (b *Backend) RemoveAllDeliveredNotifications() error {
+	b.mustMain("RemoveAllDeliveredNotifications")
+	s := b.sys()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.notifyErr != nil {
+		return s.notifyErr
+	}
+	s.notes = nil
+	clear(s.noteClicks)
+	return nil
+}
+
+// Notifications returns the delivered notifications still present, in order.
 func (b *Backend) Notifications() []platform.Notification {
 	s := b.sys()
 	s.mu.Lock()

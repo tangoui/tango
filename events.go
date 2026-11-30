@@ -22,7 +22,8 @@ const (
 	EventDisplaysChanged = platform.AppDisplaysChanged
 	EventReopen          = platform.AppReopen
 	// EventNotificationOpened: a notification sent by an earlier run of
-	// the app was clicked (Notification holds its id); see notify.OnClick.
+	// the app was clicked. Notification holds its id and NotificationData
+	// holds the application data when available. See notify.OnClickWithData.
 	EventNotificationOpened = platform.AppNotificationOpened
 )
 

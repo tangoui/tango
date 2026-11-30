@@ -6,6 +6,9 @@
 
 ### 新增
 
+- `sys/notify` 的 `Message.Data` 可携带最多 1024 字节，`OnClickWithData` 交付通知 id 和数据，`RemoveDelivered` 与 `RemoveAllDelivered` 撤回通知。macOS 的通知数据可跨重启接收。使用无键 `notify.Message` 或 `tango.AppEvent` 字面量的 Go 调用者需填上新字段，也可改用带字段名的写法。
+- macOS 应用可通过 `tango.Options.StartAccessory` 在 AppKit 启动前选择菜单栏应用策略。使用无键 `tango.Options` 字面量的调用者需填上新字段，也可改用带字段名的写法。
+
 - 新包 `sys/ime`（实验性）：用 Go 编写系统输入法。`ime.Serve` 注册处理函数，按键、激活、失活和结束组字都在主线程回调；`Session` 提供 `SetComposition`、`Commit`、`Caret`、`ClientApp`。macOS 由 InputMethodKit 承载，Windows 经 TSF 桥接（示例 `examples/inputmethod/windows`），Linux 注册为 IBus 引擎。示例 `examples/inputmethod` 是一个玩具拼音输入法。
 - `tan.json` 新增 `macos.inputMethod`（`language`、`icon`、`connection`）：`tan build` 生成可放入 `~/Library/Input Methods/` 的输入法应用包，应用 `id` 须含 `.inputmethod.`。
 - macOS 应用的 `Info.plist` 里 `LSBackgroundOnly` 和 `LSUIElement` 在启动时生效，前者优先。

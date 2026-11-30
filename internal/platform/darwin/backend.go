@@ -48,6 +48,9 @@ type backend struct {
 	quitAfterModal bool // Quit arrived during a modal session
 	askingQuit     bool // HostEx.ShouldQuit in progress (appevents.go)
 
+	notificationsReady bool
+	launchClicks       []platform.AppEvent
+
 	surfaces   map[platform.SurfaceID]*surface
 	byDelegate map[id]*surface
 	byWebView  map[id]*surface
@@ -127,7 +130,7 @@ func (b *backend) Init(h platform.Host, opts platform.AppOptions) error {
 // setUpApplication creates NSApp and the objects that hang off it.
 func (b *backend) setUpApplication(processName string) {
 	b.app = send(class("NSApplication"), "sharedApplication")
-	send(b.app, "setActivationPolicy:", activationPolicy()) // devrole.go
+	send(b.app, "setActivationPolicy:", activationPolicy(b.opts.StartAccessory)) // devrole.go
 	// Tango manages its own windows; AppKit's automatic tab grouping would
 	// merge them behind the app's back.
 	send(class("NSWindow"), "setAllowsAutomaticWindowTabbing:", boolArg(false))
@@ -332,10 +335,18 @@ func registerAppDelegate() {
 		l := l
 		methods = append(methods, method(l.selector, func(_ id, _ objc.SEL, _ id) {
 			b := theBackend
-			if l.activate && !devWorker && !launchBackground {
+			if l.activate && !devWorker && !launchBackground && !b.opts.StartAccessory {
 				send(b.app, "activateIgnoringOtherApps:", boolArg(true))
 			}
 			b.h.OnLifecycle(l.event)
+			if l.event == platform.LifecycleStarted {
+				b.notificationsReady = true
+				clicks := b.launchClicks
+				b.launchClicks = nil
+				for _, ev := range clicks {
+					b.appEvent(ev)
+				}
+			}
 		}))
 	}
 	methods = append(methods,

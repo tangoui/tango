@@ -59,6 +59,10 @@ t.OnClick(showMain)
 
 Use a 32×32 or 44×44 PNG at 2×. On macOS, `Template` adapts a monochrome icon to the menu bar. The default menu trigger is a primary click on macOS and a secondary click on Windows. `MenuOnPrimary` and `MenuOnSecondary` can set the trigger. Without a menu, macOS and Windows dispatch click callbacks. Linux AppIndicator opens the menu on click and does not distinguish buttons or supply icon bounds. Update or remove the icon with `SetIcon`, `SetTooltip`, `SetTitle` (macOS), `Bounds` and `Remove`.
 
-Set `QuitOnLastClose` to a pointer to `false` for a tray app that stays running after the last window closes. On macOS, `appctl.SetDockVisible(app, false)` can hide its Dock icon. See `examples/showcase` for an app with a working tray menu.
+### Background and menu bar apps
+
+Set `QuitOnLastClose` to a pointer to `false` to stay running after the last window closes. Create the tray item in `OnReady`. On macOS, set `tango.Options.StartAccessory` to choose the accessory policy before AppKit finishes launching. Use `appctl.SetDockVisible` to switch policies at runtime.
+
+A single app bundle can use separate `daemon` and `window` launch arguments. Give the roles different `single.Claim` keys so each has one primary instance. The daemon tray can launch the window process using `open -n <app bundle> --args window`. Register `notify.OnClickWithData` in both processes and forward a click received by the window process to the daemon. See `examples/trayonly-demo`.
 
 [Menu API](/guide/system/menu) · [Tray API](/guide/system/tray) · [Shortcuts](/guide/system/hotkey)

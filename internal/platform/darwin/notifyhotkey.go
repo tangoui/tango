@@ -24,8 +24,9 @@ import (
 )
 
 var (
-	_ platform.Hotkeys  = (*backend)(nil)
-	_ platform.Notifier = (*backend)(nil)
+	_ platform.Hotkeys             = (*backend)(nil)
+	_ platform.Notifier            = (*backend)(nil)
+	_ platform.NotificationRemover = (*backend)(nil)
 )
 
 // ---------------------------------------------------------------------------
@@ -213,7 +214,9 @@ type notificationCenterState struct {
 	authErr  error
 	onAnswer []func() // run on the main thread when auth becomes authDone
 
-	clicks map[string]func() // request identifier -> handler, main thread
+	clicks  map[string]func() // request identifier -> handler, main thread
+	waiting map[string]func() // accepted by Notify, awaiting authorization
+	posting map[string]bool   // pending add completion, true if withdrawn
 }
 
 var unCenter = notificationCenterState{clicks: map[string]func(){}}
@@ -245,8 +248,7 @@ func (c *notificationCenterState) center() (id, error) {
 		return 0, errNotBundled
 	}
 	c.setupOnce.Do(func() {
-		if _, err := purego.Dlopen("/System/Library/Frameworks/UserNotifications.framework/UserNotifications",
-			purego.RTLD_GLOBAL|purego.RTLD_NOW); err != nil || !hasClass("UNUserNotificationCenter") {
+		if _, err := puregoNotificationFramework(); err != nil || !hasClass("UNUserNotificationCenter") {
 			return
 		}
 		classDef("TangoNotificationDelegate", "NSObject", []string{"UNUserNotificationCenterDelegate"}, []objc.MethodDef{
@@ -259,6 +261,7 @@ func (c *notificationCenterState) center() (id, error) {
 				func(_ id, _ objc.SEL, _, response id, completion uintptr) {
 					req := send(send(response, "notification"), "request")
 					ident := goString(send(req, "identifier"))
+					data := notificationData(send(req, "content"))
 					mainHop.post(func() {
 						if fn := unCenter.clicks[ident]; fn != nil {
 							fn()
@@ -267,7 +270,12 @@ func (c *notificationCenterState) center() (id, error) {
 						// Sent by an earlier run (possibly the click that
 						// launched this one).
 						if b := theBackend; b != nil {
-							b.appEvent(platform.AppEvent{Kind: platform.AppNotificationOpened, Notification: ident})
+							ev := platform.AppEvent{Kind: platform.AppNotificationOpened, Notification: ident, NotificationData: data}
+							if b.notificationsReady {
+								b.appEvent(ev)
+							} else {
+								b.launchClicks = append(b.launchClicks, ev)
+							}
 						}
 					})
 					invokeBlock(completion)
@@ -283,6 +291,30 @@ func (c *notificationCenterState) center() (id, error) {
 		return 0, platform.ErrUnsupported
 	}
 	return send(class("UNUserNotificationCenter"), "currentNotificationCenter"), nil
+}
+
+func puregoNotificationFramework() (uintptr, error) {
+	return purego.Dlopen("/System/Library/Frameworks/UserNotifications.framework/UserNotifications", purego.RTLD_GLOBAL|purego.RTLD_NOW)
+}
+
+const notificationDataKey = "dev.tango.notification.data"
+
+func setNotificationData(content id, data string) {
+	if data == "" {
+		return
+	}
+	info := send(class("NSDictionary"), "dictionaryWithObject:forKey:",
+		uintptr(nsData([]byte(data))), uintptr(nsString(notificationDataKey)))
+	send(content, "setUserInfo:", uintptr(info))
+}
+
+func notificationData(content id) string {
+	info := send(content, "userInfo")
+	value := send(info, "objectForKey:", uintptr(nsString(notificationDataKey)))
+	if sendBool(value, "isKindOfClass:", uintptr(class("NSData"))) {
+		return string(goBytes(value))
+	}
+	return ""
 }
 
 // authorize asks for permission (the system prompts once, later calls
@@ -337,13 +369,6 @@ func (b *backend) Notify(n platform.Notification, onClick func()) error {
 	if err != nil {
 		return err
 	}
-	deliver := func() {
-		if !c.granted {
-			return
-		}
-		c.clicks[n.ID] = onClick
-		withPool(func() { c.post(center, n) })
-	}
 	switch c.auth {
 	case authDone:
 		if !c.granted {
@@ -352,13 +377,85 @@ func (b *backend) Notify(n platform.Notification, onClick func()) error {
 			}
 			return errors.New("tango/darwin: the user has not allowed notifications for this app (System Settings > Notifications)")
 		}
-		deliver()
+		c.deliver(center, n, onClick)
 	default:
 		// Requests added before the user answered the first prompt are
 		// discarded by the system, so wait for the answer.
-		withPool(func() { c.authorize(center, deliver) })
+		c.waitForAuthorization(n, center, onClick)
+		withPool(func() {
+			c.authorize(center, func() {
+				deliver := c.waiting[n.ID]
+				delete(c.waiting, n.ID)
+				if c.granted && deliver != nil {
+					deliver()
+				}
+			})
+		})
 	}
 	return nil
+}
+
+func (c *notificationCenterState) waitForAuthorization(n platform.Notification, center id, onClick func()) {
+	if c.waiting == nil {
+		c.waiting = make(map[string]func())
+	}
+	c.waiting[n.ID] = func() { c.deliver(center, n, onClick) }
+}
+
+func (c *notificationCenterState) deliver(center id, n platform.Notification, onClick func()) {
+	c.clicks[n.ID] = onClick
+	if c.posting == nil {
+		c.posting = make(map[string]bool)
+	}
+	c.posting[n.ID] = false
+	withPool(func() { c.post(center, n) })
+}
+
+func (c *notificationCenterState) forget(id string) {
+	delete(c.waiting, id)
+	delete(c.clicks, id)
+	if _, pending := c.posting[id]; pending {
+		c.posting[id] = true
+	}
+}
+
+func (c *notificationCenterState) forgetAll() {
+	clear(c.waiting)
+	clear(c.clicks)
+	for id := range c.posting {
+		c.posting[id] = true
+	}
+}
+
+func (b *backend) RemoveDeliveredNotification(ident string) error {
+	var err error
+	withPool(func() {
+		var center id
+		center, err = unCenter.center()
+		if err == nil {
+			unCenter.forget(ident)
+			removeDeliveredNotification(center, ident)
+		}
+	})
+	return err
+}
+
+func removeDeliveredNotification(center id, ident string) {
+	ids := nsArray(nsString(ident))
+	send(center, "removeDeliveredNotificationsWithIdentifiers:", uintptr(ids))
+}
+
+func (b *backend) RemoveAllDeliveredNotifications() error {
+	var err error
+	withPool(func() {
+		var center id
+		center, err = unCenter.center()
+		if err == nil {
+			unCenter.forgetAll()
+			send(center, "removeAllDeliveredNotifications")
+		}
+	})
+	return err
 }
 
 func (c *notificationCenterState) post(center id, n platform.Notification) {
@@ -366,6 +463,7 @@ func (c *notificationCenterState) post(center id, n platform.Notification) {
 	send(content, "setTitle:", uintptr(nsString(n.Title)))
 	send(content, "setSubtitle:", uintptr(nsString(n.Subtitle)))
 	send(content, "setBody:", uintptr(nsString(n.Body)))
+	setNotificationData(content, n.Data)
 	if !n.Silent {
 		send(content, "setSound:", uintptr(send(class("UNNotificationSound"), "defaultSound")))
 	}
@@ -374,9 +472,18 @@ func (c *notificationCenterState) post(center id, n platform.Notification) {
 		uintptr(nsString(n.ID)), uintptr(content), 0)
 	ident := n.ID
 	added := objc.NewBlock(func(_ objc.Block, nsErr id) {
-		if nsErr != 0 {
-			mainHop.post(func() { delete(c.clicks, ident) })
-		}
+		failed := nsErr != 0
+		mainHop.post(func() {
+			withdrawn := c.posting[ident]
+			delete(c.posting, ident)
+			if failed {
+				delete(c.clicks, ident)
+			} else if withdrawn {
+				// The first removal may have reached the center before it
+				// processed this add. Retry once the add is acknowledged.
+				withPool(func() { removeDeliveredNotification(center, ident) })
+			}
+		})
 	})
 	send(center, "addNotificationRequest:withCompletionHandler:", uintptr(request), uintptr(added))
 	added.Release()

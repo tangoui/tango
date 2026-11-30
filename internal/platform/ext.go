@@ -200,11 +200,12 @@ type AppEvent struct {
 	Paths []string // AppOpenFiles
 	Theme Theme    // AppThemeChanged
 
-	Surface      SurfaceID   // AppWebViewRestored: the surface whose page was reloaded
-	Insets       Insets      // AppSafeAreaChanged: the new insets
-	Orientation  Orientation // AppOrientationChanged: the new orientation
-	Push         PushEvent   // AppPushToken, AppPushReceived, AppPushOpened
-	Notification string      // AppNotificationOpened: the notification's ID
+	Surface          SurfaceID   // AppWebViewRestored: the surface whose page was reloaded
+	Insets           Insets      // AppSafeAreaChanged: the new insets
+	Orientation      Orientation // AppOrientationChanged: the new orientation
+	Push             PushEvent   // AppPushToken, AppPushReceived, AppPushOpened
+	Notification     string      // AppNotificationOpened: the notification's ID
+	NotificationData string      // AppNotificationOpened: application data when the backend can recover it
 }
 
 // HostEx is implemented by the core's Host. Backends type-assert their Host
@@ -362,6 +363,7 @@ type Notification struct {
 	Subtitle string
 	Body     string
 	Silent   bool
+	Data     string
 }
 
 // Notifier shows notifications. Clicks on a notification sent in this run
@@ -374,6 +376,12 @@ type Notifier interface {
 	// RequestNotifyPermission resolves to whether notifications may be shown.
 	RequestNotifyPermission(done func(granted bool, err error))
 	Notify(n Notification, onClick func()) error
+}
+
+// NotificationRemover is the optional delivered-notification removal capability.
+type NotificationRemover interface {
+	RemoveDeliveredNotification(id string) error
+	RemoveAllDeliveredNotifications() error
 }
 
 // Hotkeys are system-wide shortcuts that fire even when the app is inactive.
