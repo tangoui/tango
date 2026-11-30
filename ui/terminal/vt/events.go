@@ -63,19 +63,17 @@ func (t *Terminal) PromptMarks() []PromptMark {
 }
 
 func (l *Line) addPrompt(col int) {
-	if l.prompts == nil {
-		l.prompts = &linePromptMarks{}
-	}
-	if i, found := slices.BinarySearch(l.prompts.columns, col); !found {
-		l.prompts.columns = slices.Insert(l.prompts.columns, i, col)
+	extra := l.ensureExtra()
+	if i, found := slices.BinarySearch(extra.prompts, col); !found {
+		extra.prompts = slices.Insert(extra.prompts, i, col)
 	}
 }
 
 func (l *Line) promptColumns() []int {
-	if l.prompts == nil {
+	if l.extra == nil {
 		return nil
 	}
-	return l.prompts.columns
+	return l.extra.prompts
 }
 
 func (t *Terminal) osc(data []byte) {

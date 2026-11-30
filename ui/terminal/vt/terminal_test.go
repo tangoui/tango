@@ -762,7 +762,7 @@ func checkInvariants(tb testing.TB, term *Terminal) {
 			}
 		}
 		prev := -1
-		for _, m := range l.comb {
+		for _, m := range l.combiningMarks() {
 			if m.x <= prev || m.x >= cols || l.Cells[m.x].Width == 0 || l.Cells[m.x].Rune == 0 || len(m.r) > maxCombining {
 				tb.Fatalf("line %d: combining mark at %d", i, m.x)
 			}

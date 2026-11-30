@@ -108,14 +108,33 @@ type Line struct {
 	Dirty   bool // changed since the flag was last cleared
 	Size    RowSize
 
-	// comb holds the combining marks of cells that have any, sorted by
-	// column. Most lines have none.
-	comb []combMarks
-	// Only tagged rows allocate storage for prompt-start columns.
-	prompts *linePromptMarks
+	extra *lineExtra
 }
 
-type linePromptMarks struct{ columns []int }
+// Most rows have neither combining marks nor prompt starts.
+type lineExtra struct {
+	comb    []combMarks
+	prompts []int
+}
+
+func (l *Line) ensureExtra() *lineExtra {
+	if l.extra == nil {
+		l.extra = &lineExtra{}
+	}
+	return l.extra
+}
+
+func (l *Line) combiningMarks() []combMarks {
+	if l.extra == nil {
+		return nil
+	}
+	return l.extra.comb
+}
+
+func (l *Line) appendCombining(m combMarks) {
+	extra := l.ensureExtra()
+	extra.comb = append(extra.comb, m)
+}
 
 // combMarks are the combining marks that follow the base character in
 // column x.
@@ -132,7 +151,7 @@ const maxCombining = 16
 // x, in the order they arrived, or nil if there are none. The slice is
 // valid until the line next changes.
 func (l *Line) Combining(x int) []rune {
-	for _, m := range l.comb {
+	for _, m := range l.combiningMarks() {
 		if m.x == x {
 			return m.r
 		}
@@ -142,41 +161,43 @@ func (l *Line) Combining(x int) []rune {
 
 // addCombining appends mark r to the character in column x.
 func (l *Line) addCombining(x int, r rune) {
+	extra := l.ensureExtra()
+	marks := extra.comb
 	i := 0
-	for i < len(l.comb) && l.comb[i].x < x {
+	for i < len(marks) && marks[i].x < x {
 		i++
 	}
-	if i < len(l.comb) && l.comb[i].x == x {
-		if len(l.comb[i].r) < maxCombining {
-			l.comb[i].r = append(l.comb[i].r, r)
+	if i < len(marks) && marks[i].x == x {
+		if len(marks[i].r) < maxCombining {
+			marks[i].r = append(marks[i].r, r)
 		}
 		return
 	}
-	l.comb = append(l.comb, combMarks{})
-	copy(l.comb[i+1:], l.comb[i:])
-	l.comb[i] = combMarks{x: x, r: []rune{r}}
+	extra.comb = slices.Insert(marks, i, combMarks{x: x, r: []rune{r}})
 }
 
 // clearCombining drops the marks of columns x0 through x1-1.
 func (l *Line) clearCombining(x0, x1 int) {
-	if len(l.comb) == 0 {
+	marks := l.combiningMarks()
+	if len(marks) == 0 {
 		return
 	}
-	l.comb = slices.DeleteFunc(l.comb, func(m combMarks) bool { return m.x >= x0 && m.x < x1 })
+	l.extra.comb = slices.DeleteFunc(marks, func(m combMarks) bool { return m.x >= x0 && m.x < x1 })
 }
 
 // shiftCombining moves the marks of columns x and beyond by d columns,
 // dropping those that end up outside [0, cols).
 func (l *Line) shiftCombining(x, d, cols int) {
-	if len(l.comb) == 0 {
+	marks := l.combiningMarks()
+	if len(marks) == 0 {
 		return
 	}
-	for i := range l.comb {
-		if l.comb[i].x >= x {
-			l.comb[i].x += d
+	for i := range marks {
+		if marks[i].x >= x {
+			marks[i].x += d
 		}
 	}
-	l.comb = slices.DeleteFunc(l.comb, func(m combMarks) bool { return m.x < 0 || m.x >= cols })
+	l.extra.comb = slices.DeleteFunc(marks, func(m combMarks) bool { return m.x < 0 || m.x >= cols })
 }
 
 // moveCombining shifts marks in [first,end), leaving marks outside that
@@ -185,8 +206,9 @@ func (l *Line) moveCombining(first, end, distance int) {
 	if distance > 0 {
 		l.clearCombining(max(first, end-distance), end)
 	}
-	for i := range l.comb {
-		m := &l.comb[i]
+	marks := l.combiningMarks()
+	for i := range marks {
+		m := &marks[i]
 		if m.x >= first && m.x < end {
 			m.x += distance
 		}
@@ -220,9 +242,11 @@ func (l *Line) clear(cols int) {
 		l.Cells = make([]Cell, cols)
 	}
 	FillBlank(l.Cells)
-	clear(l.comb)
-	l.comb = l.comb[:0]
-	l.prompts = nil
+	if l.extra != nil {
+		clear(l.extra.comb)
+		l.extra.comb = l.extra.comb[:0]
+		l.extra.prompts = l.extra.prompts[:0]
+	}
 	l.Wrapped = false
 	l.Size = RowSingle
 	l.Dirty = true

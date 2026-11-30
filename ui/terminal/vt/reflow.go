@@ -38,9 +38,9 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 				output.addPrompt(min(mark, limit-1))
 			}
 			copy(output.Cells[:limit], line.Cells[:min(limit, len(line.Cells))])
-			for _, m := range line.comb {
+			for _, m := range line.combiningMarks() {
 				if m.x < limit {
-					output.comb = append(output.comb, m)
+					output.appendCombining(m)
 				}
 			}
 			if output.Cells[limit-1].Width == 2 {
@@ -114,7 +114,7 @@ func (s *Screen) reflow(cols, rows int, points []reflowPoint) {
 				output.Cells[x+1] = line.Cells[col+1]
 			}
 			if marks := line.Combining(col); len(marks) != 0 {
-				output.comb = append(output.comb, combMarks{x: x, r: marks})
+				output.appendCombining(combMarks{x: x, r: marks})
 			}
 			x += drawWidth
 			col += width

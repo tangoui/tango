@@ -153,7 +153,7 @@ func snapshotRow(line *Line, id uint64) SnapshotRow {
 		if len(marks) > 0 {
 			copied := append([]rune(nil), marks...)
 			row.Combining = append(row.Combining, SnapshotCombining{Column: x, Runes: copied})
-			row.line.comb = append(row.line.comb, combMarks{x: x, r: copied})
+			row.line.appendCombining(combMarks{x: x, r: copied})
 		}
 	}
 	row.Version = snapshotRowVersion(row)
@@ -169,7 +169,7 @@ func snapshotLineEqual(line *Line, row SnapshotRow) bool {
 			return false
 		}
 	}
-	return slices.EqualFunc(line.comb, row.Combining, func(a combMarks, b SnapshotCombining) bool {
+	return slices.EqualFunc(line.combiningMarks(), row.Combining, func(a combMarks, b SnapshotCombining) bool {
 		return a.x == b.Column && slices.Equal(a.r, b.Runes)
 	})
 }

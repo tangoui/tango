@@ -492,7 +492,7 @@ func (t *Terminal) printASCII(b []byte) {
 			t.editChars(t.cy, n, true)
 		}
 		t.splitWide(l, x, x+n)
-		if len(l.comb) > 0 {
+		if len(l.combiningMarks()) != 0 {
 			l.clearCombining(x, x+n)
 		}
 		cells := l.Cells[x : x+n]
