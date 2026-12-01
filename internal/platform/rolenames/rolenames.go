@@ -63,9 +63,15 @@ var table = map[string]map[string]string{
 		"win.minimize":   "Minimize",
 		"win.close":      "Close",
 		"win.ok":         "OK",
-		"win.cancel":     "Cancel",
-		"win.yes":        "Yes",
-		"win.no":         "No",
+
+		"win.retry":             "Retry",
+		"win.webviewStartTitle": "Could not start WebView2",
+		"win.webviewStartError": "WebView2 could not start. Select Retry to try again.",
+		"win.webviewBusy":       "The previous %s process may still be closing. Wait a moment, then select Retry.",
+
+		"win.cancel": "Cancel",
+		"win.yes":    "Yes",
+		"win.no":     "No",
 
 		// GTK (mnemonic syntax: "_" marks the access key)
 		"gtk.fileMenu":   "_File",
@@ -127,9 +133,15 @@ var table = map[string]map[string]string{
 		"win.minimize":   "最小化",
 		"win.close":      "关闭",
 		"win.ok":         "确定",
-		"win.cancel":     "取消",
-		"win.yes":        "是",
-		"win.no":         "否",
+
+		"win.retry":             "重试",
+		"win.webviewStartTitle": "无法启动 WebView2",
+		"win.webviewStartError": "WebView2 未能启动。请点击「重试」。",
+		"win.webviewBusy":       "上一个 %s 进程可能尚未完全退出。请稍候再点击「重试」。",
+
+		"win.cancel": "取消",
+		"win.yes":    "是",
+		"win.no":     "否",
 
 		"gtk.fileMenu":   "文件(_F)",
 		"gtk.about":      "关于(_A)",
@@ -190,9 +202,15 @@ var table = map[string]map[string]string{
 		"win.minimize":   "最小化",
 		"win.close":      "關閉",
 		"win.ok":         "確定",
-		"win.cancel":     "取消",
-		"win.yes":        "是",
-		"win.no":         "否",
+
+		"win.retry":             "重試",
+		"win.webviewStartTitle": "無法啟動 WebView2",
+		"win.webviewStartError": "WebView2 未能啟動。請點擊「重試」。",
+		"win.webviewBusy":       "上一個 %s 程序可能尚未完全結束。請稍候再點擊「重試」。",
+
+		"win.cancel": "取消",
+		"win.yes":    "是",
+		"win.no":     "否",
 
 		"gtk.fileMenu":   "檔案(_F)",
 		"gtk.about":      "關於(_A)",
@@ -254,8 +272,14 @@ var table = map[string]map[string]string{
 		"win.close":      "閉じる",
 		"win.ok":         "OK",
 		"win.cancel":     "キャンセル",
-		"win.yes":        "はい",
-		"win.no":         "いいえ",
+
+		"win.retry":             "再試行",
+		"win.webviewStartTitle": "WebView2 を起動できませんでした",
+		"win.webviewStartError": "WebView2 を起動できませんでした。「再試行」を選んでください。",
+		"win.webviewBusy":       "前の %s プロセスが終了処理中の可能性があります。しばらく待ってから「再試行」を選んでください。",
+
+		"win.yes": "はい",
+		"win.no":  "いいえ",
 
 		"gtk.fileMenu":   "ファイル(_F)",
 		"gtk.about":      "情報(_A)",

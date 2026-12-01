@@ -251,6 +251,7 @@ const (
 	ctlGetCoreWebView2                   = int(unsafe.Offsetof(vtICoreWebView2Controller{}.GetCoreWebView2) / slotSize)
 
 	wvGetSettings                         = int(unsafe.Offsetof(vtICoreWebView2{}.GetSettings) / slotSize)
+	wvGetBrowserProcessID                 = int(unsafe.Offsetof(vtICoreWebView2{}.GetBrowserProcessId) / slotSize)
 	wvGetSource                           = int(unsafe.Offsetof(vtICoreWebView2{}.GetSource) / slotSize)
 	wvNavigate                            = int(unsafe.Offsetof(vtICoreWebView2{}.Navigate) / slotSize)
 	wvAddNavigationCompleted              = int(unsafe.Offsetof(vtICoreWebView2{}.AddNavigationCompleted) / slotSize)

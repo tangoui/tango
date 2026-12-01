@@ -47,6 +47,6 @@ func (s *surface) createProfileController() {
 	if hr := withHandler(s.controllerCreated, func(h uintptr) uintptr {
 		return comCall(env10, env10CreateControllerWithOptions, s.hwnd, options, h)
 	}); failed(hr) {
-		s.fail(hresultError("CreateCoreWebView2ControllerWithOptions", hr))
+		s.webViewStartupFailed(hresultError("CreateCoreWebView2ControllerWithOptions", hr))
 	}
 }

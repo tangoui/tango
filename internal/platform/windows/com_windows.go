@@ -65,8 +65,17 @@ func comCall(obj uintptr, i int, args ...uintptr) uintptr {
 func failed(hr uintptr) bool { return uint32(hr)&0x80000000 != 0 }
 
 // hresultError describes a failed call.
+type comError struct {
+	what string
+	hr   uint32
+}
+
+func (e comError) Error() string {
+	return fmt.Sprintf("tango: %s failed (HRESULT %#08x)", e.what, e.hr)
+}
+
 func hresultError(what string, hr uintptr) error {
-	return fmt.Errorf("tango: %s failed (HRESULT %#08x)", what, uint32(hr))
+	return comError{what, uint32(hr)}
 }
 
 // addRef and release adjust obj's reference count; 0 is ignored.

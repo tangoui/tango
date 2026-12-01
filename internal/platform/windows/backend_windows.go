@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"unsafe"
 
+	win "golang.org/x/sys/windows"
+
 	"github.com/tangoui/tango/internal/platform"
 )
 
@@ -39,10 +41,11 @@ type Backend struct {
 
 	// The WebView2 environment, shared by all surfaces, is created
 	// asynchronously on first need; envWaiters run when it is done.
-	env        uintptr
-	envErr     error
-	envStarted bool
-	envWaiters []func()
+	env         uintptr
+	envErr      error
+	envStarted  bool
+	envWaiters  []func()
+	webBrowsers map[uint32]win.Handle
 
 	deferredMu sync.Mutex
 	deferred   []func()
@@ -168,9 +171,13 @@ func (b *Backend) terminate() {
 		return
 	}
 	b.terminated = true
+	if h, ok := b.h.(platform.HostQuit); ok {
+		h.OnQuitStarted()
+	}
 	if b.inputMethod != nil {
 		b.inputMethod.close()
 	}
+	b.closeWebViews()
 	b.h.OnLifecycle(platform.LifecycleTerminating)
 	removeAllTrays() // tray_windows.go: icons outlive the process otherwise
 }
@@ -430,6 +437,10 @@ func (b *Backend) startEnvironment() error {
 // environmentReady records the outcome of environment creation and runs
 // whatever was waiting for it.
 func (b *Backend) environmentReady(env uintptr, err error) {
+	if b.terminated {
+		release(env)
+		return
+	}
 	b.env, b.envErr = env, err
 	if err != nil {
 		log.Print(err)

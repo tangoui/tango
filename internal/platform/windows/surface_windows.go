@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
@@ -29,12 +30,14 @@ type surface struct {
 	canvas *canvas   // canvas surfaces only (canvas_windows.go); no WebView then
 	embed  *embedded // the WebView part of an embedded view (webembed_windows.go); hwnd is its container
 
-	controller uintptr // ICoreWebView2Controller
-	webview    uintptr // ICoreWebView2
-	ready      bool    // webview set up; pending ran
-	failed     error
-	pending    []func()
-	shm        atomic.Pointer[shmLanes] // published once the WebView2 interfaces are available
+	controller       uintptr // ICoreWebView2Controller
+	webview          uintptr // ICoreWebView2
+	ready            bool    // webview set up; pending ran
+	failed           error
+	pending          []func()
+	webRetries       int
+	webRetryDeadline time.Time
+	shm              atomic.Pointer[shmLanes] // published once the WebView2 interfaces are available
 
 	lastW, lastH int // last reported logical client size
 
@@ -63,15 +66,20 @@ func (b *Backend) newWebSurface(id platform.SurfaceID, opts platform.SurfaceOpti
 	if b.h == nil {
 		return nil, fmt.Errorf("tango: NewSurface before Init")
 	}
-	if b.envErr != nil {
+	if b.envErr != nil && !webViewStartupBusy(webViewHRESULT(b.envErr)) {
 		// The environment failed earlier; let a later surface try again
 		// (e.g. after the runtime was installed or repaired).
 		err := b.envErr
 		b.env, b.envErr, b.envStarted = 0, nil, false
 		return nil, err
 	}
-	if err := b.startEnvironment(); err != nil {
-		return nil, err
+	if b.envErr == nil {
+		if err := b.startEnvironment(); err != nil {
+			if !webViewStartupBusy(webViewHRESULT(err)) {
+				return nil, err
+			}
+			b.envErr = err
+		}
 	}
 	s, err := b.newWindow(id, opts, ex)
 	if err != nil {
@@ -186,11 +194,11 @@ func (s *surface) whenReady(fn func()) {
 }
 
 func (s *surface) createWebView() {
-	if s.closed {
+	if s.closed || s.b.terminated {
 		return
 	}
 	if s.b.envErr != nil {
-		s.fail(s.b.envErr)
+		s.webViewStartupFailed(s.b.envErr)
 		return
 	}
 	if s.webProfile != "" {
@@ -199,7 +207,7 @@ func (s *surface) createWebView() {
 	}
 	start := func(h uintptr) uintptr { return comCall(s.b.env, envCreateController, s.hwnd, h) }
 	if hr := withHandler(s.controllerCreated, start); failed(hr) {
-		s.fail(hresultError("CreateCoreWebView2Controller", hr))
+		s.webViewStartupFailed(hresultError("CreateCoreWebView2Controller", hr))
 	}
 }
 
@@ -207,12 +215,12 @@ func (s *surface) createWebView() {
 // meantime gets its controller closed instead of set up.
 func (s *surface) controllerCreated(hr, controller uintptr) {
 	switch {
-	case s.closed:
+	case s.closed || s.b.terminated:
 		if controller != 0 {
 			comCall(controller, ctlClose)
 		}
 	case controller == 0 || failed(hr):
-		s.fail(hresultError("creating the WebView2 controller", hr))
+		s.webViewStartupFailed(hresultError("creating the WebView2 controller", hr))
 	default:
 		addRef(controller) // borrowed from the callback; kept until destroyed
 		s.setUp(controller)
@@ -233,6 +241,7 @@ func (s *surface) setUp(controller uintptr) {
 		s.fail(fmt.Errorf("ICoreWebView2Controller::get_CoreWebView2 returned nothing"))
 		return
 	}
+	s.b.trackWebViewBrowser(s.webview)
 	var settings uintptr
 	comCall(s.webview, wvGetSettings, uintptr(unsafe.Pointer(&settings)))
 	if settings != 0 {
@@ -647,7 +656,7 @@ func (s *surface) destroyed() {
 	s.menu = 0
 	delete(s.b.surfaces, s.hwnd)
 	delete(s.b.byID, s.id)
-	if s.created {
+	if s.created && !s.b.terminated {
 		s.b.h.OnSurfaceEvent(s.id, platform.SurfaceEvent{Kind: platform.SurfaceClosed})
 	}
 }
