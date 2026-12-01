@@ -73,10 +73,7 @@ func (s *surface) webViewStartupFailed(err error) {
 			return
 		}
 		s.fail(err)
-		if len(s.b.surfaces) == 1 {
-			s.b.Quit()
-			return
-		}
+		// Let the host apply its normal quit-on-last-close policy.
 		s.Close()
 	})
 }
