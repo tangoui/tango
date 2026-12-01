@@ -2,6 +2,7 @@
   "name": "Tango Pinyin",
   "id": "com.tangoui.inputmethod.example",
   "version": "0.1.0",
+  "icon": "icon.png",
   "linux": {"maintainer": "Tango <903300326@qq.com>"},
   "inputMethod": {
     "language": "zh-Hans",

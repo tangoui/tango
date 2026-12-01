@@ -1,9 +1,19 @@
 #include "langbar.h"
 #include "pipe.h"
+#include "icon_tint.h"
 #include <oleauto.h>
 #include <olectl.h>
 
 namespace tango::ime {
+
+namespace {
+// light_taskbar reports whether the taskbar uses the light theme.
+bool light_taskbar() {
+    DWORD value = 0, size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                        L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS && value;
+}
+} // namespace
 
 LangBar::LangBar(const Config& config, Pipe* pipe) : config_(config), pipe_(pipe) { ++references; }
 LangBar::~LangBar() { --references; }
@@ -15,6 +25,11 @@ void LangBar::update(Frame frame) {
     } else if (frame.type == Type::menu) {
         menu_ = std::move(frame);
     }
+}
+
+void LangBar::refresh_theme() {
+    const int light = light_taskbar() ? 1 : 0;
+    if (last_light_ != -1 && light != last_light_ && sink_) sink_->OnUpdate(0x1); // icon
 }
 
 HRESULT LangBar::QueryInterface(REFIID iid, void** out) {
@@ -143,15 +158,16 @@ HRESULT LangBar::GetIcon(HICON* icon) {
                                     DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Microsoft YaHei UI");
             const auto oldFont = font ? SelectObject(dc, font) : nullptr;
             SetBkMode(dc, TRANSPARENT);
+            // Draw white, then recolour by coverage: dark text on a light taskbar.
+            const bool light = light_taskbar();
+            last_light_ = light ? 1 : 0;
+            const uint32_t rgb = mode_text_rgb(light);
             SetTextColor(dc, RGB(255, 255, 255));
             RECT rect{0, 0, size, size};
             DrawTextW(dc, text.data(), static_cast<int>(text.size()), &rect,
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
             GdiFlush();
-            for (int i = 0; i < size * size; ++i) {
-                const uint32_t alpha = argb[i] & 255;
-                argb[i] |= alpha << 24;
-            }
+            for (int i = 0; i < size * size; ++i) argb[i] = tint_pixel(argb[i], rgb);
             if (oldFont) SelectObject(dc, oldFont);
             if (font) DeleteObject(font);
             SelectObject(dc, previous);

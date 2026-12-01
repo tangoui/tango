@@ -484,6 +484,7 @@ public:
     HRESULT STDMETHODCALLTYPE OnInitDocumentMgr(ITfDocumentMgr*) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE OnUninitDocumentMgr(ITfDocumentMgr*) override { return S_OK; }
     HRESULT STDMETHODCALLTYPE OnSetFocus(ITfDocumentMgr* focused, ITfDocumentMgr*) override {
+        if (bar_) bar_->refresh_theme();
         ComPtr<ITfContext> context;
         if (focused) focused->GetTop(context.put());
         try { use_context(context.get()); }

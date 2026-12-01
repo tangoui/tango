@@ -1,5 +1,6 @@
 #include "../common/pipe_logic.h"
 #include "config_ini.h"
+#include "icon_tint.h"
 
 #include <cassert>
 #include <chrono>
@@ -85,4 +86,12 @@ int main() {
                      u"connection=com.example.Test_Connection\r\nlangid=0804\r\n"
                      u"name=Tango 中文\r\n", ini));
     assert(ini.langid == 0x0804 && ini.name == u"Tango 中文");
+
+    // Mode icons follow the taskbar theme and keep text coverage as alpha.
+    assert(mode_text_rgb(true) == 0x1F1F1Fu);
+    assert(mode_text_rgb(false) == 0xFFFFFFu);
+    assert(tint_pixel(0x000000u, 0x1F1F1Fu) == 0u);
+    assert(tint_pixel(0x00FFFFFFu, 0x1F1F1Fu) == 0xFF1F1F1Fu);
+    assert(tint_pixel(0x00804020u, 0x1F1F1Fu) == 0x801F1F1Fu);
+    assert(tint_pixel(0x00102030u, 0xFFFFFFu) == 0x30FFFFFFu);
 }

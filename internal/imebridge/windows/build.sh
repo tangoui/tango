@@ -44,4 +44,4 @@ fi
 
 "${compiler[@]}" -std=c++17 -O2 -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 \
     -shared "${flags[@]}" -o "$out/TangoIMEBridge-$arch.dll" \
-    "$src"/{tip,langbar,pipe,config,register}.cpp -lole32 -loleaut32 -luuid -ladvapi32 -luser32 -lgdi32
+    "$src"/{tip,langbar,pipe,config,register}.cpp -lole32 -loleaut32 -luuid -ladvapi32 -luser32 -lgdi32 -lshell32

@@ -14,12 +14,16 @@ class LangBar final : public TipLangBarButton, public ITfSource {
     ComPtr<ITfLangBarItemSink> sink_;
     Frame mode_, menu_;
     std::vector<MenuItem> visible_;
+    int last_light_ = -1; // taskbar theme the icon was last drawn for
 public:
     LangBar(const Config&, Pipe*);
     ~LangBar();
     void session(uint64_t id) { session_ = id; }
     void detach() { pipe_ = nullptr; sink_.reset(); }
     void update(Frame frame);
+    // refresh_theme redraws the icon when the taskbar switched between
+    // light and dark since it was last drawn.
+    void refresh_theme();
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
     ULONG STDMETHODCALLTYPE Release() override;
