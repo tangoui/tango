@@ -1,6 +1,7 @@
 #include "bridge.h"
 #include "tsf_compat.h"
 #include <shellapi.h>
+#include <climits>
 
 namespace tango::ime {
 
@@ -110,11 +111,13 @@ HRESULT register_server(const Config& config, const std::wstring& path) {
     if (SUCCEEDED(hr)) hr = profiles->Register(config.clsid);
     // The bridge DLL has no icon of its own: show the input method's
     // application icon in the language list when its executable has one.
-    const std::wstring& icon =
-        ExtractIconExW(config.host.c_str(), -1, nullptr, nullptr, 0) > 0 ? config.host : path;
-    if (SUCCEEDED(hr)) hr = profiles->AddLanguageProfile(config.clsid, config.langid, config.profile,
-        config.name.c_str(), static_cast<ULONG>(config.name.size()), icon.c_str(),
-        static_cast<ULONG>(icon.size()), 0);
+    if (SUCCEEDED(hr)) {
+        const UINT count = ExtractIconExW(config.host.c_str(), -1, nullptr, nullptr, 0);
+        const auto& icon = count != 0 && count != UINT_MAX ? config.host : path;
+        hr = profiles->AddLanguageProfile(config.clsid, config.langid, config.profile,
+            config.name.c_str(), static_cast<ULONG>(config.name.size()), icon.c_str(),
+            static_cast<ULONG>(icon.size()), 0);
+    }
     ComPtr<ITfCategoryMgr> categories;
     if (SUCCEEDED(hr)) hr = open_categories(categories);
     for (const auto* category : categories_to_register) {
