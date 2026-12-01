@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dlclark/regexp2"
+	"github.com/tangoui/tango/internal/regexp2"
 )
 
 func TestTimeoutAfterPauseIsConfirmed(t *testing.T) {

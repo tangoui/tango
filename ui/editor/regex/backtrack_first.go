@@ -4,8 +4,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/dlclark/regexp2"
-	"github.com/dlclark/regexp2/syntax"
+	"github.com/tangoui/tango/internal/regexp2"
+	"github.com/tangoui/tango/internal/regexp2/syntax"
 )
 
 // Use the same parser, options and first-character analysis as the matching

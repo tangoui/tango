@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dlclark/regexp2"
+	"github.com/tangoui/tango/internal/regexp2"
 )
 
 func nativeCaptureBytes(m *regexp2.Match, nums []int, input string) []int {

@@ -27,7 +27,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/dlclark/regexp2"
+	"github.com/tangoui/tango/internal/regexp2"
 )
 
 // Engine 标识一个 Regexp 实际使用的引擎。

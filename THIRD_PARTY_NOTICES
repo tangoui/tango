@@ -393,7 +393,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ==============================================================================
 github.com/dlclark/regexp2 v1.12.0
 ==============================================================================
-Regular expressions for the code editor's grammars.
+Regular expressions for the code editor's grammars. A modified copy is
+bundled in internal/regexp2 (adds FindRunesMatchLength and editor
+performance changes), so applications need no replace directive.
 
 The MIT License (MIT)
 
