@@ -18,7 +18,10 @@ func TestViewSearchAfterScreenSwapAndReflow(t *testing.T) {
 		t.Fatalf("alternate screen query found %d, want 1", n)
 	}
 	g.term.Resize(6, 8, 60, 120)
-	g.output("\x1b[?1049l", func(v *vt.Terminal) bool { return rowText(v, 0) == "alpha" })
+	// Both screens can have "alpha" on row 0 after the resize.
+	g.output("\x1b[?1049l", func(v *vt.Terminal) bool {
+		return !v.Modes().AlternateScreen && rowText(v, 0) == "alpha"
+	})
 	if n, _ := g.vw.SearchInfo(); n != 2 {
 		t.Fatalf("reflowed main query found %d, want 2", n)
 	}
