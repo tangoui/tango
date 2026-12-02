@@ -1,0 +1,65 @@
+{
+	"registration": {
+		"id": "makefile",
+		"aliases": ["Makefile", "Make"],
+		"extensions": [".mk", ".mak"],
+		"filenames": ["Makefile", "GNUmakefile"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".makefile",
+		"includeLF": true,
+		"tokenizer": {
+			"root": [
+				["^\\t", "", "@recipe"],
+				["\\\\#", "string.escape"],
+				["#[^\\n]*", "comment"],
+				["^([ \\t]*(?:(?:override|export|private)[ \\t]+)?)([A-Za-z_][\\w.-]*)([ \\t]*)(:::=|::=|:=|\\?=|\\+=|!=|=)", ["keyword", "variable", "", "operator"]],
+				["^\\s*\\.(?:PHONY|SUFFIXES|DEFAULT|PRECIOUS|INTERMEDIATE|SECONDARY|SECONDEXPANSION|DELETE_ON_ERROR|IGNORE|LOW_RESOLUTION_TIME|SILENT|EXPORT_ALL_VARIABLES|NOTPARALLEL|ONESHELL|POSIX|WAIT)\\b", "keyword"],
+				["^\\s*(?:-?include|sinclude|override|define|endef|export|unexport|private|ifeq|ifneq|ifdef|ifndef|else|endif|vpath)\\b", "keyword"],
+				["^[ \\t]*[^ \\t:=$#]+(?:[ \\t]+[^ \\t:=$#]+)*(?=[ \\t]*:{1,2}(?![=:]))", "type"],
+				["[ \\t]+", ""],
+				{"include": "@expression"}
+			],
+			"recipe": [
+				["\\n", "", "@pop"],
+				["\\\\\\n", "operator"],
+				["\\\\.|[ \\t]+", ""],
+				["#[^\\n]*", "comment"],
+				{"include": "@expression"}
+			],
+			"expression": [
+				["\\$(?:\\([A-Za-z_][\\w.-]*\\)|\\{[A-Za-z_][\\w.-]*\\}|[<^+?%*|$@@])", "variable"],
+				["\\$\\(", "variable", "@functionParen"],
+				["\\$\\{", "variable", "@functionBrace"],
+				["\"(?:\\\\.|[^\"\\\\\\n])*\"", "string"],
+				["'[^'\\n]*'", "string"],
+				["\\b\\d+\\b", "number"],
+				["(:::=|::=|:=|\\?=|\\+=|!=|=)", "operator"],
+				["[:|;,]", "delimiter"]
+			],
+			"functionParen": [
+				["\\)", "variable", "@pop"],
+				["\\(", "delimiter", "@push"],
+				{"include": "@expression"},
+				["[\\w.-]+", "variable"],
+				["\\\\\\n", "operator"],
+				["\\n", "", "@popall"]
+			],
+			"functionBrace": [
+				["\\}", "variable", "@pop"],
+				["\\{", "delimiter", "@push"],
+				{"include": "@expression"},
+				["[\\w.-]+", "variable"],
+				["\\\\\\n", "operator"],
+				["\\n", "", "@popall"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#"},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

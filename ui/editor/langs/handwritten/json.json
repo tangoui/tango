@@ -1,0 +1,65 @@
+{
+	"registration": {
+		"id": "json",
+		"aliases": ["JSON", "json"],
+		"extensions": [".json", ".jsonld", ".geojson", ".webmanifest", ".ipynb"],
+		"filenames": ["composer.lock", "package-lock.json"],
+		"mimetypes": ["application/json", "application/manifest+json"]
+	},
+	"language": {
+		"defaultToken": "invalid",
+		"tokenPostfix": ".json",
+		"tokenizer": {
+			"root": [
+				{"include": "@trivia"},
+				{"include": "@value"}
+			],
+			"object": [
+				{"include": "@trivia"},
+				["\\}", "delimiter.bracket", "@pop"],
+				[":", {"token": "delimiter.colon", "switchTo": "@propertyValue"}],
+				[",", "delimiter.comma"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\"", "string.key"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.key"]
+			],
+			"propertyValue": [
+				{"include": "@trivia"},
+				["\\}", "delimiter.bracket", "@pop"],
+				[",", {"token": "delimiter.comma", "switchTo": "@object"}],
+				{"include": "@value"}
+			],
+			"array": [
+				{"include": "@trivia"},
+				["\\]", "delimiter.bracket", "@pop"],
+				[",", "delimiter.comma"],
+				{"include": "@value"}
+			],
+			"value": [
+				["\\{", "delimiter.bracket", "@object"],
+				["\\[", "delimiter.bracket", "@array"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\"", "string.value"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.value"],
+				["-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", "number"],
+				["\\b(?:true|false|null)\\b", "keyword"]
+			],
+			"trivia": [
+				["[ \\t]+", ""],
+				["//.*$", "comment"],
+				["/\\*", "comment", "@comment"]
+			],
+			"comment": [
+				["\\*/", "comment", "@pop"],
+				["[^/\\*]+", "comment"],
+				[".", "comment"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "//", "blockComment": ["/*", "*/"]},
+		"brackets": [["{", "}"], ["[", "]"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\""}],
+		"folding": {"markers": {"start": {"$regex": "^\\s*//\\s*#?region\\b", "flags": ""}, "end": {"$regex": "^\\s*//\\s*#?endregion\\b", "flags": ""}}},
+		"indentationRules": {"increaseIndentPattern": {"$regex": "^.*(?:\\{|\\[)\\s*$", "flags": ""}, "decreaseIndentPattern": {"$regex": "^\\s*(?:\\}|\\])", "flags": ""}}
+	}
+}

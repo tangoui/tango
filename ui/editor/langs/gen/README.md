@@ -47,6 +47,26 @@ node export_indentguess.mjs   # 打印每个样本在各组默认值下的结果
 cd ../../../.. && go test ./ui/editor/ -run GuessIndentation
 ```
 
+## 手写语法与文件关联
+
+将手写 Monarch 语法放在 `../handwritten/<id>.json`。文件包含 `registration`、
+`language` 和 `conf`，其中 `registration.id` 与文件名一致。`language.tokenizer`
+的第一个状态是初始状态，规则按顺序匹配。规则的正则可写成字符串，语言配置的
+正则沿用 `{"$regex": source, "flags": flags}`。
+
+如果只需复用已有语法，在 `../handwritten/associations.json` 中按语言 ID
+添加 `extensions`、`filenames` 或 `filenamePatterns`。扩展名以点开头，路径模式
+使用 `/`。文件关联按精确文件名、文件名模式、扩展名的顺序匹配。模式和扩展名
+优先选最长的，同长度时以后注册者为准。手写语法在 Monaco 语法之后按文件名顺序注册。
+
+`export.mjs` 的清理和写入范围是 `../data/` 和 `../testdata/tokenize/`。运行时
+`langs.Builtin` 合并两组数据，并为生成的语言应用额外关联。若未来的 Monaco 版本也
+注册了某个手写语法的 ID，升级时需要选定保留的定义并运行以下测试。
+
+```sh
+go test ./ui/editor/langs ./ui/editor/monarch
+```
+
 ## 产物
 
 | 路径 | 内容 |

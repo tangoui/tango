@@ -1,0 +1,39 @@
+{
+	"registration": {
+		"id": "asm",
+		"aliases": ["Assembly", "NASM", "GAS"],
+		"extensions": [".asm", ".nasm"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".asm",
+		"ignoreCase": true,
+		"keywords": ["section", "segment", "global", "extern", "equ", "org", "align", "bits", "default", "times", "db", "dw", "dd", "dq", "dt", "resb", "resw", "resd", "resq", "byte", "word", "dword", "qword", "ptr", "mov", "movb", "movw", "movl", "movq", "movzx", "movsx", "ldr", "ldp", "str", "stp", "adr", "adrp", "lea", "push", "pop", "xor", "eor", "or", "orr", "and", "add", "adds", "sub", "subs", "inc", "dec", "mul", "imul", "div", "idiv", "shl", "shr", "sal", "sar", "cmp", "cmn", "test", "tst", "jmp", "je", "jne", "jz", "jnz", "jl", "jge", "jg", "jle", "ja", "jb", "jc", "jnc", "loop", "call", "ret", "retq", "syscall", "int", "nop", "hlt", "ud2", "b", "bl", "br", "bx", "cbz", "cbnz", "svc", "lsl", "lsr", "asr"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				[";.*$", "comment"],
+				["//.*$", "comment"],
+				["^#(?:if|ifdef|ifndef|elif|else|endif|include|define|undef)\\b", "keyword.directive"],
+				["\\#.*$", "comment"],
+				["^%[A-Za-z_]\\w*", "keyword.directive"],
+				["[A-Za-z_.$][\\w.$]*(?=:)", "type"],
+				["\\.[A-Za-z_][\\w.]*", "keyword.directive"],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["'(?:\\\\.|[^'\\\\])*'", "string"],
+				["`(?:\\\\.|[^`\\\\])*`", "string"],
+				["\\$?(?:[0-9][0-9a-f]*h|[01]+b|0o[0-7]+|(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?))\\b", "number"],
+				["%?(?:[xyz]mm\\d+|[xyz]r\\d+|[rwxvqsdb]\\d+|(?:r|e)?[abcd]x|[abcd][lh]|(?:r|e)?(?:bp|sp|si|di|ip)|(?:[sb]pl|[sd]il)|[cdefgs]s)\\b", "variable"],
+				["[A-Za-z_][\\w$]*", {"cases": {"@keywords": "keyword", "@default": "identifier"}}],
+				["[:,()\\[\\]{}]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": ";"},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

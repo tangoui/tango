@@ -1,0 +1,29 @@
+{
+	"registration": {
+		"id": "csv",
+		"aliases": ["CSV"],
+		"extensions": [".csv"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".csv",
+		"ignoreCase": true,
+		"tokenizer": {
+			"root": [
+				["^#.*$", "comment"],
+				[",", "delimiter"],
+				["\"", "string", "@quoted"],
+				["[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[Ee][+-]?[0-9]+)?(?=,|$)", "number"],
+				["(?:true|false|null)(?=,|$)", "keyword"],
+				["[^,\"]+|.", "string"]
+			],
+			"quoted": [
+				["\"\"", "string.escape"],
+				["\"(?=,|$)", "string", "@pop"],
+				["[^\"]+|.", "string"]
+			]
+		}
+	},
+	"conf": {
+	}
+}

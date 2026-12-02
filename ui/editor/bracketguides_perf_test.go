@@ -27,9 +27,7 @@ func BenchmarkTypeJSONBracketGuides(b *testing.B) {
 	on := st.Options.Guides.BracketPairs != BracketGuidesOff
 	b.Logf("bracket pair guides: %v", on)
 	h.frame(b)
-	if st.Highlighter() != nil { // JSON has no Monarch grammar: plain text
-		highlightAllBackground(b, st)
-	}
+	highlightAllBackground(b, st)
 	h.focus(b)
 	h.caretTo(b, 5)
 	st.MoveCaret(st.Snapshot().LineStart(5)+6, false) // after the indentation

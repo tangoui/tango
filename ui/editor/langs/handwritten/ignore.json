@@ -1,0 +1,37 @@
+{
+	"registration": {
+		"id": "ignore",
+		"aliases": ["Ignore"],
+		"filenames": [".gitignore", ".dockerignore", ".ignore", ".npmignore"],
+		"filenamePatterns": ["*.dockerignore"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".ignore",
+		"tokenizer": {
+			"root": [
+				["^#.*$", "comment"],
+				["^!", "keyword"],
+				["\\\\.", "string.escape"],
+				["\\[", "delimiter", "@class"],
+				["\\*{1,2}|\\?", "operator"],
+				["/", "delimiter"],
+				["[^\\\\\\[*/?!]+|.", "string"]
+			],
+			"class": [
+				["\\]", "delimiter", "@pop"],
+				["\\\\.", "string.escape"],
+				["[!-]", "operator"],
+				["\\d+", "number"],
+				[".$", "string", "@pop"],
+				[".", "string"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#"},
+		"brackets": [["[", "]"]],
+		"autoClosingPairs": [{"open": "[", "close": "]"}],
+		"surroundingPairs": [{"open": "[", "close": "]"}]
+	}
+}

@@ -1,0 +1,31 @@
+{
+	"registration": {
+		"id": "latex",
+		"aliases": ["LaTeX", "TeX"],
+		"extensions": [".tex", ".ltx", ".sty", ".cls"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".latex",
+		"tokenizer": {
+			"root": [
+				["%.*$", "comment"],
+				["\\\\verb\\*?(?:\\|[^|]*\\||\\+[^+]*\\+|![^!]*!)", "string"],
+				["\\\\(?:documentclass|usepackage|begin|end|(?:sub)*section|chapter|paragraph|input|include|newcommand|renewcommand|newenvironment|label|ref|cite|item|textbf|textit|emph|caption|title|author|maketitle)\\*?\\b", "keyword"],
+				["\\\\[A-Za-z@@]+|\\\\.", "predefined"],
+				["\\x60\\x60[^\\x60]*?''|\\x60[^\\x60']*'", "string"],
+				["\\$\\$?", "operator"],
+				["\\d+(?:\\.\\d+)?(?:pt|em|ex|in|cm|mm|sp|bp)?", "number"],
+				["[{}\\[\\]]", "delimiter"],
+				["[+*/=^_&#~\\-]", "operator"],
+				["[^%\\\\\\x60$0-9{}\\[\\]+*/=^_&#~\\-]+", ""]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "%"},
+		"brackets": [["{", "}"], ["[", "]"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}]
+	}
+}

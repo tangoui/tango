@@ -1,0 +1,42 @@
+{
+	"registration": {
+		"id": "elm",
+		"aliases": ["Elm"],
+		"extensions": [".elm"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".elm",
+		"keywords": ["alias", "as", "case", "else", "exposing", "if", "import", "in", "infix", "infixl", "infixr", "let", "module", "of", "port", "then", "type"],
+		"literals": ["True", "False", "Nothing", "Just", "Ok", "Err"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["\\-\\-.*$", "comment"],
+				["\\{-", "comment", "@comment"],
+				["\"\"\"", "string", "@multiline"],
+				["\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])'", "string"],
+				["(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)", "number"],
+				["[A-Za-z_][\\w']*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[{}\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			],
+			"comment": [
+				["\\-\\}", "comment", "@pop"],
+				["\\{\\-", "comment", "@push"],
+				["[^\\{\\-]+", "comment"],
+				[".", "comment"]
+			],
+			"multiline": [
+				["\"\"\"", "string", "@pop"],
+				["\\\\.|[^\"\\\\]+|.", "string"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "--", "blockComment": ["{-", "-}"]},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

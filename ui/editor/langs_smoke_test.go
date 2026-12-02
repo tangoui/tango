@@ -32,8 +32,11 @@ func acceptanceDecorations(st *State) {
 	st.SetOverviewMarks("acceptance", []OverviewMark{{Line: 1, Lane: 7, Color: color.NRGBA{R: 255, A: 255}}})
 }
 
-func acceptanceSample(t *testing.T, id string) string {
+func acceptanceSample(t *testing.T, id string, handwritten map[string]struct{ Sample string }) string {
 	t.Helper()
+	if sample, ok := handwritten[id]; ok {
+		return sample.Sample
+	}
 	// Monaco has shared grammars with aliases, which have no separate fixture.
 	fixture := id
 	switch id {
@@ -89,10 +92,18 @@ func TestAllLanguagesInView(t *testing.T) {
 	if len(all) < 85 {
 		t.Fatalf("registered %d languages, want at least 85", len(all))
 	}
+	raw, err := os.ReadFile("langs/testdata/handwritten.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var handwritten map[string]struct{ Sample string }
+	if err := json.Unmarshal(raw, &handwritten); err != nil {
+		t.Fatal(err)
+	}
 	_, panics, _ := monarch.Stats()
 	for _, lang := range all {
 		t.Run(lang.ID, func(t *testing.T) {
-			sample := acceptanceSample(t, lang.ID)
+			sample := acceptanceSample(t, lang.ID, handwritten)
 			m := NewModel("acceptance", sample, DefaultRegistry())
 			m.SetLanguage(lang.ID)
 			st := NewView(m, theme.Base("vs-dark"))

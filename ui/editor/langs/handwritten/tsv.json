@@ -1,0 +1,29 @@
+{
+	"registration": {
+		"id": "tsv",
+		"aliases": ["TSV"],
+		"extensions": [".tsv"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".tsv",
+		"ignoreCase": true,
+		"tokenizer": {
+			"root": [
+				["^#.*$", "comment"],
+				["\\t", "delimiter"],
+				["\"", "string", "@quoted"],
+				["[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[Ee][+-]?[0-9]+)?(?=\\t|$)", "number"],
+				["(?:true|false|null)(?=\\t|$)", "keyword"],
+				["[^\\t\"]+|.", "string"]
+			],
+			"quoted": [
+				["\"\"", "string.escape"],
+				["\"(?=\\t|$)", "string", "@pop"],
+				["[^\"]+|.", "string"]
+			]
+		}
+	},
+	"conf": {
+	}
+}

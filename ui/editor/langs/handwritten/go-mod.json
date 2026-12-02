@@ -1,0 +1,32 @@
+{
+	"registration": {
+		"id": "go-mod",
+		"aliases": ["Go Module", "Go Workspace"],
+		"filenames": ["go.mod", "go.work"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".go-mod",
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["//.*$", "comment"],
+				["^(?:module|go|toolchain|require|exclude|replace|retract|use|tool|ignore|godebug)\\b", "keyword"],
+				["=>", "operator"],
+				["[(),\\[\\]]", "delimiter"],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["\\x60[^\\x60]*\\x60", "string"],
+				["go\\d+(?:\\.\\d+)*(?:[A-Za-z]+\\d+)?", "number"],
+				["v[0-9]+(?:\\.[0-9]+){0,2}(?:[-+][0-9A-Za-z.-]+)*", "number"],
+				["\\b\\d+(?:\\.\\d+)*(?:[A-Za-z]+\\d+)?\\b", "number"],
+				["[^ \\t(),\\[\\]=]+", "string"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "//"},
+		"brackets": [["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "`", "close": "`", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "`", "close": "`"}]
+	}
+}

@@ -1,0 +1,41 @@
+{
+	"registration": {
+		"id": "haskell",
+		"aliases": ["Haskell"],
+		"extensions": [".hs", ".hs-boot"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".haskell",
+		"keywords": ["as", "case", "class", "data", "default", "deriving", "do", "else", "family", "forall", "foreign", "hiding", "if", "import", "in", "infix", "infixl", "infixr", "instance", "let", "mdo", "module", "newtype", "of", "pattern", "qualified", "rec", "role", "then", "type", "where"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["--+(?![!#$%&*+./<=>?@@\\\\^|~:\\-]).*$", "comment"],
+				["\\{-#", "meta", "@pragma"],
+				["\\{-", "comment", "@comment"],
+				["\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])'", "string"],
+				["0[oO][0-7]+|(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)", "number"],
+				["[A-Za-z_][\\w']*", {"cases": {"@keywords": "keyword", "@default": "identifier"}}],
+				["[{}\\[\\](),;]", "delimiter"],
+				["[:!#$%&*+./<=>?@@\\\\^|~\\-]+", "operator"]
+			],
+			"comment": [
+				["\\-\\}", "comment", "@pop"],
+				["\\{\\-", "comment", "@push"],
+				["[^\\{\\-]+", "comment"],
+				[".", "comment"]
+			],
+			"pragma": [
+				["#-\\}", "meta", "@pop"],
+				["[^#]+|.", "meta"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "--", "blockComment": ["{-", "-}"]},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}]
+	}
+}

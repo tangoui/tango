@@ -9,8 +9,8 @@ import (
 
 // Monaco 0.56.0 has 89 registerLanguage() calls (81 grammar modules; cpp also
 // registers c, systemverilog also registers verilog, freemarker2 registers 7
-// ids) plus the extra .vue registration.
-const wantLanguages = 90
+// ids) plus the extra .vue registration and 25 handwritten grammars.
+const wantLanguages = 90 + 25
 
 func TestBuiltinCount(t *testing.T) {
 	all := Builtin()
@@ -76,7 +76,11 @@ func TestConfDecodes(t *testing.T) {
 	for _, l := range Builtin() {
 		// Builtin() already decoded Conf; re-decode strictly here so a
 		// malformed entry fails with the language id rather than a panic.
-		raw, err := os.ReadFile(filepath.Join("data", l.ID+".json"))
+		name := l.ID + ".json"
+		raw, err := dataFS.ReadFile("data/" + name)
+		if os.IsNotExist(err) {
+			raw, err = dataFS.ReadFile("handwritten/" + name)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}

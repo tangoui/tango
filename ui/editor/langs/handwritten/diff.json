@@ -1,0 +1,25 @@
+{
+	"registration": {
+		"id": "diff",
+		"aliases": ["Diff", "Patch"],
+		"extensions": [".diff", ".patch"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".diff",
+		"tokenizer": {
+			"root": [
+				["^(?:diff |Index: |index |={5,}).*$", "metatag"],
+				["^(?:---|\\+\\+\\+|\\*\\*\\*)(?:[ \\t].*)?$", "metatag"],
+				["^(\\x40{2}[ \\t]+)([-+]\\d+(?:,\\d+)?)([ \\t]+)([-+]\\d+(?:,\\d+)?)([ \\t]+\\x40{2})(.*)$", ["keyword", "number", "", "number", "keyword", "comment"]],
+				["^(\\x40{3}[ \\t]+)([-+]\\d+(?:,\\d+)?)([ \\t]+)([-+]\\d+(?:,\\d+)?)([ \\t]+)([-+]\\d+(?:,\\d+)?)([ \\t]+\\x40{3})(.*)$", ["keyword", "number", "", "number", "", "number", "keyword", "comment"]],
+				["^\\+.*$", "string.inserted"],
+				["^-.*$", "invalid.deleted"],
+				["^\\\\ No newline at end of file$", "comment"],
+				["^(?:Binary files |GIT binary patch|(?:rename|copy) (?:from|to) |(?:old|new|deleted file|new file) mode |(?:dis)?similarity index ).*$", "metatag"]
+			]
+		}
+	},
+	"conf": {
+	}
+}

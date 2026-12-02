@@ -1,0 +1,46 @@
+{
+	"registration": {
+		"id": "nim",
+		"aliases": ["Nim"],
+		"extensions": [".nim", ".nims", ".nimble"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".nim",
+		"keywords": ["addr", "and", "as", "asm", "bind", "block", "break", "case", "cast", "concept", "const", "continue", "converter", "defer", "discard", "distinct", "div", "do", "elif", "else", "end", "enum", "except", "export", "finally", "for", "from", "func", "generic", "if", "import", "in", "include", "interface", "is", "isnot", "iterator", "let", "macro", "method", "mixin", "mod", "not", "notin", "object", "of", "or", "out", "proc", "ptr", "raise", "ref", "return", "shl", "shr", "static", "template", "try", "tuple", "type", "using", "var", "when", "while", "xor", "yield"],
+		"types": ["bool", "byte", "char", "cstring", "float", "float32", "float64", "int", "int8", "int16", "int32", "int64", "openArray", "pointer", "range", "seq", "set", "string", "uint", "uint8", "uint16", "uint32", "uint64", "void"],
+		"literals": ["true", "false", "nil"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["#\\[", "comment", "@comment"],
+				["\\#.*$", "comment"],
+				["(?:[rR])?\"\"\"", "string", "@multiline"],
+				["[rR]\"(?:[^\"]|\"\")*\"", "string"],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["'(?:\\\\.|[^'\\\\])*'", "string"],
+				["(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)(?:'[iIuUfF]\\d+)?", "number"],
+				["[A-Za-z_$][\\w$]*", {"cases": {"@keywords": "keyword", "@types": "type", "@literals": "constant", "@default": "identifier"}}],
+				["[{}\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			],
+			"comment": [
+				["\\]\\#", "comment", "@pop"],
+				["\\#\\[", "comment", "@push"],
+				["[^\\#\\]]+", "comment"],
+				[".", "comment"]
+			],
+			"multiline": [
+				["\"\"\"", "string", "@pop"],
+				["[^\"]+|.", "string"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#", "blockComment": ["#[", "]#"]},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}],
+		"folding": {"offSide": true}
+	}
+}

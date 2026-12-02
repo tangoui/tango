@@ -1,0 +1,19 @@
+{
+	"html": {
+		"extensions": [".svelte", ".astro"]
+	},
+	"ini": {
+		"extensions": [".env", ".conf", ".cfg"],
+		"filenamePatterns": [".env.*"]
+	},
+	"objective-c": {
+		"extensions": [".mm"]
+	},
+	"shell": {
+		"extensions": [".zsh", ".fish"],
+		"filenames": [".zshrc", ".zprofile", ".zshenv", ".zlogin", ".zlogout"]
+	},
+	"xml": {
+		"extensions": [".plist"]
+	}
+}

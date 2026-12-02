@@ -41,6 +41,8 @@ const EXPECTED = {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const langsDir = path.resolve(here, '..');
+// This exporter owns data/ and testdata/tokenize/ only. Tango's handwritten
+// grammars and extra associations are loaded separately from handwritten/.
 const dataDir = path.join(langsDir, 'data');
 const fixturesDir = path.join(langsDir, 'testdata', 'tokenize');
 const monacoRoot = path.join(here, 'node_modules', 'monaco-editor');

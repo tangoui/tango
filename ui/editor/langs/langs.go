@@ -2,10 +2,10 @@
 // Monarch grammars, language configurations and file associations, plus the
 // four Monaco base themes.
 //
-// The JSON under data/ is generated from monaco-editor@0.56.0 by gen/export.mjs
-// (see gen/README.md and NOTICE); nothing here depends on JavaScript at run
-// time. Regular expressions are stored as {"$regex": source, "flags": flags}
-// and decode to RegexSpec.
+// The JSON under data/ comes from monaco-editor@0.56.0. The handwritten/
+// directory holds additional grammars and associations (see gen/README.md
+// and NOTICE). Regular expressions in language configurations decode to
+// RegexSpec.
 //
 // Experimental: this package's API may change in any 0.x release (see
 // docs/release.md, "API 稳定性").
@@ -23,7 +23,7 @@ import (
 	"sync"
 )
 
-//go:embed data/*.json
+//go:embed data/*.json handwritten/*.json
 var dataFS embed.FS
 
 // Language is one registered language id with its grammar and configuration.
@@ -37,7 +37,7 @@ type Language struct {
 	// FirstLine is a JavaScript regular expression source matched against the
 	// first line of a file ("" when the language declares none).
 	FirstLine string
-	// Grammar is the Monarch language definition, verbatim from the export.
+	// Grammar is the Monarch language definition.
 	Grammar json.RawMessage
 	// Conf is the decoded subset of the language configuration.
 	Conf Conf
@@ -45,10 +45,6 @@ type Language struct {
 	// (Monaco's LanguageConfiguration JSON, regular expressions as
 	// {"$regex", "flags"}). It includes fields Conf does not model.
 	ConfRaw json.RawMessage
-
-	order    int              // position in Monaco's registration sequence
-	patterns []*regexp.Regexp // compiled FilenamePatterns, lazily
-	patOnce  sync.Once
 }
 
 // Conf is the subset of Monaco's LanguageConfiguration the editor uses.
@@ -251,7 +247,7 @@ func (c *Conf) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// languageFile is the shape of data/<id>.json.
+// languageFile is the shape of a built-in grammar file.
 type languageFile struct {
 	RegistrationOrder int `json:"registrationOrder"`
 	Registration      struct {
@@ -267,69 +263,134 @@ type languageFile struct {
 	Conf     json.RawMessage `json:"conf"`
 }
 
-const themesFile = "themes.json"
-
-var (
-	loadOnce  sync.Once
-	languages []*Language          // sorted by ID
-	byID      map[string]*Language // id -> language
-	byOrder   []*Language          // Monaco registration order
-	themes    map[string]json.RawMessage
+const (
+	themesFile       = "data/themes.json"
+	associationsFile = "handwritten/associations.json"
 )
 
-// load parses the embedded data once. The data is generated and covered by
-// tests, so a decoding failure is a build defect and panics.
+type filenamePattern struct {
+	language *Language
+	regexp   *regexp.Regexp
+	length   int
+	fullPath bool
+}
+
+var (
+	loadOnce   sync.Once
+	languages  []*Language // sorted by ID
+	byID       map[string]*Language
+	byFilename map[string]*Language
+	byExt      map[string]*Language
+	patterns   []filenamePattern
+	themes     map[string]json.RawMessage
+)
+
+// load parses the embedded data once. A decoding failure is a build defect.
 func load() {
 	loadOnce.Do(func() {
-		entries, err := dataFS.ReadDir("data")
-		if err != nil {
-			panic(err)
-		}
-		byID = make(map[string]*Language, len(entries))
-		for _, e := range entries {
-			name := e.Name()
-			raw, err := dataFS.ReadFile("data/" + name)
+		readBuiltinJSON(themesFile, &themes)
+		byID = make(map[string]*Language)
+		byFilename = make(map[string]*Language)
+		byExt = make(map[string]*Language)
+		var order []*Language
+		for _, dir := range []string{"data", "handwritten"} {
+			entries, err := dataFS.ReadDir(dir)
 			if err != nil {
 				panic(err)
 			}
-			if name == themesFile {
-				if err := json.Unmarshal(raw, &themes); err != nil {
-					panic(fmt.Sprintf("langs: %s: %v", name, err))
+			var files []languageFile
+			for _, e := range entries {
+				file := path.Join(dir, e.Name())
+				if file == themesFile || file == associationsFile {
+					continue
 				}
-				continue
+				var f languageFile
+				readBuiltinJSON(file, &f)
+				if f.Registration.ID+".json" != e.Name() {
+					panic(fmt.Sprintf("langs: %s declares id %q", file, f.Registration.ID))
+				}
+				files = append(files, f)
 			}
-			var f languageFile
-			if err := json.Unmarshal(raw, &f); err != nil {
-				panic(fmt.Sprintf("langs: %s: %v", name, err))
+			// Monaco files follow export order. Handwritten files follow
+			// them in filename order, which is the order returned by ReadDir.
+			sort.SliceStable(files, func(i, j int) bool { return files[i].RegistrationOrder < files[j].RegistrationOrder })
+			for _, f := range files {
+				r := f.Registration
+				if byID[r.ID] != nil {
+					panic(fmt.Sprintf("langs: duplicate language %q", r.ID))
+				}
+				var conf Conf
+				if err := json.Unmarshal(f.Conf, &conf); err != nil {
+					panic(fmt.Sprintf("langs: %s: conf: %v", r.ID, err))
+				}
+				l := &Language{
+					ID:               r.ID,
+					Extensions:       r.Extensions,
+					Filenames:        r.Filenames,
+					FilenamePatterns: r.FilenamePatterns,
+					Aliases:          r.Aliases,
+					MimeTypes:        r.MimeTypes,
+					FirstLine:        r.FirstLine,
+					Grammar:          f.Language,
+					Conf:             conf,
+					ConfRaw:          f.Conf,
+				}
+				order = append(order, l)
+				byID[l.ID] = l
 			}
-			var conf Conf
-			if err := json.Unmarshal(f.Conf, &conf); err != nil {
-				panic(fmt.Sprintf("langs: %s: conf: %v", name, err))
-			}
-			r := f.Registration
-			if r.ID+".json" != name {
-				panic(fmt.Sprintf("langs: %s declares id %q", name, r.ID))
-			}
-			l := &Language{
-				ID:               r.ID,
-				Extensions:       r.Extensions,
-				Filenames:        r.Filenames,
-				FilenamePatterns: r.FilenamePatterns,
-				Aliases:          r.Aliases,
-				MimeTypes:        r.MimeTypes,
-				FirstLine:        r.FirstLine,
-				Grammar:          f.Language,
-				Conf:             conf,
-				ConfRaw:          f.Conf,
-				order:            f.RegistrationOrder,
-			}
-			languages = append(languages, l)
-			byID[l.ID] = l
 		}
+
+		var additions map[string]struct {
+			Extensions       []string
+			Filenames        []string
+			FilenamePatterns []string
+		}
+		readBuiltinJSON(associationsFile, &additions)
+		for id, extra := range additions {
+			l := byID[id]
+			if l == nil {
+				panic(fmt.Sprintf("langs: %s: unknown language %q", associationsFile, id))
+			}
+			l.Extensions = append(l.Extensions, extra.Extensions...)
+			l.Filenames = append(l.Filenames, extra.Filenames...)
+			l.FilenamePatterns = append(l.FilenamePatterns, extra.FilenamePatterns...)
+		}
+
+		// Later registrations win identical filenames and extensions.
+		for _, l := range order {
+			for _, name := range l.Filenames {
+				byFilename[strings.ToLower(name)] = l
+			}
+			for _, ext := range l.Extensions {
+				if !strings.HasPrefix(ext, ".") {
+					panic(fmt.Sprintf("langs: %s: extension %q has no leading dot", l.ID, ext))
+				}
+				byExt[strings.ToLower(ext)] = l
+			}
+		}
+		// Equal-length patterns keep reverse registration order.
+		for i := len(order) - 1; i >= 0; i-- {
+			l := order[i]
+			for _, glob := range l.FilenamePatterns {
+				if re := globRegexp(glob); re != nil {
+					patterns = append(patterns, filenamePattern{l, re, len(glob), strings.Contains(glob, "/")})
+				}
+			}
+		}
+		sort.SliceStable(patterns, func(i, j int) bool { return patterns[i].length > patterns[j].length })
+		languages = order
 		sort.Slice(languages, func(i, j int) bool { return languages[i].ID < languages[j].ID })
-		byOrder = append([]*Language(nil), languages...)
-		sort.SliceStable(byOrder, func(i, j int) bool { return byOrder[i].order < byOrder[j].order })
 	})
+}
+
+func readBuiltinJSON(name string, dst any) {
+	raw, err := dataFS.ReadFile(name)
+	if err == nil {
+		err = json.Unmarshal(raw, dst)
+	}
+	if err != nil {
+		panic(fmt.Sprintf("langs: %s: %v", name, err))
+	}
 }
 
 // Builtin returns all built-in languages sorted by ID. The slice and its
@@ -365,49 +426,27 @@ func ForFilename(name string) *Language {
 	if p == "" || base == "/" || base == "." {
 		return nil
 	}
-	var (
-		patternMatch, extMatch *Language
-		patternLen, extLen     int
-	)
-	for i := len(byOrder) - 1; i >= 0; i-- {
-		l := byOrder[i]
-		for _, f := range l.Filenames {
-			if strings.EqualFold(f, base) {
-				return l
-			}
+	if l := byFilename[base]; l != nil {
+		return l
+	}
+	for _, pat := range patterns {
+		target := base
+		if pat.fullPath {
+			target = p
 		}
-		for j, pat := range l.FilenamePatterns {
-			if patternMatch != nil && len(pat) <= patternLen {
-				continue
-			}
-			target := base
-			if strings.Contains(pat, "/") {
-				target = p
-			}
-			if re := l.compiledPatterns()[j]; re != nil && re.MatchString(target) {
-				patternMatch, patternLen = l, len(pat)
-			}
-		}
-		for _, ext := range l.Extensions {
-			if (extMatch == nil || len(ext) > extLen) && strings.HasSuffix(base, strings.ToLower(ext)) {
-				extMatch, extLen = l, len(ext)
-			}
+		if pat.regexp.MatchString(target) {
+			return pat.language
 		}
 	}
-	if patternMatch != nil {
-		return patternMatch
-	}
-	return extMatch
-}
-
-func (l *Language) compiledPatterns() []*regexp.Regexp {
-	l.patOnce.Do(func() {
-		l.patterns = make([]*regexp.Regexp, len(l.FilenamePatterns))
-		for i, pat := range l.FilenamePatterns {
-			l.patterns[i] = globRegexp(pat)
+	// Start with the longest possible extension (e.g. ".eslintrc.json").
+	for i := strings.IndexByte(base, '.'); i >= 0; i = strings.IndexByte(base, '.') {
+		base = base[i:]
+		if l := byExt[base]; l != nil {
+			return l
 		}
-	})
-	return l.patterns
+		base = base[1:]
+	}
+	return nil
 }
 
 // globRegexp compiles the glob syntax Monaco/VS Code accepts in

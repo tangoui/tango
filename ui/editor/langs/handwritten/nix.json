@@ -1,0 +1,67 @@
+{
+	"registration": {
+		"id": "nix",
+		"aliases": ["Nix"],
+		"extensions": [".nix"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".nix",
+		"keywords": ["assert", "else", "if", "in", "inherit", "let", "or", "rec", "then", "with"],
+		"literals": ["true", "false", "null"],
+		"tokenizer": {
+			"root": [
+				["[{}]", "delimiter"],
+				["[ \\t]+", ""],
+				["\\#.*$", "comment"],
+				["/\\*", "comment", "@comment"],
+				["''", "string", "@indentedString"],
+				["\"", "string", "@doubleString"],
+				["(?:\\.\\.?/|~/|/)[\\w.+-]+(?:/[\\w.+-]+)*", "string"],
+				["<[\\w.+/-]+>", "string"],
+				["\\d+(?:\\.\\d+)?(?:[Ee][+-]?\\d+)?", "number"],
+				["[A-Za-z_][\\w'-]*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			],
+			"interpolation": [
+				["\\}", "delimiter", "@pop"],
+				["\\{", "delimiter", "@push"],
+				["[ \\t]+", ""],
+				["\\#.*$", "comment"],
+				["/\\*", "comment", "@comment"],
+				["''", "string", "@indentedString"],
+				["\"", "string", "@doubleString"],
+				["(?:\\.\\.?/|~/|/)[\\w.+-]+(?:/[\\w.+-]+)*", "string"],
+				["<[\\w.+/-]+>", "string"],
+				["\\d+(?:\\.\\d+)?(?:[Ee][+-]?\\d+)?", "number"],
+				["[A-Za-z_][\\w'-]*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			],
+			"doubleString": [
+				["\"", "string", "@pop"],
+				["\\\\.", "string.escape"],
+				["\\$\\{", "operator", "@interpolation"],
+				["[^\"\\\\$]+|.", "string"]
+			],
+			"indentedString": [
+				["''(?:'|\\$|\\\\.)", "string.escape"],
+				["''", "string", "@pop"],
+				["\\$\\{", "operator", "@interpolation"],
+				["[^'$]+|.", "string"]
+			],
+			"comment": [
+				["\\*/", "comment", "@pop"],
+				["[^/\\*]+", "comment"],
+				[".", "comment"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#", "blockComment": ["/*", "*/"]},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}]
+	}
+}

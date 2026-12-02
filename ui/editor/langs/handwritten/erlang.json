@@ -1,0 +1,36 @@
+{
+	"registration": {
+		"id": "erlang",
+		"aliases": ["Erlang"],
+		"extensions": [".erl", ".hrl", ".escript"],
+		"filenames": ["rebar.config"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".erlang",
+		"keywords": ["after", "and", "andalso", "band", "begin", "bnot", "bor", "bsl", "bsr", "bxor", "case", "catch", "cond", "div", "else", "end", "fun", "if", "let", "maybe", "not", "of", "or", "orelse", "receive", "rem", "try", "when", "xor"],
+		"literals": ["true", "false", "ok", "error", "undefined"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["%.*$", "comment"],
+				["^-[a-z][\\w]*\\b", "keyword.directive"],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["'(?:\\\\.|[^'\\\\])*'", "string.atom"],
+				["\\$(?:\\\\.|.)", "string.character"],
+				["[0-9]+#[0-9A-Za-z]+|[0-9]+(?:\\.[0-9]+(?:[eE][+-]?[0-9]+)?)?", "number"],
+				["\\?[A-Za-z_]\\w*", "predefined"],
+				["[A-Z_]\\w*", "variable"],
+				["[a-z][\\w@@]*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[{}\\[\\](),;.:]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "%"},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

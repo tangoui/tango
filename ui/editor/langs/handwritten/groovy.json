@@ -1,0 +1,47 @@
+{
+	"registration": {
+		"id": "groovy",
+		"aliases": ["Groovy", "Gradle"],
+		"extensions": [".groovy", ".gradle", ".gvy"],
+		"filenames": ["Jenkinsfile"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".groovy",
+		"keywords": ["as", "assert", "break", "case", "catch", "class", "const", "continue", "def", "default", "do", "else", "enum", "extends", "final", "finally", "for", "goto", "if", "implements", "import", "in", "instanceof", "interface", "native", "new", "non-sealed", "package", "permits", "private", "protected", "public", "record", "return", "sealed", "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "trait", "transient", "try", "var", "void", "volatile", "while"],
+		"literals": ["true", "false", "null"],
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["//.*$", "comment"],
+				["/\\*", "comment", "@comment"],
+				["\"\"\"", "string", "@tripleDouble"],
+				["'''", "string", "@tripleSingle"],
+				["(?:\"(?:\\\\.|[^\"\\\\])*\"|\\'(?:\\\\.|[^\\'\\\\])*\\')", "string"],
+				["(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)[GgDdFfLlIi]?", "number"],
+				["[A-Za-z_$][\\w$]*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[{}\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			],
+			"comment": [
+				["\\*/", "comment", "@pop"],
+				["[^/\\*]+", "comment"],
+				[".", "comment"]
+			],
+			"tripleDouble": [
+				["\"\"\"", "string", "@pop"],
+				["\\\\.|[^\"\\\\]+|.", "string"]
+			],
+			"tripleSingle": [
+				["'''", "string", "@pop"],
+				["\\\\.|[^'\\\\]+|.", "string"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "//", "blockComment": ["/*", "*/"]},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

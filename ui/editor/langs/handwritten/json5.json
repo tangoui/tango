@@ -1,0 +1,98 @@
+{
+	"registration": {
+		"id": "json5",
+		"aliases": ["JSON5", "json5"],
+		"extensions": [".json5"],
+		"mimetypes": ["application/json5"]
+	},
+	"language": {
+		"defaultToken": "invalid",
+		"tokenPostfix": ".json",
+		"unicode": true,
+		"tokenizer": {
+			"root": [
+				{"include": "@trivia"},
+				{"include": "@value"}
+			],
+			"object": [
+				{"include": "@trivia"},
+				["\\}", "delimiter.bracket", "@pop"],
+				[":", {"token": "delimiter.colon", "switchTo": "@propertyValue"}],
+				["'(?:[^'\\\\\\r\\n]|\\\\.)*\\\\$", "string.key", "@singleKey"],
+				["\"(?:[^\"\\\\\\r\\n]|\\\\.)*\\\\$", "string.key", "@doubleKey"],
+				[",", "delimiter.comma"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\"", "string.key"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.key"],
+				["'(?:[^'\\\\\\x00-\\x1f]|\\\\.)*'", "string.key"],
+				["'(?:[^'\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.key"],
+				["(?:[$_\\p{L}]|\\\\u[0-9A-Fa-f]{4})(?:[$_\\p{L}\\p{N}\\p{M}\\u200c\\u200d]|\\\\u[0-9A-Fa-f]{4})*", "string.key"]
+			],
+			"propertyValue": [
+				{"include": "@trivia"},
+				["\\}", "delimiter.bracket", "@pop"],
+				[",", {"token": "delimiter.comma", "switchTo": "@object"}],
+				{"include": "@value"}
+			],
+			"array": [
+				{"include": "@trivia"},
+				["\\]", "delimiter.bracket", "@pop"],
+				[",", "delimiter.comma"],
+				{"include": "@value"}
+			],
+			"value": [
+				["\\{", "delimiter.bracket", "@object"],
+				["'(?:[^'\\\\\\r\\n]|\\\\.)*\\\\$", "string.value", "@singleValue"],
+				["\"(?:[^\"\\\\\\r\\n]|\\\\.)*\\\\$", "string.value", "@doubleValue"],
+				["\\[", "delimiter.bracket", "@array"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\"", "string.value"],
+				["\"(?:[^\"\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.value"],
+				["'(?:[^'\\\\\\x00-\\x1f]|\\\\.)*'", "string.value"],
+				["'(?:[^'\\\\\\x00-\\x1f]|\\\\.)*\\\\?$", "string.value"],
+				["[+-]?(?:0[xX][0-9A-Fa-f]+|(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?|Infinity\\b|NaN\\b)", "number"],
+				["\\b(?:true|false|null)\\b", "keyword"]
+			],
+			"trivia": [
+				["[ \\t]+", ""],
+				["//.*$", "comment"],
+				["/\\*", "comment", "@comment"]
+			],
+			"doubleKey": [
+				["(?:[^\"\\\\\\r\\n]|\\\\.)*\"", "string.key", "@pop"],
+				["(?:[^\"\\\\\\r\\n]|\\\\.)*\\\\$", "string.key"],
+				[".+$", "string.key", "@pop"],
+				["$", "", "@pop"]
+			],
+			"singleKey": [
+				["(?:[^'\\\\\\r\\n]|\\\\.)*'", "string.key", "@pop"],
+				["(?:[^'\\\\\\r\\n]|\\\\.)*\\\\$", "string.key"],
+				[".+$", "string.key", "@pop"],
+				["$", "", "@pop"]
+			],
+			"doubleValue": [
+				["(?:[^\"\\\\\\r\\n]|\\\\.)*\"", "string.value", "@pop"],
+				["(?:[^\"\\\\\\r\\n]|\\\\.)*\\\\$", "string.value"],
+				[".+$", "string.value", "@pop"],
+				["$", "", "@pop"]
+			],
+			"singleValue": [
+				["(?:[^'\\\\\\r\\n]|\\\\.)*'", "string.value", "@pop"],
+				["(?:[^'\\\\\\r\\n]|\\\\.)*\\\\$", "string.value"],
+				[".+$", "string.value", "@pop"],
+				["$", "", "@pop"]
+			],
+			"comment": [
+				["\\*/", "comment", "@pop"],
+				["[^/\\*]+", "comment"],
+				[".", "comment"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "//", "blockComment": ["/*", "*/"]},
+		"brackets": [["{", "}"], ["[", "]"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}],
+		"folding": {"markers": {"start": {"$regex": "^\\s*//\\s*#?region\\b", "flags": ""}, "end": {"$regex": "^\\s*//\\s*#?endregion\\b", "flags": ""}}},
+		"indentationRules": {"increaseIndentPattern": {"$regex": "^.*(?:\\{|\\[)\\s*$", "flags": ""}, "decreaseIndentPattern": {"$regex": "^\\s*(?:\\}|\\])", "flags": ""}}
+	}
+}

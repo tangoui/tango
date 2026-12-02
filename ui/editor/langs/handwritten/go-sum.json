@@ -1,0 +1,21 @@
+{
+	"registration": {
+		"id": "go-sum",
+		"aliases": ["Go Checksum"],
+		"filenames": ["go.sum", "go.work.sum"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".go-sum",
+		"tokenizer": {
+			"root": [
+				["[ \\t]+", ""],
+				["\\#.*$", "comment"],
+				["^([^ \\t]+)([ \\t]+)(v[0-9]+(?:\\.[0-9]+){0,2}(?:[-+][0-9A-Za-z.-]+)*)((?:/go\\.mod)?)([ \\t]+)(h[0-9]+:)(\\S+)", ["string", "", "number", "delimiter", "", "keyword", "string"]]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#"}
+	}
+}

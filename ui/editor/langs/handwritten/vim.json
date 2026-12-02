@@ -1,0 +1,35 @@
+{
+	"registration": {
+		"id": "vim",
+		"aliases": ["Vim Script", "Vim"],
+		"extensions": [".vim"],
+		"filenames": [".vimrc", "vimrc", ".gvimrc", "gvimrc", ".exrc"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".vim",
+		"keywords": ["break", "call", "catch", "continue", "def", "defer", "echo", "echom", "echoerr", "elseif", "else", "enddef", "endfor", "endfunction", "endif", "endtry", "endwhile", "export", "filter", "finally", "for", "function", "global", "if", "import", "in", "let", "lockvar", "return", "throw", "try", "unlet", "var", "vim9script", "while"],
+		"literals": ["true", "false", "null"],
+		"tokenizer": {
+			"root": [
+				["^\\s*\".*$", "comment"],
+				["^\\s*#.*$|[ \\t]+#[ \\t].*$", "comment"],
+				["^\\s*(?:set(?:local|global)?|let|const|unlet|command|autocmd|map|noremap|[nivxco]noremap|colorscheme|syntax|highlight|source|filetype)(?=\\s|$)", "keyword"],
+				["[ \\t]+", ""],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["'(?:[^']|'')*'", "string"],
+				["&(?:[gl]:)?\\w+|[abglstvw]:\\w+|\\$[A-Za-z_]\\w*|@@[A-Za-z0-9]", "variable"],
+				["0[zZ](?:[\\da-fA-F]{2}\\.?)+|(?:0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*|0[bB][01](?:_?[01])*|[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?)", "number"],
+				["[A-Za-z_$][\\w$]*", {"cases": {"@keywords": "keyword", "@literals": "constant", "@default": "identifier"}}],
+				["[{}\\[\\](),;]", "delimiter"],
+				["[!%&*+\\-./:<=>?^|~]+", "operator"]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "\""},
+		"brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "(", "close": ")"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}

@@ -41,6 +41,18 @@ configuration, theme and test values themselves are not edited:
     test "sql", so their cases are in sql.json), in file order, keeping only
     the first copy of byte-identical cases.
 
+Tango's handwritten/ directory contains original Monarch grammars and
+additional filename associations. References consulted for language behavior:
+
+  - VS Code's MIT-licensed JSON extension manifest (Microsoft Corporation),
+    for JSON and JSON-with-comments file association conventions:
+    https://github.com/microsoft/vscode/blob/main/extensions/json/package.json
+    https://github.com/microsoft/vscode/blob/main/extensions/json/language-configuration.json
+  - The VS Code diff TextMate grammar, for common diff header and hunk forms:
+    https://github.com/microsoft/vscode/blob/main/extensions/diff/syntaxes/diff.tmLanguage.json
+
+JSON token scopes match the names in the Monaco base themes in data/themes.json.
+
 Monaco Editor is distributed under the MIT License:
 
 ------------------------------------------------------------------------------

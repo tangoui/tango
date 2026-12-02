@@ -1,0 +1,34 @@
+{
+	"registration": {
+		"id": "log",
+		"aliases": ["Log"],
+		"extensions": [".log"]
+	},
+	"language": {
+		"defaultToken": "",
+		"tokenPostfix": ".log",
+		"ignoreCase": true,
+		"tokenizer": {
+			"root": [
+				["^\\s*#.*$", "comment"],
+				["[ \\t]+", ""],
+				["\\b\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?|\\b\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d+)?", "number.date"],
+				["\\b(?:FATAL|ERROR|ERR|CRITICAL|PANIC)\\b", "invalid"],
+				["\\b(?:WARN(?:ING)?|NOTICE)\\b", "keyword.warning"],
+				["\\b(?:INFO|INFORMATION|DEBUG|TRACE|VERBOSE)\\b", "keyword"],
+				["\"(?:\\\\.|[^\"\\\\])*\"", "string"],
+				["'(?:\\\\.|[^'\\\\])*'", "string"],
+				["\\b(?:0x[0-9a-f]+|\\d+(?:\\.\\d+)?)\\b", "number"],
+				["\\b[A-Za-z_][\\w.-]*(?==)", "key"],
+				["[\\[\\]{},:=]", "delimiter"],
+				["[A-Za-z_][\\w.-]*", ""]
+			]
+		}
+	},
+	"conf": {
+		"comments": {"lineComment": "#"},
+		"brackets": [["{", "}"], ["[", "]"]],
+		"autoClosingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\"", "notIn": ["string", "comment"]}, {"open": "'", "close": "'", "notIn": ["string", "comment"]}],
+		"surroundingPairs": [{"open": "{", "close": "}"}, {"open": "[", "close": "]"}, {"open": "\"", "close": "\""}, {"open": "'", "close": "'"}]
+	}
+}
