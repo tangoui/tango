@@ -48,7 +48,54 @@ Linux 可用 `-format tar,appimage,deb,rpm,flatpak` 中的任意子集。`deb` �
 
 `tan build` 在主包内生成 `Contents/Helpers/daemon.app`。辅助包的 `LSUIElement` 让 macOS 从启动时就按菜单栏应用处理。包 ID 默认为主包 ID 加 `.daemon`，可用 `id` 指定。辅助 App 继承主 App 的版本和图标，使用独立的可执行文件副本。生成一个辅助 App 会多占一份可执行文件的空间，通用构建的每份副本都包含 arm64 和 x86_64。
 
-ad-hoc 签名和 `tan sign` 都先签辅助包，再签主包。公证提交包含全部辅助包的主 App。可用 `codesign --verify --deep --strict MyApp.app` 验证整包。 [菜单栏应用](/guide/menu-tray#后台常驻-菜单栏应用)
+#### 共享可执行文件
+
+辅助 App 默认各带一份完整的可执行文件，体积随辅助 App 数量成倍增加。设置 `macos.sharedExecutablePackage` 后，`tan build` 和 `tan package` 在 macOS 上把 Go 代码编译成一份动态库 `Contents/Frameworks/libtango-app.dylib`，主 App 和每个辅助 App 只放一个很小的原生启动器，启动后加载这份库。各 App 的包 ID、可执行文件路径和 `Info.plist` 都不变，登录项、通知授权和钥匙串访问仍按原来的身份处理。
+
+```json
+{
+  "macos": {
+    "helperApps": [{"name": "daemon"}],
+    "sharedExecutablePackage": "./internal/bundleentry"
+  }
+}
+```
+
+该字段指向项目内的一个 cgo `main` 包，导出 `TangoMain(int argc, char **argv)`。启动器在进程的原始主线程上调用它，入口函数应锁定线程、还原 `os.Args`，再调用应用原有的主函数：
+
+```go
+//go:build darwin && !ios && cgo
+
+package main
+
+import "C"
+
+import (
+	"os"
+	"runtime"
+	"unsafe"
+
+	"example.com/notes/internal/app"
+)
+
+//export TangoMain
+func TangoMain(argc C.int, argv **C.char) {
+	runtime.LockOSThread() // AppKit 必须在启动器的原始线程上运行
+	defer runtime.UnlockOSThread()
+	args := unsafe.Slice(argv, int(argc))
+	os.Args = make([]string, len(args))
+	for i, arg := range args {
+		os.Args[i] = C.GoString(arg)
+	}
+	app.Main()
+}
+
+func main() {}
+```
+
+`os.Executable()` 返回当前启动器的路径，按可执行文件路径判断角色或自启子进程的代码无需修改。该设置只影响 macOS 打包；`go build`、`go run`、测试以及 Linux、Windows 构建照常使用根目录的 `main` 包。删除该字段即恢复为复制可执行文件。构建需要 cgo 和 Xcode 命令行工具。
+
+ad-hoc 签名和 `tan sign` 都先签共享库（如有），再签辅助包，最后签主包。公证提交包含全部辅助包的主 App。可用 `codesign --verify --deep --strict MyApp.app` 验证整包。 [菜单栏应用](/guide/menu-tray#后台常驻-菜单栏应用)
 
 ## macOS：签名与公证
 
