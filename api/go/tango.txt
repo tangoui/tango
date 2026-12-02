@@ -133,6 +133,7 @@ pkg github.com/tangoui/tango, method (*Surface) DeleteCookie(*net/http.Cookie) e
 pkg github.com/tangoui/tango, method (*Surface) DevToolsOpen() (bool, error)
 pkg github.com/tangoui/tango, method (*Surface) DragFiles([]string, []byte, func(DragOperation)) error
 pkg github.com/tangoui/tango, method (*Surface) DropBinarySession()
+pkg github.com/tangoui/tango, method (*Surface) EmbedWebView(SurfaceOptions) (*Surface, error)
 pkg github.com/tangoui/tango, method (*Surface) Eval(string)
 pkg github.com/tangoui/tango, method (*Surface) EvalWebView(WebViewStamp, string) (encoding/json.RawMessage, error)
 pkg github.com/tangoui/tango, method (*Surface) Find(string, FindOptions) (FindResult, error)
@@ -167,6 +168,7 @@ pkg github.com/tangoui/tango, method (*Surface) OnStateChanged(func(WindowState)
 pkg github.com/tangoui/tango, method (*Surface) OnWebFileChooser(func(WebFileChooserEvent)) error
 pkg github.com/tangoui/tango, method (*Surface) OnWebNavigation(func(WebNavigationEvent))
 pkg github.com/tangoui/tango, method (*Surface) OpenDevTools()
+pkg github.com/tangoui/tango, method (*Surface) PlaceEmbeddedWebView(float64, float64, float64, float64) error
 pkg github.com/tangoui/tango, method (*Surface) Print() error
 pkg github.com/tangoui/tango, method (*Surface) PrintToPDF(PDFOptions) ([]byte, error)
 pkg github.com/tangoui/tango, method (*Surface) Reload() error

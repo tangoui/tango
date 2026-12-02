@@ -2,6 +2,33 @@ package tango
 
 import "github.com/tangoui/tango/internal/platform"
 
+// EmbedWebView creates a child WebView on the main thread. The view starts
+// hidden until PlaceEmbeddedWebView gives it a nonempty viewport.
+func (s *Surface) EmbedWebView(opts SurfaceOptions) (*Surface, error) {
+	view, _, err := s.embedWebView(opts, "")
+	return view, err
+}
+
+// PlaceEmbeddedWebView places a direct child WebView in logical client
+// coordinates, using an empty rectangle to hide it. Call on the main thread.
+func (s *Surface) PlaceEmbeddedWebView(x, y, width, height float64) error {
+	if !s.app.isMain() {
+		return errEmbedNotMain
+	}
+	if s.closed.Load() {
+		return ErrSurfaceClosed
+	}
+	view, ok := s.ns.(platform.EmbeddedWebView)
+	if !ok || s.embedIn.Load() == nil || s.embedCanvas != nil || s.proxyEmbed {
+		return ErrUnsupported
+	}
+	rect := platform.RectF{X: x, Y: y, W: width, H: height}
+	placement := platform.WebPlacement{Frame: rect, Clip: rect}
+	view.SetPlacement(placement)
+	s.commitWebPlacement(placement)
+	return nil
+}
+
 // ReparentWebView moves a directly embedded WebView to another native
 // window in the same app. The view, document, and bridge keep their identity.
 // Placement remains relative to the new parent's content area. Call on the
