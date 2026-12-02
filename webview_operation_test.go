@@ -14,7 +14,7 @@ func TestWebViewOperationRejectsStaleLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	Await(a, func() struct{} {
-		s.embedIn = s
+		s.embedIn.Store(s)
 		s.commitWebPlacement(platform.WebPlacement{
 			Frame: platform.RectF{W: 100, H: 100},
 			Clip:  platform.RectF{W: 100, H: 100},

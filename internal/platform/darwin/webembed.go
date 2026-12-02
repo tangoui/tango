@@ -20,6 +20,7 @@ import (
 	"errors"
 	"image"
 	"net/http"
+	"slices"
 	"sync"
 
 	"github.com/ebitengine/purego"
@@ -209,6 +210,40 @@ func (e *embedded) SetPlacement(p platform.WebPlacement) {
 	}
 	e.place = p
 	e.apply()
+}
+
+func (e *embedded) ReparentWebView(parent platform.SurfaceID) error {
+	p := e.s.b.surfaces[parent]
+	if e.closed || p == nil || p.closed || p.view == 0 {
+		return errEmbedParent
+	}
+	if e.parent == p {
+		return nil
+	}
+	var err error
+	withPool(func() {
+		host := embedHost(p)
+		if host == 0 {
+			err = errEmbedParent
+			return
+		}
+		old := e.parent
+		restoreFocus := e.webIsFirst()
+		e.resignIfFirst()
+		// The clip retains the WKWebView during the move. Its delegates,
+		// configuration, and registered SurfaceID stay with the view.
+		send(e.clip, "removeFromSuperview")
+		send(host, "addSubview:", uintptr(e.clip))
+		embedsOf[old] = slices.DeleteFunc(embedsOf[old], func(view *embedded) bool { return view == e })
+		embedsOf[p] = append(embedsOf[p], e)
+		e.parent, e.s.win, e.focus = p, p.win, p.view
+		e.scale = 0
+		e.apply()
+		if restoreFocus && e.geo.Visible {
+			e.FocusWeb()
+		}
+	})
+	return err
 }
 
 // apply puts the clip view and the web view where the placement says.

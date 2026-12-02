@@ -51,6 +51,7 @@ import (
 	"fmt"
 	"image"
 	"net/http"
+	"slices"
 	"sync"
 
 	"github.com/ebitengine/purego"
@@ -82,7 +83,8 @@ var embedFFI struct {
 	widgetQueueResize func(w ptr)
 	widgetGrabFocus   func(w ptr)
 	widgetIsFocus     func(w ptr) bool
-	containerRemove   func(c, w ptr)          // nativeembed_linux.go
+	containerRemove   func(c, w ptr) // nativeembed_linux.go
+	objectRef         func(w ptr) ptr
 	overlayPassThru   func(o, w ptr, on bool) // 3.18, optional, nativeembed_linux.go
 
 	posCB ptr // get-child-position trampoline
@@ -107,6 +109,7 @@ func loadEmbedFFI() error {
 		bd.req(&f.widgetGrabFocus, "gtk_widget_grab_focus", t)
 		bd.req(&f.widgetIsFocus, "gtk_widget_is_focus", t)
 		bd.req(&f.containerRemove, "gtk_container_remove", t)
+		bd.req(&f.objectRef, "g_object_ref", libGObject)
 		bd.opt(&f.overlayPassThru, "gtk_overlay_set_overlay_pass_through", t) // only NativeHost PassInput
 		if len(bd.missing) > 0 {
 			f.err = fmt.Errorf("tango/linux: embedded web view: missing native symbols: %v", bd.missing)
@@ -155,11 +158,22 @@ func (b *backend) NewEmbeddedWebView(id, parent platform.SurfaceID, o platform.S
 	if ps == nil || ps.closed {
 		return nil, fmt.Errorf("tango/linux: NewEmbeddedWebView: no open surface %d", parent)
 	}
-	if ps.canvas == nil || ps.canvas.glOverlay == 0 {
+	overlay := embeddedOverlay(ps)
+	if overlay == 0 {
 		// GTK older than 3.18: the canvas has no overlay to stack on.
 		return nil, fmt.Errorf("%w: the canvas has no GtkOverlay", platform.ErrUnsupported)
 	}
-	return b.newEmbeddedWebView(id, ps, ps.canvas.glOverlay, nil, o, web, 0)
+	return b.newEmbeddedWebView(id, ps, overlay, nil, o, web, 0)
+}
+
+func embeddedOverlay(p *surface) ptr {
+	if p.canvas != nil {
+		return p.canvas.glOverlay
+	}
+	if host := attachHosts[p]; host != nil {
+		return host.overlay
+	}
+	return 0
 }
 
 func (a *attached) NewCanvasWebView(id platform.SurfaceID, o platform.SurfaceOptions, web platform.WebOptions) (platform.EmbeddedWebView, error) {
@@ -234,7 +248,7 @@ func embedHostFor(ps *surface, overlay ptr, a *attached) *embedHost {
 	h := embedHosts[ps]
 	if h == nil {
 		h = &embedHost{s: ps, overlay: overlay}
-		if a == nil { // attached canvases use attachChildPosition
+		if a == nil && attachHosts[ps] == nil { // WebView parents already use attachChildPosition
 			gSignalConnectData(h.overlay, "get-child-position", embedFFI.posCB, 0, 0, 0)
 		}
 		embedHosts[ps] = h
@@ -304,6 +318,39 @@ func (e *embeddedWeb) SetPlacement(p platform.WebPlacement) {
 	}
 	e.p = p
 	e.apply()
+}
+
+func (e *embeddedWeb) ReparentWebView(parent platform.SurfaceID) error {
+	p := e.w.b.surfaces[parent]
+	if e.w.closed || e.attach != nil || p == nil || p.closed {
+		return platform.ErrUnsupported
+	}
+	overlay := embeddedOverlay(p)
+	if overlay == 0 {
+		return platform.ErrUnsupported
+	}
+	if e.h.s == p {
+		return nil
+	}
+	old := e.h
+	target := embedHostFor(p, overlay, nil)
+	f := &embedFFI
+	restoreFocus := f.widgetIsFocus(e.w.web)
+	e.BlurWeb()
+	// The same GtkLayout carries the WebKitWebView. Hold a reference
+	// while it has no GTK container.
+	f.objectRef(e.layout)
+	f.containerRemove(old.overlay, e.layout)
+	old.list = slices.DeleteFunc(old.list, func(view *embeddedWeb) bool { return view == e })
+	e.h, e.w.win = target, p.win
+	target.list = append(target.list, e)
+	f.overlayAddOverlay(target.overlay, e.layout)
+	gObjectUnref(e.layout)
+	f.widgetQueueResize(e.layout)
+	if restoreFocus {
+		e.FocusWeb()
+	}
+	return nil
 }
 
 func (e *embeddedWeb) FocusWeb() {

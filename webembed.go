@@ -28,7 +28,7 @@ func init() {
 		}
 		var ev platform.EmbeddedWebView
 		s, err := a.addSurface(SurfaceOptions{Auxiliary: true, Hidden: true}, originOf(opts.URL), true, func(s *Surface) (platform.Surface, error) {
-			s.embedIn = p
+			s.embedIn.Store(p)
 			s.proxyWeb.Store(&events)
 			var err error
 			ev, err = em.NewEmbeddedWebView(s.id, p.id, opts, web)
@@ -47,7 +47,7 @@ func init() {
 		if _, remote := parent.(*Surface).ns.(corehook.ProxyWebViewParent); remote {
 			return nil, ErrUnsupported
 		}
-		if s.embedIn == nil || s.embedIn != parent || s.embedCanvas != canvas {
+		if s.embedIn.Load() != parent || s.embedCanvas != canvas {
 			return nil, errors.New("tango: cannot adopt WebView into a different native parent")
 		}
 		ev, ok := s.ns.(platform.EmbeddedWebView)
@@ -81,8 +81,10 @@ func init() {
 		return p.embedNativeView(view, opts, closed)
 	}
 	corehook.EmbeddedParent = func(surface any) any {
-		if s, ok := surface.(*Surface); ok && s != nil && s.embedIn != nil {
-			return s.embedIn
+		if s, ok := surface.(*Surface); ok && s != nil {
+			if parent := s.embedIn.Load(); parent != nil {
+				return parent
+			}
 		}
 		return nil
 	}
@@ -143,7 +145,7 @@ func (p *Surface) embedWebViewOn(canvas platform.Canvas, opts SurfaceOptions, sc
 	}
 	var ev platform.EmbeddedWebView
 	s, err := a.addSurface(opts, originOf(u), true, func(s *Surface) (platform.Surface, error) {
-		s.embedIn = p
+		s.embedIn.Store(p)
 		s.embedCanvas = canvas
 		s.proxyEmbed = remote
 		wv := opts.WebView

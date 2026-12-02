@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>:root { color-scheme: light dark; font-family: system-ui; }</style>
+<label>WebView draft <input id="draft"></label>
+<iframe id="editor" sandbox="allow-scripts" title="Sandboxed editor"></iframe>
+<script src="/draw-host.js"></script>
+<script>
+window.addEventListener('error', event => window.__tango.post(String(event.message)))
+window.addEventListener('unhandledrejection', event => window.__tango.post(String(event.reason)))
+const id = Math.random().toString(36)
+const input = document.querySelector('#draft')
+const editor = document.querySelector('#editor')
+const send = (state) => window.tango.call('spike.report', state)
+let reply
+window.addEventListener('message', ({ source, data }) => {
+  if (source !== editor.contentWindow) return
+  if (data === 'editor-ready') {
+    input.value = 'unsaved page input'
+    input.focus()
+    job = window.tango.call('spike.job')
+    void report()
+  } else if (reply) reply(data)
+})
+function readEditor() {
+  return new Promise(resolve => {
+    reply = resolve
+    editor.contentWindow.postMessage('read', '*')
+  })
+}
+async function report() {
+  const editorState = await readEditor()
+  await send({
+    id, text: input.value, ...editorState,
+    focused: document.activeElement === input,
+    dark: matchMedia('(prefers-color-scheme: dark)').matches,
+  })
+}
+let job
+const drawURL = new URLSearchParams(location.search).get('draw')
+if (drawURL) {
+  startDrawFixture(editor, drawURL)
+} else editor.srcdoc = `<label>Custom editor draft <textarea id="input"></textarea></label>
+<script>
+  const editorId = Math.random().toString(36)
+  const field = document.querySelector('#input')
+  field.value = 'unsaved iframe editor'
+  addEventListener('message', ({source, data}) => {
+    if (source === parent && data === 'read') {
+      parent.postMessage({editorId, editorDraft: field.value}, '*')
+    }
+  })
+  parent.postMessage('editor-ready', '*')
+<\/script>`
+window.spikeAfterMove = async () => {
+  if (await job === 'bridge resumed') await report()
+}
+window.spikeNativeReport = () => setTimeout(report, 600)
+</script>

@@ -95,7 +95,7 @@ type Surface struct {
 
 	lane        *lane.State                                 // IPC fast lanes (any goroutine); lanes.go
 	lanes       surfaceLanes                                // their wiring to the native surface; lanes.go
-	embedIn     *Surface                                    // owning window; set before creation
+	embedIn     atomic.Pointer[Surface]                     // current native parent
 	embedCanvas platform.Canvas                             // owning Attach canvas, if any
 	proxyWeb    atomic.Pointer[corehook.ProxyWebViewEvents] // dev host relay, set before native creation
 

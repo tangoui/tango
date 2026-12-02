@@ -841,8 +841,8 @@ func TestEmbeddedWebViewDownLifecycle(t *testing.T) {
 	if s == nil {
 		t.FailNow()
 	}
-	if s.downq == nil || s.embedIn != p {
-		t.Fatalf("embedded surface: downq %v, embedIn %v", s.downq, s.embedIn)
+	if s.downq == nil || s.embedIn.Load() != p {
+		t.Fatalf("embedded surface: downq %v, embedIn %v", s.downq, s.embedIn.Load())
 	}
 	fb.SetLaneCaps(s.ID(), []string{lane.DownPoll})
 	ns := fb.Embedded(s.ID()).Surface

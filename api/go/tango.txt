@@ -170,6 +170,7 @@ pkg github.com/tangoui/tango, method (*Surface) OpenDevTools()
 pkg github.com/tangoui/tango, method (*Surface) Print() error
 pkg github.com/tangoui/tango, method (*Surface) PrintToPDF(PDFOptions) ([]byte, error)
 pkg github.com/tangoui/tango, method (*Surface) Reload() error
+pkg github.com/tangoui/tango, method (*Surface) ReparentWebView(*Surface) error
 pkg github.com/tangoui/tango, method (*Surface) Restore() error
 pkg github.com/tangoui/tango, method (*Surface) Screenshot() ([]byte, error)
 pkg github.com/tangoui/tango, method (*Surface) Send(string)

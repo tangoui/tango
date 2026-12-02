@@ -444,6 +444,41 @@ func (e *embedded) SetPlacement(p platform.WebPlacement) {
 	e.apply()
 }
 
+func (e *embedded) ReparentWebView(parent platform.SurfaceID) error {
+	p := e.w.b.byID[parent]
+	if e.closed || e.attach != nil || p == nil || p.closed {
+		return platform.ErrUnsupported
+	}
+	if e.parent == p {
+		return nil
+	}
+	old := e.parent
+	restoreFocus := e.hasFocus() || embedFocus[old] == e
+	// WebView2's controller remains parented to the same clip HWND.
+	if previous, _, err := procSetParent.Call(e.w.hwnd, p.hwnd); previous == 0 {
+		return fmt.Errorf("tango/windows: reparent WebView container: %w", err)
+	}
+	embedsByParent[old] = slices.DeleteFunc(embedsByParent[old], func(view *embedded) bool { return view == e })
+	if embedFocus[old] == e {
+		delete(embedFocus, old)
+	}
+	e.parent = p
+	embedsByParent[p] = append(embedsByParent[p], e)
+	p.restackEmbedded()
+	e.apply()
+	if e.plan.visible() {
+		e.moveContainer(e.plan.container.rect)
+	}
+	if ctl := e.w.controller; ctl != 0 {
+		comCall(ctl, ctlNotifyParentWindowPositionChanged)
+	}
+	if restoreFocus {
+		embedFocus[p] = e
+		p.focusEmbedded()
+	}
+	return nil
+}
+
 func (e *embedded) FocusWeb() {
 	if e.closed {
 		return

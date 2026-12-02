@@ -49,7 +49,7 @@ func (s *Surface) currentWebStamp() (WebViewStamp, error) {
 	if s.closed.Load() {
 		return WebViewStamp{}, ErrSurfaceClosed
 	}
-	if s.embedIn == nil || s.proxyEmbed {
+	if s.embedIn.Load() == nil || s.proxyEmbed {
 		return WebViewStamp{}, ErrUnsupported
 	}
 	page := s.WebNavigation()

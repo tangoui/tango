@@ -198,8 +198,8 @@ func (h host) OnWebFileChooser(id platform.SurfaceID, req WebFileChooserRequest,
 		}
 	} else {
 		parent := s.id
-		if s.embedIn != nil {
-			parent = s.embedIn.id
+		if owner := s.embedIn.Load(); owner != nil {
+			parent = owner.id
 		}
 		h.a.Post(func() {
 			if !s.closed.Load() {
@@ -232,17 +232,18 @@ func (h host) OnWebPopup(id platform.SurfaceID, req NewWindowRequest, create fun
 	if opts.Width <= 0 || opts.Height <= 0 {
 		opts.Width, opts.Height = s.Size()
 	}
-	if s.embedIn != nil {
+	owner := s.embedIn.Load()
+	if owner != nil {
 		opts.Hidden = false
 	}
 	child, err := h.a.addSurface(opts, "", true, func(child *Surface) (platform.Surface, error) {
 		child.web.opts = opts
 		child.web.coreNav = req.URL
-		child.embedIn = s.embedIn
+		child.embedIn.Store(owner)
 		child.embedCanvas = s.embedCanvas
 		var parentID platform.SurfaceID
-		if child.embedIn != nil {
-			parentID = child.embedIn.id
+		if owner != nil {
+			parentID = owner.id
 		}
 		return create(child.id, parentID, platform.SurfaceOptions{
 			Title: opts.Title, Width: opts.Width, Height: opts.Height,
@@ -259,7 +260,7 @@ func (h host) OnWebPopup(id platform.SurfaceID, req NewWindowRequest, create fun
 			return
 		}
 		h.a.guard(whereEvent, func() { ready(child) })
-		if child.embedIn == nil && !child.closed.Load() {
+		if child.embedIn.Load() == nil && !child.closed.Load() {
 			child.Show()
 		}
 	})

@@ -66,6 +66,12 @@ type EmbeddedWebView interface {
 	BlurWeb()
 }
 
+// WebViewReparenter transfers a directly embedded view to another native
+// surface on the UI thread. It retains its renderer and placement.
+type WebViewReparenter interface {
+	ReparentWebView(parent SurfaceID) error
+}
+
 // WebPlacement places an embedded WebView. Coordinates are logical pixels
 // relative to the top-left corner of the parent's content area.
 type WebPlacement struct {

@@ -22,7 +22,7 @@ func (s *Surface) LastActivityAt() time.Time {
 }
 
 func (s *Surface) noteActivity(at time.Time) {
-	for p := s; p != nil && !p.closed.Load(); p = p.embedIn {
+	for p := s; p != nil && !p.closed.Load(); p = p.embedIn.Load() {
 		for {
 			old := p.activity.Load()
 			if old != nil && !at.After(*old) {
