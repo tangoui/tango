@@ -196,6 +196,7 @@ pkg github.com/tangoui/tango/ui, const QRLevelL QRLevel = 0
 pkg github.com/tangoui/tango/ui, const QRLevelM QRLevel = 1
 pkg github.com/tangoui/tango/ui, const QRLevelQ QRLevel = 2
 pkg github.com/tangoui/tango/ui, const RTL Direction = 2
+pkg github.com/tangoui/tango/ui, const ResizeBorder untyped int = 5
 pkg github.com/tangoui/tango/ui, const Right Placement = 15
 pkg github.com/tangoui/tango/ui, const RightEnd Placement = 17
 pkg github.com/tangoui/tango/ui, const RightStart Placement = 6
@@ -5887,6 +5888,7 @@ pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, NoClose bool
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, NoMaximize bool
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, NoMinimize bool
+pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, ResizeEdges bool
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, State WindowState
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, SystemButtons bool
 pkg github.com/tangoui/tango/ui, type WindowFrameInfo struct, SystemTitleBar bool
@@ -5900,6 +5902,8 @@ pkg github.com/tangoui/tango/ui, type WindowOptions struct, Resizable bool
 pkg github.com/tangoui/tango/ui, type WindowOptions struct, Title string
 pkg github.com/tangoui/tango/ui, type WindowOptions struct, Width float32
 pkg github.com/tangoui/tango/ui, type WindowOptions struct, noncomparable
+pkg github.com/tangoui/tango/ui, type WindowResizer interface { StartWindowResize }
+pkg github.com/tangoui/tango/ui, type WindowResizer interface, StartWindowResize(string)
 pkg github.com/tangoui/tango/ui, type WindowState uint8
 pkg github.com/tangoui/tango/ui, var ButtonPresetColors []ButtonColor
 pkg github.com/tangoui/tango/ui, var ContextMenuSource func(*Context) (ui/geom.Point, bool)
