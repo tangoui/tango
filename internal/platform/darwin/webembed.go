@@ -215,7 +215,7 @@ func (e *embedded) SetPlacement(p platform.WebPlacement) {
 func (e *embedded) ReparentWebView(parent platform.SurfaceID) error {
 	p := e.s.b.surfaces[parent]
 	if e.closed || p == nil || p.closed || p.view == 0 {
-		return errEmbedParent
+		return platform.ErrUnsupported
 	}
 	if e.parent == p {
 		return nil
@@ -224,7 +224,7 @@ func (e *embedded) ReparentWebView(parent platform.SurfaceID) error {
 	withPool(func() {
 		host := embedHost(p)
 		if host == 0 {
-			err = errEmbedParent
+			err = platform.ErrUnsupported
 			return
 		}
 		old := e.parent
@@ -235,6 +235,9 @@ func (e *embedded) ReparentWebView(parent platform.SurfaceID) error {
 		send(e.clip, "removeFromSuperview")
 		send(host, "addSubview:", uintptr(e.clip))
 		embedsOf[old] = slices.DeleteFunc(embedsOf[old], func(view *embedded) bool { return view == e })
+		if len(embedsOf[old]) == 0 {
+			delete(embedsOf, old)
+		}
 		embedsOf[p] = append(embedsOf[p], e)
 		e.parent, e.s.win, e.focus = p, p.win, p.view
 		e.scale = 0

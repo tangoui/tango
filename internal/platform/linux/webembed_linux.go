@@ -125,10 +125,11 @@ func loadEmbedFFI() error {
 
 // embedHost is the overlay of one canvas surface and its embedded views.
 type embedHost struct {
-	s       *surface
-	overlay ptr
-	list    []*embeddedWeb    // in creation order (bottom to top)
-	natives []*embeddedNative // app native views (nativeembed_linux.go)
+	s               *surface
+	overlay         ptr
+	positionHandler uint
+	list            []*embeddedWeb    // in creation order (bottom to top)
+	natives         []*embeddedNative // app native views (nativeembed_linux.go)
 }
 
 var (
@@ -249,7 +250,7 @@ func embedHostFor(ps *surface, overlay ptr, a *attached) *embedHost {
 	if h == nil {
 		h = &embedHost{s: ps, overlay: overlay}
 		if a == nil && attachHosts[ps] == nil { // WebView parents already use attachChildPosition
-			gSignalConnectData(h.overlay, "get-child-position", embedFFI.posCB, 0, 0, 0)
+			h.positionHandler = gSignalConnectData(h.overlay, "get-child-position", embedFFI.posCB, 0, 0, 0)
 		}
 		embedHosts[ps] = h
 		embedByOverlay[h.overlay] = h
@@ -342,6 +343,13 @@ func (e *embeddedWeb) ReparentWebView(parent platform.SurfaceID) error {
 	f.objectRef(e.layout)
 	f.containerRemove(old.overlay, e.layout)
 	old.list = slices.DeleteFunc(old.list, func(view *embeddedWeb) bool { return view == e })
+	if len(old.list) == 0 && len(old.natives) == 0 {
+		if old.positionHandler != 0 {
+			gSignalHandlerDisconnect(old.overlay, old.positionHandler)
+		}
+		delete(embedHosts, old.s)
+		delete(embedByOverlay, old.overlay)
+	}
 	e.h, e.w.win = target, p.win
 	target.list = append(target.list, e)
 	f.overlayAddOverlay(target.overlay, e.layout)

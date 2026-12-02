@@ -1,10 +1,17 @@
 package tango
 
-import "github.com/tangoui/tango/internal/platform"
+import (
+	"github.com/tangoui/tango/internal/corehook"
+	"github.com/tangoui/tango/internal/platform"
+)
 
 // EmbedWebView creates a child WebView on the main thread. The view starts
-// hidden until PlaceEmbeddedWebView gives it a nonempty viewport.
+// hidden until PlaceEmbeddedWebView gives it a nonempty viewport. Direct
+// embedding through a dev-host proxy returns ErrUnsupported.
 func (s *Surface) EmbedWebView(opts SurfaceOptions) (*Surface, error) {
+	if _, proxy := s.ns.(corehook.ProxyWebViewParent); proxy {
+		return nil, ErrUnsupported
+	}
 	view, _, err := s.embedWebView(opts, "")
 	return view, err
 }
@@ -31,6 +38,8 @@ func (s *Surface) PlaceEmbeddedWebView(x, y, width, height float64) error {
 
 // ReparentWebView moves a directly embedded WebView to another native
 // window in the same app. The view, document, and bridge keep their identity.
+// Closing the new parent destroys the moved view. Child windows the view
+// previously opened remain associated with its old parent.
 // Placement remains relative to the new parent's content area. Call on the
 // main thread. Attached canvases and dev-host proxy views are unsupported.
 func (s *Surface) ReparentWebView(parent *Surface) error {
