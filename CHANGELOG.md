@@ -4,6 +4,13 @@
 
 ## [未发布]
 
+## [0.5.1] - 2026-12-02
+
+### 新增
+
+- `tan`：`tan.json` 新增 `macos.sharedExecutablePackage`。设置后，macOS 应用包里的主 App 与 `macos.helperApps` 辅助 App 共用一份 Go 动态库（`Contents/Frameworks/libtango-app.dylib`），各自只保留一个原生小启动器，包 ID、可执行文件路径与 `Info.plist` 不变。带一个辅助 App 的应用安装体积和下载包约减一半。指向的包须导出 `TangoMain(int argc, char **argv)`；`go build`、Linux 与 Windows 构建不受影响，删除该字段即恢复复制可执行文件。见[打包文档](https://tangoui.github.io/tango/guide/packaging#共享可执行文件)。
+- `tan sign` 与 ad-hoc 签名按共享库、辅助 App、主 App 的顺序签名。
+
 ## [0.5.0] - 2026-12-02
 
 ### 新增
@@ -521,7 +528,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.5.0...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/tangoui/tango/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tangoui/tango/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tangoui/tango/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tangoui/tango/compare/v0.2.1...v0.3.0
