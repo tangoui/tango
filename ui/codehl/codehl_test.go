@@ -11,11 +11,32 @@ import (
 func TestLanguageID(t *testing.T) {
 	for in, want := range map[string]string{
 		"go": "go", "Go": "go", "golang": "go", "js": "javascript", "ts": "typescript", ".py": "python",
-		"python": "python", "json": "javascript", "yaml": "yaml", "yml": "yaml", "sh": "shell", "bash": "shell",
+		"python": "python", "json": "json", "jsonc": "jsonc", "json5": "json5", "jsonl": "json", "yaml": "yaml", "yml": "yaml", "sh": "shell", "bash": "shell",
 		"rs": "rust", "Dockerfile": "dockerfile", "nope-lang": "", "": "",
 	} {
 		if got := LanguageID(in); got != want {
 			t.Errorf("LanguageID(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// JSON has its own grammar: keys and string values get different kinds.
+func TestDocumentJSON(t *testing.T) {
+	code := `{"name": "tango", "n": 1, "ok": true}`
+	d := New().Document("json", code)
+	if d == nil {
+		t.Fatal("no document for json")
+	}
+	spans, _ := d.Line(0, nil)
+	got := map[string]ui.CodeTokenKind{}
+	for _, s := range spans {
+		got[code[s.Start:s.End]] = s.Kind
+	}
+	for text, want := range map[string]ui.CodeTokenKind{
+		`"name"`: ui.CodeProperty, `"tango"`: ui.CodeString, "1": ui.CodeNumber,
+	} {
+		if got[text] != want {
+			t.Errorf("%s: kind %v, want %v (spans %v)", text, got[text], want, got)
 		}
 	}
 }

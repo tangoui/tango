@@ -101,11 +101,10 @@ func LanguageID(lang string) string {
 	return ""
 }
 
-// shorthands are fence names the Monaco language data has no alias for.
-// JSON has no Monarch grammar (Monaco tokenizes it in a worker); the
-// JavaScript grammar colors its strings, numbers and literals.
+// shorthands are fence names the language data has no alias for. JSON
+// Lines is one JSON value per line, so the JSON grammar colors it.
 var shorthands = map[string]string{
-	"golang": "go", "json": "javascript", "jsonc": "javascript", "json5": "javascript", "jsonl": "javascript",
+	"golang": "go", "jsonl": "json",
 	"zsh": "shell", "console": "shell", "shellscript": "shell",
 }
 
