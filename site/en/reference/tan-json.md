@@ -120,6 +120,22 @@ Omit `frontend` for a fully Go-drawn app.
 | `linux.flatpak.runtimeVersion` | `org.gnome.Platform` branch, default `50` |
 | `linux.flatpak.finishArgs` | Additional sandbox permissions, such as `--socket=pulseaudio` or `--filesystem=xdg-documents` |
 
+## inputMethod
+
+Packages the app as a system input method (with the experimental [`sys/ime`](/guide/system/ime)).
+
+| Field | Meaning |
+|---|---|
+| `inputMethod.language` | Primary language, default `zh-Hans` |
+| `inputMethod.icon` | macOS menu icon (PNG); defaults to the app icon |
+| `inputMethod.connection` | Host connection name, default `<id>_Connection`; must match `ime.Handler.Connection` |
+| `inputMethod.modes` | Selectable modes in display order. Each needs `id`, `label` and `short`, with an optional `icon` (16×16 pt: a PDF or 1x/2x TIFF on macOS, ICO or PNG on Windows) |
+| `inputMethod.windows.clsid` / `profile` | TSF registration GUIDs; derived from the app ID when omitted. Keep them stable across upgrades |
+| `inputMethod.windows.langid` | Language ID, default `0804` (Simplified Chinese) |
+| `inputMethod.linux.ibus` / `fcitx5` | IBus engine and Fcitx5 input method names; derived from the app ID by default |
+
+On macOS the app `id` must contain `.inputmethod.`. The older `macos.inputMethod` spelling is still accepted but cannot be combined with the top-level section.
+
 ## installer
 
 | Field | Meaning |

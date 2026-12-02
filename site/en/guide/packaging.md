@@ -54,6 +54,10 @@ tan sign build/Hello-1.0.0-windows-amd64-setup.exe
 
 Use a PKCS#12 certificate. Set `windows.certificate` and, if needed, `windows.timestampURL` and `windows.publisher` in `tan.json`. Supply the password by environment or flag. Tan uses `signtool` on Windows and `osslsigncode` on other hosts. When a certificate is configured, `tan package` signs the executable before making the package. [Windows signing and packaging](https://github.com/tangoui/tango/blob/main/docs/windows.md)
 
+## System input methods
+
+An input method written with [`sys/ime`](/guide/system/ime) (experimental) is packaged as an installable system input method when `tan.json` has a top-level `inputMethod` section. On macOS, `tan build` produces an input method bundle (the app `id` must contain `.inputmethod.`; log out and back in after installing it so the input menu lists it). On Windows, `tan package -platform windows/amd64` produces a machine-wide NSIS installer that registers the TSF bridge. On Linux, deb and rpm packages install the IBus component and, when built on a Linux host with the Fcitx5 development files, the Fcitx5 add-on. Fields: [tan.json: inputMethod](/en/reference/tan-json#inputmethod).
+
 ## Automatic updates
 
 `service/updater` verifies signed manifests, rejects older versions, downloads and verifies a binary patch or full package, and installs after exit. An update that has not been confirmed can roll back. Call `Confirm()` on startup, then use `Check(ctx)`, `Download(ctx, rel, "")` and `Apply(p)`, handling their returned errors. Quit the app promptly after `Apply` succeeds so the helper can install the update. Set the updater's `ManifestURL`, `Version`, `AppID` and trusted `PublicKey`. On macOS it replaces the app bundle. Windows can replace the executable or use NSIS. Linux can replace an AppImage or an installation directory.

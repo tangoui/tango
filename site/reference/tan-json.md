@@ -121,6 +121,22 @@
 | `linux.flatpak.runtimeVersion` | `org.gnome.Platform` 分支，默认 `50` |
 | `linux.flatpak.finishArgs` | 追加 Flatpak 沙盒权限，如 `--socket=pulseaudio` 或 `--filesystem=xdg-documents` |
 
+## inputMethod
+
+把应用打包成系统输入法（配合实验性的 [`sys/ime`](/guide/system/ime)）。[打包：系统输入法](/guide/packaging#系统输入法)
+
+| 字段 | 说明 |
+|---|---|
+| `inputMethod.language` | 主要语言，默认 `zh-Hans` |
+| `inputMethod.icon` | macOS 菜单图标（PNG），默认用应用图标 |
+| `inputMethod.connection` | 宿主连接名，默认 `<id>_Connection`；与 `ime.Handler.Connection` 必须一致 |
+| `inputMethod.modes` | 可选模式，按显示顺序。每项必填 `id`、`label`、`short`，可选 `icon`（16×16 pt；macOS 用 PDF 或含 1x/2x 的 TIFF，Windows 用 ICO 或 PNG） |
+| `inputMethod.windows.clsid` / `profile` | TSF 注册用的 GUID，省略时由应用 ID 稳定生成；升级时保持不变 |
+| `inputMethod.windows.langid` | 语言 ID，默认 `0804`（简体中文） |
+| `inputMethod.linux.ibus` / `fcitx5` | IBus 引擎名和 Fcitx5 输入法名，默认由应用 ID 生成 |
+
+macOS 上应用 `id` 必须含 `.inputmethod.`。旧写法 `macos.inputMethod` 仍可识别，但不能与顶层 `inputMethod` 同时使用。
+
 ## installer
 
 | 字段 | 说明 |

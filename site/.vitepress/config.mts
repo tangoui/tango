@@ -16,6 +16,7 @@ const sysDesktop = [
   ["screen", "显示器"], ["theme", "系统主题"], ["shell", "打开 URL 与文件"], ["appctl", "应用控制"],
   ["autostart", "开机启动"], ["env", "运行环境"], ["recent", "最近文档"], ["single", "单实例"],
   ["windowstate", "窗口状态记忆"], ["power", "电源与休眠"], ["menu", "菜单"], ["tray", "托盘"],
+  ["ime", "系统输入法"],
 ];
 const sysMobile = [
   ["permission", "运行时权限"], ["share", "分享"], ["haptics", "触感反馈"], ["safearea", "安全区"],

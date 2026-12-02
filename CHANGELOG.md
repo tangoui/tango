@@ -4,14 +4,72 @@
 
 ## [未发布]
 
+## [0.5.0] - 2026-12-02
+
 ### 新增
 
-- `sys/notify` 的 `Message.Data` 可携带最多 1024 字节，`OnClickWithData` 交付通知 id 和数据，`RemoveDelivered` 与 `RemoveAllDelivered` 撤回通知。macOS 的通知数据可跨重启接收。使用无键 `notify.Message` 或 `tango.AppEvent` 字面量的 Go 调用者需填上新字段，也可改用带字段名的写法。
-- macOS 应用可通过 `tango.Options.StartAccessory` 在 AppKit 启动前选择菜单栏应用策略。使用无键 `tango.Options` 字面量的调用者需填上新字段，也可改用带字段名的写法。
+#### 系统输入法（`sys/ime`，实验性）
 
-- 新包 `sys/ime`（实验性）：用 Go 编写系统输入法。`ime.Serve` 注册处理函数，按键、激活、失活和结束组字都在主线程回调；`Session` 提供 `SetComposition`、`Commit`、`Caret`、`ClientApp`。macOS 由 InputMethodKit 承载，Windows 经 TSF 桥接（示例 `examples/inputmethod/windows`），Linux 注册为 IBus 引擎。示例 `examples/inputmethod` 是一个玩具拼音输入法。
-- `tan.json` 新增 `macos.inputMethod`（`language`、`icon`、`connection`）：`tan build` 生成可放入 `~/Library/Input Methods/` 的输入法应用包，应用 `id` 须含 `.inputmethod.`。
-- macOS 应用的 `Info.plist` 里 `LSBackgroundOnly` 和 `LSUIElement` 在启动时生效，前者优先。
+- 新包 `sys/ime`（实验性）：用 Go 编写系统输入法，三个桌面平台共用同一套 API。在 `OnReady` 里调用 `ime.Serve(app, ime.Handler{Key: ...})` 启动宿主，所有回调都在主线程执行；`Session` 提供 `SetComposition`、`Commit`、`Caret`、`ClientApp`、`ID`，可在任意 goroutine 调用。macOS 由 InputMethodKit 承载，Windows 经通用 TSF 桥接 DLL，Linux 同时注册为 IBus 引擎和 Fcitx5 输入法。同一进程只能 `Serve` 一次，重复调用返回 `ErrServing`，平台不支持时返回 `ErrUnsupported`。
+- `ime.Handler` 提供完整的会话生命周期：`Activate`、`Deactivate`、`CommitComposition`（系统要求立即结束组字），以及 `End`（会话结束时调用一次，用于释放候选窗等每会话状态，可能不经过 `Deactivate` 直接到达）。
+- 修饰键与单击 Shift：`Handler.Modifier` 接收 `ModifierKey`（`Code` 区分左右，如 `ShiftLeft`、`ControlRight`、`CapsLock`），返回 true 吞掉事件，可据此实现「单击 Shift 切换中英文」。`Key` 新增 `CapsLock`、`Repeat` 字段，`Code` 按 `KeyboardEvent.code` 命名。Linux 上 Fcitx5 默认把单击左 Shift 用于切换输入法，Tango 检测到占用时会在 Fcitx5 日志里提示一次，改绑方法见打包文档。
+- 输入模式：在 `tan.json` 的 `inputMethod.modes` 声明模式后，用 `ime.SetMode(app, id)` 切换、`ime.CurrentMode(app)` 读取，用户从系统输入菜单切换时回调 `Handler.ModeChanged`。macOS 的模式与系统输入源（TIS）同步，输入源 ID 为 `<应用 id>.<模式 id>`。
+- 输入法菜单：`Handler.Menu` 返回 `[]ime.MenuItem`（支持勾选、禁用、分隔线），用户点选后调用 `Handler.MenuClicked(id)`。菜单出现在 macOS 输入菜单、Windows 语言栏和 IBus/Fcitx5 面板中。
+- 候选列表与点选：`Session.SetCandidates(list, selected)` 设置候选；`ime.SystemDrawsCandidates()` 报告是否由系统面板绘制。Linux 的候选窗由 IBus/Fcitx5 面板绘制，用户点选后回调 `Handler.CandidateSelected(s, index)`；macOS 和 Windows 由应用自己绘制（例如用 `tango.KindOverlay` 浮层），在自绘面板被点选时调用 `Session.SelectCandidate(index)` 转交同一个回调。`Commit` 会清空当前候选列表。
+- 连接名规则：`Handler.Connection` 留空时，macOS 取 `Info.plist` 的 `InputMethodConnectionName`（缺省为包 ID 加 `_Connection`）；Windows 取打包时写入的配置，未配置时 Windows 和 Linux 都用 `App.ID()` 加 `_Connection`（`Options.ID` 为空时 `App.ID()` 取 `Options.Name`），IBus 引擎名为去掉 `_Connection` 后缀的值。显式填写时须与打包配置一致。
+- 输入法回调中的 panic 交给 `tango.Options.OnPanic`（未设置时写日志），无论返回值如何进程都继续运行，发布构建也一样；`Key` 或 `Modifier` panic 时按键交还客户端应用。`SetComposition` 与 `Commit` 会把无效 UTF-8 替换为 U+FFFD。
+- Windows 输入法由通用 TSF 桥接 DLL 承载，应用无需编写 C++：DLL 加载进各客户端进程，经命名管道与登录会话中的 Go 宿主通信，宿主断开后最多 2 秒重连。提供 x64、ARM64 原生 DLL 及 ARM64X 转发资产；32 位客户端不在支持范围。语言栏的模式图标随任务栏深浅色主题变色，语言列表使用输入法可执行文件的图标。
+- 示例 `examples/inputmethod`（Tango Pinyin）：一个玩具拼音输入法，同一份 Go 代码在三个平台运行，演示单击 Shift 切换中英文、模式与菜单、`KindOverlay` 候选窗与点选、会话结束时收起候选窗，以及把日志写到文件（输入法由系统启动，标准输出被丢弃）。
+
+#### 输入法打包（`tan`）
+
+- `tan.json` 新增顶层 `inputMethod`：`language`（默认 `zh-Hans`）、`icon`（菜单图标，默认用应用图标）、`connection`（默认 `<id>_Connection`）、`modes`（每项必填 `id`、`label`、`short`，可选 `icon`），以及平台子段 `windows`（`clsid`、`profile`、`langid`，默认 `0804`）和 `linux`（`ibus`、`fcitx5`，默认取应用 ID）。
+- macOS：设置 `inputMethod` 后 `tan build` 生成可放入 `~/Library/Input Methods/` 的输入法应用包（自动写入 `LSBackgroundOnly` 和 InputMethodKit 所需的 `Info.plist` 键，并本地化输入菜单里的包名），应用 `id` 须含 `.inputmethod.`。模式图标按 16×16 pt 绘制，`tan build` 会对尺寸不符的 TIFF/PNG 给出警告。
+- Windows：设置 `inputMethod` 后 `tan package -platform windows/amd64`（或 `windows/arm64`）生成机器级 NSIS 安装包，需要 UAC，装到 Program Files，登录时由系统启动宿主；升级时自动停止旧宿主，被占用的旧 DLL 安排在重启后删除。`clsid`、`profile` 省略时由应用 ID 稳定生成，升级须保持应用 ID 不变。tan 按应用依赖的 Tango 版本下载桥接 DLL 并校验 SHA-256；使用本地 Tango 时用环境变量 `TANGO_IME_BRIDGE_DIR` 指向自建 DLL 目录。配置了 `windows.certificate` 时 DLL、宿主和安装器一并签名。
+- Linux：设置 `inputMethod` 后 `tan package -format deb` 或 `-format rpm` 生成的包会安装 IBus 组件 XML；在与目标架构相同、装有 CMake、pkg-config 和 Fcitx5 开发库的 Linux 上打包时还会构建并附带 Fcitx5 插件（包依赖相应的 Fcitx5 次版本范围），否则提示跳过插件、只生成 IBus 包。安装或卸载后需重启输入法框架。
+
+#### 窗口与应用
+
+- 新窗口种类 `tango.KindOverlay`：置顶、无边框，显示和点击时都不抢走原应用的键盘焦点，适合输入法候选窗和浮动提示；`tan dev` 下同样可用。仅支持 macOS 和 Windows，其他平台创建时返回 `ErrUnsupported`。macOS 浮层跟随当前 Space，应用不在前台时画布仍响应鼠标悬停；Windows 浮层不出现在任务栏和 Alt+Tab。浮层不发出失焦事件，`sys/flyout` 不能靠它自动关闭；`Parent`、`Resizable`、`TitleBar`、`AlwaysOnTop` 等选项被忽略，`SetState` 只接受 `StateNormal`。
+- macOS 应用可通过 `tango.Options.StartAccessory` 在 AppKit 启动前以菜单栏应用策略启动（无 Dock 图标，仍可创建窗口），运行中再用 `appctl.SetDockVisible` 切换；其他平台忽略。示例 `examples/trayonly-demo` 演示从零窗口启动的托盘应用。
+- `tan.json` 新增 `macos.helperApps`：为后台角色声明独立的嵌套应用包（每项 `name`，可选 `id`、`displayName`），`tan build` 生成 `Contents/Helpers/<name>.app`，辅助包带 `LSUIElement`、继承主 App 的版本和图标；ad-hoc 签名和 `tan sign` 先签辅助包再签主包，公证覆盖整包。每个辅助包含一份可执行文件副本，会增加包体积。
+- `sys/appctl` 新增 `LaunchHelper(name, args...)`、`LaunchMain(args...)`、`HelperBundlePath(name)`、`MainBundlePath()`：在 macOS 上定位并启动辅助 App 或外层主 App；Windows 和 Linux 上 `LaunchHelper`/`LaunchMain` 用传入参数启动当前可执行文件，应用按参数区分角色，配合 `sys/single` 把重复启动交给已有实例。
+- `sys/notify` 的 `Message.Data` 可携带最多 `notify.MaxDataBytes`（1024）字节的应用数据，超限时 `Send` 返回错误；`OnClickWithData(app, func(id, data string))` 在主线程交付通知 id 和数据；`RemoveDelivered(app, id)` 撤回单条通知，`RemoveAllDelivered(app)` 撤回本应用的通知。macOS 的通知数据可跨重启及点击冷启动接收；Windows 撤回当前 AUMID 的 toast 历史和本进程气泡；Linux 撤回本进程追踪的通知（通知服务须支持动作）；iOS、Android 的撤回返回 `ErrUnsupported`。`tango.AppEvent` 新增对应的 `NotificationData` 字段。
+
+#### 自绘界面
+
+- 开发构建（`tan dev` 或 `-tags tango_dev`）会检查必须以 `.Show()` 收尾的组件（`Tabs`、`Table`、`Menu`、`Steps`、Pro 组件等）：一轮构建结束仍未调用 `Show()` 的，在日志中按调用位置打印一次，例如 `tango/ui: TabsW created at main.go:42 is never shown; end the chain with .Show()`。发布构建不做此检查，`ui/chart` 的图表暂不在检查范围内。
+- `ui` 新增状态色常量 `ui.StatusSuccess`、`ui.StatusInfo`、`ui.StatusWarning`、`ui.StatusError`、`ui.StatusProcessing`，可替代字符串字面量，拼错时编译报错。
+
+#### 终端（`ui/terminal`、`ui/terminal/vt`，实验性）
+
+- 全屏 TUI 支持：主屏与备用屏（`47`/`1047`/`1049`）及各自的光标保存、上下与左右边距、DEC/ANSI 模式、应用小键盘、字符集与 DEC 线框字符、制表位、双宽双高行，Unicode 15.1 字形簇按流式输入正确分段。改变列宽时主屏回滚内容自动重排，现有搜索和选区坐标随之更新。`vt.Snapshot` 新增 `Modes`、`LayoutVersion`，`vt.Modes` 新增 `AlternateScreen`、`MouseTracking`、`MouseFormat` 等字段。
+- 鼠标、焦点和键盘协议：支持各种鼠标跟踪模式与编码（含 SGR 像素）、焦点上报、备用屏滚轮转方向键，以及 modifyOtherKeys 和 Kitty 键盘协议；编码函数 `vt.EncodeMouse`、`vt.EncodeFocus`、`vt.EncodeKeyWithText` 可供自定义视图使用。终端会回答设备属性、XTVERSION、XTGETTCAP 等查询；`(*vt.Terminal).SetPixelSize` 设置像素尺寸。
+- OSC 8 超链接：单元格样式带 `LinkID`，用 `(*vt.Terminal).LinkURL(id)` 取地址；视图中点击链接需按住修饰键，并由应用回调打开（可调用 `sys/shell.OpenURL`）。
+- Shell 集成事件：`terminal.Options.OnEvent`（及 `vt.Options.OnEvent`）按输出顺序报告 OSC 133/633 的提示符、命令输入、命令开始与结束（含退出码）、命令行文本、OSC 7 工作目录、OSC 9/777 通知和 BEL。回调在持有 VT 锁时同步调用，须立即返回且不得重入终端。`(*Terminal).JumpToPreviousPrompt`、`JumpToNextPrompt` 在主屏提示符之间跳转；`(*vt.Terminal).WorkingDirectory`、`PromptMarks` 读取当前目录和提示符位置。
+- 同步输出（`?2026`）：批次内的输出合并为一帧发布，超时自动提交；宿主可调用 `(*vt.Terminal).EndSynchronizedOutput` 提前结束。
+- OSC 52 剪贴板受控：`terminal.Options.ClipboardWrite`、`ClipboardRead` 设置策略（`ClipboardDefault` 为允许写、拒绝读，另有 `ClipboardAllow`、`ClipboardAsk`、`ClipboardDeny`），选 `ClipboardAsk` 时由 `Options.OnClipboardRequest` 在 UI 线程决定是否放行。
+- OSC 4/10/11/12 颜色及扩展下划线：程序可改调色板和前景、背景、光标色，用 `SetBaseColors` 设置主题基色、`ColorOverrides` 读取覆盖值；`vt.Style` 新增 `Underline`（单、双、波浪、点、虚线）和 `UnderlineColor`。
+- 无障碍与移动端：`terminal.ViewWithAuxKeys` 在终端上方加一行移动端键盘常缺的按键（Esc、Tab、Ctrl 和四个方向键，Ctrl 作用于下一个按键或提交的字符）；Ctrl+Tab、Ctrl+Shift+Tab 把键盘焦点移出终端；`ViewW.AnnounceOutput` 控制输出是否以礼貌方式播报给读屏软件。
+- 状态重放：`(*vt.Terminal).AppendState(dst, vt.StateOptions{MaxHistory: n})` 把整个终端状态（双屏、回滚、模式、未完成的输入和同步输出批次）编码成一次性前导流，`vt.NewReplayTarget` 创建的同尺寸终端用 `Write` 或 `WriteReplay` 接收后再接续原始 PTY 输出，即可在新窗口或重连后恢复画面。前导流必须来自可信来源，未知版本或损坏的数据会被拒绝且不安装任何状态。
+- 远端数据源：`terminal.NewRemote(options, terminal.RemoteOptions{...})` 让窗口显示由守护进程持有的 PTY 和权威 VT；`Options.Conn` 实现 `terminal.RemoteConn`，通过 `ReadUpdate` 按顺序交付 `UpdateStart`、`UpdateReplay`、`UpdateReplayEnd`、`UpdateOutput`、`UpdateResize`。默认作为观察者，不自动回答 VT 查询、不执行 OSC 52 剪贴板策略，设 `AllowReplies: true` 开启；前导流失败时回调 `OnReplayError`，宿主可据此重连。示例 `examples/terminal -remote` 演示内存中的远端观察者。
+- `(*pty.PTY).Signal(sig)` 向启动的子进程发信号；Windows 只支持 `os.Kill`，交互式 Ctrl+C 仍通过向 PTY 写入控制字节送达。
+- 实验性 `(*ui.Context).TerminalFocus(id, fn)` 报告终端控件获得和失去焦点，控件消失时也会报告失焦，多个视图共用一个终端时可据此转移焦点上报。
+
+### 变更
+
+- 稳定层结构体新增了字段，使用无键结构体字面量的调用方需要迁移：`tango.Options` 新增 `StartAccessory`，`tango.AppEvent` 新增 `NotificationData`，`notify.Message` 新增 `Data`。无键写法（如 `notify.Message{"标题", "", "正文", false}`）会编译失败，改用带字段名的写法即可，如 `notify.Message{Title: "标题", Body: "正文"}`。实验层的 `terminal.Options`、`vt.Options`、`vt.Style`、`vt.Modes`、`vt.Snapshot`、`vt.Line`、`vt.SnapshotRow` 也新增了字段，同样需改用带字段名的写法。
+- macOS Metal 渲染改为在后台线程获取下一个可绘制对象，UI 线程不再因等待 drawable 阻塞，减少窗口拖动、高刷新率下的掉帧和输入延迟。
+- `ui/editor` 的正则功能改用内置的 `internal/regexp2`，Tango 的 `go.mod` 不再依赖 `github.com/dlclark/regexp2`，也不再带 `replace`。
+- Windows 应用现在会链接 `github.com/Microsoft/go-winio`（MIT 许可，用于输入法宿主的命名管道）。分发 Windows 应用时请随附 `THIRD_PARTY_NOTICES` 中对应的许可声明。
+
+### 修复
+
+- 依赖 Tango 的模块在编译 `ui/editor` 时失败：编辑器调用的 `FindRunesMatchLength` 只存在于仓库内修改过的 regexp2 副本，而下游模块会忽略 Tango 的 `replace`。现在副本随模块发布，无需额外配置。
+- 从 GitHub Release 下载的 `tan` 执行 `tan init` 时使用该发布版本作为项目的 Tango 依赖，不再落后一个版本。
+- macOS 应用 `Info.plist` 中的 `LSBackgroundOnly` 和 `LSUIElement` 在启动时生效（前者优先）；此前 Tango 启动时总把应用设为普通前台应用，覆盖了这两个键。
+- Windows 上前一个实例尚未完全退出、WebView2 返回忙碌（`ERROR_BUSY`、共享或锁冲突）时，窗口会在约 5 秒内自动重试启动 WebView2，仍失败则弹出带「重试」「关闭」的对话框，不再留下空白窗口。选「关闭」只关闭该窗口，是否退出应用按 `QuitOnLastClose` 的设置处理。退出应用时会一并关闭 WebView2 浏览器进程。
+- Windows 通知区域气泡在部分系统上被资源管理器拒绝显示，现改用系统信息图标发送。
 
 ## [0.4.0] - 2026-11-27
 
@@ -463,7 +521,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.4.0...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tangoui/tango/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tangoui/tango/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tangoui/tango/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/tangoui/tango/compare/v0.2.0...v0.2.1

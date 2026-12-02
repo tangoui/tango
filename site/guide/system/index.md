@@ -21,6 +21,7 @@
 | [dialog](./dialog) | 消息框、打开、保存对话框 | `Dialog`（Dialogs） |
 | [notify](./notify) | 系统通知与点击 | `Notify`（Notify） |
 | [hotkey](./hotkey) | 全局快捷键、窗口内快捷键 | `Hotkey`（Hotkeys） |
+| [ime](./ime) | 系统输入法（实验性） | — |
 | [screen](./screen) | 显示器列表、主屏、坐标所在屏 | `Screens`（Info） |
 | [theme](./theme) | 深浅色、强调色、同步到页面 | `Theme`（Info） |
 | [shell](./shell) | 打开 URL / 文件、在文件管理器中显示 | `Shell`（OpenURL / OpenPath） |

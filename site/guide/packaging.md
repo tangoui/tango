@@ -90,6 +90,26 @@ tan sign build/Hello-1.0.0-windows-amd64-setup.exe
 
 在 Windows 上用 `signtool`（Windows SDK），其他系统上用 `osslsigncode`；证书是 PKCS#12（`.pfx`）。配置了证书时 `tan package` 会先签可执行文件再打包。细节见仓库的 [docs/windows.md](https://github.com/tangoui/tango/blob/main/docs/windows.md)。
 
+## 系统输入法
+
+用 [`sys/ime`](/guide/system/ime)（实验性）写的输入法，在 `tan.json` 顶层加 `inputMethod`，打包产物就是可以安装的系统输入法：
+
+```json
+"inputMethod": {
+  "language": "zh-Hans",
+  "modes": [
+    {"id": "zh", "label": "中文", "short": "中", "icon": "assets/mode-zh.tiff"},
+    {"id": "en", "label": "英文", "short": "英", "icon": "assets/mode-en.tiff"}
+  ]
+}
+```
+
+- **macOS**：`tan build` 生成输入法应用包，应用 `id` 必须含 `.inputmethod.`。放进 `~/Library/Input Methods/`（或 `/Library/Input Methods/`）后**注销并重新登录**，系统输入菜单才会列出它；再到「系统设置 → 键盘 → 文字输入」添加。模式图标按 16×16 pt 绘制，尺寸不对时 `tan build` 会警告。
+- **Windows**：`tan package -platform windows/amd64` 生成机器级 NSIS 安装包（需要 UAC），桥接 DLL 由 tan 按应用依赖的 Tango 版本下载并校验。安装包默认不签名，启用了「智能应用控制」的 Windows 11 可能拒绝加载，正式分发请配置 `windows.certificate`。
+- **Linux**：`tan package -format deb` / `rpm` 安装 IBus 组件；在同架构、装有 Fcitx5 开发库的 Linux 上打包时还会附带 Fcitx5 插件，否则只生成 IBus 包。安装后重启输入法框架。
+
+字段说明见 [tan.json：inputMethod](/reference/tan-json#inputmethod)，各平台细节见仓库的 [docs/packaging.md](https://github.com/tangoui/tango/blob/main/docs/packaging.md)。
+
 ## 自动更新
 
 `service/updater` 给桌面应用做签名的自动更新：取签名的更新清单 → 拒绝比当前（或曾见过的）更旧的版本 → 下载二进制补丁或完整包并校验 → 应用退出后安装 → 新版本没有确认启动成功就回滚。
