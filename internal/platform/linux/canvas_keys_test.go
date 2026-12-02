@@ -442,6 +442,7 @@ func TestCanvasCursorNames(t *testing.T) {
 		input.CursorDefault: "default", input.CursorPointer: "pointer", input.CursorText: "text",
 		input.CursorNotAllowed: "not-allowed", input.CursorResizeEW: "ew-resize", input.CursorResizeNS: "ns-resize",
 		input.CursorGrab: "grab", input.CursorGrabbing: "grabbing", input.CursorMove: "move",
+		input.CursorResizeNWSE: "nwse-resize", input.CursorResizeNESW: "nesw-resize",
 		input.Cursor(200): "default",
 	}
 	for c, name := range want {

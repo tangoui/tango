@@ -28,4 +28,13 @@ func init() {
 			}
 		})
 	}
+	corehook.ResizeEdges = func(surface any) bool {
+		s, ok := surface.(*Surface)
+		return ok && !s.closed.Load() && s.ext.edges
+	}
+	corehook.StartWindowResize = func(surface any, edge string) {
+		if s, ok := surface.(*Surface); ok {
+			s.startResize(edge)
+		}
+	}
 }

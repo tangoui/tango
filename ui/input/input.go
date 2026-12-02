@@ -563,6 +563,12 @@ const (
 	// copy rather than move (macOS dragCopyCursor, X11/Wayland "copy").
 	// Platforms without such a shape show the default arrow.
 	CursorCopy
+	// CursorResizeNWSE and CursorResizeNESW are the diagonal double arrows
+	// of window corners: top-left to bottom-right, and top-right to
+	// bottom-left. Platforms without such shapes (macOS, iPadOS) show the
+	// default arrow.
+	CursorResizeNWSE
+	CursorResizeNESW
 )
 
 // FocusOrder records focusable IDs in paint order for one frame and answers

@@ -40,7 +40,7 @@ Use `SetAppearance(tango.Appearance{...})` to replace the window's appearance an
 - `MaterialBlur` uses native blur or Acrylic where available. `MaterialMica` is for Windows 11.
 - `AlwaysOnTop`, `Opacity`, `NoMinimize`, `NoClose`, `NoMaximize` and `NoShadow` control individual properties. `AllSpaces` is supported on macOS and Linux.
 
-On windows with a hidden or absent title bar, mark draggable page regions with `--tango-drag: drag` or `app-region: drag`. Use `--tango-drag: no-drag` on controls inside such a region. Native edge resizing depends on the backend.
+On windows with a hidden or absent title bar, mark draggable page regions with `--tango-drag: drag` or `app-region: drag`. Use `--tango-drag: no-drag` on controls inside such a region. On Windows and Linux, resizable frameless windows resize from within 5 pixels of the page's edges, for WebView pages and self-drawn UIs (`uihost`, with `ui.TitleBar` as the title bar) alike; macOS keeps its native resize edges.
 
 ## File drag and drop
 

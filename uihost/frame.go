@@ -39,7 +39,12 @@ func (w *window) FrameInfo() ui.WindowFrameInfo {
 		return ui.WindowFrameInfo{}
 	}
 	if w.t != nil {
-		return *w.t.frameInfo.Load()
+		// The Runner asks every frame (resize edges); nothing has been
+		// published before the main thread watched the surface.
+		if info := w.t.frameInfo.Load(); info != nil {
+			return *info
+		}
+		return ui.WindowFrameInfo{}
 	}
 	return readFrameInfo(w.s)
 }
@@ -65,6 +70,7 @@ func readFrameInfo(s *tango.Surface) ui.WindowFrameInfo {
 		// macOS keeps the traffic lights over a hidden title bar.
 		SystemButtons: ap.TitleBar == tango.TitleBarHidden && (runtime.GOOS == "darwin" || runtime.GOOS == "ios"),
 		NoMinimize:    ap.NoMinimize, NoMaximize: ap.NoMaximize, NoClose: ap.NoClose,
+		ResizeEdges: corehook.ResizeEdges != nil && corehook.ResizeEdges(s),
 	}
 }
 
@@ -103,4 +109,14 @@ func (w *window) StartWindowMove() {
 	}
 	s := w.s
 	w.app.Post(func() { corehook.StartWindowMove(s) })
+}
+
+// StartWindowResize implements ui.WindowResizer. Posted like
+// StartWindowMove; the press is still held when the posted call runs.
+func (w *window) StartWindowResize(edge string) {
+	if w.s == nil || corehook.StartWindowResize == nil {
+		return
+	}
+	s := w.s
+	w.app.Post(func() { corehook.StartWindowResize(s, edge) })
 }

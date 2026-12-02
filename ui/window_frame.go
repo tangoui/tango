@@ -49,7 +49,28 @@ type WindowFrameInfo struct {
 	// NoMinimize, NoMaximize and NoClose disable those buttons (the
 	// window's appearance forbids the action).
 	NoMinimize, NoMaximize, NoClose bool
+	// ResizeEdges is true when the window keeps no native resize border
+	// (a resizable window without its system title bar, outside macOS):
+	// while the window is neither maximized nor full screen, the Runner
+	// turns presses within ResizeBorder of its edges into resizes through
+	// WindowResizer and shows the resize cursors there.
+	ResizeEdges bool
 }
+
+// WindowResizer is implemented by WindowFrames whose window the page can
+// resize from its edges (WindowFrameInfo.ResizeEdges). uihost windows
+// implement it.
+type WindowResizer interface {
+	// StartWindowResize hands the primary-button press that is in progress
+	// to the window manager, which resizes the window from edge ("n", "s",
+	// "e", "w", "ne", "nw", "se" or "sw") until the button is released.
+	// Runs on the UI thread, while the press is handled.
+	StartWindowResize(edge string)
+}
+
+// ResizeBorder is the width, in logical pixels, of the band along the
+// edges of a window with WindowFrameInfo.ResizeEdges that resizes it.
+const ResizeBorder = 5
 
 // windowFrame returns the frame of the window the context draws into, or
 // nil.

@@ -365,13 +365,15 @@ func canvasKeyRepeat(lp uintptr) bool { return lp&(1<<30) != 0 }
 
 // Standard cursor resource IDs (IDC_*).
 const (
-	canvasIDCArrow   = 32512
-	canvasIDCIBeam   = 32513
-	canvasIDCSizeWE  = 32644
-	canvasIDCSizeNS  = 32645
-	canvasIDCSizeAll = 32646
-	canvasIDCNo      = 32648
-	canvasIDCHand    = 32649
+	canvasIDCArrow    = 32512
+	canvasIDCIBeam    = 32513
+	canvasIDCSizeNWSE = 32642
+	canvasIDCSizeNESW = 32643
+	canvasIDCSizeWE   = 32644
+	canvasIDCSizeNS   = 32645
+	canvasIDCSizeAll  = 32646
+	canvasIDCNo       = 32648
+	canvasIDCHand     = 32649
 )
 
 // canvasCursorID is the system cursor for c. Windows has no open/closed
@@ -390,6 +392,10 @@ func canvasCursorID(c input.Cursor) uintptr {
 		return canvasIDCSizeWE
 	case input.CursorResizeNS:
 		return canvasIDCSizeNS
+	case input.CursorResizeNWSE:
+		return canvasIDCSizeNWSE
+	case input.CursorResizeNESW:
+		return canvasIDCSizeNESW
 	case input.CursorGrabbing, input.CursorMove:
 		return canvasIDCSizeAll
 	}

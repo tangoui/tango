@@ -11,6 +11,13 @@
   - `(*Surface).PlaceEmbeddedWebView(x, y, width, height)` 按窗口内容区的逻辑坐标放置子 WebView，传空矩形则隐藏；
   - `(*Surface).ReparentWebView(parent)` 把子 WebView 移到同一应用的另一个原生窗口，视图、页面和桥接连接都保持不变，未保存的输入、进行中的桥调用和沙箱 iframe 都保留。之后关闭新父窗口会连带销毁这个视图；它之前打开的子窗口仍挂在旧父窗口上；放置坐标改为相对新父窗口的内容区。
 - 这三个方法都要在主线程调用。附着画布和 `tan dev` 宿主代理视图不支持，`EmbedWebView` 遇到代理时直接返回 `ErrUnsupported`。macOS（WKWebView）、Windows（WebView2）、Linux（WebKitGTK）均已实测。
+- 自绘界面（`uihost`）的无边框窗口可以从边缘调整大小：在 Windows 和 Linux 上，可缩放且不带系统标题栏的窗口（`TitleBarNone`，或在这两个平台等同于它的 `TitleBarHidden`）沿四边 5 像素（`ui.ResizeBorder`）以内的按下会交给系统调整窗口大小，指针在这里显示对应的缩放光标，标题栏拖动区域自动让出这条边。窗口最大化或全屏时不生效；macOS 保留系统自带的缩放边缘，行为不变。配合 `ui.TitleBar`，一套界面代码即可在三个桌面平台使用无边框窗口。
+- `ui.WindowFrameInfo` 新增 `ResizeEdges`，新增接口 `ui.WindowResizer`（`StartWindowResize(edge)`），`uihost` 窗口均已实现。
+- `ui/input` 新增窗口四角使用的斜向缩放光标 `CursorResizeNWSE` 与 `CursorResizeNESW`（Windows、Linux、Android 有对应系统光标，macOS 与 iPadOS 显示默认箭头）。
+
+### 修复
+
+- 可缩放的 `TitleBarHidden` 窗口在 Windows 和 Linux 上与 `TitleBarNone` 一样是无边框的，此前 WebView 页面却不能从边缘调整这类窗口的大小，现已修复。
 
 ## [0.5.1] - 2026-12-02
 

@@ -104,6 +104,9 @@ func TestPointerStyle(t *testing.T) {
 		input.CursorResizeEW: pointerResizeEW,
 		input.CursorResizeNS: pointerResizeNS,
 		input.CursorGrab:     pointerSystem,
+		// iPadOS draws no diagonal arrow.
+		input.CursorResizeNWSE: pointerSystem,
+		input.CursorResizeNESW: pointerSystem,
 	} {
 		if got := pointerStyle(c); got != want {
 			t.Errorf("pointerStyle(%d) = %d, want %d", c, got, want)

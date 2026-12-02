@@ -83,8 +83,10 @@ const (
 	TitleBarHidden = platform.TitleBarHidden
 	// TitleBarNone is a frameless window. Mark draggable areas of the page
 	// with the CSS property `--tango-drag: drag` (`no-drag` inside them for
-	// buttons); a double click on them toggles maximize. Resizable frameless
-	// windows resize from the page's edges.
+	// buttons); a double click on them toggles maximize. Self-drawn pages
+	// (uihost) use ui.TitleBar instead. Resizable frameless windows resize
+	// from the page's edges, WebView and self-drawn pages alike; macOS keeps
+	// its native resize edges.
 	TitleBarNone = platform.TitleBarNone
 )
 
@@ -200,11 +202,13 @@ func (s *Surface) afterCreate(opts SurfaceOptions, extrasTaken bool) {
 }
 
 // updateEdges recomputes whether the page's edges resize the window and
-// tells the page when that changed. Main thread.
+// tells the page when that changed. TitleBarHidden counts as frameless:
+// outside macOS it is TitleBarNone, and macOS keeps native resize edges
+// (EdgeResizer). Main thread.
 func (s *Surface) updateEdges() {
 	er, native := s.ns.(platform.EdgeResizer)
 	_, dragger := s.ns.(platform.Dragger)
-	s.ext.edges = dragger && s.ext.resizable && s.ext.appearance.TitleBar == TitleBarNone &&
+	s.ext.edges = dragger && s.ext.resizable && s.ext.appearance.TitleBar != TitleBarDefault &&
 		!(native && er.HandlesEdgeResize())
 	if s.ext.edges != s.ext.edgesSent {
 		s.sendFrame()
@@ -452,6 +456,17 @@ const frameChannel = "frame"
 
 var resizeEdges = map[string]bool{"n": true, "s": true, "e": true, "w": true, "ne": true, "nw": true, "se": true, "sw": true}
 
+// startResize hands the press in progress to the window manager as a
+// resize from edge, while the page's edges resize the window. Main thread.
+func (s *Surface) startResize(edge string) {
+	if s.closed.Load() || s.ns == nil || !s.ext.edges || !resizeEdges[edge] {
+		return
+	}
+	if d, ok := s.ns.(platform.Dragger); ok {
+		d.StartResize(edge)
+	}
+}
+
 // handleFrameMsg handles a frame-channel internal message. Main thread;
 // the sender's origin is already trusted.
 func (s *Surface) handleFrameMsg(cmd string) {
@@ -464,10 +479,7 @@ func (s *Surface) handleFrameMsg(cmd string) {
 			d.StartMove()
 		}
 	case strings.HasPrefix(cmd, "resize:"):
-		edge := cmd[len("resize:"):]
-		if d, ok := s.ns.(platform.Dragger); ok && s.ext.edges && resizeEdges[edge] {
-			d.StartResize(edge)
-		}
+		s.startResize(cmd[len("resize:"):])
 	case cmd == "toggle-max":
 		if st, ok := s.ns.(platform.Stateful); ok && !s.ext.appearance.NoMaximize {
 			switch st.State() {

@@ -86,7 +86,7 @@ ap := s.Appearance()
 .titlebar button { --tango-drag: no-drag; }
 ```
 
-核心注入的脚本会在这些元素上按下鼠标时请后端开始原生移动；后端支持时，无边框窗口的边缘也能缩放。
+核心注入的脚本会在这些元素上按下鼠标时请后端开始原生移动。可缩放的无边框窗口在 Windows 和 Linux 上从页面四边 5 像素以内调整大小，WebView 页面和自绘界面（`uihost`，标题栏用 [`ui.TitleBar`](/components/titlebar)）都适用；macOS 保留系统自带的缩放边缘。
 
 ## 文件拖放
 

@@ -310,6 +310,7 @@ func (r *Runner) Frame() error {
 	c.a11yOn = a11yOn
 	c.announce = c.announce[:0]
 	c.beginDamage()
+	c.updateEdges() // window_edges.go
 	had := r.processEvents()
 	for pass := 0; ; pass++ {
 		c.invalid = false
@@ -417,6 +418,11 @@ func (r *Runner) processEvents() bool {
 			c.updateHot()
 			switch ev.Kind {
 			case input.Press:
+				if ev.Button == input.ButtonLeft && c.edges.hot != "" {
+					// The window manager owns the press now (window_edges.go).
+					c.edges.resizer.StartWindowResize(c.edges.hot)
+					continue
+				}
 				if ev.Button == input.ButtonMiddle && c.hot != 0 {
 					if c.middlePressed == nil {
 						c.middlePressed = make(map[ID]bool)
@@ -565,7 +571,12 @@ func (r *Runner) processEvents() bool {
 
 func (c *Context) updateHot() {
 	c.hot, c.topLayer = 0, 0
+	c.edges.hot = ""
 	if !c.pointerIn {
+		return
+	}
+	if e := c.edgeAt(c.pointer); e != "" {
+		c.edges.hot = e // the edge band covers everything (window_edges.go)
 		return
 	}
 	for _, h := range c.hits {
@@ -904,6 +915,9 @@ func (r *Runner) afterFrame() {
 			break
 		}
 	}
+	if c.edges.hot != "" {
+		cur = edgeCursor(c.edges.hot)
+	}
 	if cur != r.lastCur {
 		r.win.SetCursor(cur)
 		r.lastCur = cur
@@ -976,6 +990,9 @@ func (r *Runner) DragRegions() []geom.Rect {
 			if len(parts) == 0 {
 				break
 			}
+		}
+		for _, band := range c.edgeBands() { // the edges resize instead (window_edges.go)
+			parts = subtractRect(parts, band)
 		}
 		for _, part := range parts {
 			out = append(out, scaleRect(part, r.hitScale))

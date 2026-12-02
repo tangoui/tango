@@ -479,6 +479,10 @@ func canvasCursorNames(c input.Cursor) []string {
 		return []string{"ew-resize", "sb_h_double_arrow"}
 	case input.CursorResizeNS:
 		return []string{"ns-resize", "sb_v_double_arrow"}
+	case input.CursorResizeNWSE:
+		return []string{"nwse-resize", "size_fdiag"}
+	case input.CursorResizeNESW:
+		return []string{"nesw-resize", "size_bdiag"}
 	case input.CursorGrab:
 		return []string{"grab", "openhand", "hand1"}
 	case input.CursorGrabbing:

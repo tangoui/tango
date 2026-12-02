@@ -250,17 +250,21 @@ func canvasText(unicode, meta int) (string, bool) {
 
 // PointerIcon.TYPE_* values.
 const (
-	apiArrow       = 1000
-	apiHand        = 1002
-	apiText        = 1008
-	apiAllScroll   = 1013
-	apiCopy        = 1011
-	apiNoDrop      = 1012
-	apiHorizontal  = 1014
-	apiVertical    = 1015
-	apiGrab        = 1020
-	apiGrabbing    = 1021
-	apiDefaultType = apiArrow
+	apiArrow      = 1000
+	apiHand       = 1002
+	apiText       = 1008
+	apiAllScroll  = 1013
+	apiCopy       = 1011
+	apiNoDrop     = 1012
+	apiHorizontal = 1014
+	apiVertical   = 1015
+	// TYPE_TOP_RIGHT_DIAGONAL_DOUBLE_ARROW and
+	// TYPE_TOP_LEFT_DIAGONAL_DOUBLE_ARROW.
+	apiTopRightDiagonal = 1016
+	apiTopLeftDiagonal  = 1017
+	apiGrab             = 1020
+	apiGrabbing         = 1021
+	apiDefaultType      = apiArrow
 )
 
 // canvasPointerIcon maps a cursor to a PointerIcon type (mouse pointers on
@@ -279,6 +283,10 @@ func canvasPointerIcon(c input.Cursor) int {
 		return apiHorizontal
 	case input.CursorResizeNS:
 		return apiVertical
+	case input.CursorResizeNWSE:
+		return apiTopLeftDiagonal
+	case input.CursorResizeNESW:
+		return apiTopRightDiagonal
 	case input.CursorGrab:
 		return apiGrab
 	case input.CursorGrabbing:

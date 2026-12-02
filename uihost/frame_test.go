@@ -1,6 +1,7 @@
 package uihost_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tangoui/tango"
@@ -10,6 +11,7 @@ import (
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/uihost"
 )
 
@@ -96,5 +98,58 @@ func TestOverlayWindowFrame(t *testing.T) {
 	}
 	if got.info.SystemTitleBar || got.info.SystemButtons || !got.info.NoMinimize || !got.info.NoMaximize || !got.info.NoClose {
 		t.Fatalf("overlay frame info = %+v", got.info)
+	}
+}
+
+// A frameless resizable window resizes from its edges: the page's presses
+// there reach the platform's resize, presses inside reach the page.
+func TestFramelessWindowEdgesResize(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	var info ui.WindowFrameInfo
+	clicks := 0
+	page := func(c *ui.Context) {
+		if f, ok := c.Window().(ui.WindowFrame); ok {
+			info = f.FrameInfo()
+		}
+		if ui.Button(c, "fill").Layout(layout.Fill(), layout.Stretch()).Clicked() {
+			clicks++
+		}
+	}
+	o := tango.Await(a, func() opened {
+		r, s, err := uihost.Open(a, uihost.Options{Surface: tango.SurfaceOptions{
+			Title: "UI", Width: 400, Height: 200, Resizable: true,
+			Appearance: tango.Appearance{TitleBar: tango.TitleBarHidden},
+		}}, page, ui.RunnerOptions{})
+		return opened{r, s, err}
+	})
+	if o.err != nil {
+		t.Fatal(o.err)
+	}
+	fb.Do(func() {})
+	cv := fb.Canvas(o.s.ID())
+	press := func(p geom.Point) {
+		cv.Input(input.Pointer{Kind: input.Move, Pos: p})
+		cv.Input(input.Pointer{Kind: input.Press, Pos: p, Button: input.ButtonLeft})
+		cv.Input(input.Pointer{Kind: input.Release, Pos: p, Button: input.ButtonLeft})
+		for cv.FlushFrame() {
+		}
+		tango.Await(a, func() bool { return true }) // the posted resize
+	}
+	press(geom.Pt(398, 198))
+	if !info.ResizeEdges {
+		t.Fatalf("info %+v", info)
+	}
+	if r := cv.Surface().Resizes(); !slices.Equal(r, []string{"se"}) || clicks != 0 {
+		t.Fatalf("resizes %v, %d clicks", r, clicks)
+	}
+	press(geom.Pt(200, 100))
+	if r := cv.Surface().Resizes(); len(r) != 1 || clicks != 1 {
+		t.Fatalf("inner press: resizes %v, %d clicks", r, clicks)
+	}
+	// Maximized, the edges belong to the page again.
+	tango.Await(a, o.s.Maximize)
+	press(geom.Pt(1, 100))
+	if r := cv.Surface().Resizes(); len(r) != 1 || clicks != 2 {
+		t.Fatalf("maximized: resizes %v, %d clicks", r, clicks)
 	}
 }

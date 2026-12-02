@@ -171,6 +171,7 @@ func TestCursorSelector(t *testing.T) {
 		input.CursorResizeEW: "resizeLeftRightCursor", input.CursorResizeNS: "resizeUpDownCursor",
 		input.CursorGrab: "openHandCursor", input.CursorGrabbing: "closedHandCursor",
 		input.CursorMove: "openHandCursor", input.Cursor(200): "arrowCursor",
+		input.CursorResizeNWSE: "arrowCursor", input.CursorResizeNESW: "arrowCursor",
 	}
 	for c, s := range want {
 		if got := cursorSelector(c); got != s {

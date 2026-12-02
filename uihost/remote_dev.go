@@ -713,3 +713,13 @@ func (w *remoteWin) StartWindowMove() {
 	s := w.proxy
 	w.proxy.App().Post(func() { corehook.StartWindowMove(s) })
 }
+
+// StartWindowResize implements ui.WindowResizer through the proxy surface,
+// like frame.go does.
+func (w *remoteWin) StartWindowResize(edge string) {
+	if w.proxy == nil || corehook.StartWindowResize == nil {
+		return
+	}
+	s := w.proxy
+	w.proxy.App().Post(func() { corehook.StartWindowResize(s, edge) })
+}

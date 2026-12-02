@@ -280,6 +280,7 @@ type Context struct {
 	natives    nativeState // native views of the latest build (native_view.go)
 	dragBars   nativeState // title bars that move the window (Runner.DragRegions)
 	hostBarAct hostBarAct  // a double click the host performed (Runner.TitleBarActed)
+	edges      edgeState   // resizing a frameless window from its edges (window_edges.go)
 }
 
 func newContext(th *theme.Theme) *Context {

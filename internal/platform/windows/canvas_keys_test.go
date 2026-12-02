@@ -291,6 +291,7 @@ func TestCanvasCursorID(t *testing.T) {
 		input.CursorDefault: 32512, input.CursorPointer: 32649, input.CursorText: 32513,
 		input.CursorNotAllowed: 32648, input.CursorResizeEW: 32644, input.CursorResizeNS: 32645,
 		input.CursorGrab: 32649, input.CursorGrabbing: 32646, input.CursorMove: 32646,
+		input.CursorResizeNWSE: 32642, input.CursorResizeNESW: 32643,
 		input.Cursor(200): 32512,
 	}
 	for c, id := range want {

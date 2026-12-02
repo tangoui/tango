@@ -144,7 +144,8 @@ func TestCanvasPointerIcon(t *testing.T) {
 		input.CursorDefault: apiArrow, input.CursorPointer: apiHand, input.CursorText: apiText,
 		input.CursorNotAllowed: apiNoDrop, input.CursorResizeEW: apiHorizontal, input.CursorResizeNS: apiVertical,
 		input.CursorGrab: apiGrab, input.CursorGrabbing: apiGrabbing, input.CursorMove: apiAllScroll,
-		input.CursorCopy: apiCopy,
+		input.CursorCopy:       apiCopy,
+		input.CursorResizeNWSE: apiTopLeftDiagonal, input.CursorResizeNESW: apiTopRightDiagonal,
 	} {
 		if got := canvasPointerIcon(c); got != want {
 			t.Errorf("canvasPointerIcon(%v) = %d, want %d", c, got, want)

@@ -174,6 +174,8 @@ func customHeader(c *ui.Context) {
 
 标题栏通过 `ui.WindowFrame` 驱动窗口：`FrameInfo()` 描述当前状态，`SetWindowState` 最小化 / 最大化 / 全屏 / 还原，`CloseWindow` 关闭，`StartWindowMove` 在按下标题栏的那一刻把拖动交给窗口管理器。`uihost` 窗口已经实现，页面通过 `Context.Window` 自动取得；其他宿主、预览或测试用 `Frame(f)` 显式传入。所有方法都在 UI 线程运行。
 
+窗口还实现 `ui.WindowResizer`（`StartWindowResize(edge)`）并在 `FrameInfo().ResizeEdges` 报告 true 时，Runner 会把窗口四边 `ui.ResizeBorder`（5 像素）以内的按下交给它调整窗口大小，这个可选接口不影响只实现 `WindowFrame` 的宿主。
+
 ```go
 import "github.com/tangoui/tango/ui"
 
@@ -211,6 +213,7 @@ TitleBar 没有 `ConfigProvider.Defaults` 键。按钮和提示文案来自 `Loc
 - **窗口要先设为无边框**：`Appearance.TitleBar` 取 `TitleBarNone`，或 macOS 的 `TitleBarHidden`；保留系统标题栏（默认）时再放一个自绘标题栏会出现两条标题栏。窗口外观的设置见 [窗口](/guide/window)。
 - **放在页面顶部**：TitleBar 是一行固定高度的元素，放在页面最外层列的第一个子元素，下面的内容区用 `Grow(1)`。
 - **拖动与双击**：只有按在标题栏没有控件的空白处才会拖动窗口；双击（450ms 内、位置接近）在窗口不禁用最大化时切换最大化 / 还原，窗口处于最小化或全屏时不响应。自绘菜单、搜索框、工具按钮自己消费点击，不会触发拖动。
+- **边缘缩放**：Windows 和 Linux 上，可缩放的无边框窗口沿四边 5 像素以内可以拖动调整大小，指针显示缩放光标，标题栏最上面这 5 像素也归缩放；最大化或全屏时不生效。macOS 用系统自带的缩放边缘。
 - **状态**：窗口状态保存在窗口里，标题栏每帧通过 `FrameInfo()` 读取；不要在页面里另存一份“是否最大化”。
 - **无障碍**：标题栏是以标题命名的分组，窗口按钮是带名称的按钮，可用 Tab 聚焦、回车 / 空格触发。
 - **RTL**：红绿灯的顺序、菜单与插槽的排列按阅读方向镜像。
