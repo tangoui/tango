@@ -250,11 +250,25 @@ func devWriteFile(path string, data []byte) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := renameRetry(tmp.Name(), path); err != nil {
 		os.Remove(tmp.Name())
 		return err
 	}
 	return nil
+}
+
+// renameRetry renames old to new, retrying for up to a second: on Windows
+// the rename fails while another process (an editor, a scanner) has new
+// open, and the write would otherwise be dropped.
+func renameRetry(old, new string) error {
+	deadline := time.Now().Add(time.Second)
+	for {
+		err := os.Rename(old, new)
+		if err == nil || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // devVisible reports whether enough of r's title strip lies on a display
