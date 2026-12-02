@@ -66,6 +66,11 @@ func runSign(args []string) error {
 	ctx := context.Background()
 	isApp := strings.EqualFold(filepath.Ext(filepath.Clean(target)), notarizeAppSuffix)
 	if isApp {
+		if err := signMacSharedLibrary(target, func(library string) error {
+			return runIn(ctx, "", nil, "codesign", codesignArgs(id, "", library)...)
+		}); err != nil {
+			return err
+		}
 		if err := signMacHelpers(ctx, target, id); err != nil {
 			return err
 		}

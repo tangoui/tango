@@ -149,10 +149,11 @@ func (f FileAssociation) MIMEType(c *Config) string {
 
 // MacOS holds macOS-only settings.
 type MacOS struct {
-	MinVersion   string         `json:"minVersion,omitempty"`   // LSMinimumSystemVersion; default 11.0
-	Entitlements string         `json:"entitlements,omitempty"` // plist used by tan sign
-	InputMethod  *InputMethod   `json:"inputMethod,omitempty"`  // deprecated alias for the top-level inputMethod
-	HelperApps   []MacHelperApp `json:"helperApps,omitempty"`   // Nested macOS agent apps that use copies of the main executable.
+	MinVersion              string         `json:"minVersion,omitempty"`              // LSMinimumSystemVersion; default 11.0
+	Entitlements            string         `json:"entitlements,omitempty"`            // plist used by tan sign
+	InputMethod             *InputMethod   `json:"inputMethod,omitempty"`             // deprecated alias for the top-level inputMethod
+	HelperApps              []MacHelperApp `json:"helperApps,omitempty"`              // Nested macOS agent apps. By default each carries a copy of the main executable.
+	SharedExecutablePackage string         `json:"sharedExecutablePackage,omitempty"` // Project-relative cgo main package (./path) exporting TangoMain(int, char **). On macOS, tan build and tan package use a single shared library and separate signed launchers.
 }
 
 // MacHelperApp declares an independent macOS bundle for a background role.
@@ -491,6 +492,9 @@ func (c *Config) validate() error {
 	errs = append(errs, c.Installer.validate()...)
 	errs = append(errs, validateDesktopHelpers(c.DesktopHelpers)...)
 	errs = append(errs, validateMacHelperApps(c)...)
+	if path := c.MacOS.SharedExecutablePackage; path != "" && !validMacSharedPackage(path) {
+		errs = append(errs, fmt.Errorf(`"macos.sharedExecutablePackage": %q must be a project-relative Go package starting with ./`, path))
+	}
 	for _, p := range []string{c.Icon, c.Frontend.Dir, c.Frontend.Dist, c.MacOS.Entitlements,
 		c.IOS.ProvisioningProfile, c.IOS.Entitlements, c.Android.Keystore, c.Windows.Certificate} {
 		if configPathAbs(p) {

@@ -45,9 +45,9 @@ func validateMacHelperApps(cfg *Config) []error {
 	return errs
 }
 
-// writeMacHelperApps copies the final executable, including all slices of a
-// universal build. Each bundle has an independent Mach-O signature.
-func writeMacHelperApps(cfg *Config, app, icon string) error {
+// writeMacHelperApps completes the helper bundles. Each has an independent
+// Mach-O signature, even when the launchers load the same library.
+func writeMacHelperApps(cfg *Config, app, icon string, shared bool) error {
 	mainContents := filepath.Join(app, "Contents")
 	for _, h := range cfg.MacOS.HelperApps {
 		contents := filepath.Join(mainContents, "Helpers", h.Name+".app", "Contents")
@@ -55,8 +55,10 @@ func writeMacHelperApps(cfg *Config, app, icon string) error {
 		if err := os.MkdirAll(exeDir, 0o755); err != nil {
 			return err
 		}
-		if err := copyFile(filepath.Join(mainContents, "MacOS", cfg.Exe()), filepath.Join(exeDir, h.Name), 0o755); err != nil {
-			return fmt.Errorf("copy executable for helper app %s: %w", h.Name, err)
+		if !shared {
+			if err := copyFile(filepath.Join(mainContents, "MacOS", cfg.Exe()), filepath.Join(exeDir, h.Name), 0o755); err != nil {
+				return fmt.Errorf("copy executable for helper app %s: %w", h.Name, err)
+			}
 		}
 		info := macHelperInfoPlist(cfg, h)
 		if icon != "" {
@@ -110,6 +112,11 @@ func isMacHelperApp(entry os.DirEntry) bool {
 }
 
 func adhocSignMacApp(ctx context.Context, app string) error {
+	if err := signMacSharedLibrary(app, func(library string) error {
+		return adhocSign(ctx, library)
+	}); err != nil {
+		return err
+	}
 	dir, entries, err := macHelperEntries(app)
 	if err != nil {
 		return err

@@ -17,7 +17,7 @@ func TestMacHelperAppIcon(t *testing.T) {
 	cfg.MacOS.HelperApps = []MacHelperApp{{Name: "daemon", DisplayName: "Demo"}}
 	writeDevTestFile(t, filepath.Join(app, "Contents", "MacOS", cfg.Exe()), "binary", 0o755)
 	writeDevTestFile(t, filepath.Join(app, "Contents", "Resources", "icon.icns"), "icon bytes", 0o644)
-	if err := writeMacHelperApps(cfg, app, "icon"); err != nil {
+	if err := writeMacHelperApps(cfg, app, "icon", false); err != nil {
 		t.Fatal(err)
 	}
 	contents := filepath.Join(app, "Contents", "Helpers", "daemon.app", "Contents")

@@ -473,7 +473,7 @@
           "type": "string"
         },
         "helperApps": {
-          "description": "Nested macOS agent apps that use copies of the main executable.",
+          "description": "Nested macOS agent apps. By default each carries a copy of the main executable.",
           "items": {
             "$ref": "#/$defs/MacHelperApp"
           },
@@ -485,6 +485,10 @@
         },
         "minVersion": {
           "description": "LSMinimumSystemVersion; default 11.0",
+          "type": "string"
+        },
+        "sharedExecutablePackage": {
+          "description": "Project-relative cgo main package (./path) exporting TangoMain(int, char **). On macOS, tan build and tan package use a single shared library and separate signed launchers.",
           "type": "string"
         }
       },

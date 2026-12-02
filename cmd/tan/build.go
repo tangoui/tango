@@ -185,10 +185,17 @@ func buildTarget(ctx context.Context, cfg *Config, t target, dir string, debug b
 	case "darwin":
 		a.path = filepath.Join(dir, cfg.Name+".app")
 		a.exe = filepath.Join(a.path, "Contents", "MacOS", cfg.Exe())
-		if err := goBuildDarwin(ctx, cfg, t.Arch, a.exe, debug, features); err != nil {
+		shared := cfg.MacOS.SharedExecutablePackage != ""
+		var err error
+		if shared {
+			err = buildMacSharedExecutable(ctx, cfg, t, a, debug, features)
+		} else {
+			err = goBuildDarwin(ctx, cfg, t.Arch, a.exe, debug, features)
+		}
+		if err != nil {
 			return a, err
 		}
-		if err := writeBundle(cfg, a.path); err != nil {
+		if err := writeMacBundle(cfg, a.path, shared); err != nil {
 			return a, err
 		}
 		if err := buildDesktopHelpers(ctx, cfg, &a); err != nil {
@@ -323,6 +330,10 @@ func installFrontend(ctx context.Context, cfg *Config) error {
 // writeBundle completes a macOS .app around its executable: Info.plist,
 // PkgInfo and, when the tools are there, the icon.
 func writeBundle(cfg *Config, app string) error {
+	return writeMacBundle(cfg, app, false)
+}
+
+func writeMacBundle(cfg *Config, app string, shared bool) error {
 	contents := filepath.Join(app, "Contents")
 	res := filepath.Join(contents, "Resources")
 	if err := os.MkdirAll(res, 0o755); err != nil {
@@ -355,7 +366,7 @@ func writeBundle(cfg *Config, app string) error {
 	if err := os.WriteFile(filepath.Join(contents, "PkgInfo"), []byte("APPL????"), 0o644); err != nil {
 		return err
 	}
-	return writeMacHelperApps(cfg, app, icon)
+	return writeMacHelperApps(cfg, app, icon, shared)
 }
 
 // adhocSign signs a bundle ad hoc, on macOS, so its code signature covers
