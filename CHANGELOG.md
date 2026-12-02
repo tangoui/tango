@@ -4,6 +4,14 @@
 
 ## [未发布]
 
+### 新增
+
+- 直接嵌入的 WebView 可以在同一应用的原生窗口之间移动，页面不重建：
+  - `(*Surface).EmbedWebView(SurfaceOptions)` 在主线程创建子 WebView，创建后先隐藏，等 `PlaceEmbeddedWebView` 给出非空区域才显示；
+  - `(*Surface).PlaceEmbeddedWebView(x, y, width, height)` 按窗口内容区的逻辑坐标放置子 WebView，传空矩形则隐藏；
+  - `(*Surface).ReparentWebView(parent)` 把子 WebView 移到同一应用的另一个原生窗口，视图、页面和桥接连接都保持不变，未保存的输入、进行中的桥调用和沙箱 iframe 都保留。之后关闭新父窗口会连带销毁这个视图；它之前打开的子窗口仍挂在旧父窗口上；放置坐标改为相对新父窗口的内容区。
+- 这三个方法都要在主线程调用。附着画布和 `tan dev` 宿主代理视图不支持，`EmbedWebView` 遇到代理时直接返回 `ErrUnsupported`。macOS（WKWebView）、Windows（WebView2）、Linux（WebKitGTK）均已实测。
+
 ## [0.5.1] - 2026-12-02
 
 ### 新增
