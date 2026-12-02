@@ -7,6 +7,9 @@ type AppOptions struct {
 	Name           string // display name, e.g. "My App"
 	ID             string // reverse-DNS identifier, e.g. "com.example.myapp"
 	StartAccessory bool   // macOS initial activation policy
+	// DisableReputationChecking turns off the WebView's reputation
+	// checks (SmartScreen in WebView2); backends without one ignore it.
+	DisableReputationChecking bool
 }
 
 type SurfaceOptions struct {

@@ -249,6 +249,9 @@ func (s *surface) setUp(controller uintptr) {
 		comCall(settings, setPutIsWebMessageEnabled, 1)
 		comCall(settings, setPutIsStatusBarEnabled, 0)
 		comCall(settings, setPutAreDevToolsEnabled, boolArg(s.opts.Debug))
+		if s.b.opts.DisableReputationChecking {
+			disableReputationChecking(settings)
+		}
 		release(settings)
 	}
 

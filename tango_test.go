@@ -64,6 +64,17 @@ func waitErr(t *testing.T, errc <-chan error) error {
 	}
 }
 
+func TestReputationCheckingOption(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		fb := fake.New()
+		a := newWithBackend(Options{Name: "Test", DisableReputationChecking: off}, fb)
+		runApp(t, a)
+		if got := fb.AppOptions.DisableReputationChecking; got != off {
+			t.Errorf("Options.DisableReputationChecking %v reached the backend as %v", off, got)
+		}
+	}
+}
+
 func TestPostOrder(t *testing.T) {
 	a, _ := newTestApp(t)
 	var got []int

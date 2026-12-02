@@ -40,6 +40,8 @@ type Backend struct {
 	// InitErr is returned by Init; NewSurfaceErr by NewSurface.
 	InitErr       error
 	NewSurfaceErr error
+	// AppOptions is what Init received.
+	AppOptions platform.AppOptions
 
 	// Dialog answers. They run on the main thread; their result is delivered
 	// to done as a later native event (dialogs are asynchronous). Nil
@@ -126,11 +128,12 @@ func (b *Backend) mustMain(what string) {
 
 // ---- platform.Backend ----
 
-func (b *Backend) Init(h platform.Host, _ platform.AppOptions) error {
+func (b *Backend) Init(h platform.Host, opts platform.AppOptions) error {
 	if b.InitErr != nil {
 		return b.InitErr
 	}
 	b.h = h
+	b.AppOptions = opts
 	b.mainG.Store(goroutineID())
 	return nil
 }

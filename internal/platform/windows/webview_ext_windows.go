@@ -45,6 +45,7 @@ var (
 	iidICoreWebView2_13           = guid("f75f09a8-667e-4983-88d6-c8773f315e84")
 	iidICoreWebView2_28           = guid("62e50381-5bf5-51a8-aae0-f20a3a9c8a90")
 	iidICoreWebView2Settings2     = guid("ee9a0f68-f46c-4e32-ac23-ef8cac224d2a")
+	iidICoreWebView2Settings8     = guid("9e6b0e8f-86ad-4e81-8147-a9b5edb68650")
 	iidICoreWebView2Profile2      = guid("fa740d4b-5eae-4344-a8ad-74be31925397")
 	iidICoreWebView2Environment6  = guid("e59ee362-acbd-4857-9a8e-d3644d9459a9")
 	iidICoreWebView2Environment15 = guid("2ac5ebfb-e654-5961-a667-7971885c7b27")
@@ -71,6 +72,10 @@ const (
 	// ICoreWebView2Settings2
 	set2GetUserAgent = 21
 	set2PutUserAgent = 22
+
+	// ICoreWebView2Settings8
+	set8GetIsReputationCheckingRequired = 35
+	set8PutIsReputationCheckingRequired = 36
 
 	// ICoreWebView2Deferral
 	deferralComplete = 3
@@ -614,6 +619,18 @@ func (s *surface) SetUserAgent(ua string) {
 	if s.ready && !s.closed {
 		s.applyUserAgent()
 	}
+}
+
+// disableReputationChecking turns SmartScreen off through
+// ICoreWebView2Settings8 (AppOptions.DisableReputationChecking). Older
+// runtimes without the interface keep it on.
+func disableReputationChecking(settings uintptr) {
+	s8 := queryInterface(settings, &iidICoreWebView2Settings8)
+	if s8 == 0 {
+		return
+	}
+	defer release(s8)
+	comCall(s8, set8PutIsReputationCheckingRequired, 0)
 }
 
 // applyUserAgent sets ICoreWebView2Settings2::UserAgent; "" restores the

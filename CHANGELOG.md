@@ -16,6 +16,7 @@
 - `ui/input` 新增窗口四角使用的斜向缩放光标 `CursorResizeNWSE` 与 `CursorResizeNESW`（Windows、Linux、Android 有对应系统光标，macOS 与 iPadOS 显示默认箭头）。
 - 编辑器（`ui/editor`）为更多常见文件类型提供语法高亮：JSON、JSONC、JSON5（键与字符串值分色）、TOML、diff/patch、Makefile、`go.mod`、`go.sum`、`.gitignore` 等 ignore 文件、Groovy/Gradle、Haskell、Zig、Nix、Erlang、Elm、Nim、D、汇编、GLSL、LaTeX、Vim 脚本、CMake、CSV、TSV 和日志文件，并补齐对应的扩展名与文件名关联。
 - `ui/codehl` 的 `json`、`jsonc`、`json5` 代码块改用 JSON 语法着色，`jsonl` 按 JSON 着色。
+- `Options.DisableReputationChecking`（Windows）：关闭 WebView2 对页面和下载的 SmartScreen 检查。默认仍开启。开启时，页面刚加载就关掉的窗口会让 WebView2 浏览器进程多留几秒，期间新开的 WebView 窗口要等它退出才显示；本机实测同一进程反复开关窗口时每次约 6 秒，打开该选项后约 0.3 秒。SmartScreen 用于拦截钓鱼和恶意网站，只建议只显示自带页面的应用打开；WebView2 会把它应用到共用同一用户数据目录的所有 WebView。
 
 ### 修复
 

@@ -94,6 +94,16 @@ type Options struct {
 	// OnReady. It can run a menu bar item and create windows. Ignored on
 	// other platforms. Use sys/appctl to change Dock visibility at runtime.
 	StartAccessory bool
+
+	// DisableReputationChecking turns off WebView2's SmartScreen checks of
+	// pages and downloads on Windows. SmartScreen guards against phishing
+	// and malware sites, so turn it off only in apps that show their own
+	// assets, not arbitrary web content. With it on, a window that closes
+	// right after its page loads can keep WebView2's browser process
+	// alive for several seconds, and a WebView window opened meanwhile
+	// waits that long to appear. WebView2 applies the setting to every
+	// WebView sharing the user data folder. Ignored on other platforms.
+	DisableReputationChecking bool
 }
 
 // Lifecycle is an application lifecycle event.
@@ -200,6 +210,7 @@ func (a *App) Run() error {
 	}
 	if err := a.b.Init(host{a}, platform.AppOptions{
 		Name: a.opts.Name, ID: a.opts.ID, StartAccessory: a.opts.StartAccessory,
+		DisableReputationChecking: a.opts.DisableReputationChecking,
 	}); err != nil {
 		a.shutdown()
 		return err
