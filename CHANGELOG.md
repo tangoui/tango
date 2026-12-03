@@ -6,6 +6,7 @@
 
 ### 新增
 
+- `(*App).Pointer()` 返回主鼠标键状态、逻辑屏幕坐标和光标下最前面的应用窗口，供跨窗口拖动使用。支持 macOS、Windows 和 Linux X11。Wayland 上返回 `ErrUnsupported`。
 - 直接嵌入的 WebView 可以在同一应用的原生窗口之间移动，页面不重建：
   - `(*Surface).EmbedWebView(SurfaceOptions)` 在主线程创建子 WebView，创建后先隐藏，等 `PlaceEmbeddedWebView` 给出非空区域才显示；
   - `(*Surface).PlaceEmbeddedWebView(x, y, width, height)` 按窗口内容区的逻辑坐标放置子 WebView，传空矩形则隐藏；

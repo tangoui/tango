@@ -49,6 +49,14 @@ s.OnFocused(func() { ... }); s.OnBlurred(func() { ... })
 
 **坐标口径**：`Rect` 的 X/Y 是窗口外框（含标题栏和边框）左上角，原点是主屏左上角、Y 向下，单位是逻辑像素；Width/Height 是内容区大小。`screen.All` 返回的显示器坐标、托盘图标的 `Bounds` 用同一坐标系。
 
+### 系统指针
+
+`app.Pointer()` 返回主按键状态、虚拟屏幕位置和指针下最前方的窗口。同一应用的窗口会返回 `Surface` ID，其他应用的窗口由 `OnWindow` 标识。指针进入 Tango 窗口的内容区时，`InContent` 为真，`X`、`Y` 是相对内容区的逻辑坐标。
+
+在 Windows 上，`ScreenX`、`ScreenY` 按光标所在显示器的 DPI 换算，与该显示器在 `screen.All` 中的矩形一致。混合缩放时，可用 `DisplayID` 区分逻辑坐标重叠的显示器。
+
+macOS、Windows 和 Linux X11 支持此方法。Wayland 合成器不提供此接口所需的全局坐标和前景窗口命中，调用返回 `ErrUnsupported`。依赖这些信息的跨窗拖动和拖出建窗应提供应用菜单入口。
+
 ### 记住窗口位置
 
 ```go

@@ -105,6 +105,7 @@ pkg github.com/tangoui/tango, method (*App) OnReady(func())
 pkg github.com/tangoui/tango, method (*App) OnSurfaceCreated(func(*Surface))
 pkg github.com/tangoui/tango, method (*App) OnWebViewRestored(func(*Surface, string))
 pkg github.com/tangoui/tango, method (*App) ParseArgs([]string, string) []AppEvent
+pkg github.com/tangoui/tango, method (*App) Pointer() (PointerState, error)
 pkg github.com/tangoui/tango, method (*App) Post(func())
 pkg github.com/tangoui/tango, method (*App) Quit()
 pkg github.com/tangoui/tango, method (*App) Run() error
@@ -331,6 +332,16 @@ pkg github.com/tangoui/tango, type PermissionRequest struct
 pkg github.com/tangoui/tango, type PermissionRequest struct, Kinds []WebPermission
 pkg github.com/tangoui/tango, type PermissionRequest struct, Origin string
 pkg github.com/tangoui/tango, type PermissionRequest struct, noncomparable
+pkg github.com/tangoui/tango, type PointerState struct
+pkg github.com/tangoui/tango, type PointerState struct, DisplayID string
+pkg github.com/tangoui/tango, type PointerState struct, Down bool
+pkg github.com/tangoui/tango, type PointerState struct, InContent bool
+pkg github.com/tangoui/tango, type PointerState struct, OnWindow bool
+pkg github.com/tangoui/tango, type PointerState struct, ScreenX int
+pkg github.com/tangoui/tango, type PointerState struct, ScreenY int
+pkg github.com/tangoui/tango, type PointerState struct, Surface uint64
+pkg github.com/tangoui/tango, type PointerState struct, X int
+pkg github.com/tangoui/tango, type PointerState struct, Y int
 pkg github.com/tangoui/tango, type Rect = internal/platform.Rect
 pkg github.com/tangoui/tango, type Rect struct
 pkg github.com/tangoui/tango, type Rect struct, Height int
