@@ -14,8 +14,12 @@
 - 自绘界面（`uihost`）的无边框窗口可以从边缘调整大小：在 Windows 和 Linux 上，可缩放且不带系统标题栏的窗口（`TitleBarNone`，或在这两个平台等同于它的 `TitleBarHidden`）沿四边 5 像素（`ui.ResizeBorder`）以内的按下会交给系统调整窗口大小，指针在这里显示对应的缩放光标，标题栏拖动区域自动让出这条边。窗口最大化或全屏时不生效；macOS 保留系统自带的缩放边缘，行为不变。配合 `ui.TitleBar`，一套界面代码即可在三个桌面平台使用无边框窗口。
 - `ui.WindowFrameInfo` 新增 `ResizeEdges`，新增接口 `ui.WindowResizer`（`StartWindowResize(edge)`），`uihost` 窗口均已实现。
 - `ui/input` 新增窗口四角使用的斜向缩放光标 `CursorResizeNWSE` 与 `CursorResizeNESW`（Windows、Linux、Android 有对应系统光标，macOS 与 iPadOS 显示默认箭头）。
+- 编辑器（`ui/editor`）为更多常见文件类型提供语法高亮：JSON、JSONC、JSON5（键与字符串值分色）、TOML、diff/patch、Makefile、`go.mod`、`go.sum`、`.gitignore` 等 ignore 文件、Groovy/Gradle、Haskell、Zig、Nix、Erlang、Elm、Nim、D、汇编、GLSL、LaTeX、Vim 脚本、CMake、CSV、TSV 和日志文件，并补齐对应的扩展名与文件名关联。
+- `ui/codehl` 的 `json`、`jsonc`、`json5` 代码块改用 JSON 语法着色，`jsonl` 按 JSON 着色。
 
 ### 修复
+
+- Windows 上 `tan dev` 的开发窗口位置文件被其他进程占用时，替换会失败，窗口位置随之丢失；现在会短暂重试。
 
 - 可缩放的 `TitleBarHidden` 窗口在 Windows 和 Linux 上与 `TitleBarNone` 一样是无边框的，此前 WebView 页面却不能从边缘调整这类窗口的大小，现已修复。
 
