@@ -305,6 +305,7 @@ pkg github.com/tangoui/tango, type Options struct
 pkg github.com/tangoui/tango, type Options struct, AllowCrossOriginAssets bool
 pkg github.com/tangoui/tango, type Options struct, Assets net/http.Handler
 pkg github.com/tangoui/tango, type Options struct, DisableFastLanes bool
+pkg github.com/tangoui/tango, type Options struct, DisableReputationChecking bool
 pkg github.com/tangoui/tango, type Options struct, ID string
 pkg github.com/tangoui/tango, type Options struct, Name string
 pkg github.com/tangoui/tango, type Options struct, OnPanic func(Panic) bool
