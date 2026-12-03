@@ -88,12 +88,67 @@ func signalGroup(cmd *exec.Cmd, force bool) {
 	if cmd.Process == nil {
 		return
 	}
-	args := []string{"/T", "/PID", strconv.Itoa(cmd.Process.Pid)}
-	if !force && exec.Command("taskkill", args...).Run() == nil {
+	// Windows has no SIGTERM for console processes: taskkill without /F
+	// only asks windows to close, which a dev server and its shell do not
+	// have. So both cases end the tree now. This does it in-process; each
+	// taskkill run cost about a second, two of them per stop.
+	killTree(uint32(cmd.Process.Pid))
+}
+
+// killTree terminates root and every process descended from it, like
+// taskkill /T /F. Descendants come from one process snapshot, matched by
+// parent pid and checked to be younger than their parent, so a recycled
+// pid does not pull in an unrelated process.
+func killTree(root uint32) {
+	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		_ = exec.Command("taskkill", "/T", "/F", "/PID", strconv.FormatUint(uint64(root), 10)).Run()
 		return
 	}
-	// Without /F taskkill only asks windows to close; it refuses console
-	// processes (a dev server, its shell), which have none. Waiting out the
-	// grace period would change nothing, so end the tree now.
-	_ = exec.Command("taskkill", append([]string{"/F"}, args...)...).Run()
+	children := map[uint32][]uint32{}
+	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err := windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
+		if entry.ProcessID != entry.ParentProcessID {
+			children[entry.ParentProcessID] = append(children[entry.ParentProcessID], entry.ProcessID)
+		}
+	}
+	windows.CloseHandle(snapshot)
+
+	// Parents first, so none can start a new child after its snapshot.
+	queue := []uint32{root}
+	for len(queue) > 0 {
+		pid := queue[0]
+		queue = queue[1:]
+		h, err := windows.OpenProcess(windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+		if err != nil {
+			continue
+		}
+		var start, exit, kernel, user windows.Filetime
+		known := windows.GetProcessTimes(h, &start, &exit, &kernel, &user) == nil
+		_ = windows.TerminateProcess(h, 1)
+		windows.CloseHandle(h)
+		if !known {
+			continue
+		}
+		for _, child := range children[pid] {
+			if childStarted(child, start) {
+				queue = append(queue, child)
+			}
+		}
+	}
+}
+
+// childStarted reports whether pid started after parentStart, which a real
+// child always did; a pid reused by an older process did not.
+func childStarted(pid uint32, parentStart windows.Filetime) bool {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var start, exit, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &start, &exit, &kernel, &user) != nil {
+		return false
+	}
+	return start.Nanoseconds() >= parentStart.Nanoseconds()
 }
