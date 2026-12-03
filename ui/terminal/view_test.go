@@ -822,3 +822,26 @@ func TestViewEmptyPasteKeepsSelection(t *testing.T) {
 		t.Errorf("empty paste sent %q", got)
 	}
 }
+
+// A paste shortcut that finds no clipboard text, as with a copied image,
+// hands over to OnPasteImage; one with text never calls it.
+func TestViewPasteImageFallback(t *testing.T) {
+	calls := 0
+	g := newViewRig(t, 400, 200, nil, func(w *ViewW) {
+		w.OnPasteImage(func() bool { calls++; return true })
+	})
+	g.focus()
+	g.d.SetClipboard("")
+	g.d.Key(input.KeyV, copyMods())
+	if calls != 1 {
+		t.Fatalf("OnPasteImage ran %d times for an empty clipboard, want 1", calls)
+	}
+	if got := g.input(); got != "" {
+		t.Errorf("image paste sent %q", got)
+	}
+	g.d.SetClipboard("text")
+	g.d.Key(input.KeyV, copyMods())
+	if calls != 1 {
+		t.Errorf("OnPasteImage ran for clipboard text")
+	}
+}

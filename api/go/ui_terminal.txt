@@ -42,6 +42,7 @@ pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) LinkMatcher(func(strin
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) LogicalLineAt(ui/geom.Point) (LogicalLine, bool)
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) OnOpenLink(func(string)) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) OnPaste(func(string, func(string))) *ViewW
+pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) OnPasteImage(func() bool) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) OptionAsMeta(bool) *ViewW
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Paste(string)
 pkg github.com/tangoui/tango/ui/terminal, method (*ViewW) Scheme(Scheme) *ViewW

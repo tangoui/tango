@@ -12,6 +12,16 @@ func (w *ViewW) OnPaste(fn func(text string, submit func(string))) *ViewW {
 	return w
 }
 
+// OnPasteImage sets the fallback when a paste shortcut finds no clipboard
+// text, as when it holds an image or files copied in the file manager.
+// Read them through sys/clipboard and return true if handled; the handler
+// runs on the UI thread with the emulator unlocked. Paste it as text, such
+// as a file path, with [ViewW.Paste].
+func (w *ViewW) OnPasteImage(fn func() bool) *ViewW {
+	w.pasteImage = fn
+	return w
+}
+
 // Paste requests a paste through the view's OnPaste handler. The accepted
 // text is encoded using the terminal's bracketed-paste mode at submission.
 func (w *ViewW) Paste(text string) {
