@@ -108,6 +108,9 @@ func packageDeb(cfg *Config, a artifact, icons map[string][]byte) (string, error
 	}
 	files = append(files, sysFile{path: "/usr/share/doc/" + linuxPackageName(cfg) + "/copyright", data: debCopyright(cfg), mode: 0o644})
 	slices.SortFunc(files, func(a, b sysFile) int { return strings.Compare(a.path, b.path) })
+	if strings.TrimSpace(cfg.Linux.Maintainer) == "" {
+		warnf(`deb: no "linux.maintainer" in %s; using a placeholder address. Set it, like "Jane Doe <jane@example.com>"`, ConfigFile)
+	}
 	mtime := packageTime()
 	var size int64
 	var sums strings.Builder
