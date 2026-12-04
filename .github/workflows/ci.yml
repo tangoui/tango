@@ -233,13 +233,9 @@ jobs:
           NO_AT_BRIDGE: "1"
           LIBGL_ALWAYS_SOFTWARE: "1"
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
-          # No notification server on a headless session.
-          # notify: no notification daemon. hotkey: Xvfb's default keymap has
-          # no F19 (notify-demo registers CmdOrCtrl+Alt+Shift+F19 so it cannot
-          # clash with real shortcuts). find/download/camera: webview-demo
-          # checks that headless WebKitGTK cannot pass (no camera; find-in-page
-          # and download reporting differ under Xvfb).
-          TANGO_SMOKE_SKIP: notify,hotkey,find,download,camera
+          # No notification daemon or camera. Find-in-page and download
+          # reporting also differ under headless WebKitGTK.
+          TANGO_SMOKE_SKIP: notify,find,download,camera
         run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x1024x24" bash scripts/smoke.sh
 
       - name: Smoke canvas (Linux, Wayland via headless Weston)

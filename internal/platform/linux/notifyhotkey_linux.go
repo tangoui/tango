@@ -395,10 +395,16 @@ func (b *backend) RegisterHotkey(id uint32, accelerator string, fire func()) err
 	}
 	keycode := int32(xKeysymToKeycode(x11Dpy, uint64(keyval)))
 	if keycode == 0 {
-		return fmt.Errorf("tango/linux: hotkey %q: key not on the keyboard map", accelerator)
+		return fmt.Errorf("tango/linux: hotkey %q: key is not mapped in the current X11 keyboard layout; choose a key available in this layout", accelerator)
+	}
+	mods := x11GrabMods(gmods)
+	// XGrabKey only rejects a conflicting grab from another client.
+	for otherID, grab := range x11Grabs {
+		if otherID != id && grab.keycode == keycode && grab.mods == mods {
+			return fmt.Errorf("tango/linux: hotkey %q is already registered by this app", accelerator)
+		}
 	}
 	b.UnregisterHotkey(id)
-	mods := x11GrabMods(gmods)
 	gdkX11DisplayErrorTrapPush(gdkDisplayX11)
 	for _, lock := range x11LockVariants {
 		xGrabKey(x11Dpy, keycode, mods|lock, x11Root, 0, 1, 1) // GrabModeAsync
@@ -424,12 +430,6 @@ func (b *backend) UnregisterHotkey(id uint32) {
 		return
 	}
 	delete(x11Grabs, id)
-	// Another registration may share the combination; keep its grab.
-	for _, o := range x11Grabs {
-		if o.keycode == g.keycode && o.mods == g.mods {
-			return
-		}
-	}
 	gdkX11DisplayErrorTrapPush(gdkDisplayX11)
 	for _, lock := range x11LockVariants {
 		xUngrabKey(x11Dpy, g.keycode, g.mods|lock, x11Root)
