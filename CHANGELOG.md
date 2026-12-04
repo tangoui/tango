@@ -27,6 +27,8 @@
 
 - `tan package -format deb` 在未设置 `linux.maintainer` 时，使用应用名称和占位邮箱填充 `Maintainer`，新项目的 deb 可通过 dpkg 的必填字段检查。
 
+- 文档站构建命令提高了 VitePress 的 Node 堆上限，避免打包时用尽默认堆。
+
 - Windows 上 `tan dev` 的开发窗口位置文件被其他进程占用时，替换会失败，窗口位置随之丢失；现在会短暂重试。
 
 - 可缩放的 `TitleBarHidden` 窗口在 Windows 和 Linux 上与 `TitleBarNone` 一样是无边框的，此前 WebView 页面却不能从边缘调整这类窗口的大小，现已修复。
