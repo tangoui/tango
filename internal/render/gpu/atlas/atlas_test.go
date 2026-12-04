@@ -8,7 +8,6 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/atlas"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/paint"
-	"github.com/tangoui/tango/ui/text"
 )
 
 // pattern returns a w×h mask whose texels depend on seed, so a mask
@@ -101,50 +100,21 @@ func TestAtlasInsertLookup(t *testing.T) {
 	}
 }
 
-// cjkMasks returns n distinct masks of 64px CJK glyphs rasterized as
-// paint.CPU draws them, or synthetic 64px-sized masks without system fonts.
-func cjkMasks(t *testing.T, n int) ([]atlas.Key, []*image.Alpha) {
-	var keys []atlas.Key
-	var masks []*image.Alpha
-	if len(text.Families()) > 0 {
-		cpu := paint.NewCPU()
-		var s []rune
-		for r := rune(0x4E00); len(s) < 3*n; r++ {
-			s = append(s, r)
-		}
-		seen := map[atlas.Key]bool{}
-		for _, g := range text.Shape(string(s), text.Style{Size: 64}, text.Options{NoWrap: true}).Glyphs {
-			k := atlas.Key{Src: g.Src, ID: g.ID, Size: g.Size, Skew: g.Skew}
-			m, _ := cpu.GlyphMask(g, g.Size, 0)
-			if g.Src == nil || seen[k] || m == nil || m.Rect.Dx() < 40 {
-				continue
-			}
-			seen[k] = true
-			keys, masks = append(keys, k), append(masks, m)
-			if len(keys) == n {
-				return keys, masks
-			}
-		}
-		t.Logf("only %d CJK glyphs from system fonts; using synthetic masks", len(keys))
-	}
-	keys, masks = keys[:0], masks[:0]
-	for i := range n {
-		keys = append(keys, key(i))
-		masks = append(masks, pattern(60+i%7, 62+i%5, i))
-	}
-	return keys, masks
-}
-
 func TestAtlasOverflow(t *testing.T) {
 	const page, pages = 512, 5
-	keys, masks := cjkMasks(t, 320)
+	// With the gutter each page fits 49 masks at this size. Distinct
+	// patterns let us check that survivors still point to their own texels.
+	masks := make([]*image.Alpha, 320)
+	for i := range masks {
+		masks[i] = pattern(64, 64, i)
+	}
 	a := atlas.New(page, pages)
 	a.BeginFrame()
 	entries := map[int]atlas.Entry{}
 	// 200 64px glyphs do not fit on one 512px page: new pages open and
 	// every glyph stays findable.
 	for i := range 200 {
-		e, err := a.Insert(keys[i], masks[i], image.Point{})
+		e, err := a.Insert(key(i), masks[i], image.Point{})
 		if err != nil {
 			t.Fatalf("insert %d: %v", i, err)
 		}
@@ -152,7 +122,7 @@ func TestAtlasOverflow(t *testing.T) {
 	}
 	used := map[int]bool{}
 	for i := range 200 {
-		e, ok := a.Lookup(keys[i])
+		e, ok := a.Lookup(key(i))
 		if !ok || e != entries[i] || !same(a, e, masks[i]) {
 			t.Fatalf("glyph %d lost after filling (ok %v)", i, ok)
 		}
@@ -175,19 +145,19 @@ func TestAtlasOverflow(t *testing.T) {
 	for f := 0; f < 40 && !evicted; f++ {
 		a.BeginFrame()
 		for i := range 30 {
-			if _, ok := a.Lookup(keys[i]); !ok {
+			if _, ok := a.Lookup(key(i)); !ok {
 				t.Fatalf("frame %d: glyph %d of this frame missing", f, i)
 			}
 		}
 		for i := 200 + 3*f; i < 200+3*f+3; i++ {
-			e, err := a.Insert(keys[i], masks[i], image.Point{})
+			e, err := a.Insert(key(i), masks[i], image.Point{})
 			if err != nil {
 				t.Fatalf("insert %d: %v", i, err)
 			}
 			entries[i] = e
 		}
 		for i := 30; i < 200; i++ {
-			if _, ok := a.Lookup(keys[i]); !ok {
+			if _, ok := a.Lookup(key(i)); !ok {
 				evicted = true
 			}
 		}
@@ -196,13 +166,13 @@ func TestAtlasOverflow(t *testing.T) {
 			// The glyphs used this frame (and the ones just inserted) are
 			// intact.
 			for i := range 30 {
-				e, ok := a.Lookup(keys[i])
+				e, ok := a.Lookup(key(i))
 				if !ok || !same(a, e, masks[i]) {
 					t.Fatalf("frame %d: glyph %d used this frame damaged by eviction", f, i)
 				}
 			}
 			for i := 200; i < 200+3*f+3; i++ {
-				e, ok := a.Lookup(keys[i])
+				e, ok := a.Lookup(key(i))
 				if !ok || e != entries[i] || !same(a, e, masks[i]) {
 					t.Fatalf("frame %d: new glyph %d damaged", f, i)
 				}
@@ -210,7 +180,7 @@ func TestAtlasOverflow(t *testing.T) {
 		}
 		// Every glyph still found has its own texels.
 		for i := range 200 + 3*f + 3 {
-			if e, ok := a.Lookup(keys[i]); ok && !same(a, e, masks[i]) {
+			if e, ok := a.Lookup(key(i)); ok && !same(a, e, masks[i]) {
 				t.Fatalf("frame %d: glyph %d maps to foreign texels", f, i)
 			}
 		}
