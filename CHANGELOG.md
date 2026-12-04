@@ -21,6 +21,8 @@
 
 ### 修复
 
+- Linux 上调用 `Window.setSize` 后可立即通过 `Window.size` 读回请求尺寸。如果窗口管理器限制了尺寸，短暂等待后查询会返回实际值。
+
 - Windows 上 `tan dev` 的开发窗口位置文件被其他进程占用时，替换会失败，窗口位置随之丢失；现在会短暂重试。
 
 - 可缩放的 `TitleBarHidden` 窗口在 Windows 和 Linux 上与 `TitleBarNone` 一样是无边框的，此前 WebView 页面却不能从边缘调整这类窗口的大小，现已修复。

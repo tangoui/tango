@@ -335,9 +335,7 @@ func (s *surface) SetBounds(r platform.Rect) {
 	if s.closed || !wx.ok {
 		return
 	}
-	if r.Width > 0 && r.Height > 0 {
-		s.applySize(r.Width, r.Height)
-	}
+	s.SetSize(r.Width, r.Height)
 	x, y := screenOrigin().toGdk(r.X, r.Y)
 	wx.windowMove(s.win, int32(x), int32(y)) // ignored on Wayland
 }
