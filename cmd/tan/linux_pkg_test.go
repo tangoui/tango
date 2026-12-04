@@ -250,6 +250,17 @@ func TestPackageDeb(t *testing.T) {
 	}
 }
 
+func TestDebControlDefaultMaintainer(t *testing.T) {
+	for _, maintainer := range []string{"", " \t "} {
+		cfg := &Config{Name: "Hello <Preview>", ID: "com.example.hello", Version: "1.0.0"}
+		cfg.Linux.Maintainer = maintainer
+		control := debControl(cfg, "amd64", 1, nil)
+		if !strings.Contains(control, "\nMaintainer: Hello Preview <maintainer@example.invalid>\n") {
+			t.Errorf("maintainer %q: missing default in control file:\n%s", maintainer, control)
+		}
+	}
+}
+
 // rpmParsed is a header read back: tag → (type, count, data from offset).
 type rpmParsed map[uint32]struct {
 	typ, count uint32

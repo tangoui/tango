@@ -25,6 +25,8 @@
 
 - Linux X11 会拒绝同一应用重复注册全局热键。键盘布局缺少按键时，错误消息会提示更换按键。`notify-demo` 改用默认键位可用的组合键。
 
+- `tan package -format deb` 在未设置 `linux.maintainer` 时，使用应用名称和占位邮箱填充 `Maintainer`，新项目的 deb 可通过 dpkg 的必填字段检查。
+
 - Windows 上 `tan dev` 的开发窗口位置文件被其他进程占用时，替换会失败，窗口位置随之丢失；现在会短暂重试。
 
 - 可缩放的 `TitleBarHidden` 窗口在 Windows 和 Linux 上与 `TitleBarNone` 一样是无边框的，此前 WebView 页面却不能从边缘调整这类窗口的大小，现已修复。

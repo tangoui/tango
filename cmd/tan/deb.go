@@ -65,7 +65,12 @@ func debControl(cfg *Config, arch string, installedKB int64, ime *linuxIMEPackag
 	field("Package", linuxPackageName(cfg))
 	field("Version", linuxPackageVersion(cfg.Version))
 	field("Architecture", arch)
-	field("Maintainer", cfg.Linux.Maintainer)
+	maintainer := strings.TrimSpace(oneLine(cfg.Linux.Maintainer))
+	if maintainer == "" {
+		name := strings.NewReplacer("<", "", ">", "").Replace(oneLine(cfg.Name))
+		maintainer = strings.TrimSpace(name) + " <maintainer@example.invalid>"
+	}
+	field("Maintainer", maintainer)
 	field("Installed-Size", fmt.Sprint(installedKB))
 	depends := append(slices.Clone(debDefaultDepends), cfg.Linux.Depends...)
 	if ime != nil {
@@ -103,9 +108,6 @@ func packageDeb(cfg *Config, a artifact, icons map[string][]byte) (string, error
 	}
 	files = append(files, sysFile{path: "/usr/share/doc/" + linuxPackageName(cfg) + "/copyright", data: debCopyright(cfg), mode: 0o644})
 	slices.SortFunc(files, func(a, b sysFile) int { return strings.Compare(a.path, b.path) })
-	if cfg.Linux.Maintainer == "" {
-		warnf(`deb: Debian Policy requires a Maintainer; set "linux.maintainer" in %s, like "Jane Doe <jane@example.com>"`, ConfigFile)
-	}
 	mtime := packageTime()
 	var size int64
 	var sums strings.Builder

@@ -227,6 +227,7 @@ type Linux struct {
 	// case with words joined by '-' ("My App" → "my-app").
 	Package string `json:"package,omitempty"`
 	// Maintainer is the Debian Maintainer and rpm Packager, "Name <email>".
+	// Debian defaults to the app name with <maintainer@example.invalid>.
 	Maintainer string `json:"maintainer,omitempty"`
 	// Description: the first line is the one-line summary, the rest the
 	// long description. Default the app name.
