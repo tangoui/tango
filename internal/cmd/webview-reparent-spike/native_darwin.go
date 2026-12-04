@@ -5,11 +5,12 @@ package main
 /*
 #cgo CFLAGS: -x objective-c
 #cgo LDFLAGS: -framework AppKit
+#include <stdint.h>
 #import <AppKit/AppKit.h>
 #import <objc/message.h>
 
 // WebKit suppresses animation frames while the background fixture is covered.
-static void keepRendering(void *pointer) {
+static void keepRendering(uintptr_t pointer) {
 	static id activity;
 	if (activity == nil) {
 		activity = [[[NSProcessInfo processInfo]
@@ -21,7 +22,7 @@ static void keepRendering(void *pointer) {
 	if ([view respondsToSelector:setter]) ((void (*)(id, SEL, BOOL))objc_msgSend)(view, setter, NO);
 }
 
-static int probeReparentedView(void *pointer) {
+static int probeReparentedView(uintptr_t pointer) {
 	NSView *view = (NSView *)pointer;
 	NSWindow *window = view.window;
 	NSResponder *responder = window.firstResponder;
@@ -41,13 +42,12 @@ import "C"
 import (
 	"fmt"
 	"strings"
-	"unsafe"
 )
 
-func keepRenderingWhenCovered(view uintptr) { C.keepRendering(unsafe.Pointer(view)) }
+func keepRenderingWhenCovered(view uintptr) { C.keepRendering(C.uintptr_t(view)) }
 
 func probeNative(view uintptr) error {
-	if result := C.probeReparentedView(unsafe.Pointer(view)); result != 0 {
+	if result := C.probeReparentedView(C.uintptr_t(view)); result != 0 {
 		return fmt.Errorf("native first responder or text input client unavailable (%d)", result)
 	}
 	return nil
