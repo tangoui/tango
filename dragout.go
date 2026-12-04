@@ -25,6 +25,10 @@ const (
 // ErrNoFiles is returned by DragFiles without paths.
 var ErrNoFiles = errors.New("tango: DragFiles needs at least one file")
 
+// ErrDragGestureRequired is returned by DragFiles on Wayland when the
+// primary mouse button is not held from a native press on the source surface.
+var ErrDragGestureRequired = platform.ErrDragGestureRequired
+
 // DragFiles starts a native drag of the files at paths out of the surface,
 // to Finder, Explorer, a file manager or any app that accepts files. paths
 // must be absolute and exist. icon is an optional PNG drag image (nil: the
@@ -33,9 +37,10 @@ var ErrNoFiles = errors.New("tango: DragFiles needs at least one file")
 //
 // Call it while the mouse button is held over the surface — from the
 // page's mousedown or dragstart handler relayed to Go — since the
-// platforms tie a drag to the press that starts it; without a press the
-// drag ends at once with DragNone. In the page, call event.preventDefault()
-// in dragstart so the WebView does not start its own drag.
+// platforms tie a drag to the press that starts it. Wayland requires a
+// native primary mouse press on this surface and returns
+// ErrDragGestureRequired when no such press is held. In the page, call
+// event.preventDefault() in dragstart so the WebView does not start its own drag.
 //
 // Platforms: macOS NSDraggingSession, Windows OLE DoDragDrop (modal: the
 // call returns after the drop), Linux GTK drag-and-drop (text/uri-list).

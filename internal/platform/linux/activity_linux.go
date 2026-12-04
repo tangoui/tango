@@ -21,14 +21,22 @@ func (b *backend) installActivityMonitor() {
 	if len(bd.missing) != 0 {
 		return // keep GTK's dispatcher and rely on canvas and WebView inputs
 	}
+	waylandDrags := bindDragOut() && dgo.isWayland(dgo.defaultDisplay())
 	setHandler(purego.NewCallback(func(event, _ ptr) {
 		// GdkEventType: motion, buttons, keys, scroll, touch, touchpad gestures.
-		switch eventType(event) {
-		case 3, 4, 5, 6, 7, 8, 9, 31, 37, 38, 39, 41, 42:
+		kind := eventType(event)
+		if waylandDrags && kind == gdkButtonRelease {
+			b.dragPress.release(event)
+		}
+		switch kind {
+		case 3, gdkButtonPress, 5, 6, gdkButtonRelease, 8, 9, 31, 37, 38, 39, 41, 42:
 			if w := eventWidget(event); w != 0 {
 				win := toplevel(w)
 				for _, s := range b.surfaces {
 					if s.win == win && !s.closed {
+						if waylandDrags && kind == gdkButtonPress {
+							b.dragPress.remember(s, event)
+						}
 						platform.ReportActivity(b.host, s.id)
 						break
 					}

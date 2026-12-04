@@ -23,6 +23,8 @@
 
 - Linux 上新附加到 WebView 的画布可以立即读到预期逻辑尺寸，首次 GTK 布局后会返回实际尺寸。
 
+- Wayland 上没有有效鼠标按下手势时，`Surface.DragFiles` 会返回 `ErrDragGestureRequired`，避免 GTK 文件拖出断开 Wayland 连接。
+
 - Linux 上调用 `Window.setSize` 后可立即通过 `Window.size` 读回请求尺寸。如果窗口管理器限制了尺寸，短暂等待后查询会返回实际值。
 
 - Linux X11 会拒绝同一应用重复注册全局热键。键盘布局缺少按键时，错误消息会提示更换按键。`notify-demo` 改用默认键位可用的组合键。

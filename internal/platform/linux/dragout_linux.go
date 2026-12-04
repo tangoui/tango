@@ -8,11 +8,8 @@ package linux
 // offered as text/uri-list, which file managers, mail clients and
 // browsers accept.
 //
-// gtk_drag_begin_with_coordinates is given no trigger event and falls
-// back to the current one. On X11 that works from a relayed mousedown
-// while the button is still held; on Wayland the compositor needs the
-// serial of the press, so a drag started from an idle callback may be
-// refused (drag-end then reports DragNone).
+// Wayland requires an active implicit pointer grab. Keep the native
+// press so a page's asynchronous WebKit message can still start the drag.
 
 import (
 	"fmt"
@@ -29,9 +26,15 @@ const (
 	gdkActionCopy = 1 << 1
 	gdkActionMove = 1 << 2
 	gdkActionLink = 1 << 3
+
+	gdkButtonPress   = 4
+	gdkButtonRelease = 7
+	gdkButton1Mask   = 1 << 8
 )
 
-var dgo struct {
+var dgo dragOutFFI
+
+type dragOutFFI struct {
 	once sync.Once
 	ok   bool
 
@@ -42,6 +45,19 @@ var dgo struct {
 	selectedAction    func(ctx ptr) int32
 	setIconPixbuf     func(ctx, pixbuf ptr, hotX, hotY int32)
 	selectionSetURIs  func(sd ptr, uris unsafe.Pointer) bool
+
+	waylandType    func() ptr
+	instanceIsA    func(instance, typ ptr) bool
+	defaultDisplay func() ptr
+	widgetDisplay  func(widget ptr) ptr
+	widgetWindow   func(widget ptr) ptr
+	windowToplevel func(window ptr) ptr
+	eventButton    func(event ptr, button *uint32) bool
+	eventCopy      func(event ptr) ptr
+	eventFree      func(event ptr)
+	eventDevice    func(event ptr) ptr
+	deviceWindow   func(device ptr, x, y *int32) ptr
+	deviceState    func(device, window ptr, axes *float64, mask *uint32)
 }
 
 func bindDragOut() bool {
@@ -58,9 +74,76 @@ func bindDragOut() bool {
 		bd.req(&dgo.selectedAction, "gdk_drag_context_get_selected_action", d, t)
 		bd.req(&dgo.setIconPixbuf, "gtk_drag_set_icon_pixbuf", t)
 		bd.req(&dgo.selectionSetURIs, "gtk_selection_data_set_uris", t)
+		if bd.opt(&dgo.waylandType, "gdk_wayland_display_get_type", d) {
+			bd.req(&dgo.instanceIsA, "g_type_check_instance_is_a", libGObject)
+			bd.req(&dgo.defaultDisplay, "gdk_display_get_default", d)
+			bd.req(&dgo.widgetDisplay, "gtk_widget_get_display", t)
+			bd.req(&dgo.widgetWindow, "gtk_widget_get_window", t)
+			bd.req(&dgo.windowToplevel, "gdk_window_get_toplevel", d)
+			bd.req(&dgo.eventButton, "gdk_event_get_button", d)
+			bd.req(&dgo.eventCopy, "gdk_event_copy", d)
+			bd.req(&dgo.eventFree, "gdk_event_free", d)
+			bd.req(&dgo.eventDevice, "gdk_event_get_device", d)
+			bd.req(&dgo.deviceWindow, "gdk_device_get_window_at_position", d)
+			bd.req(&dgo.deviceState, "gdk_device_get_state", d)
+		}
 		dgo.ok = len(bd.missing) == 0
 	})
 	return dgo.ok
+}
+
+func (f *dragOutFFI) isWayland(display ptr) bool {
+	return f.waylandType != nil && display != 0 && f.instanceIsA(display, f.waylandType())
+}
+
+// dragPress owns a copy of the latest native primary press. Main thread.
+type dragPress struct {
+	source *surface
+	event  ptr
+}
+
+func (p *dragPress) clear() {
+	if p.event != 0 {
+		dgo.eventFree(p.event)
+	}
+	*p = dragPress{}
+}
+
+func (p *dragPress) remember(source *surface, ev ptr) {
+	var button uint32
+	if dgo.eventButton(ev, &button) && button == 1 && dgo.eventDevice(ev) != 0 {
+		p.clear()
+		p.source, p.event = source, dgo.eventCopy(ev)
+	}
+}
+
+func (p *dragPress) release(ev ptr) {
+	var button uint32
+	if p.event != 0 && dgo.eventButton(ev, &button) && button == 1 && dgo.eventDevice(ev) == dgo.eventDevice(p.event) {
+		p.clear()
+	}
+}
+
+func (p *dragPress) take(source *surface) ptr {
+	if p.event == 0 || p.source != source {
+		return 0
+	}
+	win := dgo.widgetWindow(source.win)
+	dev := dgo.eventDevice(p.event)
+	focus := dgo.deviceWindow(dev, nil, nil)
+	if win == 0 || focus == 0 || dgo.windowToplevel(focus) != win {
+		p.clear()
+		return 0
+	}
+	var buttons uint32
+	dgo.deviceState(dev, win, nil, &buttons)
+	if buttons&gdkButton1Mask == 0 {
+		p.clear()
+		return 0
+	}
+	ev := p.event
+	*p = dragPress{}
+	return ev
 }
 
 // dragOut is a surface's drag-out state (main thread).
@@ -81,6 +164,17 @@ func (s *surface) StartFileDrag(paths []string, icon []byte, done func(platform.
 		return fmt.Errorf("%w: GTK drag-and-drop symbols missing", platform.ErrUnsupported)
 	}
 	d := dragOuts[s]
+	if d != nil && d.ctx != 0 {
+		return fmt.Errorf("tango/linux: a drag is already in progress")
+	}
+	var event ptr
+	if dgo.waylandType != nil && dgo.isWayland(dgo.widgetDisplay(s.win)) {
+		event = s.b.dragPress.take(s)
+		if event == 0 {
+			return platform.ErrDragGestureRequired
+		}
+		defer dgo.eventFree(event)
+	}
 	if d == nil {
 		d = &dragOut{}
 		dragOuts[s] = d
@@ -93,9 +187,6 @@ func (s *surface) StartFileDrag(paths []string, icon []byte, done func(platform.
 			delete(dragOuts, s)
 			return 0
 		})
-	}
-	if d.ctx != 0 {
-		return fmt.Errorf("tango/linux: a drag is already in progress")
 	}
 	if !d.connected {
 		d.connected = true
@@ -127,7 +218,7 @@ func (s *surface) StartFileDrag(paths []string, icon []byte, done func(platform.
 	}
 	tl := dgo.targetListNew(0, 0)
 	dgo.targetListAddURIs(tl, 0)
-	ctx := dgo.dragBegin(s.win, tl, gdkActionCopy|gdkActionMove|gdkActionLink, 1, 0, -1, -1)
+	ctx := dgo.dragBegin(s.win, tl, gdkActionCopy|gdkActionMove|gdkActionLink, 1, event, -1, -1)
 	dgo.targetListUnref(tl)
 	if ctx == 0 {
 		later(0, func() { done(platform.DragNone) })

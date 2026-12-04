@@ -99,7 +99,7 @@ ap := s.Appearance()
 ## 文件拖放
 
 - **拖入**：`AcceptFiles: true` 后，`s.OnFilesDropped(func(paths []string, x, y int))` 收到绝对路径；页面里是 `Window.onFilesDropped`。拖动经过页面时，页面在三个平台上都会收到 `dragenter` / `dragover` / `dragleave`（`dataTransfer.types` 含 `Files`），可以用来高亮放置区域；用 `x, y` 加 `document.elementFromPoint` 判断落在哪个元素上。松手时 macOS 的页面收到的是 `dragleave` 而不是 `drop`，所以不要依赖页面的 `drop` 事件。
-- **拖出**：`s.DragFiles(paths, iconPNG, done)` 从窗口把文件拖到 Finder / 资源管理器。必须在鼠标按下期间调用（页面的 `mousedown` / `dragstart` 转给 Go），页面里记得 `event.preventDefault()`。
+- **拖出**：`s.DragFiles(paths, iconPNG, done)` 从窗口把文件拖到 Finder / 资源管理器。必须在鼠标按下期间调用（页面的 `mousedown` / `dragstart` 转给 Go），页面里记得 `event.preventDefault()`。在 Wayland 上，主鼠标键必须在发起拖放的窗口内真实按下并保持按住，否则调用返回 `tango.ErrDragGestureRequired`。
 
 ## 页面控制
 

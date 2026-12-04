@@ -31,6 +31,7 @@ type backend struct {
 	settling    bool // a focus settle timeout is scheduled
 	appMenu     *appMenu
 	inputMethod *linuxIMEServer
+	dragPress   dragPress
 }
 
 // New returns the Linux (GTK 3 + WebKitGTK 4.1) backend. Native libraries
@@ -99,6 +100,7 @@ func (b *backend) Run() error {
 		gtkMain()
 	}
 	b.quitting = true
+	b.dragPress.clear()
 	if b.inputMethod != nil {
 		b.inputMethod.close()
 	}

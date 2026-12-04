@@ -264,6 +264,9 @@ func (s *surface) onDestroy(_, _ ptr) ptr {
 	}
 	s.closed = true
 	b := s.b
+	if b.dragPress.source == s {
+		b.dragPress.clear()
+	}
 	s.closeEmbedded() // webembed_linux.go: embedded web views first, each reporting SurfaceClosed
 	if s.canvas != nil {
 		s.canvas.destroy() // before SurfaceClosed: the sink sees nothing more

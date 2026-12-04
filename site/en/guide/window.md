@@ -46,7 +46,7 @@ On windows with a hidden or absent title bar, mark draggable page regions with `
 
 Set `AcceptFiles` and use `s.OnFilesDropped(func(paths []string, x, y int))` or `Window.onFilesDropped`. The callback gets absolute paths. The page can use native `dragenter`, `dragover` and `dragleave` for highlighting and pass callback coordinates to `document.elementFromPoint`. On macOS, the page receives `dragleave` on release, so use the native callback to process the drop.
 
-To drag files out, call `s.DragFiles(paths, iconPNG, done)` while the pointer is held down. Forward the page's `mousedown` or `dragstart` to Go and prevent the page's default drag operation.
+To drag files out, call `s.DragFiles(paths, iconPNG, done)` while the pointer is held down. Forward the page's `mousedown` or `dragstart` to Go and prevent the page's default drag operation. On Wayland, the primary mouse button must have been pressed on the source window and still be held. Otherwise the call returns `tango.ErrDragGestureRequired`.
 
 ## WebView controls
 

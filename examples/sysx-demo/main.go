@@ -256,11 +256,14 @@ func run(app *tango.App, win *tango.Surface, dragFile string, clicks chan string
 		check("dock menu click", err)
 	}
 
-	// drag-out: the call must be accepted; without a held mouse button the
-	// session ends at once.
+	// Wayland rejects a synthetic drag without a native press.
 	ended := make(chan tango.DragOperation, 1)
 	err = win.DragFiles([]string{dragFile}, nil, func(op tango.DragOperation) { ended <- op })
-	check("DragFiles", err)
+	if errors.Is(err, tango.ErrDragGestureRequired) {
+		check("DragFiles requires a native press", nil)
+	} else {
+		check("DragFiles", err)
+	}
 	if err == nil && smoke {
 		select {
 		case op := <-ended:

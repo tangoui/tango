@@ -447,6 +447,7 @@ pkg github.com/tangoui/tango, type WebViewStamp struct, SurfaceID internal/platf
 pkg github.com/tangoui/tango, type WebViewStamp struct, URL string
 pkg github.com/tangoui/tango, type WindowState = internal/platform.WindowState
 pkg github.com/tangoui/tango, type WindowState int
+pkg github.com/tangoui/tango, var ErrDragGestureRequired error
 pkg github.com/tangoui/tango, var ErrNestedWait error
 pkg github.com/tangoui/tango, var ErrNoBackend error
 pkg github.com/tangoui/tango, var ErrNoFiles error

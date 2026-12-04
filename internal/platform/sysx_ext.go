@@ -1,5 +1,7 @@
 package platform
 
+import "errors"
+
 // Contract extensions, desktop system capabilities ("sysx"): power,
 // network, app shortcut menus (Dock menu / Jump List) and dragging files
 // out of a surface. Like ext.go everything here is OPTIONAL and found with
@@ -146,6 +148,9 @@ type AppShortcuts interface {
 // DragOperation is what the drop target did with dragged files.
 type DragOperation int
 
+// ErrDragGestureRequired means there is no active native press for the drag.
+var ErrDragGestureRequired = errors.New("tango: Wayland file drag requires a held primary mouse press on the source surface")
+
 const (
 	DragNone DragOperation = iota // canceled, or the target refused
 	DragCopy
@@ -159,7 +164,7 @@ const (
 // StartFileDrag must be called while a mouse button is held over the
 // surface — typically from the page's mousedown / dragstart, relayed to
 // Go — because the platforms tie a drag session to the press that started
-// it; without a press the drag ends at once with DragNone. paths are
+// it. Wayland returns ErrDragGestureRequired without a valid press. paths are
 // absolute and must exist. icon is an optional PNG for the drag image
 // (nil: the system's file icon). done runs once on the main thread when
 // the drag ends. Where the platform's drag loop is modal (Windows
