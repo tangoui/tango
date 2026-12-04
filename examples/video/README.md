@@ -19,6 +19,11 @@ Linux, an initial `Open` can be queued while the GPU surface starts.
 Check `video.Event` errors from `OnEvent` and rendering failures from
 `player.VideoError()`.
 
+The time readout follows `video.Progress`. Ordinary progress updates are
+coalesced at a 250 ms interval by default. Use `video.Changed` for playback
+state such as pause and dimensions. `ui.Video` schedules picture updates
+independently of either event.
+
 macOS uses Metal to sample the IOSurface produced by libmpv's CGL context.
 The default window switches to Metal when it first receives a video frame.
 Linux uses GtkGLArea OpenGL. With a software GL driver, run the example
