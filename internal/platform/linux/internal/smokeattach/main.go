@@ -323,6 +323,21 @@ func isRed(c color.RGBA) bool   { return c.R > 200 && c.G < 60 && c.B < 60 }
 func isBlue(c color.RGBA) bool  { return c.B > 200 && c.R < 60 && c.G < 60 }
 func isGreen(c color.RGBA) bool { return c.G > 150 && c.R < 60 && c.B < 60 }
 
+// waitLayout gives GTK until the next allocation and paint to satisfy a
+// check. Weston can pace callbacks independently of the GLib timeout source.
+func (h *host) waitLayout(ready func() bool, next func()) {
+	deadline := time.Now().Add(scaled(4 * time.Second))
+	var poll func()
+	poll = func() {
+		if ready() || !time.Now().Before(deadline) {
+			next()
+			return
+		}
+		h.after(20*time.Millisecond, poll)
+	}
+	poll()
+}
+
 func (h *host) stepLayout() {
 	h.surface.Focus()
 	st := h.state(h.a.cv)
@@ -439,10 +454,14 @@ func (h *host) stepResize() {
 	nb := len(h.bb.sizes)
 	fb := h.bb.frames
 	h.surface.SetSize(640, 400)
-	h.after(500*time.Millisecond, func() {
+	resized := func() bool {
 		w, ht := h.bb.cv.Size()
 		got := len(h.bb.sizes) > nb && h.bb.sizes[len(h.bb.sizes)-1][0] == 640
-		h.check("resize-fill", got && w == 640 && ht == 400 && h.bb.frames > fb,
+		return got && w == 640 && ht == 400 && h.bb.frames > fb
+	}
+	h.waitLayout(resized, func() {
+		w, ht := h.bb.cv.Size()
+		h.check("resize-fill", resized(),
 			fmt.Sprintf("B size %gx%g, resizes %v, frames +%d", w, ht, h.bb.sizes, h.bb.frames-fb))
 		st := h.state(h.a.cv)
 		h.check("resize-pinned", st.Frame == [4]float64{40, 30, 200, 100}, fmt.Sprintf("A frame %v", st.Frame))
@@ -460,10 +479,15 @@ func (h *host) stepSetLayer() {
 	na := len(h.a.sizes)
 	err := ac.SetLayer(platform.CanvasLayer{Bounds: platform.Rect{X: 300, Y: 200, Width: 120, Height: 80},
 		Above: true, PassThrough: true, Anchor: platform.AnchorBottomRight})
-	h.after(400*time.Millisecond, func() { // GTK allocates in its next layout cycle
+	placed := func() bool {
 		st := h.state(h.a.cv)
 		w, ht := h.a.cv.Size()
-		h.check("set-layer", err == nil && st.Frame == [4]float64{300, 200, 120, 80} && st.AboveWeb && w == 120 && ht == 80 && len(h.a.sizes) > na,
+		return st.Frame == [4]float64{300, 200, 120, 80} && st.AboveWeb && w == 120 && ht == 80 && len(h.a.sizes) > na
+	}
+	h.waitLayout(placed, func() {
+		st := h.state(h.a.cv)
+		w, ht := h.a.cv.Size()
+		h.check("set-layer", err == nil && placed(),
 			fmt.Sprintf("err %v frame %v size %gx%g resizes %v", err, st.Frame, w, ht, h.a.sizes[na:]))
 		h.a.events = nil
 		if !h.x11 {
@@ -482,9 +506,10 @@ func (h *host) stepSetLayer() {
 
 func (h *host) stepAnchor() {
 	h.surface.SetSize(700, 450)
-	h.after(500*time.Millisecond, func() {
+	want := [4]float64{360, 250, 120, 80}
+	h.waitLayout(func() bool { return h.state(h.a.cv).Frame == want }, func() {
 		st := h.state(h.a.cv)
-		h.check("anchor", st.Frame == [4]float64{360, 250, 120, 80}, fmt.Sprintf("A frame %v after 640x400 -> 700x450", st.Frame))
+		h.check("anchor", st.Frame == want, fmt.Sprintf("A frame %v after 640x400 -> 700x450", st.Frame))
 		h.stepDetach()
 	})
 }

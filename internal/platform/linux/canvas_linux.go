@@ -64,10 +64,11 @@ type canvas struct {
 	sink   platform.CanvasSink
 	im     ptr // GtkIMMulticontext
 
-	ready  bool // start was called; sink callbacks allowed
-	closed bool // the widget was destroyed; nothing reaches the sink
-	w, h   float64
-	scale  float64
+	ready     bool // start was called; sink callbacks allowed
+	closed    bool // the widget was destroyed; nothing reaches the sink
+	allocated bool // GTK has delivered the first size-allocate
+	w, h      float64
+	scale     float64
 
 	// Cursor (gdk_window_set_cursor persists on the widget's GdkWindow).
 	cursor     input.Cursor
@@ -220,7 +221,10 @@ func newCanvasWidget(sink platform.CanvasSink) (*canvas, ptr, error) {
 	f.widgetSetVexpand(w, true)
 
 	connect(w, "draw", 1, c.onDraw)
-	connect(w, "size-allocate", 1, c.onGeometry)
+	connect(w, "size-allocate", 1, func(w, alloc ptr) ptr {
+		c.allocated = true
+		return c.onGeometry(w, alloc)
+	})
 	connect(w, "notify::scale-factor", 1, c.onGeometry)
 	connect(w, "realize", 0, c.onRealize)
 	connect(w, "unrealize", 0, c.onUnrealize)

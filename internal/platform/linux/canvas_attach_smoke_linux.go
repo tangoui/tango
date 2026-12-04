@@ -7,7 +7,7 @@ package linux
 // it with input that GDK routes like real input. For the internal smoke
 // test only.
 //
-// Clicks use gdk_test_simulate_button, moves gdk_device_warp and screen
+// Clicks use XTEST, moves gdk_device_warp and screen
 // reads gdk_pixbuf_get_from_window. On X11 (Xvfb included) all three go
 // through the X server, so GDK's own window picking (stacking, input
 // shapes, pass-through) decides who gets the event. The Wayland backend
@@ -31,7 +31,9 @@ var attachSmoke struct {
 	once sync.Once
 	err  error
 
-	simulateButton    func(win ptr, x, y int32, button uint32, mods uint32, typ int32) bool
+	fakeButton        func(display ptr, button uint32, press bool, delay uintptr) int32
+	xDisplay          func(display ptr) ptr
+	displayFlush      func(display ptr)
 	translate         func(src, dst ptr, x, y int32, dx, dy *int32) bool
 	getAllocation     func(w ptr, a *gdkRect)
 	getParent         func(w ptr) ptr
@@ -62,9 +64,12 @@ func loadAttachSmoke() error {
 		}
 		gdk, _, _ := open("libgdk-3.so.0")
 		pixbuf, _, _ := open("libgdk_pixbuf-2.0.so.0")
+		xtst, _, _ := open("libXtst.so.6")
 		var bd binder
 		t, o := libGTK, libGObject
-		bd.req(&s.simulateButton, "gdk_test_simulate_button", gdk, t)
+		bd.opt(&s.fakeButton, "XTestFakeButtonEvent", xtst)
+		bd.opt(&s.xDisplay, "gdk_x11_display_get_xdisplay", gdk, t)
+		bd.req(&s.displayFlush, "gdk_display_flush", gdk, t)
 		bd.req(&s.translate, "gtk_widget_translate_coordinates", t)
 		bd.req(&s.getAllocation, "gtk_widget_get_allocation", t)
 		bd.req(&s.getParent, "gtk_widget_get_parent", t)
@@ -177,20 +182,20 @@ func (s *surface) windowPoint(x, y float64) (ptr, int32, int32) {
 // SmokeAttachClick sends a left click at content point (x, y) through the
 // X server (gdk_test_simulate_button). Main thread.
 func (b *backend) SmokeAttachClick(cv platform.Canvas, x, y float64) error {
-	a, err := smokeAttached(cv)
-	if err != nil {
+	if err := b.SmokeAttachMove(cv, x, y); err != nil {
 		return err
 	}
-	if !attachSmokeX11() {
-		return ErrSmokeUnsupported
+	sm := &attachSmoke
+	if sm.fakeButton == nil || sm.xDisplay == nil {
+		return errors.New("XTEST is unavailable")
 	}
-	win, wx, wy := a.s.windowPoint(x, y)
-	if win == 0 {
-		return errors.New("overlay not realized")
-	}
-	const press, release = 4, 7 // GDK_BUTTON_PRESS, GDK_BUTTON_RELEASE
-	if !attachSmoke.simulateButton(win, wx, wy, 1, 0, press) || !attachSmoke.simulateButton(win, wx, wy, 1, 0, release) {
-		return errors.New("gdk_test_simulate_button failed")
+	display := sm.displayDefault()
+	xdisplay := sm.xDisplay(display)
+	pressed := sm.fakeButton(xdisplay, 1, true, 0)
+	released := sm.fakeButton(xdisplay, 1, false, 0)
+	sm.displayFlush(display)
+	if pressed == 0 || released == 0 {
+		return errors.New("XTestFakeButtonEvent failed")
 	}
 	return nil
 }
@@ -206,6 +211,9 @@ func (b *backend) SmokeAttachMove(cv platform.Canvas, x, y float64) error {
 	}
 	sm := &attachSmoke
 	win, wx, wy := a.s.windowPoint(x, y)
+	if win == 0 {
+		return errors.New("overlay not realized")
+	}
 	var ox, oy int32
 	sm.windowGetOrigin(win, &ox, &oy)
 	dev := sm.seatPointer(sm.displaySeat(sm.displayDefault()))

@@ -92,6 +92,7 @@ var attachFFI struct {
 	widgetGetWindow       func(w ptr) ptr
 	widgetGetAllocW       func(w ptr) int32
 	widgetGetAllocH       func(w ptr) int32
+	widgetPreferredHeight func(w ptr, width int32, minimum, natural *int32)
 	widgetGrabFocus       func(w ptr)
 	widgetHasFocus        func(w ptr) bool
 	windowRaise           func(win ptr)
@@ -130,6 +131,7 @@ func loadAttachFFI() error {
 		bd.req(&f.widgetGetWindow, "gtk_widget_get_window", t)
 		bd.req(&f.widgetGetAllocW, "gtk_widget_get_allocated_width", t)
 		bd.req(&f.widgetGetAllocH, "gtk_widget_get_allocated_height", t)
+		bd.req(&f.widgetPreferredHeight, "gtk_widget_get_preferred_height_for_width", t)
 		bd.req(&f.widgetGrabFocus, "gtk_widget_grab_focus", t)
 		bd.req(&f.widgetHasFocus, "gtk_widget_has_focus", t)
 		bd.req(&f.windowRaise, "gdk_window_raise", gdk, t)
@@ -256,6 +258,25 @@ func (b *backend) AttachCanvas(sid platform.SurfaceID, layer platform.CanvasLaye
 		c.qFrame = true
 	})
 	return a, nil
+}
+
+// Size uses the layer's intended size until GTK allocates the canvas. GTK
+// initializes the drawing area's allocation to 1×1, even in a mapped window.
+func (a *attached) Size() (float32, float32) {
+	if a.allocated || a.closed {
+		return a.canvas.Size()
+	}
+	w, h := a.h.size()
+	if w == 0 && h == 0 {
+		w, h = a.s.Size()
+		if menu := a.s.menubar; menu != 0 {
+			var natural int32
+			attachFFI.widgetPreferredHeight(menu, int32(w), nil, &natural)
+			h -= int(natural)
+		}
+	}
+	r := attachBounds(a.layer, a.baseW, a.baseH, w, h)
+	return float32(max(r.Width, 1)), float32(max(r.Height, 1))
 }
 
 // size is the overlay's (content area's) allocated size.
