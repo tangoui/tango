@@ -167,6 +167,28 @@ func TestNativeTextStrokeMatchesCPU(t *testing.T) {
 	}
 }
 
+func TestNativeTextShadowsMatchCPU(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	op := textOp("Shadows", 14, 14)
+	op.Shadows = []paint.TextShadow{
+		{X: 6, Y: 5, Blur: 5, Color: color.NRGBA{R: 255, A: 255}},
+		{X: -4, Y: 2, Color: color.NRGBA{B: 255, A: 255}},
+	}
+	list := &paint.List{Ops: []paint.Op{op}}
+	size := geom.Size{W: 130, H: 60}
+	ref := paint.NewCPU()
+	for _, scale := range []float32{1, 1.5, 2} {
+		nativeFrame(t, r, list, size, scale)
+		if len(r.nodes) != 1 || r.nodes[0].kind != itemPatch {
+			t.Fatalf("shadowed text did not use a raster patch: %v", r.nodes)
+		}
+		if err := ref.Render(list, size, scale); err != nil {
+			t.Fatal(err)
+		}
+		nearImage(t, nativeSnapshot(t, r), ref.Image(), 4)
+	}
+}
+
 func TestNativeSharedGlyphMutationIsRedrawn(t *testing.T) {
 	r := newNativeTestRenderer(t)
 	op := textOp("A", 10, 10)

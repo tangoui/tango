@@ -752,6 +752,9 @@ func blendPixel(dst *image.RGBA, x, y int, c color.NRGBA, cov uint32) {
 }
 
 func (r *CPU) text(o Text) {
+	if len(o.Shadows) != 0 {
+		r.drawTextShadows(o)
+	}
 	r.drawTextStroke(o)
 	if o.Color.A == 0 {
 		return

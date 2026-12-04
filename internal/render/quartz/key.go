@@ -165,6 +165,13 @@ func (s *scene) patchKey(op paint.Op, frame, clip image.Rectangle) (string, []an
 		k.rgba(o.Color)
 		k.f(o.Stroke.Width)
 		k.rgba(o.Stroke.Color)
+		k.i(len(o.Shadows))
+		for _, layer := range o.Shadows {
+			k.f(layer.X)
+			k.f(layer.Y)
+			k.f(layer.Blur)
+			k.rgba(layer.Color)
+		}
 		k.i(len(o.Glyphs))
 		for _, g := range o.Glyphs {
 			ix, iy, sub := paint.GlyphPlacement(o.Origin, g, s.scale)

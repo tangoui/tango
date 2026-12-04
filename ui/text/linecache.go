@@ -141,7 +141,14 @@ func (c *LineCache) Shape(line string, runs []Run, opt LineOptions) *Layout {
 	c.stats.misses++
 	rs, sopt := lineShapeArgs(runs, opt)
 	mu.Lock()
-	l := c.fastShape(line, rs, sopt)
+	var l *Layout
+	spaced := false
+	for _, r := range rs {
+		spaced = spaced || r.Style.LetterSpacing != 0
+	}
+	if !spaced {
+		l = c.fastShape(line, rs, sopt)
+	}
 	if l != nil {
 		c.stats.fast++
 	} else {
@@ -219,6 +226,7 @@ func (c *LineCache) hash(line string, runs []Run, opt LineOptions) uint64 {
 		st := r.Style
 		mix(uint64(uint32(r.Start))<<32 | uint64(uint32(r.End)))
 		mix(uint64(math.Float32bits(st.Size))<<32 | uint64(math.Float32bits(st.LineHeight)))
+		mix(uint64(math.Float32bits(st.LetterSpacing)))
 		mix(uint64(uint32(st.Weight))<<2 | b(st.Mono)<<1 | b(st.Italic))
 		if st.Lang != "" {
 			mix(maphash.String(c.seed, st.Lang))

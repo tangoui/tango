@@ -66,6 +66,7 @@ pkg github.com/tangoui/tango/ui/paint, method (*List) Damage(ui/geom.Rect)
 pkg github.com/tangoui/tango/ui/paint, method (*List) DrawImage(image.Image, ui/geom.Rect, ui/geom.Radii)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Fill(ui/geom.Rect, ui/geom.Radii, image/color.NRGBA)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Glyphs(ui/geom.Point, []Glyph, image/color.NRGBA)
+pkg github.com/tangoui/tango/ui/paint, method (*List) GlyphsWithEffects(ui/geom.Point, []Glyph, image/color.NRGBA, TextStroke, []TextShadow)
 pkg github.com/tangoui/tango/ui/paint, method (*List) GlyphsWithStroke(ui/geom.Point, []Glyph, image/color.NRGBA, TextStroke)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Gradient(Gradient)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Line(ui/geom.Point, ui/geom.Point, float32, image/color.NRGBA)
@@ -98,6 +99,7 @@ pkg github.com/tangoui/tango/ui/paint, method (*Path) Rotated(float64, float32, 
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Skewed(float32) *Path
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Transform(ui/geom.Affine) *Path
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Transformed(float32, float32, float32) *Path
+pkg github.com/tangoui/tango/ui/paint, method (Text) ShadowBounds(ui/geom.Affine, float32) image.Rectangle
 pkg github.com/tangoui/tango/ui/paint, method (Text) StrokePath() *Path
 pkg github.com/tangoui/tango/ui/paint, method (TextStroke) Visible() bool
 pkg github.com/tangoui/tango/ui/paint, type BackdropBlur struct
@@ -229,8 +231,14 @@ pkg github.com/tangoui/tango/ui/paint, type Text struct
 pkg github.com/tangoui/tango/ui/paint, type Text struct, Color image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type Text struct, Glyphs []Glyph
 pkg github.com/tangoui/tango/ui/paint, type Text struct, Origin ui/geom.Point
+pkg github.com/tangoui/tango/ui/paint, type Text struct, Shadows []TextShadow
 pkg github.com/tangoui/tango/ui/paint, type Text struct, Stroke TextStroke
 pkg github.com/tangoui/tango/ui/paint, type Text struct, noncomparable
+pkg github.com/tangoui/tango/ui/paint, type TextShadow struct
+pkg github.com/tangoui/tango/ui/paint, type TextShadow struct, Blur float32
+pkg github.com/tangoui/tango/ui/paint, type TextShadow struct, Color image/color.NRGBA
+pkg github.com/tangoui/tango/ui/paint, type TextShadow struct, X float32
+pkg github.com/tangoui/tango/ui/paint, type TextShadow struct, Y float32
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct, Color image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct, Width float32

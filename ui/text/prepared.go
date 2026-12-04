@@ -95,6 +95,29 @@ func prepareText(s string, rs []runStyle, runOf, shapeOf []int32, opt Options) *
 		pa = pb + 1
 	}
 	byCluster := indexGlyphClusters(len(runes), glyphs)
+	for i, ch := range runes {
+		if ch == '\n' || ch == '\t' {
+			continue
+		}
+		run := int32(0)
+		if runOf != nil {
+			run = runOf[i]
+		}
+		spacing := rs[run].st.LetterSpacing
+		if spacing == 0 {
+			continue
+		}
+		if glyphs == nil {
+			adv[i] = max(0, adv[i]+spacing)
+		} else if last := byCluster.first[i]; last >= 0 {
+			for byCluster.next[last] >= 0 {
+				last = byCluster.next[last]
+			}
+			spacing = max(-adv[i], spacing)
+			adv[i] += spacing
+			glyphs[last].adv += spacing
+		}
+	}
 	p := &preparedText{runes: runes, adv: adv, glyphs: glyphs, lv: lv, paras: paras, byCluster: byCluster, fms: fms, lh: lh, asc: asc, desc: desc}
 	if memo {
 		// Account capacities, not lengths: long runs of empty paragraphs

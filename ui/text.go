@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/tangoui/tango/ui/a11y"
 	"math"
+	"slices"
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
@@ -58,6 +59,7 @@ type Label struct {
 	col      theme.Color
 	colSet   bool
 	stroke   paint.TextStroke
+	shadows  []paint.TextShadow
 	opt      text.Options
 	dirSet   bool // opt.Direction set by TextDir (else it follows the scope)
 	align    TextAlign
@@ -216,7 +218,7 @@ func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 				col = tk.MarkColor
 			}
 		}
-		l.GlyphsWithStroke(geom.Pt(x, r.Y), lay.Glyphs, col, t.stroke)
+		l.GlyphsWithEffects(geom.Pt(x, r.Y), lay.Glyphs, col, t.stroke, t.shadows)
 		t.decorate(l, lay, func(int) float32 { return x }, r.Y, col)
 		return
 	}
@@ -225,7 +227,7 @@ func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 		ln := &lay.Lines[i]
 		return x + alignLine(t.align, r.W, ln.Width, ln.RTL)
 	}
-	paintAlignedGlyphsWithStroke(l, lay, lineX, r.Y, col, t.stroke)
+	paintAlignedGlyphsWithEffects(l, lay, lineX, r.Y, col, t.stroke, t.shadows)
 	t.decorate(l, lay, lineX, r.Y, col)
 }
 
@@ -272,16 +274,16 @@ func alignLine(a TextAlign, w, lw float32, rtl bool) float32 {
 // paintAlignedGlyphs draws lay with every line starting at lineX(line)
 // (y is the layout top). Glyphs are assigned to lines by their baseline.
 func paintAlignedGlyphs(l *paint.List, lay *text.Layout, lineX func(int) float32, y float32, col theme.Color) {
-	paintAlignedGlyphsWithStroke(l, lay, lineX, y, col, paint.TextStroke{})
+	paintAlignedGlyphsWithEffects(l, lay, lineX, y, col, paint.TextStroke{}, nil)
 }
 
-func paintAlignedGlyphsWithStroke(l *paint.List, lay *text.Layout, lineX func(int) float32, y float32, col theme.Color, stroke paint.TextStroke) {
+func paintAlignedGlyphsWithEffects(l *paint.List, lay *text.Layout, lineX func(int) float32, y float32, col theme.Color, stroke paint.TextStroke, shadows []paint.TextShadow) {
 	if len(lay.Lines) <= 1 {
 		x := float32(0)
 		if len(lay.Lines) == 1 {
 			x = lineX(0)
 		}
-		l.GlyphsWithStroke(geom.Pt(x, y), lay.Glyphs, col, stroke)
+		l.GlyphsWithEffects(geom.Pt(x, y), lay.Glyphs, col, stroke, shadows)
 		return
 	}
 	gs := lay.Glyphs
@@ -297,10 +299,20 @@ func paintAlignedGlyphsWithStroke(l *paint.List, lay *text.Layout, lineX func(in
 			}
 		}
 		if end > start {
-			l.GlyphsWithStroke(geom.Pt(lineX(i), y), gs[start:end], col, stroke)
+			l.GlyphsWithEffects(geom.Pt(lineX(i), y), gs[start:end], col, stroke, shadows)
 		}
 		start = end
 	}
+}
+
+// TextShadow describes a glyph shadow in logical pixels.
+type TextShadow = paint.TextShadow
+
+// Shadows draws shadows behind the glyph fill and stroke. The first layer is
+// nearest the glyphs. Shadows do not change text layout.
+func (t *Label) Shadows(layers ...TextShadow) *Label {
+	t.shadows = slices.Clone(layers)
+	return t
 }
 
 // Stroke draws a solid outline behind the glyph fill. Width is the reach
@@ -319,6 +331,14 @@ func (t *Label) Size(px float32) *Label {
 
 // LineHeight overrides the line height in px.
 func (t *Label) LineHeight(px float32) *Label { t.st.LineHeight = px; return t }
+
+// FontFamily sets the preferred comma-separated font families for this label.
+// An empty string selects the default platform fallback chain.
+func (t *Label) FontFamily(families string) *Label { t.st.FontFamily = families; return t }
+
+// LetterSpacing adds an advance in logical pixels to each shaped cluster.
+// Positive values spread the clusters apart and negative values tighten them.
+func (t *Label) LetterSpacing(px float32) *Label { t.st.LetterSpacing = px; return t }
 
 // Italic slants the text (synthetic oblique).
 func (t *Label) Italic() *Label { t.st.Italic = true; return t }

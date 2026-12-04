@@ -4,6 +4,8 @@ package metal
 
 import (
 	"fmt"
+	"golang.org/x/image/font/gofont/gomono"
+	"golang.org/x/image/font/gofont/goregular"
 	"image"
 	"image/color"
 	"image/png"
@@ -134,6 +136,61 @@ func TestGoldenTextStrokeGPU(t *testing.T) {
 				t.Fatalf("only %d solid stroke pixels", strokePixels)
 			}
 			gputest.Check(t, "text-stroke", list, scale, ref.Image(), got, goldenThr)
+		})
+	}
+}
+
+func TestGoldenTextStyleGPU(t *testing.T) {
+	for name, data := range map[string][]byte{"Style Test Sans": goregular.TTF, "Style Test Mono": gomono.TTF} {
+		if err := text.RegisterFont(name, data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	device := newDevice(t)
+	renderer := gpu.NewRenderer(device)
+	size := geom.Size{W: 200, H: 60}
+	for _, option := range []struct {
+		name  string
+		apply func(*ui.Label)
+	}{
+		{"font-family", func(label *ui.Label) { label.FontFamily("Style Test Mono") }},
+		{"letter-spacing", func(label *ui.Label) { label.LetterSpacing(4) }},
+		{"shadows", func(label *ui.Label) {
+			label.Shadows(
+				ui.TextShadow{X: 4, Y: 3, Blur: 5, Color: color.NRGBA{R: 255, A: 255}},
+				ui.TextShadow{X: -5, Y: 2, Color: color.NRGBA{B: 255, A: 255}},
+			)
+		}},
+	} {
+		t.Run(option.name, func(t *testing.T) {
+			var enabled bool
+			driver := ui.NewDriver(func(c *ui.Context) {
+				label := ui.Text(c, "Tango 视觉").Size(26).FontFamily("Style Test Sans").
+					NoWrap().Layout(layout.Margin(geom.All(10)))
+				if enabled {
+					option.apply(label)
+				}
+			}, ui.DriverOptions{Width: size.W, Height: size.H, Scale: 2})
+			render := func() *image.RGBA {
+				driver.Frame()
+				list := driver.Runner().List()
+				ref := paint.NewCPU()
+				if err := ref.Render(list, size, 2); err != nil {
+					t.Fatal(err)
+				}
+				if err := renderer.Render(list, size, 2); err != nil {
+					t.Fatal(err)
+				}
+				got := readPixels(t, device)
+				gputest.Check(t, option.name, list, 2, ref.Image(), got, goldenThr)
+				return got
+			}
+			before := render()
+			enabled = true
+			after := render()
+			if string(before.Pix) == string(after.Pix) {
+				t.Fatal("option must affect Metal pixels")
+			}
 		})
 	}
 }

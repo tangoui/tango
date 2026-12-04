@@ -1833,14 +1833,17 @@ pkg github.com/tangoui/tango/ui, method (*Label) Editable(*string) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Editing() bool
 pkg github.com/tangoui/tango/ui, method (*Label) Ellipsis() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Expandable(*bool) *Label
+pkg github.com/tangoui/tango/ui, method (*Label) FontFamily(string) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) ID() ID
 pkg github.com/tangoui/tango/ui, method (*Label) Italic() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Layout(...ui/layout.Option) *Label
+pkg github.com/tangoui/tango/ui, method (*Label) LetterSpacing(float32) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) LineHeight(float32) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Lines(int) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Mark() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) NoWrap() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Secondary() *Label
+pkg github.com/tangoui/tango/ui, method (*Label) Shadows(...TextShadow) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Size(float32) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Stroke(float32, ui/theme.Color) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Strong() *Label
@@ -5688,6 +5691,7 @@ pkg github.com/tangoui/tango/ui, type TextAreaW struct
 pkg github.com/tangoui/tango/ui, type TextAreaW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type TextInputStateWindow interface { SetTextInputState }
 pkg github.com/tangoui/tango/ui, type TextInputStateWindow interface, SetTextInputState(ui/input.TextInputState)
+pkg github.com/tangoui/tango/ui, type TextShadow = ui/paint.TextShadow
 pkg github.com/tangoui/tango/ui, type ThoughtChainW struct
 pkg github.com/tangoui/tango/ui, type ThoughtChainW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type TimePanelW struct

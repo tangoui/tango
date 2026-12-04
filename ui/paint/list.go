@@ -158,12 +158,20 @@ type TextStroke struct {
 	Color color.NRGBA
 }
 
-// Text draws glyphs, with an optional outline behind the fill.
+// TextShadow offsets and blurs the glyph silhouette. Blur is twice the
+// Gaussian standard deviation, in logical pixels.
+type TextShadow struct {
+	X, Y, Blur float32
+	Color      color.NRGBA
+}
+
+// Text draws glyphs, with optional outlines and shadows behind the fill.
 type Text struct {
-	Origin geom.Point
-	Glyphs []Glyph
-	Color  color.NRGBA
-	Stroke TextStroke
+	Origin  geom.Point
+	Glyphs  []Glyph
+	Color   color.NRGBA
+	Stroke  TextStroke
+	Shadows []TextShadow
 }
 
 // Image draws img scaled into Rect, optionally clipped to rounded corners.
@@ -385,10 +393,16 @@ func (l *List) Glyphs(origin geom.Point, g []Glyph, c color.NRGBA) {
 
 // GlyphsWithStroke draws a glyph run with an outline behind its fill.
 func (l *List) GlyphsWithStroke(origin geom.Point, g []Glyph, c color.NRGBA, stroke TextStroke) {
-	if len(g) == 0 || c.A == 0 && !stroke.Visible() {
+	l.GlyphsWithEffects(origin, g, c, stroke, nil)
+}
+
+// GlyphsWithEffects draws shadows, an outline and the fill, in that order.
+// The first shadow is nearest the fill; the slices are borrowed by the list.
+func (l *List) GlyphsWithEffects(origin geom.Point, g []Glyph, c color.NRGBA, stroke TextStroke, shadows []TextShadow) {
+	if len(g) == 0 || c.A == 0 && !stroke.Visible() && len(shadows) == 0 {
 		return
 	}
-	l.Ops = append(l.Ops, Text{Origin: origin, Glyphs: g, Color: c, Stroke: stroke})
+	l.Ops = append(l.Ops, Text{Origin: origin, Glyphs: g, Color: c, Stroke: stroke, Shadows: shadows})
 }
 
 // DrawImage draws img into r.

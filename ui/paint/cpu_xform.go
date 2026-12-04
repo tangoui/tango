@@ -99,6 +99,9 @@ func (r *CPU) execTransformed(op Op) (Op, bool) {
 // non-uniform transform. Masks are not cached (the transform rarely
 // repeats exactly); the text gamma still applies.
 func (r *CPU) textTransformed(o Text) {
+	if len(o.Shadows) != 0 {
+		r.drawTextShadows(o)
+	}
 	r.drawTextStroke(o)
 	if o.Color.A == 0 {
 		return

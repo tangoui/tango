@@ -181,7 +181,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 			continue
 		}
 		if text, ok := op.(paint.Text); ok {
-			if lazy && !text.Stroke.Visible() {
+			if lazy && !text.Stroke.Visible() && len(text.Shadows) == 0 {
 				// Bulk frames draw text in Tango's rasterizer: native glyph
 				// runs, bounds and layer keys would be built and discarded.
 				if text.Color.A != 0 {

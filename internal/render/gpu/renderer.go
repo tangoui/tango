@@ -1297,6 +1297,14 @@ func (r *Renderer) textMayTouchDirty(o paint.Text, m geom.Affine, xf bool, sc im
 }
 
 func (r *Renderer) text(o paint.Text) {
+	if len(o.Shadows) != 0 {
+		shadow := paint.Text{Origin: o.Origin, Glyphs: o.Glyphs, Shadows: o.Shadows}
+		m := geom.Identity()
+		if cs := r.clip(); cs.xf {
+			m = cs.m
+		}
+		r.patch(r.inXform([]paint.Op{shadow}), shadow.ShadowBounds(m, r.scale), 1)
+	}
 	if path := o.StrokePath(); path != nil {
 		r.fillPath(paint.FillPath{Path: path, Color: o.Stroke.Color})
 	}
@@ -1569,7 +1577,7 @@ func (r *Renderer) singleOp(body []paint.Op, c clipState) bool {
 		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath, paint.Checker:
 			n++
 		case paint.Text:
-			if o.Stroke.Visible() {
+			if o.Stroke.Visible() || len(o.Shadows) != 0 {
 				return false
 			}
 			for _, g := range o.Glyphs {
@@ -1897,6 +1905,12 @@ func (r *Renderer) opBoundsIn(op paint.Op, m geom.Affine, xf bool) image.Rectang
 		var b image.Rectangle
 		if path := o.StrokePath(); path != nil {
 			b = r.outBounds(rect(path.Bounds()), 2)
+		}
+		if len(o.Shadows) != 0 {
+			if !xf {
+				m = geom.Identity()
+			}
+			b = b.Union(o.ShadowBounds(m, r.scale))
 		}
 		for _, g := range o.Glyphs {
 			if g.Src == nil {

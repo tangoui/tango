@@ -32,12 +32,17 @@ type Style struct {
 	// Missing fonts or glyphs fall through to the usual fallback chain.
 	// Mono selects the monospace chain after these preferences.
 	FontFamily string
+	// LetterSpacing changes each shaped cluster’s advance in logical pixels.
+	LetterSpacing float32
 }
 
 // ItalicSkew is the slant of synthetic italics (tan of ~11°).
 const ItalicSkew = 0.2
 
 func (s Style) norm() Style {
+	if math.IsNaN(float64(s.LetterSpacing)) || math.IsInf(float64(s.LetterSpacing), 0) {
+		s.LetterSpacing = 0
+	}
 	if s.Size <= 0 {
 		s.Size = 14
 	}
@@ -225,7 +230,7 @@ func Shape(s string, st Style, opt Options) *Layout {
 		hits++
 		return l
 	}
-	if st.FontFamily == "" {
+	if st.FontFamily == "" && st.LetterSpacing == 0 {
 		if fast := simpleNumericLayout(s, st, opt, v); fast != nil {
 			putLayout(k, fast)
 			return fast
@@ -737,7 +742,7 @@ func TrimSpaceRight(s string) string { return strings.TrimRight(s, " \t") }
 func ShapeInto(dst *Layout, s string, st Style, opt Options) *Layout {
 	st = st.norm()
 	opt = normOptions(opt)
-	if st.FontFamily != "" || !numericLabel(s) || !opt.NoWrap || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
+	if st.FontFamily != "" || st.LetterSpacing != 0 || !numericLabel(s) || !opt.NoWrap || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
 		return Shape(s, st, opt)
 	}
 	reg.mu.Lock()

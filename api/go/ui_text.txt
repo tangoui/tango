@@ -86,6 +86,7 @@ pkg github.com/tangoui/tango/ui/text, type Style struct
 pkg github.com/tangoui/tango/ui/text, type Style struct, FontFamily string
 pkg github.com/tangoui/tango/ui/text, type Style struct, Italic bool
 pkg github.com/tangoui/tango/ui/text, type Style struct, Lang string
+pkg github.com/tangoui/tango/ui/text, type Style struct, LetterSpacing float32
 pkg github.com/tangoui/tango/ui/text, type Style struct, LineHeight float32
 pkg github.com/tangoui/tango/ui/text, type Style struct, Mono bool
 pkg github.com/tangoui/tango/ui/text, type Style struct, Size float32

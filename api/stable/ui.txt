@@ -380,6 +380,7 @@ Text
 Title
 Paragraph
 Label
+TextShadow
 Link
 LinkW
 Divider

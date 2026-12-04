@@ -208,6 +208,13 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 				stroke = v.Stroke.Width
 				h = fpColor(fpMix(h, uint64(math.Float32bits(stroke))), v.Stroke.Color)
 			}
+			for _, layer := range v.Shadows {
+				h = fpColor(fpMix(fpMix(h, fpPair(layer.X, layer.Y)), uint64(math.Float32bits(layer.Blur))), layer.Color)
+			}
+			if len(v.Shadows) != 0 {
+				b := v.ShadowBounds(geom.Identity(), 1)
+				add(geom.R(float32(b.Min.X), float32(b.Min.Y), float32(b.Dx()), float32(b.Dy())))
+			}
 			var src uint64
 			// A glyph's outline is unknown here: assume it stays within an
 			// em above, two ems right and half an em around its origin

@@ -189,6 +189,7 @@ func encodeRuns(runs []Run, rs []runStyle, n int) string {
 		b = binary.AppendUvarint(b, uint64(max(min(r.End, n), 0)))
 		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(st.Size))
 		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(st.LineHeight))
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(st.LetterSpacing))
 		b = binary.AppendVarint(b, int64(st.Weight))
 		b = append(b, flags)
 		b = binary.AppendUvarint(b, uint64(len(rs[k].lang)))

@@ -56,6 +56,7 @@ SegCubic
 SegClose
 Polyline
 StrokeStyle
+TextShadow
 Cap
 CapButt
 CapRound
