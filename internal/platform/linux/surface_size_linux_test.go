@@ -24,8 +24,13 @@ func TestSurfaceSizeReadsBackResizeRequest(t *testing.T) {
 	t.Cleanup(func() { onMain(ns.Close) })
 
 	s := ns.(*surface)
-	if !waitMain(5*time.Second, func() bool { return s.lastW == 320 && s.lastH == 240 }) {
-		t.Fatal("initial window size was never configured")
+	// Xvfb without a window manager may map at the initial size without
+	// sending ConfigureNotify. Verify the actual starting size directly.
+	if !waitMain(5*time.Second, func() bool {
+		w, h := s.nativeSize()
+		return w == 320 && h == 240
+	}) {
+		t.Fatal("native window size did not reach 320x240")
 	}
 
 	var w, h int
