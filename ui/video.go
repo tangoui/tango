@@ -68,7 +68,12 @@ func (w *VideoW) paint(c *Context, list *paint.List, bounds geom.Rect, player *v
 	scale = min(scale, 8192/max(rect.W, rect.H))
 	size := image.Pt(max(1, int(math.Round(float64(rect.W*scale)))),
 		max(1, int(math.Round(float64(rect.H*scale)))))
-	invalidator := State(c, w.box.n.id, func() func() { return c.Invalidator() })
+	invalidator := State(c, w.box.n.id, func() func() {
+		if win, ok := c.win.(interface{ InvalidateVideo() }); ok {
+			return win.InvalidateVideo
+		}
+		return c.Invalidator()
+	})
 	frame := videoview.Draw(player, size, c.Now(), c.runner.renderer, *invalidator)
 	if frame.Finish != nil {
 		c.runner.presentCallbacks = append(c.runner.presentCallbacks, frame.Finish)
