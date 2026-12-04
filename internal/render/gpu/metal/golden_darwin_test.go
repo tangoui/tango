@@ -195,6 +195,36 @@ func TestGoldenTextStyleGPU(t *testing.T) {
 	}
 }
 
+func TestGoldenSliderRailGPU(t *testing.T) {
+	device := newDevice(t)
+	renderer := gpu.NewRenderer(device)
+	size := geom.Size{W: 180, H: 46}
+	border := color.NRGBA{R: 230, A: 255}
+	th := theme.AntDesign().Override(theme.Components{Slider: theme.SliderToken{
+		RailSize: 8, RailOverhang: 5, RailBorderWidth: 1, RailBorderColor: border,
+	}})
+	value := 50.0
+	driver := ui.NewDriver(func(c *ui.Context) {
+		ui.Column(c, func() {
+			ui.Slider(c, &value, 0, 100).Layout(layout.W(140))
+		}, layout.Pad(12))
+	}, ui.DriverOptions{Theme: th, Width: size.W, Height: size.H, Scale: 2})
+	driver.Frame()
+	list := driver.Runner().List()
+	cpu := paint.NewCPU()
+	if err := cpu.Render(list, size, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := renderer.Render(list, size, 2); err != nil {
+		t.Fatal(err)
+	}
+	got := readPixels(t, device)
+	if pixel := got.RGBAAt(300, 46); pixel.R < 170 {
+		t.Fatalf("rail end lacks the stroke color: %v", pixel)
+	}
+	gputest.Check(t, "slider rail style", list, 2, cpu.Image(), got, goldenThr)
+}
+
 // goldenFileThr is TestGolden's per-channel tolerance against the
 // recorded images.
 const goldenFileThr = 24

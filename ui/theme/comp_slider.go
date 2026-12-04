@@ -4,6 +4,9 @@ package theme
 type SliderToken struct {
 	Alias
 	RailSize             float32
+	RailOverhang         float32 // painted extension past each end of the value range, up to 6 px
+	RailBorderWidth      float32 // inset outline width around the rail and its fill
+	RailBorderColor      Color
 	RailBg               Color
 	RailHoverBg          Color
 	TrackBg              Color `contrast:"nontext:@Page"`

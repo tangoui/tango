@@ -864,24 +864,43 @@ func (w *SliderW) paint(l *paint.List, r geom.Rect) {
 		railC, trackC = tk.RailBg, tk.TrackBgDisabled
 	}
 	a, b := w.pos(r, w.min), w.pos(r, w.max)
+	overhang := min(sliderPad, max(0, tk.RailOverhang))
 	var rail geom.Rect
 	if w.vertical {
-		rail = geom.Rect{X: a.X - railH/2, Y: min(a.Y, b.Y), W: railH, H: max(a.Y-b.Y, b.Y-a.Y)}
+		rail = geom.Rect{X: a.X - railH/2, Y: min(a.Y, b.Y) - overhang, W: railH, H: max(a.Y-b.Y, b.Y-a.Y) + 2*overhang}
 	} else { // min may be at the right (RTL)
-		rail = geom.Rect{X: min(a.X, b.X), Y: a.Y - railH/2, W: max(b.X-a.X, a.X-b.X), H: railH}
+		rail = geom.Rect{X: min(a.X, b.X) - overhang, Y: a.Y - railH/2, W: max(b.X-a.X, a.X-b.X) + 2*overhang, H: railH}
 	}
-	l.Fill(rail, geom.Rad(railH/2), railC)
-	lo, hi := w.min, *w.val
-	if w.hi != nil {
-		lo, hi = *w.val, *w.hi
+	radii := geom.Rad(railH / 2)
+	l.Fill(rail, radii, railC)
+	if !w.notIncluded {
+		lo, hi := w.min, *w.val
+		if w.hi != nil {
+			lo, hi = *w.val, *w.hi
+		}
+		p0, p1 := w.pos(r, lo), w.pos(r, hi)
+		if w.vertical {
+			top, bottom := min(p0.Y, p1.Y), max(p0.Y, p1.Y)
+			if top == min(a.Y, b.Y) {
+				top -= overhang
+			}
+			if bottom == max(a.Y, b.Y) {
+				bottom += overhang
+			}
+			l.Fill(geom.Rect{X: rail.X, Y: top, W: railH, H: bottom - top}, radii, trackC)
+		} else {
+			left, right := min(p0.X, p1.X), max(p0.X, p1.X)
+			if left == min(a.X, b.X) {
+				left -= overhang
+			}
+			if right == max(a.X, b.X) {
+				right += overhang
+			}
+			l.Fill(geom.Rect{X: left, Y: rail.Y, W: right - left, H: railH}, radii, trackC)
+		}
 	}
-	p0, p1 := w.pos(r, lo), w.pos(r, hi)
-	switch {
-	case w.notIncluded:
-	case w.vertical:
-		l.Fill(geom.Rect{X: rail.X, Y: min(p0.Y, p1.Y), W: railH, H: max(p0.Y-p1.Y, p1.Y-p0.Y)}, geom.Rad(railH/2), trackC)
-	default:
-		l.Fill(geom.Rect{X: min(p0.X, p1.X), Y: rail.Y, W: max(p1.X-p0.X, p0.X-p1.X), H: railH}, geom.Rad(railH/2), trackC)
+	if tk.RailBorderWidth > 0 && tk.RailBorderColor.A > 0 {
+		l.Stroke(rail, radii, tk.RailBorderWidth, tk.RailBorderColor)
 	}
 	// Step dots and mark dots.
 	var dots []float64

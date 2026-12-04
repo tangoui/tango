@@ -1835,7 +1835,10 @@ pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, HandleLineWidthH
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, HandleSize float32
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, HandleSizeHover float32
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailBg Color
+pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailBorderColor Color
+pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailBorderWidth float32
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailHoverBg Color
+pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailOverhang float32
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, RailSize float32
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, TrackBg Color `contrast:"nontext:@Page"`
 pkg github.com/tangoui/tango/ui/theme, type SliderToken struct, TrackBgDisabled Color
