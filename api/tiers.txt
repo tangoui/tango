@@ -46,6 +46,7 @@ ui/theme                split
 uihost                  split
 
 # Experimental.
+video                   experimental
 macoslite               experimental
 service/updater/updateui experimental
 ui/...                  experimental

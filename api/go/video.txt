@@ -1,0 +1,92 @@
+pkg github.com/tangoui/tango/video, const Audio TrackKind = "audio"
+pkg github.com/tangoui/tango/video, const Changed EventKind = 0
+pkg github.com/tangoui/tango/video, const Ended Phase = 3
+pkg github.com/tangoui/tango/video, const Error EventKind = 3
+pkg github.com/tangoui/tango/video, const Failed Phase = 4
+pkg github.com/tangoui/tango/video, const Finished EventKind = 2
+pkg github.com/tangoui/tango/video, const HardwareAuto HardwareDecoding = 0
+pkg github.com/tangoui/tango/video, const HardwareOff HardwareDecoding = 2
+pkg github.com/tangoui/tango/video, const HardwareOn HardwareDecoding = 1
+pkg github.com/tangoui/tango/video, const Idle Phase = 0
+pkg github.com/tangoui/tango/video, const Loaded EventKind = 1
+pkg github.com/tangoui/tango/video, const Loading Phase = 1
+pkg github.com/tangoui/tango/video, const Ready Phase = 2
+pkg github.com/tangoui/tango/video, const SeekExact SeekMode = 0
+pkg github.com/tangoui/tango/video, const SeekKeyframe SeekMode = 1
+pkg github.com/tangoui/tango/video, const Subtitle TrackKind = "sub"
+pkg github.com/tangoui/tango/video, func New(*tango.App, Options) (*Player, error)
+pkg github.com/tangoui/tango/video, method (*Player) AddSubtitle(string, bool) error
+pkg github.com/tangoui/tango/video, method (*Player) Close() error
+pkg github.com/tangoui/tango/video, method (*Player) Open(string, OpenOptions) error
+pkg github.com/tangoui/tango/video, method (*Player) Pause() error
+pkg github.com/tangoui/tango/video, method (*Player) Play() error
+pkg github.com/tangoui/tango/video, method (*Player) Screenshot(string) error
+pkg github.com/tangoui/tango/video, method (*Player) Seek(time.Duration, SeekMode) error
+pkg github.com/tangoui/tango/video, method (*Player) SelectTrack(TrackKind, int64) error
+pkg github.com/tangoui/tango/video, method (*Player) SetHardwareDecoding(HardwareDecoding) error
+pkg github.com/tangoui/tango/video, method (*Player) SetLoop(bool) error
+pkg github.com/tangoui/tango/video, method (*Player) SetMuted(bool) error
+pkg github.com/tangoui/tango/video, method (*Player) SetSpeed(float64) error
+pkg github.com/tangoui/tango/video, method (*Player) SetSubtitleOffset(time.Duration) error
+pkg github.com/tangoui/tango/video, method (*Player) SetSubtitleStyle(SubtitleStyle) error
+pkg github.com/tangoui/tango/video, method (*Player) SetVolume(float64) error
+pkg github.com/tangoui/tango/video, method (*Player) State() State
+pkg github.com/tangoui/tango/video, method (*Player) Tracks() ([]Track, error)
+pkg github.com/tangoui/tango/video, type Event struct
+pkg github.com/tangoui/tango/video, type Event struct, Err error
+pkg github.com/tangoui/tango/video, type Event struct, Kind EventKind
+pkg github.com/tangoui/tango/video, type Event struct, State State
+pkg github.com/tangoui/tango/video, type EventKind uint8
+pkg github.com/tangoui/tango/video, type HDR struct
+pkg github.com/tangoui/tango/video, type HDR struct, Active bool
+pkg github.com/tangoui/tango/video, type HDR struct, MaxContentLight float64
+pkg github.com/tangoui/tango/video, type HDR struct, MaxFrameAverageLight float64
+pkg github.com/tangoui/tango/video, type HDR struct, MaxLuminance float64
+pkg github.com/tangoui/tango/video, type HDR struct, MinLuminance float64
+pkg github.com/tangoui/tango/video, type HDR struct, Primaries string
+pkg github.com/tangoui/tango/video, type HDR struct, Transfer string
+pkg github.com/tangoui/tango/video, type HardwareDecoding uint8
+pkg github.com/tangoui/tango/video, type OpenOptions struct
+pkg github.com/tangoui/tango/video, type OpenOptions struct, Headers net/http.Header
+pkg github.com/tangoui/tango/video, type OpenOptions struct, Start time.Duration
+pkg github.com/tangoui/tango/video, type OpenOptions struct, Subtitles []string
+pkg github.com/tangoui/tango/video, type OpenOptions struct, noncomparable
+pkg github.com/tangoui/tango/video, type Options struct
+pkg github.com/tangoui/tango/video, type Options struct, LibraryPath string
+pkg github.com/tangoui/tango/video, type Options struct, OnEvent func(Event)
+pkg github.com/tangoui/tango/video, type Options struct, noncomparable
+pkg github.com/tangoui/tango/video, type Phase uint8
+pkg github.com/tangoui/tango/video, type Player struct
+pkg github.com/tangoui/tango/video, type Player struct, noncomparable
+pkg github.com/tangoui/tango/video, type SeekMode uint8
+pkg github.com/tangoui/tango/video, type State struct
+pkg github.com/tangoui/tango/video, type State struct, BufferPercent float64
+pkg github.com/tangoui/tango/video, type State struct, Buffering bool
+pkg github.com/tangoui/tango/video, type State struct, Duration time.Duration
+pkg github.com/tangoui/tango/video, type State struct, HDR HDR
+pkg github.com/tangoui/tango/video, type State struct, Height int
+pkg github.com/tangoui/tango/video, type State struct, Paused bool
+pkg github.com/tangoui/tango/video, type State struct, Phase Phase
+pkg github.com/tangoui/tango/video, type State struct, Position time.Duration
+pkg github.com/tangoui/tango/video, type State struct, Source string
+pkg github.com/tangoui/tango/video, type State struct, Width int
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, Font string
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, Foreground *image/color.NRGBA
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, Outline *image/color.NRGBA
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, OutlineWidth *float64
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, OverrideASS bool
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, Size float64
+pkg github.com/tangoui/tango/video, type SubtitleStyle struct, noncomparable
+pkg github.com/tangoui/tango/video, type Track struct
+pkg github.com/tangoui/tango/video, type Track struct, Codec string
+pkg github.com/tangoui/tango/video, type Track struct, Default bool
+pkg github.com/tangoui/tango/video, type Track struct, External bool
+pkg github.com/tangoui/tango/video, type Track struct, Forced bool
+pkg github.com/tangoui/tango/video, type Track struct, ID int64
+pkg github.com/tangoui/tango/video, type Track struct, Kind TrackKind
+pkg github.com/tangoui/tango/video, type Track struct, Language string
+pkg github.com/tangoui/tango/video, type Track struct, Selected bool
+pkg github.com/tangoui/tango/video, type Track struct, Title string
+pkg github.com/tangoui/tango/video, type TrackKind string
+pkg github.com/tangoui/tango/video, var ErrClosed error
