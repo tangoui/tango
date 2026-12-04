@@ -131,6 +131,11 @@ func checkImageUpload(u gpu.ImageUpload) error {
 // checkImages validates f's image uploads and that every batch binding an
 // image binds one the device holds after the frame's frees and uploads.
 func (d *Device) checkImages(f *gpu.Frame) error {
+	for _, b := range f.ExternalBinds {
+		if !d.SamplesExternal() || b.ID <= 0 || b.Handle == 0 || b.W <= 0 || b.H <= 0 {
+			return fmt.Errorf("gl: invalid external bind %+v", b)
+		}
+	}
 	for _, u := range f.ImageUploads {
 		if err := checkImageUpload(u); err != nil {
 			return err
@@ -143,7 +148,8 @@ func (d *Device) checkImages(f *gpu.Frame) error {
 		}
 		held := d.images[id].tex != 0 && !slices.Contains(f.ImageFrees, id)
 		uploaded := slices.ContainsFunc(f.ImageUploads, func(u gpu.ImageUpload) bool { return u.ID == id })
-		if !held && !uploaded {
+		external := slices.ContainsFunc(f.ExternalBinds, func(b gpu.ExternalBind) bool { return b.ID == id })
+		if !held && !uploaded && !external {
 			return fmt.Errorf("gl: batch %d binds image %d, which the device does not hold", i, id)
 		}
 	}

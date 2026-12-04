@@ -69,6 +69,11 @@ func (r *CPU) execTransformed(op Op) (Op, bool) {
 		}
 		r.textTransformed(o)
 		return op, true
+	case ExternalTexture:
+		if o.Handle == 0 {
+			return op, true
+		}
+		return r.execTransformed(FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
 	case Image:
 		if uni {
 			o.Rect, o.Radii = mr(o.Rect), mrad(o.Radii)

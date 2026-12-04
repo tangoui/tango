@@ -250,6 +250,11 @@ func checkTextureSizes(fr *gpu.Frame, limit int) error {
 			return fmt.Errorf("gl: %w: image texture %d×%d (max %d)", gpu.ErrTargetTooLarge, u.Size.X, u.Size.Y, limit)
 		}
 	}
+	for _, b := range fr.ExternalBinds {
+		if too(image.Pt(b.W, b.H)) {
+			return fmt.Errorf("gl: %w: external texture %d×%d (max %d)", gpu.ErrTargetTooLarge, b.W, b.H, limit)
+		}
+	}
 	for _, l := range fr.Layers {
 		if too(l.Size) {
 			return fmt.Errorf("gl: %w: layer texture %d×%d (max %d)", gpu.ErrTargetTooLarge, l.Size.X, l.Size.Y, limit)

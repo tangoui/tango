@@ -15,10 +15,11 @@ import (
 // texture is a 2D texture with the views the device uses. Every non-zero
 // field is a reference the texture owns.
 type texture struct {
-	tex  uintptr     // ID3D11Texture2D
-	srv  uintptr     // ID3D11ShaderResourceView, if sampled
-	rtv  uintptr     // ID3D11RenderTargetView, if rendered into
-	size image.Point // the size asked for (the texture is at least 1×1)
+	tex      uintptr          // ID3D11Texture2D
+	srv      uintptr          // ID3D11ShaderResourceView, if sampled
+	rtv      uintptr          // ID3D11RenderTargetView, if rendered into
+	size     image.Point      // the size asked for (the texture is at least 1×1)
+	external externalImageKey // set for uploaded external images
 }
 
 // Views newTexture creates.
@@ -220,6 +221,11 @@ func (d *Device) checkImages(f *gpu.Frame) error {
 			return err
 		}
 	}
+	for _, b := range f.ExternalBinds {
+		if b.ID <= 0 || b.Handle == 0 || b.W <= 0 || b.H <= 0 {
+			return fmt.Errorf("d3d11: invalid external bind %+v", b)
+		}
+	}
 	for i := range f.Batches {
 		id := f.Batches[i].Image
 		if id == 0 {
@@ -227,7 +233,8 @@ func (d *Device) checkImages(f *gpu.Frame) error {
 		}
 		held := d.images[id].tex != 0 && !slices.Contains(f.ImageFrees, id)
 		uploaded := slices.ContainsFunc(f.ImageUploads, func(u gpu.ImageUpload) bool { return u.ID == id })
-		if !held && !uploaded {
+		bound := slices.ContainsFunc(f.ExternalBinds, func(b gpu.ExternalBind) bool { return b.ID == id })
+		if !held && !uploaded && !bound {
 			return fmt.Errorf("d3d11: batch %d binds image %d, which the device does not hold", i, id)
 		}
 	}

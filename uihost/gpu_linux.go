@@ -17,3 +17,8 @@ var (
 	platformNewPresenter = gl.NewPresenter
 	platformGPURelease   = glAreaRelease
 )
+
+func (g *gpuRenderer) VideoGL() bool {
+	presenter, ok := g.gpu.(interface{ VideoGL() bool })
+	return g.cpu == nil && ok && presenter.VideoGL()
+}

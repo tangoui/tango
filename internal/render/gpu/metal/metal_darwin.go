@@ -131,9 +131,10 @@ type Device struct {
 	targetSize, maskSize, colorSize, rampSize image.Point
 	images                                    map[int]id          // image textures by gpu.ImageUpload.ID
 	imageSizes                                map[int]image.Point // live image dimensions; exact-size reuse
-	imagePool                                 imageTexturePool    // small detached textures, never referenced by active IDs
-	imageTrimmed                              bool                // suppress one refill after low-memory trim
-	noImage                                   id                  // 1×1 texture bound to TexImage for batches without an image
+	externals                                 map[int]gpu.ExternalBind
+	imagePool                                 imageTexturePool // small detached textures, never referenced by active IDs
+	imageTrimmed                              bool             // suppress one refill after low-memory trim
+	noImage                                   id               // 1×1 texture bound to TexImage for batches without an image
 	instBuf, staging, readBuf                 id
 	instCap, stagingCap, readCap              int
 	instUsage, stagingUsage                   uploadBufferUsage
@@ -646,7 +647,13 @@ func (d *Device) Execute(f *gpu.Frame) error {
 		enc.Send(sel("endEncoding"))
 	}
 	d.frames++
-	if d.deferFrameCommit {
+	if holdExternalReads(cb, f.ExternalBinds) {
+		d.commitAs(cb, submitFrame)
+		d.commits++
+		if _, err := d.wait(); err != nil {
+			return err
+		}
+	} else if d.deferFrameCommit {
 		d.openCB = retain(cb) // present (or flushOpen) commits it
 	} else {
 		d.commitAs(cb, submitFrame)
@@ -1278,6 +1285,11 @@ func checkTextureSizes(f *gpu.Frame) error {
 	for _, u := range f.ImageUploads {
 		if u.Size.X > maxTextureSize || u.Size.Y > maxTextureSize {
 			return fmt.Errorf("%w: image texture %d×%d (max %d)", ErrTargetTooLarge, u.Size.X, u.Size.Y, maxTextureSize)
+		}
+	}
+	for _, b := range f.ExternalBinds {
+		if b.W > maxTextureSize || b.H > maxTextureSize {
+			return fmt.Errorf("%w: external texture %d×%d (max %d)", ErrTargetTooLarge, b.W, b.H, maxTextureSize)
 		}
 	}
 	for _, l := range f.Layers {

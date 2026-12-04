@@ -1017,6 +1017,7 @@ var allPaintOps = []paint.Op{
 	paint.Checker{Rect: geom.R(1, 1, 4, 4), Cell: 2},
 	paint.Text{},
 	paint.Image{Rect: geom.R(1, 1, 4, 4), Img: testImage()},
+	paint.ExternalTexture{Handle: 1, W: 4, H: 4, Rect: geom.R(1, 1, 4, 4), Fallback: ink},
 	paint.BackdropBlur{Rect: geom.R(1, 1, 6, 6), Radius: 2},
 	paint.PushClip{Rect: geom.R(0, 0, 8, 8)},
 	paint.PushOpacity{Alpha: 0.5},
@@ -1900,5 +1901,69 @@ func TestOpacityGroupGradientDither(t *testing.T) {
 				t.Fatalf("%d of %d gradient pixels differ from paint.CPU", diff, n)
 			}
 		})
+	}
+}
+
+type externalDevice struct {
+	calls int
+	last  Frame
+}
+
+func (d *externalDevice) Execute(f *Frame) error {
+	d.calls++
+	d.last = *f
+	return nil
+}
+
+func (d *externalDevice) Retained(image.Point) bool { return d.calls > 0 }
+func (*externalDevice) SamplesExternal() bool       { return true }
+
+func TestRendererExternalTextureFallbackWithoutSampler(t *testing.T) {
+	d := &cpuDevice{}
+	r := NewRenderer(d)
+	l := &paint.List{Background: white}
+	l.External(paint.ExternalTexture{Handle: 1, W: 32, H: 32, Rect: geom.R(0, 0, 32, 32), Fallback: red})
+	if err := r.Render(l, geom.Size{W: 64, H: 64}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.img.RGBAAt(10, 10); got != color.RGBAModel.Convert(red) || len(d.last.ExternalBinds) != 0 {
+		t.Fatalf("center=%v binds=%v", got, d.last.ExternalBinds)
+	}
+}
+
+func TestRendererExternalTextureBindsWithSampler(t *testing.T) {
+	d := &externalDevice{}
+	r := NewRenderer(d)
+	l := &paint.List{Background: white}
+	l.External(paint.ExternalTexture{Handle: 2, W: 32, H: 32, Rect: geom.R(0, 0, 32, 32)})
+	if err := r.Render(l, geom.Size{W: 64, H: 64}, 1); err != nil {
+		t.Fatal(err)
+	}
+	b := d.last.ExternalBinds
+	if len(b) != 1 || b[0].Handle != 2 || b[0].W != 32 || b[0].H != 32 || b[0].ID == 0 {
+		t.Fatalf("unexpected binding: %+v", b)
+	}
+	if len(d.last.Batches) != 1 || d.last.Batches[0].Image != b[0].ID {
+		t.Fatalf("unexpected batch: %+v", d.last.Batches)
+	}
+	if len(d.last.ImageUploads) != 0 {
+		t.Fatal("external texture was uploaded")
+	}
+}
+
+func TestRendererExternalTextureGenDamagesRect(t *testing.T) {
+	d := &externalDevice{}
+	r := NewRenderer(d)
+	tex := paint.ExternalTexture{Handle: 2, W: 24, H: 24, Rect: geom.R(8, 8, 24, 24)}
+	for _, gen := range []uint64{1, 2, 2} {
+		tex.Gen = gen
+		l := &paint.List{Background: white}
+		l.External(tex)
+		if err := r.Render(l, geom.Size{W: 64, H: 64}, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d.calls != 2 || len(d.last.Dirty) != 1 || !image.Rect(8, 8, 32, 32).In(d.last.Dirty[0]) {
+		t.Fatalf("calls=%d dirty=%v", d.calls, d.last.Dirty)
 	}
 }

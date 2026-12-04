@@ -64,6 +64,7 @@ pkg github.com/tangoui/tango/ui/paint, method (*List) Checker(ui/geom.Rect, ui/g
 pkg github.com/tangoui/tango/ui/paint, method (*List) Clip(ui/geom.Rect, ui/geom.Radii)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Damage(ui/geom.Rect)
 pkg github.com/tangoui/tango/ui/paint, method (*List) DrawImage(image.Image, ui/geom.Rect, ui/geom.Radii)
+pkg github.com/tangoui/tango/ui/paint, method (*List) External(ExternalTexture)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Fill(ui/geom.Rect, ui/geom.Radii, image/color.NRGBA)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Glyphs(ui/geom.Point, []Glyph, image/color.NRGBA)
 pkg github.com/tangoui/tango/ui/paint, method (*List) GlyphsWithEffects(ui/geom.Point, []Glyph, image/color.NRGBA, TextStroke, []TextShadow)
@@ -125,6 +126,18 @@ pkg github.com/tangoui/tango/ui/paint, type Checker struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type Checker struct, Rect ui/geom.Rect
 pkg github.com/tangoui/tango/ui/paint, type Damage struct
 pkg github.com/tangoui/tango/ui/paint, type Damage struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Fallback image/color.NRGBA
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Gen uint64
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, H int
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Handle uintptr
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Lease *ExternalTextureLease
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Radii ui/geom.Radii
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, W int
+pkg github.com/tangoui/tango/ui/paint, type ExternalTextureLease struct
+pkg github.com/tangoui/tango/ui/paint, type ExternalTextureLease struct, Acquire func() func()
+pkg github.com/tangoui/tango/ui/paint, type ExternalTextureLease struct, noncomparable
 pkg github.com/tangoui/tango/ui/paint, type FillPath struct
 pkg github.com/tangoui/tango/ui/paint, type FillPath struct, Color image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type FillPath struct, Path *Path

@@ -243,6 +243,10 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 			// changes need InvalidateImage and a declaration.
 			h = fpRadii(rel(fpMix(fpMix(h, 9), fpIdentity(v.Img)), v.Rect), v.Radii)
 			add(v.Rect)
+		case paint.ExternalTexture:
+			h = fpRadii(fpColor(rel(fpMix(h, 16), v.Rect), v.Fallback), v.Radii)
+			h = fpMix(fpMix(fpMix(fpMix(h, uint64(v.Handle)), v.Gen), uint64(v.W)), uint64(v.H))
+			add(v.Rect)
 		case paint.BackdropBlur:
 			// What it draws depends on what lies under it too: the Runner
 			// damages it whenever a change reaches it (addBlurDamage).

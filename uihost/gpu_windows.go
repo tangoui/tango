@@ -10,6 +10,7 @@ package uihost
 import (
 	"github.com/tangoui/tango/internal/platform"
 	"github.com/tangoui/tango/internal/render/gpu/d3d11"
+	"github.com/tangoui/tango/internal/videoview"
 )
 
 var (
@@ -17,3 +18,10 @@ var (
 	platformNewPresenter = d3d11.NewPresenter
 	platformGPURelease   func(platform.Canvas) // the layer / GPU window stays: Present(img) uses it
 )
+
+func (g *gpuRenderer) VideoDevice() videoview.D3D11Device {
+	if presenter, ok := g.gpu.(interface{ VideoDevice() videoview.D3D11Device }); ok && g.cpu == nil {
+		return presenter.VideoDevice()
+	}
+	return nil
+}

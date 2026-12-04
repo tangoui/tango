@@ -13,6 +13,7 @@ import (
 	"image/color"
 
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // Texture indices for Upload.Tex; they match the quad shader's texture
@@ -57,6 +58,21 @@ type ImageUpload struct {
 	Size   image.Point
 	Pix    []byte
 	Stride int
+}
+
+// ExternalBind makes image ID sample the platform's BGRA texture for this
+// frame. The Device may read asynchronously if it acquires Lease.
+type ExternalBind struct {
+	ID     int
+	Gen    uint64
+	Handle uintptr
+	W, H   int
+	Lease  *paint.ExternalTextureLease
+}
+
+// ExternalSampler is implemented by devices that accept ExternalBinds.
+type ExternalSampler interface {
+	SamplesExternal() bool
 }
 
 // Upload copies pixels into a texture before the frame's batches run.
@@ -163,8 +179,9 @@ type Frame struct {
 	// ImageFrees are image texture IDs the device releases, then
 	// ImageUploads are created; both before Uploads and any batch. An ID
 	// is never reused after it is freed.
-	ImageFrees   []int
-	ImageUploads []ImageUpload
+	ImageFrees    []int
+	ImageUploads  []ImageUpload
+	ExternalBinds []ExternalBind
 	// Layers are this frame's offscreen layers (Batch.Target,
 	// Batch.Layer): layer n is Layers[n-1]. A layer exists for this frame
 	// only. It is transparent before the first batch drawing into it; a

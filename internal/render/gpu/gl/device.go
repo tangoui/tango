@@ -16,6 +16,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/internal/devkit"
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
 	"github.com/tangoui/tango/internal/render/shader/sl"
+	"github.com/tangoui/tango/internal/videoview"
 )
 
 // Device executes gpu.Frames with OpenGL 3.3 core into a persistent
@@ -121,6 +122,10 @@ import (
 //
 // Methods are serialized by a mutex; a Device serves one Renderer.
 type Device struct {
+	externalContext  videoview.GLContext
+	externalSessions map[uintptr]*externalImage
+	externalImages   map[int]*externalImage
+
 	mu  sync.Mutex
 	run func(func()) // runs a function on the context's thread
 	f   *glFuncs     // the context's function table (only on run)
@@ -207,6 +212,7 @@ func newDevice(run func(func()), f *glFuncs) (d *Device, err error) {
 			}
 		}
 		d.resetStatus = loadResetStatus(f, d.es)
+		d.initExternalContext()
 		if d.pipe, err = newPipeline(f, d.es); err != nil {
 			return
 		}
@@ -375,6 +381,12 @@ func (d *Device) execute(fr *gpu.Frame, limit int) error {
 		}
 		return err
 	}
+	if err := d.applyExternal(fr.ExternalBinds); err != nil {
+		if isAllocError(err) {
+			return d.allocFailed(err)
+		}
+		return err
+	}
 	ins := d.gather.gather(fr, d.layers.Size)
 	n := 0
 	for _, b := range ins {
@@ -479,7 +491,11 @@ func (d *Device) encode(fr *gpu.Frame, ins [][]shaders.Instance, n int) {
 		}
 		img, layer := d.placeholder.tex, d.placeholder.tex
 		if b.Image != 0 {
-			img = d.images[b.Image].tex // held: checked by checkImages
+			if source := d.externalImages[b.Image]; source != nil {
+				img = source.target.tex
+			} else {
+				img = d.images[b.Image].tex // held: checked by checkImages
+			}
 		}
 		if b.Layer != 0 {
 			layer = d.layers.Tex[b.Layer].tex // drawn by an earlier batch: checked by assign
@@ -708,6 +724,7 @@ func (d *Device) Close() {
 
 // release deletes every object the device holds; on the context's thread.
 func (d *Device) release() {
+	d.releaseExternal()
 	f := d.f
 	d.target.release(f)
 	for i := range d.tex {

@@ -148,7 +148,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 			if !o.Radii.IsZero() {
 				s.full = true
 			}
-		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath, paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text, paint.Image, paint.Pop, paint.Damage, paint.ScrollRegion:
+		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath, paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text, paint.Image, paint.ExternalTexture, paint.Pop, paint.Damage, paint.ScrollRegion:
 		default:
 			return fmt.Errorf("quartz: unknown drawing command %T", op)
 		}
@@ -331,6 +331,12 @@ func (s *scene) opBounds(op paint.Op) (image.Rectangle, bool) {
 			b = rectBounds(o.Rect, s.scale)
 		}
 	case paint.Checker:
+		b = rectBounds(o.Rect, s.scale)
+	case paint.ExternalTexture:
+		if o.Handle == 0 || o.Fallback.A == 0 {
+			return b, false
+		}
+		// pixels delegates the fallback draw to paint.CPU.
 		b = rectBounds(o.Rect, s.scale)
 	case paint.Image:
 		if o.Img == nil {

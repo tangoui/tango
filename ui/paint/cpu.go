@@ -271,6 +271,10 @@ func (r *CPU) exec(op Op) {
 		r.text(o)
 	case Image:
 		r.image(o)
+	case ExternalTexture:
+		if o.Handle != 0 {
+			r.exec(FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
+		}
 	case BackdropBlur:
 		r.backdropBlur(o)
 	case PushClip:

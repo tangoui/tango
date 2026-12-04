@@ -106,16 +106,17 @@ type Device struct {
 	featureLevel uint32
 	maxTex       int // largest texture side
 
-	pipe        *pipeline
-	inst        instBuffer
-	target      texture    // the frame's render target (RTV)
-	tex         [3]texture // gpu.TexMask, gpu.TexColor, gpu.TexRamp (SRV)
-	placeholder texture    // 1×1 transparent texture bound to gpu.TexImage and gpu.TexLayer when unused
-	readback    texture    // staging copy of the target for ReadPixels
-	images      map[int]texture
-	layers      *layerPool[texture]
-	scratch     texture // gpu.Frame.Copies go through it
-	scratchIdle int     // frames since scratch was last used
+	pipe          *pipeline
+	inst          instBuffer
+	target        texture    // the frame's render target (RTV)
+	tex           [3]texture // gpu.TexMask, gpu.TexColor, gpu.TexRamp (SRV)
+	placeholder   texture    // 1×1 transparent texture bound to gpu.TexImage and gpu.TexLayer when unused
+	readback      texture    // staging copy of the target for ReadPixels
+	images        map[int]texture
+	videoTextures map[uintptr]*VideoTexture
+	layers        *layerPool[texture]
+	scratch       texture // gpu.Frame.Copies go through it
+	scratchIdle   int     // frames since scratch was last used
 
 	hasFrame bool // the target holds the last frame executed (ReadPixels may read it)
 	closed   bool
@@ -255,6 +256,9 @@ func (d *Device) Execute(f *gpu.Frame) error {
 	}
 	if err := d.applyImages(f); err != nil {
 		return d.failed(err)
+	}
+	if err := d.applyExternals(f.ExternalBinds); err != nil {
+		return err
 	}
 	if err := d.layers.assign(f); err != nil {
 		if isAllocError(err) {

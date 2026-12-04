@@ -57,15 +57,21 @@ func (t *imageTex) bytes() int { return 4 * t.pix.Rect.Dx() * t.pix.Rect.Dy() }
 // ImageUploads and ImageFrees. Images are converted to premultiplied
 // RGBA (paint.PrepareImage) once, when uploaded; the converted pixels
 // stay with the texture so a failed frame can upload them again.
+type externalImage struct {
+	id   int
+	used uint64
+}
+
 type imageCache struct {
-	byKey    map[imageKey]*imageTex
-	next     int    // last ID assigned
-	frame    uint64 // current frame number (starts at 1)
-	held     int    // bytes of all textures
-	uploaded int    // bytes uploaded this frame
-	uploads  []*imageTex
-	frees    []int  // IDs to free, kept until a frame carrying them succeeds
-	idle     uint64 // frames a texture is kept unused (imageIdleFrames; tests lower it)
+	externals map[uintptr]*externalImage
+	byKey     map[imageKey]*imageTex
+	next      int    // last ID assigned
+	frame     uint64 // current frame number (starts at 1)
+	held      int    // bytes of all textures
+	uploaded  int    // bytes uploaded this frame
+	uploads   []*imageTex
+	frees     []int  // IDs to free, kept until a frame carrying them succeeds
+	idle      uint64 // frames a texture is kept unused (imageIdleFrames; tests lower it)
 }
 
 func newImageCache() *imageCache {
@@ -139,6 +145,19 @@ func (c *imageCache) get(src image.Image, w, h, budget int) (*imageTex, imageMis
 	return t, imageOK
 }
 
+func (c *imageCache) external(handle uintptr) *externalImage {
+	if c.externals == nil {
+		c.externals = make(map[uintptr]*externalImage)
+	}
+	t := c.externals[handle]
+	if t == nil {
+		c.next++
+		t = &externalImage{id: c.next}
+		c.externals[handle] = t
+	}
+	return t
+}
+
 // touch marks the texture of src reduced to w×h (if held) as used this
 // frame without drawing or uploading it: a partial frame's image that lies
 // outside the dirty region is on screen all the same.
@@ -173,6 +192,14 @@ func (c *imageCache) free(t *imageTex) {
 // than imageCacheBytes are held or the textures this frame does not use
 // hold more than imageStaleBytes, the least recently used of those.
 func (c *imageCache) evict() {
+	// External targets can be large and a resize can generate many
+	// distinct handles. They can be rebound without a Go pixel copy.
+	for handle, t := range c.externals {
+		if c.frame-t.used > 8 {
+			delete(c.externals, handle)
+			c.frees = append(c.frees, t.id)
+		}
+	}
 	stale := 0
 	for _, t := range c.byKey {
 		if c.frame-t.used > c.idle {

@@ -216,7 +216,9 @@ type Renderer struct {
 	blurSpans [][2]int
 
 	// Partial redraw (damage.go).
-	verify bool // verify mode (SetVerify)
+	prevExternalOnly             bool
+	prevExternals, scanExternals []scanExternal
+	verify                       bool // verify mode (SetVerify)
 	// verifyStrict makes a verify difference fail Render (SetVerifyStrict);
 	// verifyFails and verifyLast count and keep them; renders counts
 	// Render calls, verifyLogged is renders at the last logged difference
@@ -372,6 +374,10 @@ func (r *Renderer) Trim() {
 	}
 }
 
+// HasExternalTextures reports whether the most recent display list used
+// external textures.
+func (r *Renderer) HasExternalTextures() bool { return len(r.prevExternals) != 0 }
+
 // Render converts l into a Frame and executes it on the device. A frame
 // with no pixels (width or height 0 after scaling) is skipped without
 // calling the device. When l carries redraw hints and the device retains
@@ -460,6 +466,8 @@ func (r *Renderer) frame1(bg color.NRGBA, ops []paint.Op, fs image.Point, scale 
 	if partial {
 		f.Dirty, f.Copies = r.dirty, r.copies
 	}
+	clear(f.ExternalBinds)
+	f.ExternalBinds = f.ExternalBinds[:0]
 	// Reuse the slices; drop references to last frame's pixels.
 	clear(f.Uploads)
 	f.Uploads = f.Uploads[:0]
@@ -490,6 +498,8 @@ func (r *Renderer) frame1(bg color.NRGBA, ops []paint.Op, fs image.Point, scale 
 			r.checker(o)
 		case paint.Image:
 			r.image(o)
+		case paint.ExternalTexture:
+			r.externalTexture(o)
 		case paint.StrokeRect:
 			r.strokeRect(o)
 		case paint.ShadowRect:
@@ -701,22 +711,23 @@ const (
 )
 
 var opHandling = map[string]opKind{
-	"FillRect":       opNative,
-	"StrokeRect":     opNative,
-	"Text":           opNative,
-	"PushClip":       opNative,
-	"PushOpacity":    opNative, // a layer, or the body drawn directly (see Renderer)
-	"PushTransform":  opNative, // translate/uniform scale: native; other transforms: the subtree is one patch
-	"Pop":            opNative,
-	"ShadowRect":     opNative,
-	"FillPath":       opNative, // too large or no atlas room: a patch (Render's fillPath)
-	"LinearGradient": opNative, // a two-stop linear Gradient
-	"Gradient":       opNative, // no ramp row or path mask: a patch (Render's gradient)
-	"Checker":        opNative,
-	"Image":          opNative, // too large or over the upload budget: a patch (Render's image)
-	"BackdropBlur":   opNative, // a grab, blur passes into layers and a composite (blur.go)
-	"Damage":         opHint,
-	"ScrollRegion":   opHint,
+	"FillRect":        opNative,
+	"StrokeRect":      opNative,
+	"Text":            opNative,
+	"PushClip":        opNative,
+	"PushOpacity":     opNative, // a layer, or the body drawn directly (see Renderer)
+	"PushTransform":   opNative, // translate/uniform scale: native; other transforms: the subtree is one patch
+	"Pop":             opNative,
+	"ShadowRect":      opNative,
+	"FillPath":        opNative, // too large or no atlas room: a patch (Render's fillPath)
+	"LinearGradient":  opNative, // a two-stop linear Gradient
+	"Gradient":        opNative, // no ramp row or path mask: a patch (Render's gradient)
+	"Checker":         opNative,
+	"ExternalTexture": opNative,
+	"Image":           opNative, // too large or over the upload budget: a patch (Render's image)
+	"BackdropBlur":    opNative, // a grab, blur passes into layers and a composite (blur.go)
+	"Damage":          opHint,
+	"ScrollRegion":    opHint,
 }
 
 // values returns ops with every pointer op (&paint.FillRect{…}) replaced
@@ -834,6 +845,9 @@ func mapOp(op paint.Op, m geom.Affine) paint.Op {
 		o.Shadow.Blur, o.Shadow.Spread = o.Shadow.Blur*k, o.Shadow.Spread*k
 		return o
 	case paint.Image:
+		o.Rect, o.Radii = m.Bounds(o.Rect), mrad(o.Radii)
+		return o
+	case paint.ExternalTexture:
 		o.Rect, o.Radii = m.Bounds(o.Rect), mrad(o.Radii)
 		return o
 	case paint.PushClip:
@@ -1135,17 +1149,46 @@ func (r *Renderer) image(o paint.Image) {
 		r.patch([]paint.Op{o}, b, 1)
 		return
 	}
-	size := t.pix.Rect.Size()
+	r.drawImage(o.Radii, dr, b, t.pix.Rect.Size(), t.id)
+}
+
+func (r *Renderer) externalTexture(o paint.ExternalTexture) {
+	if o.Handle == 0 || o.Rect.Empty() {
+		return
+	}
+	sampler, ok := r.dev.(ExternalSampler)
+	if !ok || !sampler.SamplesExternal() || o.W <= 0 || o.H <= 0 || o.W > maxImageSide || o.H > maxImageSide {
+		r.fillRect(paint.FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
+		return
+	}
+	b := r.outBounds(o.Rect, 1)
+	s := r.scale
+	dr := sl.V4(o.Rect.X*s, o.Rect.Y*s, o.Rect.W*s, o.Rect.H*s)
+	if !finiteV4(dr) || !b.Overlaps(r.clip().scissor) {
+		return
+	}
+	t := r.images.external(o.Handle)
+	if t.used != r.images.frame {
+		t.used = r.images.frame
+		r.frame.ExternalBinds = append(r.frame.ExternalBinds, ExternalBind{
+			ID: t.id, Handle: o.Handle, W: o.W, H: o.H, Gen: o.Gen, Lease: o.Lease,
+		})
+	}
+	r.drawImage(o.Radii, dr, b, image.Pt(o.W, o.H), t.id)
+}
+
+func (r *Renderer) drawImage(radii geom.Radii, dr sl.Vec4, b image.Rectangle, size image.Point, id int) {
+	s := r.scale
 	one := float32(0)
 	if paint.ImageAligned(geom.Rect{X: dr.X, Y: dr.Y, W: dr.Z, H: dr.W}, size) {
 		one = 1 // a texel per pixel: read it alone (paint.ImageAligned)
 	}
 	r.emitImage(shaders.Instance{
 		Rect:   dr,
-		Radii:  sl.V4(o.Radii.TL*s, o.Radii.TR*s, o.Radii.BR*s, o.Radii.BL*s),
+		Radii:  sl.V4(radii.TL*s, radii.TR*s, radii.BR*s, radii.BL*s),
 		Kind:   sl.V4(shaders.KindImage, 0, 0, 0),
 		Params: sl.V4(float32(size.X), float32(size.Y), one, 0),
-	}, b, t.id)
+	}, b, id)
 }
 
 // touchImages marks the textures of the images in ops (a group a partial
@@ -1173,6 +1216,9 @@ func (r *Renderer) touchImages(ops []paint.Op, m geom.Affine, xf bool, full imag
 				r.touchImages(body, nm, true, full)
 			}
 			i = end
+		case paint.ExternalTexture:
+			// Retained output holds the rendered pixels. An external
+			// texture can be rebound at no upload cost on the next draw.
 		case paint.Image:
 			op := paint.Op(o)
 			if xf {
@@ -1885,6 +1931,11 @@ func (r *Renderer) opBoundsIn(op paint.Op, m geom.Affine, xf bool) image.Rectang
 		return r.outBounds(rect(o.Rect), 1)
 	case paint.Image:
 		return r.outBounds(o.Rect, 1)
+	case paint.ExternalTexture:
+		if o.Handle != 0 {
+			return r.outBounds(o.Rect, 1)
+		}
+		return image.Rectangle{}
 	case paint.BackdropBlur:
 		return r.outBounds(o.Rect, 1)
 	case paint.FillPath:

@@ -160,6 +160,13 @@ func (s *scene) patchKey(op paint.Op, frame, clip image.Rectangle) (string, []an
 		k.identity(o.Img, s.serial, s.identitySeq)
 		k.u64(s.imageEpoch)
 		refs = append(refs, o.Img)
+	case paint.ExternalTexture:
+		k.tag(10)
+		k.rect(o.Rect, s.scale, at)
+		k.radii(o.Radii)
+		k.u64(uint64(o.Handle))
+		k.u64(o.Gen)
+		k.rgba(o.Fallback)
 	case paint.Text:
 		k.tag(9)
 		k.rgba(o.Color)

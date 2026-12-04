@@ -123,3 +123,25 @@ func TestSVGPathAndStroke(t *testing.T) {
 		t.Fatal("stroked line")
 	}
 }
+
+func TestCPUExternalTextureDrawsFallback(t *testing.T) {
+	l := &List{Background: white}
+	l.External(ExternalTexture{Handle: 1, W: 20, H: 20, Rect: geom.R(0, 0, 20, 20), Fallback: color.NRGBA{R: 255, A: 255}})
+	img := render(t, l, 20, 20, 1).Image()
+	for y := range 20 {
+		for x := range 20 {
+			if got := img.RGBAAt(x, y); got != (color.RGBA{R: 255, A: 255}) {
+				t.Fatalf("pixel (%d,%d) = %v", x, y, got)
+			}
+		}
+	}
+}
+
+func TestExternalTextureNilHandleDrawsNothing(t *testing.T) {
+	l := &List{Background: white}
+	l.External(ExternalTexture{Rect: geom.R(0, 0, 20, 20), Fallback: blue})
+	img := render(t, l, 20, 20, 1).Image()
+	if got := img.RGBAAt(10, 10); got != (color.RGBA{255, 255, 255, 255}) {
+		t.Fatalf("center = %v", got)
+	}
+}

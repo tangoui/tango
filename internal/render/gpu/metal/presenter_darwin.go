@@ -189,8 +189,9 @@ type presenter struct {
 	trace     *presentationTrace // opt-in platform presented feedback, separate from CB timeline
 	displayed chan time.Time     // requested feedback for the next submitted drawable
 
-	presented    int // drawables presented (tests)
-	drawableSets int // drawableSize changes (tests)
+	presented    int    // drawables presented (tests)
+	lastFrame    uint64 // device frame last submitted to a drawable
+	drawableSets int    // drawableSize changes (tests)
 
 	// nextDrawable is [layer nextDrawable] (tests wrap it to make it slow).
 	nextDrawable func(layer id) id
@@ -379,6 +380,10 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	if !d.hasFrame {
 		return nil
 	}
+	if !fresh && p.displayed == nil && d.openCB == 0 && p.lastFrame == d.frames &&
+		p.r.(*presenterRenderer).HasExternalTextures() {
+		return nil // the current video composite is already on screen
+	}
 	if p.drawables == nil && d.openCB != 0 && d.drawables.split() {
 		// Drawables have been scarce: let the GPU start on the frame
 		// while nextDrawable blocks, and present it separately. The frame
@@ -426,6 +431,7 @@ func (p *presenter) present(size image.Point, scale float32) error {
 		release(cb)
 		d.commits++
 		p.presented++
+		p.lastFrame = d.frames
 		return nil
 	}
 	cb := d.queue.Send(sel("commandBuffer"))
@@ -439,6 +445,7 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	d.commitAs(cb, submitPresent)
 	d.commits++
 	p.presented++
+	p.lastFrame = d.frames
 	return nil
 }
 

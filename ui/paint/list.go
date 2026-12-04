@@ -191,6 +191,31 @@ type Image struct {
 	Radii geom.Radii
 }
 
+// ExternalTexture samples a platform texture in the normal paint order.
+// Handle is an IOSurfaceRef on macOS or an identifier supplied by the
+// renderer's frame source on Windows or Linux. A zero Handle is omitted.
+// W and H are physical texels. Rect and Radii are in logical pixels.
+// Change Gen whenever the pixels change. CPU and Quartz draw Fallback.
+//
+// Keep the handle and its pixels valid until Render returns. Lease allows
+// an asynchronous renderer to extend the read through GPU completion.
+type ExternalTexture struct {
+	Handle   uintptr
+	W, H     int
+	Gen      uint64
+	Rect     geom.Rect
+	Radii    geom.Radii
+	Fallback color.NRGBA
+	Lease    *ExternalTextureLease
+}
+
+// ExternalTextureLease acquires a read reference to an external texture.
+// Acquire runs during Render and returns a release function that may be
+// called on a GPU completion thread. The lease must remain immutable.
+type ExternalTextureLease struct {
+	Acquire func() (release func())
+}
+
 // BackdropBlur blurs what is already drawn under a rounded rectangle
 // (CSS backdrop-filter: blur()): the pixels of the current target — the
 // window, or inside a PushOpacity group that group's own layer — inside
@@ -271,22 +296,23 @@ type ScrollRegion struct {
 	Delta geom.Point
 }
 
-func (FillRect) isOp()       {}
-func (StrokeRect) isOp()     {}
-func (ShadowRect) isOp()     {}
-func (FillPath) isOp()       {}
-func (LinearGradient) isOp() {}
-func (Text) isOp()           {}
-func (Image) isOp()          {}
-func (PushClip) isOp()       {}
-func (PushOpacity) isOp()    {}
-func (Gradient) isOp()       {}
-func (Checker) isOp()        {}
-func (PushTransform) isOp()  {}
-func (Pop) isOp()            {}
-func (Damage) isOp()         {}
-func (ScrollRegion) isOp()   {}
-func (BackdropBlur) isOp()   {}
+func (FillRect) isOp()        {}
+func (StrokeRect) isOp()      {}
+func (ShadowRect) isOp()      {}
+func (FillPath) isOp()        {}
+func (LinearGradient) isOp()  {}
+func (Text) isOp()            {}
+func (ExternalTexture) isOp() {}
+func (Image) isOp()           {}
+func (PushClip) isOp()        {}
+func (PushOpacity) isOp()     {}
+func (Gradient) isOp()        {}
+func (Checker) isOp()         {}
+func (PushTransform) isOp()   {}
+func (Pop) isOp()             {}
+func (Damage) isOp()          {}
+func (ScrollRegion) isOp()    {}
+func (BackdropBlur) isOp()    {}
 
 // List is a recorded frame.
 type List struct {
@@ -431,6 +457,13 @@ func (l *List) DrawImage(img image.Image, r geom.Rect, rad geom.Radii) {
 		return
 	}
 	l.Ops = append(l.Ops, Image{img, r, rad})
+}
+
+// External records a draw of t.
+func (l *List) External(t ExternalTexture) {
+	if t.Handle != 0 && !t.Rect.Empty() {
+		l.Ops = append(l.Ops, t)
+	}
 }
 
 // BackdropBlur blurs the pixels already drawn under the rounded rect r

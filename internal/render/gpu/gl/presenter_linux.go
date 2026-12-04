@@ -113,6 +113,8 @@ var gtkGL struct {
 	allocH        func(widget uintptr) int32
 	scaleFactor   func(widget uintptr) int32
 	currentCtx    func() uintptr // gdk_gl_context_get_current
+	getDisplay    func(ctx uintptr) uintptr
+	unrealize     uintptr
 	connect       func(instance uintptr, signal string, handler, data, destroy uintptr, flags int32) uintptr
 	disconnect    func(instance, id uintptr)
 	isConnected   func(instance, id uintptr) int32
@@ -145,6 +147,7 @@ func loadGTK() error {
 			},
 			"libgdk-3.so.0": {
 				"gdk_gl_context_get_current": &gtkGL.currentCtx,
+				"gdk_gl_context_get_display": &gtkGL.getDisplay,
 			},
 			"libgobject-2.0.so.0": {
 				"g_signal_connect_data":         &gtkGL.connect,
@@ -174,6 +177,12 @@ func loadGTK() error {
 				p.render(ctx)
 			}
 			return 1 // TRUE: handled
+		})
+		gtkGL.unrealize = purego.NewCallback(func(area, data uintptr) uintptr {
+			if p := presenters.get(data); p != nil {
+				p.unrealizeExternal()
+			}
+			return 0
 		})
 		// void (*GWeakNotify)(gpointer data, GObject *where_the_object_was)
 		gtkGL.ctxGone = purego.NewCallback(func(data, obj uintptr) uintptr {
@@ -274,6 +283,7 @@ type presenter struct {
 	r           paint.Renderer
 	key         uintptr // the render handler's and weak notify's user data (presenters)
 	handler     uintptr // the render signal's handler id
+	unrealize   uintptr // closes external sessions before GTK releases the context
 	closed      bool
 	ctx         uintptr // the area's GdkGLContext the Device was created on (weakly referenced)
 	ctxDead     bool    // ctx was finalized (the weak notify ran): its address means nothing
@@ -325,6 +335,8 @@ func (r *presenterRenderer) Close() error {
 
 // GLRenderer returns the GL_RENDERER string of the area's context, read
 // when the presenter was created ("" if the driver returned none).
+func (r *presenterRenderer) VideoGL() bool { return r.p.dev.SamplesExternal() }
+
 func (r *presenterRenderer) GLRenderer() string { return r.p.glRenderer }
 
 func newPresenter(glarea uintptr) (p *presenter, err error) {
@@ -378,6 +390,12 @@ func newPresenter(glarea uintptr) (p *presenter, err error) {
 		// GTK allocates an RGBA texture for GL areas with alpha.
 		gtkGL.setHasAlpha(glarea, 1)
 	}
+	p.unrealize = gtkGL.connect(glarea, "unrealize", gtkGL.unrealize, p.key, 0, 0)
+	if p.unrealize == 0 {
+		p.Close()
+		return nil, errors.New("gl: NewPresenter: cannot connect the GtkGLArea's unrealize signal")
+	}
+	p.dev.externalContext.X11Display, p.dev.externalContext.WaylandDisplay = nativeDisplays(gtkGL.getDisplay(p.ctx))
 	p.r = &presenterRenderer{Renderer: gpu.NewRenderer(p.dev), p: p}
 	return p, nil
 }
@@ -579,6 +597,17 @@ func (p *presenter) render(ctx uintptr) {
 	p.presentErr = err
 }
 
+// unrealizeExternal runs before GtkGLArea's class handler drops the context.
+func (p *presenter) unrealizeExternal() {
+	d := p.dev
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.externalSessions) != 0 && p.makeCurrent() == nil {
+		p.resetShared()
+		d.releaseExternal()
+	}
+}
+
 // Close disconnects the render handler, closes the Device (deleting its
 // GL objects with the area's context current if the area still has it;
 // otherwise without a GL call, see the file comment) and releases the
@@ -590,6 +619,9 @@ func (p *presenter) Close() {
 	p.closed = true
 	if p.handler != 0 && gtkGL.isConnected(p.area, p.handler) != 0 {
 		gtkGL.disconnect(p.area, p.handler)
+	}
+	if p.unrealize != 0 && gtkGL.isConnected(p.area, p.unrealize) != 0 {
+		gtkGL.disconnect(p.area, p.unrealize)
 	}
 	if p.dev != nil {
 		p.runErr = nil

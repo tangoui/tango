@@ -143,6 +143,11 @@ func blurDirty(dirty []image.Rectangle, copies []CopyRegion, blurs []scanBlur, p
 }
 
 // scanScroll is a ScrollRegion seen by the pre-scan.
+type scanExternal struct {
+	op     paint.ExternalTexture
+	bounds image.Rectangle
+}
+
 type scanScroll struct {
 	o  paint.ScrollRegion
 	st scanState
@@ -173,6 +178,9 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 	// its scroll regions against this frame's clips.
 	full := image.Rectangle{Max: size}
 	hints, forceFull := false, false
+	externalOnly := true
+	externals := r.scanExternals[:0]
+	previousExternals := r.prevExternals
 	clips, groups, scrolls := r.scanClips[:0], r.scanGroups[:0], r.scanScrolls[:0]
 	blurs := r.scanBlurs[:0]
 	prev := r.prevClips
@@ -187,12 +195,15 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 			r.prevBlurs = append(r.prevBlurs, b.out)
 		}
 		r.scanBlurs = blurs[:0]
+		r.prevExternals, r.scanExternals = externals, previousExternals[:0]
+		r.prevExternalOnly = externalOnly
 	}()
 	st := r.scanStack[:0]
 	cur := scanState{m: geom.Identity(), native: true, sc: full}
 	for i, op := range ops {
 		switch o := op.(type) {
 		case paint.PushClip:
+			externalOnly = false
 			st = append(st, cur)
 			var b image.Rectangle
 			rounded := !o.Radii.IsZero()
@@ -215,12 +226,14 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 			cur.sc = cur.sc.Intersect(b)
 			clips = append(clips, scanClip{sc: cur.sc, rounded: rounded, rect: rr, rad: rad})
 		case paint.PushOpacity:
+			externalOnly = false
 			st = append(st, cur)
 			if o.Alpha > 0 && o.Alpha*255+0.5 < 255 { // quantizes below 255 (0 draws nothing, but stays conservative)
 				cur.alpha = true
 				groups = append(groups, scanGroup{i: i, m: cur.m, native: cur.native})
 			}
 		case paint.PushTransform:
+			externalOnly = false
 			st = append(st, cur)
 			cur.m = cur.m.Mul(o.M)
 			cur.native = cur.m.IsIdentity() || nativeXform(cur.m)
@@ -236,9 +249,16 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 			}
 			r.dirty = append(r.dirty, r.hintBounds(o.Rect, cur).Intersect(full))
 		case paint.ScrollRegion:
+			externalOnly = false
 			hints = true
 			scrolls = append(scrolls, scanScroll{o, cur})
+		case paint.ExternalTexture:
+			if o.Handle != 0 {
+				b := r.outBounds(cur.m.Bounds(o.Rect), 1).Intersect(cur.sc)
+				externals = append(externals, scanExternal{o, b})
+			}
 		case paint.BackdropBlur:
+			externalOnly = false
 			// What backdropBlur plans for it (drawn only under a native
 			// transform; c.full is the scan's sc).
 			if cur.native {
@@ -251,6 +271,7 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 				}
 			}
 		default:
+			externalOnly = false
 			if op != nil && isPush(op) {
 				st = append(st, cur)
 				cur.unknown = true
@@ -258,6 +279,22 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 		}
 	}
 	r.scanStack = st[:0]
+	if len(externals)+len(previousExternals) > 0 {
+		// Auto-damage a list containing only external textures. Mixed
+		// scenes without explicit hints may have other, untracked changes.
+		hints = hints || (externalOnly && r.prevExternalOnly)
+		for i := 0; i < max(len(externals), len(previousExternals)); i++ {
+			if i < len(externals) && i < len(previousExternals) && externals[i] == previousExternals[i] {
+				continue
+			}
+			if i < len(externals) {
+				r.dirty = append(r.dirty, externals[i].bounds)
+			}
+			if i < len(previousExternals) {
+				r.dirty = append(r.dirty, previousExternals[i].bounds)
+			}
+		}
+	}
 	res := r.res
 	if !hints || forceFull || !res.ok || res.size != size || res.scale != scale || res.bg != bg || !rt.Retained(size) {
 		r.dirty = r.dirty[:0]

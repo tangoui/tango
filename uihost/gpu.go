@@ -321,13 +321,13 @@ func (g *gpuRenderer) Render(l *paint.List, size geom.Size, scale float32) error
 	g.bigFrame = false
 	if s := g.native; s != nil {
 		now := time.Now()
-		if s.ready || s.animationReady(now, size, scale) {
+		if s.ready || hasExternalTexture(l) || s.animationReady(now, size, scale) {
 			g.promoteNative()
 		} else {
 			s.start = now
 		}
 	}
-	if g.auto != nil && g.auto.shouldPromote(l, size, time.Now()) {
+	if g.auto != nil && (hasExternalTexture(l) || g.auto.shouldPromote(l, size, time.Now())) {
 		cv := g.auto.canvas
 		g.auto = nil // try once; failures never cause a retry storm
 		if promoted := startGPUOn(g.main, cv, false); promoted != nil && promoted.gpu != nil {
@@ -338,6 +338,16 @@ func (g *gpuRenderer) Render(l *paint.List, size geom.Size, scale float32) error
 	return g.trace.timed(g.traceSlot(func(t *frameTrace) *[]time.Duration { return &t.render }), func() error {
 		return g.render(l, size, scale)
 	})
+}
+
+func hasExternalTexture(list *paint.List) bool {
+	for _, op := range list.Ops {
+		switch op.(type) {
+		case paint.ExternalTexture, *paint.ExternalTexture:
+			return true
+		}
+	}
+	return false
 }
 
 // traceSlot returns the trace slice pick selects, or nil without a trace.

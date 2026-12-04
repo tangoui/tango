@@ -53,6 +53,11 @@ func (d *Device) applyImages(f *gpu.Frame) (err error) {
 		tex, size := d.images[key], d.imageSizes[key]
 		delete(d.images, key)
 		delete(d.imageSizes, key)
+		if _, external := d.externals[key]; external {
+			delete(d.externals, key)
+			release(tex)
+			continue
+		}
 		if tex == 0 {
 			continue
 		}
@@ -79,6 +84,12 @@ func (d *Device) applyImages(f *gpu.Frame) (err error) {
 		}
 		if len(u.Pix) < (h-1)*u.Stride+4*w {
 			return fmt.Errorf("metal: image upload %d: %d bytes with stride %d for %v", u.ID, len(u.Pix), u.Stride, u.Size)
+		}
+		if _, external := d.externals[u.ID]; external {
+			release(d.images[u.ID])
+			delete(d.images, u.ID)
+			delete(d.imageSizes, u.ID)
+			delete(d.externals, u.ID)
 		}
 		old := d.images[u.ID]
 		tex := old
@@ -107,6 +118,11 @@ func (d *Device) applyImages(f *gpu.Frame) (err error) {
 		}
 		d.images[u.ID] = tex
 		d.imageSizes[u.ID] = u.Size
+	}
+	for _, b := range f.ExternalBinds {
+		if err := d.bindExternal(b); err != nil {
+			return err
+		}
 	}
 	for i := range f.Batches {
 		if key := f.Batches[i].Image; key != 0 && d.images[key] == 0 {
