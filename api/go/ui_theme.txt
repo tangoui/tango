@@ -2265,6 +2265,7 @@ pkg github.com/tangoui/tango/ui/theme, type Theme struct, RadiusSM float32
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, RadiusXS float32
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, RateStar Color
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, RateStarEmpty Color
+pkg github.com/tangoui/tango/ui/theme, type Theme struct, RoundShapeBounds bool
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, SecondaryBg Color
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, SecondaryBgHover Color
 pkg github.com/tangoui/tango/ui/theme, type Theme struct, SecondaryText Color

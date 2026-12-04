@@ -225,6 +225,31 @@ func TestGoldenSliderRailGPU(t *testing.T) {
 	gputest.Check(t, "slider rail style", list, 2, cpu.Image(), got, goldenThr)
 }
 
+func TestGoldenRoundShapeBoundsGPU(t *testing.T) {
+	device := newDevice(t)
+	renderer := gpu.NewRenderer(device)
+	size := geom.Size{W: 100, H: 80}
+	ink := color.NRGBA{R: 255, G: 122, B: 61, A: 255}
+	rect := geom.R(16.25, 16.25, 65.5, 38.5)
+	for _, aligned := range []bool{false, true} {
+		list := &paint.List{RoundShapeBounds: aligned}
+		list.Shadows(rect, geom.Rad(9), []paint.Shadow{{Y: 6, Blur: 18, Color: ink}})
+		list.Fill(rect, geom.Rad(9), ink)
+		cpu := paint.NewCPU()
+		if err := cpu.Render(list, size, 2); err != nil {
+			t.Fatal(err)
+		}
+		if err := renderer.Render(list, size, 2); err != nil {
+			t.Fatal(err)
+		}
+		got := readPixels(t, device)
+		if actual := got.RGBAAt(100, 32); aligned && actual.R != 255 || !aligned && actual.R == 255 {
+			t.Fatalf("aligned=%v: wrong top-edge pixels: %v", aligned, actual)
+		}
+		gputest.Check(t, "rounded shape bounds", list, 2, cpu.Image(), got, goldenThr)
+	}
+}
+
 // goldenFileThr is TestGolden's per-channel tolerance against the
 // recorded images.
 const goldenFileThr = 24

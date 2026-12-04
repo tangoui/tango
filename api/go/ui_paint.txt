@@ -169,6 +169,7 @@ pkg github.com/tangoui/tango/ui/paint, type List struct, Background image/color.
 pkg github.com/tangoui/tango/ui/paint, type List struct, IconNote func(string, bool, bool, ui/geom.Rect)
 pkg github.com/tangoui/tango/ui/paint, type List struct, IconStyle any
 pkg github.com/tangoui/tango/ui/paint, type List struct, Ops []Op
+pkg github.com/tangoui/tango/ui/paint, type List struct, RoundShapeBounds bool
 pkg github.com/tangoui/tango/ui/paint, type List struct, noncomparable
 pkg github.com/tangoui/tango/ui/paint, type Op interface { unexported methods }
 pkg github.com/tangoui/tango/ui/paint, type Path struct

@@ -97,9 +97,12 @@ type Theme struct {
 	FillAlter       Color // table header / zebra rows
 
 	// Backgrounds.
-	BgContainer         Color
-	BgElevated          Color // popovers, dropdowns, modals
-	BgLayout            Color
+	BgContainer Color
+	BgElevated  Color // popovers, dropdowns, modals
+	BgLayout    Color
+	// RoundShapeBounds aligns rounded fills, borders and shadows to whole
+	// logical pixels without changing layout or the hit areas.
+	RoundShapeBounds    bool
 	BgSpotlight         Color // tooltip background
 	BgMask              Color
 	BgContainerDisabled Color

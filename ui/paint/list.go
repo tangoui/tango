@@ -20,6 +20,7 @@ package paint
 import (
 	"image"
 	"image/color"
+	"math"
 
 	"github.com/tangoui/tango/ui/geom"
 )
@@ -292,6 +293,10 @@ type List struct {
 	Ops []Op
 	// Background clears the target before drawing (zero = transparent).
 	Background color.NRGBA
+	// RoundShapeBounds aligns rounded fills, borders and shadow bounds to
+	// whole logical pixels as they are recorded. The zero value preserves
+	// fractional bounds. Text, paths and hit geometry are independent.
+	RoundShapeBounds bool
 	// IconNote, when set, is called by the icon package for every icon
 	// drawn into the list: its name, whether it is directional (mirrors in
 	// right-to-left layouts), whether this draw mirrored it, and the square
@@ -315,8 +320,20 @@ func (l *List) Reset() { l.Ops = l.Ops[:0] }
 // them).
 func (l *List) Add(op Op) { l.Ops = append(l.Ops, op) }
 
+func (l *List) roundedShape(r geom.Rect, enabled bool) geom.Rect {
+	if !l.RoundShapeBounds || !enabled {
+		return r
+	}
+	x := float32(math.Round(float64(r.X)))
+	y := float32(math.Round(float64(r.Y)))
+	right := float32(math.Round(float64(r.Right())))
+	bottom := float32(math.Round(float64(r.Bottom())))
+	return geom.R(x, y, right-x, bottom-y)
+}
+
 // Fill fills a rounded rect. Fully transparent colors are dropped.
 func (l *List) Fill(r geom.Rect, rad geom.Radii, c color.NRGBA) {
+	r = l.roundedShape(r, !rad.IsZero())
 	if c.A == 0 || r.Empty() {
 		return
 	}
@@ -325,6 +342,7 @@ func (l *List) Fill(r geom.Rect, rad geom.Radii, c color.NRGBA) {
 
 // Stroke draws a border of width w inside r.
 func (l *List) Stroke(r geom.Rect, rad geom.Radii, w float32, c color.NRGBA) {
+	r = l.roundedShape(r, !rad.IsZero())
 	if c.A == 0 || w <= 0 || r.Empty() {
 		return
 	}
@@ -333,6 +351,7 @@ func (l *List) Stroke(r geom.Rect, rad geom.Radii, w float32, c color.NRGBA) {
 
 // StrokeDashed draws a dashed border.
 func (l *List) StrokeDashed(r geom.Rect, rad geom.Radii, w float32, c color.NRGBA, dash []float32) {
+	r = l.roundedShape(r, !rad.IsZero())
 	if c.A == 0 || w <= 0 || r.Empty() {
 		return
 	}
@@ -342,6 +361,7 @@ func (l *List) StrokeDashed(r geom.Rect, rad geom.Radii, w float32, c color.NRGB
 // Shadows draws layered box shadows (in CSS order: first is on top, so they
 // are recorded back to front).
 func (l *List) Shadows(r geom.Rect, rad geom.Radii, s []Shadow) {
+	r = l.roundedShape(r, true)
 	for i := len(s) - 1; i >= 0; i-- {
 		if s[i].Color.A == 0 {
 			continue

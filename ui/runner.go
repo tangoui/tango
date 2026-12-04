@@ -653,6 +653,7 @@ func (r *Runner) layoutAndPaint() {
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
 	r.list.Ops = c.fp.fpBegin(r.list.Ops)
 	r.list.Background = c.Theme.BgLayout
+	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
 	c.nextHits = c.nextHits[:0]
 	clear(c.nextRects)
