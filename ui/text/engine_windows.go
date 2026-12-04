@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // DirectWrite engine (Windows), written against the Microsoft DirectWrite
@@ -235,13 +236,16 @@ func (e *dwEngine) face(name string, f comObj, normalOnly bool, seen map[faceKey
 		return nil
 	}
 	index := int(uint32(comCall(ff, vtFaceGetIndex)))
-	gt, err := e.goText(path, index)
-	if err != nil {
-		comRelease(ff)
-		return nil
-	}
 	seen[key] = true
-	return newEngineFace(name, w, italic, gt, &dwRaster{face: ff}, nil)
+	raster := &dwRaster{face: ff}
+	runtime.AddCleanup(raster, comRelease, ff)
+	return newLazyEngineFace(name, w, italic, func() (*font.Face, glyphEngine, func(uint32) *paint.Path) {
+		gt, err := e.goText(path, index)
+		if err != nil {
+			return nil, nil, nil
+		}
+		return gt, raster, nil
+	})
 }
 
 // goText opens face index of the font file at path for shaping. Variable
