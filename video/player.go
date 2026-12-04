@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/video/internal/mpv"
@@ -22,6 +23,12 @@ type Options struct {
 	LibraryPath string
 	// OnEvent receives playback events on the app's main thread.
 	OnEvent func(Event)
+	// Video enables frame output for ui.Video. The default is headless.
+	Video bool
+	// SoftwareVideo selects software rendering and BGRA upload on Windows.
+	SoftwareVideo bool
+	// Diagnostics enables renderer counters for Diagnostics.
+	Diagnostics bool
 }
 
 // Player owns a playback instance. Its methods are safe to call concurrently.
@@ -29,12 +36,14 @@ type Options struct {
 type Player struct {
 	_ [0]func()
 
-	client    mpv.Client
-	output    frameOutput
-	post      func(func())
-	onEvent   func(Event)
-	done      chan struct{}
-	closeOnce sync.Once
+	client     mpv.Client
+	output     frameOutput
+	post       func(func())
+	onEvent    func(Event)
+	done       chan struct{}
+	closeOnce  sync.Once
+	closedFlag atomic.Bool
+	nextOpen   *pendingOpen
 
 	mu             sync.Mutex
 	closed         bool
@@ -55,13 +64,17 @@ type frameOutput interface {
 }
 
 // New creates a player that dispatches events through app.Post. On macOS it
-// needs libmpv 0.38 or newer (client API major version 2). A player has no
-// visible video surface. Windows and Linux return tango.ErrUnsupported.
+// and Linux or Windows it needs libmpv 0.37 or newer (client API version
+// 2.2). Enable Options.Video to attach a frame output.
 func New(app *tango.App, opts Options) (*Player, error) {
 	if app == nil {
 		return nil, errors.New("video: an app is required")
 	}
-	return newNativePlayer(app.Post, opts, nil, nil)
+	var output frameOutput
+	if opts.Video {
+		output = &displayOutput{ready: make(chan struct{}), software: opts.SoftwareVideo, diagnostics: opts.Diagnostics}
+	}
+	return newNativePlayer(app.Post, opts, output, nil)
 }
 
 func newNativePlayer(post func(func()), opts Options, output frameOutput, extra []mpv.Option) (*Player, error) {
@@ -102,6 +115,9 @@ func newPlayer(client mpv.Client, post func(func()), fn func(Event), output fram
 	}
 	p := &Player{client: client, output: output, post: post, onEvent: fn, done: make(chan struct{})}
 	go p.readEvents()
+	if d, ok := output.(*displayOutput); ok {
+		go p.startDisplay(d)
+	}
 	return p, nil
 }
 
@@ -111,6 +127,8 @@ func (p *Player) Close() error {
 	p.closeOnce.Do(func() {
 		p.mu.Lock()
 		p.closed = true
+		p.closedFlag.Store(true)
+		p.nextOpen = nil
 		p.pending = nil
 		p.mu.Unlock()
 
@@ -159,6 +177,7 @@ func (p *Player) handle(e mpv.Event) {
 			p.updateProperty(name)
 		}
 		p.emit(Loaded, nil)
+		p.wakeDisplay()
 	case mpv.PropertyChanged:
 		if p.state.Phase != Ready && e.Property != "pause" {
 			return
@@ -167,6 +186,9 @@ func (p *Player) handle(e mpv.Event) {
 		p.updateProperty(e.Property)
 		if e.Property == "track-list" || p.state != previous {
 			p.emit(Changed, nil)
+		}
+		if e.Property == "video-params" && p.state != previous {
+			p.wakeDisplay()
 		}
 	case mpv.EndFile:
 		if p.entry != e.Entry {
@@ -201,6 +223,7 @@ func (p *Player) fail(err error) {
 		err = errors.New("video: playback failed")
 	}
 	p.state.Phase = Failed
+	p.wakeDisplay()
 	p.state.Buffering = false
 	p.emit(Error, err)
 }
@@ -255,6 +278,10 @@ func (p *Player) command(args ...string) error {
 	}
 	if err := p.client.Command(args...); err != nil {
 		return fmt.Errorf("video: %w", err)
+	}
+	if d, ok := p.output.(*displayOutput); ok && len(args) != 0 && args[0] == "seek" {
+		d.output.Reset()
+		d.wake()
 	}
 	return nil
 }

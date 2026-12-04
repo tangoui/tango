@@ -1,12 +1,10 @@
-//go:build darwin && !ios
+//go:build (darwin && !ios) || (linux && !android) || windows
 
 package mpv
 
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -27,6 +25,7 @@ const (
 
 type library struct {
 	version         func() uintptr
+	apiMinor        uint16
 	create          func() uintptr
 	initialize      func(uintptr) int32
 	setOption       func(uintptr, string, string) int32
@@ -39,6 +38,13 @@ type library struct {
 	destroy         func(uintptr)
 	freeNode        func(*nativeNode)
 	errorString     func(int32) string
+	timeNS          func(uintptr) int64
+	renderCreate    func(*uintptr, uintptr, *renderParam) int32
+	renderUpdateCB  func(uintptr, uintptr, uintptr)
+	renderUpdate    func(uintptr) uint64
+	renderGetInfo   func(uintptr, renderParam) int32
+	render          func(uintptr, *renderParam) int32
+	renderFree      func(uintptr)
 }
 
 var loadedLibraries = struct {
@@ -54,11 +60,7 @@ func load(path string) (*library, error) {
 	}
 	candidates := []string{path}
 	if path == "" {
-		candidates = nil
-		if executable, err := os.Executable(); err == nil {
-			candidates = append(candidates, filepath.Join(filepath.Dir(executable), "..", "Frameworks", "libmpv.2.dylib"))
-		}
-		candidates = append(candidates, "/opt/homebrew/lib/libmpv.2.dylib", "/usr/local/lib/libmpv.2.dylib")
+		candidates = libraryPaths()
 	}
 	var errs []error
 	for _, candidate := range candidates {
@@ -77,7 +79,7 @@ func loadLibrary(path string) (*library, error) {
 	if strings.ContainsRune(path, 0) {
 		return nil, errors.New("NUL in library path")
 	}
-	handle, err := purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_LOCAL)
+	symbolAddr, closeLibrary, err := openLibrary(path)
 	if err != nil {
 		return nil, err
 	}
@@ -99,18 +101,26 @@ func loadLibrary(path string) (*library, error) {
 		{"mpv_terminate_destroy", &a.destroy},
 		{"mpv_free_node_contents", &a.freeNode},
 		{"mpv_error_string", &a.errorString},
+		{"mpv_get_time_ns", &a.timeNS},
+		{"mpv_render_context_create", &a.renderCreate},
+		{"mpv_render_context_set_update_callback", &a.renderUpdateCB},
+		{"mpv_render_context_update", &a.renderUpdate},
+		{"mpv_render_context_get_info", &a.renderGetInfo},
+		{"mpv_render_context_render", &a.render},
+		{"mpv_render_context_free", &a.renderFree},
 	} {
-		addr, err := purego.Dlsym(handle, symbol.name)
+		addr, err := symbolAddr(symbol.name)
 		if err != nil {
-			_ = purego.Dlclose(handle)
+			closeLibrary()
 			return nil, fmt.Errorf("%s: %w", symbol.name, err)
 		}
 		purego.RegisterFunc(symbol.target, addr)
 	}
-	// mpv 0.38 (client API 2.3) added the explicit loadfile insertion index.
-	if v := a.version(); v>>16 != 2 || v&0xffff < 3 {
-		_ = purego.Dlclose(handle)
-		return nil, fmt.Errorf("libmpv client API %d.%d, require 2.3 or newer in major version 2", v>>16, v&0xffff)
+	v := a.version()
+	a.apiMinor = uint16(v)
+	if v>>16 != 2 || a.apiMinor < 2 {
+		closeLibrary()
+		return nil, fmt.Errorf("libmpv client API %d.%d, require 2.2 or newer in major version 2", v>>16, v&0xffff)
 	}
 	return a, nil
 }
@@ -123,8 +133,11 @@ func (a *library) check(operation string, status int32) error {
 }
 
 type client struct {
-	api    *library
-	handle uintptr
+	api        *library
+	handle     uintptr
+	life       sync.Mutex
+	references int
+	closing    bool
 }
 
 func New(path string, options []Option) (Client, error) {
@@ -146,11 +159,15 @@ func New(path string, options []Option) (Client, error) {
 		api.destroy(handle)
 		return nil, err
 	}
-	return &client{api: api, handle: handle}, nil
+	return &client{api: api, handle: handle, references: 1}, nil
 }
 
 func (c *client) Load(source string, options []Option) (int64, error) {
-	args := []inputNode{inputString("loadfile"), inputString(source), inputString("replace"), inputString("-1")}
+	args := []inputNode{inputString("loadfile"), inputString(source), inputString("replace")}
+	// The insertion index was added in mpv 0.38, before the options map.
+	if c.api.apiMinor >= 3 {
+		args = append(args, inputString("-1"))
+	}
 	if len(options) != 0 {
 		values := make([]inputNode, len(options))
 		keys := make([]*byte, len(options))
@@ -208,7 +225,38 @@ func (c *client) Observe(name string) error {
 }
 
 func (c *client) Wakeup() { c.api.wakeup(c.handle) }
-func (c *client) Close()  { c.api.destroy(c.handle) }
+
+// A GL session can outlive Player.Close until GTK next enters its context.
+func (c *client) retain() bool {
+	c.life.Lock()
+	defer c.life.Unlock()
+	if c.closing {
+		return false
+	}
+	c.references++
+	return true
+}
+
+func (c *client) release() {
+	c.life.Lock()
+	c.references--
+	last := c.references == 0
+	c.life.Unlock()
+	if last {
+		c.api.destroy(c.handle)
+	}
+}
+
+func (c *client) Close() {
+	c.life.Lock()
+	if c.closing {
+		c.life.Unlock()
+		return
+	}
+	c.closing = true
+	c.life.Unlock()
+	c.release()
+}
 
 type nativeEvent struct {
 	id, status int32

@@ -17,6 +17,7 @@ pkg github.com/tangoui/tango/video, const Subtitle TrackKind = "sub"
 pkg github.com/tangoui/tango/video, func New(*tango.App, Options) (*Player, error)
 pkg github.com/tangoui/tango/video, method (*Player) AddSubtitle(string, bool) error
 pkg github.com/tangoui/tango/video, method (*Player) Close() error
+pkg github.com/tangoui/tango/video, method (*Player) Diagnostics() Diagnostics
 pkg github.com/tangoui/tango/video, method (*Player) Open(string, OpenOptions) error
 pkg github.com/tangoui/tango/video, method (*Player) Pause() error
 pkg github.com/tangoui/tango/video, method (*Player) Play() error
@@ -32,6 +33,16 @@ pkg github.com/tangoui/tango/video, method (*Player) SetSubtitleStyle(SubtitleSt
 pkg github.com/tangoui/tango/video, method (*Player) SetVolume(float64) error
 pkg github.com/tangoui/tango/video, method (*Player) State() State
 pkg github.com/tangoui/tango/video, method (*Player) Tracks() ([]Track, error)
+pkg github.com/tangoui/tango/video, method (*Player) VideoError() error
+pkg github.com/tangoui/tango/video, type Diagnostics struct
+pkg github.com/tangoui/tango/video, type Diagnostics struct, AVSync time.Duration
+pkg github.com/tangoui/tango/video, type Diagnostics struct, Err error
+pkg github.com/tangoui/tango/video, type Diagnostics struct, Evicted uint64
+pkg github.com/tangoui/tango/video, type Diagnostics struct, MPVDelayed uint64
+pkg github.com/tangoui/tango/video, type Diagnostics struct, MPVDropped uint64
+pkg github.com/tangoui/tango/video, type Diagnostics struct, Path string
+pkg github.com/tangoui/tango/video, type Diagnostics struct, Skipped uint64
+pkg github.com/tangoui/tango/video, type Diagnostics struct, Submitted uint64
 pkg github.com/tangoui/tango/video, type Event struct
 pkg github.com/tangoui/tango/video, type Event struct, Err error
 pkg github.com/tangoui/tango/video, type Event struct, Kind EventKind
@@ -52,8 +63,11 @@ pkg github.com/tangoui/tango/video, type OpenOptions struct, Start time.Duration
 pkg github.com/tangoui/tango/video, type OpenOptions struct, Subtitles []string
 pkg github.com/tangoui/tango/video, type OpenOptions struct, noncomparable
 pkg github.com/tangoui/tango/video, type Options struct
+pkg github.com/tangoui/tango/video, type Options struct, Diagnostics bool
 pkg github.com/tangoui/tango/video, type Options struct, LibraryPath string
 pkg github.com/tangoui/tango/video, type Options struct, OnEvent func(Event)
+pkg github.com/tangoui/tango/video, type Options struct, SoftwareVideo bool
+pkg github.com/tangoui/tango/video, type Options struct, Video bool
 pkg github.com/tangoui/tango/video, type Options struct, noncomparable
 pkg github.com/tangoui/tango/video, type Phase uint8
 pkg github.com/tangoui/tango/video, type Player struct

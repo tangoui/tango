@@ -38,14 +38,39 @@ func (p *Player) Open(source string, opts OpenOptions) error {
 	if err := p.available(); err != nil {
 		return err
 	}
+	if d, ok := p.output.(*displayOutput); ok {
+		select {
+		case <-d.ready:
+			if d.err != nil {
+				return d.err
+			}
+		default:
+			p.nextOpen = &pendingOpen{source: source, options: options}
+			p.markLoading(source)
+			return nil
+		}
+	}
+	p.nextOpen = nil
+	return p.load(source, options)
+}
+
+func (p *Player) load(source string, options []mpv.Option) error {
 	entry, err := p.client.Load(source, options)
 	if err != nil {
 		return fmt.Errorf("video: %w", err)
 	}
 	p.entry, p.redirectLast = entry, 0
+	if d, ok := p.output.(*displayOutput); ok {
+		d.output.Reset()
+	}
+	p.markLoading(source)
+	return nil
+}
+
+func (p *Player) markLoading(source string) {
 	p.state = State{Source: source, Phase: Loading, Paused: p.state.Paused}
 	p.emit(Changed, nil)
-	return nil
+	p.wakeDisplay()
 }
 
 func fileOptions(opts OpenOptions) ([]mpv.Option, error) {
