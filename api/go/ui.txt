@@ -1842,6 +1842,7 @@ pkg github.com/tangoui/tango/ui, method (*Label) Mark() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) NoWrap() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Secondary() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Size(float32) *Label
+pkg github.com/tangoui/tango/ui, method (*Label) Stroke(float32, ui/theme.Color) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Strong() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Tertiary() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) TextDir(ui/text.Direction) *Label

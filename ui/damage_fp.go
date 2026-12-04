@@ -203,6 +203,11 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 			add(v.Rect)
 		case paint.Text:
 			h = fpColor(fpMix(fpMix(h, 8), fpPair(v.Origin.X-o.X, v.Origin.Y-o.Y)), v.Color)
+			var stroke float32
+			if v.Stroke.Visible() {
+				stroke = v.Stroke.Width
+				h = fpColor(fpMix(h, uint64(math.Float32bits(stroke))), v.Stroke.Color)
+			}
 			var src uint64
 			// A glyph's outline is unknown here: assume it stays within an
 			// em above, two ems right and half an em around its origin
@@ -224,7 +229,7 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 				x1, y1 = max(x1, g.X+2*sz), max(y1, g.Y+sz/2)
 			}
 			if x1 > x0 {
-				add(geom.Rect{X: v.Origin.X + x0, Y: v.Origin.Y + y0, W: x1 - x0, H: y1 - y0})
+				add((geom.Rect{X: v.Origin.X + x0, Y: v.Origin.Y + y0, W: x1 - x0, H: y1 - y0}).Expand(stroke))
 			}
 		case paint.Image:
 			// Renderers cache images by value (pointer); in-place pixel

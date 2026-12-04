@@ -16,6 +16,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/internal/gputest"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
@@ -95,6 +96,45 @@ func TestGoldenPagesGPU(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestGoldenTextStrokeGPU(t *testing.T) {
+	d := newDevice(t)
+	renderer := gpu.NewRenderer(d)
+	const width, height = 145, 78
+	size := geom.Size{W: width, H: height}
+	page := func(c *ui.Context) {
+		ui.Text(c, "Tango").Size(26).Color(color.NRGBA{R: 255, A: 255}).
+			Stroke(3, color.NRGBA{B: 255, A: 255}).Layout(layout.Margin(geom.All(12)))
+	}
+	for _, scale := range []float32{1, 1.5, 2} {
+		t.Run(fmt.Sprint(scale), func(t *testing.T) {
+			drv := ui.NewDriver(page, ui.DriverOptions{Width: width, Height: height, Scale: scale})
+			drv.Settle()
+			list := drv.Runner().List()
+			ref := paint.NewCPU()
+			if err := ref.Render(list, size, scale); err != nil {
+				t.Fatal(err)
+			}
+			if err := renderer.Render(list, size, scale); err != nil {
+				t.Fatal(err)
+			}
+			got := readPixels(t, d)
+			var strokePixels int
+			for y := range got.Bounds().Dy() {
+				for x := range got.Bounds().Dx() {
+					p := got.RGBAAt(x, y)
+					if p.B > 200 && p.R < 50 && p.G < 50 {
+						strokePixels++
+					}
+				}
+			}
+			if strokePixels < 100 {
+				t.Fatalf("only %d solid stroke pixels", strokePixels)
+			}
+			gputest.Check(t, "text-stroke", list, scale, ref.Image(), got, goldenThr)
+		})
 	}
 }
 

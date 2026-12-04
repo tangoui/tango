@@ -1297,6 +1297,9 @@ func (r *Renderer) textMayTouchDirty(o paint.Text, m geom.Affine, xf bool, sc im
 }
 
 func (r *Renderer) text(o paint.Text) {
+	if path := o.StrokePath(); path != nil {
+		r.fillPath(paint.FillPath{Path: path, Color: o.Stroke.Color})
+	}
 	if o.Color.A == 0 {
 		return
 	}
@@ -1566,6 +1569,9 @@ func (r *Renderer) singleOp(body []paint.Op, c clipState) bool {
 		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath, paint.Checker:
 			n++
 		case paint.Text:
+			if o.Stroke.Visible() {
+				return false
+			}
 			for _, g := range o.Glyphs {
 				if g.Src != nil {
 					n++
@@ -1889,6 +1895,9 @@ func (r *Renderer) opBoundsIn(op paint.Op, m geom.Affine, xf bool) image.Rectang
 		return g.Rect.Inset(-g.Margin - 1)
 	case paint.Text:
 		var b image.Rectangle
+		if path := o.StrokePath(); path != nil {
+			b = r.outBounds(rect(path.Bounds()), 2)
+		}
 		for _, g := range o.Glyphs {
 			if g.Src == nil {
 				continue

@@ -148,6 +148,25 @@ func TestNativePatchAndFallbackPixels(t *testing.T) {
 		}
 	}
 }
+func TestNativeTextStrokeMatchesCPU(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	op := textOp("Outline", 18, 14)
+	op.Stroke = paint.TextStroke{Width: 4, Color: color.NRGBA{B: 255, A: 255}}
+	list := &paint.List{Ops: []paint.Op{op}}
+	size := geom.Size{W: 100, H: 58}
+	for _, scale := range []float32{1, 1.5, 2} {
+		nativeFrame(t, r, list, size, scale)
+		if len(r.nodes) != 1 || r.nodes[0].kind != itemPatch {
+			t.Fatalf("stroke was not retained as a raster patch: %v", r.nodes)
+		}
+		ref := paint.NewCPU()
+		if err := ref.Render(list, size, scale); err != nil {
+			t.Fatal(err)
+		}
+		nearImage(t, nativeSnapshot(t, r), ref.Image(), 4)
+	}
+}
+
 func TestNativeSharedGlyphMutationIsRedrawn(t *testing.T) {
 	r := newNativeTestRenderer(t)
 	op := textOp("A", 10, 10)

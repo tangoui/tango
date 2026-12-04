@@ -752,6 +752,10 @@ func blendPixel(dst *image.RGBA, x, y int, c color.NRGBA, cov uint32) {
 }
 
 func (r *CPU) text(o Text) {
+	r.drawTextStroke(o)
+	if o.Color.A == 0 {
+		return
+	}
 	// The identity and uniform scale+translate transforms keep glyphs
 	// upright, so the cached masks apply at size·k. With no transform
 	// this is exactly GlyphPlacement (k = scale, e = 0).

@@ -151,11 +151,19 @@ var (
 	CheckerDark  = color.NRGBA{0xe6, 0xe6, 0xe6, 0xff}
 )
 
-// Text draws glyphs.
+// TextStroke defines a rounded, solid glyph outline. Width is the reach
+// of the stroke outside the glyph, in logical pixels.
+type TextStroke struct {
+	Width float32
+	Color color.NRGBA
+}
+
+// Text draws glyphs, with an optional outline behind the fill.
 type Text struct {
 	Origin geom.Point
 	Glyphs []Glyph
 	Color  color.NRGBA
+	Stroke TextStroke
 }
 
 // Image draws img scaled into Rect, optionally clipped to rounded corners.
@@ -372,7 +380,15 @@ func (l *List) Glyphs(origin geom.Point, g []Glyph, c color.NRGBA) {
 	if len(g) == 0 || c.A == 0 {
 		return
 	}
-	l.Ops = append(l.Ops, Text{origin, g, c})
+	l.Ops = append(l.Ops, Text{Origin: origin, Glyphs: g, Color: c})
+}
+
+// GlyphsWithStroke draws a glyph run with an outline behind its fill.
+func (l *List) GlyphsWithStroke(origin geom.Point, g []Glyph, c color.NRGBA, stroke TextStroke) {
+	if len(g) == 0 || c.A == 0 && !stroke.Visible() {
+		return
+	}
+	l.Ops = append(l.Ops, Text{Origin: origin, Glyphs: g, Color: c, Stroke: stroke})
 }
 
 // DrawImage draws img into r.

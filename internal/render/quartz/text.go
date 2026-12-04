@@ -9,6 +9,9 @@ import (
 )
 
 func (s *scene) textItem(op paint.Text, clip image.Rectangle) error {
+	if op.Stroke.Visible() {
+		return s.rasterText(op, clip)
+	}
 	if op.Color.A == 0 {
 		return nil
 	}
@@ -82,6 +85,9 @@ func (s *scene) textItem(op paint.Text, clip image.Rectangle) error {
 }
 func (s *scene) rasterText(op paint.Text, clip image.Rectangle) error {
 	var b image.Rectangle
+	if path := op.StrokePath(); path != nil {
+		b = rectBounds(path.Bounds(), s.scale).Inset(-1)
+	}
 	for _, g := range op.Glyphs {
 		if g.Src == nil {
 			continue

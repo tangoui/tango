@@ -57,6 +57,7 @@ type Label struct {
 	st       text.Style
 	col      theme.Color
 	colSet   bool
+	stroke   paint.TextStroke
 	opt      text.Options
 	dirSet   bool // opt.Direction set by TextDir (else it follows the scope)
 	align    TextAlign
@@ -215,7 +216,7 @@ func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 				col = tk.MarkColor
 			}
 		}
-		l.Glyphs(geom.Pt(x, r.Y), lay.Glyphs, col)
+		l.GlyphsWithStroke(geom.Pt(x, r.Y), lay.Glyphs, col, t.stroke)
 		t.decorate(l, lay, func(int) float32 { return x }, r.Y, col)
 		return
 	}
@@ -224,7 +225,7 @@ func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 		ln := &lay.Lines[i]
 		return x + alignLine(t.align, r.W, ln.Width, ln.RTL)
 	}
-	paintAlignedGlyphs(l, lay, lineX, r.Y, col)
+	paintAlignedGlyphsWithStroke(l, lay, lineX, r.Y, col, t.stroke)
 	t.decorate(l, lay, lineX, r.Y, col)
 }
 
@@ -271,12 +272,16 @@ func alignLine(a TextAlign, w, lw float32, rtl bool) float32 {
 // paintAlignedGlyphs draws lay with every line starting at lineX(line)
 // (y is the layout top). Glyphs are assigned to lines by their baseline.
 func paintAlignedGlyphs(l *paint.List, lay *text.Layout, lineX func(int) float32, y float32, col theme.Color) {
+	paintAlignedGlyphsWithStroke(l, lay, lineX, y, col, paint.TextStroke{})
+}
+
+func paintAlignedGlyphsWithStroke(l *paint.List, lay *text.Layout, lineX func(int) float32, y float32, col theme.Color, stroke paint.TextStroke) {
 	if len(lay.Lines) <= 1 {
 		x := float32(0)
 		if len(lay.Lines) == 1 {
 			x = lineX(0)
 		}
-		l.Glyphs(geom.Pt(x, y), lay.Glyphs, col)
+		l.GlyphsWithStroke(geom.Pt(x, y), lay.Glyphs, col, stroke)
 		return
 	}
 	gs := lay.Glyphs
@@ -292,10 +297,17 @@ func paintAlignedGlyphs(l *paint.List, lay *text.Layout, lineX func(int) float32
 			}
 		}
 		if end > start {
-			l.Glyphs(geom.Pt(lineX(i), y), gs[start:end], col)
+			l.GlyphsWithStroke(geom.Pt(lineX(i), y), gs[start:end], col, stroke)
 		}
 		start = end
 	}
+}
+
+// Stroke draws a solid outline behind the glyph fill. Width is the reach
+// outside the glyph in logical pixels. The outline does not affect layout.
+func (t *Label) Stroke(width float32, col theme.Color) *Label {
+	t.stroke = paint.TextStroke{Width: width, Color: col}
+	return t
 }
 
 // Size sets the font size (line height follows the theme).
