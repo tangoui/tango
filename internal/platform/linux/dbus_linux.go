@@ -42,6 +42,7 @@ var gd struct {
 	vTypeString func(v ptr) ptr
 	vBoolean    func(v ptr) bool
 	vInt32      func(v ptr) int32
+	vInt64      func(v ptr) int64
 	vDouble     func(v ptr) float64
 	vVariant    func(v ptr) ptr
 	vHandle     func(v ptr) int32
@@ -75,6 +76,7 @@ func loadDBus() error {
 		bd.req(&gd.vTypeString, "g_variant_get_type_string", g)
 		bd.req(&gd.vBoolean, "g_variant_get_boolean", g)
 		bd.req(&gd.vInt32, "g_variant_get_int32", g)
+		bd.req(&gd.vInt64, "g_variant_get_int64", g)
 		bd.req(&gd.vDouble, "g_variant_get_double", g)
 		bd.req(&gd.vVariant, "g_variant_get_variant", g)
 		bd.req(&gd.vHandle, "g_variant_get_handle", g)

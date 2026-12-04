@@ -1,0 +1,30 @@
+pkg github.com/tangoui/tango/sys/nowplaying, const Paused Playback = 1
+pkg github.com/tangoui/tango/sys/nowplaying, const Playing Playback = 2
+pkg github.com/tangoui/tango/sys/nowplaying, const Stopped Playback = 0
+pkg github.com/tangoui/tango/sys/nowplaying, func New(*tango.App, Options) (*Session, error)
+pkg github.com/tangoui/tango/sys/nowplaying, method (*Session) Close() error
+pkg github.com/tangoui/tango/sys/nowplaying, method (*Session) Update(State) error
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, ID string
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Name string
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Next func()
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Pause func()
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Play func()
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Previous func()
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Seek func(time.Duration)
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, Toggle func()
+pkg github.com/tangoui/tango/sys/nowplaying, type Options struct, noncomparable
+pkg github.com/tangoui/tango/sys/nowplaying, type Playback uint8
+pkg github.com/tangoui/tango/sys/nowplaying, type Session struct
+pkg github.com/tangoui/tango/sys/nowplaying, type Session struct, noncomparable
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Album string
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Artist string
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Duration time.Duration
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Playback Playback
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Position time.Duration
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Rate float64
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, Title string
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, TrackID string
+pkg github.com/tangoui/tango/sys/nowplaying, type State struct, noncomparable
+pkg github.com/tangoui/tango/sys/nowplaying, var ErrClosed error
