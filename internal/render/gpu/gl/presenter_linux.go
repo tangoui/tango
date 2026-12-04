@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -105,6 +106,7 @@ var gtkGL struct {
 	makeCurrent   func(area uintptr)
 	getError      func(area uintptr) uintptr // const GError*
 	getContext    func(area uintptr) uintptr
+	setHasAlpha   func(area uintptr, enabled int32)
 	queueRender   func(area uintptr)
 	getRealized   func(widget uintptr) int32
 	allocW        func(widget uintptr) int32
@@ -134,6 +136,7 @@ func loadGTK() error {
 				"gtk_gl_area_make_current":        &gtkGL.makeCurrent,
 				"gtk_gl_area_get_error":           &gtkGL.getError,
 				"gtk_gl_area_get_context":         &gtkGL.getContext,
+				"gtk_gl_area_set_has_alpha":       &gtkGL.setHasAlpha,
 				"gtk_gl_area_queue_render":        &gtkGL.queueRender,
 				"gtk_widget_get_realized":         &gtkGL.getRealized,
 				"gtk_widget_get_allocated_width":  &gtkGL.allocW,
@@ -368,6 +371,12 @@ func newPresenter(glarea uintptr) (p *presenter, err error) {
 	if p.handler == 0 {
 		p.Close()
 		return nil, errors.New("gl: NewPresenter: cannot connect the GtkGLArea's render signal")
+	}
+	if strings.HasPrefix(p.glRenderer, "virgl") {
+		// With virgl on Apple Core OpenGL, the blit from our RGBA8
+		// texture into GTK's RGB8 renderbuffer leaves it unchanged.
+		// GTK allocates an RGBA texture for GL areas with alpha.
+		gtkGL.setHasAlpha(glarea, 1)
 	}
 	p.r = &presenterRenderer{Renderer: gpu.NewRenderer(p.dev), p: p}
 	return p, nil
