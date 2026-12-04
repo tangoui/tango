@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/videoview"
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -158,7 +159,7 @@ func (r *windowsOutput) Close() {
 	}
 }
 
-// Before releasing a texture, wait for the last UI draw holding it to return.
+// Wait for the last UI or upload reader before freeing frame storage.
 func (r *windowsOutput) releaseSlots() (free [4]videoview.D3D11Texture) {
 	if !r.stopped || r.active != 0 {
 		return
@@ -168,8 +169,10 @@ func (r *windowsOutput) releaseSlots() (free [4]videoview.D3D11Texture) {
 		r.unregister = nil
 	}
 	for i := range r.slots {
-		free[i] = r.slots[i].texture
-		r.slots[i] = windowsFrame{}
+		frame := &r.slots[i]
+		free[i] = frame.texture
+		frame.releasePixels()
+		*frame = windowsFrame{}
 	}
 	return free
 }
@@ -321,6 +324,10 @@ func (r *windowsOutput) createContext(device videoview.D3D11Device) (uintptr, bo
 	var context uintptr
 	var nativeErr error
 	if !r.cfg.Software {
+		// libmpv otherwise preloads all compatible interops, including a
+		// separate D3D9Ex device that this D3D11 output never selects by
+		// default. Older DLLs may not support selecting the interop.
+		_ = r.client.Command("set", "gpu-hwdec-interop", "d3d11va")
 		nativeErr = device.VideoContext(func(d3d uintptr) error {
 			name := [...]byte{'d', '3', 'd', '1', '1', 0}
 			params := [...]renderParam{{renderAPIType, unsafe.Pointer(&name[0])}, {renderD3D11Init, unsafe.Pointer(&d3d)}, {}}
@@ -380,12 +387,9 @@ func (r *windowsOutput) drawD3D11(device videoview.D3D11Device, context uintptr,
 
 func (r *windowsOutput) drawSoftware(context uintptr, frame *windowsFrame, size image.Point) error {
 	if frame.size != size {
-		const alignment = 64
-		frame.stride = (size.X*4 + alignment - 1) &^ (alignment - 1)
-		bytes := frame.stride * size.Y
-		pixels := make([]byte, bytes+alignment-1)
-		offset := int(-uintptr(unsafe.Pointer(&pixels[0])) & (alignment - 1))
-		frame.size, frame.pixels = size, pixels[offset:offset+bytes]
+		if err := frame.resizePixels(size); err != nil {
+			return err
+		}
 	}
 	dimensions := [...]int32{int32(size.X), int32(size.Y)}
 	format := [...]byte{'b', 'g', 'r', '0', 0}
@@ -408,4 +412,28 @@ func (r *windowsOutput) drawSoftware(context uintptr, frame *windowsFrame, size 
 		words[i] |= 0xff000000ff000000
 	}
 	return nil
+}
+
+// The page-aligned BGRA buffers have the same lifetime as their frame slots
+// and live outside the Go heap so they do not grow the GC heap goal.
+func (f *windowsFrame) resizePixels(size image.Point) error {
+	const alignment = 64
+	stride := (size.X*4 + alignment - 1) &^ (alignment - 1)
+	length := stride * size.Y
+	addr, err := windows.VirtualAlloc(0, uintptr(length), windows.MEM_RESERVE|windows.MEM_COMMIT, windows.PAGE_READWRITE)
+	if err != nil {
+		return err
+	}
+	// VirtualAlloc returns a Windows-owned address, outside the Go heap.
+	ptr := *(*unsafe.Pointer)(unsafe.Pointer(&addr))
+	f.releasePixels()
+	f.size, f.stride, f.pixels = size, stride, unsafe.Slice((*byte)(ptr), length)
+	return nil
+}
+
+func (f *windowsFrame) releasePixels() {
+	if len(f.pixels) != 0 {
+		_ = windows.VirtualFree(uintptr(unsafe.Pointer(&f.pixels[0])), 0, windows.MEM_RELEASE)
+		f.pixels = nil
+	}
 }

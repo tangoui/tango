@@ -33,6 +33,9 @@ func (p *Player) Open(source string, opts OpenOptions) error {
 	if err != nil {
 		return err
 	}
+	if d, ok := p.output.(*displayOutput); ok {
+		options = mpv.OutputFileOptions(source, options, d.software)
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := p.available(); err != nil {
