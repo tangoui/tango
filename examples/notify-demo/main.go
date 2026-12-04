@@ -112,7 +112,7 @@ func clipboardChecks(a *tango.App) {
 }
 
 func hotkeyChecks(a *tango.App) {
-	const acc = "CmdOrCtrl+Alt+Shift+F19"
+	const acc = "CmdOrCtrl+Alt+Shift+Y"
 	h, err := hotkey.Register(a, acc, func() {})
 	if err != nil {
 		report("hotkey-register", false, "%v", err)

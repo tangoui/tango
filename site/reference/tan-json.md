@@ -114,7 +114,7 @@
 | 字段 | 说明 |
 |---|---|
 | `linux.package` | deb / rpm 的包名，默认由应用名转为小写并用 `-` 连接单词 |
-| `linux.maintainer` | Debian 的 `Maintainer` 和 RPM 的 `Packager`，格式为 `Name <email>` |
+| `linux.maintainer` | Debian 的 `Maintainer` 和 RPM 的 `Packager`，格式为 `Name <email>`。留空时 Debian 使用应用名和占位邮箱 `maintainer@example.invalid`，RPM 省略此字段 |
 | `linux.description` | 首行为摘要，后面为详细说明。默认用应用名 |
 | `linux.homepage` | 软件包主页 URL |
 | `linux.license` | RPM 许可证，默认 `Proprietary` |

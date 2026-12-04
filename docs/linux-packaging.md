@@ -43,7 +43,7 @@ Linux 格式只能用于 Linux 目标（`-platform` 里混了其他系统会报�
 | 字段 | 用途 | 默认 |
 |---|---|---|
 | `package` | deb/rpm 包名，须符合 Debian Policy 5.6.1：小写字母、数字、`+ - .`，至少两个字符 | `name` 转小写、单词用 `-` 连接（`My App` → `my-app`）；不足两个字符时用 `id` 的小写 |
-| `maintainer` | deb `Maintainer`、rpm `Packager` | 无。Debian Policy 要求有 Maintainer，缺失时 tan 会警告，dpkg 也会警告但仍可安装 |
+| `maintainer` | deb `Maintainer`、rpm `Packager` | deb 使用应用名和占位邮箱 `maintainer@example.invalid`，rpm 省略此字段。发布时可填写真实维护者的 `Name <email>` |
 | `description` | 第一行是摘要（deb `Description` 首行、rpm `Summary`），其余是长描述 | `name` |
 | `homepage` | deb `Homepage`、rpm `URL` | 无 |
 | `license` | rpm `License`，也写进 deb 的 copyright 文件 | rpm 写 `Proprietary` |

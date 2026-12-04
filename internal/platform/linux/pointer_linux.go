@@ -78,7 +78,7 @@ func (b *backend) ReadPointer() (platform.PointerState, error) {
 		view := wx.widgetGetWindow(s.web)
 		if view != 0 && xPointer.translate(d, root, xPointer.xid(view), x, y, &relativeX, &relativeY, &hit) != 0 {
 			pointer.X, pointer.Y = int(relativeX/scale), int(relativeY/scale)
-			width, height := s.Size()
+			width, height := s.nativeSize()
 			pointer.InContent = pointer.X >= 0 && pointer.Y >= 0 && pointer.X < width && pointer.Y < height
 		}
 		break

@@ -75,6 +75,7 @@ type ViewW struct {
 	scheme       *Scheme
 	done         bool // input applied (applyInput)
 	onPaste      func(string, func(string))
+	pasteImage   func() bool
 	openLink     func(string)
 	matchLink    func(string) []LinkMatch
 	clip         string // the clipboard, read for a paste (readPaste)
@@ -532,6 +533,7 @@ type effect struct {
 	send   []byte
 	typed  bool
 	paste  string
+	image  bool // a paste shortcut found no clipboard text (OnPasteImage)
 	isLink bool
 	isCopy bool
 	copy   string
@@ -549,6 +551,10 @@ func (w *ViewW) runEffects(out []effect) {
 		case e.paste != "":
 			w.Paste(e.paste)
 			w.c.Invalidate()
+		case e.image:
+			if w.pasteImage != nil && w.pasteImage() {
+				w.c.Invalidate()
+			}
 		case e.isCopy:
 			if win != nil {
 				win.WriteClipboard(e.copy)
@@ -730,6 +736,8 @@ func (w *ViewW) shortcut(v *vt.Terminal, e input.KeyEvent, out *[]effect) bool {
 		// one pastes nothing, so it neither scrolls nor clears.
 		if w.clip != "" {
 			*out = append(*out, effect{paste: w.clip})
+		} else if w.pasteImage != nil {
+			*out = append(*out, effect{image: true})
 		}
 	case "selectAll":
 		w.selectAll(v)

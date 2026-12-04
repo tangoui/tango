@@ -30,15 +30,47 @@ func runsMemoView(t *testing.T) (*State, func() *ViewW) {
 func runsMemoDoc(t *testing.T, text string) (*State, func() *ViewW) {
 	t.Helper()
 	goText(t)
-	var doc strings.Builder
-	doc.WriteString(text)
-	st := NewState(doc.String(), "memo.go", theme.Base("vs-dark"))
+	st := NewState(text, "memo.go", theme.Base("vs-dark"))
 	t.Cleanup(st.Close)
-	st.Highlighter().HighlightFor(st.hlKey, st.Snapshot(), st.Snapshot().LineCount(), time.Second)
+	hl := st.Highlighter()
+	tree := st.Model.brackets()
+	snap := st.Snapshot()
+	hl.HighlightFor(st.hlKey, snap, snap.LineCount(), 0) // keep this fixture's tokens in the view window
+	ready := make(chan struct{}, 1)
+	hl.Start(t.Context(), nil, func() {
+		select {
+		case ready <- struct{}{}:
+		default:
+		}
+	})
 	d, vw := viewDriver(st, 640, 400, nil)
+	var prepared buffer.Snapshot
 	frame := func() *ViewW {
 		snap := st.Snapshot()
-		st.Highlighter().HighlightFor(st.hlKey, snap, snap.LineCount(), time.Second)
+		if snap != prepared {
+			deadline := time.NewTimer(time.Minute)
+			defer deadline.Stop()
+			for !hl.Done(snap) {
+				select {
+				case <-ready:
+				case <-deadline.C:
+					t.Fatalf("syntax highlighting did not finish for snapshot %d", snap.Version())
+				}
+			}
+			// A paint can stop partway through bracket matching when its
+			// frame budget expires. Resolve all pairs before comparing paints.
+			if !tree.ensure(modelBrackets{st.Model}, snap.LineCount(), time.Time{}) {
+				t.Fatal("bracket tree did not finish after highlighting")
+			}
+			lines := make([]int, snap.LineCount())
+			for line := range lines {
+				lines[line] = line
+			}
+			if _, done := st.bracketColors(tree, lines, paletteOf(st.Theme), time.Time{}, nil); !done {
+				t.Fatal("bracket colors did not finish")
+			}
+			prepared = snap
+		}
 		d.Frame()
 		return *vw
 	}

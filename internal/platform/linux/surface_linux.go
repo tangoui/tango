@@ -4,7 +4,9 @@ package linux
 
 import (
 	"errors"
+	"math"
 	"os"
+	"time"
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
@@ -42,14 +44,17 @@ type surface struct {
 
 	laneCaps []string // fixed at WebView surface creation
 
-	resizable  bool
-	minW, minH int
-	debug      bool
-	closed     bool
-	lastW      int32
-	lastH      int32
-	ext        surfaceExt // window extensions (surface_ext_linux.go)
-	wext       *webExt    // WebView extensions (webview_ext_linux.go); nil for canvas surfaces
+	resizable   bool
+	minW, minH  int
+	debug       bool
+	closed      bool
+	lastW       int32
+	lastH       int32
+	resizeW     int
+	resizeH     int
+	resizeUntil time.Time
+	ext         surfaceExt // window extensions (surface_ext_linux.go)
+	wext        *webExt    // WebView extensions (webview_ext_linux.go); nil for canvas surfaces
 }
 
 func (b *backend) NewSurface(id platform.SurfaceID, o platform.SurfaceOptions) (platform.Surface, error) {
@@ -299,6 +304,9 @@ func (s *surface) onConfigure(_, _ ptr) ptr {
 	gtkWindowGetSize(s.win, &w, &h)
 	if w != s.lastW || h != s.lastH {
 		s.lastW, s.lastH = w, h
+		if int(w) == s.resizeW && int(h) == s.resizeH {
+			s.resizeUntil = time.Time{}
+		}
 		s.b.host.OnSurfaceEvent(s.id, platform.SurfaceEvent{Kind: platform.SurfaceResized, Width: int(w), Height: int(h)})
 	}
 	return 0
@@ -421,15 +429,32 @@ func (s *surface) SetTitle(title string) {
 }
 
 func (s *surface) SetSize(w, h int) {
-	if !s.closed && w > 0 && h > 0 {
-		s.applySize(w, h)
+	if s.closed || w <= 0 || h <= 0 || w > math.MaxInt32 || h > math.MaxInt32 {
+		return
 	}
+	// GTK queues the resize with the window manager. Make the latest
+	// request readable immediately, with a limit in case the manager
+	// refuses or constrains it. Resize events still report actual sizes.
+	now := time.Now()
+	nativeW, nativeH := s.nativeSize()
+	if w != nativeW || h != nativeH || now.Before(s.resizeUntil) {
+		s.resizeW, s.resizeH = w, h
+		s.resizeUntil = now.Add(500 * time.Millisecond)
+	}
+	s.applySize(w, h)
 }
 
 func (s *surface) Size() (int, int) {
 	if s.closed {
 		return 0, 0
 	}
+	if !s.resizeUntil.IsZero() && time.Now().Before(s.resizeUntil) {
+		return s.resizeW, s.resizeH
+	}
+	return s.nativeSize()
+}
+
+func (s *surface) nativeSize() (int, int) {
 	var w, h int32
 	gtkWindowGetSize(s.win, &w, &h)
 	return int(w), int(h)

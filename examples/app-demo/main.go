@@ -129,10 +129,17 @@ func runSmoke(app *tango.App, gotURL <-chan string, gotFiles <-chan []string, go
 		fail(err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), scaled(5*time.Second))
+	limit := scaled(5 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, exe, "demo://hello?from=second").CombinedOutput()
 	note("second instance said: " + strings.TrimSpace(string(out)))
+	if ctx.Err() != nil {
+		// On Windows the killed process reports "exit status 1", which reads
+		// like a forwarding failure; it only ran out of time.
+		fail(fmt.Sprintf("second instance did not finish within %v (set TANGO_SMOKE_TIMEOUT_SCALE on slow machines)", limit))
+		return
+	}
 	if err != nil || !strings.Contains(string(out), "forwarded") {
 		fail(fmt.Sprintf("second instance did not forward: %v", err))
 		return
