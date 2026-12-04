@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -140,7 +141,26 @@ func TestGoldenTextStrokeGPU(t *testing.T) {
 	}
 }
 
+// textStyleChildEnv marks the child process that runs TestGoldenTextStyleGPU.
+const textStyleChildEnv = "TANGO_METAL_TEXT_STYLE_CHILD"
+
+// TestGoldenTextStyleGPU registers fonts, and registered fonts take priority
+// over system fonts for the rest of the process with no way to unregister
+// them. It runs in a child process so later tests in this binary (notably
+// TestGoldenPagesGPUSystemText) still shape with the system fonts.
 func TestGoldenTextStyleGPU(t *testing.T) {
+	if os.Getenv(textStyleChildEnv) == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestGoldenTextStyleGPU$", "-test.v")
+		cmd.Env = append(os.Environ(), textStyleChildEnv+"=1")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("child process: %v\n%s", err, out)
+		}
+		if !strings.Contains(string(out), "--- PASS: TestGoldenTextStyleGPU") {
+			t.Fatalf("child process did not run the test:\n%s", out)
+		}
+		return
+	}
 	for name, data := range map[string][]byte{"Style Test Sans": goregular.TTF, "Style Test Mono": gomono.TTF} {
 		if err := text.RegisterFont(name, data); err != nil {
 			t.Fatal(err)
