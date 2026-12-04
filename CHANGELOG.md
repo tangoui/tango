@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 变更
+
+- 实验性 `video` 包将播放位置、缓冲状态和缓冲百分比迁到 `video.Progress`。原来在 `video.Changed` 分支更新进度条、时间文字或缓冲提示的应用，需要处理 `Progress` 并读取 `Event.State`。普通进度默认每 250 ms 合并发送，`Options.ProgressInterval` 可调整间隔，负值关闭节流。载入、seek 完成和播放结束会立即发送进度快照。
+
 ### 新增
 
 - `(*App).Pointer()` 返回主鼠标键状态、逻辑屏幕坐标和光标下最前面的应用窗口，供跨窗口拖动使用。支持 macOS、Windows 和 Linux X11。Wayland 上返回 `ErrUnsupported`。

@@ -30,6 +30,7 @@ type VideoW struct {
 // Video adds a video view with a placeholder and optional overlay children.
 // Enable video.Options.Video when creating the player. Mount the player in
 // one view for its lifetime. The default fit is VideoContain.
+// For overlay controls that show progress, update them from video.Progress.
 func Video(c *Context, player *video.Player, opts ...layout.Option) *VideoW {
 	b := c.box("video", layout.Stack, opts).Clip()
 	b.n.ln.Measure = func(maxW, maxH float32) geom.Size {
@@ -68,7 +69,12 @@ func (w *VideoW) paint(c *Context, list *paint.List, bounds geom.Rect, player *v
 	scale = min(scale, 8192/max(rect.W, rect.H))
 	size := image.Pt(max(1, int(math.Round(float64(rect.W*scale)))),
 		max(1, int(math.Round(float64(rect.H*scale)))))
-	invalidator := State(c, w.box.n.id, func() func() { return c.Invalidator() })
+	invalidator := State(c, w.box.n.id, func() func() {
+		if win, ok := c.win.(interface{ InvalidateVideo() }); ok {
+			return win.InvalidateVideo
+		}
+		return c.Invalidator()
+	})
 	frame := videoview.Draw(player, size, c.Now(), c.runner.renderer, *invalidator)
 	if frame.Finish != nil {
 		c.runner.presentCallbacks = append(c.runner.presentCallbacks, frame.Finish)

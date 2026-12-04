@@ -108,6 +108,7 @@ const zhSidebar: DefaultTheme.Sidebar = {
         { text: "窗口与外观", link: "/guide/window" },
         { text: "菜单与托盘", link: "/guide/menu-tray" },
         { text: "自绘 UI", link: "/guide/ui" },
+        { text: "视频播放", link: "/guide/video" },
         { text: "组件文档", link: "/components/" },
         { text: "移动端", link: "/guide/mobile" },
         { text: "多语言", link: "/guide/i18n" },

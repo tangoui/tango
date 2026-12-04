@@ -148,6 +148,7 @@ type canvas struct {
 	// Guarded by canvasQueue.mu.
 	queued    bool
 	qFrame    bool
+	qVideo    bool
 	qDrawable bool
 	qAt       time.Time
 	qFocus    bool
@@ -423,6 +424,10 @@ func (c *canvas) Invalidate() {
 	c.enqueue(func(c *canvas) { c.qFrame = true })
 }
 
+func (c *canvas) InvalidateVideo() {
+	c.enqueue(func(c *canvas) { c.qVideo = true })
+}
+
 // InvalidateDrawable runs the frame that was waiting for a Metal drawable.
 // It uses the same coalescing queue as ordinary invalidations.
 func (c *canvas) InvalidateDrawable() {
@@ -450,14 +455,15 @@ func canvasPerform() {
 	type req struct {
 		c        *canvas
 		frame    bool
+		video    bool
 		drawable bool
 		at       time.Time
 		focus    bool
 	}
 	reqs := make([]req, len(list))
 	for i, c := range list {
-		reqs[i] = req{c, c.qFrame, c.qDrawable, c.qAt, c.qFocus}
-		c.queued, c.qFrame, c.qDrawable, c.qAt, c.qFocus = false, false, false, time.Time{}, false
+		reqs[i] = req{c, c.qFrame, c.qVideo, c.qDrawable, c.qAt, c.qFocus}
+		c.queued, c.qFrame, c.qVideo, c.qDrawable, c.qAt, c.qFocus = false, false, false, false, time.Time{}, false
 	}
 	canvasQueue.mu.Unlock()
 	withPool(func() {
@@ -482,9 +488,12 @@ func canvasPerform() {
 					c.armTimer()
 				}
 			}
-			if r.drawable && c.metalLayer != 0 && !c.inFrame && !c.threadPrepared {
+			if r.video && !r.frame && !r.focus && !r.drawable && r.at.IsZero() && c.canDrawVideoImmediately(time.Now()) {
+				c.pauseDisplayLink()
 				c.setNeedsDisplay()
-			} else if r.frame || r.drawable {
+			} else if r.drawable && c.metalLayer != 0 && !c.inFrame && !c.threadPrepared {
+				c.setNeedsDisplay()
+			} else if r.frame || r.video || r.drawable {
 				if f := c.threadClock.Load(); f != nil {
 					f.request()
 				} else {
@@ -493,6 +502,21 @@ func canvasPerform() {
 			}
 		}
 	})
+}
+
+// Slow video can draw directly on the main thread after an idle interval.
+// Keep display pacing for faster video and requests already waiting on a
+// refresh or a UI deadline.
+func (c *canvas) canDrawVideoImmediately(now time.Time) bool {
+	if c.metalLayer == 0 || c.link == 0 || c.threadPrepared || c.inFrame ||
+		c.frameWanted || !c.timerAt.IsZero() {
+		return false
+	}
+	interval := c.ticks.get()
+	if interval == 0 {
+		interval = frameInterval
+	}
+	return now.Sub(c.lastFrame) >= 2*interval
 }
 
 // requestFrame asks for a CanvasFrame at the next display refresh.
@@ -560,7 +584,13 @@ func (c *canvas) displayTick() {
 		return
 	}
 	c.idleTicks++
-	if c.idleTicks >= linkIdleTicks && c.linkRunning {
+	if c.idleTicks >= linkIdleTicks {
+		c.pauseDisplayLink()
+	}
+}
+
+func (c *canvas) pauseDisplayLink() {
+	if c.linkRunning {
 		c.linkRunning = false
 		c.ticks.pause()
 		send(c.link, "setPaused:", 1)

@@ -32,6 +32,8 @@ const (
 	PropertyChanged
 	Overflow
 	Shutdown
+	Seek
+	PlaybackRestart
 )
 
 type EndReason uint8

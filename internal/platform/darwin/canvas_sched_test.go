@@ -7,6 +7,27 @@ import (
 	"time"
 )
 
+func TestVideoFrameRespectsDisplayPacing(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c := canvas{metalLayer: 1, link: 1, lastFrame: now.Add(-16 * time.Millisecond)}
+	if c.canDrawVideoImmediately(now) {
+		t.Fatal("a 60 fps request must stay paced by the display link")
+	}
+	c.lastFrame = now.Add(-41 * time.Millisecond)
+	if !c.canDrawVideoImmediately(now) {
+		t.Fatal("a slow video request with no pending UI work should draw immediately")
+	}
+	c.frameWanted = true
+	if c.canDrawVideoImmediately(now) {
+		t.Fatal("a pending UI frame must retain display-link pacing")
+	}
+	c.frameWanted = false
+	c.timerAt = now.Add(time.Millisecond)
+	if c.canDrawVideoImmediately(now) {
+		t.Fatal("a pending UI deadline must retain display-link pacing")
+	}
+}
+
 func TestTimerTarget(t *testing.T) {
 	base := time.Unix(1000, 0)
 	at, thr := base.Add(30*time.Millisecond), base.Add(10*time.Millisecond)

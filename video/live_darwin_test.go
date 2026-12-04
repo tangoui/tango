@@ -18,6 +18,71 @@ import (
 	"github.com/tangoui/tango/video/internal/mpv"
 )
 
+func TestLiveProgress(t *testing.T) {
+	dir := os.Getenv("TANGO_MPV_MEDIA_DIR")
+	if dir == "" {
+		t.Skip("set TANGO_MPV_MEDIA_DIR to the P0 media directory")
+	}
+	var dispatch dispatcher
+	var events []Event
+	p, err := newNativePlayer(dispatch.post, Options{OnEvent: func(e Event) { events = append(events, e) }},
+		nil, []mpv.Option{{Name: "ao", Value: "null"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.Open(filepath.Join(dir, "h264-60.mp4"), OpenOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		dispatch.drain()
+		return p.State().Phase == Ready && p.State().Position >= time.Second
+	})
+	start := time.Now()
+	events = nil
+	for time.Since(start) < 2200*time.Millisecond {
+		dispatch.drain()
+		time.Sleep(5 * time.Millisecond)
+	}
+	dispatch.drain()
+	count := 0
+	var last time.Duration
+	for _, e := range events {
+		if e.Kind == Progress {
+			count++
+			if e.State.Position <= last {
+				t.Fatalf("progress did not advance: %v after %v", e.State.Position, last)
+			}
+			last = e.State.Position
+		} else if e.Kind == Error {
+			t.Fatal(e.Err)
+		}
+	}
+	maxCount := int(time.Since(start)/(250*time.Millisecond)) + 2
+	if count < 4 || count > maxCount {
+		t.Fatalf("got %d progress events in %v, want 4–%d", count, time.Since(start), maxCount)
+	}
+	t.Logf("received %d ordinary progress events in %v", count, time.Since(start))
+
+	if err := p.Pause(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return p.State().Paused })
+	events = nil
+	if err := p.Seek(10*time.Second, SeekExact); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool {
+		dispatch.drain()
+		for _, e := range events {
+			if e.Kind == Progress && e.State.Position >= 10*time.Second && e.State.Position < 11*time.Second {
+				return true
+			}
+		}
+		return false
+	})
+}
+
 func TestLiveHeadless(t *testing.T) {
 	dir := os.Getenv("TANGO_MPV_MEDIA_DIR")
 	if dir == "" {

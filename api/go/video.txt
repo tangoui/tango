@@ -10,6 +10,7 @@ pkg github.com/tangoui/tango/video, const HardwareOn HardwareDecoding = 1
 pkg github.com/tangoui/tango/video, const Idle Phase = 0
 pkg github.com/tangoui/tango/video, const Loaded EventKind = 1
 pkg github.com/tangoui/tango/video, const Loading Phase = 1
+pkg github.com/tangoui/tango/video, const Progress EventKind = 4
 pkg github.com/tangoui/tango/video, const Ready Phase = 2
 pkg github.com/tangoui/tango/video, const SeekExact SeekMode = 0
 pkg github.com/tangoui/tango/video, const SeekKeyframe SeekMode = 1
@@ -66,6 +67,7 @@ pkg github.com/tangoui/tango/video, type Options struct
 pkg github.com/tangoui/tango/video, type Options struct, Diagnostics bool
 pkg github.com/tangoui/tango/video, type Options struct, LibraryPath string
 pkg github.com/tangoui/tango/video, type Options struct, OnEvent func(Event)
+pkg github.com/tangoui/tango/video, type Options struct, ProgressInterval time.Duration
 pkg github.com/tangoui/tango/video, type Options struct, SoftwareVideo bool
 pkg github.com/tangoui/tango/video, type Options struct, Video bool
 pkg github.com/tangoui/tango/video, type Options struct, noncomparable
