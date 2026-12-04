@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/video/internal/mpv"
@@ -23,6 +24,10 @@ type Options struct {
 	LibraryPath string
 	// OnEvent receives playback events on the app's main thread.
 	OnEvent func(Event)
+	// ProgressInterval is the minimum interval between ordinary Progress
+	// events. Zero uses 250 ms and a negative duration disables throttling.
+	// Load, end of playback, and completed seek snapshots bypass the interval.
+	ProgressInterval time.Duration
 	// Video enables frame output for ui.Video. The default is headless.
 	Video bool
 	// SoftwareVideo selects software rendering and BGRA upload on Windows.
@@ -51,8 +56,18 @@ type Player struct {
 	state          State
 	entry, started int64
 	redirectLast   int64
-	pending        []Event
+	pending        []queuedEvent
 	posted         bool
+
+	progressInterval time.Duration
+	progressAt       time.Time
+	progressTimer    *time.Timer
+	seeking          bool
+}
+
+type queuedEvent struct {
+	Event
+	coalesce bool
 }
 
 // frameOutput owns any renderer or native surface attached to an mpv client.
@@ -93,10 +108,10 @@ func newNativePlayer(post func(func()), opts Options, output frameOutput, extra 
 	if err != nil {
 		return nil, err
 	}
-	return newPlayer(client, post, opts.OnEvent, output)
+	return newPlayer(client, post, opts, output)
 }
 
-func newPlayer(client mpv.Client, post func(func()), fn func(Event), output frameOutput) (*Player, error) {
+func newPlayer(client mpv.Client, post func(func()), opts Options, output frameOutput) (*Player, error) {
 	if output != nil {
 		if err := output.attach(client); err != nil {
 			output.close()
@@ -113,7 +128,12 @@ func newPlayer(client mpv.Client, post func(func()), fn func(Event), output fram
 			return nil, err
 		}
 	}
-	p := &Player{client: client, output: output, post: post, onEvent: fn, done: make(chan struct{})}
+	interval := opts.ProgressInterval
+	if interval == 0 {
+		interval = 250 * time.Millisecond
+	}
+	p := &Player{client: client, output: output, post: post, onEvent: opts.OnEvent,
+		done: make(chan struct{}), progressInterval: interval}
 	go p.readEvents()
 	if d, ok := output.(*displayOutput); ok {
 		go p.startDisplay(d)
@@ -130,6 +150,7 @@ func (p *Player) Close() error {
 		p.closedFlag.Store(true)
 		p.nextOpen = nil
 		p.pending = nil
+		p.cancelProgressTimer()
 		p.mu.Unlock()
 
 		p.client.Wakeup()
@@ -176,8 +197,20 @@ func (p *Player) handle(e mpv.Event) {
 		for _, name := range observedProperties {
 			p.updateProperty(name)
 		}
+		p.publishProgress(true)
 		p.emit(Loaded, nil)
 		p.wakeDisplay()
+	case mpv.Seek:
+		if p.state.Phase == Ready && p.entry == p.started {
+			p.seeking = true
+			p.cancelProgressTimer()
+		}
+	case mpv.PlaybackRestart:
+		if p.seeking {
+			p.seeking = false
+			p.updateProperty("time-pos")
+			p.publishProgress(true)
+		}
 	case mpv.PropertyChanged:
 		if p.state.Phase != Ready && e.Property != "pause" {
 			return
@@ -185,7 +218,11 @@ func (p *Player) handle(e mpv.Event) {
 		previous := p.state
 		p.updateProperty(e.Property)
 		if e.Property == "track-list" || p.state != previous {
-			p.emit(Changed, nil)
+			if progressProperty(e.Property) {
+				p.scheduleProgress()
+			} else {
+				p.emit(Changed, nil)
+			}
 		}
 		if e.Property == "video-params" && p.state != previous {
 			p.wakeDisplay()
@@ -198,6 +235,8 @@ func (p *Player) handle(e mpv.Event) {
 		switch e.End {
 		case mpv.EndEOF:
 			p.state.Phase = Ended
+			p.updateProperty("time-pos")
+			p.publishProgress(true)
 			p.emit(Finished, nil)
 		case mpv.EndError:
 			p.fail(e.Err)
@@ -231,11 +270,19 @@ func (p *Player) fail(err error) {
 // emit runs with mu held. Keep terminal events in order while coalescing
 // successive snapshots if the app has not drained its main-thread queue.
 func (p *Player) emit(kind EventKind, err error) {
+	if p.state.Phase != Ready {
+		p.seeking = false
+		p.cancelProgressTimer()
+	}
+	p.enqueueEvent(kind, err, kind == Changed)
+}
+
+func (p *Player) enqueueEvent(kind EventKind, err error, coalesce bool) {
 	if p.onEvent == nil {
 		return
 	}
-	event := Event{Kind: kind, State: p.state, Err: err}
-	if n := len(p.pending); n != 0 && kind == Changed && p.pending[n-1].Kind == Changed {
+	event := queuedEvent{Event: Event{Kind: kind, State: p.state, Err: err}, coalesce: coalesce}
+	if n := len(p.pending); coalesce && n != 0 && p.pending[n-1].coalesce && p.pending[n-1].Kind == kind {
 		p.pending[n-1] = event
 	} else {
 		p.pending = append(p.pending, event)
@@ -259,7 +306,7 @@ func (p *Player) deliver() {
 		if closed {
 			return
 		}
-		p.onEvent(event)
+		p.onEvent(event.Event)
 	}
 }
 

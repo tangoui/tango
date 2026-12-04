@@ -297,6 +297,10 @@ func (c *client) Wait() Event {
 			return result
 		case 8:
 			return Event{Kind: FileLoaded}
+		case 20:
+			return Event{Kind: Seek}
+		case 21:
+			return Event{Kind: PlaybackRestart}
 		case 22:
 			return Event{Kind: PropertyChanged, Property: copyCString(*(**byte)(event.data))}
 		case 24:

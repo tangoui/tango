@@ -30,6 +30,7 @@ type VideoW struct {
 // Video adds a video view with a placeholder and optional overlay children.
 // Enable video.Options.Video when creating the player. Mount the player in
 // one view for its lifetime. The default fit is VideoContain.
+// For overlay controls that show progress, update them from video.Progress.
 func Video(c *Context, player *video.Player, opts ...layout.Option) *VideoW {
 	b := c.box("video", layout.Stack, opts).Clip()
 	b.n.ln.Measure = func(maxW, maxH float32) geom.Size {

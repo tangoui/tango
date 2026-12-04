@@ -75,7 +75,7 @@ func TestPlayerStateAndDispatch(t *testing.T) {
 	}}
 	var d dispatcher
 	var got []Event
-	p, err := newPlayer(f, d.post, func(event Event) { got = append(got, event) }, nil)
+	p, err := newPlayer(f, d.post, Options{OnEvent: func(event Event) { got = append(got, event) }}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestOpenOptionsAndTracks(t *testing.T) {
 			map[string]any{"type": "sub"},
 		},
 	}}
-	p, err := newPlayer(f, func(func()) {}, nil, nil)
+	p, err := newPlayer(f, func(func()) {}, Options{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

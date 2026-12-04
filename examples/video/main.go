@@ -29,10 +29,18 @@ func main() {
 		var runner *ui.Runner
 		var surface *tango.Surface
 		var status string
+		var position time.Duration
 		player, err := video.New(app, video.Options{
 			LibraryPath: *library, Video: true, SoftwareVideo: *software, Diagnostics: *diagnostic,
 			OnEvent: func(e video.Event) {
-				if e.Err != nil {
+				switch e.Kind {
+				case video.Progress:
+					next := e.State.Position.Round(time.Second)
+					if next == position {
+						return // the displayed time has not changed
+					}
+					position = next
+				case video.Error:
 					status = e.Err.Error()
 					log.Print(status)
 				}
@@ -53,6 +61,8 @@ func main() {
 			status = ""
 			if err := player.Open(path, video.OpenOptions{}); err != nil {
 				status = err.Error()
+			} else {
+				position = 0
 			}
 		}
 		danmaku := *bullets
@@ -103,7 +113,7 @@ func main() {
 							_ = player.Pause()
 						}
 					}
-					ui.Text(c, fmt.Sprintf("%s / %s", state.Position.Round(time.Second), state.Duration.Round(time.Second)))
+					ui.Text(c, fmt.Sprintf("%s / %s", position, state.Duration.Round(time.Second)))
 					ui.Spacer(c)
 					ui.Checkbox(c, "Danmaku", &danmaku)
 				}, layout.Gap(c.Theme.PaddingSM), layout.Middle())

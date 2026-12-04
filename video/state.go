@@ -41,14 +41,20 @@ type State struct {
 type EventKind uint8
 
 const (
+	// Changed reports changes such as pause, source, duration, dimensions,
+	// HDR metadata, or track selection. Progress has its own event.
 	Changed EventKind = iota
 	Loaded
 	Finished
 	Error
+	// Progress reports position, buffering state, or buffer percentage.
+	// A snapshot also accompanies Loaded, Finished, and a completed seek.
+	Progress
 )
 
 // Event carries the playback snapshot at the time of dispatch scheduling.
-// Err is set for Error events. Consecutive Changed events may be coalesced.
+// Err is set for Error events. Consecutive Changed events and ordinary
+// Progress events may be coalesced while the app's main thread is busy.
 type Event struct {
 	Kind  EventKind
 	State State
@@ -66,16 +72,23 @@ var observedProperties = []string{
 	"pause", "time-pos", "duration", "paused-for-cache", "cache-buffering-state", "video-params", "track-list",
 }
 
+func progressProperty(name string) bool {
+	return name == "time-pos" || name == "paused-for-cache" || name == "cache-buffering-state"
+}
+
 func (p *Player) updateProperty(name string) {
 	if name == "track-list" {
 		return
 	}
-	value, _ := p.client.Property(name)
+	value, err := p.client.Property(name)
 	switch name {
 	case "pause":
 		p.state.Paused, _ = value.(bool)
 	case "time-pos":
-		p.state.Position = time.Duration(number(value) * float64(time.Second))
+		// libmpv can clear time-pos at EOF before the event is read.
+		if err == nil && value != nil {
+			p.state.Position = time.Duration(number(value) * float64(time.Second))
+		}
 	case "duration":
 		p.state.Duration = time.Duration(number(value) * float64(time.Second))
 	case "paused-for-cache":
