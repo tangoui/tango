@@ -53,6 +53,23 @@
 
 使用 `desktopHelpers` 构建 Linux 目标时，主程序名须避开辅助工具的 `cli` 目录名（忽略大小写）。
 
+## 随包原生库
+
+在 `tan.json` 中用 `nativeLibraries` 声明已有的动态库及其许可证。每项匹配一个系统或一个 `系统/架构`。路径可相对于项目目录，也可用绝对路径。
+
+```json
+"nativeLibraries": [
+  { "target": "darwin/arm64", "path": "vendor/mac-arm64/libmpv.2.dylib", "licenses": ["vendor/mpv/COPYING.LGPL"] },
+  { "target": "windows/amd64", "path": "vendor/win-x64/libmpv-2.dll", "licenses": ["vendor/mpv/COPYING.LGPL"] }
+]
+```
+
+- macOS 将库放入 `.app/Contents/Frameworks`，将许可证放入 `Contents/Resources/licenses`。将需分发的依赖库也列入配置。tan 重写 Mach-O 加载命令，应用及库可通过相对路径找到同包依赖。构建通用应用时，库也须包含 arm64 和 amd64 两个切片。
+- Windows 将 DLL 放在主程序旁，许可证放入 `licenses`。NSIS 和 MSIX 均包含这两类文件。
+- 系统级及架构级声明可一起生效。库文件名在同一目标下须唯一。多项引用同一个许可证文件时只打包一份。
+
+文件关联继续使用 `fileAssociations`。应用通过 `App.OnOpenFiles` 接收文件路径。
+
 ## Windows（NSIS）
 
 | 字段 | 默认 | 说明 |

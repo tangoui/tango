@@ -87,6 +87,8 @@ type Config struct {
 	Installer Installer `json:"installer,omitzero"`
 	// DesktopHelpers are executables built for each desktop target and shipped with the application.
 	DesktopHelpers []DesktopHelper `json:"desktopHelpers,omitempty"`
+	// NativeLibraries are desktop dynamic libraries and their accompanying license files.
+	NativeLibraries []NativeLibrary `json:"nativeLibraries,omitempty"`
 
 	// URLSchemes are the deep-link schemes the app opens (myapp for
 	// myapp://...); the app declares the same list in tango.Options.
@@ -491,6 +493,7 @@ func (c *Config) validate() error {
 	errs = append(errs, c.validateLinux()...)
 	errs = append(errs, c.Installer.validate()...)
 	errs = append(errs, validateDesktopHelpers(c.DesktopHelpers)...)
+	errs = append(errs, validateNativeLibraries(c.NativeLibraries)...)
 	errs = append(errs, validateMacHelperApps(c)...)
 	if path := c.MacOS.SharedExecutablePackage; path != "" && !validMacSharedPackage(path) {
 		errs = append(errs, fmt.Errorf(`"macos.sharedExecutablePackage": %q must be a project-relative Go package starting with ./`, path))

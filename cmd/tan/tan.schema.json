@@ -549,6 +549,32 @@
       },
       "type": "object"
     },
+    "NativeLibrary": {
+      "additionalProperties": false,
+      "description": "NativeLibrary ships one dynamic library and optional license files.",
+      "properties": {
+        "licenses": {
+          "description": "license files, relative to the project directory or absolute",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": ".dylib or .dll, relative to the project directory or absolute",
+          "type": "string"
+        },
+        "target": {
+          "description": "darwin or windows, optionally followed by /amd64, /arm64 or /universal (macOS)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "path"
+      ],
+      "type": "object"
+    },
     "Windows": {
       "additionalProperties": false,
       "description": "Windows holds Windows-only settings. See docs/windows.md.",
@@ -640,6 +666,9 @@
     },
     "^[nN][aA][mM][eE]$": {
       "$ref": "#/properties/name"
+    },
+    "^[nN][aA][tT][iI][vV][eE][Ll][iI][bB][rR][aA][rR][iI][eE][sſS]$": {
+      "$ref": "#/properties/nativeLibraries"
     },
     "^[pP][eE][rR][mM][iI][sſS][sſS][iI][oO][nN][sſS]$": {
       "$ref": "#/properties/permissions"
@@ -761,6 +790,13 @@
     "name": {
       "description": "display and package name. Must contain an ASCII letter or digit for the executable name",
       "type": "string"
+    },
+    "nativeLibraries": {
+      "description": "NativeLibraries are desktop dynamic libraries and their accompanying license files.",
+      "items": {
+        "$ref": "#/$defs/NativeLibrary"
+      },
+      "type": "array"
     },
     "permissions": {
       "description": "Permissions are the mobile capabilities the app uses (\"camera\", \"location\", ...; see permissions.go). tan build declares them: iOS usage descriptions in Info.plist, Android \u003cuses-permission\u003e entries.",

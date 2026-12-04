@@ -35,20 +35,30 @@ func macSharedLibraryPath(app string) string {
 	return filepath.Join(app, "Contents", "Frameworks", macSharedLibraryName)
 }
 
-func signMacSharedLibrary(app string, sign func(string) error) error {
-	path := macSharedLibraryPath(app)
-	info, err := os.Lstat(path)
+func signMacLibraries(app string, sign func(string) error) error {
+	dir := filepath.Dir(macSharedLibraryPath(app))
+	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if !info.Mode().IsRegular() {
-		return fmt.Errorf("shared macOS library %s must be a regular file", path)
-	}
-	if err := sign(path); err != nil {
-		return fmt.Errorf("sign shared macOS library: %w", err)
+	for _, entry := range entries {
+		if !strings.EqualFold(filepath.Ext(entry.Name()), ".dylib") {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("macOS library %s must be a regular file", path)
+		}
+		if err := sign(path); err != nil {
+			return fmt.Errorf("sign macOS library %s: %w", path, err)
+		}
 	}
 	return nil
 }

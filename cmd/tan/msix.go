@@ -157,6 +157,22 @@ func writeMSIXLayout(cfg *Config, a artifact, layout string) error {
 	if err := copyDesktopHelpers(a.helpers, filepath.Join(layout, "cli")); err != nil {
 		return err
 	}
+	for _, library := range a.libraries {
+		if err := copyFile(library, filepath.Join(layout, filepath.Base(library)), 0o755); err != nil {
+			return err
+		}
+	}
+	if len(a.licenses) != 0 {
+		dir := filepath.Join(layout, "licenses")
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		for _, license := range a.licenses {
+			if err := copyFile(license, filepath.Join(dir, filepath.Base(license)), 0o644); err != nil {
+				return err
+			}
+		}
+	}
 	if err := os.WriteFile(filepath.Join(layout, "AppxManifest.xml"), appxManifest(cfg, a.target.Arch), 0o644); err != nil {
 		return err
 	}

@@ -112,7 +112,7 @@ func isMacHelperApp(entry os.DirEntry) bool {
 }
 
 func adhocSignMacApp(ctx context.Context, app string) error {
-	if err := signMacSharedLibrary(app, func(library string) error {
+	if err := signMacLibraries(app, func(library string) error {
 		return adhocSign(ctx, library)
 	}); err != nil {
 		return err

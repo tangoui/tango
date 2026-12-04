@@ -102,6 +102,7 @@ type nsisVars struct {
 	Exe                                string // installed file name, e.g. Hello.exe
 	ExeSource                          string // the built executable
 	Helpers                            []nsisHelper
+	Libraries, Licenses                []nsisHelper
 	IME                                *imePackage
 	OutFile                            string // the setup.exe to write
 	Scope                              string // user | machine
@@ -130,6 +131,14 @@ type nsisVars struct {
 }
 
 type nsisHelper struct{ Name, Source string }
+
+func nsisFiles(paths []string) []nsisHelper {
+	files := make([]nsisHelper, 0, len(paths))
+	for _, path := range paths {
+		files = append(files, nsisHelper{Name: filepath.Base(path), Source: path})
+	}
+	return files
+}
 
 // nsisAssets are the files tan prepared for the script.
 type nsisAssets struct {
@@ -170,16 +179,14 @@ func shortcutName(name string) string {
 // newNSISVars computes the template variables.
 func newNSISVars(cfg *Config, a artifact, outFile string, as nsisAssets) nsisVars {
 	w := cfg.Installer.Windows
-	helpers := make([]nsisHelper, 0, len(a.helpers))
-	for _, file := range a.helpers {
-		helpers = append(helpers, nsisHelper{Name: filepath.Base(file), Source: file})
-	}
 	v := nsisVars{
 		Name: cfg.Name, ID: cfg.ID, Version: cfg.Version, Copyright: cfg.Copyright, Arch: a.target.Arch,
 		VersionQuad:     winVersionString(winVersion(cfg.Version)),
 		Exe:             cfg.Exe() + ".exe",
 		ExeSource:       a.exe,
-		Helpers:         helpers,
+		Helpers:         nsisFiles(a.helpers),
+		Libraries:       nsisFiles(a.libraries),
+		Licenses:        nsisFiles(a.licenses),
 		IME:             a.ime,
 		OutFile:         outFile,
 		Scope:           "user",
@@ -394,6 +401,16 @@ FunctionEnd
 
 Section "Install"
   SetOutPath "$INSTDIR"
+{{- range .Libraries}}
+  File {{q .Source}}
+{{- end}}
+{{- if .Licenses}}
+  SetOutPath "$INSTDIR\licenses"
+{{- range .Licenses}}
+  File {{q .Source}}
+{{- end}}
+  SetOutPath "$INSTDIR"
+{{- end}}
 {{- if .IME}}
   !insertmacro TanStopIME
   StrCmp $0 "0" +2
@@ -548,6 +565,15 @@ Section "Uninstall"
   Delete "$INSTDIR\cli\{{.Name}}"
 {{- end}}
   RMDir "$INSTDIR\cli"
+{{- end}}
+{{- range .Libraries}}
+  Delete /REBOOTOK "$INSTDIR\{{lit .Name}}"
+{{- end}}
+{{- if .Licenses}}
+{{- range .Licenses}}
+  Delete "$INSTDIR\licenses\{{lit .Name}}"
+{{- end}}
+  RMDir "$INSTDIR\licenses"
 {{- end}}
   Delete "$INSTDIR\uninstall.exe"
 {{- if .IME}}
