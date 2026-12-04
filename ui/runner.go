@@ -58,18 +58,20 @@ type RunnerOptions struct {
 type Runner struct {
 	_ [0]func()
 
-	c          *Context
-	page       func(*Context)
-	win        Window
-	renderer   paint.Renderer
-	cpu        *paint.CPU
-	clock      func() time.Time
-	queue      []input.Event
-	list       paint.List
-	lastCur    input.Cursor
-	textOn     bool
-	imagePaste bool
-	lastCaret  geom.Rect
+	c                *Context
+	page             func(*Context)
+	win              Window
+	renderer         paint.Renderer
+	cpu              *paint.CPU
+	clock            func() time.Time
+	queue            []input.Event
+	list             paint.List
+	presentCallbacks []func(bool)
+	videoTexture     bool
+	lastCur          input.Cursor
+	textOn           bool
+	imagePaste       bool
+	lastCaret        geom.Rect
 
 	requestedScale float32 // next frame; may change during page build
 	uiScale        float32 // current frame
@@ -328,7 +330,21 @@ func (r *Runner) Frame() error {
 		c.pointer = scalePoint(c.pointer, oldScale/r.uiScale)
 	}
 	r.applyKeyboardReveal()
+	presented := false
+	defer func() {
+		for _, finish := range r.presentCallbacks {
+			finish(presented)
+		}
+		clear(r.presentCallbacks)
+		r.presentCallbacks = r.presentCallbacks[:0]
+	}()
+	r.videoTexture = false
 	r.layoutAndPaint()
+	if r.videoTexture {
+		// Opt into paint fingerprints even when the only animation is
+		// a new video generation. An empty hint permits a no-damage frame.
+		r.list.Add(paint.Damage{})
+	}
 	r.renderSize = c.size
 	if r.uiScale != 1 {
 		r.renderSize.W = renderExtent(windowSize.W*deviceScale, r.renderScale)
@@ -353,6 +369,7 @@ func (r *Runner) Frame() error {
 	if err != nil {
 		r.dmg.started = false // this frame may not be on screen: next one is full
 	}
+	presented = err == nil
 	return err
 }
 

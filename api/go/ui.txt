@@ -326,6 +326,9 @@ pkg github.com/tangoui/tango/ui, const VariantLink ButtonVariant = 4
 pkg github.com/tangoui/tango/ui, const VariantPrimary ButtonVariant = 1
 pkg github.com/tangoui/tango/ui, const VariantSecondary ButtonVariant = 5
 pkg github.com/tangoui/tango/ui, const VariantText ButtonVariant = 3
+pkg github.com/tangoui/tango/ui, const VideoContain VideoFit = 0
+pkg github.com/tangoui/tango/ui, const VideoCover VideoFit = 1
+pkg github.com/tangoui/tango/ui, const VideoFill VideoFit = 2
 pkg github.com/tangoui/tango/ui, const WindowActionClose WindowAction = "close"
 pkg github.com/tangoui/tango/ui, const WindowActionFullscreen WindowAction = "fullscreen"
 pkg github.com/tangoui/tango/ui, const WindowActionMaximize WindowAction = "maximize"
@@ -637,6 +640,7 @@ pkg github.com/tangoui/tango/ui, func TreeSelect(*Context, *string, []TreeSelect
 pkg github.com/tangoui/tango/ui, func Upload(*Context, *[]UploadFile) *UploadW
 pkg github.com/tangoui/tango/ui, func UseApp(*Context) AppAPI
 pkg github.com/tangoui/tango/ui, func VDivider(*Context)
+pkg github.com/tangoui/tango/ui, func Video(*Context, *video.Player, ...ui/layout.Option) *VideoW
 pkg github.com/tangoui/tango/ui, func VirtualList(*Context, int, float32, func(int), ...ui/layout.Option) *VirtualListW
 pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *string, []Option) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, func VirtualTree(*Context, []TreeNode) *VirtualTreeW
@@ -3469,6 +3473,10 @@ pkg github.com/tangoui/tango/ui, method (*UploadW) ShowUploadList(bool) *UploadW
 pkg github.com/tangoui/tango/ui, method (*UploadW) Submit() int
 pkg github.com/tangoui/tango/ui, method (*UploadW) Tip(string) *UploadW
 pkg github.com/tangoui/tango/ui, method (*UploadW) Width(float32) *UploadW
+pkg github.com/tangoui/tango/ui, method (*VideoW) Body(func()) *VideoW
+pkg github.com/tangoui/tango/ui, method (*VideoW) Fit(VideoFit) *VideoW
+pkg github.com/tangoui/tango/ui, method (*VideoW) Placeholder(ui/theme.Color) *VideoW
+pkg github.com/tangoui/tango/ui, method (*VideoW) Radius(float32) *VideoW
 pkg github.com/tangoui/tango/ui, method (*VirtualListW) A11yLabel(string) *VirtualListW
 pkg github.com/tangoui/tango/ui, method (*VirtualListW) Height(float32) *VirtualListW
 pkg github.com/tangoui/tango/ui, method (*VirtualListW) ID() ID
@@ -5853,6 +5861,8 @@ pkg github.com/tangoui/tango/ui, type ValueNode struct, Value string
 pkg github.com/tangoui/tango/ui, type ValueSource interface { Children, Roots }
 pkg github.com/tangoui/tango/ui, type ValueSource interface, Children(*ValueNode, int, int) ([]ValueNode, bool)
 pkg github.com/tangoui/tango/ui, type ValueSource interface, Roots() []ValueNode
+pkg github.com/tangoui/tango/ui, type VideoFit uint8
+pkg github.com/tangoui/tango/ui, type VideoW struct
 pkg github.com/tangoui/tango/ui, type VirtualListW struct
 pkg github.com/tangoui/tango/ui, type VirtualListW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type VirtualOptionGroup struct
