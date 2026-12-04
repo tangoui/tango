@@ -321,6 +321,10 @@ func (r *windowsOutput) createContext(device videoview.D3D11Device) (uintptr, bo
 	var context uintptr
 	var nativeErr error
 	if !r.cfg.Software {
+		// libmpv otherwise preloads all compatible interops, including a
+		// separate D3D9Ex device that this D3D11 output never selects by
+		// default. Older DLLs may not support selecting the interop.
+		_ = r.client.Command("set", "gpu-hwdec-interop", "d3d11va")
 		nativeErr = device.VideoContext(func(d3d uintptr) error {
 			name := [...]byte{'d', '3', 'd', '1', '1', 0}
 			params := [...]renderParam{{renderAPIType, unsafe.Pointer(&name[0])}, {renderD3D11Init, unsafe.Pointer(&d3d)}, {}}
