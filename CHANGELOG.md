@@ -4,6 +4,10 @@
 
 ## [未发布]
 
+### 新增
+
+- `tan.json` 支持 `localizedNames`，可为 macOS、iOS、Linux 及 Windows 安装包配置多语言应用显示名。MSIX 的本地化需要 Windows SDK 中的 `makepri`。
+
 ## [0.6.0] - 2026-12-05
 
 本版新增桌面视频播放、系统媒体控制及原生库打包。

@@ -17,6 +17,7 @@ import (
 	_ "image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/template"
 )
@@ -80,6 +81,13 @@ func installerLanguages(cfg *Config) (langs []nsisLanguage, unknown []string) {
 	if !seen["English"] {
 		langs = append(langs, nsisLanguage{Tag: "en", Name: "English"})
 	}
+	if len(cfg.LocalizedNames) > 0 {
+		// NSIS uses the first language when the system language is unknown.
+		i := slices.IndexFunc(langs, func(l nsisLanguage) bool { return l.Name == "English" })
+		english := langs[i]
+		copy(langs[1:i+1], langs[:i])
+		langs[0] = english
+	}
 	return langs, unknown
 }
 
@@ -111,6 +119,9 @@ type nsisVars struct {
 	InstallDir                         string // NSIS expression, e.g. $LOCALAPPDATA\Programs\Hello
 	UninstallKey                       string // under RegRoot
 	ShortcutName                       string // Start menu and desktop shortcut, without .lnk
+	DefaultLocalizedShortcut           string
+	LocalizedNames                     bool
+	HasBrazilianPortuguese             bool
 	Languages                          []nsisLanguage
 	LanguageDialog                     bool
 	Icon                               string // .ico for the installer and uninstaller
@@ -176,6 +187,23 @@ func shortcutName(name string) string {
 	return strings.TrimRight(strings.TrimSpace(name), ".")
 }
 
+func localizedShortcutName(name, fallback string) string {
+	name = shortcutName(name)
+	stem, _, _ := strings.Cut(name, ".")
+	stem = strings.ToUpper(strings.TrimRight(stem, " "))
+	switch stem {
+	case "", "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return fallback
+	}
+	if strings.HasPrefix(stem, "COM") || strings.HasPrefix(stem, "LPT") {
+		digit := []rune(stem[3:])
+		if len(digit) == 1 && strings.ContainsRune("0123456789¹²³", digit[0]) {
+			return fallback
+		}
+	}
+	return name
+}
+
 // newNSISVars computes the template variables.
 func newNSISVars(cfg *Config, a artifact, outFile string, as nsisAssets) nsisVars {
 	w := cfg.Installer.Windows
@@ -194,6 +222,7 @@ func newNSISVars(cfg *Config, a artifact, outFile string, as nsisAssets) nsisVar
 		ExecutionLevel:  "user",
 		UninstallKey:    `Software\Microsoft\Windows\CurrentVersion\Uninstall\` + cfg.ID,
 		ShortcutName:    cmp.Or(shortcutName(cfg.Name), cfg.Exe()),
+		LocalizedNames:  len(cfg.LocalizedNames) > 0,
 		LanguageDialog:  w.LanguageDialog,
 		Icon:            as.icon,
 		SidebarImage:    as.sidebar,
@@ -229,8 +258,26 @@ func newNSISVars(cfg *Config, a artifact, outFile string, as nsisAssets) nsisVar
 	var ls strings.Builder
 	for _, key := range sortedKeys(nsisStrings) {
 		for _, l := range v.Languages {
+			v.HasBrazilianPortuguese = v.HasBrazilianPortuguese || l.Name == "PortugueseBR"
 			text := cmp.Or(nsisStrings[key][l.Name], nsisStrings[key]["English"])
 			fmt.Fprintf(&ls, "LangString %s ${LANG_%s} %s\n", key, strings.ToUpper(l.Name), nsisQuote(text))
+		}
+	}
+	if v.LocalizedNames {
+		v.DefaultLocalizedShortcut = localizedShortcutName(cfg.Name, localizedShortcutName(cfg.Exe(), cfg.Exe()+" App"))
+		byLanguage := make(map[string]string)
+		for _, tag := range sortedKeys(cfg.LocalizedNames) {
+			if lang := nsisLanguageName(tag); lang != "" && byLanguage[lang] == "" {
+				byLanguage[lang] = cfg.LocalizedNames[tag]
+			}
+		}
+		for _, l := range v.Languages {
+			tag := strings.ToLower(strings.ReplaceAll(l.Tag, "_", "-"))
+			canonical, _, _, _ := parseLanguageTag(tag)
+			name := cmp.Or(cfg.LocalizedNames[canonical], byLanguage[l.Name], cfg.Name)
+			id := strings.ToUpper(l.Name)
+			fmt.Fprintf(&ls, "LangString TanDisplayName ${LANG_%s} %s\n", id, nsisQuote(name))
+			fmt.Fprintf(&ls, "LangString TanShortcutName ${LANG_%s} %s\n", id, nsisQuote(localizedShortcutName(name, v.DefaultLocalizedShortcut)))
 		}
 	}
 	v.LangStrings = ls.String()
@@ -374,6 +421,13 @@ SetCompressor /SOLID lzma
 {{if .LanguageDialog}}!insertmacro MUI_RESERVEFILE_LANGDLL
 {{end -}}
 {{.LangStrings}}
+{{- if .LocalizedNames}}
+Var TanDisplayName
+Var TanShortcutName
+{{- if eq .DesktopShortcut "ask"}}
+Var TanKeepDesktopShortcut
+{{- end}}
+{{- end}}
 VIProductVersion "{{.VersionQuad}}"
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" {{q .Name}}
 VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" {{q .Version}}
@@ -492,11 +546,66 @@ Section "Install"
   SetOutPath "$INSTDIR"
 {{- end}}
   WriteUninstaller "$INSTDIR\uninstall.exe"
+{{- if .LocalizedNames}}
+{{- if eq .DesktopShortcut "ask"}}
+  StrCpy $TanKeepDesktopShortcut "0"
+{{- end}}
+  ReadRegStr $TanShortcutName {{.RegRoot}} {{q .UninstallKey}} "ShortcutName"
+  StrCmp $TanShortcutName "" tan_shortcut_legacy
+  Delete "$SMPROGRAMS\$TanShortcutName\$TanShortcutName.lnk"
+  RMDir "$SMPROGRAMS\$TanShortcutName"
+{{- if eq .DesktopShortcut "ask"}}
+  IfFileExists "$DESKTOP\$TanShortcutName.lnk" 0 +2
+  StrCpy $TanKeepDesktopShortcut "1"
+{{- end}}
+  Delete "$DESKTOP\$TanShortcutName.lnk"
+  Goto tan_shortcut_select
+  tan_shortcut_legacy:
+  ReadRegStr $0 {{.RegRoot}} {{q .UninstallKey}} "InstallLocation"
+  StrCmp $0 "" tan_shortcut_select
+  Delete "$SMPROGRAMS\{{lit .ShortcutName}}.lnk"
+{{- if eq .DesktopShortcut "ask"}}
+  IfFileExists "$DESKTOP\{{lit .ShortcutName}}.lnk" 0 +2
+  StrCpy $TanKeepDesktopShortcut "1"
+{{- end}}
+  Delete "$DESKTOP\{{lit .ShortcutName}}.lnk"
+  tan_shortcut_select:
+  StrCpy $TanDisplayName "$(TanDisplayName)"
+  StrCpy $TanShortcutName "$(TanShortcutName)"
+{{- if .LanguageDialog}}
+  IfSilent 0 tan_shortcut_create
+{{- end}}
+  System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
+{{- if .HasBrazilianPortuguese}}
+  StrCmp $LANGUAGE ${LANG_PORTUGUESEBR} 0 +2
+  IntCmp $0 ${LANG_PORTUGUESEBR} tan_shortcut_create tan_shortcut_default tan_shortcut_default
+{{- end}}
+  IntOp $0 $0 & 0x3ff
+  IntOp $1 $LANGUAGE & 0x3ff
+  IntCmp $0 $1 tan_shortcut_create
+{{- if .HasBrazilianPortuguese}}
+  tan_shortcut_default:
+{{- end}}
+  StrCpy $TanDisplayName {{q .Name}}
+  StrCpy $TanShortcutName {{q .DefaultLocalizedShortcut}}
+  tan_shortcut_create:
+  CreateDirectory "$SMPROGRAMS\$TanShortcutName"
+  CreateShortcut "$SMPROGRAMS\$TanShortcutName\$TanShortcutName.lnk" "$INSTDIR\{{.Exe}}"
+{{- if eq .DesktopShortcut "always"}}
+  CreateShortcut "$DESKTOP\$TanShortcutName.lnk" "$INSTDIR\{{.Exe}}"
+{{- else if eq .DesktopShortcut "ask"}}
+  StrCmp $TanKeepDesktopShortcut "1" 0 +2
+  Call TanDesktopShortcut
+{{- end}}
+  WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "ShortcutName" "$TanShortcutName"
+  WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "DisplayName" "$TanDisplayName"
+{{- else}}
   CreateShortcut "$SMPROGRAMS\{{lit .ShortcutName}}.lnk" "$INSTDIR\{{.Exe}}"
 {{- if eq .DesktopShortcut "always"}}
   CreateShortcut "$DESKTOP\{{lit .ShortcutName}}.lnk" "$INSTDIR\{{.Exe}}"
 {{- end}}
   WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "DisplayName" {{q .Name}}
+{{- end}}
   WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "DisplayVersion" {{q .Version}}
   WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "DisplayIcon" "$INSTDIR\{{.Exe}}"
   WriteRegStr {{.RegRoot}} "{{.UninstallKey}}" "InstallLocation" "$INSTDIR"
@@ -511,7 +620,11 @@ SectionEnd
 {{- if eq .DesktopShortcut "ask"}}
 
 Function TanDesktopShortcut
+{{- if .LocalizedNames}}
+  CreateShortcut "$DESKTOP\$TanShortcutName.lnk" "$INSTDIR\{{.Exe}}"
+{{- else}}
   CreateShortcut "$DESKTOP\{{lit .ShortcutName}}.lnk" "$INSTDIR\{{.Exe}}"
+{{- end}}
 FunctionEnd
 {{- end}}
 {{- if .RunUnelevated}}
@@ -581,8 +694,17 @@ Section "Uninstall"
 {{- else}}
   RMDir "$INSTDIR"
 {{- end}}
+{{- if .LocalizedNames}}
+  ReadRegStr $TanShortcutName {{.RegRoot}} {{q .UninstallKey}} "ShortcutName"
+  StrCmp $TanShortcutName "" tan_shortcut_deleted
+  Delete "$SMPROGRAMS\$TanShortcutName\$TanShortcutName.lnk"
+  RMDir "$SMPROGRAMS\$TanShortcutName"
+  Delete "$DESKTOP\$TanShortcutName.lnk"
+  tan_shortcut_deleted:
+{{- else}}
   Delete "$SMPROGRAMS\{{lit .ShortcutName}}.lnk"
   Delete "$DESKTOP\{{lit .ShortcutName}}.lnk"
+{{- end}}
   DeleteRegKey {{.RegRoot}} "{{.UninstallKey}}"
 SectionEnd
 `

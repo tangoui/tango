@@ -28,6 +28,22 @@ tan package -platform windows/amd64 -format msix
 
 Linux 可用 `-format tar,appimage,deb,rpm,flatpak` 中的任意子集。`deb` 和 `rpm` 由 tan 写出，`flatpak` 有 `flatpak-builder` 才会打出 bundle。 [Linux 打包](https://github.com/tangoui/tango/blob/main/docs/linux-packaging.md)
 
+### 多语言应用名
+
+在 `tan.json` 中为应用配置本地化显示名。`name` 仍提供默认显示名、包名和可执行文件名。
+
+```json
+{
+  "name": "Yingxia",
+  "localizedNames": { "zh-Hans": "影匣", "zh-Hant": "影匣", "ja": "エイキョウ" }
+}
+```
+
+- macOS 和 iOS 从应用包的 `InfoPlist.strings` 读取名称。tan 将这些语言并入 `localizations`。macOS 输入法也使用这套资源。未指定 `displayName` 的辅助 App 使用「本地化主名 (辅助名)」，指定了 `displayName` 的辅助 App 始终使用该名称。
+- Linux 的 deb、rpm、AppImage、Flatpak 和 tar 共用应用菜单条目。`zh-Hans`、`zh-Hant` 分别映射为 `zh_CN`、`zh_TW`，`pt-BR` 映射为 `pt_BR`，`ja` 保持原样。中文标签带显式地区时保留该地区，例如 `zh-Hant-HK` → `zh_HK`。其他文字系统写为 locale 修饰符，例如 `sr-Latn-RS` → `sr_RS@latin`。含变体或扩展子标签、纯私用标签及祖父标签只供支持它们的平台使用。
+- NSIS 安装时按安装器语言选定桌面快捷方式、开始菜单文件夹和卸载列表的显示名。系统语言缺少对应翻译时使用 `name`。以后切换系统语言，已创建的快捷方式仍使用安装时的名字。自定义 NSIS 模板负责使用本地化变量。
+- MSIX 需要 Windows SDK 的 `makepri` 生成 `resources.pri`。缺少 `makepri` 时 tan 会提示并在包和布局中使用 `name`。Android 使用 `name`。
+
 ### 桌面辅助程序
 
 `desktopHelpers` 为每个桌面目标运行配置里的构建命令。macOS 随 `.app` 放入 `Contents/Helpers/`。Windows 随 NSIS 或 MSIX 放入 `cli/`。Linux 的 tar 包将辅助程序放入 `cli/`，安装脚本安装到 `$PREFIX/lib/<Exe>/`。AppImage 放入 `usr/bin/cli/`，deb / rpm 放入 `/usr/lib/<Exe>/`，Flatpak 放入 `/app/lib/<Exe>/`。 [配置字段](/reference/tan-json#桌面构建)

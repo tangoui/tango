@@ -61,8 +61,14 @@ func writeMacHelperApps(cfg *Config, app, icon string, shared bool) error {
 			}
 		}
 		info := macHelperInfoPlist(cfg, h)
+		res := filepath.Join(contents, "Resources")
+		if h.DisplayName == "" && len(cfg.LocalizedNames) > 0 {
+			info.set("CFBundleLocalizations", cfg.AppleLocalizations())
+			if err := writeAppleLocalizedNames(res, cfg.LocalizedNames, cfg.Name, " ("+h.Name+")", nil); err != nil {
+				return err
+			}
+		}
 		if icon != "" {
-			res := filepath.Join(contents, "Resources")
 			if err := os.MkdirAll(res, 0o755); err != nil {
 				return err
 			}
@@ -80,11 +86,13 @@ func writeMacHelperApps(cfg *Config, app, icon string, shared bool) error {
 
 func macHelperInfoPlist(cfg *Config, h MacHelperApp) plist {
 	name := h.DisplayName
+	region := "en"
 	if name == "" {
 		name = cfg.Name + " (" + h.Name + ")"
+		region = cfg.LocalizedNames.appleDevelopmentRegion()
 	}
 	return plist{
-		{"CFBundleDevelopmentRegion", "en"},
+		{"CFBundleDevelopmentRegion", region},
 		{"CFBundleDisplayName", name},
 		{"CFBundleExecutable", h.Name},
 		{"CFBundleIdentifier", h.bundleID(cfg)},

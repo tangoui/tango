@@ -41,6 +41,9 @@ func writeXcodeProject(ctx context.Context, cfg *Config, dir string) (string, er
 	if err := os.WriteFile(filepath.Join(host, "Info.plist"), encodePlist(kept), 0o644); err != nil {
 		return "", err
 	}
+	if err := writeAppleLocalizedNames(host, cfg.LocalizedNames, cfg.Name, "", nil); err != nil {
+		return "", err
+	}
 	// The same asset catalog tan build compiles (icon_mobile.go).
 	hasIcon, _, err := writeIOSAssetCatalog(cfg, filepath.Join(host, "Assets.xcassets"), iosIconAppearancesSupported(ctx, cfg))
 	if err != nil {
@@ -169,6 +172,17 @@ func pbxShellQuote(s string) string { return `'` + strings.ReplaceAll(s, `'`, `'
 func pbxproj(cfg *Config, in xcodeInputs) string {
 	id := xcodeID
 	app := cfg.Exe() + ".app"
+	region := cfg.LocalizedNames.appleDevelopmentRegion()
+	var nameLocales []string
+	knownRegions := "\t\t\t\ten,\n\t\t\t\tBase,\n"
+	if len(cfg.LocalizedNames) > 0 {
+		nameLocales = cfg.LocalizedNames.appleNameLocales()
+		for _, tag := range nameLocales {
+			if tag != "en" {
+				knownRegions += "\t\t\t\t" + pbxString(tag) + ",\n"
+			}
+		}
+	}
 	ldflags := append([]string{"$(DERIVED_FILE_DIR)/libapp.a", "-ObjC", "-lresolv"},
 		dedupeLinkFlags(append([]string{"-framework", "Foundation", "-framework", "UIKit", "-framework", "WebKit",
 			"-framework", "UniformTypeIdentifiers", "-framework", "CoreFoundation", "-framework", "Security"}, in.extra...))...)
@@ -185,6 +199,9 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	if in.hasPrivacy {
 		w("\t\t%s /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = %s /* PrivacyInfo.xcprivacy */; };\n", id("bf.privacy"), id("fr.privacy"))
 	}
+	if len(nameLocales) > 0 {
+		w("\t\t%s /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = %s /* InfoPlist.strings */; };\n", id("bf.infonames"), id("vg.infonames"))
+	}
 	w("/* End PBXBuildFile section */\n\n")
 
 	w("/* Begin PBXFileReference section */\n")
@@ -196,6 +213,10 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	}
 	if in.hasPrivacy {
 		w("\t\t%s /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = \"<group>\"; };\n", id("fr.privacy"))
+	}
+	for _, tag := range nameLocales {
+		w("\t\t%s = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = %s; path = %s; sourceTree = \"<group>\"; };\n",
+			id("fr.infonames."+tag), pbxString(tag), pbxString(tag+".lproj/InfoPlist.strings"))
 	}
 	w("/* End PBXFileReference section */\n\n")
 
@@ -212,6 +233,9 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	if in.hasPrivacy {
 		hostChildren += fmt.Sprintf("\t\t\t\t%s /* PrivacyInfo.xcprivacy */,\n", id("fr.privacy"))
 	}
+	if len(nameLocales) > 0 {
+		hostChildren += fmt.Sprintf("\t\t\t\t%s /* InfoPlist.strings */,\n", id("vg.infonames"))
+	}
 	w("\t\t%s /* Host */ = {\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n%s\t\t\t);\n\t\t\tpath = Host;\n\t\t\tsourceTree = \"<group>\";\n\t\t};\n", id("group.host"), hostChildren)
 	w("\t\t%s /* Products */ = {\n\t\t\tisa = PBXGroup;\n\t\t\tchildren = (\n\t\t\t\t%s /* %s */,\n\t\t\t);\n\t\t\tname = Products;\n\t\t\tsourceTree = \"<group>\";\n\t\t};\n", id("group.products"), id("fr.app"), app)
 	w("/* End PBXGroup section */\n\n")
@@ -222,8 +246,8 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	w("/* End PBXNativeTarget section */\n\n")
 
 	w("/* Begin PBXProject section */\n")
-	w("\t\t%s /* Project object */ = {\n\t\t\tisa = PBXProject;\n\t\t\tattributes = {\n\t\t\t\tBuildIndependentTargetsInParallel = 1;\n\t\t\t\tLastUpgradeCheck = 1600;\n\t\t\t};\n\t\t\tbuildConfigurationList = %s;\n\t\t\tcompatibilityVersion = \"Xcode 14.0\";\n\t\t\tdevelopmentRegion = en;\n\t\t\thasScannedForEncodings = 0;\n\t\t\tknownRegions = (\n\t\t\t\ten,\n\t\t\t\tBase,\n\t\t\t);\n\t\t\tmainGroup = %s;\n\t\t\tproductRefGroup = %s /* Products */;\n\t\t\tprojectDirPath = \"\";\n\t\t\tprojectRoot = \"\";\n\t\t\ttargets = (\n\t\t\t\t%s /* %s */,\n\t\t\t);\n\t\t};\n",
-		id("project"), id("configs.project"), id("group.main"), id("group.products"), id("target"), cfg.Exe())
+	w("\t\t%s /* Project object */ = {\n\t\t\tisa = PBXProject;\n\t\t\tattributes = {\n\t\t\t\tBuildIndependentTargetsInParallel = 1;\n\t\t\t\tLastUpgradeCheck = 1600;\n\t\t\t};\n\t\t\tbuildConfigurationList = %s;\n\t\t\tcompatibilityVersion = \"Xcode 14.0\";\n\t\t\tdevelopmentRegion = %s;\n\t\t\thasScannedForEncodings = 0;\n\t\t\tknownRegions = (\n%s\t\t\t);\n\t\t\tmainGroup = %s;\n\t\t\tproductRefGroup = %s /* Products */;\n\t\t\tprojectDirPath = \"\";\n\t\t\tprojectRoot = \"\";\n\t\t\ttargets = (\n\t\t\t\t%s /* %s */,\n\t\t\t);\n\t\t};\n",
+		id("project"), id("configs.project"), pbxString(region), knownRegions, id("group.main"), id("group.products"), id("target"), cfg.Exe())
 	w("/* End PBXProject section */\n\n")
 
 	w("/* Begin PBXResourcesBuildPhase section */\n")
@@ -233,6 +257,9 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	}
 	if in.hasPrivacy {
 		res += fmt.Sprintf("\t\t\t\t%s /* PrivacyInfo.xcprivacy in Resources */,\n", id("bf.privacy"))
+	}
+	if len(nameLocales) > 0 {
+		res += fmt.Sprintf("\t\t\t\t%s /* InfoPlist.strings in Resources */,\n", id("bf.infonames"))
 	}
 	w("\t\t%s /* Resources */ = {\n\t\t\tisa = PBXResourcesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n%s\t\t\t);\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t};\n", id("phase.resources"), res)
 	w("/* End PBXResourcesBuildPhase section */\n\n")
@@ -245,6 +272,15 @@ func pbxproj(cfg *Config, in xcodeInputs) string {
 	w("/* Begin PBXSourcesBuildPhase section */\n")
 	w("\t\t%s /* Sources */ = {\n\t\t\tisa = PBXSourcesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n\t\t\t\t%s /* main.m in Sources */,\n\t\t\t);\n\t\t\trunOnlyForDeploymentPostprocessing = 0;\n\t\t};\n", id("phase.sources"), id("bf.main"))
 	w("/* End PBXSourcesBuildPhase section */\n\n")
+
+	if len(nameLocales) > 0 {
+		w("/* Begin PBXVariantGroup section */\n")
+		w("\t\t%s /* InfoPlist.strings */ = {\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = (\n", id("vg.infonames"))
+		for _, tag := range nameLocales {
+			w("\t\t\t\t%s,\n", id("fr.infonames."+tag))
+		}
+		w("\t\t\t);\n\t\t\tname = InfoPlist.strings;\n\t\t\tsourceTree = \"<group>\";\n\t\t};\n/* End PBXVariantGroup section */\n\n")
+	}
 
 	settings := func(m [][2]string, list map[string][]string) string {
 		var b strings.Builder

@@ -9,6 +9,7 @@
 ```json
 {
   "name": "Notes",
+  "localizedNames": { "zh-Hans": "笔记", "ja": "ノート" },
   "id": "com.example.notes",
   "version": "1.2.0",
   "icon": "icon.png",
@@ -43,13 +44,14 @@
 | 字段 | 说明 |
 |---|---|
 | `$schema` | 可选的 JSON Schema URL，供编辑器使用 |
-| `name` | 必填。应用显示名和包名。生成可执行文件名时只保留 ASCII 字母、数字、连字符和下划线，至少需要一个 ASCII 字母或数字 |
+| `name` | 必填。默认应用显示名和包名。生成可执行文件名时只保留 ASCII 字母、数字、连字符和下划线，至少需要一个 ASCII 字母或数字 |
+| `localizedNames` | 可选的 BCP 47 语言标签到显示名的对象，比如 `"pt-BR": "Notas"`。标签大小写不敏感且不能重复。显示名须包含文本，不允许控制字符、路径分隔符及 `..`。见[多语言应用名](../guide/packaging#多语言应用名) |
 | `id` | 必填。反向域名 ID（Bundle ID、applicationId、MSIX Identity），如 `com.example.notes` |
 | `version` | 必填。1 至 3 段数字，可带 `-` 或 `+` 后缀。iOS 的 `CFBundleShortVersionString` 去掉后缀 |
 | `icon` | 主图标：正方形、铺满画布的 PNG，最好 1024×1024；桌面的圆角形状由 tan 派生 |
 | `icons` | 各平台图标覆盖，见下 |
 | `copyright` | 写进 Info.plist、安装器等 |
-| `localizations` | Apple 应用包的 `CFBundleLocalizations`，默认 `en`、`zh-Hans`、`zh-Hant`、`ja` |
+| `localizations` | Apple 应用包声明的语言及 NSIS 安装器语言，默认 `en`、`zh-Hans`、`zh-Hant`、`ja`。`localizedNames` 中的标签也会并入 |
 | `urlSchemes` | 深链 scheme（`notes` 对应 `notes://...`）；应用代码里的 `tango.Options.URLSchemes` 也要声明 |
 | `appLinks` | 通用链接 / Android App Links 的域名，如 `example.com` 或 `*.example.com`。用 `tan applinks` 生成网站端验证文件 |
 | `appLinkPaths` | 限定链接的路径前缀，如 `/open/`。默认允许所有路径 |

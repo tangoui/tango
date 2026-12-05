@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -107,13 +108,66 @@ func artifactBaseOf(cfg *Config, a artifact) string {
 func desktopEntry(cfg *Config) string {
 	var b strings.Builder
 	b.WriteString("[Desktop Entry]\nType=Application\n")
-	fmt.Fprintf(&b, "Name=%s\nExec=%s %%U\nIcon=%s\n", desktopValue(cfg.Name), cfg.Exe(), cfg.Exe())
+	fmt.Fprintf(&b, "Name=%s\n", desktopValue(cfg.Name))
+	localized := make(map[string]string)
+	for _, tag := range sortedKeys(cfg.LocalizedNames) {
+		locale := desktopLocale(tag)
+		if locale == "" {
+			continue
+		}
+		// An explicit region wins over a script alias (zh-CN over
+		// zh-Hans for zh_CN).
+		if _, ok := localized[locale]; !ok || strings.ReplaceAll(tag, "-", "_") == locale {
+			localized[locale] = cfg.LocalizedNames[tag]
+		}
+	}
+	for _, locale := range sortedKeys(localized) {
+		name := localized[locale]
+		body := strings.Trim(name, " ")
+		left := len(name) - len(strings.TrimLeft(name, " "))
+		right := len(name) - len(body) - left
+		fmt.Fprintf(&b, "Name[%s]=%s%s%s\n", locale, strings.Repeat(`\s`, left), desktopValue(body), strings.Repeat(`\s`, right))
+	}
+	fmt.Fprintf(&b, "Exec=%s %%U\nIcon=%s\n", cfg.Exe(), cfg.Exe())
 	b.WriteString("Categories=Utility;\nTerminal=false\n")
 	fmt.Fprintf(&b, "StartupWMClass=%s\n", cfg.Exe())
 	if types := desktopMIMETypes(cfg); len(types) > 0 {
 		b.WriteString("MimeType=" + strings.Join(types, ";") + ";\n")
 	}
 	return b.String()
+}
+
+func desktopLocale(tag string) string {
+	canonical, lang, script, region := parseLanguageTag(tag)
+	if lang == "" || strings.Contains(lang, "-") {
+		return "" // no POSIX equivalent for private-use or extended languages
+	}
+	// Avoid giving a variant or an extension the name of the whole language.
+	base := lang
+	for _, part := range []string{script, region} {
+		if part != "" {
+			base += "-" + part
+		}
+	}
+	if canonical != base {
+		return ""
+	}
+	if lang == "zh" {
+		switch script {
+		case "Hans":
+			region, script = cmp.Or(region, "CN"), ""
+		case "Hant":
+			region, script = cmp.Or(region, "TW"), ""
+		}
+	}
+	if region != "" {
+		lang += "_" + region
+	}
+	if script != "" {
+		modifier := map[string]string{"Latn": "latin", "Cyrl": "cyrillic", "Arab": "arabic"}[script]
+		lang += "@" + cmp.Or(modifier, strings.ToLower(script))
+	}
+	return lang
 }
 
 // desktopValue escapes a string value for a .desktop file (Desktop Entry

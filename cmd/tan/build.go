@@ -364,6 +364,7 @@ func writeMacBundle(cfg *Config, app string, shared bool) error {
 			warnf("Icon skipped: %v", err)
 		}
 	}
+	// Bundle names and input method mode labels share InfoPlist.strings.
 	if err := writeInputMethodResources(cfg, res); err != nil {
 		return err
 	}
@@ -394,8 +395,7 @@ func adhocSign(ctx context.Context, app string) error {
 // AppKit localizes the items it adds or names itself (Undo/Redo, Start
 // Dictation, Emoji & Symbols, Enter Full Screen, ...) only into languages
 // the bundle declares; without the key a Chinese system still gets English
-// there. These are the languages i18n's rolenames ship (docs/specs/i18n.md);
-// tan.json has no field for them yet.
+// there. These are the languages i18n's rolenames ship (docs/specs/i18n.md).
 var macLocalizations = []string{"en", "zh-Hans", "zh-Hant", "ja"}
 
 // infoPlist renders Contents/Info.plist. icon is the .icns base name in
@@ -407,7 +407,7 @@ func infoPlist(cfg *Config, icon string) []byte {
 	}
 	type kv struct{ k, v string }
 	entries := []kv{
-		{"CFBundleDevelopmentRegion", "en"},
+		{"CFBundleDevelopmentRegion", cfg.LocalizedNames.appleDevelopmentRegion()},
 		{"CFBundleDisplayName", cfg.Name},
 		{"CFBundleExecutable", cfg.Exe()},
 		{"CFBundleIdentifier", cfg.ID},

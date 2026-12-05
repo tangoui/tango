@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"html"
@@ -91,9 +92,13 @@ func publisherDisplayName(subject string) string {
 
 // appxManifest renders AppxManifest.xml. URL schemes and file
 // associations from tan.json become protocol and file-type extensions.
-func appxManifest(cfg *Config, arch string) []byte {
+func appxManifest(cfg *Config, arch string, languages ...string) []byte {
 	x := html.EscapeString
 	exe := cfg.Exe() + ".exe"
+	name := cfg.Name
+	if len(languages) > 0 {
+		name = "ms-resource:AppName"
+	}
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -113,11 +118,17 @@ func appxManifest(cfg *Config, arch string) []byte {
   </Dependencies>
   <Resources>
     <Resource Language="en-us"/>
-  </Resources>
+`, x(name), x(publisherDisplayName(cfg.Windows.Publisher)), msixMinVersion)
+	for _, tag := range languages {
+		if !strings.EqualFold(tag, "en-US") && tag != "und" {
+			fmt.Fprintf(&b, "    <Resource Language=\"%s\"/>\n", x(tag))
+		}
+	}
+	fmt.Fprintf(&b, `  </Resources>
   <Applications>
     <Application Id="App" Executable="%s" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="%s" Description="%s" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"/>
-`, x(cfg.Name), x(publisherDisplayName(cfg.Windows.Publisher)), msixMinVersion, x(exe), x(cfg.Name), x(cfg.Name))
+`, x(exe), x(name), x(cfg.Name))
 	if len(cfg.URLSchemes)+len(cfg.FileAssociations) > 0 {
 		b.WriteString("      <Extensions>\n")
 		for _, sc := range cfg.URLSchemes {
@@ -138,6 +149,84 @@ func appxManifest(cfg *Config, arch string) []byte {
 </Package>
 `)
 	return []byte(b.String())
+}
+
+func writeMSIXNameResources(cfg *Config, root string) error {
+	write := func(dir, name string) error {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		data := `<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>` + html.EscapeString(name) + `</value></data>
+</root>
+`
+		return os.WriteFile(filepath.Join(dir, "Resources.resw"), []byte(data), 0o644)
+	}
+	if err := write(root, cfg.Name); err != nil {
+		return err
+	}
+	// A default language is required by MakePRI. "und" keeps an
+	// English translation from becoming the default on other systems.
+	if err := write(filepath.Join(root, "lang-und"), cmp.Or(cfg.LocalizedNames["und"], cfg.Name)); err != nil {
+		return err
+	}
+	for _, tag := range sortedKeys(cfg.LocalizedNames) {
+		if tag == "und" {
+			continue
+		}
+		if err := write(filepath.Join(root, "lang-"+tag), cfg.LocalizedNames[tag]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Keep all language qualifiers in the main PRI so the MSIX can install
+// directly without a bundle or separate resource packs.
+const msixPRIConfig = `<?xml version="1.0" encoding="utf-8"?>
+<resources targetOsVersion="10.0.0" majorVersion="1">
+  <index root="\" startIndexAt="\">
+    <default><qualifier name="Language" value="und"/></default>
+    <indexer-config type="folder" foldernameAsQualifier="true" filenameAsQualifier="true" qualifierDelimiter="."/>
+    <indexer-config type="resw" convertDotsToSlashes="true" initialPath=""/>
+  </index>
+</resources>
+`
+
+func localizeMSIX(ctx context.Context, cfg *Config, arch, layout string) error {
+	if len(cfg.LocalizedNames) == 0 {
+		return nil
+	}
+	tool, err := exec.LookPath("makepri")
+	if err != nil {
+		warnf("makepri is not on PATH: MSIX will use the default app name %q", cfg.Name)
+		return nil
+	}
+	work, err := os.MkdirTemp("", "tan-pri-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	root := filepath.Join(work, "strings")
+	if err := writeMSIXNameResources(cfg, root); err != nil {
+		return err
+	}
+	config := filepath.Join(work, "priconfig.xml")
+	if err := os.WriteFile(config, []byte(msixPRIConfig), 0o644); err != nil {
+		return err
+	}
+	pri := filepath.Join(work, "resources.pri")
+	if err := runIn(ctx, "", nil, tool, "new", "/pr", root, "/cf", config, "/in", cfg.ID, "/of", pri); err != nil {
+		return err
+	}
+	languages := sortedKeys(cfg.LocalizedNames)
+	if err := copyFile(pri, filepath.Join(layout, "resources.pri"), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(layout, "AppxManifest.xml"), appxManifest(cfg, arch, languages...), 0o644)
 }
 
 // writeMSIXLayout writes the package directory: the executable, the
@@ -231,6 +320,9 @@ func packageMSIX(ctx context.Context, cfg *Config, a artifact) ([]string, error)
 		return nil, err
 	}
 	made := []string{layout}
+	if err := localizeMSIX(ctx, cfg, a.target.Arch, layout); err != nil {
+		return made, err
+	}
 	tool, err := exec.LookPath("makeappx")
 	if err != nil {
 		warnf("makeappx is not on PATH: wrote the package layout %s; pack it on Windows with: makeappx pack /d <layout> /p <name>.msix, then tan sign it", filepath.Base(layout))

@@ -44,44 +44,71 @@ func (mode InputMode) iconFile() string {
 
 func writeInputMethodResources(cfg *Config, res string) error {
 	im := cfg.inputMethod()
-	if im == nil {
-		return nil
-	}
-	if im.Icon != "" {
+	if im != nil && im.Icon != "" {
 		if err := copyFile(cfg.Path(im.Icon), filepath.Join(res, "menuicon.png"), 0o644); err != nil {
 			return fmt.Errorf("inputMethod.icon: %w", err)
 		}
 	}
-	if len(im.Modes) == 0 {
+	var modes plist
+	if im != nil {
+		for _, mode := range im.Modes {
+			if mode.Icon != "" {
+				if err := copyFile(cfg.Path(mode.Icon), filepath.Join(res, mode.iconFile()), 0o644); err != nil {
+					return fmt.Errorf("inputMethod mode %q icon %q: %w", mode.ID, mode.Icon, err)
+				}
+				if msg := inputModeIconWarning(cfg.Path(mode.Icon)); msg != "" {
+					warnf("inputMethod mode %q icon %q: %s", mode.ID, mode.Icon, msg)
+				}
+			}
+			modes = append(modes, plistEntry{cfg.ID + "." + mode.ID, mode.Label})
+		}
+	}
+	// The input menu looks up CFBundleName and mode labels in the
+	// selected strings file. Include mode labels in every language.
+	return writeAppleLocalizedNames(res, cfg.LocalizedNames, cfg.Name, "", modes)
+}
+
+func writeAppleLocalizedNames(res string, translations localizedNames, fallback, suffix string, extra plist) error {
+	if len(translations) == 0 && len(extra) == 0 {
 		return nil
 	}
-	var names bytes.Buffer
-	names.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-`)
-	// The input menu titles the method's group with the localized bundle
-	// name; without these keys it shows the literal "CFBundleName".
-	plistString(&names, "\t", "CFBundleName", cfg.Name)
-	plistString(&names, "\t", "CFBundleDisplayName", cfg.Name)
-	for _, mode := range im.Modes {
-		if mode.Icon != "" {
-			if err := copyFile(cfg.Path(mode.Icon), filepath.Join(res, mode.iconFile()), 0o644); err != nil {
-				return fmt.Errorf("inputMethod mode %q icon %q: %w", mode.ID, mode.Icon, err)
-			}
-			if msg := inputModeIconWarning(cfg.Path(mode.Icon)); msg != "" {
-				warnf("inputMethod mode %q icon %q: %s", mode.ID, mode.Icon, msg)
-			}
+	// Provide the development language so a missing translation can
+	// fall back to the base name.
+	for _, tag := range translations.appleNameLocales() {
+		name := translations[tag]
+		if name == "" {
+			name = fallback
 		}
-		plistString(&names, "\t", cfg.ID+"."+mode.ID, mode.Label)
+		if err := writeInfoPlistStrings(res, tag, name+suffix, extra); err != nil {
+			return err
+		}
 	}
-	names.WriteString("</dict>\n</plist>\n")
-	dir := filepath.Join(res, "en.lproj")
+	return nil
+}
+
+func (n localizedNames) appleNameLocales() []string {
+	tags := sortedKeys(n)
+	region := n.appleDevelopmentRegion()
+	if _, ok := n[region]; !ok {
+		tags = append(tags, region)
+	}
+	return tags
+}
+
+func (n localizedNames) appleDevelopmentRegion() string {
+	if _, ok := n["en"]; ok {
+		return "und" // use the default name when no translation matches
+	}
+	return "en"
+}
+
+func writeInfoPlistStrings(res, tag, name string, extra plist) error {
+	names := plist{{"CFBundleName", name}, {"CFBundleDisplayName", name}}
+	dir := filepath.Join(res, tag+".lproj")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "InfoPlist.strings"), names.Bytes(), 0o644)
+	return os.WriteFile(filepath.Join(dir, "InfoPlist.strings"), encodePlist(append(names, extra...)), 0o644)
 }
 
 func plistString(b *bytes.Buffer, indent, key, value string) {

@@ -57,6 +57,13 @@ func registerMenuTarget() {
 }
 
 func (b *backend) appName() string {
+	// Preserve Options.Name unless the bundle supplies a translated name.
+	bundle := send(class("NSBundle"), "mainBundle")
+	key := uintptr(nsString("CFBundleDisplayName"))
+	localized := goString(send(send(bundle, "localizedInfoDictionary"), "objectForKey:", key))
+	if localized != "" && localized != goString(send(send(bundle, "infoDictionary"), "objectForKey:", key)) {
+		return localized
+	}
 	if name := b.opts.Name; name != "" {
 		return name
 	}

@@ -24,6 +24,7 @@ const ConfigFile = "tan.json"
 //
 //	{
 //	  "name": "Hello",
+//	  "localizedNames": {"zh-Hans": "你好", "ja": "こんにちは"},
 //	  "id": "com.example.hello",
 //	  "version": "0.1.0",
 //	  "icon": "icon.png",
@@ -57,10 +58,14 @@ const ConfigFile = "tan.json"
 type Config struct {
 	// Schema is the URL of tan.json's JSON Schema, which editors use for
 	// completion and checks; tan ignores it.
-	Schema  string `json:"$schema,omitempty"`
-	Name    string `json:"name"`    // display and package name. Must contain an ASCII letter or digit for the executable name
-	ID      string `json:"id"`      // reverse-DNS identifier, e.g. com.example.hello
-	Version string `json:"version"` // x.y.z
+	Schema string `json:"$schema,omitempty"`
+	Name   string `json:"name"` // display and package name. Must contain an ASCII letter or digit for the executable name
+	// LocalizedNames maps BCP 47 language tags to display names for packaging.
+	// Tags are unique regardless of case. Name is the default and supplies
+	// the bundle, package and executable names.
+	LocalizedNames localizedNames `json:"localizedNames,omitempty"`
+	ID             string         `json:"id"`      // reverse-DNS identifier, e.g. com.example.hello
+	Version        string         `json:"version"` // x.y.z
 	// Features selects the compile-time desktop backend profile. Omitted means all capabilities.
 	Features []string `json:"features,omitempty"`
 	// DesktopBuildTags adds Go build tags to desktop builds from tan build and tan package.
@@ -343,6 +348,7 @@ func builtinConfigJSON(data []byte) ([]byte, error) {
 	}
 	out := []byte{'{'}
 	var features json.RawMessage
+	var seenLocalizedNames bool
 	for dec.More() {
 		tok, err := dec.Token()
 		if err != nil {
@@ -358,6 +364,12 @@ func builtinConfigJSON(data []byte) ([]byte, error) {
 		}
 		if key == "features" {
 			features = value // retain the original last-exact-key null check
+		}
+		if strings.EqualFold(key, "localizedNames") {
+			if seenLocalizedNames {
+				return nil, errors.New(`"localizedNames" is listed twice`)
+			}
+			seenLocalizedNames = true
 		}
 		if len(out) > 1 {
 			out = append(out, ',')
@@ -407,7 +419,7 @@ func (c *Config) validate() error {
 		errs = append(errs, errors.New(`"name" is required`))
 	} else if strings.Trim(c.Exe(), "-_") == "" {
 		errs = append(errs, fmt.Errorf(`"name" %q must contain an ASCII letter or digit to form the executable name`, c.Name))
-	} else if err := checkAppName(c.Name); err != nil {
+	} else if err := checkAppName("name", c.Name); err != nil {
 		errs = append(errs, err)
 	}
 	if !idPattern.MatchString(c.ID) {
@@ -512,14 +524,14 @@ func (c *Config) validate() error {
 // from them: control characters (a newline would add lines to a .desktop
 // file or a deb control file), path separators and ".." (the macOS bundle
 // is <name>.app in the build directory).
-func checkAppName(name string) error {
+func checkAppName(field, name string) error {
 	for _, r := range name {
 		if unicode.IsControl(r) {
-			return fmt.Errorf(`"name" %q must not contain control characters such as newlines`, name)
+			return fmt.Errorf("%q %q must not contain control characters such as newlines", field, name)
 		}
 	}
 	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
-		return fmt.Errorf(`"name" %q must not contain '/', '\' or ".."`, name)
+		return fmt.Errorf(`%q %q must not contain '/', '\' or ".."`, field, name)
 	}
 	return nil
 }
@@ -752,6 +764,23 @@ func slug(s string) string {
 
 // AppleLocalizations returns CFBundleLocalizations for macOS and iOS.
 func (c *Config) AppleLocalizations() []string {
+	base := c.baseLocalizations()
+	if len(c.LocalizedNames) == 0 {
+		return base
+	}
+	seen := make(map[string]bool)
+	var langs []string
+	for _, tag := range append(append([]string{}, base...), sortedKeys(c.LocalizedNames)...) {
+		key := strings.ToLower(strings.ReplaceAll(tag, "_", "-"))
+		if !seen[key] {
+			langs = append(langs, tag)
+			seen[key] = true
+		}
+	}
+	return langs
+}
+
+func (c *Config) baseLocalizations() []string {
 	if len(c.Localizations) > 0 {
 		return c.Localizations
 	}

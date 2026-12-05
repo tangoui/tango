@@ -31,6 +31,10 @@
 
 路径都相对于项目目录。
 
+## 多语言应用名
+
+`localizedNames` 将 BCP 47 语言标签映射到显示名。`name` 用作默认显示名，也用于包名、bundle 文件名和可执行文件名。Apple 平台生成 UTF-8 的 `<语言>.lproj/InfoPlist.strings`，并把语言并入 `CFBundleLocalizations`。Linux 的各格式共用 `.desktop` 中的 `Name[locale]`。Windows 的 MSIX 使用 `makepri` 生成 `resources.pri`，工具不在 PATH 时使用清单中的默认名。平台规则见[站点打包指南](../site/guide/packaging.md#多语言应用名)。
+
 ## 桌面构建标签
 
 `tan.json` 的可选字段 `desktopBuildTags`（例如 `["production"]`）适用于 `tan build`（含 `-debug`）和 `tan package` 的桌面主程序。每项必须是一个 Go 构建标签。tan 将它们与 `GOFLAGS` 中的标签合并，重复项只传一次。Tango 保留 `tango_dev`、`tango_release` 和 `tango_backend_` 前缀的标签。后端配置由 `features` 或 `-features` 选择，CGO 由 `cgo` 字段开关。
@@ -91,7 +95,7 @@
 
 ### 语言
 
-安装器的语言来自 `localizations`，与 Apple 平台的 `CFBundleLocalizations` 是同一份列表（`Config.AppleLocalizations()`），默认是 en、zh-Hans、zh-Hant、ja。语言标签按下表映射到 NSIS 语言：
+安装器的语言来自 `localizations` 和 `localizedNames`，基础列表默认是 en、zh-Hans、zh-Hant、ja。语言标签按下表映射到 NSIS 语言：
 
 | 标签 | NSIS |
 |---|---|
@@ -103,8 +107,10 @@
 
 - 映射时先取完整标签；匹配不到再依次去掉末尾的段，例如 `fr-CA` → `fr`。
 - 映射后重复的语言只保留一次。列表里第一个语言是兜底语言：Windows 的显示语言不在列表中时使用它。
-- 列表中没有英语时，会自动把 English 加到末尾。
+- 列表中没有英语时，会自动加入 English。配置了 `localizedNames` 时 English 排在首位，其余情况保留原顺序，并将补入的 English 放到末尾。
 - 没有对应 NSIS 语言的标签会在打包时给出警告，然后跳过。
+- 使用 `localizedNames` 时，多个标签映射到同一个 NSIS 语言会先使用该安装器语言标签的翻译，随后按标签排序取第一条可用翻译。安装器使用安装时选中的名称，并把实际快捷方式名保存到卸载注册表。切换系统语言以后，卸载仍能删除这个快捷方式。
+- 自定义模板可用 `.LocalizedNames` 判断是否启用该功能。`.LangStrings` 提供 `$(TanDisplayName)` 和 `$(TanShortcutName)`。模板须自行创建快捷方式、写入卸载记录并在卸载时清理。
 - 页面上的文字由 Modern UI 自带翻译。脚本自己的文字（目前是"创建桌面快捷方式"）用 `LangString` 提供英、简、繁、日四种语言，其他语言显示英文。
 - 脚本文件以 UTF-8 BOM 开头，所以 makensis 在任何代码页下都能读对中日文。
 

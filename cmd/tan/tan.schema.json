@@ -661,6 +661,9 @@
     "^[lL][oO][cC][aA][lL][iI][zZ][aA][tT][iI][oO][nN][sſS]$": {
       "$ref": "#/properties/localizations"
     },
+    "^[lL][oO][cC][aA][lL][iI][zZ][eE][dD][Nn][aA][mM][eE][sſS]$": {
+      "$ref": "#/properties/localizedNames"
+    },
     "^[mM][aA][cC][oO][sſS]$": {
       "$ref": "#/properties/macos"
     },
@@ -783,6 +786,27 @@
         "type": "string"
       },
       "type": "array"
+    },
+    "localizedNames": {
+      "additionalProperties": {
+        "allOf": [
+          {
+            "pattern": "\\S"
+          },
+          {
+            "not": {
+              "pattern": "[/\\\\\\u0000-\\u001F\\u007F-\\u009F\\uFFFE\\uFFFF]|\\.\\."
+            }
+          }
+        ],
+        "minLength": 1,
+        "type": "string"
+      },
+      "description": "LocalizedNames maps BCP 47 language tags to display names for packaging. Tags are unique regardless of case. Name is the default and supplies the bundle, package and executable names.",
+      "propertyNames": {
+        "pattern": "^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$"
+      },
+      "type": "object"
     },
     "macos": {
       "$ref": "#/$defs/MacOS"

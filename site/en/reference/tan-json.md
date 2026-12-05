@@ -9,6 +9,7 @@
 ```json
 {
   "name": "Notes",
+  "localizedNames": { "zh-Hans": "笔记", "ja": "ノート" },
   "id": "com.example.notes",
   "version": "1.2.0",
   "icon": "icon.png",
@@ -43,13 +44,14 @@
 | Field | Meaning |
 |---|---|
 | `$schema` | Optional schema URL for editors |
-| `name` | Required app display and package name. The executable name keeps ASCII letters, digits, hyphens, and underscores. Include at least one ASCII letter or digit |
+| `name` | Required default app display and package name. The executable name keeps ASCII letters, digits, hyphens, and underscores. Include at least one ASCII letter or digit |
+| `localizedNames` | Optional object mapping BCP 47 language tags to display names, for example `"pt-BR": "Notas"`. Tags are case-insensitive and unique. Names must contain text and may not contain control characters, path separators, or `..`. See [localized app names](../guide/packaging#localized-app-names) |
 | `id` | Required reverse-DNS identifier for the bundle ID, Android application ID and MSIX identity |
 | `version` | Required. One to three dot-separated numbers with an optional `-` or `+` suffix. iOS strips the suffix from `CFBundleShortVersionString` |
 | `icon` | Square, full-bleed master PNG, ideally 1024×1024. Tan derives the desktop shapes |
 | `icons` | Per-platform icon overrides |
 | `copyright` | Copyright metadata for bundles and installers |
-| `localizations` | Apple bundle `CFBundleLocalizations`. Defaults to `en`, `zh-Hans`, `zh-Hant` and `ja` |
+| `localizations` | Languages declared by Apple bundles and supported by the NSIS installer. Defaults to `en`, `zh-Hans`, `zh-Hant` and `ja`. Tan also adds tags from `localizedNames` |
 | `urlSchemes` | Lowercase custom schemes, such as `notes` for `notes://…`. Declare the same schemes in `tango.Options.URLSchemes` |
 | `appLinks` | Universal Link and Android App Link domains, such as `example.com` or `*.example.com`. Use `tan applinks` to generate website verification files |
 | `appLinkPaths` | Allowed path prefixes, such as `/open/`. Defaults to every path |

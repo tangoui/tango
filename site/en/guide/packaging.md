@@ -20,6 +20,22 @@ tan package -platform windows/amd64 -format msix
 
 Linux also accepts a comma-separated subset of `tar,appimage,deb,rpm,flatpak`. Tan writes deb and rpm itself. A Flatpak bundle requires `flatpak-builder`. Desktop artifact names usually start with `<Exe>-<version>-<os>-<arch>`. A restricted backend profile adds its name. The packaging step includes supported URL schemes, file associations, icons and copyright metadata from `tan.json`. [Linux packaging](https://github.com/tangoui/tango/blob/main/docs/linux-packaging.md)
 
+### Localized app names
+
+Set localized display names in `tan.json`. `name` supplies the default display name and the package and executable names.
+
+```json
+{
+  "name": "Yingxia",
+  "localizedNames": { "zh-Hans": "影匣", "zh-Hant": "影匣", "ja": "エイキョウ" }
+}
+```
+
+- macOS and iOS read the display name from the bundle's `InfoPlist.strings`. Tan adds these languages to `localizations`. macOS input methods use the same resources. A helper app without `displayName` uses the localized main app name followed by its helper name in parentheses. A helper with an explicit `displayName` always uses that value.
+- Linux deb, rpm, AppImage, Flatpak and tar packages share the application menu entry. `zh-Hans` and `zh-Hant` map to `zh_CN` and `zh_TW`, `pt-BR` maps to `pt_BR`, and `ja` stays `ja`. Explicit Chinese regions are kept, for example `zh-Hant-HK` → `zh_HK`. Other scripts use locale modifiers, for example `sr-Latn-RS` → `sr_RS@latin`. Tags with variants or extensions, private-use-only tags, and grandfathered tags are available on platforms that support them.
+- NSIS uses the installer language for desktop shortcuts, the Start menu folder, and the name in installed apps. Languages without a translation use `name`. Existing shortcuts keep the name chosen at installation when the system language changes. Custom NSIS templates are responsible for using the localization variables.
+- MSIX uses `makepri` from the Windows SDK to generate `resources.pri`. When `makepri` is unavailable, tan prints a warning and uses `name` in the package and layout. Android uses `name`.
+
 ### Desktop helpers
 
 `desktopHelpers` runs the configured build commands for each desktop target. macOS puts the helpers in `.app/Contents/Helpers/`. Windows NSIS and MSIX put them in `cli/`. The Linux tarball puts them in `cli/`, and its install script copies them to `$PREFIX/lib/<Exe>/`. AppImage uses `usr/bin/cli/`, deb and rpm use `/usr/lib/<Exe>/`, and Flatpak uses `/app/lib/<Exe>/`. [Configuration fields](/en/reference/tan-json#desktop-builds)

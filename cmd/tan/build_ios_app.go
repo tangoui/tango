@@ -182,6 +182,9 @@ func buildIOS(ctx context.Context, cfg *Config, t target, dir string, debug, dev
 	if err := os.WriteFile(filepath.Join(a.path, "Info.plist"), encodePlist(info), 0o644); err != nil {
 		return a, err
 	}
+	if err := writeAppleLocalizedNames(a.path, cfg.LocalizedNames, cfg.Name, "", nil); err != nil {
+		return a, err
+	}
 	if err := os.WriteFile(filepath.Join(a.path, "PkgInfo"), []byte("APPL????"), 0o644); err != nil {
 		return a, err
 	}
@@ -284,7 +287,7 @@ func iosLinkArgs(sdk iosSDK, triple, mainM, lib, out string, extra []string, deb
 // produced for the app icon (CFBundleIcons...), if any.
 func iosInfoPlist(cfg *Config, sdk iosSDK, icons map[string]any) plist {
 	p := plist{
-		{"CFBundleDevelopmentRegion", "en"},
+		{"CFBundleDevelopmentRegion", cfg.LocalizedNames.appleDevelopmentRegion()},
 		// UIKit localizes system-provided UI (edit menu, alerts' system
 		// buttons, ...) only into declared languages.
 		{"CFBundleLocalizations", cfg.AppleLocalizations()},

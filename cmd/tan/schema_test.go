@@ -150,7 +150,17 @@ func configSchema(t *testing.T) []byte {
 			}
 			return s
 		case reflect.Map:
-			return map[string]any{"type": "object", "additionalProperties": typeSchema(rt.Elem(), key+"{}")}
+			values := typeSchema(rt.Elem(), key+"{}")
+			s := map[string]any{"type": "object", "additionalProperties": values}
+			if key == "Config.LocalizedNames" {
+				s["propertyNames"] = map[string]string{"pattern": `^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$`}
+				values["minLength"] = 1
+				values["allOf"] = []any{
+					map[string]string{"pattern": `\S`},
+					map[string]any{"not": map[string]string{"pattern": `[/\\\u0000-\u001F\u007F-\u009F\uFFFE\uFFFF]|\.\.`}},
+				}
+			}
+			return s
 		case reflect.Struct:
 			return structRef(rt)
 		}
