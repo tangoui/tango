@@ -53,6 +53,7 @@
 | `urlSchemes` | 深链 scheme（`notes` 对应 `notes://...`）；应用代码里的 `tango.Options.URLSchemes` 也要声明 |
 | `appLinks` | 通用链接 / Android App Links 的域名，如 `example.com` 或 `*.example.com`。用 `tan applinks` 生成网站端验证文件 |
 | `appLinkPaths` | 限定链接的路径前缀，如 `/open/`。默认允许所有路径 |
+| `nativeLibraries` | 随 macOS / Windows 应用分发的动态库列表。每项提供 `target`、`path` 和可选的许可证路径列表 `licenses`。见[随包原生库](../guide/packaging#随包原生库)。 |
 | `fileAssociations` | 打开的文档类型：`ext`（不带点）、`name`、`role`（`editor` 默认 / `viewer`）、`mime`（默认 `application/x-<exe>-<ext>`） |
 | `permissions` | 移动端用到的能力，见 [移动端](/guide/mobile#权限) |
 

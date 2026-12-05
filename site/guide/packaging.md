@@ -97,6 +97,20 @@ func main() {}
 
 ad-hoc 签名和 `tan sign` 都先签共享库（如有），再签辅助包，最后签主包。公证提交包含全部辅助包的主 App。可用 `codesign --verify --deep --strict MyApp.app` 验证整包。 [菜单栏应用](/guide/menu-tray#后台常驻-菜单栏应用)
 
+## 随包原生库
+
+如果应用依赖 libmpv 等动态库，可在 `tan.json` 声明已有文件；`tan` 不会替你下载库，也不会自动补齐它的依赖。以下是 Windows x64 配置片段，路径相对于项目目录：
+
+```json
+{
+  "nativeLibraries": [
+    { "target": "windows/amd64", "path": "vendor/win-x64/libmpv-2.dll", "licenses": ["vendor/mpv/COPYING.LGPL"] }
+  ]
+}
+```
+
+Windows 将 DLL 放在主程序旁，许可证放在 `licenses`；NSIS 和 MSIX 均包含这些文件。macOS 使用 `.dylib`，库进入 `Contents/Frameworks`，许可证进入 `Contents/Resources/licenses`。需随包分发的依赖库也要逐个列出；构建 macOS 通用包时库本身须含两种架构。`nativeLibraries` 不接受 Linux 目标；Linux 视频应用应单独声明系统 libmpv 运行时依赖。
+
 ## macOS：签名与公证
 
 `tan build` 给 `.app` 做 ad-hoc 签名，本机能运行；分发给别人需要 Developer ID 签名和公证：

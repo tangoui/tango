@@ -4,11 +4,21 @@
 
 ## [未发布]
 
+## [0.6.0] - 2026-12-05
+
+本版新增桌面视频播放、系统媒体控制及原生库打包。
+
 ### 变更
 
-- 实验性 `video` 包将播放位置、缓冲状态和缓冲百分比迁到 `video.Progress`。原来在 `video.Changed` 分支更新进度条、时间文字或缓冲提示的应用，需要处理 `Progress` 并读取 `Event.State`。普通进度默认每 250 ms 合并发送，`Options.ProgressInterval` 可调整间隔，负值关闭节流。载入、seek 完成和播放结束会立即发送进度快照。
+- 实验性 `video` 包将播放位置、缓冲状态和缓冲百分比迁到 `video.Progress`。使用过开发快照、原来在 `video.Changed` 分支更新进度条、时间文字或缓冲提示的应用，需要处理 `Progress` 并读取 `Event.State`。普通进度默认每 250 ms 合并发送，`Options.ProgressInterval` 可调整间隔，负值关闭节流。载入、seek 完成和播放结束会立即发送进度快照。
 
 ### 新增
+
+- 桌面应用可用实验性 `video` 包通过 libmpv 播放本地文件或 URL，用 `ui.Video` 显示画面。支持完整显示、裁切填充和拉伸，可在画面上叠加字幕或自定义控件。见[视频播放指南](site/guide/video.md)。
+- `sys/nowplaying` 可向 macOS MediaPlayer、Windows SMTC 和 Linux MPRIS 提供曲目信息、播放状态和媒体键回调，不要求应用使用 Tango 的播放器。
+- `tan.json` 新增 `nativeLibraries`：macOS 和 Windows 应用可以随包分发动态库及其许可证。见[打包指南](site/guide/packaging.md)。
+- 自绘 UI 支持指定标签字体族、字距、多层阴影和文字描边；滑杆可设置轨道描边和延伸，形状边界可选择按逻辑像素取整。
+- 终端视图新增 `OnPasteImage`：粘贴快捷键未读到文本时，应用可检查剪贴板，自行处理图片或文件。
 
 - `(*App).Pointer()` 返回主鼠标键状态、逻辑屏幕坐标和光标下最前面的应用窗口，供跨窗口拖动使用。支持 macOS、Windows 和 Linux X11。Wayland 上返回 `ErrUnsupported`。
 - 直接嵌入的 WebView 可以在同一应用的原生窗口之间移动，页面不重建：
@@ -23,7 +33,14 @@
 - `ui/codehl` 的 `json`、`jsonc`、`json5` 代码块改用 JSON 语法着色，`jsonl` 按 JSON 着色。
 - `Options.DisableReputationChecking`（Windows）：关闭 WebView2 对页面和下载的 SmartScreen 检查。默认仍开启。开启时，页面刚加载就关掉的窗口会让 WebView2 浏览器进程多留几秒，期间新开的 WebView 窗口要等它退出才显示；本机实测同一进程反复开关窗口时每次约 6 秒，打开该选项后约 0.3 秒。SmartScreen 用于拦截钓鱼和恶意网站，只建议只显示自带页面的应用打开；WebView2 会把它应用到共用同一用户数据目录的所有 WebView。
 
+### 性能
+
+- Windows 视频播放减少原生解码路径的内存占用，软件解码帧缓冲移出 Go 堆；DirectWrite 字体按需解析。macOS 在没有新视频帧时减少显示时钟的空唤醒。
+
 ### 修复
+
+- Linux 在 virgl 驱动上使用 RGBA 绘制目标，修复编辑器、终端等自绘窗口已打开但内容区全黑的问题。
+- Windows 上 `tan` 直接终止子进程树，不再依赖外部 `taskkill` 命令。
 
 - Linux 上新附加到 WebView 的画布可以立即读到预期逻辑尺寸，首次 GTK 布局后会返回实际尺寸。
 
@@ -565,7 +582,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.5.1...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tangoui/tango/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/tangoui/tango/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tangoui/tango/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tangoui/tango/compare/v0.3.0...v0.4.0
