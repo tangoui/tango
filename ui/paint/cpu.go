@@ -272,8 +272,8 @@ func (r *CPU) exec(op Op) {
 	case Image:
 		r.image(o)
 	case ExternalTexture:
-		if o.Handle != 0 {
-			r.exec(FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
+		if op := o.CPUOp("CPU renderer"); op != nil {
+			r.exec(op)
 		}
 	case BackdropBlur:
 		r.backdropBlur(o)

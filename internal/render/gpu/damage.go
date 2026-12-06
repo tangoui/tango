@@ -146,6 +146,18 @@ func blurDirty(dirty []image.Rectangle, copies []CopyRegion, blurs []scanBlur, p
 type scanExternal struct {
 	op     paint.ExternalTexture
 	bounds image.Rectangle
+	source *paint.WindowVideoSource
+}
+
+func scanTexture(o paint.ExternalTexture, bounds image.Rectangle) scanExternal {
+	if o.Video != nil {
+		// Callbacks belong to an immutable generation. The source, rather
+		// than a frame wrapper allocated during paint, identifies the stream.
+		source := o.Video.Source
+		o.Video = nil
+		return scanExternal{op: o, bounds: bounds, source: source}
+	}
+	return scanExternal{op: o, bounds: bounds}
 }
 
 type scanScroll struct {
@@ -253,9 +265,9 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 			hints = true
 			scrolls = append(scrolls, scanScroll{o, cur})
 		case paint.ExternalTexture:
-			if o.Handle != 0 {
+			if o.Handle != 0 || o.Video != nil && o.Video.Source != nil {
 				b := r.outBounds(cur.m.Bounds(o.Rect), 1).Intersect(cur.sc)
-				externals = append(externals, scanExternal{o, b})
+				externals = append(externals, scanTexture(o, b))
 			}
 		case paint.BackdropBlur:
 			externalOnly = false

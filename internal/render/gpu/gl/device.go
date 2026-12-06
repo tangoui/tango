@@ -17,6 +17,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
 	"github.com/tangoui/tango/internal/render/shader/sl"
 	"github.com/tangoui/tango/internal/videoview"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // Device executes gpu.Frames with OpenGL 3.3 core into a persistent
@@ -125,6 +126,9 @@ type Device struct {
 	externalContext  videoview.GLContext
 	externalSessions map[uintptr]*externalImage
 	externalImages   map[int]*externalImage
+	windowVideo      map[int]*windowVideoImage
+	windowContext    paint.WindowVideoContext
+	videoReason      string
 
 	mu  sync.Mutex
 	run func(func()) // runs a function on the context's thread
@@ -375,6 +379,9 @@ func (d *Device) execute(fr *gpu.Frame, limit int) error {
 		return err
 	}
 	d.applyImages(fr)
+	if err := d.applyWindowVideo(fr); err != nil {
+		return err
+	}
 	if err := d.layers.assign(fr); err != nil {
 		if isAllocError(err) {
 			return d.allocFailed(err)
@@ -491,7 +498,9 @@ func (d *Device) encode(fr *gpu.Frame, ins [][]shaders.Instance, n int) {
 		}
 		img, layer := d.placeholder.tex, d.placeholder.tex
 		if b.Image != 0 {
-			if source := d.externalImages[b.Image]; source != nil {
+			if source := d.windowVideo[b.Image]; source != nil {
+				img = source.target.tex
+			} else if source := d.externalImages[b.Image]; source != nil {
 				img = source.target.tex
 			} else {
 				img = d.images[b.Image].tex // held: checked by checkImages

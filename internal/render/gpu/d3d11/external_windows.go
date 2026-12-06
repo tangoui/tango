@@ -22,6 +22,12 @@ func (*Device) SamplesExternal() bool { return true }
 
 func (d *Device) applyExternals(binds []gpu.ExternalBind) error {
 	for _, b := range binds {
+		if b.Handle == 0 && b.Video != nil {
+			if err := d.drawWindowVideo(b); err != nil {
+				return err
+			}
+			continue
+		}
 		t := d.images[b.ID]
 		create, upload := t.external.uploadFor(b)
 		if !upload {

@@ -70,10 +70,10 @@ func (r *CPU) execTransformed(op Op) (Op, bool) {
 		r.textTransformed(o)
 		return op, true
 	case ExternalTexture:
-		if o.Handle == 0 {
-			return op, true
+		if fallback := o.CPUOp("CPU transformed texture"); fallback != nil {
+			return r.execTransformed(fallback)
 		}
-		return r.execTransformed(FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
+		return op, true
 	case Image:
 		if uni {
 			o.Rect, o.Radii = mr(o.Rect), mrad(o.Radii)

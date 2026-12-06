@@ -13,6 +13,8 @@ pkg github.com/tangoui/tango/ui/paint, const SegCubic SegOp = 3
 pkg github.com/tangoui/tango/ui/paint, const SegLine SegOp = 1
 pkg github.com/tangoui/tango/ui/paint, const SegMove SegOp = 0
 pkg github.com/tangoui/tango/ui/paint, const SegQuad SegOp = 2
+pkg github.com/tangoui/tango/ui/paint, const WindowVideoD3D11 WindowVideoBackend = "d3d11"
+pkg github.com/tangoui/tango/ui/paint, const WindowVideoGL WindowVideoBackend = "opengl"
 pkg github.com/tangoui/tango/ui/paint, func BackdropBlurReach(float32, float32) float32
 pkg github.com/tangoui/tango/ui/paint, func BlurSigma(float32, float32) float32
 pkg github.com/tangoui/tango/ui/paint, func CatmullRomWeights(float32) [4]float32
@@ -100,6 +102,7 @@ pkg github.com/tangoui/tango/ui/paint, method (*Path) Rotated(float64, float32, 
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Skewed(float32) *Path
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Transform(ui/geom.Affine) *Path
 pkg github.com/tangoui/tango/ui/paint, method (*Path) Transformed(float32, float32, float32) *Path
+pkg github.com/tangoui/tango/ui/paint, method (ExternalTexture) CPUOp(string) Op
 pkg github.com/tangoui/tango/ui/paint, method (Text) ShadowBounds(ui/geom.Affine, float32) image.Rectangle
 pkg github.com/tangoui/tango/ui/paint, method (Text) StrokePath() *Path
 pkg github.com/tangoui/tango/ui/paint, method (TextStroke) Visible() bool
@@ -134,6 +137,7 @@ pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Handle uintp
 pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Lease *ExternalTextureLease
 pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, Video *WindowVideoFrame
 pkg github.com/tangoui/tango/ui/paint, type ExternalTexture struct, W int
 pkg github.com/tangoui/tango/ui/paint, type ExternalTextureLease struct
 pkg github.com/tangoui/tango/ui/paint, type ExternalTextureLease struct, Acquire func() func()
@@ -256,6 +260,32 @@ pkg github.com/tangoui/tango/ui/paint, type TextShadow struct, Y float32
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct, Color image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type TextStroke struct, Width float32
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoBackend string
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, Backend WindowVideoBackend
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, D3D11Context uintptr
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, D3D11Device uintptr
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, GLProc func(string) uintptr
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, GLRenderer string
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, GLVendor string
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, GLVersion string
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoContext struct, noncomparable
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct, Acquire func() func()
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct, CPU func(string) *image.RGBA
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct, Draw func(WindowVideoSession, WindowVideoTarget) error
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct, Source *WindowVideoSource
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoFrame struct, noncomparable
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoSession interface { Close }
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoSession interface, Close()
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoSource struct
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoSource struct, Open func(WindowVideoContext) (WindowVideoSession, error)
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoSource struct, noncomparable
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoTarget struct
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoTarget struct, D3D11RTV uintptr
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoTarget struct, D3D11Texture uintptr
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoTarget struct, GLFramebuffer uint32
+pkg github.com/tangoui/tango/ui/paint, type WindowVideoTarget struct, Size image.Point
 pkg github.com/tangoui/tango/ui/paint, var CheckerDark image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, var CheckerLight image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, var ErrImageFormat error

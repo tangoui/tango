@@ -246,6 +246,9 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 		case paint.ExternalTexture:
 			h = fpRadii(fpColor(rel(fpMix(h, 16), v.Rect), v.Fallback), v.Radii)
 			h = fpMix(fpMix(fpMix(fpMix(h, uint64(v.Handle)), v.Gen), uint64(v.W)), uint64(v.H))
+			if v.Video != nil {
+				h = fpMix(h, fpIdentity(v.Video.Source))
+			}
 			add(v.Rect)
 		case paint.BackdropBlur:
 			// What it draws depends on what lies under it too: the Runner

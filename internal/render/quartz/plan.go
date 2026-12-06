@@ -333,7 +333,7 @@ func (s *scene) opBounds(op paint.Op) (image.Rectangle, bool) {
 	case paint.Checker:
 		b = rectBounds(o.Rect, s.scale)
 	case paint.ExternalTexture:
-		if o.Handle == 0 || o.Fallback.A == 0 {
+		if (o.Handle == 0 || o.Fallback.A == 0) && o.Video == nil {
 			return b, false
 		}
 		// pixels delegates the fallback draw to paint.CPU.

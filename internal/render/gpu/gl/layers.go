@@ -132,7 +132,7 @@ func checkImageUpload(u gpu.ImageUpload) error {
 // image binds one the device holds after the frame's frees and uploads.
 func (d *Device) checkImages(f *gpu.Frame) error {
 	for _, b := range f.ExternalBinds {
-		if !d.SamplesExternal() || b.ID <= 0 || b.Handle == 0 || b.W <= 0 || b.H <= 0 {
+		if !d.SamplesExternal() || b.ID <= 0 || (b.Handle == 0 && b.Video == nil) || b.W <= 0 || b.H <= 0 {
 			return fmt.Errorf("gl: invalid external bind %+v", b)
 		}
 	}

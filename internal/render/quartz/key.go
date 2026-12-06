@@ -167,6 +167,11 @@ func (s *scene) patchKey(op paint.Op, frame, clip image.Rectangle) (string, []an
 		k.u64(uint64(o.Handle))
 		k.u64(o.Gen)
 		k.rgba(o.Fallback)
+		if o.Video != nil {
+			s.identitySeq++
+			k.identity(o.Video.Source, s.serial, s.identitySeq)
+			refs = append(refs, o.Video.Source)
+		}
 	case paint.Text:
 		k.tag(9)
 		k.rgba(o.Color)

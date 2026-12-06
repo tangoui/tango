@@ -68,6 +68,7 @@ type ExternalBind struct {
 	Handle uintptr
 	W, H   int
 	Lease  *paint.ExternalTextureLease
+	Video  *paint.WindowVideoFrame
 }
 
 // ExternalSampler is implemented by devices that accept ExternalBinds.

@@ -41,6 +41,7 @@ ui                      split
 ui/input                split
 ui/layout               split
 ui/paint                split
+# ExternalTexture and the WindowVideo API remain in paint's experimental tier.
 ui/text                 split
 ui/theme                split
 uihost                  split

@@ -25,6 +25,7 @@ func (d *Device) initExternalContext() {
 		d.externalContext.Proc, _ = glProc()
 		d.externalContext.Renderer = d.f.GetString(glRENDERER)
 	}
+	d.initWindowVideo()
 }
 
 func (d *Device) applyExternal(binds []gpu.ExternalBind) error {
@@ -45,6 +46,9 @@ func (d *Device) applyExternal(binds []gpu.ExternalBind) error {
 		d.externalSessions = make(map[uintptr]*externalImage)
 	}
 	for _, b := range binds {
+		if b.Handle == 0 {
+			continue
+		}
 		source := d.externalSessions[b.Handle]
 		if source == nil {
 			open := videoview.GLSource(b.Handle)
@@ -106,6 +110,7 @@ func (d *Device) resetForExternal() {
 }
 
 func (d *Device) releaseExternal() {
+	d.releaseWindowVideo()
 	for _, source := range d.externalSessions {
 		d.resetForExternal()
 		source.session.Close()

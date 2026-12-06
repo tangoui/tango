@@ -222,7 +222,7 @@ func (d *Device) checkImages(f *gpu.Frame) error {
 		}
 	}
 	for _, b := range f.ExternalBinds {
-		if b.ID <= 0 || b.Handle == 0 || b.W <= 0 || b.H <= 0 {
+		if b.ID <= 0 || (b.Handle == 0 && b.Video == nil) || b.W <= 0 || b.H <= 0 {
 			return fmt.Errorf("d3d11: invalid external bind %+v", b)
 		}
 	}
@@ -251,6 +251,11 @@ func (d *Device) applyImages(f *gpu.Frame) error {
 		d.images = map[int]texture{}
 	}
 	for _, id := range f.ImageFrees {
+		if slot := d.windowVideo[id]; slot != nil {
+			comCall(d.ctx, ctxClearState)
+			slot.Close()
+			delete(d.windowVideo, id)
+		}
 		t := d.images[id]
 		t.release()
 		delete(d.images, id)

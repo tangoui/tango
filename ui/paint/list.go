@@ -199,6 +199,9 @@ type Image struct {
 //
 // Keep the handle and its pixels valid until Render returns. Lease allows
 // an asynchronous renderer to extend the read through GPU completion.
+// On Windows and Linux set Video instead of Handle for a window-owned
+// render target. On macOS use an IOSurface handle, optionally with Video
+// supplying its CPU fallback.
 type ExternalTexture struct {
 	Handle   uintptr
 	W, H     int
@@ -207,6 +210,7 @@ type ExternalTexture struct {
 	Radii    geom.Radii
 	Fallback color.NRGBA
 	Lease    *ExternalTextureLease
+	Video    *WindowVideoFrame
 }
 
 // ExternalTextureLease acquires a read reference to an external texture.
@@ -461,7 +465,7 @@ func (l *List) DrawImage(img image.Image, r geom.Rect, rad geom.Radii) {
 
 // External records a draw of t.
 func (l *List) External(t ExternalTexture) {
-	if t.Handle != 0 && !t.Rect.Empty() {
+	if (t.Handle != 0 || t.Video != nil && t.Video.Source != nil) && !t.Rect.Empty() {
 		l.Ops = append(l.Ops, t)
 	}
 }

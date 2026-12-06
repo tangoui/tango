@@ -157,9 +157,10 @@ import (
 // ignored, unclosed pushes end with the list, and the depth is unbounded.
 // Renderer is not safe for concurrent use.
 type Renderer struct {
-	dev   Device
-	cpu   *paint.CPU
-	frame Frame
+	dev                 Device
+	cpu                 *paint.CPU
+	frame               Frame
+	windowVideoFailures map[*paint.WindowVideoSource]string
 
 	atlas      *atlas.Atlas
 	atlasScale float32 // scale the atlas glyphs were rasterized at
@@ -402,6 +403,16 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	r.res.ok = false // until this frame has executed
 	err := r.frame1(l.Background, ops, fs, scale, partial)
 	if partial && errors.Is(err, ErrNotRetained) {
+		partial = false
+		err = r.frame1(l.Background, ops, fs, scale, false)
+	}
+	defer clear(r.windowVideoFailures)
+	var videoErr *WindowVideoError
+	for errors.As(err, &videoErr) {
+		if r.windowVideoFailures == nil {
+			r.windowVideoFailures = make(map[*paint.WindowVideoSource]string)
+		}
+		r.windowVideoFailures[videoErr.Source] = videoErr.Err.Error()
 		partial = false
 		err = r.frame1(l.Background, ops, fs, scale, false)
 	}
@@ -1153,12 +1164,11 @@ func (r *Renderer) image(o paint.Image) {
 }
 
 func (r *Renderer) externalTexture(o paint.ExternalTexture) {
-	if o.Handle == 0 || o.Rect.Empty() {
-		return
+	key := externalKey{handle: o.Handle}
+	if o.Handle == 0 && o.Video != nil {
+		key.source = o.Video.Source
 	}
-	sampler, ok := r.dev.(ExternalSampler)
-	if !ok || !sampler.SamplesExternal() || o.W <= 0 || o.H <= 0 || o.W > maxImageSide || o.H > maxImageSide {
-		r.fillRect(paint.FillRect{Rect: o.Rect, Radii: o.Radii, Color: o.Fallback})
+	if (key == externalKey{}) || o.Rect.Empty() {
 		return
 	}
 	b := r.outBounds(o.Rect, 1)
@@ -1167,11 +1177,37 @@ func (r *Renderer) externalTexture(o paint.ExternalTexture) {
 	if !finiteV4(dr) || !b.Overlaps(r.clip().scissor) {
 		return
 	}
-	t := r.images.external(o.Handle)
+	var reason string
+	sampler, ok := r.dev.(ExternalSampler)
+	switch {
+	case !ok || !sampler.SamplesExternal():
+		reason = "renderer cannot sample external textures"
+	case o.W <= 0 || o.H <= 0 || o.W > maxImageSide || o.H > maxImageSide:
+		reason = "unsupported video dimensions"
+	case key.source != nil:
+		reason = "renderer has no window video device"
+		if device, ok := r.dev.(WindowVideoDevice); ok {
+			reason = device.WindowVideoUnavailable()
+		}
+		if failure := r.windowVideoFailures[key.source]; failure != "" {
+			reason = failure
+			r.images.external(key).used = r.images.frame
+		}
+	}
+	if reason != "" {
+		switch fallback := o.CPUOp(reason).(type) {
+		case paint.Image:
+			r.image(fallback)
+		case paint.FillRect:
+			r.fillRect(fallback)
+		}
+		return
+	}
+	t := r.images.external(key)
 	if t.used != r.images.frame {
 		t.used = r.images.frame
 		r.frame.ExternalBinds = append(r.frame.ExternalBinds, ExternalBind{
-			ID: t.id, Handle: o.Handle, W: o.W, H: o.H, Gen: o.Gen, Lease: o.Lease,
+			ID: t.id, Handle: o.Handle, W: o.W, H: o.H, Gen: o.Gen, Lease: o.Lease, Video: o.Video,
 		})
 	}
 	r.drawImage(o.Radii, dr, b, image.Pt(o.W, o.H), t.id)
@@ -1932,7 +1968,7 @@ func (r *Renderer) opBoundsIn(op paint.Op, m geom.Affine, xf bool) image.Rectang
 	case paint.Image:
 		return r.outBounds(o.Rect, 1)
 	case paint.ExternalTexture:
-		if o.Handle != 0 {
+		if o.Handle != 0 || o.Video != nil {
 			return r.outBounds(o.Rect, 1)
 		}
 		return image.Rectangle{}

@@ -62,8 +62,13 @@ type externalImage struct {
 	used uint64
 }
 
+type externalKey struct {
+	handle uintptr
+	source *paint.WindowVideoSource
+}
+
 type imageCache struct {
-	externals map[uintptr]*externalImage
+	externals map[externalKey]*externalImage
 	byKey     map[imageKey]*imageTex
 	next      int    // last ID assigned
 	frame     uint64 // current frame number (starts at 1)
@@ -145,15 +150,15 @@ func (c *imageCache) get(src image.Image, w, h, budget int) (*imageTex, imageMis
 	return t, imageOK
 }
 
-func (c *imageCache) external(handle uintptr) *externalImage {
+func (c *imageCache) external(key externalKey) *externalImage {
 	if c.externals == nil {
-		c.externals = make(map[uintptr]*externalImage)
+		c.externals = make(map[externalKey]*externalImage)
 	}
-	t := c.externals[handle]
+	t := c.externals[key]
 	if t == nil {
 		c.next++
 		t = &externalImage{id: c.next}
-		c.externals[handle] = t
+		c.externals[key] = t
 	}
 	return t
 }

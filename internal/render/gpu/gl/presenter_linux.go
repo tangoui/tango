@@ -602,7 +602,7 @@ func (p *presenter) unrealizeExternal() {
 	d := p.dev
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if len(d.externalSessions) != 0 && p.makeCurrent() == nil {
+	if (len(d.externalSessions) != 0 || len(d.windowVideo) != 0) && p.makeCurrent() == nil {
 		p.resetShared()
 		d.releaseExternal()
 	}

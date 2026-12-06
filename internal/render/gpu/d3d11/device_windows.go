@@ -114,6 +114,8 @@ type Device struct {
 	readback      texture    // staging copy of the target for ReadPixels
 	images        map[int]texture
 	videoTextures map[uintptr]*VideoTexture
+	windowVideo   map[int]*gpu.WindowVideoSlot
+	videoReason   string
 	layers        *layerPool[texture]
 	scratch       texture // gpu.Frame.Copies go through it
 	scratchIdle   int     // frames since scratch was last used
@@ -185,6 +187,11 @@ func NewDevice() (*Device, error) {
 // which it owns from then on (released on error).
 func newDeviceOn(dev, ctx uintptr, fl uint32) (*Device, error) {
 	d := &Device{dev: dev, ctx: ctx, featureLevel: fl, maxTex: maxTextureSizeFor(fl)}
+	if desc, err := adapterOf(dev); err != nil {
+		d.videoReason = "D3D11 adapter could not be identified"
+	} else if desc.VendorID == warpVendorID && desc.DeviceID == warpDeviceID {
+		d.videoReason = "D3D11 WARP software adapter"
+	}
 	d.layers = d.newLayerPool()
 	var err error
 	if d.pipe, err = newPipeline(dev, fl); err != nil {
@@ -283,6 +290,7 @@ func (d *Device) Execute(f *gpu.Frame) error {
 	comCall(d.ctx, ctxFlush)
 	d.commits++
 	if err := d.removed(); err != nil {
+		d.releaseWindowVideo()
 		d.hasFrame = false
 		return d.health.lose(err)
 	}
@@ -578,6 +586,7 @@ func (d *Device) release() {
 		comCall(d.ctx, ctxClearState)
 		comCall(d.ctx, ctxFlush)
 	}
+	d.releaseWindowVideo()
 	d.readback.release()
 	d.scratch.release()
 	for id, t := range d.images {
