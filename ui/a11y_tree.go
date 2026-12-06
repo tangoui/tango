@@ -588,6 +588,15 @@ func (r *Runner) PerformAction(id a11y.NodeID, act a11y.Action, arg string) erro
 	if !n.Actions.Has(act) {
 		return fmt.Errorf("ui: %s does not support %s", n, act)
 	}
+	if act == a11y.SetValue {
+		if node := r.c.a11yNodes[ID(id)]; node != nil {
+			if selectWidget, ok := node.aFill.(*SelectW); ok {
+				if _, enabled := selectWidget.a11yValueOption(arg); !enabled {
+					return fmt.Errorf("ui: %q is not an enabled option for %s", arg, n)
+				}
+			}
+		}
+	}
 	if r.closed.Load() {
 		return fmt.Errorf("ui: runner closed")
 	}

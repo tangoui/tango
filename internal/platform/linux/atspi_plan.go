@@ -188,7 +188,7 @@ func atspiHasText(n *a11y.Node) bool {
 		a11y.RoleHeading, a11y.RoleParagraph, a11y.RoleLink:
 		return true
 	case a11y.RoleCombobox:
-		return n.States.Has(a11y.Editable)
+		return n.States.Has(a11y.Editable) || atspiEditable(n)
 	}
 	return false
 }

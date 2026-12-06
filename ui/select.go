@@ -128,6 +128,8 @@ func (w *SelectW) semantics(s *a11y.Node) {
 	w.a11yName = s.Name
 	if w.search {
 		s.States |= a11y.Editable
+	} else if !s.States.Has(a11y.Disabled) {
+		s.Actions |= a11y.SetValue
 	}
 	if w.st.open {
 		s.States |= a11y.Expanded
@@ -265,6 +267,11 @@ func (w *SelectW) finish() {
 	if w.disabled || w.n.disabled {
 		st.open = false
 		return
+	}
+	if value, ok := c.takeSetValue(w.n.id); ok {
+		if option, found := w.a11yValueOption(value); found {
+			w.pick(option)
+		}
 	}
 	if w.rx.on(w.opts) {
 		h := &fillVSStateOf(c, w.n.id).host
@@ -406,6 +413,31 @@ func (w *SelectW) pick(o Option) {
 	w.st.query = ""
 	w.c.SetFocus(w.n.id)
 	w.c.invalid = true
+}
+
+// a11yValueOption resolves the bound option value, independently of the
+// displayed label, search results, or visible portion of the dropdown.
+func (w *SelectW) a11yValueOption(value string) (Option, bool) {
+	if w.search || w.disabled || w.n.disabled {
+		return Option{}, false
+	}
+	find := func(options []Option) (Option, bool) {
+		for _, option := range options {
+			if option.Value == value && !option.Disabled {
+				return option, true
+			}
+		}
+		return Option{}, false
+	}
+	if len(w.rx.groups) == 0 {
+		return find(w.opts)
+	}
+	for _, group := range w.rx.groups {
+		if option, ok := find(group.Options); ok {
+			return option, true
+		}
+	}
+	return Option{}, false
 }
 
 func (w *SelectW) dropdown(opts []Option) {

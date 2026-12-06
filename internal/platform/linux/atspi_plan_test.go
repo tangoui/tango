@@ -112,6 +112,10 @@ func TestAtspiText(t *testing.T) {
 }
 
 func TestAtspiInterfacesAndAttributes(t *testing.T) {
+	combo := &a11y.Node{Role: a11y.RoleCombobox, Value: "Banana", Actions: a11y.Expand | a11y.SetValue}
+	if !atspiHasText(combo) || !atspiEditable(combo) || atspiText(combo) != "Banana" {
+		t.Fatalf("fixed-choice combo value interfaces: %v", atspiInterfaces(combo))
+	}
 	slider := &a11y.Node{Role: a11y.RoleSlider, HasRange: true, Actions: a11y.Increment | a11y.Decrement | a11y.SetValue}
 	got := strings.Join(atspiInterfaces(slider), ",")
 	if got != "org.a11y.atspi.Accessible,org.a11y.atspi.Component,org.a11y.atspi.Action,org.a11y.atspi.Value" {

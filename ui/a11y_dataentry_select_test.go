@@ -303,3 +303,47 @@ func TestA11yCheckAllMixed(t *testing.T) {
 		t.Fatalf("after press %s", s)
 	}
 }
+func TestA11ySelectSetValue(t *testing.T) {
+	for _, grouped := range []bool{false, true} {
+		value, disabled, changes := "a", false, 0
+		options := []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}, {Label: "Cherry", Value: "c", Disabled: true}}
+		d := NewDriver(func(c *Context) {
+			w := Select(c, &value, options).A11yLabel("Fruit").Disabled(disabled)
+			if grouped {
+				w.Groups([]OptionGroup{{Label: "Fruit", Options: options}})
+			}
+			if w.Changed() {
+				changes++
+			}
+		}, DriverOptions{Accessibility: true})
+		d.Settle()
+		set := func(next string) error { return d.A11yPerform(a11y.RoleCombobox, "Fruit", a11y.SetValue, next) }
+		if err := set("b"); err != nil || value != "b" || changes != 1 {
+			t.Fatalf("grouped=%v: set value=%q, changes=%d, error=%v", grouped, value, changes, err)
+		}
+		n := mustNode(t, d, a11y.RoleCombobox, "Fruit")
+		if n.Value != "Banana" || n.States.Has(a11y.Editable) {
+			t.Fatalf("unexpected semantics: %+v", n)
+		}
+		for _, invalid := range []string{"unknown", "Banana", "c", ""} {
+			if err := set(invalid); err == nil || value != "b" || changes != 1 {
+				t.Fatalf("accepted %q: value=%q, changes=%d, error=%v", invalid, value, changes, err)
+			}
+		}
+		if err := d.PerformAction(n.ID, a11y.Expand, ""); err != nil {
+			t.Fatal(err)
+		}
+		option := mustNode(t, d, a11y.RoleOption, "Apple")
+		if !option.States.Has(a11y.Selectable) {
+			t.Fatal("option does not support selection")
+		}
+		if err := d.PerformAction(option.ID, a11y.Press, ""); err != nil || value != "a" || changes != 2 {
+			t.Fatalf("select option: value=%q, changes=%d, error=%v", value, changes, err)
+		}
+		disabled = true
+		d.Frame()
+		if err := set("b"); err == nil || value != "a" {
+			t.Fatalf("disabled select accepted value: value=%q, error=%v", value, err)
+		}
+	}
+}
