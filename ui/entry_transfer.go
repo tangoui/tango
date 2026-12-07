@@ -35,6 +35,7 @@ type tfState struct {
 	focusKey  [2]string // virtual lists: keyboard item of each side
 	focusID   [2]ID     // its row node at the last build
 	focusPend [2]bool   // move focus to it once built
+	data      *tfDataCache
 }
 
 // TransferW is a two-list shuttle: items move between the source (left)
@@ -67,6 +68,8 @@ type TransferW struct {
 
 	order       string // target order: "unshift" (default), "push", "original"
 	noSelectAll bool   // hide the select-all checkboxes (ShowSelectAll(false))
+	version     int
+	verSet      bool
 }
 
 // Transfer adds a transfer bound to the keys of the right-hand list.
@@ -155,7 +158,11 @@ func (w *TransferW) Changed() bool { w.z.run(); return w.changed }
 // Checked returns the checked keys of a side (0 left, 1 right).
 func (w *TransferW) Checked(side int) []string {
 	var out []string
-	for _, it := range w.items {
+	items := w.items
+	if w.cached() {
+		items = w.syncData().items
+	}
+	for _, it := range items {
 		if w.st.checked[side][it.Key] {
 			out = append(out, it.Key)
 		}
@@ -177,6 +184,9 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 	q := ""
 	if filtered {
 		q = strings.ToLower(strings.TrimSpace(w.st.query[side]))
+	}
+	if w.cached() {
+		return w.cachedList(side, q)
 	}
 	keep := func(it TransferItem) bool {
 		return q == "" || strings.Contains(strings.ToLower(it.Title), q)
@@ -284,7 +294,11 @@ func (w *TransferW) move(from int) {
 		case "original":
 			t := append(append([]string(nil), *w.target...), keys...)
 			out := make([]string, 0, len(t))
-			for _, it := range w.items {
+			items := w.items
+			if w.cached() {
+				items = w.syncData().items
+			}
+			for _, it := range items {
 				if contains(t, it.Key) && !contains(out, it.Key) {
 					out = append(out, it.Key)
 				}
@@ -306,6 +320,9 @@ func (w *TransferW) build() {
 	c := w.c
 	w.st.inited = true
 	w.syncTreeItems()
+	if !w.cached() {
+		w.st.data = nil
+	}
 	Disabled(c, w.disabled, func() {
 		dis := w.disabled || w.n.disabled
 		// Drop checks of items that moved or vanished.
@@ -316,10 +333,14 @@ func (w *TransferW) build() {
 					continue
 				}
 				found := false
-				for _, it := range w.items {
-					if it.Key == k {
-						found = true
-						break
+				if w.cached() {
+					_, found = w.syncData().keys[k]
+				} else {
+					for _, it := range w.items {
+						if it.Key == k {
+							found = true
+							break
+						}
 					}
 				}
 				if !found {
@@ -338,6 +359,16 @@ func (w *TransferW) buttons(dis bool) {
 	el := w.th.Flavor == theme.Element
 	has := [2]bool{}
 	for side := 0; side < 2; side++ {
+		if w.cached() {
+			cache := w.syncGroups()
+			for key, on := range w.st.checked[side] {
+				if on && cache.counts(side, key).enabled > 0 {
+					has[side] = true
+					break
+				}
+			}
+			continue
+		}
 		if len(w.st.checked[side]) == 0 {
 			continue
 		}
@@ -434,8 +465,10 @@ func (w *TransferW) listBox(side int, dis bool) {
 		total := 0
 		enabled := false
 		allChecked := true
-		switch len(checked) {
-		case 0:
+		switch {
+		case w.cached():
+			nChecked, total, enabled, allChecked = w.cachedHeader(side)
+		case len(checked) == 0:
 			for _, it := range shown {
 				if !it.Disabled {
 					enabled = true
@@ -443,7 +476,7 @@ func (w *TransferW) listBox(side int, dis bool) {
 				}
 			}
 			allChecked = false
-		case 1:
+		case len(checked) == 1:
 			var key string
 			for key = range checked {
 				break
@@ -479,7 +512,7 @@ func (w *TransferW) listBox(side int, dis bool) {
 				allChecked = false
 			}
 		}
-		if filtered && len(checked) != 0 {
+		if !w.cached() && filtered && len(checked) != 0 {
 			total = 0
 			for _, it := range all {
 				if checked[it.Key] {

@@ -12,8 +12,7 @@ import (
 
 // perfDebtFrame records deterministic raster, accessibility, and component
 // state. Node IDs are process-local, so compare relations by reading order.
-func perfDebtFrame(t *testing.T, d *Driver, step string, state ...any) {
-	t.Helper()
+func componentFrame(d *Driver, state ...any) string {
 	tree := d.AccessibilityTree()
 	nodes := tree.Nodes()
 	ids := make(map[a11y.NodeID]a11y.NodeID, len(nodes))
@@ -33,7 +32,79 @@ func perfDebtFrame(t *testing.T, d *Driver, step string, state ...any) {
 		}
 		fmt.Fprintf(h, "%#v\n", n)
 	}
-	t.Logf("PERF_FRAME %s pixels=%x a11y=%x state=%v", step, sha256.Sum256(d.Image().Pix), h.Sum(nil), state)
+	return fmt.Sprintf("pixels=%x a11y=%x state=%v", sha256.Sum256(d.Image().Pix), h.Sum(nil), state)
+}
+
+func perfDebtFrame(t *testing.T, d *Driver, step string, state ...any) {
+	t.Helper()
+	t.Logf("PERF_FRAME %s %s", step, componentFrame(d, state...))
+}
+
+func TestTransferDataVersion(t *testing.T) {
+	type fixture struct {
+		d       *Driver
+		w       *TransferW
+		items   []TransferItem
+		target  []string
+		order   string
+		version int
+	}
+	makeFixture := func(versioned bool) *fixture {
+		f := &fixture{items: perfCollTransferLarge(150), target: []string{"k150", "k150", "unknown"}, order: "push"}
+		f.items[1].Disabled = true
+		f.items[147] = TransferItem{Key: "k1", Title: "duplicate key"}
+		f.d = NewDriver(func(c *Context) {
+			f.w = Transfer(c, f.items, &f.target).Actions("right", "left").Searchable().ListSize(250, 300).TargetOrder(f.order)
+			if versioned {
+				f.w.DataVersion(f.version)
+			}
+			f.w.Changed()
+		}, DriverOptions{Width: 580, Height: 320, Accessibility: true})
+		return f
+	}
+	plain, cached := makeFixture(false), makeFixture(true)
+	snap := func(f *fixture) string {
+		return componentFrame(f.d, f.target, f.w.Checked(0), f.w.Checked(1), f.w.Changed())
+	}
+	step := func(name string, act func(*fixture)) {
+		t.Helper()
+		act(plain)
+		act(cached)
+		if a, b := snap(plain), snap(cached); a != b {
+			t.Fatalf("%s\nplain: %s\ncached: %s", name, a, b)
+		}
+	}
+	step("initial", func(f *fixture) { f.d.Settle() })
+	step("check duplicate key", func(f *fixture) { f.d.ClickLabel(f.items[0].Title) })
+	step("disabled item", func(f *fixture) { f.d.ClickLabel(f.items[1].Title) })
+	step("move checked key", func(f *fixture) { f.d.ClickLabel("right") })
+	step("search target", func(f *fixture) { f.w.st.query[1] = "duplicate"; f.d.Settle() })
+	step("target order", func(f *fixture) { f.order = "original"; f.d.Settle() })
+	step("target keys edited in place", func(f *fixture) { f.target[0] = "k3"; f.d.Settle() })
+	step("replace same-length slice", func(f *fixture) {
+		f.items = append([]TransferItem(nil), f.items...)
+		f.items[147].Title = "duplicate replacement"
+		f.d.Settle()
+	})
+	if _, ok := cached.d.Find("duplicate replacement"); !ok {
+		t.Fatal("replacement slice did not refresh search")
+	}
+	before := snap(cached)
+	cached.items[147].Title = "renamed"
+	cached.items[147].Disabled = true
+	cached.d.Settle()
+	if got := snap(cached); got != before {
+		t.Fatal("in-place edit changed cached data")
+	}
+	step("bump version", func(f *fixture) {
+		f.items[147].Title = "renamed"
+		f.items[147].Disabled = true
+		f.version++
+		f.d.Settle()
+	})
+	if snap(cached) == before {
+		t.Fatal("version bump did not refresh search")
+	}
 }
 
 func TestTransferFrameSequence(t *testing.T) {

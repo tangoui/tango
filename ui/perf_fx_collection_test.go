@@ -167,6 +167,17 @@ func perfCollTransferLarge(n int) []TransferItem {
 	return out
 }
 
+func perfCollTransferPage(n int, versioned bool) func(*Context) {
+	items := perfCollTransferLarge(n)
+	return func(c *Context) {
+		target := State(c, perfCollID("transfer.large"), func() []string { return nil })
+		w := Transfer(c, items, target).ListSize(320, 600)
+		if versioned {
+			w.DataVersion(0)
+		}
+	}
+}
+
 const perfCollDesc = "Ant Design, a design language for background applications, is refined by Ant UED Team"
 
 var perfCollNames = []string{"Ant Design Title 1", "Ant Design Title 2", "Ant Design Title 3", "Ant Design Title 4", "Ant Design Title 5", "Ant Design Title 6", "Ant Design Title 7", "Ant Design Title 8"}
@@ -418,13 +429,8 @@ func init() {
 				}
 				r.D.Move(perfOutside)
 			},
-			Large: func(n int) func(*Context) {
-				items := perfCollTransferLarge(n)
-				return func(c *Context) {
-					target := State(c, perfCollID("transfer.large"), func() []string { return nil })
-					Transfer(c, items, target).ListSize(320, 600)
-				}
-			},
+			Large:          func(n int) func(*Context) { return perfCollTransferPage(n, false) },
+			LargeVersioned: func(n int) func(*Context) { return perfCollTransferPage(n, true) },
 			LargeInteract: func(r *perfRun, i int) {
 				perfCollTransferMove(r, perfCollItem(0), i%2)
 				r.D.Move(perfOutside)

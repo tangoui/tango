@@ -3359,6 +3359,7 @@ pkg github.com/tangoui/tango/ui, method (*TourW) Show() *TourW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Actions(string, string) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*TransferW) Checked(int) []string
+pkg github.com/tangoui/tango/ui, method (*TransferW) DataVersion(int) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) DefaultChecked(...string) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Disabled(bool) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) ListSize(float32, float32) *TransferW
