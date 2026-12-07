@@ -122,6 +122,7 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	}
 	for _, s := range steps {
 		both(s.do)
+		perfDebtFrame(t, plain.d, s.name, plain.exp, plain.chk, plain.sel)
 		pa, pp := treeCacheSnap(plain.d, plain.w)
 		ca, cp := treeCacheSnap(cached.d, cached.w)
 		if pa != ca {

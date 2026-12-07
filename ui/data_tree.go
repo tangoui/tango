@@ -54,6 +54,8 @@ type treeState struct {
 	rows       map[string]ID // key -> row id (previous build)
 	cursor     string        // keyboard focus row
 	vc         treeVerCache  // Height + DataVersion cache (data_tree_cache.go)
+	flat       []treeFlatRow // scratch for the unversioned viewport
+	spans      []treeRowSpan // scratch for consecutive unfiltered siblings
 }
 
 // TreeW is a hierarchical list with expand, select, check, drag and search.
@@ -567,7 +569,7 @@ func (w *TreeW) setExpanded(k string, on bool) {
 	if on {
 		if w.accordion {
 			// Collapse the expanded siblings of k.
-			p := w.parents[k]
+			p := w.parentKeys()[k]
 			sibs := w.nodes
 			if p != "" {
 				if pn := w.find(p); pn != nil {
@@ -654,12 +656,10 @@ func (w *TreeW) show() *TreeW {
 		vc = w.syncData()
 		w.parents, w.index = vc.parents, vc.index
 	} else {
-		w.parents = map[string]string{}
-		treeWalk(w.nodes, func(n *TreeNode, path []string) {
-			if len(path) > 0 {
-				w.parents[n.Key] = path[len(path)-1]
-			}
-		})
+		w.parents = nil
+		if w.height <= 0 || !w.virtual || w.draggable || w.loadData != nil || w.filterFn != nil {
+			w.parentKeys()
+		}
 	}
 	if vc != nil {
 		if w.filter && w.search != "" {
@@ -753,7 +753,27 @@ func (w *TreeW) noRows() bool {
 	if w.cached() {
 		return len(w.rowsNow()) == 0 // the same rows, flattened
 	}
-	return len(w.visibleRows()) == 0
+	if w.visible == nil {
+		return len(w.nodes) == 0
+	}
+	for i := range w.nodes {
+		if w.visible[w.nodes[i].Key] {
+			return false
+		}
+	}
+	return true
+}
+
+func (w *TreeW) parentKeys() map[string]string {
+	if w.parents == nil {
+		w.parents = map[string]string{}
+		treeWalk(w.nodes, func(n *TreeNode, path []string) {
+			if len(path) > 0 {
+				w.parents[n.Key] = path[len(path)-1]
+			}
+		})
+	}
+	return w.parents
 }
 
 // semantics points the tree at its keyboard row (the focus stays on the
@@ -870,7 +890,7 @@ func (w *TreeW) handleKeys(keys []input.KeyEvent) {
 		case input.KeyLeft:
 			if w.isExpanded(nd.Key) && (len(nd.Children) > 0 || w.st.loading[nd.Key]) {
 				w.toggleExpand(nd, false)
-			} else if p, ok := w.parents[nd.Key]; ok {
+			} else if p, ok := w.parentKeys()[nd.Key]; ok {
 				if i := treeIndex(rows, p); i >= 0 {
 					idx = i
 				}
@@ -1466,26 +1486,109 @@ type treeFlatRow struct {
 
 // flatRows lists the visible rows with their depth, connector state and
 // position among their siblings.
-func (w *TreeW) flatRows() []treeFlatRow {
-	var out []treeFlatRow
+func (w *TreeW) flatRows(out []treeFlatRow) []treeFlatRow {
 	var rec func(ns []TreeNode, depth int, lasts []bool)
 	rec = func(ns []TreeNode, depth int, lasts []bool) {
-		var shown []*TreeNode
-		for i := range ns {
-			if w.visible == nil || w.visible[ns[i].Key] {
-				shown = append(shown, &ns[i])
-			}
+		if len(ns) == 0 {
+			return
 		}
-		for i, n := range shown {
-			l := append(lasts[:len(lasts):len(lasts)], i == len(shown)-1)
-			out = append(out, treeFlatRow{nd: n, depth: depth, lasts: l, pos: i + 1, size: len(shown)})
+		// Siblings share the same connector path except for the last row.
+		paths := append(make([]bool, 0, 2*len(lasts)+2), lasts...)
+		paths = append(paths, false)
+		paths = append(paths, lasts...)
+		paths = append(paths, true)
+		middle, last := paths[:len(lasts)+1], paths[len(lasts)+1:]
+		add := func(n *TreeNode, i, size int) {
+			l := middle
+			if i == size-1 {
+				l = last
+			}
+			out = append(out, treeFlatRow{nd: n, depth: depth, lasts: l, pos: i + 1, size: size})
 			if len(n.Children) > 0 && w.isExpanded(n.Key) {
 				rec(n.Children, depth+1, l)
 			}
 		}
+		if w.visible == nil {
+			for i := range ns {
+				add(&ns[i], i, len(ns))
+			}
+			return
+		}
+		var shown []*TreeNode
+		for i := range ns {
+			if w.visible[ns[i].Key] {
+				shown = append(shown, &ns[i])
+			}
+		}
+		for i, n := range shown {
+			add(n, i, len(shown))
+		}
 	}
 	rec(w.nodes, 0, nil)
 	return out
+}
+
+type treeRowSpan struct {
+	nodes      []TreeNode
+	first, end int
+	lasts      []bool
+}
+
+// rowSpans counts visible rows without copying every sibling into a row
+// record. An expanded child list interrupts its parent's sibling span.
+func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
+	old := w.st.spans
+	spans := old[:0]
+	count := 0
+	w.indexExpanded()
+	var walk func([]TreeNode, []bool)
+	walk = func(nodes []TreeNode, lasts []bool) {
+		count += len(nodes)
+		start := 0
+		if len(*w.expanded) != 0 {
+			for i := range nodes {
+				if children := nodes[i].Children; len(children) != 0 && w.isExpanded(nodes[i].Key) {
+					spans = append(spans, treeRowSpan{nodes, start, i + 1, lasts})
+					path := append(lasts[:len(lasts):len(lasts)], i == len(nodes)-1)
+					walk(children, path)
+					start = i + 1
+				}
+			}
+		}
+		if start < len(nodes) {
+			spans = append(spans, treeRowSpan{nodes, start, len(nodes), lasts})
+		}
+	}
+	walk(w.nodes, nil)
+	w.expIdx = nil
+	if len(spans) < len(old) {
+		clear(old[len(spans):])
+	}
+	w.st.spans = spans
+	return spans, count
+}
+
+func (w *TreeW) renderSpans(spans []treeRowSpan, first, end int) {
+	offset := 0
+	for _, s := range spans {
+		lo := max(s.first, s.first+first-offset)
+		hi := min(s.end, s.first+end-offset)
+		for i := lo; i < hi; i++ {
+			lasts := append(s.lasts[:len(s.lasts):len(s.lasts)], i == len(s.nodes)-1)
+			w.virtualRow(&s.nodes[i], len(s.lasts), lasts, i+1, len(s.nodes))
+		}
+		offset += s.end - s.first
+		if offset >= end {
+			break
+		}
+	}
+}
+
+func (w *TreeW) virtualRow(nd *TreeNode, depth int, lasts []bool, pos, size int) {
+	Key(w.c, nd.Key, func() {
+		w.built++
+		w.row(nd, depth, lasts, pos, size)
+	})
 }
 
 // virtualBody builds the tree box as a scroll viewport holding only the
@@ -1495,16 +1598,32 @@ func (w *TreeW) virtualBody() {
 	c := w.c
 	rowH, gap, _, _ := w.metrics()
 	ih := float64(rowH + gap)
-	rows := w.rowsNow()
+	var rows []treeFlatRow
+	var spans []treeRowSpan
+	var count int
+	if !w.cached() && w.visible == nil && !w.reveal {
+		spans, count = w.rowSpans()
+		clear(w.st.flat)
+		w.st.flat = w.st.flat[:0]
+	} else {
+		rows = w.rowsNow()
+		count = len(rows)
+		clear(w.st.spans)
+		w.st.spans = w.st.spans[:0]
+	}
 	w.sb = c.finishScroll(w.box, func() {
 		s := w.box.n.scroll
-		s.extent.Y = float64(len(rows)) * ih
+		s.extent.Y = float64(count) * ih
 		view := float64(w.height)
 		if s.view.H > 0 {
 			view = float64(s.view.H)
 		}
 		// Keep the keyboard row in view.
-		if i := w.rowIndex(rows, w.st.cursor); i >= 0 && w.reveal {
+		idx := -1
+		if w.reveal {
+			idx = w.rowIndex(rows, w.st.cursor)
+		}
+		if i := idx; i >= 0 {
 			top := float64(i) * ih
 			switch {
 			case top < s.off.Y:
@@ -1516,14 +1635,14 @@ func (w *TreeW) virtualBody() {
 		s.off.Y = max(0, min(s.off.Y, s.extent.Y-view))
 		const overscan = 3
 		first := max(0, int(math.Floor(s.off.Y/ih))-overscan)
-		end := min(len(rows), int(math.Ceil((s.off.Y+view)/ih))+overscan)
+		end := min(count, int(math.Ceil((s.off.Y+view)/ih))+overscan)
 		s.base.Y = float64(first) * ih
+		if len(spans) != 0 {
+			w.renderSpans(spans, first, end)
+			return
+		}
 		for _, fr := range rows[first:end] {
-			fr := fr
-			Key(c, fr.nd.Key, func() {
-				w.built++
-				w.row(fr.nd, fr.depth, fr.lasts, fr.pos, fr.size)
-			})
+			w.virtualRow(fr.nd, fr.depth, fr.lasts, fr.pos, fr.size)
 		}
 	})
 }

@@ -4,8 +4,8 @@ import "slices"
 
 // Tree Height + DataVersion: the cache that makes a Height tree's frame
 // follow the viewport instead of the node count (see TreeW.DataVersion).
-// Without DataVersion, or without Height, none of this runs and every
-// frame walks the whole tree as before.
+// Without DataVersion, the viewport still reads the current tree on
+// every frame.
 //
 // Everything cached is derived (maps of keys, pointers into the caller's
 // nodes, flattened rows); no TreeNode is copied, so titles, Disabled and
@@ -127,7 +127,12 @@ func (w *TreeW) cachedVisible(vc *treeVerCache) map[string]bool {
 // cache, the cached rows while their inputs are unchanged with it.
 func (w *TreeW) rowsNow() []treeFlatRow {
 	if !w.cached() {
-		return w.flatRows()
+		old := w.st.flat
+		w.st.flat = w.flattenWithExpandedSet(old[:0])
+		if len(w.st.flat) < len(old) {
+			clear(old[len(w.st.flat):])
+		}
+		return w.st.flat
 	}
 	vc := &w.st.vc
 	gen := 0
@@ -137,13 +142,7 @@ func (w *TreeW) rowsNow() []treeFlatRow {
 	if vc.rowsOK && vc.rowsVis == gen && slices.Equal(vc.exp, *w.expanded) {
 		return vc.rows
 	}
-	exp := make(map[string]bool, len(*w.expanded))
-	for _, k := range *w.expanded {
-		exp[k] = true
-	}
-	w.expIdx = exp
-	rows := w.flatRows()
-	w.expIdx = nil
+	rows := w.flattenWithExpandedSet(nil)
 	idx := make(map[string]int, len(rows))
 	for i, r := range rows {
 		if _, dup := idx[r.nd.Key]; !dup {
@@ -153,6 +152,22 @@ func (w *TreeW) rowsNow() []treeFlatRow {
 	vc.rowsOK, vc.rowsVis, vc.rows, vc.rowIdx = true, gen, rows, idx
 	vc.exp = append(vc.exp[:0], *w.expanded...)
 	return rows
+}
+
+func (w *TreeW) flattenWithExpandedSet(dst []treeFlatRow) []treeFlatRow {
+	w.indexExpanded()
+	rows := w.flatRows(dst)
+	w.expIdx = nil
+	return rows
+}
+
+func (w *TreeW) indexExpanded() {
+	if len(*w.expanded) >= 8 {
+		w.expIdx = make(map[string]bool, len(*w.expanded))
+		for _, k := range *w.expanded {
+			w.expIdx[k] = true
+		}
+	}
 }
 
 // rowIndex is treeFlatIndex(rows, key) for rows returned by rowsNow.
