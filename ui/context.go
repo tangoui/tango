@@ -145,15 +145,16 @@ type Context struct {
 	noBlur     bool
 	imageCache imageInvalidator // optional renderer cache capability
 
-	nodeIndex     map[ID]*node
-	nextNodeIndex map[ID]*node
-	root          *node
-	cur           *node
-	scope         ID
-	counters      map[ID]int
-	overlays      []*overlay
-	layer         int
-	globalLayers  [globalLayerCount]func(*Context)
+	nodeIndex      map[ID]*node
+	nextNodeIndex  map[ID]*node
+	root           *node
+	cur            *node
+	avatarOverflow *avatarGroupOverflow
+	scope          ID
+	counters       map[ID]int
+	overlays       []*overlay
+	layer          int
+	globalLayers   [globalLayerCount]func(*Context)
 
 	states map[ID]*stateEntry
 	anims  map[animKey]*anim

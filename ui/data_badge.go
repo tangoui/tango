@@ -407,6 +407,12 @@ type AvatarGroupW struct {
 	trigger string
 }
 
+type avatarGroupOverflow struct {
+	parent  *node
+	max     int
+	avatars []*AvatarW
+}
+
 // AvatarGroup starts a group; call Body with the avatars.
 //
 // ConfigProvider.Defaults("AvatarGroup", ...) keys: "maxCount" (int).
@@ -459,12 +465,22 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 		}
 	}
 	box.Body(func() {
+		outer := c.avatarOverflow
+		overflow := avatarGroupOverflow{parent: box.n, max: g.max}
+		if g.max > 0 {
+			c.avatarOverflow = &overflow
+		}
 		fn()
+		c.avatarOverflow = outer
 		kids := box.n.kids
-		var folded []*node
+		// Body may update the max while it is building.
+		for len(overflow.avatars) != 0 && (g.max <= 0 || overflow.avatars[0].n.ordinal < g.max) {
+			overflow.avatars[0].bindDrawing()
+			overflow.avatars = overflow.avatars[1:]
+		}
 		if g.max > 0 && len(kids) > g.max {
 			extra := len(kids) - g.max
-			folded = append([]*node(nil), kids[g.max:]...)
+			folded := kids[g.max:]
 			box.n.kids = kids[:g.max:g.max]
 			size := g.size
 			if size == 0 {
@@ -485,11 +501,14 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 				pop := Popover(c).Placement(g.place).Trigger(g.trigger)
 				pop.autoWidth = true // antd max.popover fits the avatars
 				pop.Content(func() {
+					for _, a := range overflow.avatars {
+						a.bindDrawing()
+					}
 					row := Row(c, func() {}, layout.Gap(tk.GroupSpace), layout.Middle())
 					for _, k := range folded {
 						k.parent = row.n
-						row.n.kids = append(row.n.kids, k)
 					}
+					row.n.kids = append(row.n.kids, folded...)
 				}).Body(more)
 			}
 		}

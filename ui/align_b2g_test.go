@@ -350,11 +350,12 @@ func TestAvatarGroupMaxPopover(t *testing.T) {
 	d := NewDriver(func(c *Context) {
 		AvatarGroup(c).Max(2).Body(func() {
 			for _, s := range []string{"A", "B", "C", "D"} {
-				Avatar(c, s)
+				Avatar(c, s).A11yLabel("avatar " + s)
 			}
 		})
-	}, DriverOptions{})
+	}, DriverOptions{Accessibility: true})
 	d.Frame()
+	perfDebtFrame(t, d, "collapsed")
 	if _, ok := d.FindText("C"); ok {
 		t.Fatal("folded avatar visible before hover")
 	}
@@ -364,9 +365,18 @@ func TestAvatarGroupMaxPopover(t *testing.T) {
 	}
 	d.Move(center(r))
 	d.Frame()
+	perfDebtFrame(t, d, "hover open")
 	if _, ok := d.FindText("C"); !ok {
 		t.Error("popover does not list the folded avatars")
 	}
+	d.Move(geom.Pt(350, 250))
+	d.Settle()
+	d.Key(input.KeyTab, 0)
+	d.Settle()
+	perfDebtFrame(t, d, "keyboard focus")
+	d.Key(input.KeyEscape, 0)
+	d.Settle()
+	perfDebtFrame(t, d, "escape")
 }
 
 // ---------------------------------------------------------------------------

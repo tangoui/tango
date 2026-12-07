@@ -670,6 +670,7 @@ type AvatarW struct {
 	img    image.Image
 	ic     *icon.Icon
 	gap    float32
+	theme  *theme.Theme
 }
 
 // Avatar shows text initials (or an icon when label is "").
@@ -679,7 +680,7 @@ type AvatarW struct {
 func Avatar(c *Context, label string) *AvatarW {
 	th := c.ThemeFor(theme.CompAvatar)
 	tk := &th.Components.Avatar
-	a := &AvatarW{c: c, size: tk.ContainerSize, bg: tk.Bg, gap: 4}
+	a := &AvatarW{c: c, size: tk.ContainerSize, bg: tk.Bg, gap: 4, theme: th}
 	switch v := Prop[any](c, "Avatar", "size", nil).(type) {
 	case float32:
 		a.size = v
@@ -699,6 +700,17 @@ func Avatar(c *Context, label string) *AvatarW {
 	}
 	a.n.ln.NoStretch = true
 	a.n.ln.AlignSelf = layout.AlignAuto
+	if overflow := c.avatarOverflow; overflow != nil && a.n.parent == overflow.parent && a.n.ordinal >= overflow.max {
+		overflow.avatars = append(overflow.avatars, a)
+	} else {
+		a.bindDrawing()
+	}
+	return a
+}
+
+func (a *AvatarW) bindDrawing() {
+	c, th, label := a.c, a.theme, a.n.label
+	tk := &th.Components.Avatar
 	a.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: a.size, H: a.size} }
 	a.n.paint = func(l *paint.List, r geom.Rect) {
 		// Sizes at or beyond the large / small container pick the large /
@@ -742,7 +754,6 @@ func Avatar(c *Context, label string) *AvatarW {
 		lay := text.Shape(label, st, text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+(r.H-lay.Height)/2), lay.Glyphs, fg)
 	}
-	return a
 }
 
 // avatarSize maps a ControlSize to the container size token.
