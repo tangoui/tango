@@ -6,6 +6,7 @@ package ui
 // strategy of checkable mode.
 
 import (
+	"maps"
 	"time"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -50,6 +51,9 @@ func (w *TreeSelectW) expandIn() {
 	for _, k := range *w.expKeys {
 		m[k] = true
 	}
+	if w.verSet && !maps.Equal(m, w.st.expanded) {
+		w.st.expGen++
+	}
 	w.st.expanded = m
 }
 
@@ -68,9 +72,16 @@ func (w *TreeSelectW) expandOut() {
 			walk(ns[i].Children)
 		}
 	}
-	walk(w.nodes)
+	if w.verSet {
+		out = w.indexedExpanded()
+		for _, k := range out {
+			seen[k] = true
+		}
+	} else {
+		walk(w.nodes)
+	}
 	for _, k := range *w.expKeys {
-		if !seen[k] && w.st.expanded[k] && tsFind(w.nodes, k) == nil {
+		if !seen[k] && w.st.expanded[k] && w.find(k) == nil {
 			out = append(out, k)
 			seen[k] = true
 		}
@@ -170,7 +181,7 @@ func (w *TreeSelectW) isLoading(v string) bool { return w.st.loading[v] }
 
 // setExpanded opens or closes nd, starting a load when needed.
 func (w *TreeSelectW) setExpanded(nd *TreeSelectNode, on bool) {
-	w.st.expanded[nd.Value] = on
+	w.setExpansion(nd.Value, on)
 	if on && w.pendingLazy(nd) {
 		if w.st.loading == nil {
 			w.st.loading = map[string]bool{}
@@ -190,7 +201,7 @@ func (w *TreeSelectW) pollLoads() {
 		st.loaded = map[string]bool{}
 	}
 	for v := range st.loading {
-		nd := tsFind(w.nodes, v)
+		nd := w.find(v)
 		if nd == nil || len(nd.Children) > 0 || !w.loadData(v) {
 			delete(st.loading, v)
 			st.loaded[v] = true
@@ -231,7 +242,7 @@ func (w *TreeSelectW) chips() (labels, vals []string) {
 	set := w.valueSet()
 	if w.strategy == ShowChild || w.strictly {
 		for _, v := range *w.vals {
-			if nd := tsFind(w.nodes, v); nd != nil {
+			if nd := w.find(v); nd != nil {
 				labels = append(labels, nd.Label)
 			} else {
 				labels = append(labels, v)
@@ -264,7 +275,7 @@ func (w *TreeSelectW) chips() (labels, vals []string) {
 
 // removeChip unchecks the subtree of tag value v.
 func (w *TreeSelectW) removeChip(v string) {
-	nd := tsFind(w.nodes, v)
+	nd := w.find(v)
 	if nd == nil || w.strictly {
 		*w.vals = remove(*w.vals, v)
 		w.changed = true

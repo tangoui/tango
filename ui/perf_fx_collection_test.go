@@ -124,6 +124,17 @@ func perfCollTreeSelectNodes(n int) []TreeSelectNode {
 	return out
 }
 
+func perfCollTreeSelectPage(n int, versioned bool) func(*Context) {
+	nodes := perfCollTreeSelectNodes(n)
+	return func(c *Context) {
+		v := State(c, perfCollID("treeselect.large"), func() string { return "" })
+		w := TreeSelect(c, v, nodes).Placeholder("请选择").DefaultExpandAll().Width(240).Open()
+		if versioned {
+			w.DataVersion(0)
+		}
+	}
+}
+
 // perfCollCascadeOpts are n leaf options in the first column.
 func perfCollCascadeOpts(n int) []CascaderOption {
 	out := make([]CascaderOption, n)
@@ -362,13 +373,8 @@ func init() {
 				perfCollOpenPick(r, "西湖区")
 				perfCollBlur(r)
 			},
-			Large: func(n int) func(*Context) {
-				nodes := perfCollTreeSelectNodes(n)
-				return func(c *Context) {
-					v := State(c, perfCollID("treeselect.large"), func() string { return "" })
-					TreeSelect(c, v, nodes).Placeholder("请选择").DefaultExpandAll().Width(240).Open()
-				}
-			},
+			Large:          func(n int) func(*Context) { return perfCollTreeSelectPage(n, false) },
+			LargeVersioned: func(n int) func(*Context) { return perfCollTreeSelectPage(n, true) },
 		},
 		perfFixture{
 			Name: "Cascader",

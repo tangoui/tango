@@ -3380,6 +3380,7 @@ pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) CheckStrictly() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Checkable() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Checked() []string
+pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DataVersion(int) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DefaultExpandAll() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Disabled(bool) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ExpandChanged() bool

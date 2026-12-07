@@ -146,6 +146,10 @@ func shadTree(th *theme.Theme) bool { return th.Flavor == theme.StyleShadcn }
 // tsExpandValues maps strategy values (parents standing for their
 // subtrees) to the checked leaves; unknown values are kept.
 func tsExpandValues(nodes []TreeSelectNode, vals []string) []string {
+	return tsExpandValuesWith(vals, func(v string) *TreeSelectNode { return tsFind(nodes, v) })
+}
+
+func tsExpandValuesWith(vals []string, find func(string) *TreeSelectNode) []string {
 	seen := map[string]bool{}
 	var out []string
 	add := func(v string) {
@@ -155,7 +159,7 @@ func tsExpandValues(nodes []TreeSelectNode, vals []string) []string {
 		}
 	}
 	for _, v := range vals {
-		nd := tsFind(nodes, v)
+		nd := find(v)
 		if nd == nil {
 			add(v)
 			continue

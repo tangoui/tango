@@ -39,6 +39,8 @@ type tsState struct {
 	ptr       geom.Point
 	rows      []tsRow // scratch for the open dropdown
 	spans     []tsRowSpan
+	data      *tsDataCache
+	expGen    int
 }
 
 type tsRow struct {
@@ -76,6 +78,8 @@ type TreeSelectW struct {
 	expChange bool
 	strictly  bool                                         // CheckStrictly
 	filterFn  func(query string, node TreeSelectNode) bool // FilterTreeNode
+	version   int
+	verSet    bool
 }
 
 // TreeSelect adds a tree select bound to *val (single selection). Use
@@ -265,7 +269,7 @@ func (w *TreeSelectW) matcher(q, raw string) func(*TreeSelectNode) bool {
 func (w *TreeSelectW) expandAllNodes(ns []TreeSelectNode) {
 	for i := range ns {
 		if len(ns[i].Children) > 0 {
-			w.st.expanded[ns[i].Value] = true
+			w.setExpansion(ns[i].Value, true)
 			w.expandAllNodes(ns[i].Children)
 		}
 	}
@@ -307,9 +311,10 @@ type tsRowSpan struct {
 }
 
 type tsDropdownRows struct {
-	flat  []tsRow
-	spans []tsRowSpan
-	count int
+	flat    []tsRow
+	spans   []tsRowSpan
+	count   int
+	indexed bool
 }
 
 func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
@@ -319,7 +324,11 @@ func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
 		}
 		return
 	}
-	for _, s := range r.spans {
+	spans := r.spans
+	if r.indexed {
+		spans = spans[r.spanAt(first):]
+	}
+	for _, s := range spans {
 		lo := max(s.start, s.start+first-s.first)
 		hi := min(s.end, s.start+end-s.first)
 		for i := lo; i < hi; i++ {
@@ -334,6 +343,13 @@ func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
 // dropdownRows groups consecutive unfiltered siblings so only the rows
 // built in the dropdown need individual records.
 func (w *TreeSelectW) dropdownRows() tsDropdownRows {
+	if w.verSet {
+		return w.cachedRows()
+	}
+	return w.buildDropdownRows()
+}
+
+func (w *TreeSelectW) buildDropdownRows() tsDropdownRows {
 	st := w.st
 	if w.virtual < 0 || strings.TrimSpace(w.box.st.query) != "" {
 		clear(st.spans)
@@ -489,7 +505,7 @@ func (w *TreeSelectW) hasValue() bool {
 }
 
 func (w *TreeSelectW) label() string {
-	if nd := tsFind(w.nodes, *w.val); nd != nil {
+	if nd := w.find(*w.val); nd != nil {
 		return nd.Label
 	}
 	return ""
@@ -508,18 +524,25 @@ func (w *TreeSelectW) openAt() {
 		cur = append(cur, *w.val)
 	}
 	for _, v := range cur {
+		if w.verSet {
+			for entry := w.st.data.index[v]; entry.hasParent; entry = w.st.data.index[entry.parent] {
+				w.setExpansion(entry.parent, true)
+			}
+			continue
+		}
 		if p, ok := tsPath(w.nodes, v); ok {
 			for _, a := range p {
-				st.expanded[a] = true
+				w.setExpansion(a, true)
 			}
 		}
 	}
 	if len(cur) > 0 {
-		for i, r := range w.rows() {
+		rows := w.navigationRows()
+		rows.visit(0, rows.count, func(i int, r tsRow) {
 			if r.nd.Value == cur[0] {
 				st.active = i
 			}
-		}
+		})
 	}
 }
 
@@ -527,6 +550,11 @@ func (w *TreeSelectW) openAt() {
 // Build
 
 func (w *TreeSelectW) finish() {
+	if w.verSet {
+		w.syncData()
+	} else {
+		w.st.data = nil
+	}
 	if w.expKeys != nil {
 		w.expandIn()
 	}
@@ -534,7 +562,12 @@ func (w *TreeSelectW) finish() {
 	if w.stratVal && w.checkable && !w.strictly {
 		// Work on the checked leaves; write the strategy values back.
 		user = w.vals
-		leaves := tsExpandValues(w.nodes, *user)
+		var leaves []string
+		if w.verSet {
+			leaves = tsExpandValuesWith(*user, w.find)
+		} else {
+			leaves = tsExpandValues(w.nodes, *user)
+		}
 		w.vals = &leaves
 	}
 	w.build()
@@ -569,7 +602,7 @@ func (w *TreeSelectW) build() {
 		}
 	} else if w.multiple() {
 		for _, v := range *w.vals {
-			if nd := tsFind(w.nodes, v); nd != nil {
+			if nd := w.find(v); nd != nil {
 				labels = append(labels, nd.Label)
 			} else {
 				labels = append(labels, v)
@@ -631,10 +664,9 @@ func (w *TreeSelectW) build() {
 		st.active = 0
 	}
 	if !st.pop.open {
-		clear(st.rows)
-		st.rows = st.rows[:0]
-		clear(st.spans)
-		st.spans = st.spans[:0]
+		if !w.verSet {
+			st.clearRows()
+		}
 		st.wasOpen = false
 		b.st.query = ""
 		b.open = false
@@ -652,10 +684,10 @@ func (w *TreeSelectW) build() {
 func (w *TreeSelectW) keys() {
 	c, st, b := w.c, w.st, w.box
 	browsing := b.st.query == "" // arrows and Home/End move the caret while typing
-	var rows []tsRow
+	var rows tsDropdownRows
 	customFilter := w.filterFn != nil && strings.TrimSpace(b.st.query) != ""
 	if customFilter {
-		rows = w.rows() // preserve the custom predicate's pre-edit calls
+		rows = w.navigationRows() // preserve the custom predicate's pre-edit calls
 	}
 	keys := b.takeKeys(func(k input.KeyEvent) bool {
 		switch k.Key {
@@ -671,7 +703,7 @@ func (w *TreeSelectW) keys() {
 		return false
 	})
 	if len(keys) > 0 && !customFilter {
-		rows = w.rows()
+		rows = w.navigationRows()
 	}
 	for _, k := range keys {
 		if k.Key == input.KeyBackspace {
@@ -695,21 +727,21 @@ func (w *TreeSelectW) keys() {
 			}
 			continue
 		}
-		if len(rows) == 0 {
+		if rows.count == 0 {
 			continue
 		}
-		st.active = clampIdx(st.active, len(rows)-1)
-		row := rows[st.active]
+		st.active = clampIdx(st.active, rows.count-1)
+		row := rows.at(st.active)
 		switch treeArrow(c, k.Key) { // RTL: Left expands, Right collapses
 		case input.KeyDown:
-			st.active = (st.active + 1) % len(rows)
+			st.active = (st.active + 1) % rows.count
 		case input.KeyUp:
-			st.active = (st.active - 1 + len(rows)) % len(rows)
+			st.active = (st.active - 1 + rows.count) % rows.count
 		case input.KeyRight:
 			if w.expandable(row.nd) {
 				if !st.expanded[row.nd.Value] {
 					w.setExpanded(row.nd, true)
-				} else if st.active+1 < len(rows) && len(row.nd.Children) > 0 {
+				} else if st.active+1 < rows.count && len(row.nd.Children) > 0 {
 					st.active++
 				}
 			}
@@ -726,7 +758,7 @@ func (w *TreeSelectW) keys() {
 		case input.KeyHome:
 			st.active = 0
 		case input.KeyEnd:
-			st.active = len(rows) - 1
+			st.active = rows.count - 1
 		}
 		c.invalid = true
 	}
@@ -816,6 +848,11 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 	if c.a11yOn {
 		n.fill(semFunc(func(s *a11y.Node) {
 			s.Level = row.depth + 1
+			if w.verSet {
+				entry := w.st.data.index[nd.Value]
+				s.PosInSet, s.SetSize = entry.pos, entry.size
+				return
+			}
 			sibs := w.nodes
 			if row.parent >= 0 {
 				if p := tsFind(w.nodes, w.parentValue(nd.Value)); p != nil {

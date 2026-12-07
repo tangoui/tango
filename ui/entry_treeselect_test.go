@@ -1,11 +1,152 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 )
+
+func TestTreeSelectDataVersion(t *testing.T) {
+	for _, mode := range []string{"single", "multiple", "checkable"} {
+		t.Run(mode, func(t *testing.T) {
+			type fixture struct {
+				d                *Driver
+				w                *TreeSelectW
+				nodes            []TreeSelectNode
+				val              string
+				vals, expanded   []string
+				version, changes int
+			}
+			makeFixture := func(versioned bool) *fixture {
+				f := &fixture{nodes: []TreeSelectNode{
+					{Label: "Parent", Value: "p", Children: []TreeSelectNode{{Label: "Alpha", Value: "a"}, {Label: "Beta", Value: "b"}, {Label: "Disabled", Value: "d", Disabled: true}}},
+					{Label: "Other", Value: "o"},
+				}}
+				f.d = NewDriver(func(c *Context) {
+					Column(c, func() {
+						f.w = TreeSelect(c, &f.val, f.nodes).ExpandedKeys(&f.expanded).Searchable().Virtual(true).Width(240)
+						if mode != "single" {
+							f.w.Multiple(&f.vals)
+						}
+						if mode == "checkable" {
+							f.w.Checkable()
+						}
+						if versioned {
+							f.w.DataVersion(f.version)
+						}
+						if f.w.Changed() {
+							f.changes++
+						}
+					})
+				}, DriverOptions{Width: 600, Height: 500, Accessibility: true})
+				return f
+			}
+			plain, cached := makeFixture(false), makeFixture(true)
+			step := func(name string, act func(*fixture)) {
+				t.Helper()
+				act(plain)
+				act(cached)
+				snap := func(f *fixture) string {
+					return componentFrame(f.d, f.val, f.vals, f.expanded, f.w.Checked(), f.w.IsOpen(), f.w.st.active, f.changes, f.w.ExpandChanged())
+				}
+				if a, b := snap(plain), snap(cached); a != b {
+					t.Fatalf("%s\nplain: %s\ncached: %s", name, a, b)
+				}
+			}
+			step("mount", func(f *fixture) { f.d.Settle() })
+			step("open", func(f *fixture) { f.d.Click(f.d.r.c.rects[f.w.n.id].Center()) })
+			step("expand by keyboard", func(f *fixture) { f.d.Key(input.KeyRight, 0) })
+			step("type search", func(f *fixture) { f.d.Type("Alp") })
+			step("choose first leaf by keyboard", func(f *fixture) { f.d.Key(input.KeyDown, 0); f.d.Key(input.KeyEnter, 0) })
+			if plain.changes != 1 {
+				t.Fatalf("selection changes = %d", plain.changes)
+			}
+			step("reveal selection", func(f *fixture) {
+				if !f.w.IsOpen() {
+					f.d.Key(input.KeyDown, 0)
+				}
+			})
+			step("controlled collapse", func(f *fixture) { f.expanded = []string{"o"}; f.d.Settle() })
+			step("controlled expand in place", func(f *fixture) { f.expanded[0] = "p"; f.d.Settle() })
+			step("live label and disabled", func(f *fixture) {
+				f.nodes[0].Children[0].Label = "Alpine"
+				f.nodes[0].Children[1].Disabled = true
+				f.d.Settle()
+			})
+			step("replace same-length slice", func(f *fixture) {
+				f.nodes = slices.Clone(f.nodes)
+				f.nodes[1] = TreeSelectNode{Label: "Replaced", Value: "r"}
+				f.d.Settle()
+			})
+			newChild := TreeSelectNode{Label: "Added", Value: "added"}
+			cached.nodes[0].Children = append(cached.nodes[0].Children, newChild)
+			cached.d.Settle()
+			if _, ok := cached.d.Find("Added"); ok {
+				t.Fatal("in-place child changed cached rows")
+			}
+			step("version bump", func(f *fixture) {
+				if f == plain {
+					f.nodes[0].Children = append(f.nodes[0].Children, newChild)
+				}
+				f.version++
+				f.d.Settle()
+			})
+			if _, ok := cached.d.Find("Added"); !ok {
+				t.Fatal("version bump did not refresh rows")
+			}
+		})
+	}
+}
+
+func TestTreeSelectDataVersionFilterAndLoad(t *testing.T) {
+	nodes := []TreeSelectNode{{Label: "Parent", Value: "p"}}
+	var value string
+	version, calls := 0, 0
+	match := false
+	var filter func(string, TreeSelectNode) bool
+	d, w := tsDriver(func(c *Context) *TreeSelectW {
+		return TreeSelect(c, &value, nodes).DataVersion(version).FilterTreeNode(filter).LoadData(func(v string) bool {
+			calls++
+			return true
+		}).Open()
+	})
+	d.Key(input.KeyRight, 0)
+	d.Frame()
+	if calls == 0 {
+		t.Fatal("LoadData was not polled")
+	}
+	nodes[0].Children = []TreeSelectNode{{Label: "Child", Value: "c", IsLeaf: true}}
+	d.Frame()
+	if _, ok := d.Find("Child"); ok {
+		t.Fatal("unversioned load result became visible")
+	}
+	version++
+	d.Frame()
+	if _, ok := d.Find("Child"); !ok {
+		t.Fatal("versioned load result did not appear")
+	}
+	(*w).box.st.query = "Child"
+	d.Frame()
+	nodes[0].Children[0].Label = "Renamed"
+	d.Frame()
+	if _, ok := d.Find("Renamed"); !ok {
+		t.Fatal("cached search should keep the match and show its label live")
+	}
+	version++
+	d.Frame()
+	if _, ok := d.Find("Renamed"); ok {
+		t.Fatal("version bump did not refresh default search match")
+	}
+	filter = func(_ string, nd TreeSelectNode) bool { return match && nd.Value == "c" }
+	d.Frame()
+	match = true
+	d.Frame()
+	if _, ok := d.Find("Renamed"); !ok {
+		t.Fatal("custom predicate did not observe changed closure state")
+	}
+}
 
 var tsTestTree = []TreeSelectNode{
 	{Label: "浙江省", Value: "zj", Children: []TreeSelectNode{
