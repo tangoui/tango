@@ -19,13 +19,14 @@ type fillMasonryState struct {
 	ver     int             // bumped when a measured height changes
 
 	// Placement cache.
-	key    fillMasonryKey
-	hs     []float32
-	col    []int
-	top    []float32
-	colH   []float32
-	perCol [][]int32
-	shown  []int // assignment reported by the last Show (LayoutChanged)
+	key     fillMasonryKey
+	hs      []float32
+	col     []int
+	top     []float32
+	colH    []float32
+	perCol  [][]int32
+	shown   []int // assignment reported by the last Show (LayoutChanged)
+	exposed bool  // Assignment handed the current placement slice to a caller
 }
 
 type fillMasonryKey struct {
@@ -120,7 +121,12 @@ func (w *MasonryW) ItemColumn(fn func(i int) int) *MasonryW { w.pin = fn; return
 func (w *MasonryW) Virtual(height float32) *MasonryW { w.virtual, w.viewH = true, height; return w }
 
 // Assignment returns the column of every item (after Show).
-func (w *MasonryW) Assignment() []int { return w.assign }
+func (w *MasonryW) Assignment() []int {
+	if len(w.assign) != 0 {
+		w.st.exposed = true
+	}
+	return w.assign
+}
 
 // LayoutChanged reports that Show placed some item in another column
 // than the previous Show, or the item count changed (Ant onLayoutChange;
@@ -202,16 +208,21 @@ func (w *MasonryW) Show() *MasonryW {
 	hs := st.hs[:0]
 	same := true
 	if w.height != nil {
-		for i := 0; i < w.count; i++ {
+		if len(st.hs) != w.count {
+			same = false
+		}
+		hs = slices.Grow(hs, w.count)[:w.count]
+		for i := range hs {
 			h := w.height(i)
-			if i >= len(st.hs) || st.hs[i] != h {
+			if hs[i] != h {
+				hs[i] = h
 				same = false
 			}
-			hs = append(hs, h)
 		}
 	}
 	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, ver: st.ver, fixed: w.height != nil, pinned: w.pin != nil}
-	if !same || key != st.key || st.perCol == nil || w.pin != nil {
+	rebuild := !same || key != st.key || st.perCol == nil || w.pin != nil
+	if rebuild {
 		if w.height == nil {
 			for i := 0; i < w.count; i++ {
 				h, ok := st.heights[w.keyOf(i)]
@@ -228,10 +239,11 @@ func (w *MasonryW) Show() *MasonryW {
 			st.perCol[k] = append(st.perCol[k], int32(i))
 		}
 		st.key = key
+		st.exposed = false
 	}
 	hs, top, colH := st.hs, st.top, st.colH
 	w.assign = st.col
-	if !slices.Equal(st.shown, st.col) {
+	if (rebuild || st.exposed) && !slices.Equal(st.shown, st.col) {
 		w.changed = st.shown != nil || len(st.col) > 0
 		st.shown = append(st.shown[:0], st.col...)
 	}

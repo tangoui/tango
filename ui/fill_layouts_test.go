@@ -73,6 +73,42 @@ func TestMasonryLayoutAndVirtual(t *testing.T) {
 	})
 }
 
+func TestMasonryFrameSequence(t *testing.T) {
+	heights := make([]float32, 150)
+	for i := range heights {
+		heights[i] = float32(30 + i%5*15)
+	}
+	var w *MasonryW
+	d := NewDriver(func(c *Context) {
+		w = Masonry(c, len(heights), func(i int) { Button(c, fmt.Sprintf("tile %d", i)) }).
+			ItemHeight(func(i int) float32 { return heights[i] }).Virtual(160).Gutter(6).Show()
+	}, DriverOptions{Width: 450, Height: 180, Accessibility: true})
+	snap := func(step string) { perfDebtFrame(t, d, step, w.Built(), w.LayoutChanged()) }
+	d.Settle()
+	snap("initial")
+	d.Click(mustFind(t, d, "tile 0").Center())
+	snap("click")
+	d.Key(input.KeyTab, 0)
+	snap("tab")
+	d.Scroll(geom.Pt(150, 85), 450)
+	snap("scroll")
+	before := append([]int(nil), w.Assignment()...)
+	heights[0] = 300
+	d.Frame()
+	snap("in-place height change")
+	if !w.LayoutChanged() || w.Assignment()[3] == before[3] {
+		t.Fatal("height change did not reassign item 3")
+	}
+	// Assignment exposes the underlying slice. Preserve LayoutChanged if a
+	// caller edits it between two Shows even when no placement is rebuilt.
+	w.Assignment()[0] = 1
+	d.Frame()
+	snap("assignment edit")
+	if !w.LayoutChanged() {
+		t.Fatal("assignment edit was missed")
+	}
+}
+
 func TestListyGroupsStickyScrollLoadMore(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		names := []string{"apple", "banana", "avocado", "blueberry", "cherry"}
