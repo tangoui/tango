@@ -182,20 +182,20 @@ func TestRunnerAutoDamageAnimation(t *testing.T) {
 		t.Fatalf("start: damage %v misses animated box %v", d, old)
 	}
 	g.now = g.now.Add(100 * time.Millisecond)
-	g.frame(t) // moving: the clock advanced after an animating frame -> full
+	g.frame(t) // moving: its animation is tracked by node ID
 	cur, _ := g.r.Context().RectOf(boxID)
 	if cur.W <= old.W {
 		t.Fatalf("not animating: %v -> %v", old, cur)
 	}
-	if d, s := hints(g.r); len(d)+len(s) != 0 {
-		t.Fatalf("timed frame wrote partial hints %v %v", d, s)
-	}
-	g.frame(t) // same instant (e.g. an input frame): partial, anim still damaged
 	if d, _ := hints(g.r); !covered(d, cur) || covered(d, geom.Rect{X: 200, Y: 150, W: 100, H: 100}) {
 		t.Fatalf("damage %v misses animated box %v (or is too wide)", d, cur)
 	}
 	g.now = g.now.Add(time.Second)
-	g.frame(t) // lands on 120 (full: clock moved after animating)
+	g.frame(t) // lands on 120
+	end, _ := g.r.Context().RectOf(boxID)
+	if d, _ := hints(g.r); !covered(d, end) || end.W != 120 {
+		t.Fatalf("final transition frame: box %v, damage %v", end, d)
+	}
 	g.frame(t) // settled: nothing moves
 	if d, _ := hints(g.r); len(d) != 1 || d[0] != smallDamage {
 		t.Fatalf("settled frame damage = %v", d)
@@ -697,6 +697,11 @@ func TestRunnerFullFrameTriggers(t *testing.T) {
 	full("reduce motion")
 	g.r.SetTheme(theme.AntDesign())
 	full("theme")
+	localTheme := *g.r.c.Theme
+	g.r.SetTheme(&localTheme)
+	full("local theme")
+	localTheme.BgLayout = localTheme.Primary.Base
+	full("background")
 	w.size = geom.Size{W: 500, H: 300}
 	full("resize")
 	w.scale = 2
@@ -744,7 +749,7 @@ type nopRenderer struct{}
 
 func (nopRenderer) Render(*paint.List, geom.Size, float32) error { return nil }
 
-func TestRunnerWithoutDamageUnchanged(t *testing.T) {
+func TestRunnerInfersDamageDuringTransition(t *testing.T) {
 	open := false
 	page := func(c *Context) {
 		b := Div(c, layout.H(20))
@@ -760,19 +765,77 @@ func TestRunnerWithoutDamageUnchanged(t *testing.T) {
 	}
 	w := &damagePresenterWin{damageWin: damageWin{size: geom.Size{W: 400, H: 300}, scale: 1}}
 	g := newDamageRig(t, page, w, RunnerOptions{})
-	for i := 0; i < 6; i++ {
+	for i := 0; i < 8; i++ {
 		if i == 2 {
 			open = true
 			g.r.HandleEvent(input.KeyEvent{Key: input.KeyTab, Down: true})
 		}
 		g.now = g.now.Add(50 * time.Millisecond)
 		g.frame(t)
-		if d, s := hints(g.r); len(d)+len(s) != 0 {
-			t.Fatalf("frame %d: hints without declarations %v %v", i, d, s)
+		if got, want := g.r.lastDirty != nil, i >= 2 && i <= 6; got != want {
+			t.Fatalf("frame %d: partial = %v, want %v", i, got, want)
 		}
 	}
-	if w.partial != 0 || w.presented != 6 {
+	if w.partial != 5 || w.presented != 3 {
 		t.Fatalf("present %d partial %d", w.presented, w.partial)
+	}
+}
+
+func TestRunnerInferredDamageFallsBack(t *testing.T) {
+	for _, kind := range []string{"unlocated animation", "untracked animation", "wake", "paint order", "custom clip", "blur"} {
+		t.Run(kind, func(t *testing.T) {
+			changed := false
+			page := func(c *Context) {
+				switch kind {
+				case "unlocated animation":
+					w := float32(10)
+					if changed {
+						w = 20
+					}
+					Div(c, layout.Size(c.Anim(hashID("absent"), "w", w, time.Second), 20)).Bg(c.Theme.Primary.Base)
+				case "untracked animation":
+					c.animating = true
+				case "wake":
+					c.WakeAt(c.Now().Add(time.Second))
+				case "paint order":
+					keys := [2]string{"a", "b"}
+					colors := map[string]theme.Color{"a": c.Theme.Primary.Base, "b": c.Theme.Error.Base}
+					if changed {
+						keys[0], keys[1] = keys[1], keys[0]
+					}
+					for _, k := range keys {
+						Key(c, k, func() {
+							Div(c, layout.Abs(10, 10, layout.Unset, layout.Unset), layout.Size(20, 20)).
+								Bg(colors[k])
+						})
+					}
+				case "custom clip":
+					Div(c, layout.Size(40, 40)).Paint(func(l *paint.List, r geom.Rect) {
+						if changed {
+							r.W /= 2
+						}
+						l.Clip(r, geom.Radii{})
+					}).PaintOver(func(l *paint.List, _ geom.Rect) { l.Pop() }).Body(func() {
+						Div(c, layout.Size(30, 30)).Bg(c.Theme.Primary.Base)
+					})
+				case "blur":
+					if !changed {
+						Div(c, layout.Size(40, 30)).Paint(func(l *paint.List, r geom.Rect) {
+							l.BackdropBlur(r, geom.Radii{}, 4)
+						})
+					}
+				}
+			}
+			g := newDamageRig(t, page, newWin(), RunnerOptions{Renderer: nopRenderer{}})
+			g.frame(t)
+			changed = true
+			g.now = g.now.Add(time.Second)
+			g.r.Invalidate()
+			g.frame(t)
+			if d, s := hints(g.r); len(d)+len(s) != 0 {
+				t.Fatalf("expected full redraw, got damage %v and copies %v", d, s)
+			}
+		})
 	}
 }
 

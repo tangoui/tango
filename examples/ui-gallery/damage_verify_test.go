@@ -156,6 +156,127 @@ func firstTextbox(t *a11y.Tree, size geom.Size) (geom.Point, bool) {
 	return geom.Point{}, false
 }
 
+func TestGalleryInferredDamageVerified(t *testing.T) {
+	if testing.Short() {
+		t.Skip("rasterizes interaction frames on the CPU")
+	}
+	for _, name := range []string{"Checkbox", "Input", "Select", "FooterToolbar"} {
+		t.Run(name, func(t *testing.T) {
+			p, ok := gallery.Find(name)
+			if !ok {
+				t.Fatalf("no page %s", name)
+			}
+			dev := cpuexec.NewDevice()
+			dev.SampledOnly = true
+			ren := gpu.NewRenderer(dev)
+			ren.SetVerify(true)
+			ren.SetVerifyStrict(true)
+			now := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
+			r := ui.NewRunner(func(c *ui.Context) {
+				gallery.Frame(c, p.Title, func() { p.Render(c) })
+			}, ui.RunnerOptions{Renderer: ren, Clock: func() time.Time { return now }})
+			size := geom.Size{W: 900, H: 450}
+			r.Attach(&hintWin{size: size})
+			r.EnableAccessibility(true)
+			frames := 0
+			frame := func(what string) {
+				t.Helper()
+				now = now.Add(16 * time.Millisecond)
+				if err := r.Frame(); err != nil {
+					t.Fatalf("%s (frame %d): %v", what, frames+1, err)
+				}
+				frames++
+			}
+			pointer := func(kind input.PointerKind, pt geom.Point) {
+				r.HandleEvent(input.Pointer{Kind: kind, Pos: pt, Button: input.ButtonLeft})
+			}
+			center := func(b a11y.Rect) geom.Point { return geom.Pt(b.X+b.W/2, b.Y+b.H/2) }
+			key := func(k input.Key) {
+				r.HandleEvent(input.KeyEvent{Key: k, Down: true})
+				r.HandleEvent(input.KeyEvent{Key: k})
+			}
+			frame("mount")
+			switch name {
+			case "Checkbox":
+				box := r.AccessibilityTree().Find(a11y.RoleCheckbox, "未选中")
+				if box == nil {
+					t.Fatal("checkbox missing")
+				}
+				pt := center(box.Bounds)
+				pointer(input.Move, pt)
+				for range 12 {
+					frame("hover transition")
+				}
+				pointer(input.Press, pt)
+				frame("press")
+				pointer(input.Release, pt)
+				frame("release")
+				key(input.KeyTab)
+				frame("keyboard focus")
+			case "Input":
+				pt, ok := firstTextbox(r.AccessibilityTree(), size)
+				if !ok {
+					t.Fatal("visible textbox missing")
+				}
+				pointer(input.Press, pt)
+				pointer(input.Release, pt)
+				frame("focus input")
+				r.HandleEvent(input.TextInput{Text: "abc"})
+				frame("type")
+				for range 2 {
+					if wake := r.NextWake(); wake.After(now) {
+						now = wake
+					} else {
+						t.Fatal("focused input did not schedule the next blink")
+					}
+					before := dev.Stats().Partial
+					frame("caret blink")
+					if dev.Stats().Partial != before {
+						t.Fatal("unhinted caret timer must redraw the frame in full")
+					}
+				}
+			case "Select":
+				box := r.AccessibilityTree().Find(a11y.RoleCombobox, "城市（前缀）")
+				if box == nil {
+					t.Fatal("city combobox missing")
+				}
+				pt := center(box.Bounds)
+				pointer(input.Press, pt)
+				pointer(input.Release, pt)
+				frame("open popup")
+				if r.AccessibilityTree().Find(a11y.RoleOption, "北京") == nil {
+					t.Fatal("city popup did not open")
+				}
+				key(input.KeyEscape)
+				frame("close popup")
+				if r.AccessibilityTree().Find(a11y.RoleOption, "北京") != nil {
+					t.Fatal("city popup did not close")
+				}
+			case "FooterToolbar":
+				hasBlur := false
+				for _, op := range r.List().Ops {
+					if _, ok := op.(paint.BackdropBlur); ok {
+						hasBlur = true
+					}
+				}
+				if !hasBlur {
+					t.Fatal("toolbar did not paint a backdrop blur")
+				}
+				r.HandleEvent(input.Scroll{Pos: geom.Pt(300, 220), DY: 100})
+				frame("scroll under frosted toolbar")
+				if dev.Stats().Partial != 0 {
+					t.Fatal("inferred damage used with backdrop blur")
+				}
+			}
+			partials := dev.Stats().Partial
+			if name != "FooterToolbar" && partials == 0 {
+				t.Fatal("interaction never drew a partial frame")
+			}
+			t.Logf("%d frames, %d partial draws", frames, partials)
+		})
+	}
+}
+
 // nopRenderer skips rasterization (the benchmark measures the Runner).
 type nopRenderer struct{}
 
