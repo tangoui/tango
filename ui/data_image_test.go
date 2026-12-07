@@ -39,8 +39,12 @@ func TestImagePreviewStateMachine(t *testing.T) {
 	var w *ImageW
 	d := NewDriver(func(c *Context) {
 		w = Image(c, src).Width(120).Alt("thumb").PreviewGroup(imgs, 0)
-	}, DriverOptions{Width: 800, Height: 600})
+	}, DriverOptions{Width: 800, Height: 600, Scale: 2, Accessibility: true})
+	snap := func(step string) {
+		perfDebtFrame(t, d, step, w.PreviewOpen(), w.PreviewScale(), w.PreviewAngle(), w.st.idx)
+	}
 	d.Frame()
+	snap("mount")
 	d.Frame()
 	if err := d.ClickLabel("thumb"); err != nil {
 		t.Fatal(err)
@@ -48,6 +52,7 @@ func TestImagePreviewStateMachine(t *testing.T) {
 	if !w.PreviewOpen() {
 		t.Fatal("preview should open on click")
 	}
+	snap("open preview")
 	st := w.st
 	must := func(label string) {
 		t.Helper()
@@ -56,6 +61,7 @@ func TestImagePreviewStateMachine(t *testing.T) {
 		}
 	}
 	must("放大")
+	snap("zoom in")
 	if st.scale <= 1 {
 		t.Fatalf("zoom in: %v", st.scale)
 	}
@@ -65,6 +71,7 @@ func TestImagePreviewStateMachine(t *testing.T) {
 		t.Fatalf("zoom out: %v", st.scale)
 	}
 	must("向右旋转")
+	snap("rotate")
 	if st.angle != 90 || w.rotated(src, 1).Bounds().Dx() != 200 {
 		t.Fatalf("rotate: %v", st.angle)
 	}
@@ -74,10 +81,12 @@ func TestImagePreviewStateMachine(t *testing.T) {
 		t.Fatalf("rotate left: %v", st.angle)
 	}
 	must("下一张")
+	snap("next image")
 	if st.idx != 1 || st.angle != 0 || st.scale != 1 {
 		t.Fatalf("next resets transform: idx=%d angle=%v scale=%v", st.idx, st.angle, st.scale)
 	}
 	d.Key(input.KeyEscape, 0)
+	snap("escape")
 	if w.PreviewOpen() {
 		t.Fatal("Esc should close preview")
 	}

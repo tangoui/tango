@@ -76,6 +76,10 @@ func Resample(src image.Image, sx, sy, sw, sh float64, w, h int) *image.RGBA {
 		xi[x] = [2]int{x0 * 4, min(x0+1, srcW-1) * 4}
 		xf[x] = uint32((fx - float64(x0)) * 256)
 	}
+	if ky > 0 && ky < 1 {
+		resampleTaller(d, s, sy, ky, xi, xf)
+		return d
+	}
 	for y := 0; y < h; y++ {
 		fy := sy + (float64(y)+0.5)*ky - 0.5
 		fy = math.Max(0, math.Min(fy, float64(srcH-1)))
@@ -96,6 +100,66 @@ func Resample(src image.Image, sx, sy, sw, sh float64, w, h int) *image.RGBA {
 		}
 	}
 	return d
+}
+
+// resampleTaller shares the horizontal interpolation of each source row
+// across the output rows that use it. Keep the unrounded values so the
+// final rounding is identical to doing the two interpolations together.
+func resampleTaller(dst, src *image.RGBA, sy, ky float64, xi [][2]int, xf []uint32) {
+	w, h := dst.Bounds().Dx(), dst.Bounds().Dy()
+	srcH := src.Bounds().Dy()
+	// Two 8-bit channels fit in separate 32-bit lanes of one word. Even
+	// after both interpolation passes and rounding, neither lane carries.
+	rows := make([][2]uint64, 2*w)
+	top, bottom := rows[:w], rows[w:]
+	topY, bottomY := -1, -1
+	horizontal := func(out [][2]uint64, y int) {
+		s := src.Pix[y*src.Stride:]
+		for x, pair := range xi {
+			left := s[pair[0]:][:4]
+			right := s[pair[1]:][:4]
+			wx := uint64(xf[x])
+			lrg := uint64(left[0]) | uint64(left[1])<<32
+			rrg := uint64(right[0]) | uint64(right[1])<<32
+			lba := uint64(left[2]) | uint64(left[3])<<32
+			rba := uint64(right[2]) | uint64(right[3])<<32
+			out[x] = [2]uint64{lrg*(256-wx) + rrg*wx, lba*(256-wx) + rba*wx}
+		}
+	}
+	for y := range h {
+		fy := sy + (float64(y)+0.5)*ky - 0.5
+		fy = math.Max(0, math.Min(fy, float64(srcH-1)))
+		y0 := int(fy)
+		y1 := min(y0+1, srcH-1)
+		wy := uint64((fy - float64(y0)) * 256)
+		if y0 != topY {
+			if y0 == bottomY {
+				top, bottom = bottom, top
+				bottomY = topY
+			} else {
+				horizontal(top, y0)
+			}
+			topY = y0
+		}
+		below := top
+		if y1 != y0 {
+			if y1 != bottomY {
+				horizontal(bottom, y1)
+				bottomY = y1
+			}
+			below = bottom
+		}
+		out := dst.Pix[y*dst.Stride:][:w*4]
+		const round = 32768 | 32768<<32
+		for x, a := range top {
+			b := below[x]
+			pixel := out[x*4:][:4]
+			rg := a[0]*(256-wy) + b[0]*wy + round
+			ba := a[1]*(256-wy) + b[1]*wy + round
+			pixel[0], pixel[1] = uint8(rg>>16), uint8(rg>>48)
+			pixel[2], pixel[3] = uint8(ba>>16), uint8(ba>>48)
+		}
+	}
 }
 
 // halve downsamples by two with a box filter.
