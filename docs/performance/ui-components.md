@@ -15,7 +15,7 @@
   - `Interact`：组件最常见的一次交互。
   - `Large1k` / `Large10k` / `Large100k`：集合类与可放大组件，n 取 1 000 / 10 000 / 100 000，默认交互是滚动。
   - `LargeVirtual1k` / `LargeVirtual10k` / `LargeVirtual100k`（第 3 批起，夹具的 `LargeVirtual` 字段）：默认形态不窗口化、另有 opt-in 虚拟形态（`Height` + `Virtual()` 等）的组件，用虚拟形态放同样的数据，预算同 `Large*`（`LargeVirtual100k` ≤ 4 ms 且 ≤ `LargeVirtual1k` 的 1.5 倍）。
-  - `LargeVersioned1k` / `LargeVersioned10k` / `LargeVersioned100k`（终审修复起，夹具的 `LargeVersioned` 字段）：`LargeVirtual` 再打开组件自己的数据缓存（目前只有 Tree 的 `Height` + `DataVersion`），预算同 `Large*`。
+  - `LargeVersioned1k` / `LargeVersioned10k` / `LargeVersioned100k`（夹具的 `LargeVersioned` 字段）：在组件的大数据形态上启用 `DataVersion`。Tree 使用 `Height` 的虚拟形态，Transfer、TreeSelect、Masonry 使用各自的 `Large` 形态。预算同 `Large*`。
   - 单个场景“不适用”：夹具的 `NA` 字段（场景名 → 理由）。该场景仍在 `BenchmarkComponents` 里跑、数字留作参考，但 `TestPerfBudgets` 不计时、不进债表，输出 `PERF <组件/场景> 0 0 n/a <理由>`，`uiperf bench` 的 status.md 在 pass 列显示 `n/a: 理由`；`TestPerfCoverage` 检查场景存在、理由非空、不在 `perfTimeDebt`。第 3 批起 List、ProList、Conversations、ProTable、CellEditorTable、RowEditorTable、Tree 的 `Large100k` 标为不适用（非虚拟形态按设计 O(n)，虚拟形态由 `LargeVirtual*` 计时），另有 17 个 c 类组件的 `Large100k` 以 `unrealistic:` / `closure:` 理由标为不适用，见“第 3 批：虚拟化”一节。
 - **第二层：进程外跨框架 runner**（`tools/uibench`）。发布构建、新进程，比较进程 CPU + WindowServer CPU、帧率、帧间隔 p99 和 footprint，至少 5 轮交替。判定“更快”要求 Tango 各轮中位数 ≤ 对手中位数 × 0.50，四分位区间不重叠，帧率不低于对手，p99 不高于对手；对 MyGo、NSGo 分别判定。本报告的 12b 和优化后复测按用户决定只比较进程 CPU，不计 WindowServer。
 
@@ -602,6 +602,24 @@ R1 是合并 origin/main 之后在同一台机器上重测的进程内基线，�
 Transfer 的 100k 每步分配从约 476 MB 降到 103 KB，Tree 从约 91 MB 降到 219 KB，TreeSelect 从约 71 MB 降到 27 KB。BubbleList 的时间缩短约 9%，每步分配字节从约 7.77 MB 降到 1.65 MB。Image 的两行插值暂存每步增加约 16 KB。
 
 基线与优化版共 60 个记录帧逐帧比对像素、无障碍关系和组件状态。覆盖键鼠、滚动、过滤、展开收起、检查状态和预览操作。
+
+## 第 5 批：DataVersion
+
+Transfer、TreeSelect 和 Masonry 新增可选的 `DataVersion(v int)`。Transfer 和 TreeSelect 用顶层切片身份、长度和版本识别数据，会保留原切片直到缓存被替换或状态释放。Masonry 接收项目数量和回调，同数量换数据时由调用方更新版本。
+
+- **Transfer** 缓存键索引、左右分组、重复键及可用条目计数和搜索结果。原地修改 `Key`、`Title` 或 `Disabled` 时更新版本。目标键内容、`TargetOrder` 和搜索词变化会自动更新对应结果。勾选、组件禁用与 `Render` 实时处理，`TreeSource` 继续读取当前树。
+- **TreeSelect** 缓存值索引、父节点和可见行范围。原地改值、增删或替换子节点（含 `LoadData` 写回）及改标签导致默认搜索匹配变化时更新版本。标签、禁用、叶节点标记和所选值实时读取。展开键、搜索词和 `Virtual` 变化会刷新行范围。自定义 `FilterTreeNode` 和 `LoadData` 仍实时调用。
+- **Masonry** 复用高度、分列和位置。`ItemHeight`、`ItemColumn` 或测量用 `ItemKey` 结果变化时更新版本。测量高度和布局配置变化仍会自动触发重排，可见项继续渲染。
+
+Apple M4、Go 1.27.2、darwin/arm64。`BenchmarkComponents` 进程内五轮，1 分钟负载起始值为 3.13、3.11、2.42、2.59、5.40。表内为每步耗时中位数，单位 µs。版本化夹具沿用相应 `Large` 的操作与视口设置。
+
+| 组件 | LargeVersioned1k | LargeVersioned10k | LargeVersioned100k | Large100k | 预算测试实测 / 门槛 |
+|---|---:|---:|---:|---:|---:|
+| Transfer | 93.480 | 94.969 | 93.529 | 278.043 | 104.964 / 155.011 |
+| TreeSelect | 18.256 | 18.336 | 18.461 | 323.726 | 24.541 / 36.552 |
+| Masonry | 63.409 | 65.789 | 63.803 | 364.039 | 66.777 / 99.655 |
+
+三个组件的配对测试逐步核对像素、无障碍树和状态，另检查了原地编辑后的缓存失效。普通 `Large100k` 继续登记原有时间债。全量 `TestPerfBudgets` 中三个新增 100k 场景均通过，两个报错都来自已知会偶发超线的 AutoComplete 和 Mentions 普通 100k 场景。
 
 ## 优化后跨框架复测（Tango `4df85335`）
 

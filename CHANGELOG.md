@@ -7,6 +7,9 @@
 ### 新增
 
 - `tan.json` 支持 `localizedNames`，可为 macOS、iOS、Linux 及 Windows 安装包配置多语言应用显示名。MSIX 的本地化需要 Windows SDK 中的 `makepri`。
+- `TransferW.DataVersion(v)` 缓存列表分组、搜索和计数。原地修改条目的键、标题或禁用状态时，请更新版本号。
+- `TreeSelectW.DataVersion(v)` 缓存值索引、父节点和下拉行范围。原地改值、增删或替换子节点（含懒加载），或改标签导致默认搜索匹配变化时，请更新版本号。
+- `MasonryW.DataVersion(v)` 复用项目高度和列分配。`ItemHeight`、`ItemColumn` 或用于查找测量高度的 `ItemKey` 结果变化时，请更新版本号。
 
 ### 性能
 
