@@ -65,7 +65,7 @@ func TestTreeSelectDataVersion(t *testing.T) {
 			}
 			step("reveal selection", func(f *fixture) {
 				if !f.w.IsOpen() {
-					f.d.Key(input.KeyDown, 0)
+					f.d.Click(f.d.r.c.rects[f.w.n.id].Center())
 				}
 			})
 			step("controlled collapse", func(f *fixture) { f.expanded = []string{"o"}; f.d.Settle() })

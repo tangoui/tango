@@ -458,7 +458,6 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 			w.changed = true
 		}
 		w.st.pop.open = false
-		w.box.st.query = ""
 		c.SetFocus(w.box.ed.id)
 	case w.strictly:
 		if contains(*w.vals, nd.Value) {
@@ -490,7 +489,7 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 		}
 		w.changed = true
 	}
-	if w.multiple() && w.box.st.query != "" {
+	if w.box.st.query != "" {
 		w.box.st.query = ""
 		w.box.st.edit = editState{}
 	}
