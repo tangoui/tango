@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
@@ -32,6 +33,8 @@ type blState struct {
 	anchorKey string  // first visible message while not following
 	anchorOff float64 // viewport top minus that message's top
 	built     []blBuilt
+	keys      []string  // scratch, cleared after building the viewport
+	tops      []float64 // scratch for the current message positions
 	wasTop    bool
 }
 
@@ -166,8 +169,10 @@ func (w *BubbleListW) build() {
 		st.h = live
 	}
 	est := w.estimate()
-	keys := make([]string, w.n)
-	tops := make([]float64, w.n+1)
+	st.keys = slices.Grow(st.keys[:0], w.n)[:w.n]
+	keys := st.keys
+	st.tops = slices.Grow(st.tops[:0], w.n+1)[:w.n+1]
+	tops := st.tops
 	tops[0] = float64(w.pad) // top padding of the list
 	anchor := -1
 	for i := range w.n {
@@ -245,6 +250,7 @@ func (w *BubbleListW) build() {
 			st.built = append(st.built, blBuilt{keys[i], row.n.id})
 		})
 	}
+	clear(keys)
 	if changed {
 		c.animating = true // settle the new heights next frame
 	}

@@ -385,6 +385,14 @@ func blMessages(n int) *blHarness {
 func TestBubbleListVirtualizesAndFollows(t *testing.T) {
 	h := blMessages(500)
 	d := newBLDriver(h)
+	d.EnableAccessibility()
+	d.Settle()
+	snap := func(step string) {
+		first, end := h.list.Range()
+		_, off := h.list.sb.Offset()
+		perfDebtFrame(t, d, step, first, end, off, h.list.Following(), h.list.TopReached())
+	}
+	snap("initial bottom")
 	first, end := h.list.Range()
 	if end-first > 60 || end != 500 {
 		t.Fatalf("built [%d,%d) of 500", first, end)
@@ -399,12 +407,14 @@ func TestBubbleListVirtualizesAndFollows(t *testing.T) {
 	h.keys = append(h.keys, "new")
 	h.texts["new"] = "fresh\nreply\nwith\nlines"
 	d.Settle()
+	snap("append")
 	if r, ok := d.FindText("fresh"); !ok || r.Y > 400 {
 		t.Fatalf("new message not followed: %v %v", r, ok)
 	}
 	// Scroll up: stop following, show the button.
 	d.Scroll(geom.Pt(250, 200), -600)
 	d.Settle()
+	snap("scroll away")
 	if h.list.Following() {
 		t.Fatal("still following after scrolling up")
 	}
@@ -413,11 +423,13 @@ func TestBubbleListVirtualizesAndFollows(t *testing.T) {
 	_, before := h.list.sb.Offset()
 	h.texts["new"] += "\nmore"
 	d.Settle()
+	snap("new content while scrolled")
 	if _, after := h.list.sb.Offset(); after != before {
 		t.Fatalf("view moved while not following: %v -> %v", before, after)
 	}
 	d.Click(chatCenter(btn.Bounds))
 	d.Settle()
+	snap("back to bottom")
 	if !h.list.Following() {
 		t.Fatal("button did not resume following")
 	}
