@@ -235,13 +235,12 @@ func TestPerfDamage(t *testing.T) {
 			}
 			over := dirty > 2*box
 			debt, inDebt := perfDamageDebt[fx.Name]
+			t.Logf("dirty %.0f px² = %.2f× bbox %.0f px²", dirty, ratio, box)
 			switch {
 			case over && !inDebt:
 				t.Errorf("interaction frame dirty %.0f px² = %.2f× bbox %.0f px² (budget 2×); fix or add to perfDamageDebt", dirty, ratio, box)
 			case !over && inDebt:
 				t.Errorf("dirty %.2f× bbox is within budget now (debt says %s): remove %q from perfDamageDebt", ratio, debt.Measured, fx.Name)
-			default:
-				t.Logf("dirty %.0f px² = %.2f× bbox %.0f px²", dirty, ratio, box)
 			}
 		})
 	}
