@@ -202,15 +202,12 @@ var perfDamageDebt = map[string]perfDebt{
 // Collapse, Descriptions, Timeline, Carousel, RichText, Markdown) are NA
 // with an "unrealistic:" / "closure:" reason (virtualization proposal §5).
 var perfTimeDebt = map[string]perfDebt{
-	"AvatarGroup/Large100k": {Measured: "26.50ms (budget 237µs)", Why: "baseline"},
-	"BubbleList/Large100k":  {Measured: "6.77ms (budget 562µs)", Why: "baseline"},
-	"Image/Mount":           {Measured: "689µs (budget 500µs)", Why: "baseline"},
-	"Masonry/Large100k":     {Measured: "478µs (budget 97µs)", Why: "baseline"},
-	"Transfer/Large100k":    {Measured: "86.12ms (budget 940µs)", Why: "baseline"},
-	"TreeSelect/Large100k":  {Measured: "7.75ms (budget 65µs)", Why: "baseline"},
-	// Batch 3 V4 (perfTime, nice 10, LargeVirtual1k 244µs): Tree's
-	// Height viewport builds only the rows in view, but every frame still
-	// walks the whole tree (treeWalk) and flattens the visible rows
-	// (flatRows): O(n) per frame, 91 MB/op at 100k.
-	"Tree/LargeVirtual100k": {Measured: "25.09ms (budget 365µs)", Why: "Tree Height: per-frame treeWalk + flatRows over all nodes"},
+	// Batch 4: the viewports build less work, but these scenarios still
+	// inspect caller data or execute caller builders at collection scale.
+	"AvatarGroup/Large100k": {Measured: "17.59ms (budget 231.75µs)", Why: "Body still builds all children to count and fold them"},
+	"BubbleList/Large100k":  {Measured: "5.44ms (budget 633.55µs)", Why: "per-frame key callbacks and height lookups for message positions"},
+	"Masonry/Large100k":     {Measured: "339.60µs (budget 106.56µs)", Why: "per-frame ItemHeight callback for each item"},
+	"Transfer/Large100k":    {Measured: "280.41µs (budget 145.32µs)", Why: "scans current items for side membership and duplicate-key counts"},
+	"TreeSelect/Large100k":  {Measured: "314.34µs (budget 30.84µs)", Why: "walks the live tree for the selection label and expanded row ranges"},
+	"Tree/LargeVirtual100k": {Measured: "380.28µs (budget 151.20µs)", Why: "unversioned viewport still reads live child slices to count expanded rows"},
 }

@@ -8,6 +8,12 @@
 
 - `tan.json` 支持 `localizedNames`，可为 macOS、iOS、Linux 及 Windows 安装包配置多语言应用显示名。MSIX 的本地化需要 Windows SDK 中的 `makepri`。
 
+### 性能
+
+- 大数据量下，Transfer 减少列表分组与勾选统计开销，Tree 和 TreeSelect 减少虚拟视口外的行处理。
+- AvatarGroup 减少折叠头像的绘制准备，BubbleList 和 Masonry 减少长列表重建时的分配与数组写入。
+- Image 放大显示时复用双线性缩放的中间结果，保持像素精度。
+
 ## [0.6.0] - 2026-12-05
 
 本版新增桌面视频播放、系统媒体控制及原生库打包。
