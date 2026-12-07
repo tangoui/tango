@@ -218,7 +218,8 @@ type Context struct {
 	textCaret     geom.Rect
 	cursorShape   input.Cursor
 	invalid       bool
-	animating     bool
+	animating     bool // another frame is needed for work outside Anim/AnimFrom
+	transitioning bool // an Anim/AnimFrom value is still moving
 	wakeAt        time.Time
 	disabledDepth int
 	deferred      []func()

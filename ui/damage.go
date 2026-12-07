@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"time"
 
@@ -14,10 +15,9 @@ import (
 // Context.ScrollShift; the Runner adds the changes it can see itself
 // (animations, overlays, focus ring, hover/press) and writes the result
 // at the end of the frame's paint.List as paint.ScrollRegion and
-// paint.Damage ops. A frame in which no widget declared anything carries
-// no hints, so renderers redraw everything (the safe default), and so do
-// frames the Runner knows changed as a whole (first frame, theme, size,
-// scale and reduced-motion changes).
+// paint.Damage ops. Without declarations, the Runner can still infer
+// damage by comparing the recorded drawing. Frames whose changes cannot
+// safely be bounded carry no hints, so renderers redraw everything.
 
 // Padding added around node rects that the Runner damages on its own:
 // box shadows, focus rings and hover halos are drawn outside the layout
@@ -40,9 +40,11 @@ type scrollShift struct {
 type damageState struct {
 	started  bool // a frame was presented (false: next frame is full)
 	now      time.Time
-	timed    bool      // last frame animated (c.animating at paint time)
+	timed    bool      // last frame needed updates outside Anim/AnimFrom
+	unsafe   bool      // last list contained drawing unsafe to infer damage for
 	wakeAt   time.Time // last frame's WakeAt request
 	theme    *theme.Theme
+	bg       color.NRGBA
 	reduce   bool
 	size     geom.Size
 	scale    float32
@@ -53,6 +55,8 @@ type damageState struct {
 	focusVis bool
 	hot      ID
 	active   ID
+	inferred []geom.Rect
+	pixels   []image.Rectangle // scratch for renderers that do not use DamagePresenter
 }
 
 // Damage tells the renderer that the pixels inside r (window logical
@@ -62,11 +66,9 @@ type damageState struct {
 // running Anim/AnimFrom transitions (old and new rect of the animation's
 // widget ID), overlays opening, closing or moving, the focus ring and the
 // hovered/pressed widget. Everything else that looks different must be
-// covered by a declaration. Frames without declarations are redrawn
-// completely, and so are frames in which time-driven drawing may have
-// changed (the clock passed a WakeAt timer of the last frame, such as a
-// text caret's blink, or the last frame was animating; WakeAtDamaged
-// timers excepted).
+// covered by a declaration or inferred from the recorded drawing. A
+// full redraw is used for time-driven work the Runner cannot track, such
+// as a WakeAt timer coming due (WakeAtDamaged timers excepted).
 //
 // UI thread only, during the page build or a paint function (before the
 // Runner collects the hints at the end of the frame).
@@ -178,20 +180,22 @@ func (c *Context) stashShifts() {
 // frame's hints to the list and returns the dirty rects for a
 // DamagePresenter (device pixels), or nil when the frame must be presented
 // whole.
-func (r *Runner) collectDamage(scale float32) []image.Rectangle {
+func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	c := r.c
 	s := &r.dmg
 	view := geom.Rect{W: c.size.W, H: c.size.H}
-	full := !s.started || s.theme != c.Theme || s.reduce != c.reduceMotion || s.size != c.size || s.scale != scale
+	full := !s.started || s.theme != c.Theme || s.bg != r.list.Background ||
+		s.reduce != c.reduceMotion || s.size != c.size || s.scale != scale
 	// Time-driven visuals (caret blink, shimmer, auto-dismiss, anything
 	// drawn from c.Now) are not tracked: once the clock has moved past a
-	// WakeAt timer the last frame asked for, or the last frame was
-	// animating, redraw everything. WakeAtDamaged timers do not count:
-	// their widgets declare what the clock changed.
+	// WakeAt timer the last frame asked for, or the last frame needed an
+	// untracked animation update, redraw everything. WakeAtDamaged timers
+	// do not count: their widgets declare what the clock changed.
 	if c.now != s.now && (s.timed || (!s.wakeAt.IsZero() && !c.now.Before(s.wakeAt))) {
 		full = true
 	}
 	s.started, s.theme, s.reduce, s.size, s.scale = true, c.Theme, c.reduceMotion, c.size, scale
+	s.bg = r.list.Background
 	// c.wakeAt holds the WakeAt timers only: the WakeAtDamaged ones join
 	// it now, for the host, after the check above left them out.
 	s.now, s.timed, s.wakeAt = c.now, c.animating, c.wakeAt
@@ -202,14 +206,19 @@ func (r *Runner) collectDamage(scale float32) []image.Rectangle {
 		}
 	}
 
+	paintHints, unsafe, blur := scanDamageOps(r.list.Ops)
+	declared := c.declared || paintHints
+	full = full || !declared && (!infer && !c.transitioning || unsafe || s.unsafe || c.animating)
+	s.unsafe = unsafe
+
 	var auto []geom.Rect
 	node := func(id ID, pad float32) bool {
 		a, okA := c.rects[id]
 		b, okB := c.nextRects[id]
-		if okA {
+		if declared && !full && okA {
 			auto = append(auto, a.Expand(pad))
 		}
-		if okB {
+		if declared && !full && okB {
 			auto = append(auto, b.Expand(pad))
 		}
 		return okA || okB
@@ -257,17 +266,19 @@ func (r *Runner) collectDamage(scale float32) []image.Rectangle {
 			s.next[o.root.id] = o.root.scr
 		}
 	}
-	for id, nr := range s.next {
-		if or, ok := s.overlays[id]; !ok || or != nr {
-			auto = append(auto, nr.Expand(damagePadOverlay))
-			if ok {
-				auto = append(auto, or.Expand(damagePadOverlay))
+	if declared && !full {
+		for id, nr := range s.next {
+			if or, ok := s.overlays[id]; !ok || or != nr {
+				auto = append(auto, nr.Expand(damagePadOverlay))
+				if ok {
+					auto = append(auto, or.Expand(damagePadOverlay))
+				}
 			}
 		}
-	}
-	for id, or := range s.overlays {
-		if _, ok := s.next[id]; !ok {
-			auto = append(auto, or.Expand(damagePadOverlay))
+		for id, or := range s.overlays {
+			if _, ok := s.next[id]; !ok {
+				auto = append(auto, or.Expand(damagePadOverlay))
+			}
 		}
 	}
 	s.overlays, s.next = s.next, s.overlays
@@ -296,24 +307,47 @@ func (r *Runner) collectDamage(scale float32) []image.Rectangle {
 		s.active = c.active
 	}
 
-	paintHints := listHasHints(&r.list)
-	if !c.declared && !paintHints {
-		c.fp.fpEnd(false)
-		return nil
-	}
 	if full {
 		if paintHints {
-			r.list.Damage(view) // hints from paint functions: widen to the frame
+			r.list.Damage(geom.Rect{W: r.renderSize.W, H: r.renderSize.H})
 		}
 		c.fp.fpEnd(false)
 		return nil
+	}
+
+	if !declared {
+		dam, ordered := c.fingerprintDamage(s.inferred[:0], r.list.Ops, true)
+		s.inferred = dam
+		c.fp.fpEnd(true)
+		if !ordered {
+			return nil
+		}
+		view.W, view.H = min(view.W, r.renderSize.W), min(view.H, r.renderSize.H)
+		dam = mergeDamage(dam, view)
+		dirty := s.pixels[:0]
+		if r.cpu != nil {
+			dirty = make([]image.Rectangle, 0, len(dam))
+		}
+		if len(dam) == 0 {
+			r.list.Add(paint.Damage{}) // a retained frame with no changed pixels
+			return []image.Rectangle{}
+		}
+		for _, d := range dam {
+			r.list.Damage(d)
+			// mergeDamage already clipped it to the logical viewport.
+			dirty = append(dirty, damagePixels(d, scale))
+		}
+		if r.cpu == nil {
+			s.pixels = dirty
+		}
+		return dirty
 	}
 
 	dam := append([]geom.Rect(nil), c.damage...)
 	regions := c.resolveShifts(&dam)
 	dam = append(dam, auto...)
 	// Whatever changed without a declaration (damage_fp.go).
-	dam = c.fingerprintDamage(dam, r.list.Ops)
+	dam, _ = c.fingerprintDamage(dam, r.list.Ops, false)
 	c.fp.fpEnd(true)
 	if shifted {
 		dam = c.layoutShiftDamage(dam)
@@ -324,7 +358,9 @@ func (r *Runner) collectDamage(scale float32) []image.Rectangle {
 	for _, d := range mergeDamage(dam, view) {
 		r.list.Damage(d)
 	}
-	addBlurDamage(&r.list, scale)
+	if blur {
+		addBlurDamage(&r.list, scale)
+	}
 	return dirtyRects(&r.list, scale, r.renderSize)
 }
 
@@ -677,15 +713,32 @@ func mergeDamage(rs []geom.Rect, view geom.Rect) []geom.Rect {
 	return keep
 }
 
-// listHasHints reports whether l carries any Damage or ScrollRegion op.
-func listHasHints(l *paint.List) bool {
-	for _, op := range l.Ops {
+// scanDamageOps also detects drawing that can change without a different
+// node fingerprint. Images may be invalidated in place, and backdrop blur
+// reads the pixels underneath it.
+func scanDamageOps(ops []paint.Op) (hints, unsafe, blur bool) {
+	for _, op := range ops {
 		switch op.(type) {
 		case paint.Damage, paint.ScrollRegion:
-			return true
+			hints = true
+		case paint.BackdropBlur:
+			blur, unsafe = true, true
+		case paint.Image, paint.ExternalTexture:
+			unsafe = true
+		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath,
+			paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text,
+			paint.PushClip, paint.PushTransform, paint.PushOpacity, paint.Pop:
+		default:
+			unsafe = true
 		}
 	}
-	return false
+	return hints, unsafe, blur
+}
+
+func damagePixels(r geom.Rect, scale float32) image.Rectangle {
+	return image.Rect(
+		int(math.Floor(float64(r.X*scale))), int(math.Floor(float64(r.Y*scale))),
+		int(math.Ceil(float64(r.Right()*scale))), int(math.Ceil(float64(r.Bottom()*scale))))
 }
 
 // dirtyRects maps every hint of l through its transform stack to device
@@ -696,9 +749,7 @@ func dirtyRects(l *paint.List, scale float32, size geom.Size) []image.Rectangle 
 	var out []image.Rectangle
 	add := func(r geom.Rect) {
 		r = stack[len(stack)-1].Bounds(r)
-		ir := image.Rect(
-			int(math.Floor(float64(r.X*scale))), int(math.Floor(float64(r.Y*scale))),
-			int(math.Ceil(float64(r.Right()*scale))), int(math.Ceil(float64(r.Bottom()*scale)))).Intersect(bounds)
+		ir := damagePixels(r, scale).Intersect(bounds)
 		if !ir.Empty() {
 			out = append(out, ir)
 		}

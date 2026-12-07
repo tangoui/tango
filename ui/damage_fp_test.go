@@ -363,7 +363,7 @@ func BenchmarkFingerprint(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			s.prevHashed = true
-			dam = c.fingerprintDamage(dam[:0], r.list.Ops)
+			dam, _ = c.fingerprintDamage(dam[:0], r.list.Ops, false)
 		}
 		if len(dam) != 0 {
 			b.Fatalf("unchanged frame damaged %v", dam)

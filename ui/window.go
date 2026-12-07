@@ -53,8 +53,8 @@ type Window interface {
 // that differ from the previous frame presented through this window, so a
 // host that keeps its own copy of the last frame may copy only those.
 // Ownership of img is the same as for Present. Frames without damage
-// hints (the first frame, resizes, scale/theme/reduced-motion changes,
-// frames whose widgets declared nothing) still go through Present.
+// hints (the first frame, resizes, scale/theme/reduced-motion changes or
+// drawing changes the Runner cannot bound) still go through Present.
 type DamagePresenter interface {
 	PresentDamage(img *image.RGBA, dirty []image.Rectangle) error
 }

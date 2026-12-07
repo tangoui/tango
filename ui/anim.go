@@ -54,7 +54,7 @@ func (c *Context) anim(id ID, slot string, initial, target float32, dur time.Dur
 		t = 0
 	}
 	a.val = a.from + (a.to-a.from)*float32(a.ease(t))
-	c.animating = true
+	c.transitioning = true
 	return a.val
 }
 

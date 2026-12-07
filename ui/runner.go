@@ -79,6 +79,7 @@ type Runner struct {
 	renderSize     geom.Size
 	renderScale    float32
 	closed         atomic.Bool // read by Post from any goroutine
+	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
 
 	thread atomic.Pointer[uithread.Thread] // BindThread; nil: the caller's thread
 	poster atomic.Pointer[uiPosterRef]     // the attached window's UIPoster, read by Post
@@ -178,6 +179,7 @@ func (r *Runner) accessibilityOn() (AccessibilityHost, bool) {
 
 // Attach binds the runner to its window.
 func (r *Runner) Attach(w Window) {
+	r.dmg.started = false
 	r.win = w
 	r.c.win = w
 	if p, ok := w.(UIPoster); ok {
@@ -202,6 +204,7 @@ func (r *Runner) SetTheme(t *theme.Theme) {
 // the frame itself still runs on the UI thread.
 func (r *Runner) Invalidate() {
 	if r.win != nil {
+		r.invalidated.Store(true)
 		r.win.Invalidate()
 	}
 }
@@ -303,7 +306,10 @@ func (r *Runner) Frame() error {
 	r.updateSafeArea()
 	r.updateKeyboardInset()
 	r.editAware, c.ime.aware = c.ime.aware, 0
-	c.animating = false
+	// Idle frames keep the lazy fingerprint baseline. Input, explicit
+	// invalidation and transition ticks can pay for a comparison.
+	inferDamage := r.invalidated.Swap(false) || r.Animating()
+	c.animating, c.transitioning = false, false
 	c.wakeAt = time.Time{}
 	host, a11yOn := r.accessibilityOn()
 	if !a11yOn && r.a11yTree != nil {
@@ -314,6 +320,7 @@ func (r *Runner) Frame() error {
 	c.beginDamage()
 	c.updateEdges() // window_edges.go
 	had := r.processEvents()
+	inferDamage = inferDamage || had
 	for pass := 0; ; pass++ {
 		c.invalid = false
 		r.build()
@@ -350,7 +357,7 @@ func (r *Runner) Frame() error {
 		r.renderSize.W = renderExtent(windowSize.W*deviceScale, r.renderScale)
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
-	dirty := r.collectDamage(r.renderScale)
+	dirty := r.collectDamage(r.renderScale, inferDamage)
 	r.lastDirty = dirty
 	r.afterFrame()
 	if a11yOn {
@@ -954,7 +961,7 @@ func (r *Runner) afterFrame() {
 			delete(c.anims, k)
 		}
 	}
-	if c.animating {
+	if r.Animating() {
 		r.win.InvalidateAt(c.now.Add(16 * time.Millisecond))
 	} else if !c.wakeAt.IsZero() {
 		r.win.InvalidateAt(c.wakeAt)
@@ -962,7 +969,7 @@ func (r *Runner) afterFrame() {
 }
 
 // Animating reports whether the last frame had running transitions.
-func (r *Runner) Animating() bool { return r.c.animating }
+func (r *Runner) Animating() bool { return r.c.animating || r.c.transitioning }
 
 // NextWake returns the requested wake time (zero if none).
 func (r *Runner) NextWake() time.Time { return r.c.wakeAt }
