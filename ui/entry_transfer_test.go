@@ -1,10 +1,89 @@
 package ui
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"testing"
 
+	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 )
+
+// perfDebtFrame records deterministic raster, accessibility, and component
+// state. Node IDs are process-local, so compare relations by reading order.
+func perfDebtFrame(t *testing.T, d *Driver, step string, state ...any) {
+	t.Helper()
+	tree := d.AccessibilityTree()
+	nodes := tree.Nodes()
+	ids := make(map[a11y.NodeID]a11y.NodeID, len(nodes))
+	for i, n := range nodes {
+		ids[n.ID] = a11y.NodeID(i + 1)
+	}
+	h := sha256.New()
+	fmt.Fprintln(h, ids[tree.Root], ids[tree.Focus], tree.RTL, tree.Announcements)
+	for _, original := range nodes {
+		n := *original
+		n.ID, n.Parent = ids[n.ID], ids[n.Parent]
+		n.LabelledBy, n.DescribedBy = ids[n.LabelledBy], ids[n.DescribedBy]
+		n.Controls, n.ActiveDescendant = ids[n.Controls], ids[n.ActiveDescendant]
+		n.Children = make([]a11y.NodeID, len(original.Children))
+		for i, id := range original.Children {
+			n.Children[i] = ids[id]
+		}
+		fmt.Fprintf(h, "%#v\n", n)
+	}
+	t.Logf("PERF_FRAME %s pixels=%x a11y=%x state=%v", step, sha256.Sum256(d.Image().Pix), h.Sum(nil), state)
+}
+
+func TestTransferFrameSequence(t *testing.T) {
+	items := perfCollTransferLarge(150)
+	items[1].Disabled = true
+	items[147].Key = items[0].Key // all matching source rows move to the right
+	items[147].Title = "duplicate key"
+	target := []string{"k150", "unknown", "k150"}
+	var w *TransferW
+	d := NewDriver(func(c *Context) {
+		w = Transfer(c, items, &target).Titles("source", "target").Actions("move right", "move left").
+			Searchable().ListSize(250, 300)
+		w.Changed()
+	}, DriverOptions{Width: 580, Height: 320})
+	d.EnableAccessibility()
+	snap := func(name string) {
+		perfDebtFrame(t, d, name, target, w.Checked(0), w.Checked(1), w.Changed())
+	}
+	d.Settle()
+	snap("initial")
+	d.Click(mustFind(t, d, items[0].Title).Center())
+	snap("mouse check")
+	if got := w.Checked(0); len(got) != 2 || got[0] != "k1" || got[1] != "k1" {
+		t.Fatalf("duplicate key selection = %v", got)
+	}
+	d.Key(input.KeyDown, 0)
+	snap("arrow skips disabled")
+	d.Key(input.KeySpace, 0)
+	snap("keyboard check")
+	if len(w.Checked(0)) == 0 {
+		d.Click(mustFind(t, d, items[0].Title).Center())
+	}
+	d.Click(mustFind(t, d, "move right").Center())
+	snap("move")
+	if len(target) < 4 || target[0] != "k1" {
+		t.Fatalf("unexpected target after move: %v", target)
+	}
+	w.st.query[1] = "DUPLICATE"
+	d.Settle()
+	snap("filter keeps first item for duplicate keys")
+	if _, ok := d.Find("duplicate key"); ok {
+		t.Fatal("filter found the later duplicate")
+	}
+	items[0].Title = "duplicate renamed in place"
+	d.Settle()
+	snap("rename")
+	if _, ok := d.Find(items[0].Title); !ok {
+		t.Fatal("filter did not see an in-place title edit")
+	}
+}
 
 func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 	items := []TransferItem{{Key: "a", Title: "甲"}, {Key: "b", Title: "乙"}, {Key: "c", Title: "丙", Disabled: true}, {Key: "d", Title: "丁"}}

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -173,29 +174,87 @@ func (w *TransferW) side(it TransferItem) int {
 // the item order; the target list follows the bound slice unless
 // TargetOrder is "original" (Ant orders it by targetKeys).
 func (w *TransferW) list(side int, filtered bool) []TransferItem {
-	q := strings.ToLower(strings.TrimSpace(w.st.query[side]))
+	q := ""
+	if filtered {
+		q = strings.ToLower(strings.TrimSpace(w.st.query[side]))
+	}
 	keep := func(it TransferItem) bool {
-		return !filtered || q == "" || strings.Contains(strings.ToLower(it.Title), q)
+		return q == "" || strings.Contains(strings.ToLower(it.Title), q)
+	}
+	target := *w.target
+	if len(target) == 0 && side == 1 {
+		return nil
+	}
+	if len(target) == 0 && q == "" {
+		if w.render != nil {
+			return slices.Clone(w.items) // keep a snapshot across custom row callbacks
+		}
+		return w.items
 	}
 	var out []TransferItem
 	if side == 1 && w.order != "original" {
-		idx := make(map[string]int, len(w.items))
+		if len(target) == 1 {
+			for _, it := range w.items {
+				if it.Key == target[0] {
+					if keep(it) {
+						return []TransferItem{it}
+					}
+					break // filter the first occurrence only, as with several target keys
+				}
+			}
+			return nil
+		}
+		idx := make(map[string]int, len(target))
+		for _, k := range target {
+			idx[k] = -1
+		}
+		remaining := len(idx)
 		for i, it := range w.items {
-			if _, ok := idx[it.Key]; !ok {
+			if first, ok := idx[it.Key]; ok && first < 0 {
 				idx[it.Key] = i
+				remaining--
+				if remaining == 0 {
+					break
+				}
 			}
 		}
-		seen := make(map[string]bool, len(*w.target))
-		for _, k := range *w.target {
-			if i, ok := idx[k]; ok && !seen[k] && keep(w.items[i]) {
-				seen[k] = true // a repeated key shows once (antd useData.js)
+		for _, k := range target {
+			if i, ok := idx[k]; ok && i >= 0 && keep(w.items[i]) {
+				delete(idx, k) // a repeated key shows once (antd useData.js)
 				out = append(out, w.items[i])
 			}
 		}
 		return out
 	}
+	if q == "" && side == 0 && len(target) == 1 && w.render == nil {
+		// Keep contiguous source rows as a slice of items. If excluded rows
+		// split the source, copy each retained run once.
+		start, end := 0, len(w.items)
+		k := target[0]
+		for start < end && w.items[start].Key == k {
+			start++
+		}
+		for end > start && w.items[end-1].Key == k {
+			end--
+		}
+		run := start
+		for i := start; i < end; i++ {
+			if w.items[i].Key == k {
+				if out == nil {
+					out = make([]TransferItem, 0, end-start-1)
+				}
+				out = append(out, w.items[run:i]...)
+				run = i + 1
+			}
+		}
+		if out == nil {
+			return w.items[start:end]
+		}
+		return append(out, w.items[run:end]...)
+	}
+	members := newSelIndex(w.target)
 	for _, it := range w.items {
-		if w.side(it) != side || !keep(it) {
+		if members.has(it.Key) != (side == 1) || !keep(it) {
 			continue
 		}
 		out = append(out, it)
@@ -205,10 +264,14 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 
 func (w *TransferW) move(from int) {
 	var keys []string
+	checked := w.st.checked[from]
 	for _, it := range w.list(from, false) {
-		if w.st.checked[from][it.Key] && !it.Disabled {
+		if checked[it.Key] && !it.Disabled {
 			keys = append(keys, it.Key)
-			delete(w.st.checked[from], it.Key)
+			delete(checked, it.Key)
+			if len(checked) == 0 {
+				break
+			}
 		}
 	}
 	if len(keys) == 0 {
@@ -248,10 +311,15 @@ func (w *TransferW) build() {
 		// Drop checks of items that moved or vanished.
 		for side := 0; side < 2; side++ {
 			for k := range w.st.checked[side] {
+				if contains(*w.target, k) != (side == 1) {
+					delete(w.st.checked[side], k)
+					continue
+				}
 				found := false
 				for _, it := range w.items {
-					if it.Key == k && w.side(it) == side {
+					if it.Key == k {
 						found = true
+						break
 					}
 				}
 				if !found {
@@ -270,9 +338,19 @@ func (w *TransferW) buttons(dis bool) {
 	el := w.th.Flavor == theme.Element
 	has := [2]bool{}
 	for side := 0; side < 2; side++ {
-		for _, it := range w.list(side, false) {
+		if len(w.st.checked[side]) == 0 {
+			continue
+		}
+		items := w.items
+		if side == 1 && w.order != "original" {
+			items = w.list(side, false)
+		}
+		for _, it := range items {
 			if w.st.checked[side][it.Key] && !it.Disabled {
-				has[side] = true
+				if w.side(it) == side {
+					has[side] = true
+					break
+				}
 			}
 		}
 	}
@@ -336,7 +414,11 @@ func (w *TransferW) listBox(side int, dis bool) {
 	}
 	shad := th.Flavor == theme.StyleShadcn
 	all := w.list(side, false)
-	shown := w.list(side, true)
+	shown := all
+	filtered := strings.TrimSpace(w.st.query[side]) != ""
+	if filtered {
+		shown = w.list(side, true)
+	}
 	checked := w.st.checked[side]
 	border := tk.BorderColor
 	rad := tk.ListBorderRadius
@@ -348,28 +430,69 @@ func (w *TransferW) listBox(side int, dis bool) {
 	}
 	box := Column(c, func() {
 		// Header.
-		nChecked, nEnabled := 0, 0
-		for _, it := range shown {
-			if it.Disabled {
-				continue
+		nChecked := 0
+		total := 0
+		enabled := false
+		allChecked := true
+		switch len(checked) {
+		case 0:
+			for _, it := range shown {
+				if !it.Disabled {
+					enabled = true
+					break
+				}
 			}
-			nEnabled++
-			if checked[it.Key] {
-				nChecked++
+			allChecked = false
+		case 1:
+			var key string
+			for key = range checked {
+				break
+			}
+			for _, it := range shown {
+				on := it.Key == key && checked[key]
+				if on {
+					total++
+				}
+				if !it.Disabled {
+					enabled = true
+					if on {
+						nChecked++
+					} else {
+						allChecked = false
+					}
+				}
+			}
+		default:
+			for _, it := range shown {
+				on := checked[it.Key]
+				if on {
+					total++
+				}
+				if it.Disabled {
+					continue
+				}
+				enabled = true
+				if on {
+					nChecked++
+					continue
+				}
+				allChecked = false
 			}
 		}
-		total := 0
-		for _, it := range all {
-			if checked[it.Key] {
-				total++
+		if filtered && len(checked) != 0 {
+			total = 0
+			for _, it := range all {
+				if checked[it.Key] {
+					total++
+				}
 			}
 		}
 		hdr := Row(c, func() {
-			v := nEnabled > 0 && nChecked == nEnabled
+			v := enabled && allChecked
 			if (w.oneWay && side == 1) || w.noSelectAll {
 				// One-way target: no checks, items have remove buttons;
 				// ShowSelectAll(false): items are checked one by one.
-			} else if Checkbox(c, "", &v).Indeterminate(nChecked > 0 && !v).Disabled(dis || nEnabled == 0).A11yLabel(c.Locale().SelectAll).Changed() {
+			} else if Checkbox(c, "", &v).Indeterminate(nChecked > 0 && !v).Disabled(dis || !enabled).A11yLabel(c.Locale().SelectAll).Changed() {
 				for _, it := range shown {
 					if !it.Disabled {
 						if v {

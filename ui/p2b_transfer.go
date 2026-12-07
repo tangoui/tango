@@ -223,14 +223,14 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 	view := fillViewH(sb, 200)
 	fillClampOff(sb, total+8, view)
 	// The keyboard item and its index.
+	first, end := fillSpan(max(0, sb.s.off.Y-4), view, float64(rh), len(shown), 3)
 	cur := -1
-	for i, it := range shown {
+	for i, it := range shown[:end] {
 		if st.focusKey[side] == it.Key {
 			cur = i
 			break
 		}
 	}
-	first, end := fillSpan(max(0, sb.s.off.Y-4), view, float64(rh), len(shown), 3)
 	sb.s.base.Y = 4 + float64(first)*float64(rh)
 	tab := cur
 	if tab < first || tab >= end {
