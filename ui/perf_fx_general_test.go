@@ -102,7 +102,7 @@ func perfGeneralWheel(horizontal bool, large bool) func(*perfRun, int) {
 	}
 }
 
-func perfGeneralMasonryPage(n int, virtual bool) func(*Context) {
+func perfGeneralMasonryPage(n int, virtual, versioned bool) func(*Context) {
 	return func(c *Context) {
 		height := func(i int) float32 { return [...]float32{120, 60, 150, 90, 70, 130}[i%6] }
 		m := Masonry(c, n, func(i int) {
@@ -113,6 +113,9 @@ func perfGeneralMasonryPage(n int, virtual bool) func(*Context) {
 		}).Columns(4).Gutter(16).ItemHeight(height)
 		if virtual {
 			m.Virtual(360)
+		}
+		if versioned {
+			m.DataVersion(0)
 		}
 		m.Show()
 	}
@@ -264,8 +267,9 @@ func init() {
 			NA: map[string]string{"Large100k": perfNAClosure},
 		},
 		perfFixture{
-			Name: "Masonry", Build: perfGeneralMasonryPage(16, false), Interact: perfGeneralToggle,
-			Large: func(n int) func(*Context) { return perfGeneralMasonryPage(n, true) },
+			Name: "Masonry", Build: perfGeneralMasonryPage(16, false, false), Interact: perfGeneralToggle,
+			Large:          func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, false) },
+			LargeVersioned: func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, true) },
 		},
 		perfGeneralDisplay("Watermark", func(c *Context, changed bool) {
 			Watermark(c, "Tango", perfGeneralLabel(changed)).Layout(layout.Size(640, 320)).Body(func() {

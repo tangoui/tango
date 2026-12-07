@@ -17,6 +17,9 @@ type fillMasonryState struct {
 	heights map[any]float32 // measured item heights (previous frames)
 	ids     map[any]ID      // item boxes of the previous build
 	ver     int             // bumped when a measured height changes
+	version int
+	verSet  bool
+	keyed   bool
 
 	// Placement cache.
 	key     fillMasonryKey
@@ -54,6 +57,8 @@ type MasonryW struct {
 	viewH    float32
 	overscan float32
 	st       *fillMasonryState
+	version  int
+	verSet   bool
 
 	assign  []int
 	changed bool
@@ -115,6 +120,17 @@ func (w *MasonryW) ItemKey(fn func(i int) any) *MasonryW { w.key = fn; return w 
 // ItemColumn pins items to a column (0-based; return -1 for automatic),
 // so existing items keep their column when more are added.
 func (w *MasonryW) ItemColumn(fn func(i int) int) *MasonryW { w.pin = fn; return w }
+
+// DataVersion caches the ItemHeight and ItemColumn results and the column
+// placement. Change v when those callbacks would return different values
+// or when ItemKey changes which measurements belong to which item. Masonry
+// takes an item count and callbacks, so replacing the caller's backing
+// slice at the same count also requires changing v to refresh placement.
+// Item count, column count, vertical gutter, estimated height, callback
+// presence and new measured heights invalidate placement automatically.
+// Visible item keys and render callbacks are read live. Masonry retains
+// derived heights and positions, not a caller slice or placement callback.
+func (w *MasonryW) DataVersion(v int) *MasonryW { w.version, w.verSet = v, true; return w }
 
 // Virtual scrolls the layout inside a viewport of the given height and
 // builds only the items near it.
@@ -206,8 +222,13 @@ func (w *MasonryW) Show() *MasonryW {
 	}
 	clear(st.ids)
 	hs := st.hs[:0]
+	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, ver: st.ver, fixed: w.height != nil, pinned: w.pin != nil}
+	rebuild := key != st.key || st.perCol == nil
+	keyed := w.key != nil
+	dataChanged := w.verSet && (!st.verSet || st.version != w.version || st.keyed != keyed)
+	st.version, st.verSet, st.keyed = w.version, w.verSet, keyed
 	same := true
-	if w.height != nil {
+	if w.height != nil && (!w.verSet || dataChanged || rebuild) {
 		if len(st.hs) != w.count {
 			same = false
 		}
@@ -220,8 +241,7 @@ func (w *MasonryW) Show() *MasonryW {
 			}
 		}
 	}
-	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, ver: st.ver, fixed: w.height != nil, pinned: w.pin != nil}
-	rebuild := !same || key != st.key || st.perCol == nil || w.pin != nil
+	rebuild = rebuild || !same || (w.pin != nil && (!w.verSet || dataChanged)) || (w.height == nil && dataChanged)
 	if rebuild {
 		if w.height == nil {
 			for i := 0; i < w.count; i++ {
@@ -239,6 +259,11 @@ func (w *MasonryW) Show() *MasonryW {
 			st.perCol[k] = append(st.perCol[k], int32(i))
 		}
 		st.key = key
+		st.exposed = false
+	} else if w.pin != nil && st.exposed {
+		// Pinned placement refreshes the backing slice after Assignment.
+		// Reuse the last placement even if the caller edited its old slice.
+		st.col = slices.Clone(st.shown)
 		st.exposed = false
 	}
 	hs, top, colH := st.hs, st.top, st.colH

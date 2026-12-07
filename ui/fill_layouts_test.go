@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,6 +11,109 @@ import (
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/theme"
 )
+
+func TestMasonryDataVersion(t *testing.T) {
+	for _, mode := range []string{"fixed", "measured", "pinned"} {
+		t.Run(mode, func(t *testing.T) {
+			type fixture struct {
+				d                                   *Driver
+				w                                   *MasonryW
+				heights                             []float32
+				version, pin, heightCalls, pinCalls int
+			}
+			makeFixture := func(versioned bool) *fixture {
+				f := &fixture{heights: make([]float32, 150)}
+				for i := range f.heights {
+					f.heights[i] = float32(30 + i%5*15)
+				}
+				f.d = NewDriver(func(c *Context) {
+					f.w = Masonry(c, len(f.heights), func(i int) {
+						b := Button(c, fmt.Sprintf("tile %d", i))
+						if mode == "measured" {
+							b.n.ln.Height = f.heights[i]
+						}
+					}).Virtual(160).Gutter(6)
+					if mode != "measured" {
+						f.w.ItemHeight(func(i int) float32 { f.heightCalls++; return f.heights[i] })
+					}
+					if mode == "pinned" {
+						f.w.ItemColumn(func(i int) int {
+							f.pinCalls++
+							if i == 0 {
+								return f.pin
+							}
+							return -1
+						})
+					}
+					if versioned {
+						f.w.DataVersion(f.version)
+					}
+					f.w.Show()
+				}, DriverOptions{Width: 450, Height: 180, Accessibility: true})
+				return f
+			}
+			plain, cached := makeFixture(false), makeFixture(true)
+			snap := func(f *fixture) string {
+				return componentFrame(f.d, f.w.assign, f.w.Built(), f.w.LayoutChanged(), f.w.sb.s.off)
+			}
+			step := func(name string, act func(*fixture)) {
+				t.Helper()
+				act(plain)
+				act(cached)
+				if a, b := snap(plain), snap(cached); a != b {
+					t.Fatalf("%s\nplain: %s\ncached: %s", name, a, b)
+				}
+			}
+			step("mount", func(f *fixture) { f.d.Settle() })
+			calls, pins := cached.heightCalls, cached.pinCalls
+			step("steady", func(f *fixture) { f.d.Frame() })
+			if cached.heightCalls != calls || cached.pinCalls != pins {
+				t.Fatal("steady frame called placement callbacks")
+			}
+			if mode != "measured" {
+				before := snap(cached)
+				cached.heights[0], cached.pin = 300, 2
+				cached.d.Frame()
+				if snap(cached) != before || cached.heightCalls != calls || cached.pinCalls != pins {
+					t.Fatal("unversioned callback result changed placement")
+				}
+			}
+			step("height and pin change", func(f *fixture) {
+				f.heights[0], f.pin = 300, 2
+				if mode != "measured" {
+					f.version++
+				}
+				for range 3 {
+					f.d.Frame()
+				}
+			})
+			if cached.w.st.hs[0] != 300 || mode == "pinned" && cached.w.assign[0] != 2 {
+				t.Fatal("placement inputs did not update")
+			}
+			step("scroll", func(f *fixture) { f.d.Scroll(geom.Pt(150, 85), 450) })
+			step("replace backing data", func(f *fixture) {
+				f.heights = slices.Clone(f.heights)
+				f.heights[0] = 40
+				f.version++
+				f.d.Scroll(geom.Pt(150, 85), -1000)
+				f.d.Settle()
+			})
+			step("edit exposed assignment", func(f *fixture) {
+				a := f.w.Assignment()
+				assigned := a[0]
+				a[0] = (assigned + 1) % 3
+				f.d.Frame()
+				if mode == "pinned" {
+					if f.w.LayoutChanged() || f.w.Assignment()[0] != assigned || a[0] == assigned {
+						t.Fatal("pinned placement did not detach the old assignment")
+					}
+				} else if !f.w.LayoutChanged() || f.w.Assignment()[0] != a[0] {
+					t.Fatal("assignment edit not retained or reported")
+				}
+			})
+		})
+	}
+}
 
 func TestFillMasonryPlace(t *testing.T) {
 	col, top, colH := fillMasonryPlace([]float32{100, 50, 70, 30, 40}, 3, 10, nil)
