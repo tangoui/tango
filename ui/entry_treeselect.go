@@ -37,6 +37,8 @@ type tsState struct {
 	shownH    float32 // row height at the last build (theme switches)
 	listShown bool
 	ptr       geom.Point
+	rows      []tsRow // scratch for the open dropdown
+	spans     []tsRowSpan
 }
 
 type tsRow struct {
@@ -200,8 +202,10 @@ func tsFind(ns []TreeSelectNode, v string) *TreeSelectNode {
 		if ns[i].Value == v {
 			return &ns[i]
 		}
-		if f := tsFind(ns[i].Children, v); f != nil {
-			return f
+		if len(ns[i].Children) != 0 {
+			if f := tsFind(ns[i].Children, v); f != nil {
+				return f
+			}
 		}
 	}
 	return nil
@@ -270,10 +274,13 @@ func (w *TreeSelectW) expandAllNodes(ns []TreeSelectNode) {
 // rows flattens the visible part of the tree. While searching, nodes that
 // match or have a matching descendant are shown with their ancestors open.
 func (w *TreeSelectW) rows() []tsRow {
+	return w.appendRows(nil)
+}
+
+func (w *TreeSelectW) appendRows(out []tsRow) []tsRow {
 	raw := strings.TrimSpace(w.box.st.query)
 	q := strings.ToLower(raw)
 	self := w.matcher(q, raw)
-	var out []tsRow
 	var walk func(ns []TreeSelectNode, depth, parent int)
 	walk = func(ns []TreeSelectNode, depth, parent int) {
 		for i := range ns {
@@ -290,6 +297,85 @@ func (w *TreeSelectW) rows() []tsRow {
 	}
 	walk(w.nodes, 0, -1)
 	return out
+}
+
+type tsRowSpan struct {
+	nodes        []TreeSelectNode
+	start, end   int
+	first, depth int
+	parent       int
+}
+
+type tsDropdownRows struct {
+	flat  []tsRow
+	spans []tsRowSpan
+	count int
+}
+
+func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
+	if r.spans == nil {
+		for i := first; i < end; i++ {
+			yield(i, r.flat[i])
+		}
+		return
+	}
+	for _, s := range r.spans {
+		lo := max(s.start, s.start+first-s.first)
+		hi := min(s.end, s.start+end-s.first)
+		for i := lo; i < hi; i++ {
+			yield(s.first+i-s.start, tsRow{nd: &s.nodes[i], depth: s.depth, parent: s.parent})
+		}
+		if s.first+s.end-s.start >= end {
+			break
+		}
+	}
+}
+
+// dropdownRows groups consecutive unfiltered siblings so only the rows
+// built in the dropdown need individual records.
+func (w *TreeSelectW) dropdownRows() tsDropdownRows {
+	st := w.st
+	if w.virtual < 0 || strings.TrimSpace(w.box.st.query) != "" {
+		clear(st.spans)
+		st.spans = st.spans[:0]
+		old := st.rows
+		st.rows = w.appendRows(old[:0])
+		if len(st.rows) < len(old) {
+			clear(old[len(st.rows):])
+		}
+		return tsDropdownRows{flat: st.rows, count: len(st.rows)}
+	}
+	clear(st.rows)
+	st.rows = st.rows[:0]
+	old := st.spans
+	spans := old[:0]
+	count := 0
+	var walk func([]TreeSelectNode, int, int)
+	walk = func(nodes []TreeSelectNode, depth, parent int) {
+		start := 0
+		if len(st.expanded) != 0 {
+			for i := range nodes {
+				nd := &nodes[i]
+				if len(nd.Children) == 0 || !st.expanded[nd.Value] {
+					continue
+				}
+				spans = append(spans, tsRowSpan{nodes, start, i + 1, count, depth, parent})
+				count += i + 1 - start
+				walk(nd.Children, depth+1, count-1)
+				start = i + 1
+			}
+		}
+		if start < len(nodes) {
+			spans = append(spans, tsRowSpan{nodes, start, len(nodes), count, depth, parent})
+			count += len(nodes) - start
+		}
+	}
+	walk(w.nodes, 0, -1)
+	if len(spans) < len(old) {
+		clear(old[len(spans):])
+	}
+	st.spans = spans
+	return tsDropdownRows{spans: spans, count: count}
 }
 
 // Check states returned by checkState.
@@ -535,8 +621,7 @@ func (w *TreeSelectW) build() {
 	if st.pop.open && c.focus == 0 { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
-	rows := w.rows()
-	w.keys(rows)
+	w.keys()
 	if b.edit().changed {
 		if !st.pop.open {
 			q := b.st.query
@@ -546,6 +631,10 @@ func (w *TreeSelectW) build() {
 		st.active = 0
 	}
 	if !st.pop.open {
+		clear(st.rows)
+		st.rows = st.rows[:0]
+		clear(st.spans)
+		st.spans = st.spans[:0]
 		st.wasOpen = false
 		b.st.query = ""
 		b.open = false
@@ -557,12 +646,17 @@ func (w *TreeSelectW) build() {
 		b.st.query = q
 	}
 	b.open = true
-	w.dropdown(w.rows())
+	w.dropdown(w.dropdownRows())
 }
 
-func (w *TreeSelectW) keys(rows []tsRow) {
+func (w *TreeSelectW) keys() {
 	c, st, b := w.c, w.st, w.box
 	browsing := b.st.query == "" // arrows and Home/End move the caret while typing
+	var rows []tsRow
+	customFilter := w.filterFn != nil && strings.TrimSpace(b.st.query) != ""
+	if customFilter {
+		rows = w.rows() // preserve the custom predicate's pre-edit calls
+	}
 	keys := b.takeKeys(func(k input.KeyEvent) bool {
 		switch k.Key {
 		case input.KeyUp, input.KeyDown, input.KeyEnter:
@@ -576,6 +670,9 @@ func (w *TreeSelectW) keys(rows []tsRow) {
 		}
 		return false
 	})
+	if len(keys) > 0 && !customFilter {
+		rows = w.rows()
+	}
 	for _, k := range keys {
 		if k.Key == input.KeyBackspace {
 			if w.checkable && len(w.chipVals) > 0 {
@@ -643,29 +740,28 @@ func (w *TreeSelectW) indent() float32 { return w.tk.IndentSize }
 // switcherW is the width of the expand switcher column.
 func (w *TreeSelectW) switcherW() float32 { return w.tk.SwitcherSize }
 
-func (w *TreeSelectW) dropdown(rows []tsRow) {
+func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 	c, st := w.c, w.st
 	el := w.th.Flavor == theme.Element
 	set := w.valueSet()
 	w.box.listID, w.box.activeID = 0, 0
 	ov := selPanel(c, w.box.n.id, &st.pop, true, w.box.place, func() {
-		if len(rows) == 0 {
+		if rows.count == 0 {
 			Empty(c).Simple().Description(selEmptyText(c, w.box.notFound))
 			return
 		}
-		if w.virtualOn(len(rows)) {
+		if w.virtualOn(rows.count) {
 			w.virtualList(rows, set)
 			return
 		}
 		st.listShown = false
 		idx := st.active
 		sb := Scroll(c, func() {
-			for i, row := range rows {
-				i, row := i, row
+			rows.visit(0, rows.count, func(i int, row tsRow) {
 				Key(c, row.nd.Value, func() {
 					w.row(i, row, set)
 				})
-			}
+			})
 		}, layout.MaxH(w.listHeight()))
 		followRow(c, sb, idx, st.active, 0, w.rowH())
 		sb.n.setRole(a11y.RoleTree).setName(w.box.popupName()).stateIf(w.multiple(), a11y.Multiselectable)

@@ -294,10 +294,10 @@ func (w *TreeSelectW) virtualOn(n int) bool {
 // virtualList builds the visible window of rows into a fixed-height
 // viewport (VirtualTree's approach: extent = rows × row height, rows
 // placed from base offset).
-func (w *TreeSelectW) virtualList(rows []tsRow, set map[string]bool) {
+func (w *TreeSelectW) virtualList(rows tsDropdownRows, set map[string]bool) {
 	c, st := w.c, w.st
 	rh := w.rowH()
-	total := float64(len(rows)) * float64(rh)
+	total := float64(rows.count) * float64(rh)
 	h := min(float64(w.listHeight()), total)
 	sb := fillViewport(c, "ts-vlist", []layout.Option{layout.H(float32(h))})
 	sb.n.setRole(a11y.RoleTree).setName(w.box.popupName()).stateIf(w.multiple(), a11y.Multiselectable)
@@ -305,18 +305,17 @@ func (w *TreeSelectW) virtualList(rows []tsRow, set map[string]bool) {
 	sb.s.extent.Y = total
 	view := fillViewH(sb, float32(h))
 	fillClampOff(sb, total, view)
-	if (!st.listShown || st.active != st.shown || st.shownH != rh) && st.active >= 0 && st.active < len(rows) {
+	if (!st.listShown || st.active != st.shown || st.shownH != rh) && st.active >= 0 && st.active < rows.count {
 		fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 	}
 	moved := c.pointer != st.ptr
-	first, end := fillSpan(sb.s.off.Y, view, float64(rh), len(rows), 3)
+	first, end := fillSpan(sb.s.off.Y, view, float64(rh), rows.count, 3)
 	sb.s.base.Y = float64(first) * float64(rh)
 	keep := st.active
 	sb.Body(func() {
-		for i := first; i < end; i++ {
-			i, row := i, rows[i]
+		rows.visit(first, end, func(i int, row tsRow) {
 			Key(c, row.nd.Value, func() { w.row(i, row, set) })
-		}
+		})
 	})
 	if !moved {
 		st.active = keep // rows scrolling under a still pointer keep the highlight

@@ -65,30 +65,42 @@ func TestEntryTreeSelectExpandAndPick(t *testing.T) {
 func TestEntryTreeSelectKeyboard(t *testing.T) {
 	v := ""
 	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, &v, tsTestTree) })
+	d.EnableAccessibility()
+	snap := func(step string) { perfDebtFrame(t, d, step, v, (*w).IsOpen(), (*w).st.active) }
 	d.Click(d.r.c.rects[(*w).n.id].Center()) // open + focus
+	snap("mouse open")
 	d.Key(input.KeyEscape, 0)
+	snap("escape")
 	if (*w).IsOpen() {
 		t.Fatal("escape did not close")
 	}
 	d.Key(input.KeyDown, 0) // open, active = 浙江省
+	snap("keyboard open")
 	if !(*w).IsOpen() {
 		t.Fatal("down did not open")
 	}
 	d.Key(input.KeyRight, 0) // expand 浙江省
+	snap("expand root")
 	d.Key(input.KeyRight, 0) // move to 杭州市
+	snap("move to child")
 	d.Key(input.KeyRight, 0) // expand 杭州市
-	d.Key(input.KeyDown, 0)  // 西湖区
+	snap("expand child")
+	d.Key(input.KeyDown, 0) // 西湖区
+	snap("move to leaf")
 	d.Key(input.KeyEnter, 0)
+	snap("choose leaf")
 	if v != "xh" {
 		t.Fatalf("v = %q", v)
 	}
 	d.Key(input.KeyDown, 0) // reopen on 西湖区
 	d.Key(input.KeyLeft, 0) // to parent 杭州市
 	d.Key(input.KeyLeft, 0) // collapse 杭州市
+	snap("collapse parent")
 	if _, ok := d.Find("西湖区"); ok {
 		t.Fatal("left did not collapse")
 	}
 	d.Key(input.KeyEnter, 0)
+	snap("choose parent")
 	if v != "hz" {
 		t.Fatalf("v = %q", v)
 	}
@@ -125,8 +137,11 @@ func TestEntryTreeSelectCheckable(t *testing.T) {
 func TestEntryTreeSelectSearchKeepsAncestors(t *testing.T) {
 	v := ""
 	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, &v, tsTestTree).Searchable() })
+	d.EnableAccessibility()
 	d.Click(d.r.c.rects[(*w).n.id].Center())
+	perfDebtFrame(t, d, "open searchable", v, (*w).IsOpen())
 	d.Type("西湖")
+	perfDebtFrame(t, d, "filter", v, (*w).IsOpen())
 	rows := (*w).rows()
 	if len(rows) != 3 || rows[0].nd.Value != "zj" || rows[1].nd.Value != "hz" || rows[2].nd.Value != "xh" || !rows[2].match {
 		t.Fatalf("rows = %+v", rows)
@@ -139,6 +154,38 @@ func TestEntryTreeSelectSearchKeepsAncestors(t *testing.T) {
 	d.Key(input.KeyEnter, 0)
 	if v != "xh" {
 		t.Fatalf("v = %q", v)
+	}
+}
+
+func TestTreeSelectVirtualFrameSequence(t *testing.T) {
+	nodes := perfCollTreeSelectNodes(300)
+	value := ""
+	var w *TreeSelectW
+	d := NewDriver(func(c *Context) {
+		w = TreeSelect(c, &value, nodes).DefaultExpandAll().Virtual(true)
+	}, DriverOptions{Width: 600, Height: 500, Accessibility: true})
+	snap := func(step string) { perfDebtFrame(t, d, step, value, w.IsOpen(), w.st.active) }
+	d.Settle()
+	d.Click(d.r.c.rects[w.n.id].Center())
+	snap("open virtual tree")
+	panel := d.r.c.rects[w.box.listID]
+	d.Move(panel.Center())
+	d.Scroll(panel.Center(), 1700)
+	d.Settle()
+	snap("scroll")
+	d.Key(input.KeyEnd, 0)
+	d.Settle()
+	last := &nodes[2].Children[len(nodes[2].Children)-1]
+	last.Label = "renamed last item"
+	d.Frame()
+	snap("end and rename")
+	if _, ok := d.Find(last.Label); !ok {
+		t.Fatal("last row did not show the changed label")
+	}
+	d.Key(input.KeyEnter, 0)
+	snap("pick last row")
+	if value != last.Value || w.IsOpen() {
+		t.Fatalf("value = %q, open = %v", value, w.IsOpen())
 	}
 }
 
