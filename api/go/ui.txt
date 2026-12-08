@@ -732,6 +732,7 @@ pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Variant(FieldVariant) *
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Virtual(bool) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Width(float32) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Body(func()) *Box
+pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Items(int, func(int)) *Box
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Max(int) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) MaxPopover(bool, string, string) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) MoreBg(ui/theme.Color) *AvatarGroupW
@@ -820,6 +821,7 @@ pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Separator(string) *Breadc
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) SeparatorIcon(*ui/icon.Icon) *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Show() *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) A11yLabel(string) *BubbleListW
+pkg github.com/tangoui/tango/ui, method (*BubbleListW) DataVersion(int) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Following() bool
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Gap(float32) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) ID() ID

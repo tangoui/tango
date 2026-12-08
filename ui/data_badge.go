@@ -405,6 +405,11 @@ type AvatarGroupW struct {
 	noPop   bool
 	place   string
 	trigger string
+	// Items: avatars from index foldFrom on are built by foldItem only in
+	// the open "+k" popover; foldN counts all of them.
+	foldItem func(i int)
+	foldFrom int
+	foldN    int
 }
 
 type avatarGroupOverflow struct {
@@ -446,6 +451,29 @@ func (g *AvatarGroupW) MaxPopover(on bool, placement, trigger string) *AvatarGro
 	return g
 }
 
+// Items builds n avatars, item(i) adding avatar i (usually one Avatar).
+// Unlike Body, only the avatars on screen are built: with Max(k), item
+// runs for the first k each frame, and for the folded ones only while the
+// "+n" popover is open, so the cost of a frame does not grow with n.
+// Each item(i) must add exactly one child.
+func (g *AvatarGroupW) Items(n int, item func(i int)) *Box {
+	n = max(0, n)
+	if g.max <= 0 || n <= g.max {
+		return g.Body(func() {
+			for i := range n {
+				item(i)
+			}
+		})
+	}
+	g.foldItem, g.foldFrom, g.foldN = item, g.max, n
+	shown := g.max
+	return g.Body(func() {
+		for i := range shown {
+			item(i)
+		}
+	})
+}
+
 // Body builds the avatars.
 func (g *AvatarGroupW) Body(fn func()) *Box {
 	c, th := g.c, g.c.ThemeFor(theme.CompAvatar)
@@ -478,10 +506,14 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 			overflow.avatars[0].bindDrawing()
 			overflow.avatars = overflow.avatars[1:]
 		}
-		if g.max > 0 && len(kids) > g.max {
-			extra := len(kids) - g.max
-			folded := kids[g.max:]
-			box.n.kids = kids[:g.max:g.max]
+		lazy := 0 // folded avatars Items has not built
+		if g.foldItem != nil && g.max > 0 {
+			lazy = max(0, g.foldN-max(g.foldFrom, g.max, len(kids)))
+		}
+		if g.max > 0 && len(kids)+lazy > g.max {
+			extra := len(kids) + lazy - g.max
+			folded := kids[min(g.max, len(kids)):]
+			box.n.kids = kids[:min(g.max, len(kids)):min(g.max, len(kids))]
 			size := g.size
 			if size == 0 {
 				size = tk.ContainerSize
@@ -504,11 +536,17 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 					for _, a := range overflow.avatars {
 						a.bindDrawing()
 					}
-					row := Row(c, func() {}, layout.Gap(tk.GroupSpace), layout.Middle())
+					row := Row(c, func() {
+						if lazy > 0 {
+							for i := g.foldN - lazy; i < g.foldN; i++ {
+								g.foldItem(i)
+							}
+						}
+					}, layout.Gap(tk.GroupSpace), layout.Middle())
 					for _, k := range folded {
 						k.parent = row.n
 					}
-					row.n.kids = append(row.n.kids, folded...)
+					row.n.kids = append(folded[:len(folded):len(folded)], row.n.kids...)
 				}).Body(more)
 			}
 		}

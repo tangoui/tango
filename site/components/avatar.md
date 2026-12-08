@@ -58,6 +58,16 @@ func members(c *ui.Context) {
 }
 ```
 
+成员很多时用 `Items(n, item)`：配合 `Max`，每帧只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。每次 `item(i)` 添加一个头像。
+
+```go
+func team(c *ui.Context, names []string) {
+    ui.AvatarGroup(c).Max(5).Items(len(names), func(i int) {
+        ui.Avatar(c, names[i])
+    })
+}
+```
+
 ## 主题与样式
 
 三套主题分别通过头像背景、文字和组重叠令牌适配 Ant Design、Element Plus、shadcn。`ConfigProvider.Defaults("Avatar", ...)` 支持 `size`、`shape` 和 `gap`，`ConfigProvider.Defaults("AvatarGroup", ...)` 支持 `maxCount`。

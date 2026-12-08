@@ -90,6 +90,7 @@ if ui.Button(c, "保存").Primary().Clicked() { ... }
 - `AutoComplete`、`Mentions`、`Command`、`Cascader`、`CascaderPanel` 用 `Virtual(bool)` 显式开关虚拟化，原地修改选项时递增 `DataVersion(int)` 让缓存重算。
 - `List`、`ProList`、`Conversations` 可用 `Height(float32)` 加 `Virtual()` 限制渲染范围。`List` 可设固定 `ItemHeight(float32)` 或用 `EstimatedItemHeight(float32)` 估算未测量条目高度。`RowKey(func(int) any)` 为高度缓存提供稳定身份，`ScrollToKey(key, align, offset)` 定位条目，`Range()` 返回上次构建的半开区间 `[first, end)`。
 - `ProTable`、`EditableProTable`、`CellEditorTable`、`RowEditorTable` 用 `ScrollY(float32)` 加 `Virtual()` 虚拟化表体，`ProTable` 可设 `RowHeight(float32)`。`Tree` 的 `DataVersion(int)` 配合 `Height` 启用缓存，原地改节点结构、筛选结果或勾选规则后应更新版本。
+- `BubbleList` 的 `DataVersion(int)` 缓存消息键和位置，平稳帧不再逐条调用 `key`；追加、前插、删除、重排或替换消息时更新版本。`AvatarGroup` 的 `Items(n, item)` 配合 `Max` 只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。
 
 ## 主题
 

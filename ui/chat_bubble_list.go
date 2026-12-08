@@ -22,6 +22,7 @@ const blEstimate = 80
 type blBuilt struct {
 	key string
 	id  ID
+	idx int
 }
 
 type blState struct {
@@ -34,8 +35,18 @@ type blState struct {
 	anchorOff float64 // viewport top minus that message's top
 	built     []blBuilt
 	keys      []string  // scratch, cleared after building the viewport
-	tops      []float64 // scratch for the current message positions
+	tops      []float64 // message positions (kept between frames with DataVersion)
 	wasTop    bool
+	anchorIdx int // index of anchorKey when it was set
+
+	// DataVersion cache: the keys and measured heights by index of version
+	// ver with vn messages, and the estimate the positions were built with.
+	vok   bool
+	ver   int
+	vn    int
+	vkeys []string
+	vh    []float32 // measured height of message i, or -1
+	vest  float32
 }
 
 // BubbleListW is a scrolling message stream that only builds the messages
@@ -60,6 +71,8 @@ type BubbleListW struct {
 	toBottom   bool
 	topReached bool
 	first, end int
+	version    int
+	verSet     bool
 }
 
 // BubbleList adds a message list of n items; key(i) must be a stable,
@@ -107,6 +120,16 @@ func (w *BubbleListW) Overscan(px float32) *BubbleListW { w.overscan = max(0, px
 
 // NoAutoScroll stops following new content at the bottom.
 func (w *BubbleListW) NoAutoScroll() *BubbleListW { w.noFollow = true; return w }
+
+// DataVersion caches the message keys and positions between frames, so a
+// frame calls key only for a new version instead of once per message.
+// Change v whenever the messages change: appended, prepended, removed,
+// reordered or replaced, or when key(i) would return a different key.
+// A change of n also refreshes the cache. Heights measured for the
+// messages on screen still update the positions automatically, and item
+// is called live for the messages built. The list keeps the keys of the
+// current version until it changes.
+func (w *BubbleListW) DataVersion(v int) *BubbleListW { w.version, w.verSet = v, true; return w }
 
 // ScrollToBottom jumps to the end and resumes following new content.
 func (w *BubbleListW) ScrollToBottom() *BubbleListW { w.toBottom = true; return w }
@@ -169,22 +192,29 @@ func (w *BubbleListW) build() {
 		st.h = live
 	}
 	est := w.estimate()
-	st.keys = slices.Grow(st.keys[:0], w.n)[:w.n]
-	keys := st.keys
-	st.tops = slices.Grow(st.tops[:0], w.n+1)[:w.n+1]
-	tops := st.tops
-	tops[0] = float64(w.pad) // top padding of the list
+	var keys []string
+	var tops []float64
 	anchor := -1
-	for i := range w.n {
-		k := w.key(i)
-		keys[i] = k
-		h, ok := st.h[k]
-		if !ok {
-			h = est
-		}
-		tops[i+1] = tops[i] + float64(h)
-		if k == st.anchorKey {
-			anchor = i
+	if w.verSet {
+		keys, tops, anchor = w.versionedTops(changed, est)
+	} else {
+		st.vok = false
+		st.keys = slices.Grow(st.keys[:0], w.n)[:w.n]
+		keys = st.keys
+		st.tops = slices.Grow(st.tops[:0], w.n+1)[:w.n+1]
+		tops = st.tops
+		tops[0] = float64(w.pad) // top padding of the list
+		for i := range w.n {
+			k := w.key(i)
+			keys[i] = k
+			h, ok := st.h[k]
+			if !ok {
+				h = est
+			}
+			tops[i+1] = tops[i] + float64(h)
+			if k == st.anchorKey {
+				anchor = i
+			}
 		}
 	}
 	total := tops[w.n] + float64(w.pad)
@@ -222,9 +252,9 @@ func (w *BubbleListW) build() {
 	// view: its top is exact even when the messages above it are only
 	// estimated (prepended history), so re-measuring them cannot move it.
 	if a := upperIndex(tops[:w.n], off-0.5); a < w.n {
-		st.anchorKey, st.anchorOff = keys[a], off-tops[a]
+		st.anchorKey, st.anchorOff, st.anchorIdx = keys[a], off-tops[a], a
 	} else if w.n > 0 {
-		st.anchorKey, st.anchorOff = keys[w.n-1], off-tops[w.n-1]
+		st.anchorKey, st.anchorOff, st.anchorIdx = keys[w.n-1], off-tops[w.n-1], w.n-1
 	}
 	lo, hi := off-float64(w.overscan), off+view+float64(w.overscan)
 	w.first = max(0, upperIndex(tops, lo)-1)
@@ -247,16 +277,65 @@ func (w *BubbleListW) build() {
 				pos, size := i+1, w.n
 				row.n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
 			}
-			st.built = append(st.built, blBuilt{keys[i], row.n.id})
+			st.built = append(st.built, blBuilt{keys[i], row.n.id, i})
 		})
 	}
-	clear(keys)
+	if !w.verSet {
+		clear(keys)
+	}
 	if changed {
 		c.animating = true // settle the new heights next frame
 	}
 	if !st.follow && total-view-off > 1 {
 		c.body(w.outer.n, w.bottomButton)
 	}
+}
+
+// versionedTops returns the keys and positions of the DataVersion cache,
+// reading every key only for a new version or count and adding up the
+// positions again only when a height or the estimate changed.
+func (w *BubbleListW) versionedTops(changed bool, est float32) ([]string, []float64, int) {
+	st := w.st
+	fresh := !st.vok || st.ver != w.version || st.vn != w.n
+	if fresh {
+		st.vkeys = slices.Grow(st.vkeys[:0], w.n)[:w.n]
+		st.vh = slices.Grow(st.vh[:0], w.n)[:w.n]
+		for i := range w.n {
+			k := w.key(i)
+			st.vkeys[i] = k
+			st.vh[i] = -1
+			if h, ok := st.h[k]; ok {
+				st.vh[i] = h
+			}
+		}
+		st.vok, st.ver, st.vn = true, w.version, w.n
+	} else if changed {
+		// st.built is last frame's: same version, so its indexes hold.
+		for _, b := range st.built {
+			if h, ok := st.h[b.key]; ok && b.idx < w.n && st.vkeys[b.idx] == b.key {
+				st.vh[b.idx] = h
+			}
+		}
+	}
+	if fresh || changed || st.vest != est || len(st.tops) != w.n+1 {
+		st.tops = slices.Grow(st.tops[:0], w.n+1)[:w.n+1]
+		tops := st.tops
+		tops[0] = float64(w.pad) // top padding of the list
+		for i, h := range st.vh {
+			if h < 0 {
+				h = est
+			}
+			tops[i+1] = tops[i] + float64(h)
+		}
+		st.vest = est
+	}
+	anchor := -1
+	if i := st.anchorIdx; st.anchorKey != "" && i >= 0 && i < w.n && st.vkeys[i] == st.anchorKey {
+		anchor = i
+	} else if fresh && st.anchorKey != "" {
+		anchor = slices.Index(st.vkeys, st.anchorKey)
+	}
+	return st.vkeys, st.tops, anchor
 }
 
 // upperIndex returns the first i with tops[i] > y (len(tops) if none).

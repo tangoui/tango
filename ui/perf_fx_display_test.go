@@ -277,6 +277,19 @@ func init() {
 		return func(c *Context) { perfDisplayAvatars(c, n, *perfDisplayChanged(c)) }
 	}
 	avatars.LargeInteract = perfDisplayToggle
+	// Items builds only the shown avatars (the "+k" popover is closed).
+	avatars.LargeVersioned = func(n int) func(*Context) {
+		return func(c *Context) {
+			changed := *perfDisplayChanged(c)
+			AvatarGroup(c).Max(4).Items(n, func(i int) {
+				label := "U" + strconv.Itoa(i+1)
+				if i == 0 {
+					label = perfDisplayLabel(changed)
+				}
+				Avatar(c, label).Size(32)
+			})
+		}
+	}
 	countdown := perfDisplayFixture("Countdown", func(c *Context, changed bool) {
 		Countdown(c, perfDisplayLabel(changed), time.Date(2026, 1, 3, 13, 30, 12, 0, time.UTC))
 	})

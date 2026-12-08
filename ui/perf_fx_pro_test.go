@@ -141,6 +141,13 @@ func init() {
 					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760))
 				}, layout.Size(520, 300))
 			}
+		}, LargeVersioned: func(n int) func(*Context) {
+			// The messages do not change during the timed steps: one version.
+			return func(c *Context) {
+				Scroll(c, func() {
+					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).DataVersion(1)
+				}, layout.Size(520, 300))
+			}
 		}},
 		perfFixture{Name: "Conversations", Build: func(c *Context) {
 			a := State(c, hashID("conv"), func() string { return "1" })
