@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"math"
+	"slices"
+
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
@@ -349,13 +352,18 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 		return
 	}
 	sb := fillViewport(c, "scroll", []layout.Option{layout.MaxH(rowH * 8)})
-	wd := fillWidest(c, sb.n.id, v.key, n, func(i int) float32 {
-		if v.textW != nil {
-			return v.textW(i) + 2*20 + 18 // as optW
-		}
-		_, label, _ := labels(i)
-		return optW(label)
-	})
+	var wd float32
+	if v.textEst != nil {
+		const pad = 2*20 + 18 // as optW
+		wd = fillWidestEst(c, sb.n.id, v.key, n,
+			func(i int) float32 { return v.textEst(i) + pad },
+			func(i int) float32 { return v.textExact(i) + pad })
+	} else {
+		wd = fillWidest(c, sb.n.id, v.key, n, func(i int) float32 {
+			_, label, _ := labels(i)
+			return optW(label)
+		})
+	}
 	win := fillWin{rowH: float64(rowH)}
 	win.build(c, sb, n, idx, func(i int) *node {
 		it := one(i)
@@ -377,8 +385,9 @@ type msVirt struct {
 	// every label is measured each frame, as for Sender's and Cascader's
 	// search results, whose slices are rebuilt by the caller).
 	key any
-	// textW returns the label text width of row i (nil: measured).
-	textW func(i int) float32
+	// textEst estimates the label text width of row i and textExact
+	// measures it (nil: every label is measured; see fillWidestEst).
+	textEst, textExact func(i int) float32
 }
 
 // msView is a list of options read live from src: all of src, or
@@ -472,35 +481,59 @@ func (fc *msFilterCache) get(src []Option, q string, ver, mode int, match func(o
 	return msView{src: src, idx: idx}
 }
 
-// msTextW is the label text width of every option of a source slice,
-// measured once per slice (identity and length), DataVersion and theme, so
+// msTextW holds the label text widths of every option of a source slice,
+// computed once per slice (identity and length), DataVersion and theme, so
 // a virtual list finds its widest row after a query change without
-// measuring text. src (&src[0]) keeps the previous option slice reachable
-// until it is replaced (see msViewKey).
+// measuring text: an estimate for every label (pairWidths) and the exact
+// width of the labels measured so far. src (&src[0]) keeps the previous
+// option slice reachable until it is replaced (see msViewKey).
 type msTextW struct {
 	src   *Option
 	n     int
 	ver   int
 	theme *theme.Theme
-	w     []float32
+	est   []float32
+	exact []float32 // NaN: not measured
+	pw    pairWidths
 }
 
-// of returns the label widths of src (measuring them when src, the
-// DataVersion ver or the theme changed).
-func (m *msTextW) of(c *Context, src []Option, ver int) []float32 {
+// of refreshes the estimates when src, the DataVersion ver or the theme
+// changed. Labels the estimate does not fit are measured now.
+func (m *msTextW) of(c *Context, src []Option, ver int) *msTextW {
 	var p *Option
 	if len(src) > 0 {
 		p = &src[0]
 	}
-	if m.w != nil && m.src == p && m.n == len(src) && m.ver == ver && m.theme == c.Theme {
-		return m.w
+	if m.est != nil && m.src == p && m.n == len(src) && m.ver == ver && m.theme == c.Theme {
+		return m
 	}
-	th := c.Theme
-	w := make([]float32, len(src))
+	st := c.style(c.Theme.FontSize, text.Semibold)
+	if !m.pw.ready || m.pw.st != st {
+		m.pw.reset(st)
+	}
+	m.est = slices.Grow(m.est[:0], len(src))[:len(src)]
+	m.exact = slices.Grow(m.exact[:0], len(src))[:len(src)]
+	nan := float32(math.NaN())
 	for i := range src {
-		w[i] = entTextW(c, src[i].Label, th.FontSize, text.Semibold)
+		m.exact[i] = nan
+		if w, ok := m.pw.width(src[i].Label); ok {
+			m.est[i] = w
+			continue
+		}
+		w := text.Width(src[i].Label, st)
+		m.est[i], m.exact[i] = w, w
 	}
-	m.src, m.n, m.ver, m.theme, m.w = p, len(src), ver, c.Theme, w
+	m.src, m.n, m.ver, m.theme = p, len(src), ver, c.Theme
+	return m
+}
+
+// measure returns the exact width of label i (of the slice of the last of).
+func (m *msTextW) measure(src []Option, i int) float32 {
+	if w := m.exact[i]; w == w {
+		return w
+	}
+	w := text.Width(src[i].Label, m.pw.st)
+	m.exact[i] = w
 	return w
 }
 

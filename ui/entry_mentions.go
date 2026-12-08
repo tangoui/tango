@@ -553,7 +553,9 @@ func (w *MentionsW) virtual(opts msView, q string) msVirt {
 	v := msVirt{mode: w.virt}
 	if w.remote == nil {
 		v.key = opts.key(q, w.version)
-		v.textW = func(i int) float32 { return w.st.textW.of(w.c, w.opts, w.version)[opts.srcIndex(i)] }
+		tw := w.st.textW.of(w.c, w.opts, w.version)
+		v.textEst = func(i int) float32 { return tw.est[opts.srcIndex(i)] }
+		v.textExact = func(i int) float32 { return tw.measure(w.opts, opts.srcIndex(i)) }
 	}
 	return v
 }
