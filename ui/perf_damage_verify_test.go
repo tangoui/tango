@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/cpuexec"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -157,5 +159,77 @@ func TestUntrackedTimeDamageVerified(t *testing.T) {
 				t.Fatal("time-driven drawing without declared damage must redraw in full")
 			}
 		})
+	}
+}
+
+func TestDeclaredOverlayDamageVerified(t *testing.T) {
+	open := false
+	x := float32(120)
+	var box geom.Rect
+	h := newFPHost(t, func(c *Context) {
+		c.Damage(geom.Rect{}) // a declaration from elsewhere on the page
+		if open {
+			Overlay(c, OverlayOptions{Place: ScreenTop, ShiftX: x - 240, ShiftY: 80}, func() {},
+				layout.Size(60, 30)).Paint(func(l *paint.List, r geom.Rect) {
+				box = r
+				// This node declares a narrower repaint on its own. The
+				// overlay lifecycle must still cover the whole drawing.
+				c.Damage(geom.R(r.X, r.Y, 1, 1))
+				l.Fill(r, geom.Radii{}, c.Theme.Primary.Base)
+			})
+		}
+	}, geom.Size{W: 480, H: 320})
+	h.frame()
+
+	var old image.Rectangle
+	check := func(name string) {
+		t.Helper()
+		if !h.frame() {
+			t.Fatalf("%s did not render a partial frame", name)
+		}
+		var want int
+		if open {
+			r := damagePixels(box, 1)
+			want = r.Dx()*r.Dy() + old.Dx()*old.Dy()
+			old = r
+		} else {
+			want = old.Dx() * old.Dy()
+		}
+		if got := rectsUnionArea(h.r.lastDirty); got != want {
+			t.Fatalf("%s dirtied %d px, want %d (%v)", name, got, want, h.r.lastDirty)
+		}
+	}
+	open = true
+	check("open")
+	x += 190
+	check("move")
+	open = false
+	check("close")
+}
+
+func TestDeclaredOverlayWideShadowVerified(t *testing.T) {
+	open := false
+	h := newFPHost(t, func(c *Context) {
+		c.Damage(geom.Rect{})
+		if open {
+			Overlay(c, OverlayOptions{Place: ScreenTop, ShiftY: 120}, func() {
+				Div(c, layout.Size(80, 40)).Paint(func(l *paint.List, r geom.Rect) {
+					c.Damage(geom.R(r.X, r.Y, 1, 1))
+					l.Shadows(r, geom.Rad(4), []paint.Shadow{
+						{X: 75, Y: 12, Blur: 20, Color: color.NRGBA{A: 255}},
+					})
+					l.Fill(r, geom.Rad(4), c.Theme.BgElevated)
+				})
+			})
+		}
+	}, geom.Size{W: 480, H: 320})
+	h.frame()
+	open = true
+	if !h.frame() {
+		t.Fatal("overlay opened without partial rendering")
+	}
+	open = false
+	if !h.frame() {
+		t.Fatal("overlay closed without partial rendering")
 	}
 }

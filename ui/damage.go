@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"maps"
 	"math"
 	"time"
 
@@ -24,7 +25,7 @@ import (
 // rect of their node.
 const (
 	damagePadNode    = 24 // animations, hover, press, focus ring
-	damagePadOverlay = 48 // popup shadows (Ant's largest reaches ~45px)
+	damagePadOverlay = 48 // fallback for overlay drawing that cannot be bounded
 	damagePadShift   = 12 // non-scrolling nodes inside a ScrollShift region
 	damageGutter     = 12 // scrollbar strip of a scroll container (6..8px thumb + 2px inset)
 )
@@ -266,21 +267,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 			s.next[o.root.id] = o.root.scr
 		}
 	}
-	if declared && !full {
-		for id, nr := range s.next {
-			if or, ok := s.overlays[id]; !ok || or != nr {
-				auto = append(auto, nr.Expand(damagePadOverlay))
-				if ok {
-					auto = append(auto, or.Expand(damagePadOverlay))
-				}
-			}
-		}
-		for id, or := range s.overlays {
-			if _, ok := s.next[id]; !ok {
-				auto = append(auto, or.Expand(damagePadOverlay))
-			}
-		}
-	}
+	oldOverlays := s.overlays
 	s.overlays, s.next = s.next, s.overlays
 
 	// Focus ring shown, hidden or moved; hover and press changes.
@@ -348,6 +335,10 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	dam = append(dam, auto...)
 	// Whatever changed without a declaration (damage_fp.go).
 	dam, _ = c.fingerprintDamage(dam, r.list.Ops, false)
+	if !maps.Equal(oldOverlays, s.overlays) {
+		dam = c.overlayDamage(dam, c.fp.prev, oldOverlays, s.overlays, c.fp.prevUnbounded, true)
+		dam = c.overlayDamage(dam, c.fp.cur, s.overlays, oldOverlays, c.fp.unbounded, false)
+	}
 	c.fp.fpEnd(true)
 	if shifted {
 		dam = c.layoutShiftDamage(dam)
@@ -362,6 +353,33 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		addBlurDamage(&r.list, scale)
 	}
 	return dirtyRects(&r.list, scale, r.renderSize)
+}
+
+// overlayDamage covers the painted subtree on open, close and move, even
+// for nodes that declare their own smaller repaint during ordinary frames.
+func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
+	var changed bool
+	for _, rec := range records {
+		if rec.parent < 0 {
+			r, exists := side[rec.id]
+			peer, same := other[rec.id]
+			changed = exists && (!same || r != peer)
+			if changed && unbounded {
+				b := r.Expand(damagePadOverlay)
+				dam = append(dam, b)
+				if old {
+					dam, _ = c.appendShiftGhosts(dam, b, geom.Rect{})
+				}
+			}
+		}
+		if changed && !rec.vis.Empty() {
+			dam = append(dam, rec.vis)
+			if old {
+				dam, _ = c.appendShiftGhosts(dam, rec.vis, geom.Rect{})
+			}
+		}
+	}
+	return dam
 }
 
 // addBlurDamage appends a Damage hint for every backdrop blur of l

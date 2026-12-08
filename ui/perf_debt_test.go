@@ -14,14 +14,16 @@ type perfDebt struct {
 }
 
 // perfDamageDebt lists the interactions above 2× the visible content area.
-// Measurements are from the batch 6 TestPerfDamage run.
+// The popup ratios measure inferred damage. The content denominator excludes
+// shadow support, including its low-opacity outer pixels. Frames with explicit
+// hints now use the recorded drawing to bound popup opening, moving and closing.
 var perfDamageDebt = map[string]perfDebt{
 	"Compact":       {Measured: "dirty 2.31×", Why: "field feedback redraws the overlapping compact controls and their outlines"},
 	"Overlay":       {Measured: "dirty 2.68×", Why: "popup shadow extends past the content-area denominator"},
 	"Popconfirm":    {Measured: "dirty 2.30×", Why: "popup shadow extends past the content-area denominator"},
 	"Popover":       {Measured: "dirty 2.51×", Why: "popup shadow extends past the content-area denominator"},
 	"Switch":        {Measured: "dirty 2.02× on Linux CI, 1.83× on macOS", Why: "the press halo around the thumb is fixed while the narrower Linux font shrinks the content area", ByPlatform: true},
-	"TableDropdown": {Measured: "dirty 3.03×", Why: "the filter popup and its shadow reach beyond the table header denominator"},
+	"TableDropdown": {Measured: "dirty 3.03×", Why: "the row-action popup shadow reaches beyond the trigger and popup content denominator"},
 	"Tooltip":       {Measured: "dirty 3.57×", Why: "popup shadow extends past the content-area denominator"},
 }
 
