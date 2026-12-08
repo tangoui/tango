@@ -139,3 +139,39 @@ func TestLocalEditAllocations(t *testing.T) {
 		}
 	}
 }
+
+func TestManyEditsInOneLeaf(t *testing.T) {
+	s := NewSnapshot(strings.Repeat("abc\n", 200))
+	edits := make([]Edit, 64)
+	for i := range edits {
+		at := i * 4
+		edits[i] = Edit{Start: at, End: at + 1, Text: "字\r\n"}
+	}
+	want := strings.Repeat("字\nbc\n", len(edits)) + strings.Repeat("abc\n", 200-len(edits))
+	got, err := s.Apply(edits)
+	if err != nil || got.String() != want {
+		t.Fatalf("batch edit differs: %v", err)
+	}
+	if s.String() != strings.Repeat("abc\n", 200) {
+		t.Fatal("original snapshot changed")
+	}
+	if n := testing.AllocsPerRun(10, func() { _, _ = s.Apply(edits) }); n > 10 {
+		t.Errorf("batch took %.0f allocations, want at most 10", n)
+	}
+}
+
+func TestManyEditsOverflowLeaf(t *testing.T) {
+	const original = "\n"
+	s := NewSnapshot(original)
+	piece := strings.Repeat("界", 20) + "\r\n"
+	edits := make([]Edit, 80)
+	for i := range edits {
+		edits[i] = Edit{Text: piece}
+	}
+	got, err := s.Apply(edits)
+	want := strings.Repeat(strings.ReplaceAll(piece, "\r\n", "\n"), len(edits)) + original
+	if err != nil || got.String() != want {
+		t.Fatalf("batch at one offset differs: %v", err)
+	}
+	checkInvariants(t, got)
+}

@@ -43,9 +43,10 @@ var (
 // copying it is free and it may be shared across goroutines. The zero value
 // is an empty document.
 type Snapshot struct {
-	root    *node
-	eol     string
-	version uint64
+	root       *node
+	eol        string
+	version    uint64
+	editedLeaf *node // reachable from root after a single-leaf edit
 }
 
 // Edit replaces bytes [Start, End) of a snapshot with Text.
@@ -86,6 +87,11 @@ func normalizeEOL(text string) string {
 func rewriteEOL(text string, first, crlf int) string {
 	var out strings.Builder
 	out.Grow(len(text) - crlf)
+	writeNormalizedEOL(&out, text, first)
+	return out.String()
+}
+
+func writeNormalizedEOL(out *strings.Builder, text string, first int) {
 	start := 0
 	for off := first; ; {
 		out.WriteString(text[start:off])
@@ -101,7 +107,6 @@ func rewriteEOL(text string, first, crlf int) string {
 		off = start + next
 	}
 	out.WriteString(text[start:])
-	return out.String()
 }
 
 // Len returns the length in bytes of the LF-normalised text.
@@ -245,15 +250,7 @@ func (s Snapshot) Apply(edits []Edit) (Snapshot, error) {
 			return s, fmt.Errorf("%w: edit %d [%d,%d)", ErrSplitRune, i, e.Start, e.End)
 		}
 	}
-	root := s.root
-	// Apply back to front so earlier offsets stay valid.
-	for i := len(edits) - 1; i >= 0; i-- {
-		e := edits[i]
-		if e.Start == e.End && e.Text == "" {
-			continue
-		}
-		root = replace(root, e.Start, e.End, normalizeEOL(e.Text))
-	}
+	root := replaceEdits(s.root, edits)
 	return Snapshot{root: root, eol: s.eol, version: s.version + 1}, nil
 }
 
@@ -275,8 +272,8 @@ func (s Snapshot) applyOne(e Edit, length int) (Snapshot, error) {
 		return next, nil
 	}
 	if e.End-e.Start <= leafMax && len(text) <= leafMax {
-		if root := replaceLocal(s.root, e.Start, e.End, text); root != nil {
-			next.root = root
+		if root, leaf := replaceLocal(s.root, s.editedLeaf, e.Start, e.End, text); root != nil {
+			next.root, next.editedLeaf = root, leaf
 			return next, nil
 		}
 	}
@@ -284,6 +281,7 @@ func (s Snapshot) applyOne(e Edit, length int) (Snapshot, error) {
 		return s, fmt.Errorf("%w: edit 0 [%d,%d)", ErrSplitRune, e.Start, e.End)
 	}
 	next.root = replace(s.root, e.Start, e.End, text)
+	next.editedLeaf = nil
 	return next, nil
 }
 

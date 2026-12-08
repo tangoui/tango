@@ -12,6 +12,7 @@ const (
 	leafTarget = 1024
 	leafMax    = 2048
 	leafMin    = 512
+	leafGrow   = leafTarget + leafMin/4
 )
 
 // node is one node of a persistent, height-balanced (AVL) binary rope.
@@ -271,6 +272,14 @@ func replace(n *node, start, end int, text string) *node {
 	l2, a2 := leafAt(n, end)
 	hi := a2 + l2.bytes
 	content := l1.text[:start-lo] + text + l2.text[end-a2:]
+	if l1 == l2 && growsLeaf(l1.bytes, len(content), len(text)) {
+		cut := len(content) / 2
+		for j := 0; j < utf8.UTFMax-1 && !utf8.RuneStart(content[cut]); j++ {
+			cut++
+		}
+		middle := concat2(newLeaf(content[:cut]), newLeaf(content[cut:]))
+		return splice(n, lo, hi, middle)
+	}
 	if l1 == l2 && len(content) >= leafMin && len(content) <= leafMax {
 		return replaceLeaf(n, start, newLeaf(content))
 	}
@@ -288,6 +297,74 @@ func replace(n *node, start, end int, text string) *node {
 		}
 	}
 	return splice(n, lo, hi, build(content))
+}
+
+// Split a growing leaf before repeated short edits have to copy leafMax bytes.
+func growsLeaf(oldSize, size, inserted int) bool {
+	return size > leafGrow && size > oldSize && inserted <= utf8.UTFMax
+}
+
+// replaceEdits applies a validated batch back to front. Consecutive edits
+// within one leaf can share a single text and path copy.
+func replaceEdits(root *node, edits []Edit) *node {
+	for end := len(edits); end > 0; {
+		e := edits[end-1]
+		if e.Start == e.End && e.Text == "" {
+			end--
+			continue
+		}
+		first := end - 1
+		if end > 1 && root != nil {
+			leaf, lo := leafAt(root, e.Start)
+			hi := lo + leaf.bytes
+			if e.End < hi || hi == root.bytes {
+				for first > 0 && edits[first-1].Start >= lo {
+					first--
+				}
+				if end-first > 1 {
+					if next := editLeafBatch(leaf, lo, edits[first:end]); next != nil {
+						root = replaceLeaf(root, e.Start, next)
+						end = first
+						continue
+					}
+				}
+			}
+		}
+		// If a group does not fit, use the general path for the entire
+		// group without scanning the remaining edits in it again.
+		for end > first {
+			end--
+			e := edits[end]
+			if e.Start != e.End || e.Text != "" {
+				root = replace(root, e.Start, e.End, normalizeEOL(e.Text))
+			}
+		}
+	}
+	return root
+}
+
+func editLeafBatch(leaf *node, lo int, edits []Edit) *node {
+	size := leaf.bytes
+	for _, e := range edits {
+		size += len(e.Text) - strings.Count(e.Text, "\r\n") - (e.End - e.Start)
+	}
+	if size < leafMin || size > leafMax {
+		return nil
+	}
+	var out strings.Builder
+	out.Grow(size)
+	from := 0
+	for _, e := range edits {
+		out.WriteString(leaf.text[from : e.Start-lo])
+		if first := strings.IndexByte(e.Text, '\r'); first >= 0 {
+			writeNormalizedEOL(&out, e.Text, first)
+		} else {
+			out.WriteString(e.Text)
+		}
+		from = e.End - lo
+	}
+	out.WriteString(leaf.text[from:])
+	return newLeaf(out.String())
 }
 
 // A multi-edit batch publishes only its final root. Copy the nodes for each
@@ -342,7 +419,7 @@ func (n *node) withChild(side uint8, child *node) node {
 
 // replaceLocal descends once, then allocates the path together if the edit
 // fits a single leaf. Only the parent may reference an interior node.
-func replaceLocal(n *node, start, end int, text string) *node {
+func replaceLocal(n, editedLeaf *node, start, end int, text string) (*node, *node) {
 	type branchEdit struct {
 		old  *node
 		side uint8
@@ -352,31 +429,52 @@ func replaceLocal(n *node, start, end int, text string) *node {
 	for !n.isLeaf() {
 		child, lo, hi, side := n.localChild(start, end)
 		if child == nil {
-			return nil
+			return nil, nil
 		}
 		path = append(path, branchEdit{n, side})
 		n, start, end = child, lo, hi
 	}
 	leaf := editLeaf(n, start, end, text)
 	if leaf.bytes == 0 {
-		return nil
+		return nil, nil
 	}
 	if len(path) == 0 {
-		return new(leaf)
+		updated := new(leaf)
+		return updated, updated
+	}
+	// Moving to another leaf often requires detaching the previous path.
+	// Keep each new branch independent so another move can share it cheaply.
+	if editedLeaf != nil && editedLeaf != n {
+		updated := new(leaf)
+		root := updated
+		for i := len(path) - 1; i >= 0; i-- {
+			root = new(path[i].old.withChild(path[i].side, root))
+		}
+		return root, updated
 	}
 	nodes := make([]node, len(path)+1)
 	nodes[len(path)] = leaf
-	for i := len(path) - 1; i >= 0; i-- {
-		p := path[i]
-		nodes[i] = p.old.withChild(p.side, &nodes[i+1])
-		nodes[i].pathChild = p.side
+	byteDelta, lineDelta := leaf.bytes-n.bytes, leaf.lines-n.lines
+	for i, p := range path {
+		updated := node{
+			bytes:     p.old.bytes + byteDelta,
+			lines:     p.old.lines + lineDelta,
+			height:    p.old.height,
+			pathChild: p.side,
+		}
+		if p.side == leftInPath {
+			updated.left, updated.right = &nodes[i+1], p.old.rightTree()
+		} else {
+			updated.left, updated.right = p.old.leftTree(), &nodes[i+1]
+		}
+		nodes[i] = updated
 	}
-	return &nodes[0]
+	return &nodes[0], &nodes[len(path)]
 }
 
 func editLeaf(n *node, start, end int, text string) node {
 	size := n.bytes - (end - start) + len(text)
-	if size < leafMin || size > leafMax {
+	if size < leafMin || size > leafMax || growsLeaf(n.bytes, size, len(text)) {
 		return node{}
 	}
 	// A continuation byte may be valid by itself or belong to a rune. Let
