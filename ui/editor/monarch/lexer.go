@@ -126,13 +126,16 @@ func (l *Lexer) tokenizeLineInfo(line string, st State, dst []Token, now func() 
 	if len(line) > MaxLineLength { // UTF-16 长度不超过字节长度
 		cut, cutCol = cutUTF16(line, MaxLineLength)
 	}
-	c := collector{toks: dst, budget: lineBudget{start: now(), now: now}}
+	c := collectorPool.Get().(*collector)
+	*c = collector{toks: dst, budget: lineBudget{start: now(), now: now}}
 	text, hasEOL := line, true
 	if cut >= 0 {
 		text, hasEOL = line[:cut], false
 	}
-	end, err := l.safeTokenize(text, hasEOL, ls, &c)
+	end, err := l.safeTokenize(text, hasEOL, ls, c)
 	dst = c.toks
+	*c = collector{}
+	collectorPool.Put(c)
 	if de, ok := errors.AsType[*errDegraded](err); ok {
 		nDegraded.Add(1)
 		cut = de.off
@@ -321,6 +324,8 @@ type collector struct {
 	lastLang string
 	hasLast  bool
 }
+
+var collectorPool = sync.Pool{New: func() any { return &collector{} }}
 
 func (c *collector) emit(off int, typ string) {
 	if c.hasLast && c.lastType == typ && c.lastLang == c.lang {
@@ -524,16 +529,19 @@ func (lr *lineRunes) at(byteOffset int) []rune {
 // maxEmptyRun 是允许的连续无进展次数（空匹配，或 goBack 后没有越过本行已到达的最远位置；内置语法远低于此值）。
 const maxEmptyRun = 1000
 
-type groupEntry struct {
-	action  *action
-	matched capt
-}
-
 type groupMatching struct {
 	rule    *rule
 	matches []capt
-	groups  []groupEntry
+	groups  []*action
 }
+
+type matchFrame struct {
+	ctx      matchCtx
+	captures [5]capt // overall match plus up to four groups
+	span     [2]int
+}
+
+var matchFramePool = sync.Pool{New: func() any { return &matchFrame{} }}
 
 // myTokenize 对应 MonarchTokenizer._myTokenize。偏移均为字节；off 是 lineNoLF 在整行中的起点。
 func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, c *collector) (lineState, error) {
@@ -549,22 +557,18 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 	stack := ls.stack
 	pos := 0
 	var gm *groupMatching
-	// Group actions drain before the next match. Reuse call-local storage;
-	// recursive embedded tokenizers still get independent containers.
 	var groupState groupMatching
-	var smallGroups []groupEntry // allocated only if a small group is used
-	// Context and its single capture have the same call-local lifetime.
-	// Keep one frame per invocation, including recursive embedded languages.
-	frame := struct {
-		ctx    matchCtx
-		single [1]capt
-		span   [2]int
-	}{ctx: matchCtx{budget: &c.budget}}
+	// Each recursive invocation keeps its captures until its actions drain.
+	frame := matchFramePool.Get().(*matchFrame)
+	frame.ctx.budget = &c.budget
 	force := true // 空行也至少执行一次规则（monaco-editor#1235）
 	ctx := &frame.ctx
 	var lr lineRunes // allocated only when a rule needs backtracking
 	var scratch *lineRuneScratch
 	defer func() {
+		// Neither the input substrings nor the caller's budget may be retained.
+		*frame = matchFrame{}
+		matchFramePool.Put(frame)
 		if scratch != nil && scratch.reusable() {
 			scratch.runes = scratch.runes[:0]
 			scratch.index = scratch.index[:0]
@@ -593,13 +597,9 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 		)
 		if gm != nil && len(gm.groups) > 0 { // 同 Monaco：空分组动作留下 0 个分组，走普通匹配
 			matches = gm.matches
-			ge := gm.groups[0]
+			part := matches[len(matches)-len(gm.groups)]
+			matched, act, r = part.s, gm.groups[0], gm.rule
 			gm.groups = gm.groups[1:]
-			if !ge.matched.ok {
-				// JS 中 undefined.length 抛 TypeError
-				return ls, l.errorf("group did not participate in the match in rule: %s", gm.rule.name)
-			}
-			matched, act, r = ge.matched.s, ge.action, gm.rule
 			if len(gm.groups) == 0 {
 				gm = nil
 				groupState = groupMatching{} // release large groups after draining
@@ -666,10 +666,10 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 				}
 				if m != nil {
 					if len(m) == 2 {
-						frame.single[0] = capt{rest[m[0]:m[1]], true}
-						matches = frame.single[:]
+						frame.captures[0] = capt{rest[m[0]:m[1]], true}
+						matches = frame.captures[:1]
 					} else {
-						matches = toCaptures(rest, m)
+						matches = toCaptures(rest, m, frame.captures[:0])
 					}
 					matched, act, r = matches[0].s, ru.action, ru
 					break
@@ -680,8 +680,8 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 			}
 		}
 		if matches == nil {
-			frame.single[0] = capt{"", true}
-			matches = frame.single[:]
+			frame.captures[0] = capt{"", true}
+			matches = frame.captures[:1]
 			matched = ""
 		}
 		if act == nil {
@@ -689,8 +689,8 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 			if pos < lineLen {
 				_, size := decodeRune(line[pos:])
 				matched = line[pos : pos+size]
-				frame.single[0] = capt{matched, true}
-				matches = frame.single[:]
+				frame.captures[0] = capt{matched, true}
+				matches = frame.captures[:1]
 			}
 			act = g.defAction
 		}
@@ -797,20 +797,8 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 			if total != len(matched) {
 				return ls, l.errorf("with groups, all characters should be matched in consecutive groups in rule: %s", ruleName(r))
 			}
-			var entries []groupEntry
-			if len(group) <= 4 {
-				if cap(smallGroups) < len(group) {
-					smallGroups = make([]groupEntry, len(group))
-				}
-				entries = smallGroups[:len(group)]
-			} else {
-				entries = make([]groupEntry, len(group))
-			}
-			groupState = groupMatching{rule: r, matches: matches, groups: entries}
+			groupState = groupMatching{rule: r, matches: matches, groups: group}
 			gm = &groupState
-			for i, a := range group {
-				gm.groups[i] = groupEntry{action: a, matched: matches[i+1]}
-			}
 			pos -= len(matched)
 			if len(group) == 0 {
 				// 空分组动作（只能配空匹配）没有分组项可执行，会在原地反复展开（Monaco 死循环）：计为无进展
@@ -912,8 +900,13 @@ func ruleName(r *rule) string {
 	return r.name
 }
 
-func toCaptures(s string, m []int) []capt {
-	out := make([]capt, len(m)/2)
+func toCaptures(s string, m []int, out []capt) []capt {
+	if n := len(m) / 2; n <= cap(out) {
+		out = out[:n]
+		clear(out)
+	} else {
+		out = make([]capt, n)
+	}
 	for i := range out {
 		a, b := m[2*i], m[2*i+1]
 		if a >= 0 && b >= a {

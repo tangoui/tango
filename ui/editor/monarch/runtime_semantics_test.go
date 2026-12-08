@@ -2,8 +2,10 @@ package monarch
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -146,6 +148,21 @@ func TestRuntimeDifferentialDump(t *testing.T) {
 			cases = append(cases, c)
 		}
 		dump(id, lx, cases)
+	}
+	raw, err := os.ReadFile("../langs/testdata/handwritten.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var handwritten map[string]struct{ Sample string }
+	if err := json.Unmarshal(raw, &handwritten); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range slices.Sorted(maps.Keys(handwritten)) {
+		lx, err := reg.Lexer(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dump("handwritten-"+id, lx, [][]string{strings.Split(handwritten[id].Sample, "\n")})
 	}
 	parts := []string{"a", "const ", "// comment", "/* open", "*/", "\"x\\n\"", "`a${x}`", "(", ")", "+", "0x1f", "😀", "é", "\xff", " ", "<div>", "</div>"}
 	var seed uint32 = 719

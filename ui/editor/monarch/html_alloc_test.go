@@ -8,7 +8,7 @@ import (
 
 func TestHTMLTextAllocationBudget(t *testing.T) {
 	lx := mustLexer(t, "html")
-	assertLineAllocationBudget(t, lx, "hello &amp; world", "", 2)
+	assertLineAllocationBudget(t, lx, "hello &amp; world", "", 0)
 }
 
 func TestUnusedAttributeCapturesAllocationBudget(t *testing.T) {
