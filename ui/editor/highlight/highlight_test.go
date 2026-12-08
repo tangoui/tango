@@ -452,13 +452,23 @@ func TestBackgroundCatchUp(t *testing.T) {
 			}
 		}
 	}
+	// 后台先把行标为最终，再调用 ready，所以等到最终后 ready 可能还差一步。
+	waitReady := func(after int64, msg string) {
+		t.Helper()
+		deadline := time.After(30 * time.Second * raceFactor)
+		for readyN.Load() <= after {
+			select {
+			case <-readyCh:
+			case <-deadline:
+				t.Fatal(msg)
+			}
+		}
+	}
 	// 前台只做可见区（前 50 行），其余由后台补齐。
 	h.Highlight(s, 50, time.Hour)
 	snaps <- s
 	waitFinal(s)
-	if readyN.Load() == 0 {
-		t.Fatal("ready never called")
-	}
+	waitReady(0, "ready never called")
 	checkAllFinal(t, h, lx, s, "initial")
 
 	// 顶部打开块注释：直到下一个 */ 的行尾状态都改变，后台在新快照上重新补齐。
@@ -472,9 +482,7 @@ func TestBackgroundCatchUp(t *testing.T) {
 	h.Highlight(ns, 1, time.Hour) // 前台只做第 0 行，其余（状态全变）都留给后台
 	snaps <- ns
 	waitFinal(ns)
-	if readyN.Load() == r0 {
-		t.Fatal("ready not called after update")
-	}
+	waitReady(r0, "ready not called after update")
 	checkAllFinal(t, h, lx, ns, "after edit")
 
 	// 快照通道关闭后 goroutine 退出（不再调用 ready）。
