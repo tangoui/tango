@@ -126,6 +126,31 @@ func (p *pairWidths) width(s string) (w float32, ok bool) {
 	return w, true
 }
 
+// estimate returns the estimated width of s, measuring it when the model
+// does not fit s.
+func (p *pairWidths) estimate(s string) float32 {
+	if w, ok := p.width(s); ok {
+		return w
+	}
+	return text.Width(s, p.st)
+}
+
+// pairWidthsFor returns the window's estimate tables for st, kept while
+// the style is in use (a few styles per window; a new theme brings new
+// styles, so the map is dropped when it grows).
+func (c *Context) pairWidthsFor(st text.Style) *pairWidths {
+	if p := c.pairW[st]; p != nil {
+		return p
+	}
+	if c.pairW == nil || len(c.pairW) >= 16 {
+		c.pairW = map[text.Style]*pairWidths{}
+	}
+	p := &pairWidths{}
+	p.reset(st)
+	c.pairW[st] = p
+	return p
+}
+
 // fillWidestTop is how many rows by estimate fillWidestEst measures.
 const fillWidestTop = 32
 

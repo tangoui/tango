@@ -637,6 +637,23 @@ func (w *CommandW) rowW(l *cmdLayout, r int) float32 {
 	return 0
 }
 
+// rowEst returns an estimate of rowW for each row (see fillWidestEst).
+func (w *CommandW) rowEst(l *cmdLayout) func(r int) float32 {
+	c, th, tk := w.c, w.th, w.tk
+	items := c.pairWidthsFor(c.style(th.FontSize, text.Regular))
+	titles := c.pairWidthsFor(c.style(tk.GroupTitleFontSize, themeWeight(tk.GroupTitleFontWeight)))
+	return func(r int) float32 {
+		row := l.rows[r]
+		switch row.kind {
+		case cmdRowItem:
+			return items.estimate(w.items[w.visible[row.vi]].Label) + 2*tk.ItemPaddingInline
+		case cmdRowTitle:
+			return titles.estimate(l.runs[row.run].g) + 2*tk.GroupTitlePadding
+		}
+		return 0
+	}
+}
+
 // buildVirtual builds a long list: only the rows in view (inside their
 // group for the visible part of a titled group) and the active item, with
 // the width of the widest row and the active row kept in view while it
@@ -645,7 +662,8 @@ func (w *CommandW) buildVirtual(pad float32) {
 	c := w.c
 	l := w.layout(pad)
 	sb := fillViewport(c, "scroll", []layout.Option{layout.MaxH(w.maxH), layout.Pad(pad)})
-	wd := fillWidest(c, sb.n.id, cmdLayoutKey{vis: &w.visible[0], n: len(w.visible)}, len(l.rows), func(r int) float32 { return w.rowW(l, r) })
+	wd := fillWidestEst(c, sb.n.id, cmdLayoutKey{vis: &w.visible[0], n: len(w.visible)}, len(l.rows),
+		w.rowEst(l), func(r int) float32 { return w.rowW(l, r) })
 	idx := w.st.active
 	keep := l.rowOf(idx)
 	win := fillWin{offs: l.offs}

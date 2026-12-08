@@ -12,6 +12,7 @@
 ### 性能
 
 - AutoComplete 和 Mentions 的虚拟下拉不再为求最宽选项逐个塑形全部标签：先用单字符和字符对的宽度估算，再精确测量估算最宽的几项。10 万个选项首次打开从约 3.9 s（macOS）、0.91 s（Windows）、0.63 s（Linux）降到约 14 ms、25 ms、6 ms。出现连字时下拉宽度可能比最宽选项多 1–2 px，不会更窄。
+- `Command`、`Cascader`、`CascaderPanel` 的虚拟列表求宽同样改为先估算再精确测量最宽的几项。10 万项时首次打开从约 4.6 s / 4.0 s / 3.9 s（macOS）、0.65 s / 0.38 s / 0.36 s（Windows）、0.72 s / 0.45 s / 0.40 s（Linux）降到 10–50 ms；`Command` 每次改变过滤词后重新测宽也从秒级（macOS 4.7 s、Windows 2.4 s、Linux 0.67 s）降到 24–47 ms。
 - 通过 `Context.Invalidator()` 从后台请求的帧（异步加载、表单异步校验、ProTable/ProForm 请求回调、确认框加载状态等）与 `Runner.Invalidate` 一样推断脏区并局部重绘，不再整帧重画。宿主自行发起、没有任何请求的重画帧仍然全量绘制。
 
 ## [0.7.0] - 2026-12-08

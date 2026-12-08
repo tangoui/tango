@@ -11,6 +11,7 @@ import (
 	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
+	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
 )
 
@@ -150,6 +151,7 @@ type Context struct {
 	root           *node
 	cur            *node
 	avatarOverflow *avatarGroupOverflow
+	pairW          map[text.Style]*pairWidths // label width estimates by style (text_estimate.go)
 	scope          ID
 	counters       map[ID]int
 	overlays       []*overlay

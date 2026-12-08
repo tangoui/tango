@@ -782,14 +782,18 @@ func (w *CascaderW) virtualColumn(ci int, list []CascaderOption, prefix []string
 		key.loaded = len(w.st.lazy.loaded)
 	}
 	plain := w.loadData == nil && w.st.lazy == nil // children only from Children
-	wd := fillWidest(c, sb.n.id, key, len(list), func(i int) float32 {
+	hasKids := func(i int) bool {
 		o := list[i]
 		if plain {
-			return w.itemW(o, len(o.Children) > 0)
+			return len(o.Children) > 0
 		}
 		path := append(append([]string(nil), prefix...), o.Value)
-		return w.itemW(o, len(w.kids(o, path)) > 0 || w.pendingLazy(o, path))
-	})
+		return len(w.kids(o, path)) > 0 || w.pendingLazy(o, path)
+	}
+	pw := c.pairWidthsFor(c.style(w.th.FontSize, text.Semibold))
+	wd := fillWidestEst(c, sb.n.id, key, len(list),
+		func(i int) float32 { return pw.estimate(list[i].Label) + w.itemPad(hasKids(i)) },
+		func(i int) float32 { return w.itemW(list[i], hasKids(i)) })
 	win := fillWin{rowH: float64(w.tk.OptionHeight)}
 	win.build(c, sb, len(list), keep, func(i int) *node {
 		var it *node
@@ -809,6 +813,11 @@ func (w *CascaderW) virtualColumn(ci int, list []CascaderOption, prefix []string
 // itemW is the width a menu row asks for: its label between the row's
 // paddings, plus the expand arrow's room when it has children.
 func (w *CascaderW) itemW(o CascaderOption, hasKids bool) float32 {
+	return entTextW(w.c, o.Label, w.th.FontSize, text.Semibold) + w.itemPad(hasKids)
+}
+
+// itemPad is the width of a menu row besides its label.
+func (w *CascaderW) itemPad(hasKids bool) float32 {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	shad := shadTree(th)
@@ -821,7 +830,7 @@ func (w *CascaderW) itemW(o CascaderOption, hasKids bool) float32 {
 	if w.multi != nil {
 		padL += c.boxSize() + 8
 	}
-	wd := entTextW(c, o.Label, th.FontSize, text.Semibold) + padL + padR
+	wd := padL + padR
 	if hasKids && !el && !shad {
 		wd += 18
 	}
