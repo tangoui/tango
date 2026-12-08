@@ -7,6 +7,10 @@ package ui
 type perfDebt struct {
 	Measured string // e.g. "3.1ms" or "dirty 4.2×"
 	Why      string
+	// ByPlatform marks a damage ratio that sits at the 2× line and lands
+	// on either side of it with different platform fonts: the entry stays
+	// while one platform is over, so a platform under the line passes.
+	ByPlatform bool
 }
 
 // perfDamageDebt lists the interactions above 2× the visible content area.
@@ -23,6 +27,7 @@ var perfDamageDebt = map[string]perfDebt{
 	"Popconfirm":       {Measured: "dirty 2.30×", Why: "popup shadow extends past the content-area denominator"},
 	"Popover":          {Measured: "dirty 2.51×", Why: "popup shadow extends past the content-area denominator"},
 	"Radio":            {Measured: "dirty 368.18×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
+	"Switch":           {Measured: "dirty 2.02× on Linux CI, 1.83× on macOS", Why: "the press halo around the thumb is fixed while the narrower Linux font shrinks the content area", ByPlatform: true},
 	"Slider":           {Measured: "dirty 21.16×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
 	"SliderRange":      {Measured: "dirty 42.32×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
 	"TableDropdown":    {Measured: "dirty 93.94×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
