@@ -3,6 +3,7 @@ package buffer
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // bigText returns about 100 MB of text in 1,000,000 lines of 100 bytes each
@@ -66,6 +67,75 @@ func BenchmarkReplaceAcrossLeaves(b *testing.B) {
 	for b.Loop() {
 		if _, err := s.Apply(edits); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkLocalEdit(b *testing.B) {
+	s := NewSnapshot(strings.Repeat("text with a line break\n", 100_000))
+	at := s.LineStart(50_000) + 5
+	for _, tc := range []struct {
+		name string
+		edit Edit
+	}{
+		{"Delete", Edit{Start: at, End: at + 1}},
+		{"Replace", Edit{Start: at, End: at + 4, Text: "界"}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			edits := []Edit{tc.edit}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := s.Apply(edits); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkScatteredLocalEdits(b *testing.B) {
+	s := NewSnapshot(strings.Repeat("text with a line break\n", 100_000))
+	at := 0
+	b.ReportAllocs()
+	for b.Loop() {
+		at = (at + 7919) % s.Len()
+		var err error
+		s, err = s.Apply([]Edit{{Start: at, End: at + 1, Text: "z"}})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkContinuousTyping(b *testing.B) {
+	buf := New(mygoCompareLargeText(100_000))
+	buf.Now = func() time.Time { return time.Time{} }
+	at := buf.Snapshot().Len() / 2
+	b.ReportAllocs()
+	for b.Loop() {
+		before, after := Selection{at, at}, Selection{at + 1, at + 1}
+		if _, err := buf.Edit([]Edit{{Start: at, End: at, Text: "x"}}, []Selection{before}, []Selection{after}); err != nil {
+			b.Fatal(err)
+		}
+		at++
+	}
+}
+
+func TestLocalEditAllocations(t *testing.T) {
+	s := NewSnapshot(strings.Repeat("text with a line break\n", 100_000))
+	at := s.LineStart(50_000) + 5
+	for _, edit := range []Edit{
+		{Start: at, End: at, Text: "x"},
+		{Start: at, End: at + 1},
+		{Start: at, End: at + 4, Text: "界"},
+	} {
+		allocs := testing.AllocsPerRun(100, func() {
+			if _, err := s.Apply([]Edit{edit}); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if allocs > 9 {
+			t.Errorf("edit %v: %.0f allocations, want at most 9", edit, allocs)
 		}
 	}
 }

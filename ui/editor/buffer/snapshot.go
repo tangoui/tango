@@ -229,6 +229,9 @@ func (s Snapshot) Version() uint64 { return s.version }
 // text (or use the new snapshot) rather than len(Edit.Text).
 func (s Snapshot) Apply(edits []Edit) (Snapshot, error) {
 	n := s.Len()
+	if len(edits) == 1 {
+		return s.applyOne(edits[0], n)
+	}
 	prevEnd := 0
 	for i, e := range edits {
 		if e.Start < 0 || e.End < e.Start || e.End > n {
@@ -254,6 +257,36 @@ func (s Snapshot) Apply(edits []Edit) (Snapshot, error) {
 	return Snapshot{root: root, eol: s.eol, version: s.version + 1}, nil
 }
 
+func (s Snapshot) applyOne(e Edit, length int) (Snapshot, error) {
+	if e.Start < 0 || e.End < e.Start || e.End > length {
+		return s, fmt.Errorf("%w: edit 0 [%d,%d) in text of length %d", ErrEditRange, e.Start, e.End, length)
+	}
+	next := s
+	next.version++
+	if e.Start == e.End && e.Text == "" {
+		if s.splitsRune(e.Start) {
+			return s, fmt.Errorf("%w: edit 0 [%d,%d)", ErrSplitRune, e.Start, e.End)
+		}
+		return next, nil
+	}
+	text := normalizeEOL(e.Text)
+	if s.root == nil {
+		next.root = build(text)
+		return next, nil
+	}
+	if e.End-e.Start <= leafMax && len(text) <= leafMax {
+		if root := replaceLocal(s.root, e.Start, e.End, text); root != nil {
+			next.root = root
+			return next, nil
+		}
+	}
+	if s.splitsRune(e.Start) || (e.End != e.Start && s.splitsRune(e.End)) {
+		return s, fmt.Errorf("%w: edit 0 [%d,%d)", ErrSplitRune, e.Start, e.End)
+	}
+	next.root = replace(s.root, e.Start, e.End, text)
+	return next, nil
+}
+
 // splitsRune reports whether off lies strictly inside a valid multi-byte
 // UTF-8 sequence. Offsets inside invalid byte sequences are allowed so that
 // non-UTF-8 files stay editable.
@@ -261,12 +294,13 @@ func (s Snapshot) splitsRune(off int) bool {
 	if off <= 0 || off >= s.Len() {
 		return false
 	}
+	leaf, start := leafAt(s.root, off)
+	if utf8.RuneStart(leaf.text[off-start]) {
+		return false
+	}
 	lo := max(0, off-(utf8.UTFMax-1))
 	window := s.slice(lo, min(s.Len(), lo+2*utf8.UTFMax))
 	at := off - lo
-	if utf8.RuneStart(window[at]) {
-		return false
-	}
 	// Find the nearest preceding start byte and decode from there.
 	for i := at - 1; i >= 0; i-- {
 		if utf8.RuneStart(window[i]) {

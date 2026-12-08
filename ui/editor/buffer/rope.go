@@ -27,16 +27,78 @@ type node struct {
 	bytes       int    // total bytes in subtree
 	lines       int    // number of '\n' in subtree
 	height      int32  // 0 for leaves
+	pathChild   uint8  // identifies the child allocated together with this node
 }
 
+const (
+	leftInPath uint8 = iota + 1
+	rightInPath
+)
+
 func (n *node) isLeaf() bool { return n.left == nil }
+
+// A child in the same allocation is borrowed while traversing. Detach it
+// when sharing it independently, so it cannot keep its previous ancestors
+// and their other subtrees alive.
+func (n *node) leftTree() *node {
+	if n.pathChild == leftInPath {
+		return detach(n.left)
+	}
+	return n.left
+}
+
+func (n *node) rightTree() *node {
+	if n.pathChild == rightInPath {
+		return detach(n.right)
+	}
+	return n.right
+}
+
+func (n *node) allocatedChild() *node {
+	switch n.pathChild {
+	case leftInPath:
+		return n.left
+	case rightInPath:
+		return n.right
+	default:
+		return nil
+	}
+}
+
+// detach copies the remaining part of the allocation's path. The untouched
+// subtrees already have independent allocations and stay shared.
+func detach(n *node) *node {
+	if n.pathChild == 0 {
+		return new(*n)
+	}
+	size := 1
+	for child := n.allocatedChild(); child != nil; child = child.allocatedChild() {
+		size++
+	}
+	path := make([]node, size)
+	for i := 0; i < size-1; i++ {
+		path[i] = *n
+		if n.pathChild == leftInPath {
+			path[i].left = &path[i+1]
+		} else {
+			path[i].right = &path[i+1]
+		}
+		n = n.allocatedChild()
+	}
+	path[size-1] = *n
+	return &path[0]
+}
 
 func newLeaf(text string) *node {
 	return &node{text: text, bytes: len(text), lines: strings.Count(text, "\n")}
 }
 
 func concat2(l, r *node) *node {
-	return &node{
+	return new(branch(l, r))
+}
+
+func branch(l, r *node) node {
+	return node{
 		left: l, right: r,
 		bytes:  l.bytes + r.bytes,
 		lines:  l.lines + r.lines,
@@ -50,16 +112,16 @@ func balance(l, r *node) *node {
 	switch {
 	case l.height > r.height+1:
 		if l.left.height >= l.right.height {
-			return concat2(l.left, concat2(l.right, r))
+			return concat2(l.leftTree(), concat2(l.rightTree(), r))
 		}
 		lr := l.right
-		return concat2(concat2(l.left, lr.left), concat2(lr.right, r))
+		return concat2(concat2(l.leftTree(), lr.leftTree()), concat2(lr.rightTree(), r))
 	case r.height > l.height+1:
 		if r.right.height >= r.left.height {
-			return concat2(concat2(l, r.left), r.right)
+			return concat2(concat2(l, r.leftTree()), r.rightTree())
 		}
 		rl := r.left
-		return concat2(concat2(l, rl.left), concat2(rl.right, r.right))
+		return concat2(concat2(l, rl.leftTree()), concat2(rl.rightTree(), r.rightTree()))
 	}
 	return concat2(l, r)
 }
@@ -74,9 +136,9 @@ func join(l, r *node) *node {
 	}
 	switch {
 	case l.height > r.height+1:
-		return balance(l.left, join(l.right, r))
+		return balance(l.leftTree(), join(l.rightTree(), r))
 	case r.height > l.height+1:
-		return balance(join(l, r.left), r.right)
+		return balance(join(l, r.leftTree()), r.rightTree())
 	}
 	return concat2(l, r)
 }
@@ -90,10 +152,13 @@ func prefix(n *node, off int) *node {
 	if off >= n.bytes {
 		return n
 	}
-	if off <= n.left.bytes {
+	if off < n.left.bytes {
 		return prefix(n.left, off)
 	}
-	return join(n.left, prefix(n.right, off-n.left.bytes))
+	if off == n.left.bytes {
+		return n.leftTree()
+	}
+	return join(n.leftTree(), prefix(n.right, off-n.left.bytes))
 }
 
 // suffix returns the leaves lying wholly at or after off. off must be a leaf
@@ -105,10 +170,13 @@ func suffix(n *node, off int) *node {
 	if off <= 0 {
 		return n
 	}
-	if off >= n.left.bytes {
+	if off > n.left.bytes {
 		return suffix(n.right, off-n.left.bytes)
 	}
-	return join(suffix(n.left, off), n.right)
+	if off == n.left.bytes {
+		return n.rightTree()
+	}
+	return join(suffix(n.left, off), n.rightTree())
 }
 
 // leafAt returns the leaf containing byte off and the leaf's start offset.
@@ -158,10 +226,13 @@ func chunkBounds(text string) []int {
 // build returns a balanced rope holding text, split into leaves of about
 // leafTarget bytes. Nodes are slab-allocated to keep loading 100 MB cheap.
 func build(text string) *node {
-	ends := chunkBounds(text)
-	if len(ends) == 0 {
+	if text == "" {
 		return nil
 	}
+	if len(text) <= leafMax {
+		return newLeaf(text)
+	}
+	ends := chunkBounds(text)
 	leaves := make([]node, len(ends))
 	ptrs := make([]*node, len(ends))
 	start := 0
@@ -170,9 +241,6 @@ func build(text string) *node {
 		leaves[i] = node{text: t, bytes: len(t), lines: strings.Count(t, "\n")}
 		ptrs[i] = &leaves[i]
 		start = end
-	}
-	if len(ptrs) == 1 {
-		return ptrs[0]
 	}
 	inner := make([]node, 0, len(ptrs)-1)
 	var rec func(p []*node) *node
@@ -203,8 +271,6 @@ func replace(n *node, start, end int, text string) *node {
 	l2, a2 := leafAt(n, end)
 	hi := a2 + l2.bytes
 	content := l1.text[:start-lo] + text + l2.text[end-a2:]
-
-	// Fast path: the edit stays inside one leaf and the leaf stays in range.
 	if l1 == l2 && len(content) >= leafMin && len(content) <= leafMax {
 		return replaceLeaf(n, start, newLeaf(content))
 	}
@@ -221,19 +287,108 @@ func replace(n *node, start, end int, text string) *node {
 			hi += next.bytes
 		}
 	}
-	return join(join(prefix(n, lo), build(content)), suffix(n, hi))
+	return splice(n, lo, hi, build(content))
 }
 
-// replaceLeaf path-copies n, swapping the leaf that leafAt(n, off) finds for
-// leaf. The tree shape is unchanged so no rebalancing is needed.
+// A multi-edit batch publishes only its final root. Copy the nodes for each
+// edit independently so the next edit can share them without detaching a path.
 func replaceLeaf(n *node, off int, leaf *node) *node {
 	if n.isLeaf() {
 		return leaf
 	}
 	if off < n.left.bytes {
-		return concat2(replaceLeaf(n.left, off, leaf), n.right)
+		return concat2(replaceLeaf(n.left, off, leaf), n.rightTree())
 	}
-	return concat2(n.left, replaceLeaf(n.right, off-n.left.bytes, leaf))
+	return concat2(n.leftTree(), replaceLeaf(n.right, off-n.left.bytes, leaf))
+}
+
+// splice replaces a leaf-aligned range, sharing the sibling at each level
+// where the range is wholly on one side. Only a range spanning both children
+// needs separate prefix and suffix trees.
+func splice(n *node, lo, hi int, middle *node) *node {
+	if lo == 0 && hi == n.bytes {
+		return middle
+	}
+	leftBytes := n.left.bytes
+	switch {
+	case hi <= leftBytes:
+		return join(splice(n.left, lo, hi, middle), n.rightTree())
+	case lo >= leftBytes:
+		return join(n.leftTree(), splice(n.right, lo-leftBytes, hi-leftBytes, middle))
+	default:
+		return join(join(prefix(n, lo), middle), suffix(n, hi))
+	}
+}
+
+// localChild selects the subtree containing both edit boundaries. An end on
+// a boundary belongs to the following leaf.
+func (n *node) localChild(start, end int) (child *node, startInChild, endInChild int, side uint8) {
+	leftBytes := n.left.bytes
+	if start >= leftBytes {
+		return n.right, start - leftBytes, end - leftBytes, rightInPath
+	}
+	if end < leftBytes {
+		return n.left, start, end, leftInPath
+	}
+	return nil, 0, 0, 0
+}
+
+func (n *node) withChild(side uint8, child *node) node {
+	if side == leftInPath {
+		return branch(child, n.rightTree())
+	}
+	return branch(n.leftTree(), child)
+}
+
+// replaceLocal descends once, then allocates the path together if the edit
+// fits a single leaf. Only the parent may reference an interior node.
+func replaceLocal(n *node, start, end int, text string) *node {
+	type branchEdit struct {
+		old  *node
+		side uint8
+	}
+	var shortPath [20]branchEdit
+	path := shortPath[:0]
+	for !n.isLeaf() {
+		child, lo, hi, side := n.localChild(start, end)
+		if child == nil {
+			return nil
+		}
+		path = append(path, branchEdit{n, side})
+		n, start, end = child, lo, hi
+	}
+	leaf := editLeaf(n, start, end, text)
+	if leaf.bytes == 0 {
+		return nil
+	}
+	if len(path) == 0 {
+		return new(leaf)
+	}
+	nodes := make([]node, len(path)+1)
+	nodes[len(path)] = leaf
+	for i := len(path) - 1; i >= 0; i-- {
+		p := path[i]
+		nodes[i] = p.old.withChild(p.side, &nodes[i+1])
+		nodes[i].pathChild = p.side
+	}
+	return &nodes[0]
+}
+
+func editLeaf(n *node, start, end int, text string) node {
+	size := n.bytes - (end - start) + len(text)
+	if size < leafMin || size > leafMax {
+		return node{}
+	}
+	// A continuation byte may be valid by itself or belong to a rune. Let
+	// the general validator inspect the surrounding bytes in either case.
+	if (start < n.bytes && !utf8.RuneStart(n.text[start])) ||
+		(end != start && end < n.bytes && !utf8.RuneStart(n.text[end])) {
+		return node{}
+	}
+	removed := n.text[start:end]
+	content := n.text[:start] + text + n.text[end:]
+	lines := n.lines - strings.Count(removed, "\n") + strings.Count(text, "\n")
+	return node{text: content, bytes: size, lines: lines}
 }
 
 // newlinesBefore returns the number of '\n' bytes in [0, off).

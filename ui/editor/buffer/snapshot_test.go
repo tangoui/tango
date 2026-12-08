@@ -295,6 +295,7 @@ func TestEditRejectsSplitRune(t *testing.T) {
 	s := NewSnapshot("a中😀b") // 中 at [1,4), 😀 at [4,8)
 	for _, e := range []Edit{
 		{Start: 2, End: 2, Text: "x"}, // inside 中
+		{Start: 2, End: 2},            // even an empty edit validates its boundary
 		{Start: 3, End: 4},            // start inside 中
 		{Start: 4, End: 6},            // end inside 😀
 		{Start: 5, End: 9},            // start inside 😀
