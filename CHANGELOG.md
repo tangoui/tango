@@ -13,6 +13,7 @@
 
 ### 性能
 
+- HTML 语法高亮减少标签、属性和内嵌 JavaScript/CSS 分词的内存分配，降低全量高亮耗时。
 - 大数据量下，Transfer 减少列表分组与勾选统计开销，Tree 和 TreeSelect 减少虚拟视口外的行处理。
 - AvatarGroup 减少折叠头像的绘制准备，BubbleList 和 Masonry 减少长列表重建时的分配与数组写入。
 - Image 放大显示时复用双线性缩放的中间结果，保持像素精度。

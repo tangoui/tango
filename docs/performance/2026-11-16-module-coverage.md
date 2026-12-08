@@ -160,7 +160,7 @@ HTML第二轮继续复用调用内分组/兜底存储，并加入保守的regexp
 | `/ui/editor/highlight` | 6 | 第四批共享Monarch优化：TS20k耗时中位数-6.1%、分配次数-47.9%；不是完整编辑器MyGo对照 |
 | `/ui/editor/keymap` | 0 | 未测性能：缺少代表负载与基准 |
 | `/ui/editor/langs` | 0 | 未测性能：缺少代表负载与基准 |
-| `/ui/editor/monarch` | 2 | 第四批固定Go比MyGo耗时低62.8%；HTML第二轮在其自身基线再减少20.4%分配次数、差异流一致；新增冷编译场景，最终耗时待低负载复测，HTML的MyGo 50%目标未通过 |
+| `/ui/editor/monarch` | 2 | 第四批固定Go比MyGo耗时低62.8%；HTML第二轮在其自身基线再减少20.4%分配次数、差异流一致；新增冷编译场景，最终耗时待低负载复测，HTML的MyGo 50%目标未通过。12 月低负载复测中 HTML 标签耗时下降 35.8%，编辑器 HTML 高亮下降 19.9%，见 [HTML 分词提速](2026-12-08-html-lexer.md)。 |
 | `/ui/editor/regex` | 0 | HTML第二轮补充regexp2 ASCII首字符必要条件与25,050组合原生对照，普通/race通过；负前缀公开入口0分配；新增冷编译诊断显示分配增加，孤立吞吐仍未测 |
 | `/ui/editor/theme` | 0 | 未测性能：缺少代表负载与基准 |
 | `/ui/editor/when` | 0 | 未测性能：缺少代表负载与基准 |
