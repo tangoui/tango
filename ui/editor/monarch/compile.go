@@ -387,12 +387,13 @@ type matcher struct {
 }
 
 type compiledRe struct {
-	src, flags string
-	re         regex.Regexp // 锚定在开头；编译失败为 nil（永不匹配）
-	firstByte  byte
-	hasFirst   bool
-	searchOnce sync.Once
-	search     *regexp.Regexp // 非锚定搜索；不能翻译成 RE2 时为 nil，退回逐位置 MatchStart
+	src, flags  string
+	re          regex.Regexp // 锚定在开头；编译失败为 nil（永不匹配）
+	firstByte   byte
+	hasFirst    bool
+	htmlCapture htmlCaptureKind
+	searchOnce  sync.Once
+	search      *regexp.Regexp // 非锚定搜索；不能翻译成 RE2 时为 nil，退回逐位置 MatchStart
 }
 
 func (g *grammar) newCompiledRe(src, flags string) *compiledRe {
@@ -405,7 +406,11 @@ func (g *grammar) newCompiledRe(src, flags string) *compiledRe {
 	if re != nil && !strings.Contains(flags, "i") {
 		firstByte, hasFirst = backtrackLiteralFirst(src)
 	}
-	return &compiledRe{src: src, flags: flags, re: re, firstByte: firstByte, hasFirst: hasFirst}
+	c := &compiledRe{src: src, flags: flags, re: re, firstByte: firstByte, hasFirst: hasFirst}
+	if g.id == "html" && flags == "i" && re != nil && re.Engine() == regex.Std {
+		c.htmlCapture = htmlCaptureFor(src)
+	}
+	return c
 }
 
 const maxBacktrackFirstSource = 512

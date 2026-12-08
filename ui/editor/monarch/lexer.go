@@ -207,15 +207,22 @@ func (b *lineBudget) match(re regex.Regexp, s string, rs []rune, off int) ([]int
 	return b.matchWithCaptures(re, s, rs, off, true, nil)
 }
 
-func (b *lineBudget) matchWithCaptures(re regex.Regexp, s string, rs []rune, off int, captures bool, dst []int) ([]int, error) {
+func (b *lineBudget) chargeMatch(s string, off int) error {
 	// All exhaustion paths latch: a guard reporting false after a timeout
 	// must never grant subsequent guards another engine timeout allowance.
 	if b.exhausted || b.backtrackSpent > lineBudgetDur {
-		return nil, b.stop(off)
+		return b.stop(off)
 	}
 	b.work += int64(len(s)) + 1
 	if b.work >= maxLineWork {
-		return nil, b.stop(off)
+		return b.stop(off)
+	}
+	return nil
+}
+
+func (b *lineBudget) matchWithCaptures(re regex.Regexp, s string, rs []rune, off int, captures bool, dst []int) ([]int, error) {
+	if err := b.chargeMatch(s, off); err != nil {
+		return nil, err
 	}
 	backtrack := re.Engine() == regex.Backtrack
 	var start time.Time
@@ -538,7 +545,7 @@ type groupMatching struct {
 type matchFrame struct {
 	ctx      matchCtx
 	captures [5]capt // overall match plus up to four groups
-	span     [2]int
+	span     [10]int
 }
 
 var matchFramePool = sync.Pool{New: func() any { return &matchFrame{} }}
@@ -578,6 +585,8 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 	lrBase := 0   // byte at which its reusable suffix begins
 	emptyRun := 0 // 连续无进展（没有越过 high）的次数
 	high := 0     // 本行目前到达过的最远位置；只有越过它才算进展
+	ascii := false
+	checkedASCII := false
 
 	for force || pos < lineLen {
 		pos0 := pos
@@ -660,7 +669,21 @@ func (l *Lexer) myTokenize(lineNoLF string, hasEOL bool, ls lineState, off int, 
 					restRunes = lr.at(pos - lrBase)
 				}
 				captures := !ru.noCaptures && re.NumGroups() != 0
-				m, err := c.budget.matchWithCaptures(re, rest, restRunes, off+pos, captures, frame.span[:0])
+				var m []int
+				var err error
+				htmlCapture := captures && cr.htmlCapture != 0
+				htmlReject := htmlCapture && cr.htmlCapture.reject(rest)
+				if htmlCapture && !htmlReject && !checkedASCII {
+					ascii, checkedASCII = htmlASCII(line), true
+				}
+				if htmlReject || htmlCapture && ascii {
+					err = c.budget.chargeMatch(rest, off+pos)
+					if err == nil && !htmlReject {
+						m = cr.htmlCapture.match(rest, frame.span[:0])
+					}
+				} else {
+					m, err = c.budget.matchWithCaptures(re, rest, restRunes, off+pos, captures, frame.span[:0])
+				}
 				if err != nil {
 					return ls, err
 				}
