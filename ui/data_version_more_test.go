@@ -162,3 +162,93 @@ func TestAvatarGroupItems(t *testing.T) {
 		})
 	}
 }
+
+func TestBubbleListVersionedDuplicateAnchorAndHeight(t *testing.T) {
+	keys := []string{"first", "same", "between", "same", "tail", "last"}
+	heights := []float32{44, 60, 44, 60, 44, 44}
+	var list *BubbleListW
+	var ids []ID
+	version, calls := 0, 0
+	d := NewDriver(func(c *Context) {
+		ids = ids[:0]
+		list = BubbleList(c, len(keys), func(i int) string {
+			calls++
+			return keys[i]
+		}, func(i int) {
+			ids = append(ids, Div(c, layout.H(heights[i])).ID())
+		}, layout.H(100)).DataVersion(version).NoAutoScroll()
+	}, DriverOptions{Width: 320, Height: 100})
+	d.Settle()
+	if ids[1] == ids[3] {
+		t.Fatal("duplicate message keys shared a widget ID")
+	}
+
+	// Anchor the second occurrence and deliberately change a row above it.
+	list.sb.ScrollTo(0, 188)
+	d.Settle()
+	if st := list.st; st.anchorIdx != 3 || st.anchorKey != "same" {
+		t.Fatalf("anchor = %d / %s, want the second occurrence", st.anchorIdx, st.anchorKey)
+	}
+	before, ok := d.r.c.RectOf(ids[3])
+	if !ok {
+		t.Fatal("duplicate anchor has no rect")
+	}
+	calls = 0
+	heights[2] += 23
+	d.Frame()  // lay out the changed row
+	d.Settle() // write back the measurement
+	after, _ := d.r.c.RectOf(ids[3])
+	if calls != 0 || after.Y != before.Y || list.st.h["between"] != heights[2]+8 {
+		t.Fatalf("measurement moved anchor or read keys: y %g → %g, measured %g, key calls %d",
+			before.Y, after.Y, list.st.h["between"], calls)
+	}
+
+	// A same-count version refresh retains the duplicate's exact index
+	// when that occurrence is still there.
+	keys[0], keys[2] = keys[2], keys[0]
+	heights[0], heights[2] = heights[2], heights[0]
+	version++
+	d.Settle()
+	if calls != len(keys) || list.st.anchorIdx != 3 {
+		t.Fatalf("version refresh read %d keys, anchor index %d", calls, list.st.anchorIdx)
+	}
+}
+
+func TestBubbleListPositionIndex(t *testing.T) {
+	var positions blPositions
+	for _, heights := range [][]float32{nil, {-1}, {0, 12.5, -1, 7, -1, 0, 4, 1, -1}} {
+		positions.reset(heights)
+		check := func() {
+			t.Helper()
+			for _, estimate := range []float64{0, 7.25, 80} {
+				tops := make([]float64, len(heights)+1)
+				for i, h := range heights {
+					if h < 0 {
+						tops[i+1] = tops[i] + estimate
+					} else {
+						tops[i+1] = tops[i] + float64(h)
+					}
+				}
+				for i, top := range tops {
+					if got := positions.height(i, estimate); got != top {
+						t.Fatalf("height(%d) = %g, want %g at estimate %g", i, got, top, estimate)
+					}
+					for _, y := range []float64{top - 0.25, top, top + 0.25} {
+						for _, n := range []int{len(heights), len(tops)} {
+							got, want := positions.upper(n, y, estimate), upperIndex(tops[:n], y)
+							if got != want {
+								t.Fatalf("upper(%d, %g) = %d, want %d at estimate %g", n, y, got, want, estimate)
+							}
+						}
+					}
+				}
+			}
+		}
+		check()
+		for i, old := range heights {
+			heights[i] = float32(i) * 1.5
+			positions.measure(i, old, heights[i])
+			check()
+		}
+	}
+}

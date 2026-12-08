@@ -648,6 +648,13 @@ func mdInline(s string, base Span, imgPrefix string) []Span {
 }
 
 func mdInlines(s string, base Span, imgPrefix string, refs map[string]string) []mdInlinePart {
+	if s == "" {
+		return nil
+	}
+	if !strings.ContainsAny(s, "\\`[<~=_*") && !strings.Contains(s, "http") {
+		base.Text = s
+		return []mdInlinePart{{Span: base}}
+	}
 	var out []mdInlinePart
 	var buf strings.Builder
 	flush := func() {
@@ -802,9 +809,9 @@ func mdInlines(s string, base Span, imgPrefix string, refs map[string]string) []
 	return out
 }
 
-// mdMerge joins neighbouring spans with identical styles.
+// mdMerge compacts the freshly built spans, joining neighbours with identical styles.
 func mdMerge(in []Span) []Span {
-	var out []Span
+	out := in[:0]
 	for _, s := range in {
 		if s.Text == "" {
 			continue
@@ -819,6 +826,10 @@ func mdMerge(in []Span) []Span {
 			}
 		}
 		out = append(out, s)
+	}
+	clear(in[len(out):])
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

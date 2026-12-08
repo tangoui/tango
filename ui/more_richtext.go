@@ -81,15 +81,14 @@ type moreRichLink struct {
 //
 //	ui.RichText(c, ui.Span{Text: "普通、"}, ui.Span{Text: "加粗", Bold: true}, ui.Span{Text: "链接", Link: "https://…"})
 func RichText(c *Context, spans ...Span) *RichTextW {
-	var sb strings.Builder
 	w := &RichTextW{c: c, spans: spans}
 	for _, s := range spans {
-		sb.WriteString(s.Text)
 		if s.Link != "" {
 			w.links = true
+			break
 		}
 	}
-	w.n = c.add("richtext", sb.String())
+	w.n = c.add("richtext", PlainText(spans))
 	measure := func(maxW, _ float32) geom.Size {
 		lay := w.layout(maxW)
 		return geom.Size{W: lay.w, H: lay.h}
@@ -177,12 +176,11 @@ func (w *RichTextW) finish() {
 		}
 		return
 	}
-	n := len(w.displayRunes())
 	if w.ia.PressedNow {
 		i := w.indexAt(c.pointer)
 		switch {
 		case w.ia.Clicks >= 3 || c.clickCount >= 3:
-			st.anc, st.cur = 0, n
+			st.anc, st.cur = 0, len(w.displayRunes())
 		case c.clickCount == 2:
 			st.anc, st.cur = w.wordAt(i)
 		default:
@@ -207,7 +205,7 @@ func (w *RichTextW) finish() {
 		}
 		switch k.Key {
 		case input.KeyA:
-			st.anc, st.cur = 0, n
+			st.anc, st.cur = 0, len(w.displayRunes())
 			c.invalid = true
 		case input.KeyC:
 			if s := w.Selection(); s != "" && c.win != nil {
@@ -718,6 +716,9 @@ func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 
 // PlainText returns the concatenated text of spans.
 func PlainText(spans []Span) string {
+	if len(spans) == 1 {
+		return spans[0].Text
+	}
 	var sb strings.Builder
 	for _, s := range spans {
 		sb.WriteString(s.Text)

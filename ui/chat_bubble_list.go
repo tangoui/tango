@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"math/bits"
 	"slices"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -35,18 +36,18 @@ type blState struct {
 	anchorOff float64 // viewport top minus that message's top
 	built     []blBuilt
 	keys      []string  // scratch, cleared after building the viewport
-	tops      []float64 // message positions (kept between frames with DataVersion)
+	tops      []float64 // scratch for the unversioned path
 	wasTop    bool
 	anchorIdx int // index of anchorKey when it was set
 
 	// DataVersion cache: the keys and measured heights by index of version
-	// ver with vn messages, and the estimate the positions were built with.
+	// ver with vn messages, and the position index for those measurements.
 	vok   bool
 	ver   int
 	vn    int
 	vkeys []string
 	vh    []float32 // measured height of message i, or -1
-	vest  float32
+	vpos  blPositions
 }
 
 // BubbleListW is a scrolling message stream that only builds the messages
@@ -196,7 +197,7 @@ func (w *BubbleListW) build() {
 	var tops []float64
 	anchor := -1
 	if w.verSet {
-		keys, tops, anchor = w.versionedTops(changed, est)
+		keys, anchor = w.versionedPositions(changed)
 	} else {
 		st.vok = false
 		st.keys = slices.Grow(st.keys[:0], w.n)[:w.n]
@@ -217,7 +218,19 @@ func (w *BubbleListW) build() {
 			}
 		}
 	}
-	total := tops[w.n] + float64(w.pad)
+	top := func(i int) float64 {
+		if w.verSet {
+			return float64(w.pad) + st.vpos.height(i, float64(est))
+		}
+		return tops[i]
+	}
+	upper := func(n int, y float64) int {
+		if w.verSet {
+			return st.vpos.upper(n, y-float64(w.pad), float64(est))
+		}
+		return upperIndex(tops[:n], y)
+	}
+	total := top(w.n) + float64(w.pad)
 	view := w.viewH()
 	maxOff := max(0, total-view)
 
@@ -238,7 +251,7 @@ func (w *BubbleListW) build() {
 	case st.follow:
 		off = maxOff
 	case !moved && anchor >= 0:
-		off = tops[anchor] + st.anchorOff // keep the view on its message
+		off = top(anchor) + st.anchorOff // keep the view on its message
 	}
 	off = max(0, min(off, maxOff))
 	if off != s.off.Y {
@@ -251,15 +264,15 @@ func (w *BubbleListW) build() {
 	// The first message starting at or below the viewport top anchors the
 	// view: its top is exact even when the messages above it are only
 	// estimated (prepended history), so re-measuring them cannot move it.
-	if a := upperIndex(tops[:w.n], off-0.5); a < w.n {
-		st.anchorKey, st.anchorOff, st.anchorIdx = keys[a], off-tops[a], a
+	if a := upper(w.n, off-0.5); a < w.n {
+		st.anchorKey, st.anchorOff, st.anchorIdx = keys[a], off-top(a), a
 	} else if w.n > 0 {
-		st.anchorKey, st.anchorOff, st.anchorIdx = keys[w.n-1], off-tops[w.n-1], w.n-1
+		st.anchorKey, st.anchorOff, st.anchorIdx = keys[w.n-1], off-top(w.n-1), w.n-1
 	}
 	lo, hi := off-float64(w.overscan), off+view+float64(w.overscan)
-	w.first = max(0, upperIndex(tops, lo)-1)
-	w.end = min(w.n, upperIndex(tops, hi))
-	s.base.Y = tops[w.first]
+	w.first = max(0, upper(w.n+1, lo)-1)
+	w.end = min(w.n, upper(w.n+1, hi))
+	s.base.Y = top(w.first)
 	if w.first == 0 {
 		s.base.Y = 0
 		Gap(c, w.pad)
@@ -267,17 +280,19 @@ func (w *BubbleListW) build() {
 	s.extent.Y = total
 	st.built = st.built[:0]
 	for i := w.first; i < w.end; i++ {
-		Key(c, keys[i], func() {
+		keyString(c, keys[i], func() {
 			// Every message carries the gap below it, so its measured
 			// height does not change when messages are added around it.
-			in := geom.Insets{Left: w.pad, Right: w.pad, Bottom: w.gap}
-			row := Column(c, func() { w.item(i) }, layout.Padding(in))
-			row.n.setRole(a11y.RoleListItem)
+			row := c.add("col", "")
+			row.ln.Dir = layout.Column
+			row.ln.Padding = geom.Insets{Left: w.pad, Right: w.pad, Bottom: w.gap}
+			c.body(row, func() { w.item(i) })
+			row.setRole(a11y.RoleListItem)
 			if c.a11yOn {
 				pos, size := i+1, w.n
-				row.n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
+				row.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
 			}
-			st.built = append(st.built, blBuilt{keys[i], row.n.id, i})
+			st.built = append(st.built, blBuilt{keys[i], row.id, i})
 		})
 	}
 	if !w.verSet {
@@ -291,10 +306,9 @@ func (w *BubbleListW) build() {
 	}
 }
 
-// versionedTops returns the keys and positions of the DataVersion cache,
-// reading every key only for a new version or count and adding up the
-// positions again only when a height or the estimate changed.
-func (w *BubbleListW) versionedTops(changed bool, est float32) ([]string, []float64, int) {
+// versionedPositions updates the measured entries of the position index.
+// The estimate is supplied at lookup time, so it never invalidates the index.
+func (w *BubbleListW) versionedPositions(changed bool) ([]string, int) {
 	st := w.st
 	fresh := !st.vok || st.ver != w.version || st.vn != w.n
 	if fresh {
@@ -308,26 +322,16 @@ func (w *BubbleListW) versionedTops(changed bool, est float32) ([]string, []floa
 				st.vh[i] = h
 			}
 		}
+		st.vpos.reset(st.vh)
 		st.vok, st.ver, st.vn = true, w.version, w.n
 	} else if changed {
 		// st.built is last frame's: same version, so its indexes hold.
 		for _, b := range st.built {
-			if h, ok := st.h[b.key]; ok && b.idx < w.n && st.vkeys[b.idx] == b.key {
+			if h, ok := st.h[b.key]; ok && b.idx < w.n && st.vkeys[b.idx] == b.key && st.vh[b.idx] != h {
+				st.vpos.measure(b.idx, st.vh[b.idx], h)
 				st.vh[b.idx] = h
 			}
 		}
-	}
-	if fresh || changed || st.vest != est || len(st.tops) != w.n+1 {
-		st.tops = slices.Grow(st.tops[:0], w.n+1)[:w.n+1]
-		tops := st.tops
-		tops[0] = float64(w.pad) // top padding of the list
-		for i, h := range st.vh {
-			if h < 0 {
-				h = est
-			}
-			tops[i+1] = tops[i] + float64(h)
-		}
-		st.vest = est
 	}
 	anchor := -1
 	if i := st.anchorIdx; st.anchorKey != "" && i >= 0 && i < w.n && st.vkeys[i] == st.anchorKey {
@@ -335,7 +339,76 @@ func (w *BubbleListW) versionedTops(changed bool, est float32) ([]string, []floa
 	} else if fresh && st.anchorKey != "" {
 		anchor = slices.Index(st.vkeys, st.anchorKey)
 	}
-	return st.vkeys, st.tops, anchor
+	return st.vkeys, anchor
+}
+
+type blMeasured struct {
+	height float64
+	count  int
+}
+
+// blPositions is a Fenwick tree of measured height sums and row counts.
+// A prefix of i messages has i-count estimated heights. Point updates and
+// position queries are O(log n), and a new data version is built in O(n).
+type blPositions []blMeasured
+
+func (p *blPositions) reset(heights []float32) {
+	tree := slices.Grow((*p)[:0], len(heights)+1)[:len(heights)+1]
+	clear(tree)
+	for i, h := range heights {
+		j := i + 1
+		if h >= 0 {
+			tree[j].height += float64(h)
+			tree[j].count++
+		}
+		if parent := j + (j & -j); parent < len(tree) {
+			tree[parent].height += tree[j].height
+			tree[parent].count += tree[j].count
+		}
+	}
+	*p = tree
+}
+
+func (p blPositions) measure(i int, old, height float32) {
+	delta := float64(height)
+	count := 1
+	if old >= 0 {
+		delta -= float64(old)
+		count = 0
+	}
+	for j := i + 1; j < len(p); j += j & -j {
+		p[j].height += delta
+		p[j].count += count
+	}
+}
+
+func (p blPositions) height(i int, est float64) float64 {
+	var measured blMeasured
+	for j := i; j > 0; j -= j & -j {
+		measured.height += p[j].height
+		measured.count += p[j].count
+	}
+	return measured.height + float64(i-measured.count)*est
+}
+
+// upper is upperIndex on the first n positions (excluding the top pad).
+func (p blPositions) upper(n int, y, est float64) int {
+	if n == 0 || y < 0 {
+		return 0
+	}
+	var i int
+	var measured blMeasured
+	for step := 1 << (bits.Len(uint(n)) - 1); step > 0; step >>= 1 {
+		j := i + step
+		if j >= n {
+			continue
+		}
+		h, count := measured.height+p[j].height, measured.count+p[j].count
+		if h+float64(j-count)*est <= y {
+			i, measured = j, blMeasured{h, count}
+		}
+	}
+	return i + 1
 }
 
 // upperIndex returns the first i with tops[i] > y (len(tops) if none).

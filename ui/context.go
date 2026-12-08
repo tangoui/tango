@@ -402,8 +402,12 @@ func writeIDPart(h *maphash.Hash, v uint64) {
 // Key runs fn in an identity scope named by key, so widgets inside keep
 // their state when siblings are inserted or removed (list rows, tabs).
 func Key(c *Context, key any, fn func()) {
+	keyString(c, fmt.Sprint(key), fn)
+}
+
+func keyString(c *Context, key string, fn func()) {
 	old := c.scope
-	c.scope = hashID(old, "key", fmt.Sprint(key))
+	c.scope = hashID(old, "key", key)
 	fn()
 	c.scope = old
 }
