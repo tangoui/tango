@@ -381,3 +381,14 @@ func perfScroll(r *perfRun, i int) {
 	}
 	r.D.Inject(input.Scroll{Pos: p, DY: dy})
 }
+
+// perfSettle finishes a step like a host would: it runs frames only while
+// one is requested (input, invalidation, a running transition). Driver.Settle
+// always draws one more frame first; with nothing pending that frame stands
+// for a host-initiated redraw (an expose), which is full by design and would
+// be charged to the interaction.
+func perfSettle(r *perfRun) {
+	if r.D.NeedsFrame() {
+		r.D.Settle()
+	}
+}

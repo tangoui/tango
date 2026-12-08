@@ -16,23 +16,16 @@ type perfDebt struct {
 // perfDamageDebt lists the interactions above 2× the visible content area.
 // Measurements are from the batch 6 TestPerfDamage run.
 var perfDamageDebt = map[string]perfDebt{
-	"BreadcrumbItems":  {Measured: "dirty 32.53×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
 	"Compact":          {Measured: "dirty 2.31×", Why: "field feedback redraws the overlapping compact controls and their outlines"},
 	"FloatButton":      {Measured: "dirty 9.34×", Why: "the open action tooltip and its shadow reach beyond the button"},
 	"FloatButtonGroup": {Measured: "dirty 2.46×", Why: "the open action tooltip and its shadow reach beyond the button group"},
 	"Image":            {Measured: "dirty 33.75×", Why: "image pixels may change in place, so the frame is drawn whole"},
-	"Item":             {Measured: "dirty 11.64×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
-	"ItemGroup":        {Measured: "dirty 5.82×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
-	"Overlay":          {Measured: "dirty 66.58×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
+	"Overlay":          {Measured: "dirty 2.68×", Why: "popup shadow extends past the content-area denominator"},
 	"Popconfirm":       {Measured: "dirty 2.30×", Why: "popup shadow extends past the content-area denominator"},
 	"Popover":          {Measured: "dirty 2.51×", Why: "popup shadow extends past the content-area denominator"},
-	"Radio":            {Measured: "dirty 368.18×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
 	"Switch":           {Measured: "dirty 2.02× on Linux CI, 1.83× on macOS", Why: "the press halo around the thumb is fixed while the narrower Linux font shrinks the content area", ByPlatform: true},
-	"Slider":           {Measured: "dirty 21.16×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
-	"SliderRange":      {Measured: "dirty 42.32×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
-	"TableDropdown":    {Measured: "dirty 93.94×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
+	"TableDropdown":    {Measured: "dirty 3.03×", Why: "the filter popup and its shadow reach beyond the table header denominator"},
 	"Tooltip":          {Measured: "dirty 3.57×", Why: "popup shadow extends past the content-area denominator"},
-	"Upload":           {Measured: "dirty 10.35×", Why: "step ends with a forced settle frame without input or a scheduled transition"},
 }
 
 // perfTimeDebt is keyed by "Name/Scene". LogView's scenes are owned by

@@ -75,11 +75,11 @@ func perfNavReopen(trigger string) func(*perfRun, int) {
 	return func(r *perfRun, i int) {
 		if i%2 == 0 {
 			r.D.Key(input.KeyEscape, 0)
-			r.D.Settle()
+			perfSettle(r)
 			return
 		}
 		perfNavClick(r, trigger)
-		r.D.Settle()
+		perfSettle(r)
 	}
 }
 
@@ -310,7 +310,7 @@ func init() {
 				} else {
 					r.D.Move(perfOutside)
 				}
-				r.D.Settle()
+				perfSettle(r)
 			},
 		},
 		perfFixture{
@@ -378,7 +378,7 @@ func init() {
 					return
 				}
 				perfNavClick(r, "回到顶部")
-				r.D.Settle()
+				perfSettle(r)
 			},
 		},
 		perfFixture{
@@ -584,7 +584,7 @@ func init() {
 				} else {
 					perfNavClick(r, "查看结果")
 				}
-				r.D.Settle()
+				perfSettle(r)
 			},
 		},
 		perfFixture{
@@ -787,7 +787,7 @@ func init() {
 				} else {
 					r.D.Move(perfOutside)
 				}
-				r.D.Settle()
+				perfSettle(r)
 			},
 		},
 	)

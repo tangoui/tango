@@ -148,7 +148,7 @@ func init() {
 				} else {
 					*State(r.D.r.c, perfModalID, func() bool { return true }) = true
 					r.D.r.Invalidate()
-					r.D.Settle()
+					perfSettle(r)
 				}
 			},
 		},

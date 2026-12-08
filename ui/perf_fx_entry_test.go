@@ -41,7 +41,7 @@ func perfEntryOpenClose(r *perfRun, i int, label string) {
 	}
 	r.D.Key(input.KeyEscape, 0)
 	r.D.Click(perfOutside)
-	r.D.Settle()
+	perfSettle(r)
 }
 
 func perfEntryTagEdit(r *perfRun, i int) {
@@ -111,7 +111,7 @@ func perfEntrySliderDrag(r *perfRun, i int) {
 		r.D.Key(input.KeyHome, 0)
 		r.D.Click(perfOutside)
 	}
-	r.D.Settle()
+	perfSettle(r)
 }
 func perfEntryLargeOpen(r *perfRun, i int) {
 	if i == 0 {
@@ -137,7 +137,7 @@ func perfEntryRangeDrag(r *perfRun, i int) {
 		r.D.Key(input.KeyHome, 0)
 		r.D.Click(perfOutside)
 	}
-	r.D.Settle()
+	perfSettle(r)
 }
 func perfEntryColorOpenClose(r *perfRun, i int) {
 	if i%2 == 1 {
@@ -215,7 +215,7 @@ func perfEntryText(r *perfRun, i int) {
 	} else {
 		r.D.Key(input.KeyBackspace, 0)
 		r.D.Click(perfOutside)
-		r.D.Settle()
+		perfSettle(r)
 	}
 }
 
@@ -529,7 +529,7 @@ func init() {
 				perfEntryClickLabel(r, "其他方案")
 			}
 			r.D.Click(perfOutside)
-			r.D.Settle()
+			perfSettle(r)
 		}},
 		perfFixture{Name: "RadioGroup", Build: func(c *Context) {
 			value := State[string](c, hashID("perf.entry.radio"), func() string { return "alpha" })
@@ -658,7 +658,7 @@ func init() {
 			picked := State[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
 			Upload(c, files).Dragger().OnPick(func() { *picked = !*picked }).Width(520)
 			Text(c, map[bool]string{false: "等待上传", true: "已触发上传"}[*picked])
-		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "dragger"); r.D.Click(perfOutside); r.D.Settle() }},
+		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "dragger"); r.D.Click(perfOutside); perfSettle(r) }},
 		perfFixture{Name: "DropZone", Build: func(c *Context) {
 			DropZone(c, func(over bool) { Text(c, map[bool]string{false: "拖入文件", true: "释放文件"}[over]) }).Layout(layout.Size(520, 120))
 		}, Interact: perfEntryDrag},
@@ -678,7 +678,7 @@ func init() {
 			if item.Clicked() {
 				*selected = !*selected
 			}
-		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "安全设置"); r.D.Click(perfOutside); r.D.Settle() }},
+		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "安全设置"); r.D.Click(perfOutside); perfSettle(r) }},
 		perfFixture{Name: "ItemGroup", Build: func(c *Context) {
 			selected := State[string](c, hashID("perf.entry.itemgroup.selected"), func() string { return "safe" })
 			ItemGroup(c).Bordered().Body(func() {
@@ -698,7 +698,7 @@ func init() {
 				perfEntryClickLabel(r, "安全设置")
 			}
 			r.D.Click(perfOutside)
-			r.D.Settle()
+			perfSettle(r)
 		}},
 		perfFixture{Name: "Addon", Build: func(c *Context) {
 			label := State[string](c, hashID("perf.entry.addon"), func() string { return "tango" })
