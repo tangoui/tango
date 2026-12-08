@@ -14,7 +14,6 @@
 
 - 10 万条 JSON 的首次打开减少了对嵌套数组的重复扫描。JSONView / JSONViewSource 的挂载耗时从 macOS 的 37.5 / 37.5 ms 降到 24.9 / 23.8 ms，Linux 从 42.7 / 39.2 ms 降到 26.0 / 26.2 ms，Windows 从 44.6 / 45.5 ms 降到 30.9 / 30.5 ms。
 - VirtualTree 在首次按键值查找节点时才建立键索引。10 万节点已展开时，首帧从 macOS 的 4.3 ms 降到 1.2 ms，Linux 从 3.7 ms 降到 1.6 ms，Windows 从 17.3 ms 降到 4.6 ms。
-- CodeBlock 一次分配行索引。10 万行文本准备完成后，首次显示耗时在 macOS 从 4.4 ms 降到 3.7 ms，Linux 从 4.7 ms 到 5.1 ms，Windows 从 5.6 ms 降到 4.5 ms。
 - AutoComplete 复用选项标签共同前缀的宽度估算。10 万选项首次打开并输入时，macOS 从 6.3 ms 降到 4.9 ms，Linux 从 6.0 ms 降到 4.9 ms，Windows 从 33.7 ms 降到 29.1 ms。
 - AutoComplete 和 Mentions 的虚拟下拉不再为求最宽选项逐个塑形全部标签：先用单字符和字符对的宽度估算，再精确测量估算最宽的几项。10 万个选项首次打开从约 3.9 s（macOS）、0.91 s（Windows）、0.63 s（Linux）降到约 14 ms、25 ms、6 ms。出现连字时下拉宽度可能比最宽选项多 1–2 px，不会更窄。
 - `Command`、`Cascader`、`CascaderPanel` 的虚拟列表求宽同样改为先估算再精确测量最宽的几项。10 万项时首次打开从约 4.6 s / 4.0 s / 3.9 s（macOS）、0.65 s / 0.38 s / 0.36 s（Windows）、0.72 s / 0.45 s / 0.40 s（Linux）降到 10–50 ms；`Command` 每次改变过滤词后重新测宽也从秒级（macOS 4.7 s、Windows 2.4 s、Linux 0.67 s）降到 24–47 ms。

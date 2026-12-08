@@ -524,9 +524,9 @@ func (m *msTextW) of(c *Context, src []Option, ver int) *msTextW {
 			n++
 		}
 		if n >= 4 {
-			prefix = first[:n]
-			prefixW, _ = m.pw.width(prefix)
-			prev = rune(prefix[n-1])
+			if w, ok := m.pw.width(first[:n]); ok {
+				prefix, prefixW, prev = first[:n], w, rune(first[n-1])
+			}
 		}
 	}
 	nan := float32(math.NaN())
