@@ -3,6 +3,7 @@ package buffer
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -88,8 +89,8 @@ func (b *Buffer) Resolve(a Anchor) int {
 		panic(fmt.Sprintf("buffer: anchor from edit %d resolved against a buffer with %d edits", a.seq, len(b.log)))
 	}
 	off := a.off
-	for _, bt := range b.log[a.seq:] {
-		off = bt.transform(off, a.bias)
+	for _, r := range b.log[a.seq:] {
+		off = r.in(b.spans).transform(off, a.bias)
 	}
 	off = clamp(off, 0, b.snap.Len())
 	if b.snap.splitsRune(off) {
@@ -111,30 +112,38 @@ type span struct{ start, end, n int }
 // needed; undo restores stored snapshots.
 type batch []span
 
-// newBatch records the shape of edits, dropping no-op edits. The inserted
-// length is measured after EOL normalisation, as Snapshot.Apply stores it.
+// batchRange identifies a batch in the Buffer's append-only span storage.
+// Redo records the same range without copying the spans.
+type batchRange struct{ start, end int }
+
+func (r batchRange) in(spans batch) batch { return spans[r.start:r.end] }
+
 func newBatch(edits []Edit) batch {
-	var bt batch
+	return appendEdits(nil, edits)
+}
+
+// appendEdits records the shape of non-empty edits. CRLF pairs are the only
+// line endings whose byte length changes during normalisation.
+func appendEdits(bt batch, edits []Edit) batch {
 	for _, e := range edits {
 		if e.Start == e.End && e.Text == "" {
 			continue
 		}
-		bt = append(bt, span{start: e.Start, end: e.End, n: len(normalizeEOL(e.Text))})
+		bt = append(bt, span{start: e.Start, end: e.End, n: len(e.Text) - strings.Count(e.Text, "\r\n")})
 	}
 	return bt
 }
 
-// inverse returns the batch that undoes bt, in the coordinates of the
-// snapshot bt produced.
-func (bt batch) inverse() batch {
-	inv := make(batch, len(bt))
+// appendInverse appends the batch that undoes bt, in the coordinates of the
+// snapshot bt produced. dst may be the Buffer's span storage containing bt.
+func (bt batch) appendInverse(dst batch) batch {
 	delta := 0
-	for i, sp := range bt {
+	for _, sp := range bt {
 		start := sp.start + delta
-		inv[i] = span{start: start, end: start + sp.n, n: sp.end - sp.start}
+		dst = append(dst, span{start: start, end: start + sp.n, n: sp.end - sp.start})
 		delta += sp.n - (sp.end - sp.start)
 	}
-	return inv
+	return dst
 }
 
 // transform maps offset off through bt. Monaco applies the edits of one

@@ -34,7 +34,8 @@ type Buffer struct {
 	// that step is explicit (it absorbs every edit until the next stop).
 	stop bool
 
-	log []batch // every change to the text, in order; see Anchor
+	spans batch        // storage for the spans in log; append-only
+	log   []batchRange // every change to the text, in order; see Anchor
 
 	// The most recent change (Edit, Undo or Redo): lastOld is the snapshot
 	// before it, lastSpans its shape in lastOld's coordinates; see LastChange.
@@ -50,7 +51,7 @@ type step struct {
 	afterAlt      uint64
 	selBefore     []Selection
 	selAfter      []Selection
-	batches       []batch // forward edits, in order
+	first, end    int // half-open range in Buffer.log; only forward edits extend an open step
 	last          time.Time
 	open          bool // more edits may still merge into it
 	explicit      bool // opened after PushUndoStop: merges until the next stop
@@ -90,24 +91,31 @@ func (b *Buffer) Edit(edits []Edit, cursorsBefore, cursorsAfter []Selection) (Sn
 	if err != nil {
 		return b.snap, err
 	}
-	bt := newBatch(edits)
-	if len(bt) == 0 {
+	start := len(b.spans)
+	b.spans = appendEdits(b.spans, edits)
+	end := len(b.spans)
+	if end == start {
 		return b.snap, nil // valid but changes nothing: no new version
 	}
 	now := b.now()
 	before, beforeAlt := b.snap, b.alt
 	b.snap = ns
 	b.alt = ns.Version()
-	b.log = append(b.log, bt)
+	first := len(b.log)
+	b.log = append(b.log, batchRange{start, end})
 	b.redo = nil
-	b.setLast(before, bt)
+	b.setLast(before, b.spans[start:end])
 
 	if st := b.top(); st != nil && st.open && !b.stop &&
 		(st.explicit || b.continuesTyping(st, cursorsBefore, now)) {
 		st.after = ns
 		st.afterAlt = b.alt
-		st.selAfter = slices.Clone(cursorsAfter)
-		st.batches = append(st.batches, bt)
+		if len(cursorsAfter) > 0 && len(cursorsAfter) == len(st.selAfter) {
+			copy(st.selAfter, cursorsAfter)
+		} else {
+			st.selAfter = slices.Clone(cursorsAfter)
+		}
+		st.end = first + 1
 		st.last = now
 		return ns, nil
 	}
@@ -119,7 +127,8 @@ func (b *Buffer) Edit(edits []Edit, cursorsBefore, cursorsAfter []Selection) (Sn
 		beforeAlt: beforeAlt, afterAlt: b.alt,
 		selBefore: slices.Clone(cursorsBefore),
 		selAfter:  slices.Clone(cursorsAfter),
-		batches:   []batch{bt},
+		first:     first,
+		end:       first + 1,
 		last:      now,
 		open:      true,
 		explicit:  b.stop,
@@ -182,10 +191,11 @@ func (b *Buffer) Undo() (Snapshot, []Selection, bool) {
 	b.undo = b.undo[:len(b.undo)-1]
 	st.open = false
 	var change batch
-	for i := len(st.batches) - 1; i >= 0; i-- {
-		inv := st.batches[i].inverse()
-		b.log = append(b.log, inv)
-		change = compose(change, inv)
+	for i := st.end - 1; i >= st.first; i-- {
+		start := len(b.spans)
+		b.spans = b.log[i].in(b.spans).appendInverse(b.spans)
+		b.log = append(b.log, batchRange{start, len(b.spans)})
+		change = compose(change, b.spans[start:])
 	}
 	b.setLast(b.snap, change)
 	b.restore(st.before, st.beforeAlt)
@@ -202,10 +212,11 @@ func (b *Buffer) Redo() (Snapshot, []Selection, bool) {
 	}
 	st := b.redo[len(b.redo)-1]
 	b.redo = b.redo[:len(b.redo)-1]
-	b.log = append(b.log, st.batches...)
+	forward := b.log[st.first:st.end]
+	b.log = append(b.log, forward...)
 	var change batch
-	for _, bt := range st.batches {
-		change = compose(change, bt)
+	for _, r := range forward {
+		change = compose(change, r.in(b.spans))
 	}
 	b.setLast(b.snap, change)
 	b.restore(st.after, st.afterAlt)
