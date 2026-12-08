@@ -115,6 +115,53 @@ func TestImagePlaceholderNoPreview(t *testing.T) {
 	}
 }
 
+func TestImageDataVersionRefreshesPixels(t *testing.T) {
+	for _, angle := range []float64{0, 45, 90} {
+		src := image.NewRGBA(image.Rect(0, 0, 20, 16))
+		set := func(c color.RGBA) {
+			for y := range 16 {
+				for x := range 20 {
+					src.SetRGBA(x, y, c)
+				}
+			}
+		}
+		red, blue := color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}
+		set(red)
+		version := 0
+		var w *ImageW
+		d := NewDriver(func(c *Context) {
+			w = Image(c, src).Alt("thumb").Preview(true).DataVersion(version)
+		}, DriverOptions{Width: 400, Height: 320})
+		d.Frame()
+		if err := d.ClickLabel("thumb"); err != nil {
+			t.Fatal(err)
+		}
+		w.Rotate(angle)
+		d.Frame()
+		preview := image.Pt(200, 160)
+		if got := d.Image().RGBAAt(preview.X, preview.Y); got != red {
+			t.Fatalf("preview at %g°: got %v, want %v", angle, got, red)
+		}
+		set(blue)
+		d.Runner().Invalidate()
+		d.Frame()
+		if got := d.Image().RGBAAt(preview.X, preview.Y); got != red {
+			t.Fatalf("preview at %g° before increment: got %v, want %v", angle, got, red)
+		}
+		version++
+		d.Runner().Invalidate()
+		d.Frame()
+		if got := d.Image().RGBAAt(preview.X, preview.Y); got != blue {
+			t.Fatalf("preview at %g° after increment: got %v, want %v", angle, got, blue)
+		}
+		d.Key(input.KeyEscape, 0)
+		d.Move(geom.Pt(380, 300))
+		if got := d.Image().RGBAAt(10, 8); got != blue {
+			t.Fatalf("thumbnail after increment: got %v, want %v", got, blue)
+		}
+	}
+}
+
 func TestWatermarkPassesClicks(t *testing.T) {
 	clicked := false
 	d := NewDriver(func(c *Context) {

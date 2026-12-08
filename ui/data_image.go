@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -27,6 +28,8 @@ type imgScaled struct {
 
 type imgKey struct {
 	src          image.Image
+	version      int
+	versioned    bool
 	sx, sy       float64
 	sw, sh       float64
 	w, h         int
@@ -84,20 +87,22 @@ func imgPlace(fit string, r geom.Rect, iw, ih float64) (dst geom.Rect, sx, sy, s
 type ImageW struct {
 	_ [0]func()
 
-	c        *Context
-	n        *node
-	img      image.Image
-	fit      string
-	radius   float32
-	radSet   bool
-	loading  bool
-	failed   bool
-	fallback image.Image
-	preview  bool
-	group    []image.Image
-	groupIdx int
-	alt      string
-	loc      *Locale // captured at build; paint runs outside ConfigProvider
+	c         *Context
+	n         *node
+	img       image.Image
+	fit       string
+	radius    float32
+	radSet    bool
+	loading   bool
+	failed    bool
+	fallback  image.Image
+	preview   bool
+	group     []image.Image
+	groupIdx  int
+	alt       string
+	loc       *Locale // captured at build; paint runs outside ConfigProvider
+	version   int
+	versioned bool
 
 	// Preview behaviour (zero: the theme's ImageToken defaults).
 	minScale, maxScale, step float32
@@ -167,6 +172,12 @@ func (w *ImageW) Size(wpx, hpx float32) *ImageW {
 
 // Fit sets object-fit: "fill" (default), "contain", "cover", "scale-down".
 func (w *ImageW) Fit(f string) *ImageW { w.fit = f; return w }
+
+// DataVersion refreshes the displayed bitmap when v changes. Call it on
+// each build and change v after editing the source pixels in place. The
+// version applies to the image, fallback and all preview sources. A new
+// image value refreshes the bitmap independently of v.
+func (w *ImageW) DataVersion(v int) *ImageW { w.version, w.versioned = v, true; return w }
 
 // Radius rounds the corners.
 func (w *ImageW) Radius(px float32) *ImageW { w.radius, w.radSet = px, true; return w }
@@ -421,7 +432,7 @@ func (w *ImageW) paint(l *paint.List, r geom.Rect) {
 	b := img.Bounds()
 	dst, sx, sy, sw, sh := imgPlace(w.fit, r, float64(b.Dx()), float64(b.Dy()))
 	scale := c.PixelScale()
-	k := imgKey{src: img, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(dst.W * scale))), h: int(math.Round(float64(dst.H * scale)))}
+	k := imgKey{src: img, version: w.version, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(dst.W * scale))), h: int(math.Round(float64(dst.H * scale)))}
 	bm := w.st.thumb.get(k, func() *image.RGBA { return paint.ToRGBA(img) })
 	l.DrawImage(bm, dst, rad)
 	if w.preview && !el {
@@ -772,7 +783,7 @@ func (w *ImageW) drawPreview(l *paint.List, r geom.Rect, src *image.RGBA, cen ge
 	sy := float64((visR.Y - dst.Y) / dh * ih)
 	sw := float64(visR.W / dw * iw)
 	sh := float64(visR.H / dh * ih)
-	k := imgKey{src: src, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(visR.W * scale))), h: int(math.Round(float64(visR.H * scale)))}
+	k := imgKey{src: src, version: w.version, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(visR.W * scale))), h: int(math.Round(float64(visR.H * scale)))}
 	bm := st.view.get(k, func() *image.RGBA { return src })
 	l.DrawImage(bm, visR, geom.Radii{})
 }
@@ -784,14 +795,20 @@ func imgSep(c *Context, tk *theme.ImageToken) {
 	n.paint = func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, tk.PreviewSplitColor) }
 }
 
-// rotated returns the preview source mirrored and turned by quarter
-// quarter turns (cached until they change).
+// rotated returns the preview source mirrored and turned by quarter turns.
 func (w *ImageW) rotated(img image.Image, quarter int) *image.RGBA {
 	st := w.st
-	k := imgKey{src: img, rot: ((quarter % 4) + 4) % 4, flipX: st.flipX, flipY: st.flipY}
+	k := imgKey{src: img, version: w.version, versioned: w.versioned, rot: ((quarter % 4) + 4) % 4, flipX: st.flipX, flipY: st.flipY}
 	if st.rotSrc == nil || st.rotKey != k {
 		st.rotKey = k
-		st.rotSrc = paint.Orient(img, k.rot, k.flipX, k.flipY)
+		src := paint.Orient(img, k.rot, k.flipX, k.flipY)
+		// Orient may return the caller's RGBA. In versioned mode give each
+		// version its own bitmap identity, even for a free-angle preview.
+		if rgba, ok := img.(*image.RGBA); w.versioned && ok && rgba == src {
+			src = image.NewRGBA(rgba.Bounds())
+			draw.Draw(src, src.Bounds(), rgba, rgba.Bounds().Min, draw.Src)
+		}
+		st.rotSrc = src
 	}
 	return st.rotSrc
 }

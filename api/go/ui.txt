@@ -1678,6 +1678,7 @@ pkg github.com/tangoui/tango/ui, method (*IconW) Spin() *IconW
 pkg github.com/tangoui/tango/ui, method (*ImageW) A11yLabel(string) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Alt(string) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) CloseOnEscape(bool) *ImageW
+pkg github.com/tangoui/tango/ui, method (*ImageW) DataVersion(int) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Failed(bool) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Fallback(image.Image) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Fit(string) *ImageW
