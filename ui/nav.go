@@ -41,6 +41,16 @@ type MenuItem struct {
 	// Radio marks a point context-menu leaf as a single-choice item. The
 	// caller owns the checked value and updates it when the item is chosen.
 	Radio *bool
+	// Tip is shown in a tooltip beside the item while the pointer is over
+	// it or it has keyboard focus, disabled items included (say why an
+	// item is unavailable). Lines are separated by "\n". Dropdown panels,
+	// Menu pop-out submenus, Menubar menus and ContextMenuAt show it; it
+	// is also the item's accessible description.
+	Tip string
+	// Swatch shows a colour in the item's icon slot (a text, highlight or
+	// tag colour, for example): a small square, or with Icon a bar under
+	// the icon. The zero value (alpha 0) shows nothing.
+	Swatch theme.Color
 }
 
 // menuFlatGroups returns items with groups replaced by their children

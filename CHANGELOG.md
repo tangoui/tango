@@ -6,6 +6,7 @@
 
 ### 新增
 
+- `MenuItem.Tip` 和 `MenuItem.Swatch`（`MenubarItem` 有同名字段）：`Tip` 在指针悬停或键盘焦点到条目时在旁边显示提示，禁用的条目也显示，可用 `\n` 分行，并作为读屏软件读出的描述；`Swatch` 在图标位置显示颜色，单独使用是小色块，和 `Icon` 一起用是图标下方的色条。Dropdown、Menu 弹出子菜单、Menubar 和 ContextMenuAt 都支持。这两个字段是 Tango 在 antd 之外的扩展。
 - `AvatarGroupW.Items(n, item)` 按索引构建头像：配合 `Max`，每帧只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。10 万个头像的帧耗时从约 22 ms 降到约 5 µs。
 - `BubbleListW.DataVersion(v)` 缓存消息键和位置，平稳帧不再逐条调用 `key`。追加、前插、删除、重排或替换消息，或 `key(i)` 的结果变化时，请更新版本号。10 万条消息滚动时每帧从约 6.2 ms 降到约 0.36 ms。
 

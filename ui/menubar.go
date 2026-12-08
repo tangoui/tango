@@ -30,7 +30,9 @@ type MenubarItem struct {
 	Shortcut string // display only, like MenuItem.Shortcut
 	Disabled bool
 	Danger   bool
-	Divider  bool // a separator instead of an item
+	Tip      string      // like MenuItem.Tip
+	Swatch   theme.Color // like MenuItem.Swatch
+	Divider  bool        // a separator instead of an item
 	// Group makes the entry a titled group of Children shown inline (a
 	// radio group under a label, for example), like MenuItem.Group.
 	Group bool
@@ -532,7 +534,7 @@ func menubarItems(items []MenubarItem, idx map[string]*MenubarItem) []MenuItem {
 	for i := range items {
 		it := &items[i]
 		mi := MenuItem{Label: it.Label, Icon: it.Icon, Shortcut: it.Shortcut, Disabled: it.Disabled,
-			Danger: it.Danger, Divider: it.Divider, Group: it.Group}
+			Danger: it.Danger, Divider: it.Divider, Group: it.Group, Tip: it.Tip, Swatch: it.Swatch}
 		if !it.Divider {
 			mi.Key = menubarKey(it)
 			idx[mi.Key] = it

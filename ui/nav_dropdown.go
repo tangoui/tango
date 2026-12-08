@@ -484,7 +484,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 		}
 		n.ln.Measure = func(_, _ float32) geom.Size {
 			w := text.Width(it.Label, st) + 2*tk.ItemPaddingInline + inset
-			if it.Icon != nil {
+			if it.Icon != nil || it.Swatch.A > 0 {
 				w += p.iconAdvance()
 			}
 			if hasKids {
@@ -528,6 +528,15 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 		if it.Shortcut != "" && c.a11yOn {
 			sc := it.Shortcut
 			n.fill(semFunc(func(s *a11y.Node) { s.Shortcut = sc }))
+		}
+		if it.Tip != "" {
+			if c.a11yOn {
+				tip := it.Tip
+				n.fill(semFunc(func(s *a11y.Node) { s.Description = tip }))
+			}
+			if ia.Hovered || ia.FocusVisible {
+				p.tip(n.id, it.Tip, hasKids && open)
+			}
 		}
 		if hasKids {
 			n.setState(a11y.HasPopup|a11y.Expandable).stateIf(open, a11y.Expanded)
@@ -625,7 +634,18 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 				if tk.ItemIconColor.A > 0 && !it.Danger && !it.Disabled {
 					ic = tk.ItemIconColor // shadcn: muted-foreground icons
 				}
-				c.drawIconAt(l, it.Icon, s.X(x, is), r.Y+(r.H-is)/2, is, ic)
+				iy := r.Y + (r.H-is)/2
+				if it.Swatch.A > 0 {
+					iy -= 2 // room for the colour bar under the icon
+				}
+				c.drawIconAt(l, it.Icon, s.X(x, is), iy, is, ic)
+				if it.Swatch.A > 0 {
+					p.drawSwatch(l, s.Rect(x, iy+is+1, is, 3), it.Swatch, it.Disabled)
+				}
+				x += p.iconAdvance()
+			} else if it.Swatch.A > 0 {
+				is := tk.IconSize
+				p.drawSwatch(l, s.Rect(x, r.Y+(r.H-is)/2, is, is), it.Swatch, it.Disabled)
 				x += p.iconAdvance()
 			}
 			lay := navLabel(c, it.Label, th.FontSize, text.Regular)
@@ -714,6 +734,38 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 		}
 		p.key(ents, act, actKey, actMods, level, parent)
 	}
+}
+
+// drawSwatch paints an item's Swatch colour in r, with a hairline border
+// so light colours stay visible on the panel (faded when disabled).
+func (p *navMenuPopup) drawSwatch(l *paint.List, r geom.Rect, col theme.Color, disabled bool) {
+	th := p.th
+	bc := th.Border
+	if disabled {
+		col = theme.Fade(col, .45)
+		bc = theme.Fade(bc, .45)
+	}
+	rad := geom.Rad(min(2, r.H/2))
+	l.Fill(r, rad, col)
+	l.Stroke(r, rad, 1, bc)
+}
+
+// tip shows an item's Tip beside it (below a submenu item whose panel is
+// open, so the tooltip does not cover the submenu).
+func (p *navMenuPopup) tip(id ID, tip string, open bool) {
+	c := p.c
+	tth := c.ThemeFor(theme.CompTooltip)
+	tk := &tth.Components.Tooltip
+	place := InlineEnd
+	if open {
+		place = BottomStart
+	}
+	ov := Overlay(c, OverlayOptions{Anchor: id, Place: place.Resolve(c.IsRTL()), Offset: 8}, func() {
+		Text(c, tip).Color(tk.Color).Size(tk.ContentFontSize).NoWrap()
+	}, layout.PadVH(tk.PaddingBlock, tk.PaddingInline))
+	ov.Bg(tk.Bg).Radius(tk.Radius).Shadow(tk.Shadow)
+	ov.n.setRole(a11y.RoleTooltip)
+	ov.n.hit, ov.n.blocks = false, false
 }
 
 // iconAdvance is the room an item icon takes before the label: the icon

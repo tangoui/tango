@@ -53,6 +53,16 @@ func page(c *ui.Context) {
 
 菜单内容是 `[]ui.MenuItem`：`Icon` 显示图标，`Disabled` 禁用，`Danger` 标红，`Divider: true` 是分隔线；`Group: true` 把 `Children` 显示为带标题的一组（标题不可点击，键盘导航跳过），`Shortcut` 在右侧显示快捷键文字（只是展示，按键本身由应用处理）。
 
+`Tip` 是条目的悬停提示：指针停在条目上或键盘焦点移到条目上时，在条目旁边显示，禁用的条目也会显示，适合说明为什么不可用；用 `"\n"` 分行，同时作为读屏软件读出的描述。`Swatch` 在图标位置显示一个颜色：单独使用是一个小色块，和 `Icon` 一起用时是图标下方的一条色条（像文字颜色按钮）。这两个字段 antd 没有对应项，是 Tango 的扩展；Menu 的弹出子菜单、`Menubar`（`MenubarItem` 同名字段）和 `ContextMenuAt` 同样支持。
+
+```go
+items := []ui.MenuItem{
+	{Key: "red", Label: "红色", Swatch: theme.Hex("#e03131")},
+	{Key: "font", Label: "字体颜色", Icon: icon.Edit, Swatch: theme.Hex("#1971c2")},
+	{Key: "export", Label: "导出 PDF", Disabled: true, Tip: "导出 PDF\n将在下个版本提供"},
+}
+```
+
 ```go
 import (
 	"github.com/tangoui/tango/ui"

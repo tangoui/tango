@@ -5030,6 +5030,8 @@ pkg github.com/tangoui/tango/ui, type MenuItem struct, Key string
 pkg github.com/tangoui/tango/ui, type MenuItem struct, Label string
 pkg github.com/tangoui/tango/ui, type MenuItem struct, Radio *bool
 pkg github.com/tangoui/tango/ui, type MenuItem struct, Shortcut string
+pkg github.com/tangoui/tango/ui, type MenuItem struct, Swatch ui/theme.Color
+pkg github.com/tangoui/tango/ui, type MenuItem struct, Tip string
 pkg github.com/tangoui/tango/ui, type MenuItem struct, noncomparable
 pkg github.com/tangoui/tango/ui, type MenuMode uint8
 pkg github.com/tangoui/tango/ui, type MenuW struct
@@ -5047,6 +5049,8 @@ pkg github.com/tangoui/tango/ui, type MenubarItem struct, Kind MenubarItemKind
 pkg github.com/tangoui/tango/ui, type MenubarItem struct, Label string
 pkg github.com/tangoui/tango/ui, type MenubarItem struct, Radio *string
 pkg github.com/tangoui/tango/ui, type MenubarItem struct, Shortcut string
+pkg github.com/tangoui/tango/ui, type MenubarItem struct, Swatch ui/theme.Color
+pkg github.com/tangoui/tango/ui, type MenubarItem struct, Tip string
 pkg github.com/tangoui/tango/ui, type MenubarItem struct, Value string
 pkg github.com/tangoui/tango/ui, type MenubarItem struct, noncomparable
 pkg github.com/tangoui/tango/ui, type MenubarItemKind string
