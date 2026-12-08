@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"image"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -931,4 +932,51 @@ func (f *failRenderer) Render(*paint.List, geom.Size, float32) error {
 		return errPresent
 	}
 	return nil
+}
+
+// A frame requested through Context.Invalidator (background loaders,
+// async validation) is app-requested like Runner.Invalidate: the Runner
+// infers the changed area. A frame the host runs on its own (an expose
+// or a lost surface) still redraws everything.
+func TestRunnerInvalidatorInfersDamage(t *testing.T) {
+	var loaded atomic.Bool
+	var wake func()
+	page := func(c *Context) {
+		wake = c.Invalidator()
+		Div(c, layout.Size(200, 40)).Bg(c.Theme.Primary.Base)
+		label := "loading"
+		if loaded.Load() {
+			label = "done"
+		}
+		Text(c, label)
+	}
+	w := &damagePresenterWin{damageWin: damageWin{size: geom.Size{W: 400, H: 300}, scale: 1}}
+	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})
+	g.frame(t)
+	g.frame(t)
+	if g.r.lastDirty != nil {
+		t.Fatal("host-initiated idle frame was partial")
+	}
+	done := make(chan struct{})
+	go func() {
+		loaded.Store(true)
+		wake()
+		close(done)
+	}()
+	<-done
+	g.frame(t)
+	if g.r.lastDirty == nil {
+		t.Fatal("Invalidator frame redrew the whole window")
+	}
+	var area int
+	for _, r := range g.r.lastDirty {
+		area += r.Dx() * r.Dy()
+	}
+	if full := 400 * 300; area*4 > full {
+		t.Fatalf("Invalidator frame dirty %d px², want well under the window (%d px²)", area, full)
+	}
+	g.frame(t)
+	if g.r.lastDirty != nil {
+		t.Fatal("the request flag outlived its frame")
+	}
 }

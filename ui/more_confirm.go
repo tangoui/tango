@@ -72,21 +72,21 @@ type ConfirmOptions struct {
 
 // ConfirmRef is a handle to an open dialog.
 type ConfirmRef struct {
-	id      ID
-	kind    int
-	o       ConfirmOptions
-	value   string
-	errMsg  string
-	tried   bool
-	focused bool
-	ret     ID   // focus before the box opened (restored when it closes)
-	retSet  bool // ret captured
-	loading atomic.Bool
-	closed  atomic.Bool
-	win     Window  // to wake the UI after Close/Loading from another goroutine
-	loc     *Locale // locale active where the box was opened (rendered in a global layer)
-	env     *env    // scope the box was opened in (theme, direction)
-	action  ConfirmAction
+	id         ID
+	kind       int
+	o          ConfirmOptions
+	value      string
+	errMsg     string
+	tried      bool
+	focused    bool
+	ret        ID   // focus before the box opened (restored when it closes)
+	retSet     bool // ret captured
+	loading    atomic.Bool
+	closed     atomic.Bool
+	invalidate func()  // wakes the UI after Close/Loading from another goroutine
+	loc        *Locale // locale active where the box was opened (rendered in a global layer)
+	env        *env    // scope the box was opened in (theme, direction)
+	action     ConfirmAction
 	// Draggable: the drag handle built this frame and the drag offset.
 	handle         *node
 	off, from, at0 geom.Point
@@ -137,7 +137,7 @@ func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 	o.defaults(c) // ConfigProvider "Confirm" / "Modal" defaults
 	bs := State[moreBoxes](c, moreBoxesKey, nil)
 	bs.seq++
-	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: o.InputValue, win: c.win, loc: c.Locale(), env: c.env}
+	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: o.InputValue, invalidate: c.Invalidator(), loc: c.Locale(), env: c.env}
 	bs.list = append(bs.list, d)
 	c.invalid = true
 	return d
@@ -162,8 +162,8 @@ func (d *ConfirmRef) Loading(on bool) {
 
 // wake requests a frame; Window.Invalidate may be called from any thread.
 func (d *ConfirmRef) wake() {
-	if d.win != nil {
-		d.win.Invalidate()
+	if d.invalidate != nil {
+		d.invalidate()
 	}
 }
 

@@ -224,7 +224,7 @@ func (p *ProFormW) Show() *ProFormW {
 		st.init = vals.Clone()
 		if p.request != nil {
 			st.loading = true
-			win := c.win
+			wake := c.Invalidator()
 			st.mu.Lock()
 			st.seq++
 			seq := st.seq
@@ -235,9 +235,7 @@ func (p *ProFormW) Show() *ProFormW {
 					st.initRes = &proInitResult{v, err}
 				}
 				st.mu.Unlock()
-				if win != nil {
-					win.Invalidate()
-				}
+				wake()
 			})
 			p.poll(vals)
 		}
@@ -336,14 +334,12 @@ func (p *ProFormW) content(vals ProValues) {
 			p.finished = true
 		} else {
 			st.submitting, st.err = true, nil
-			win := c.win
+			wake := c.Invalidator()
 			p.onFinish(vals.Clone(), func(err error) {
 				st.mu.Lock()
 				st.subRes = &proSubResult{err}
 				st.mu.Unlock()
-				if win != nil {
-					win.Invalidate()
-				}
+				wake()
 			})
 			p.poll(vals)
 		}

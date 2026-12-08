@@ -351,8 +351,8 @@ func TestConfirmCloseFromGoroutine(t *testing.T) {
 	d.Frame()
 	cancelled := 0
 	ref := Confirm(c0, ConfirmOptions{Title: "确认", Content: "内容", OnCancel: func() { cancelled++ }})
-	w := &fakeWin{Window: ref.win}
-	ref.win = w
+	w := &fakeWin{}
+	ref.invalidate = w.Invalidate
 	d.Frame()
 	if _, ok := findText(d, "内容"); !ok {
 		t.Fatal("dialog not shown")

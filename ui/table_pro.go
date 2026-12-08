@@ -651,16 +651,14 @@ func (p *ProTableW[T]) maybeRequest() {
 	seq := st.seq
 	st.mu.Unlock()
 	st.loading = true // a polling request (silent) hides the mask
-	win := p.c.win
+	wake := p.c.Invalidator()
 	p.request(req, func(r ProResult[T]) {
 		st.mu.Lock()
 		if seq == st.seq {
 			st.result = &r
 		}
 		st.mu.Unlock()
-		if win != nil {
-			win.Invalidate()
-		}
+		wake()
 	})
 	p.poll() // a synchronous request has already delivered
 }

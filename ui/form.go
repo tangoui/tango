@@ -364,7 +364,7 @@ func (it *FormItemW) check() string {
 	a.started, a.val, a.pending, a.msg = true, v, true, ""
 	a.seq++
 	seq := a.seq
-	win := it.f.c.win
+	wake := it.f.c.Invalidator()
 	rules := async
 	var run func(i int)
 	run = func(i int) {
@@ -374,9 +374,7 @@ func (it *FormItemW) check() string {
 				a.pending = false
 			}
 			st.mu.Unlock()
-			if win != nil {
-				win.Invalidate()
-			}
+			wake()
 			return
 		}
 		rules[i].async(v, func(msg string) {
@@ -386,9 +384,7 @@ func (it *FormItemW) check() string {
 					a.msg, a.pending = msg, false
 				}
 				st.mu.Unlock()
-				if win != nil {
-					win.Invalidate()
-				}
+				wake()
 				return
 			}
 			run(i + 1)

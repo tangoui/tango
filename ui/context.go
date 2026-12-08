@@ -339,10 +339,15 @@ func (c *Context) Invalidate() {
 // Invalidator returns a function that requests a new frame. Unlike
 // Invalidate it is safe to call from any goroutine (background loaders,
 // network callbacks) and after the frame that obtained it has ended.
+// The frame counts as requested by the app, like Runner.Invalidate, so
+// the Runner may infer which parts changed instead of redrawing all.
 func (c *Context) Invalidator() func() {
-	w := c.win
+	w, r := c.win, c.runner
 	return func() {
 		if w != nil {
+			if r != nil {
+				r.invalidated.Store(true)
+			}
 			w.Invalidate()
 		}
 	}
