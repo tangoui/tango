@@ -4,12 +4,20 @@
 
 ## [未发布]
 
+## [0.7.0] - 2026-12-08
+
 ### 新增
 
 - `tan.json` 支持 `localizedNames`，可为 macOS、iOS、Linux 及 Windows 安装包配置多语言应用显示名。MSIX 的本地化需要 Windows SDK 中的 `makepri`。
 - `TransferW.DataVersion(v)` 缓存列表分组、搜索和计数。原地修改条目的键、标题或禁用状态时，请更新版本号。
 - `TreeSelectW.DataVersion(v)` 缓存值索引、父节点和下拉行范围。原地改值、增删或替换子节点（含懒加载），或改标签导致默认搜索匹配变化时，请更新版本号。
 - `MasonryW.DataVersion(v)` 复用项目高度和列分配。`ItemHeight`、`ItemColumn` 或用于查找测量高度的 `ItemKey` 结果变化时，请更新版本号。
+- 实验性的窗口视频接口：`paint.ExternalTexture` 新增 `Video` 字段，配合 `WindowVideoSource`、`WindowVideoFrame` 等类型，可在窗口自己的 GPU 设备上（Windows D3D11、Linux OpenGL）绘制应用视频帧，并按正常绘制顺序裁剪与合成。用法见 `docs/window-video.md`。
+- 固定选项的 Select 支持通过无障碍接口修改取值（含 Linux AT-SPI）。
+
+### 修复
+
+- TreeSelect 搜索后按回车选中，再用鼠标重新打开下拉时不再崩溃。
 
 ### 性能
 
@@ -598,7 +606,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.6.0...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tangoui/tango/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tangoui/tango/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/tangoui/tango/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tangoui/tango/compare/v0.4.0...v0.5.0
