@@ -206,7 +206,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		}
 	}
 
-	paintHints, unsafe, blur := scanDamageOps(r.list.Ops)
+	paintHints, unsafe, blur := scanDamageOps(r.list.Ops, c.fp.ownedImages)
 	declared := c.declared || paintHints
 	full = full || !declared && (!infer && !c.transitioning || unsafe || s.unsafe || c.animating)
 	s.unsafe = unsafe
@@ -714,16 +714,23 @@ func mergeDamage(rs []geom.Rect, view geom.Rect) []geom.Rect {
 }
 
 // scanDamageOps also detects drawing that can change without a different
-// node fingerprint. Images may be invalidated in place, and backdrop blur
-// reads the pixels underneath it.
-func scanDamageOps(ops []paint.Op) (hints, unsafe, blur bool) {
-	for _, op := range ops {
+// node fingerprint. Caller-owned images may be invalidated in place, and
+// backdrop blur reads the pixels underneath it. Widget-owned snapshots are
+// immutable and receive a new identity when their pixels change.
+func scanDamageOps(ops []paint.Op, ownedImages []int) (hints, unsafe, blur bool) {
+	for i, op := range ops {
 		switch op.(type) {
 		case paint.Damage, paint.ScrollRegion:
 			hints = true
 		case paint.BackdropBlur:
 			blur, unsafe = true, true
-		case paint.Image, paint.ExternalTexture:
+		case paint.Image:
+			if len(ownedImages) > 0 && ownedImages[0] == i {
+				ownedImages = ownedImages[1:]
+			} else {
+				unsafe = true
+			}
+		case paint.ExternalTexture:
 			unsafe = true
 		case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath,
 			paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text,

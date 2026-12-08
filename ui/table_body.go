@@ -569,8 +569,10 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 			l.Fill(geom.Rect{X: rr.X, Y: rr.Bottom() - 1, W: rr.W, H: 1}, geom.Radii{}, f.spl)
 		}
 	}
-	var cellIDs []ID
-	var cellLeaf []int
+	// Only pointer activation and focus reveal need the previous cell hit
+	// order. Reuse the row scratch space for those paths.
+	recordCells := ia.PressedNow || f.keeping()
+	cellIDs, cellLeaf := f.rowIDs[:0], f.rowLeaf[:0]
 	c.body(n, func() {
 		for pass := int8(0); pass < 3; pass++ {
 			for _, ce := range cells {
@@ -592,7 +594,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 				} else {
 					orv = &tblRowVis{pos: opos, sel: f.hasSelection() && f.selected(owner), stripe: t.striped && opos%2 == 1, style: f.rowStyle(owner.data)}
 				}
-				if id, ok := f.cell(owner, opos, ce, top, orv); ok {
+				if id, ok := f.cell(owner, opos, ce, top, orv); ok && recordCells {
 					cellIDs = append(cellIDs, id)
 					cellLeaf = append(cellLeaf, ce.col)
 				}

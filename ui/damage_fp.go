@@ -84,6 +84,7 @@ type fpNode struct {
 type fpState struct {
 	cur, prev     []fpNode   // this frame's records, the last frame's
 	prevOps       []paint.Op // the last frame's display list (records index it)
+	ownedImages   []int      // draw indices of immutable widget-owned bitmaps
 	prevHashed    bool       // prev's sums are computed
 	unbounded     bool       // a record uses drawing we cannot safely bound
 	prevUnbounded bool
@@ -99,6 +100,7 @@ type fpState struct {
 // stays in prevOps).
 func (s *fpState) fpBegin(last []paint.Op) []paint.Op {
 	s.cur = s.cur[:0]
+	s.ownedImages = s.ownedImages[:0]
 	s.parent = -1
 	ops := s.prevOps[:0]
 	s.prevOps = last

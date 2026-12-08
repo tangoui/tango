@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 func imgTestGradient(w, h int) *image.RGBA {
@@ -159,6 +160,61 @@ func TestImageDataVersionRefreshesPixels(t *testing.T) {
 		if got := d.Image().RGBAAt(10, 8); got != blue {
 			t.Fatalf("thumbnail after increment: got %v, want %v", got, blue)
 		}
+	}
+}
+
+func TestImageOwnedBitmapAllowsInferredDamage(t *testing.T) {
+	src := imgTestGradient(24, 16)
+	var imageID, buttonID ID
+	h := newFPHost(t, func(c *Context) {
+		imageID = Image(c, src).ID()
+		Gap(c, 12)
+		buttonID = Button(c, "Hover").Primary().ID()
+	}, geom.Size{W: 320, H: 200})
+	h.frame()
+	btn, _ := h.r.c.RectOf(buttonID)
+	thumb, _ := h.r.c.RectOf(imageID)
+	h.r.HandleEvent(input.Pointer{Kind: input.Move, Pos: btn.Center()})
+	if !h.frame() {
+		t.Fatal("button hover did not redraw partially with an image present")
+	}
+	for _, dirty := range h.r.lastDirty {
+		if dirty.Overlaps(damagePixels(thumb, 1)) {
+			t.Fatalf("unrelated hover damaged image: %v", h.r.lastDirty)
+		}
+	}
+	src = imgTestGradient(32, 24)
+	h.r.Invalidate()
+	if !h.frame() {
+		t.Fatal("image replacement did not redraw partially")
+	}
+	if dirty, _ := hints(h.r); !covered(dirty, thumb) {
+		t.Fatalf("image replacement left old drawing outside %v", dirty)
+	}
+}
+
+func TestImageOwnedBitmapKeepsCallerOwnedDrawingConservative(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	red, blue := color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}
+	img.SetRGBA(0, 0, red)
+	refresh := false
+	d := NewDriver(func(c *Context) {
+		Image(c, img).Size(20, 20)
+		if refresh {
+			c.InvalidateImage(img)
+		}
+		Div(c, layout.Size(20, 20)).Paint(func(l *paint.List, r geom.Rect) {
+			l.DrawImage(img, r, geom.Radii{})
+		})
+	}, DriverOptions{Width: 100, Height: 100})
+	if got := d.Frame().RGBAAt(10, 30); got != red {
+		t.Fatalf("caller-owned image before mutation: got %v, want %v", got, red)
+	}
+	img.SetRGBA(0, 0, blue)
+	refresh = true
+	d.Runner().Invalidate()
+	if got := d.Frame().RGBAAt(10, 30); got != blue || d.r.lastDirty != nil {
+		t.Fatalf("caller-owned image after mutation: got %v, want %v with full redraw", got, blue)
 	}
 }
 

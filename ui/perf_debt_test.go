@@ -16,16 +16,13 @@ type perfDebt struct {
 // perfDamageDebt lists the interactions above 2× the visible content area.
 // Measurements are from the batch 6 TestPerfDamage run.
 var perfDamageDebt = map[string]perfDebt{
-	"Compact":          {Measured: "dirty 2.31×", Why: "field feedback redraws the overlapping compact controls and their outlines"},
-	"FloatButton":      {Measured: "dirty 9.34×", Why: "the open action tooltip and its shadow reach beyond the button"},
-	"FloatButtonGroup": {Measured: "dirty 2.46×", Why: "the open action tooltip and its shadow reach beyond the button group"},
-	"Image":            {Measured: "dirty 33.75×", Why: "image pixels may change in place, so the frame is drawn whole"},
-	"Overlay":          {Measured: "dirty 2.68×", Why: "popup shadow extends past the content-area denominator"},
-	"Popconfirm":       {Measured: "dirty 2.30×", Why: "popup shadow extends past the content-area denominator"},
-	"Popover":          {Measured: "dirty 2.51×", Why: "popup shadow extends past the content-area denominator"},
-	"Switch":           {Measured: "dirty 2.02× on Linux CI, 1.83× on macOS", Why: "the press halo around the thumb is fixed while the narrower Linux font shrinks the content area", ByPlatform: true},
-	"TableDropdown":    {Measured: "dirty 3.03×", Why: "the filter popup and its shadow reach beyond the table header denominator"},
-	"Tooltip":          {Measured: "dirty 3.57×", Why: "popup shadow extends past the content-area denominator"},
+	"Compact":       {Measured: "dirty 2.31×", Why: "field feedback redraws the overlapping compact controls and their outlines"},
+	"Overlay":       {Measured: "dirty 2.68×", Why: "popup shadow extends past the content-area denominator"},
+	"Popconfirm":    {Measured: "dirty 2.30×", Why: "popup shadow extends past the content-area denominator"},
+	"Popover":       {Measured: "dirty 2.51×", Why: "popup shadow extends past the content-area denominator"},
+	"Switch":        {Measured: "dirty 2.02× on Linux CI, 1.83× on macOS", Why: "the press halo around the thumb is fixed while the narrower Linux font shrinks the content area", ByPlatform: true},
+	"TableDropdown": {Measured: "dirty 3.03×", Why: "the filter popup and its shadow reach beyond the table header denominator"},
+	"Tooltip":       {Measured: "dirty 3.57×", Why: "popup shadow extends past the content-area denominator"},
 }
 
 // perfTimeDebt is keyed by "Name/Scene". LogView's scenes are owned by

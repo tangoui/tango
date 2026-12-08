@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"testing"
 	"time"
 
@@ -96,6 +97,37 @@ func TestButtonHoverTransitionVerified(t *testing.T) {
 		t.Fatalf("hover transition did not settle after partial draws (%d of %d)", redraws, moving)
 	}
 	t.Logf("%d animation frames with inferred damage, %d partial draws", moving, redraws)
+}
+
+func TestFloatButtonShadowDamageVerified(t *testing.T) {
+	var id ID
+	h := newFPHost(t, func(c *Context) {
+		id = FloatButton(c).Primary().Tooltip("Help with floating actions").ID()
+	}, geom.Size{W: 440, H: 300})
+	h.frame()
+	button, _ := h.r.c.RectOf(id)
+	move := func(p geom.Point) {
+		h.r.HandleEvent(input.Pointer{Kind: input.Move, Pos: p})
+		h.frame()
+	}
+	move(button.Center())
+	if len(h.r.c.overlays) != 2 {
+		t.Fatal("tooltip did not open")
+	}
+	move(button.Center())
+	if dirty := h.r.lastDirty; dirty == nil || len(dirty) != 0 {
+		t.Fatalf("unchanged tooltip requested redraw: %v", dirty)
+	}
+	move(geom.Pt(5, 5))
+	if len(h.r.c.overlays) != 1 || h.r.lastDirty == nil {
+		t.Fatal("tooltip did not close with a partial redraw")
+	}
+	outside := image.Rect(410, 280, 440, 300)
+	for _, r := range h.r.lastDirty {
+		if r.Overlaps(outside) {
+			t.Fatalf("tooltip close redrew unchanged shadow away from the button: %v", h.r.lastDirty)
+		}
+	}
 }
 
 func TestUntrackedTimeDamageVerified(t *testing.T) {

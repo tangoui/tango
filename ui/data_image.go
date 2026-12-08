@@ -434,7 +434,7 @@ func (w *ImageW) paint(l *paint.List, r geom.Rect) {
 	scale := c.PixelScale()
 	k := imgKey{src: img, version: w.version, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(dst.W * scale))), h: int(math.Round(float64(dst.H * scale)))}
 	bm := w.st.thumb.get(k, func() *image.RGBA { return paint.ToRGBA(img) })
-	l.DrawImage(bm, dst, rad)
+	w.drawOwnedImage(l, bm, dst, rad)
 	if w.preview && !el {
 		a := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered), th.DurationSlow)
 		if a > 0.01 {
@@ -754,7 +754,11 @@ func (w *ImageW) previewOverlay() {
 			m := geom.RotateAround(ang*math.Pi/180, cen)
 			st.imgRect = m.Bounds(dst)
 			l.Transform(m)
-			l.DrawImage(src, dst, geom.Radii{})
+			if rgba, ok := img.(*image.RGBA); ok && rgba == src {
+				l.DrawImage(src, dst, geom.Radii{})
+			} else {
+				w.drawOwnedImage(l, src, dst, geom.Radii{})
+			}
 			l.Pop()
 			return
 		} else if int(q)%2 != 0 {
@@ -785,7 +789,17 @@ func (w *ImageW) drawPreview(l *paint.List, r geom.Rect, src *image.RGBA, cen ge
 	sh := float64(visR.H / dh * ih)
 	k := imgKey{src: src, version: w.version, sx: sx, sy: sy, sw: sw, sh: sh, w: int(math.Round(float64(visR.W * scale))), h: int(math.Round(float64(visR.H * scale)))}
 	bm := st.view.get(k, func() *image.RGBA { return src })
-	l.DrawImage(bm, visR, geom.Radii{})
+	w.drawOwnedImage(l, bm, visR, geom.Radii{})
+}
+
+// drawOwnedImage marks a private snapshot safe for fingerprint inference.
+// Its pixels must stay immutable for the lifetime of the display list.
+func (w *ImageW) drawOwnedImage(l *paint.List, img *image.RGBA, r geom.Rect, rad geom.Radii) {
+	i := len(l.Ops)
+	l.DrawImage(img, r, rad)
+	if len(l.Ops) != i {
+		w.c.fp.ownedImages = append(w.c.fp.ownedImages, i)
+	}
 }
 
 func imgSep(c *Context, tk *theme.ImageToken) {

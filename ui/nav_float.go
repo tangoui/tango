@@ -85,14 +85,6 @@ func FloatButton(c *Context) *FloatButtonW {
 	return f
 }
 
-func (f *FloatButtonW) size() (float32, float32) {
-	tk := &f.c.ThemeFor(theme.CompFloatButton).Components.FloatButton
-	if f.desc != "" {
-		return tk.Size, tk.DescriptionHeight
-	}
-	return tk.Size, tk.Size
-}
-
 func (f *FloatButtonW) build() {
 	c := f.c
 	th := c.ThemeFor(theme.CompFloatButton)
@@ -100,25 +92,28 @@ func (f *FloatButtonW) build() {
 	f.n = c.add("float-button", f.tipOr())
 	f.n.setRole(a11y.RoleButton).fill(f)
 	f.n.ln.NoStretch = true
-	f.n.ln.Measure = func(_, _ float32) geom.Size {
-		w, h := f.size()
-		return geom.Size{W: w, H: h}
-	}
 	f.ia = c.interact(f.n, true, input.CursorPointer)
 	id := f.n.id
-	f.n.paint = func(l *paint.List, r geom.Rect) {
-		inGroup := f.group != nil && f.group.square
-		rad := geom.Rad(r.W / 2)
-		if f.square || f.desc != "" {
-			rad = geom.Rad(tk.Radius)
-		}
+	inGroup := f.group != nil && f.group.square
+	if !inGroup && len(tk.Shadow) != 0 {
+		// Retain the shadow independently when only the face changes.
+		c.body(f.n, func() {
+			shadow := c.add("float-shadow", "")
+			flexbox.Apply(&shadow.ln.Style, layout.Abs(0, 0, 0, 0))
+			shadow.aHidden = true
+			shadow.paint = func(l *paint.List, r geom.Rect) {
+				l.Shadows(r, f.radii(r, tk), tk.Shadow)
+			}
+		})
+	}
+	f.n.over = func(l *paint.List, r geom.Rect) {
+		rad := f.radii(r, tk)
 		hov := c.Anim(id, "hover", b2f(f.ia.Hovered), th.DurationMid)
 		bg, fg := tk.Bg, tk.Color
 		if f.primary {
 			bg, fg = theme.Lerp(tk.PrimaryBg, tk.PrimaryHoverBg, hov), tk.PrimaryColor
 		}
 		if !inGroup {
-			l.Shadows(r, rad, tk.Shadow)
 			l.Fill(r, rad, bg)
 		}
 		if !f.primary && hov > 0 {
@@ -154,11 +149,22 @@ func (f *FloatButtonW) build() {
 		}
 	}
 	c.lazy(f.n, func() {
+		f.n.ln.Width, f.n.ln.Height = tk.Size, tk.Size
+		if f.desc != "" {
+			f.n.ln.Height = tk.DescriptionHeight
+		}
 		if f.tip == "" || !f.ia.Hovered {
 			return
 		}
 		navTooltipBubble(c, f.n.id, f.tip, InlineStart) // towards the page
 	})
+}
+
+func (f *FloatButtonW) radii(r geom.Rect, tk *theme.FloatButtonToken) geom.Radii {
+	if f.square || f.desc != "" {
+		return geom.Rad(tk.Radius)
+	}
+	return geom.Rad(r.W / 2)
 }
 
 func (f *FloatButtonW) tipOr() string { return "float" }
