@@ -385,8 +385,14 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 		if w.typing {
 			shown += bubbleCaret
 		}
-		if w.useMarkdown() {
+		var cache *bubbleTextCache
+		markdown := w.useMarkdown()
+		if !w.typing && (markdown || len(shown) <= bubbleTextMaxBytes) {
+			cache = State[bubbleTextCache](c, bubbleTextCacheID, nil)
+		}
+		if markdown {
 			md := Markdown(c, shown)
+			md.textCache = cache
 			if fg != th.Text {
 				md.Color(fg)
 			}
@@ -395,7 +401,13 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 			}
 			return
 		}
-		RichText(c, Span{Text: shown}).Pre().Selectable().Color(fg)
+		var rich *RichTextW
+		if cache != nil {
+			rich = cache.plain(c, shown)
+		} else {
+			rich = RichText(c, Span{Text: shown})
+		}
+		rich.Pre().Selectable().Color(fg)
 	})
 }
 

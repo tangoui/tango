@@ -50,7 +50,7 @@ var perfTimeDebt = map[string]perfDebt{
 	// Batch 4: the viewports build less work, but these scenarios still
 	// inspect caller data or execute caller builders at collection scale.
 	"AvatarGroup/Large100k": {Measured: "17.59ms (budget 231.75µs)", Why: "Body builds every avatar to count and fold them; Items with Max builds only the shown ones (LargeVersioned)"},
-	"BubbleList/Large100k":  {Measured: "5.44ms (budget 633.55µs)", Why: "per-frame key callbacks and height lookups for message positions without DataVersion (LargeVersioned)"},
+	"BubbleList/Large100k":  {Measured: "5.44ms (budget 633.55µs)", Why: "visible paragraphs reuse layout, but without DataVersion each frame still looks up all message keys and heights"},
 	"Masonry/Large100k":     {Measured: "339.60µs (budget 106.56µs)", Why: "per-frame ItemHeight callback for each item"},
 	"Transfer/Large100k":    {Measured: "280.41µs (budget 145.32µs)", Why: "scans current items for side membership and duplicate-key counts"},
 	"TreeSelect/Large100k":  {Measured: "314.34µs (budget 30.84µs)", Why: "walks the live tree for the selection label and expanded row ranges"},

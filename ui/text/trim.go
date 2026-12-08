@@ -13,7 +13,7 @@ func TrimFontCaches() {
 	reg.mu.Lock()
 	reg.sysBuilt = false
 	reg.system, reg.mono, reg.eng = nil, nil, nil
-	reg.version++
+	reg.advanceVersion()
 	reg.mu.Unlock()
 	trimFaceTable()
 	clearCache()

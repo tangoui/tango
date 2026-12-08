@@ -34,6 +34,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/tangoui/tango/ui/internal/fontrevision"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -212,6 +213,12 @@ type registry struct {
 
 var reg = &registry{engineOn: engineMode}
 
+// advanceVersion runs under reg.mu after changing the font configuration.
+func (r *registry) advanceVersion() {
+	r.version++
+	fontrevision.Advance()
+}
+
 // RegisterFont adds a TTF/OTF/TTC font under family. Faces registered by the
 // app take priority over system fonts; registering several families builds
 // your own fallback chain (first registered wins). Variable fonts with a
@@ -240,7 +247,7 @@ func RegisterFont(familyName string, data []byte) error {
 	} else {
 		reg.user = append(reg.user, fm)
 	}
-	reg.version++
+	reg.advanceVersion()
 	reg.mu.Unlock()
 	clearCache()
 	return nil
@@ -252,7 +259,7 @@ func RegisterFont(familyName string, data []byte) error {
 func UseSystemFonts(on bool) {
 	reg.mu.Lock()
 	reg.disabled = !on
-	reg.version++
+	reg.advanceVersion()
 	reg.mu.Unlock()
 	clearCache()
 }

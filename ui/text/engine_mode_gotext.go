@@ -32,7 +32,7 @@ func useSystemEngine(on bool) (prev bool) {
 	changed := prev != on
 	reg.engineOn = on
 	if changed {
-		reg.version++
+		reg.advanceVersion()
 	}
 	reg.mu.Unlock()
 	if changed {

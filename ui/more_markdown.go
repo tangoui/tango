@@ -915,6 +915,7 @@ type MarkdownW struct {
 	hl           CodeHighlighter
 	hlSet        bool
 	col          theme.Color // body text color (zero: theme Text)
+	textCache    *bubbleTextCache
 }
 
 type mdCache struct {
@@ -1112,7 +1113,43 @@ func (m *MarkdownW) bodyLineH() float32 {
 }
 
 func (m *MarkdownW) rich(src string, base Span, size, lineH float32, col theme.Color) *RichTextW {
-	parts := mdInlines(src, base, m.c.Locale().Markdown.ImagePrefix, m.refs)
+	w := m.richText(src, base).Size(size)
+	w.lineH = lineH
+	if !m.noSelect {
+		w.Selectable()
+	}
+	if col.A > 0 {
+		w.Color(col)
+	}
+	if u := w.ClickedLink(); u != "" {
+		m.clicked = u
+	}
+	w.n.setName(w.n.label)
+	return w
+}
+
+func (m *MarkdownW) richText(src string, base Span) *RichTextW {
+	prefix := m.c.Locale().Markdown.ImagePrefix
+	if cache := m.textCache; cache != nil && m.images == nil && m.resolveImage == nil &&
+		len(m.refs) == 0 && len(src)+len(prefix) <= bubbleTextMaxBytes {
+		key := bubbleTextKey{src: src, base: base, imagePrefix: prefix}
+		p := cache.entries[key]
+		if p == nil {
+			key.src, key.imagePrefix = strings.Clone(src), strings.Clone(prefix)
+			spans, _ := m.richSpans(key.src, base, key.imagePrefix)
+			p = cache.put(key, spans)
+		}
+		return p.rich(m.c)
+	}
+
+	spans, images := m.richSpans(src, base, prefix)
+	w := RichText(m.c, spans...)
+	w.images = images
+	return w
+}
+
+func (m *MarkdownW) richSpans(src string, base Span, prefix string) ([]Span, map[int]richImage) {
+	parts := mdInlines(src, base, prefix, m.refs)
 	spans := make([]Span, 0, len(parts))
 	var images map[int]richImage
 	for _, p := range parts {
@@ -1136,20 +1173,7 @@ func (m *MarkdownW) rich(src string, base Span, size, lineH float32, col theme.C
 	if images == nil {
 		spans = mdMerge(spans)
 	}
-	w := RichText(m.c, spans...).Size(size)
-	w.lineH = lineH
-	w.images = images
-	if !m.noSelect {
-		w.Selectable()
-	}
-	if col.A > 0 {
-		w.Color(col)
-	}
-	if u := w.ClickedLink(); u != "" {
-		m.clicked = u
-	}
-	w.n.setRole(a11y.RoleParagraph).setName(PlainText(spans))
-	return w
+	return spans, images
 }
 
 // blocks renders bs; base carries inherited inline style (quote color).

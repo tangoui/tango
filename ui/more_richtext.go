@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"github.com/tangoui/tango/ui/a11y"
 	"strings"
 	"unicode"
 
+	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
@@ -61,6 +61,8 @@ type RichTextW struct {
 	sel     bool // selectable
 	inter   bool // registered for hit testing
 	z       *lazy
+
+	paragraph *bubbleParagraph
 }
 
 type moreRichState struct {
@@ -81,6 +83,10 @@ type moreRichLink struct {
 //
 //	ui.RichText(c, ui.Span{Text: "普通、"}, ui.Span{Text: "加粗", Bold: true}, ui.Span{Text: "链接", Link: "https://…"})
 func RichText(c *Context, spans ...Span) *RichTextW {
+	return newRichText(c, PlainText(spans), spans)
+}
+
+func newRichText(c *Context, label string, spans []Span) *RichTextW {
 	w := &RichTextW{c: c, spans: spans}
 	for _, s := range spans {
 		if s.Link != "" {
@@ -88,7 +94,7 @@ func RichText(c *Context, spans ...Span) *RichTextW {
 			break
 		}
 	}
-	w.n = c.add("richtext", PlainText(spans))
+	w.n = c.add("richtext", label)
 	measure := func(maxW, _ float32) geom.Size {
 		lay := w.layout(maxW)
 		return geom.Size{W: lay.w, H: lay.h}
@@ -460,16 +466,21 @@ func moreLastRune(s string) rune {
 }
 
 func (w *RichTextW) layout(maxW float32) *moreRichLayout {
-	for _, l := range w.cache {
+	cache := &w.cache
+	if w.paragraph != nil {
+		cache = w.bubbleLayouts()
+	}
+	for _, l := range *cache {
 		if l.maxW == maxW {
 			return l
 		}
 	}
 	lay := w.doLayout(maxW)
-	if len(w.cache) >= 3 {
-		w.cache = w.cache[1:]
+	if len(*cache) == 3 {
+		copy(*cache, (*cache)[1:])
+		*cache = (*cache)[:2]
 	}
-	w.cache = append(w.cache, lay)
+	*cache = append(*cache, lay)
 	return lay
 }
 
