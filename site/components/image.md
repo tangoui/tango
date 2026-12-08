@@ -67,6 +67,8 @@ func gallery(c *ui.Context, imgs []image.Image) {
 
 给内容图设置 `Alt` 或 `A11yLabel`；装饰图可使用空替代文本。预览组的索引必须对应图片数组。大图应在进入页面前缩放，避免在即时模式中反复解码。
 
+`Image` 会缓存按显示尺寸缩放后的位图。如果应用原地修改同一个 `*image.RGBA` 的像素（例如画板、实时预览），每次构建都传 `DataVersion(v)`，改完像素后把 `v` 加一并请求一帧，缩略图和预览才会刷新；换成新的图片值则不需要版本号。
+
 ## 示例代码
 
 <!--@include: ./_gen/image-examples.md-->
