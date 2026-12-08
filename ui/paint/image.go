@@ -3,6 +3,7 @@ package paint
 import (
 	"bufio"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/draw"
@@ -162,23 +163,33 @@ func resampleTaller(dst, src *image.RGBA, sy, ky float64, xi [][2]int, xf []uint
 	}
 }
 
-// halve downsamples by two with a box filter.
+// halve downsamples by two with a box filter. Resample calls it when
+// both source dimensions are at least two.
 func halve(s *image.RGBA) *image.RGBA {
-	sw, sh := s.Bounds().Dx(), s.Bounds().Dy()
-	w, h := max(1, sw/2), max(1, sh/2)
-	d := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		y0, y1 := min(2*y, sh-1), min(2*y+1, sh-1)
-		for x := 0; x < w; x++ {
-			x0, x1 := min(2*x, sw-1), min(2*x+1, sw-1)
-			for c := 0; c < 4; c++ {
-				v := int(s.Pix[y0*s.Stride+x0*4+c]) + int(s.Pix[y0*s.Stride+x1*4+c]) +
-					int(s.Pix[y1*s.Stride+x0*4+c]) + int(s.Pix[y1*s.Stride+x1*4+c])
-				d.Pix[y*d.Stride+x*4+c] = uint8((v + 2) / 4)
-			}
+	w, h := s.Rect.Dx()/2, s.Rect.Dy()/2
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		top := s.Pix[(2*y)*s.Stride:][:8*w]
+		bottom := s.Pix[(2*y+1)*s.Stride:][:8*w]
+		out := dst.Pix[y*dst.Stride:][:4*w]
+		for x := range w {
+			a := binary.LittleEndian.Uint64(top[x*8:])
+			b := binary.LittleEndian.Uint64(bottom[x*8:])
+			// Alternate channels occupy separate 16-bit lanes.
+			const mask = 0x00ff00ff00ff00ff
+			rb := (a & mask) + (b & mask)
+			ga := ((a >> 8) & mask) + ((b >> 8) & mask)
+			pixel := averagePixelPair(rb) | averagePixelPair(ga)<<8
+			binary.LittleEndian.PutUint32(out[x*4:], pixel)
 		}
 	}
-	return d
+	return dst
+}
+
+func averagePixelPair(pairs uint64) uint32 {
+	// Sum the two column pairs, round and divide each lane by four.
+	const mask, round = 0x00ff00ff, 0x00020002
+	return ((uint32(pairs) + uint32(pairs>>32) + round) >> 2) & mask
 }
 
 // Orient mirrors src (flipX horizontally, flipY vertically) and then

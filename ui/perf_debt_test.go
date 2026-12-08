@@ -46,6 +46,8 @@ var perfDamageDebt = map[string]perfDebt{
 // CheckAll, CheckboxGroup, RadioGroup, ToggleGroup, InputTag, Segmented,
 // Collapse, Descriptions, Timeline, Carousel, RichText, Markdown) are NA
 // with an "unrealistic:" / "closure:" reason (virtualization proposal §5).
+// Image/Interact exercises enlargement (96×64 into 240×160 at 2× scale).
+// Large reductions use the box prefilter and are measured separately.
 var perfTimeDebt = map[string]perfDebt{
 	// Batch 4: the viewports build less work, but these scenarios still
 	// inspect caller data or execute caller builders at collection scale.

@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"math/rand"
 	"testing"
 )
 
@@ -95,4 +96,77 @@ func TestOrientBoundsAndFlip(t *testing.T) {
 	if f := Orient(src, 0, false, true); f.RGBAAt(0, 1).R != 255 {
 		t.Fatal("flipY misplaced pixel")
 	}
+}
+
+func TestResampleMatchesScalarPixels(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 45, 39))
+	rng := rand.New(rand.NewSource(5))
+	for y := range 39 {
+		for x := range 45 {
+			a := rng.Intn(256)
+			src.SetRGBA(x, y, color.RGBA{R: uint8(rng.Intn(a + 1)), G: uint8(rng.Intn(a + 1)), B: uint8(rng.Intn(a + 1)), A: uint8(a)})
+		}
+	}
+	// Keep the origin, odd dimensions, and a stride larger than the crop.
+	crop := src.SubImage(image.Rect(0, 0, 41, 35)).(*image.RGBA)
+	for _, tc := range []struct {
+		name           string
+		w, h           int
+		sx, sy, sw, sh float64
+	}{
+		{"identity", 41, 35, 0, 0, 41, 35},
+		{"one_axis", 60, 21, -0.4, 0.8, 42, 33},
+		{"fractional", 26, 23, 2.75, 1.5, 34, 32},
+		{"one_prefilter_pass", 16, 12, 1.75, -0.25, 38, 35},
+		{"multiple_prefilter_passes", 3, 4, -1.25, 2.5, 41, 34},
+		{"one_pixel", 1, 1, 0, 0, 41, 35},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Resample(crop, tc.sx, tc.sy, tc.sw, tc.sh, tc.w, tc.h)
+			want := scalarResample(crop, tc.sx, tc.sy, tc.sw, tc.sh, tc.w, tc.h)
+			if !bytes.Equal(got.Pix, want.Pix) {
+				t.Fatalf("RGBA pixels differ for %s", tc.name)
+			}
+		})
+	}
+}
+
+func scalarResample(src *image.RGBA, sx, sy, sw, sh float64, w, h int) *image.RGBA {
+	for sw/float64(w) > 2 && sh/float64(h) > 2 && src.Rect.Dx() > 1 && src.Rect.Dy() > 1 {
+		dst := image.NewRGBA(image.Rect(0, 0, src.Rect.Dx()/2, src.Rect.Dy()/2))
+		for y := range dst.Rect.Dy() {
+			for x := range dst.Rect.Dx() {
+				a := src.PixOffset(2*x, 2*y)
+				b := src.PixOffset(2*x, 2*y+1)
+				d := dst.PixOffset(x, y)
+				for c := range 4 {
+					sum := int(src.Pix[a+c]) + int(src.Pix[a+4+c]) + int(src.Pix[b+c]) + int(src.Pix[b+4+c])
+					dst.Pix[d+c] = uint8((sum + 2) / 4)
+				}
+			}
+		}
+		src = dst
+		sx, sy, sw, sh = sx/2, sy/2, sw/2, sh/2
+	}
+	axis := func(start, scale float64, pixel, length int) (int, int, int) {
+		p := max(0, min(start+(float64(pixel)+0.5)*scale-0.5, float64(length-1)))
+		i := int(p)
+		return i, min(i+1, length-1), int(256 * (p - float64(i)))
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		y0, y1, wy := axis(sy, sh/float64(h), y, src.Rect.Dy())
+		for x := range w {
+			x0, x1, wx := axis(sx, sw/float64(w), x, src.Rect.Dx())
+			a, b := src.PixOffset(x0, y0), src.PixOffset(x1, y0)
+			c, d := src.PixOffset(x0, y1), src.PixOffset(x1, y1)
+			o := dst.PixOffset(x, y)
+			for i := range 4 {
+				top := int(src.Pix[a+i])*(256-wx) + int(src.Pix[b+i])*wx
+				bottom := int(src.Pix[c+i])*(256-wx) + int(src.Pix[d+i])*wx
+				dst.Pix[o+i] = uint8((top*(256-wy) + bottom*wy + 32768) >> 16)
+			}
+		}
+	}
+	return dst
 }
