@@ -266,6 +266,14 @@ func TryMatchStartNoCaptures(re Regexp, s string, rs []rune, dst []int) ([]int, 
 				return append(dst[:0], 0, end), nil
 			}
 		}
+		if r.hasFirst {
+			// The anchored pattern cannot match an empty string. FindString
+			// uses RE2's own scratch for the span and returns a substring.
+			if match := r.re.FindString(s); len(match) != 0 {
+				return append(dst[:0], 0, len(match)), nil
+			}
+			return nil, nil
+		}
 		return r.re.FindStringIndex(s), nil
 	case *backtrackRegexp:
 		if r.rejectASCII(s) {
