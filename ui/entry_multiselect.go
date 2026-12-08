@@ -3,6 +3,7 @@ package ui
 import (
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
@@ -513,14 +514,37 @@ func (m *msTextW) of(c *Context, src []Option, ver int) *msTextW {
 	}
 	m.est = slices.Grow(m.est[:0], len(src))[:len(src)]
 	m.exact = slices.Grow(m.exact[:0], len(src))[:len(src)]
+	var prefix string
+	var prefixW float32
+	prev := rune(-1)
+	if len(src) > 1 {
+		first, last := src[0].Label, src[len(src)-1].Label
+		n := 0
+		for n < min(len(first), len(last)) && first[n] == last[n] && first[n] >= ' ' && first[n] < 0x7f {
+			n++
+		}
+		if n >= 4 {
+			prefix = first[:n]
+			prefixW, _ = m.pw.width(prefix)
+			prev = rune(prefix[n-1])
+		}
+	}
 	nan := float32(math.NaN())
 	for i := range src {
 		m.exact[i] = nan
-		if w, ok := m.pw.width(src[i].Label); ok {
+		label := src[i].Label
+		var w float32
+		var ok bool
+		if suffix, shared := strings.CutPrefix(label, prefix); shared {
+			w, ok = m.pw.widthAfter(suffix, prefixW, prev)
+		} else {
+			w, ok = m.pw.width(label)
+		}
+		if ok {
 			m.est[i] = w
 			continue
 		}
-		w := text.Width(src[i].Label, st)
+		w = text.Width(label, st)
 		m.est[i], m.exact[i] = w, w
 	}
 	m.src, m.n, m.ver, m.theme = p, len(src), ver, c.Theme

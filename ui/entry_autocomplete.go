@@ -195,7 +195,9 @@ func (w *AutoCompleteW) options() msView {
 		return msAll(w.opts) // already filtered by the server
 	}
 	q := strings.ToLower(*w.val)
-	return w.st.filt.get(w.opts, *w.val, w.version, w.virt, func(o *Option) bool { return strings.Contains(strings.ToLower(o.Label), q) })
+	return w.st.filt.get(w.opts, *w.val, w.version, w.virt, func(o *Option) bool {
+		return strings.Contains(o.Label, q) || strings.Contains(strings.ToLower(o.Label), q)
+	})
 }
 
 // busy reports whether the dropdown shows the loading row instead of opts.

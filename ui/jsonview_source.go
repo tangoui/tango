@@ -106,44 +106,31 @@ func (s *jsonSource) Roots() []ValueNode {
 	if i >= len(s.data) {
 		return nil
 	}
-	return []ValueNode{s.node(i)}
+	end, count := jsonSkip(s.data, i)
+	return []ValueNode{s.node(i, end, count)}
 }
 
-// node describes the value at offset i.
-func (s *jsonSource) node(i int) ValueNode {
+// node describes the value whose bounds and child count were found by jsonSkip.
+func (s *jsonSource) node(i, end, count int) ValueNode {
 	d := s.data
 	n := ValueNode{Ref: i}
 	switch d[i] {
 	case '{':
-		n.Kind = ValueObject
-		_, n.Count = jsonSkip(d, i)
+		n.Kind, n.Count = ValueObject, count
 	case '[':
-		n.Kind = ValueArray
-		_, n.Count = jsonSkip(d, i)
+		n.Kind, n.Count = ValueArray, count
 	case '"':
 		n.Kind = ValueString
-		end, _ := jsonSkip(d, i)
 		n.Value = jsonShort(jsonString(d[i:end]), jsonValueMax)
 	case 't', 'f':
-		n.Kind, n.Value = ValueBool, string(d[i:i+jsonLitLen(d[i])])
+		n.Kind, n.Value = ValueBool, string(d[i:end])
 	case 'n':
 		n.Kind, n.Value = ValueNull, "null"
 	default:
 		n.Kind = ValueNumber
-		end, _ := jsonSkip(d, i)
 		n.Value = string(d[i:end])
 	}
 	return n
-}
-
-func jsonLitLen(c byte) int {
-	switch c {
-	case 't':
-		return 4
-	case 'f':
-		return 5
-	}
-	return 4
 }
 
 func (s *jsonSource) Children(parent *ValueNode, from, to int) ([]ValueNode, bool) {
@@ -159,30 +146,37 @@ func (s *jsonSource) Children(parent *ValueNode, from, to int) ([]ValueNode, boo
 	}
 	d := s.data
 	obj := d[off] == '{'
-	s.mu.Lock()
-	cp, have := s.ckpt[off]
-	if !have {
-		cp = s.index(off)
-		s.ckpt[off] = cp
-	}
-	s.mu.Unlock()
 	k := from / jsonCheckpoint
-	if k >= len(cp) {
-		return nil, true
+	i, idx := jsonWS(d, off+1), k*jsonCheckpoint
+	// Requests in the first block can scan straight from the opening
+	// delimiter. Build checkpoints only when seeking to a later block.
+	if k > 0 {
+		s.mu.Lock()
+		cp, have := s.ckpt[off]
+		if !have {
+			cp = s.index(off)
+			s.ckpt[off] = cp
+		}
+		s.mu.Unlock()
+		if k >= len(cp) {
+			return nil, true
+		}
+		i = cp[k]
 	}
-	i, idx := cp[k], k*jsonCheckpoint
 	out := make([]ValueNode, 0, to-from)
 	for idx < to && i < len(d) {
 		var name string
 		if obj {
 			end, _ := jsonSkip(d, i)
-			name = jsonString(d[i:end])
+			if idx >= from {
+				name = jsonString(d[i:end])
+			}
 			i = jsonWS(d, end)
 			i = jsonWS(d, i+1) // ':'
 		}
-		end, _ := jsonSkip(d, i)
+		end, count := jsonSkip(d, i)
 		if idx >= from {
-			n := s.node(i)
+			n := s.node(i, end, count)
 			if obj {
 				n.Name = name
 			} else {

@@ -112,7 +112,11 @@ func (p *pairWidths) kern(a, b rune) float32 {
 // width returns the estimated width of s, or ok = false when s has a rune
 // the model does not fit.
 func (p *pairWidths) width(s string) (w float32, ok bool) {
-	prev := rune(-1)
+	return p.widthAfter(s, 0, -1)
+}
+
+// widthAfter continues an estimate from a prefix's width and last rune.
+func (p *pairWidths) widthAfter(s string, w float32, prev rune) (float32, bool) {
 	for _, r := range s {
 		if !estimable(r) {
 			return 0, false

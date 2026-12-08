@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -183,17 +184,16 @@ func (st *codeBlockState) sync(code string) {
 	}
 	st.code = code
 	st.ver++
-	st.starts = append(st.starts[:0], 0)
-	st.cells = st.cells[:0]
-	prev := 0
-	for i := 0; i < len(code); i++ {
-		if code[i] == '\n' {
-			st.cells = append(st.cells, int32(txvCells(code[prev:i])))
-			prev = i + 1
-			st.starts = append(st.starts, prev)
-		}
+	lines := strings.Count(code, "\n") + 1
+	st.starts = slices.Grow(st.starts[:0], lines)[:lines]
+	st.cells = slices.Grow(st.cells[:0], lines)[:lines]
+	remaining := code
+	for i := range lines {
+		line, rest, _ := strings.Cut(remaining, "\n")
+		st.starts[i] = len(code) - len(remaining)
+		st.cells[i] = int32(txvCells(line))
+		remaining = rest
 	}
-	st.cells = append(st.cells, int32(txvCells(code[prev:])))
 	st.spans = nil
 	st.wrapIndex = nil
 }

@@ -252,24 +252,45 @@ func (w *VirtualTreeW) dataKey() fillVTData {
 	return k
 }
 
+func fillVTCount(nodes []TreeNode) int {
+	n := len(nodes)
+	for i := range nodes {
+		if children := nodes[i].Children; len(children) != 0 {
+			n += fillVTCount(children)
+		}
+	}
+	return n
+}
+
 // fillVTIndex builds the preorder index of nodes.
-func fillVTIndex(nodes []TreeNode) ([]fillVTItem, map[string]int32) {
-	var items []fillVTItem
+func fillVTIndex(nodes []TreeNode) []fillVTItem {
+	items := make([]fillVTItem, 0, fillVTCount(nodes))
 	var rec func(ns []TreeNode, depth, parent int32)
 	rec = func(ns []TreeNode, depth, parent int32) {
 		for i := range ns {
 			me := int32(len(items))
 			items = append(items, fillVTItem{n: &ns[i], depth: depth, parent: parent})
-			rec(ns[i].Children, depth+1, me)
+			if children := ns[i].Children; len(children) != 0 {
+				rec(children, depth+1, me)
+			}
 			items[me].end = int32(len(items))
 		}
 	}
 	rec(nodes, 0, -1)
-	index := make(map[string]int32, len(items))
-	for i := range items {
-		index[items[i].n.Key] = int32(i)
+	return items
+}
+
+// itemForKey builds the lookup map when keyboard navigation, checking or a
+// programmatic scroll first needs it. Painting rows uses the preorder index.
+func (st *fillVTState) itemForKey(key string) (int32, bool) {
+	if st.index == nil {
+		st.index = make(map[string]int32, len(st.items))
+		for i, item := range st.items {
+			st.index[item.n.Key] = int32(i)
+		}
 	}
-	return items, index
+	i, ok := st.index[key]
+	return i, ok
 }
 
 func (w *VirtualTreeW) prepare() {
@@ -279,7 +300,7 @@ func (w *VirtualTreeW) prepare() {
 		return
 	}
 	st.data = k
-	st.items, st.index = fillVTIndex(w.nodes)
+	st.items, st.index = fillVTIndex(w.nodes), nil
 	st.lower = nil
 	st.filterVer++
 	st.query = "\x00" // recompute the filter
@@ -332,7 +353,7 @@ func (w *VirtualTreeW) setExpanded(key string, on bool) {
 // collapseSiblings collapses the expanded siblings of key (Accordion).
 func (w *VirtualTreeW) collapseSiblings(key string) {
 	st := w.st
-	i, ok := st.index[key]
+	i, ok := st.itemForKey(key)
 	if !ok {
 		return
 	}
@@ -382,7 +403,7 @@ func (w *VirtualTreeW) syncChecked() {
 	n := len(st.items)
 	st.full, st.half = make([]bool, n), make([]bool, n)
 	for _, k := range app {
-		if i, ok := st.index[k]; ok {
+		if i, ok := st.itemForKey(k); ok {
 			st.full[i] = true
 		}
 	}
@@ -592,7 +613,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 		w.syncChecked()
 	}
 	if w.scrollTo != "" {
-		if i, ok := st.index[w.scrollTo]; ok {
+		if i, ok := st.itemForKey(w.scrollTo); ok {
 			for p := st.items[i].parent; p >= 0; p = st.items[p].parent {
 				w.setExpanded(st.items[p].n.Key, true)
 			}
@@ -635,7 +656,7 @@ func (w *VirtualTreeW) build() {
 	w.sb.s.extent.Y = total
 	view := fillViewH(w.sb, w.height)
 	if st.reveal {
-		if i, ok := st.index[st.cursor]; ok {
+		if i, ok := st.itemForKey(st.cursor); ok {
 			if r := fillVTRowOf(rows, i); r >= 0 {
 				top := float64(r) * rh
 				if st.revealCenter {
@@ -665,7 +686,7 @@ func (w *VirtualTreeW) handleKeys(keys []input.KeyEvent) {
 		return
 	}
 	idx := -1
-	if i, ok := st.index[st.cursor]; ok {
+	if i, ok := st.itemForKey(st.cursor); ok {
 		idx = fillVTRowOf(rows, i)
 	}
 	page := max(1, int(w.height/w.rowHeight())-1)
@@ -675,7 +696,7 @@ func (w *VirtualTreeW) handleKeys(keys []input.KeyEvent) {
 		}
 		if idx < 0 {
 			idx = 0
-			if i, ok := st.index[*w.current]; ok {
+			if i, ok := st.itemForKey(*w.current); ok {
 				if r := fillVTRowOf(rows, i); r >= 0 {
 					idx = r
 				}
