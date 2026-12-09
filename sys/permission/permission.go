@@ -1,5 +1,5 @@
 // Package permission queries and requests runtime permissions with one
-// API on iOS and Android.
+// API on iOS and Android and checks screen recording access on desktop.
 //
 //	st, err := permission.Check(a, permission.Camera)
 //	if st == permission.NotDetermined {
@@ -18,7 +18,7 @@
 // tan generates them from "permissions" in tan.json.
 //
 // Functions return ErrUnsupported where the backend has no runtime
-// permissions (desktop) or does not know the permission, and
+// permissions or does not know the permission, and
 // tango.ErrNotRunning after the app quit. On Android call Request from a
 // goroutine, not from a main-thread callback.
 package permission
@@ -44,6 +44,9 @@ const (
 	LocationAlways = platform.PermLocationAlways // also in the background
 	Notifications  = platform.PermNotifications
 	Microphone     = platform.PermMicrophone
+	// ScreenRecording is desktop capture access. Wayland grants access to
+	// a selected monitor, and may prompt again when that grant expires.
+	ScreenRecording = platform.PermScreenRecording
 )
 
 // Status of a permission: "granted", "denied", "limited", "notDetermined".
@@ -57,7 +60,7 @@ const (
 )
 
 // All lists every Kind.
-var All = []Kind{Camera, Photos, Location, LocationAlways, Notifications, Microphone}
+var All = []Kind{Camera, Photos, Location, LocationAlways, Notifications, Microphone, ScreenRecording}
 
 // Check returns the current status without prompting.
 func Check(a *tango.App, k Kind) (Status, error) {

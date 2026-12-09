@@ -8,6 +8,8 @@
 import "github.com/tangoui/tango/sys/permission"
 ```
 
+桌面屏幕录制权限用 `permission.ScreenRecording` 查询和请求，见 [屏幕采集](./screencap)。
+
 ## 用法
 
 ```go

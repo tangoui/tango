@@ -14,6 +14,7 @@ Desktop backends are verified on macOS hardware and covered by CI smoke tests on
 | [hotkey](/guide/system/hotkey) | Global and in-page shortcuts | `Hotkey` |
 | [ime](/guide/system/ime) | System input methods (experimental) | |
 | [screen](/guide/system/screen) | Displays, primary display and display at a point | `Screens` |
+| [screencap](/en/guide/system/screencap) | Desktop screenshots and frame capture | |
 | [theme](/guide/system/theme) | Light/dark mode, accent color and page synchronization | `Theme` |
 | [shell](/guide/system/shell) | Open URLs and files or reveal them in the file manager | `Shell` |
 | [appctl](/guide/system/appctl) | Visibility, badge, progress, attention and Dock icon | `App` |

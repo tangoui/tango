@@ -8,6 +8,7 @@ pkg github.com/tangoui/tango/sys/permission, const Microphone Kind = "microphone
 pkg github.com/tangoui/tango/sys/permission, const NotDetermined Status = "notDetermined"
 pkg github.com/tangoui/tango/sys/permission, const Notifications Kind = "notifications"
 pkg github.com/tangoui/tango/sys/permission, const Photos Kind = "photos"
+pkg github.com/tangoui/tango/sys/permission, const ScreenRecording Kind = "screen-recording"
 pkg github.com/tangoui/tango/sys/permission, func Check(*tango.App, Kind) (Status, error)
 pkg github.com/tangoui/tango/sys/permission, func Request(*tango.App, Kind) (Status, error)
 pkg github.com/tangoui/tango/sys/permission, type Kind = internal/platform.Permission

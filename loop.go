@@ -335,6 +335,7 @@ const quitWait = time.Second
 
 func init() {
 	corehook.IsMain = func(app any) bool { return app.(*App).isMain() }
+	corehook.AppDone = func(app any) <-chan struct{} { return app.(*App).closedCh }
 	corehook.OnQuitStart = func(app any, fn func()) {
 		a := app.(*App)
 		if a.quitStarted {

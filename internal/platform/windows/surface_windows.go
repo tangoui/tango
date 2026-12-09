@@ -123,6 +123,7 @@ func (b *Backend) newWindow(id platform.SurfaceID, opts platform.SurfaceOptions,
 		}
 		return nil, fmt.Errorf("tango: CreateWindowExW: %v", err)
 	}
+	captureExcludeNewWindow(hwnd)
 	s.hwnd = hwnd
 	b.surfaces[hwnd] = s
 	b.byID[id] = s

@@ -23,6 +23,7 @@
 | [hotkey](./hotkey) | 全局快捷键、窗口内快捷键 | `Hotkey`（Hotkeys） |
 | [ime](./ime) | 系统输入法（实验性） | — |
 | [screen](./screen) | 显示器列表、主屏、坐标所在屏 | `Screens`（Info） |
+| [screencap](./screencap) | 桌面截图和连续采集 | — |
 | [theme](./theme) | 深浅色、强调色、同步到页面 | `Theme`（Info） |
 | [shell](./shell) | 打开 URL / 文件、在文件管理器中显示 | `Shell`（OpenURL / OpenPath） |
 | [appctl](./appctl) | 隐藏/显示应用、徽标、进度、请求注意、Dock 图标 | `App`（AppControl） |

@@ -20,8 +20,10 @@ type backend struct {
 	host        platform.Host
 	opts        platform.AppOptions
 
-	loaded      atomic.Bool // native libraries bound, gtk initialised
-	wakePending atomic.Bool // a Wake idle source is scheduled (coalescing)
+	loaded            atomic.Bool // native libraries bound, gtk initialised
+	captureGeneration atomic.Uint64
+	capturePortal     portalCaptureState
+	wakePending       atomic.Bool // a Wake idle source is scheduled (coalescing)
 
 	// Main-thread state.
 	quitting    bool
@@ -100,6 +102,7 @@ func (b *backend) Run() error {
 		gtkMain()
 	}
 	b.quitting = true
+	b.capturePortal.close()
 	b.dragPress.clear()
 	if b.inputMethod != nil {
 		b.inputMethod.close()

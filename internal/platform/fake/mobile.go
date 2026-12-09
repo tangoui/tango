@@ -380,7 +380,7 @@ func (b *Backend) PermissionRequests() (out []platform.Permission) {
 func knownPermission(p platform.Permission) bool {
 	switch p {
 	case platform.PermCamera, platform.PermPhotos, platform.PermLocation, platform.PermLocationAlways,
-		platform.PermNotifications, platform.PermMicrophone:
+		platform.PermNotifications, platform.PermMicrophone, platform.PermScreenRecording:
 		return true
 	}
 	return false

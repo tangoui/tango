@@ -11,6 +11,9 @@ import "github.com/tangoui/tango/internal/platform"
 // IsMain reports whether the caller is on the app's main thread.
 var IsMain func(app any) bool
 
+// AppDone closes when the app stops running. Set by package tango.
+var AppDone func(app any) <-chan struct{}
+
 // InternalPrefix starts every internal page→Go message:
 //
 //	"\x00tango-int:" + channel + ":" + payload

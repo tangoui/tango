@@ -320,12 +320,13 @@ type Push interface {
 type Permission string
 
 const (
-	PermCamera         Permission = "camera"
-	PermPhotos         Permission = "photos"
-	PermLocation       Permission = "location"        // when in use
-	PermLocationAlways Permission = "location-always" // background
-	PermNotifications  Permission = "notifications"
-	PermMicrophone     Permission = "microphone"
+	PermCamera          Permission = "camera"
+	PermPhotos          Permission = "photos"
+	PermLocation        Permission = "location"        // when in use
+	PermLocationAlways  Permission = "location-always" // background
+	PermNotifications   Permission = "notifications"
+	PermMicrophone      Permission = "microphone"
+	PermScreenRecording Permission = "screen-recording"
 )
 
 type PermissionStatus string

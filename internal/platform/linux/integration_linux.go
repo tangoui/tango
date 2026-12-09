@@ -201,6 +201,7 @@ func (b *backend) displaysMaybeChanged() {
 		return
 	}
 	ix.lastDisplays = ds
+	b.captureGeneration.Add(1)
 	if hx, ok := b.host.(platform.HostEx); ok {
 		hx.OnAppEvent(platform.AppEvent{Kind: platform.AppDisplaysChanged})
 	}

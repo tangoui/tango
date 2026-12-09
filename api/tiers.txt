@@ -48,6 +48,7 @@ uihost                  split
 
 # Experimental.
 sys/nowplaying          experimental
+sys/screencap           experimental
 video                   experimental
 macoslite               experimental
 service/updater/updateui experimental

@@ -1,0 +1,20 @@
+pkg github.com/tangoui/tango/sys/screencap, func Record(context.Context, *tango.App, Options, func(Frame) error) error
+pkg github.com/tangoui/tango/sys/screencap, func Snapshot(context.Context, *tango.App, Options) (Frame, error)
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, BGRA []byte
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, Height int
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, Scale float64
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, Stride int
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, Timestamp time.Time
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, Width int
+pkg github.com/tangoui/tango/sys/screencap, type Frame struct, noncomparable
+pkg github.com/tangoui/tango/sys/screencap, type Options struct
+pkg github.com/tangoui/tango/sys/screencap, type Options struct, DisplayID string
+pkg github.com/tangoui/tango/sys/screencap, type Options struct, ExcludeOwnWindows bool
+pkg github.com/tangoui/tango/sys/screencap, type Options struct, IncludeCursor bool
+pkg github.com/tangoui/tango/sys/screencap, type Options struct, MaxFPS int
+pkg github.com/tangoui/tango/sys/screencap, type Options struct, Region image.Rectangle
+pkg github.com/tangoui/tango/sys/screencap, var ErrDisplayChanged error
+pkg github.com/tangoui/tango/sys/screencap, var ErrInvalidOptions error
+pkg github.com/tangoui/tango/sys/screencap, var ErrPermissionDenied error
+pkg github.com/tangoui/tango/sys/screencap, var ErrUnsupported error
