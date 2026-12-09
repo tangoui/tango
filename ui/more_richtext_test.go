@@ -25,6 +25,17 @@ func moreRunsText(lay *moreRichLayout) []string {
 	return out
 }
 
+func TestMoreRichTextSelectableWithoutLinksBuildsOnce(t *testing.T) {
+	d := newPerfDriver(func(c *Context) {
+		RichText(c, Span{Text: "Selectable paragraph"}).Selectable()
+	}, false)
+	before := d.r.c.pass
+	d.Frame()
+	if builds := d.r.c.pass - before; builds != 1 {
+		t.Fatalf("first frame built %d times, want one", builds)
+	}
+}
+
 func TestMoreRichTextWrapAndKinsoku(t *testing.T) {
 	var w *RichTextW
 	d := driver(func(c *Context) {
