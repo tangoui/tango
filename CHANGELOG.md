@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.8.0] - 2026-12-09
+
 ### 新增
 
 - 新增实验性的屏幕采集包 `sys/screencap`：`Snapshot` 截取一帧，`Record` 按 `MaxFPS`（默认 30）持续回调帧，帧为自上而下的 BGRA8 图像并带缩放比例和单调时间戳。`Options` 可指定显示器（来自 `screen.All`）、区域、是否包含鼠标指针，以及排除本进程窗口（`ExcludeOwnWindows`）。后端为 macOS ScreenCaptureKit、Windows Graphics Capture、Linux X11 XShm 和 Wayland 门户 + PipeWire；Linux 不支持排除本进程窗口，会返回 `ErrUnsupported`。新增权限 `permission.ScreenRecording` 用于检查和申请录屏授权。
@@ -644,7 +646,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.7.0...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/tangoui/tango/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tangoui/tango/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tangoui/tango/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/tangoui/tango/compare/v0.5.0...v0.5.1
