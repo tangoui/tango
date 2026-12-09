@@ -170,6 +170,32 @@ func (w *TreeW) indexExpanded() {
 	}
 }
 
+// indexSpanExpansion checks the live expansion keys before sharing the
+// membership index across builds. The tree nodes themselves are read live.
+func (w *TreeW) indexSpanExpansion() {
+	keys := *w.expanded
+	if len(keys) < 8 {
+		return
+	}
+	st := w.st
+	if !slices.Equal(st.spanExp, keys) {
+		if st.spanExpIdx == nil {
+			st.spanExpIdx = make(map[string]bool, len(keys))
+		} else {
+			clear(st.spanExpIdx)
+		}
+		for _, k := range keys {
+			st.spanExpIdx[k] = true
+		}
+		old := st.spanExp
+		st.spanExp = append(old[:0], keys...)
+		if len(st.spanExp) < len(old) {
+			clear(old[len(st.spanExp):])
+		}
+	}
+	w.expIdx = st.spanExpIdx
+}
+
 // rowIndex is treeFlatIndex(rows, key) for rows returned by rowsNow.
 func (w *TreeW) rowIndex(rows []treeFlatRow, key string) int {
 	if !w.cached() || key == "" {

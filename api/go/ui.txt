@@ -821,6 +821,7 @@ pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Separator(string) *Breadc
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) SeparatorIcon(*ui/icon.Icon) *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Show() *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) A11yLabel(string) *BubbleListW
+pkg github.com/tangoui/tango/ui, method (*BubbleListW) AppendFrom(int, int) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) DataVersion(int) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Following() bool
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Gap(float32) *BubbleListW

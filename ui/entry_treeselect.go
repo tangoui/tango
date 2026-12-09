@@ -366,10 +366,26 @@ func (w *TreeSelectW) buildDropdownRows() tsDropdownRows {
 	old := st.spans
 	spans := old[:0]
 	count := 0
-	var walk func([]TreeSelectNode, int, int)
-	walk = func(nodes []TreeSelectNode, depth, parent int) {
+	hasExpanded := len(st.expanded) != 0
+	// Once every expanded value is accounted for at the root, unique
+	// values guarantee that no child can expand beneath its own row.
+	rootOnly := false
+	if n := len(st.expanded); n > 0 && n <= len(w.nodes) {
+		matched := 0
+		for i := range w.nodes {
+			if st.expanded[w.nodes[i].Value] {
+				matched++
+				if matched == n {
+					rootOnly = true
+					break
+				}
+			}
+		}
+	}
+	var walk func([]TreeSelectNode, int, int, bool)
+	walk = func(nodes []TreeSelectNode, depth, parent int, expand bool) {
 		start := 0
-		if len(st.expanded) != 0 {
+		if expand {
 			for i := range nodes {
 				nd := &nodes[i]
 				if len(nd.Children) == 0 || !st.expanded[nd.Value] {
@@ -377,7 +393,7 @@ func (w *TreeSelectW) buildDropdownRows() tsDropdownRows {
 				}
 				spans = append(spans, tsRowSpan{nodes, start, i + 1, count, depth, parent})
 				count += i + 1 - start
-				walk(nd.Children, depth+1, count-1)
+				walk(nd.Children, depth+1, count-1, !rootOnly)
 				start = i + 1
 			}
 		}
@@ -386,7 +402,7 @@ func (w *TreeSelectW) buildDropdownRows() tsDropdownRows {
 			count += len(nodes) - start
 		}
 	}
-	walk(w.nodes, 0, -1)
+	walk(w.nodes, 0, -1, hasExpanded)
 	if len(spans) < len(old) {
 		clear(old[len(spans):])
 	}

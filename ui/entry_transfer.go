@@ -241,6 +241,7 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 		// split the source, copy each retained run once.
 		start, end := 0, len(w.items)
 		k := target[0]
+		items := w.items
 		for start < end && w.items[start].Key == k {
 			start++
 		}
@@ -249,18 +250,18 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 		}
 		run := start
 		for i := start; i < end; i++ {
-			if w.items[i].Key == k {
+			if items[i].Key == k {
 				if out == nil {
 					out = make([]TransferItem, 0, end-start-1)
 				}
-				out = append(out, w.items[run:i]...)
+				out = append(out, items[run:i]...)
 				run = i + 1
 			}
 		}
 		if out == nil {
-			return w.items[start:end]
+			return items[start:end]
 		}
-		return append(out, w.items[run:end]...)
+		return append(out, items[run:end]...)
 	}
 	members := newSelIndex(w.target)
 	for _, it := range w.items {
@@ -478,21 +479,20 @@ func (w *TransferW) listBox(side int, dis bool) {
 			allChecked = false
 		case len(checked) == 1:
 			var key string
-			for key = range checked {
+			var on bool
+			for key, on = range checked {
 				break
 			}
-			for _, it := range shown {
-				on := it.Key == key && checked[key]
-				if on {
+			for i := range shown {
+				it := &shown[i]
+				if on && it.Key == key {
 					total++
-				}
-				if !it.Disabled {
-					enabled = true
-					if on {
+					if !it.Disabled {
+						enabled = true
 						nChecked++
-					} else {
-						allChecked = false
 					}
+				} else if allChecked && !it.Disabled {
+					enabled, allChecked = true, false
 				}
 			}
 		default:

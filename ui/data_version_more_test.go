@@ -252,3 +252,193 @@ func TestBubbleListPositionIndex(t *testing.T) {
 		}
 	}
 }
+
+func TestBubbleListAppendFrom(t *testing.T) {
+	type fixture struct {
+		h                        *blHarness
+		d                        *Driver
+		version, previous, count int
+		hint, rebuild            bool
+		calls                    []int
+		builds                   int
+	}
+	makeFixture := func() *fixture {
+		f := &fixture{h: blMessages(64)}
+		f.d = NewDriver(func(c *Context) {
+			f.builds++
+			f.h.list = BubbleList(c, len(f.h.keys), func(i int) string {
+				f.calls = append(f.calls, i)
+				return f.h.keys[i]
+			}, func(i int) {
+				k := f.h.keys[i]
+				Bubble(c, ChatAssistant, f.h.texts[k]).Plain().NoAvatar()
+			}, layout.H(400)).DataVersion(f.version)
+			if f.hint {
+				f.h.list.AppendFrom(f.previous, f.count)
+			}
+			if f.rebuild {
+				f.rebuild = false
+				c.Invalidate()
+			}
+		}, DriverOptions{Width: 500, Height: 400, Accessibility: true})
+		f.d.Settle()
+		return f
+	}
+	full, incremental := makeFixture(), makeFixture()
+	check := func(name string, wantCalls int, change func(*fixture)) {
+		t.Helper()
+		for _, f := range []*fixture{full, incremental} {
+			f.calls = f.calls[:0]
+			change(f)
+			if f == full {
+				f.hint = false
+			}
+			f.d.r.Invalidate()
+			f.d.Frame()
+			f.d.Settle()
+		}
+		got := incremental.calls
+		if len(got) != wantCalls {
+			t.Fatalf("%s read %d keys, want %d: %v", name, len(got), wantCalls, got)
+		}
+		for i, index := range got {
+			if want := len(incremental.h.keys) - wantCalls + i; index != want {
+				t.Fatalf("%s read key %d, want %d", name, index, want)
+			}
+		}
+		snap := func(f *fixture) string {
+			first, end := f.h.list.Range()
+			_, off := f.h.list.sb.Offset()
+			return componentFrame(f.d, first, end, off, f.h.list.Following(), f.h.list.TopReached())
+		}
+		if a, b := snap(full), snap(incremental); a != b {
+			t.Fatalf("%s: full %s, incremental %s", name, a, b)
+		}
+	}
+	add := func(f *fixture, key string) {
+		f.hint, f.previous, f.count = true, f.version, len(f.h.keys)
+		f.version++
+		f.h.keys = append(f.h.keys, key)
+		f.h.texts[key] = key + "\nnew line"
+	}
+	check("follow and rebuild within a frame", 1, func(f *fixture) {
+		add(f, "tail")
+		f.rebuild = true
+		f.builds = 0
+	})
+	if incremental.builds < 2 || !incremental.h.list.Following() {
+		t.Fatal("append must exercise repeated builds and stay at the bottom")
+	}
+	for _, f := range []*fixture{full, incremental} {
+		f.d.Scroll(geom.Pt(250, 200), -600)
+		f.d.Settle()
+	}
+	st := incremental.h.list.st
+	key, off := st.anchorKey, st.anchorOff
+	check("append while scrolled up", 1, func(f *fixture) {
+		add(f, "second tail")
+	})
+	if st.follow || st.anchorKey != key || st.anchorOff != off {
+		t.Fatalf("append moved the scrolled anchor: %q/%v to %q/%v", key, off, st.anchorKey, st.anchorOff)
+	}
+	check("jump", 67, func(f *fixture) { add(f, "jump"); f.version++ })
+	check("wrong previous version", 68, func(f *fixture) { add(f, "wrong previous"); f.previous-- })
+	check("wrong previous count", 69, func(f *fixture) { add(f, "wrong count"); f.count-- })
+	check("prepend", 70, func(f *fixture) {
+		f.version++
+		f.hint = false
+		f.h.keys = append([]string{"head"}, f.h.keys...)
+		f.h.texts["head"] = "history"
+	})
+	check("replace without growing even with a hint", 70, func(f *fixture) {
+		f.hint, f.previous, f.count = true, f.version, len(f.h.keys)
+		f.version++
+		f.h.keys[35] = "replacement"
+		f.h.texts["replacement"] = "replacement"
+	})
+	check("delete even with a hint", 69, func(f *fixture) {
+		f.hint, f.previous, f.count = true, f.version, len(f.h.keys)
+		f.version++
+		f.h.keys = f.h.keys[1:]
+	})
+	check("rollback", 65, func(f *fixture) {
+		f.version = 1
+		f.hint, f.previous, f.count = true, 0, 64
+		f.h.keys = append(blMessages(64).keys, "tail")
+	})
+	check("append again after rollback", 1, func(f *fixture) { add(f, "second tail") })
+	check("replace and grow in one version", 67, func(f *fixture) {
+		add(f, "another tail")
+		f.hint = false
+		f.h.keys[23] = "edited key"
+		f.h.texts["edited key"] = "edited message"
+	})
+}
+
+func TestBubbleListPositionIndexExtend(t *testing.T) {
+	var extended, rebuilt blPositions
+	var heights []float32
+	extended.reset(nil)
+	for _, batch := range [][]float32{{-1, 10, 0}, {2, -1}, {3, -1, 4}, {5, 6, -1, 8, 0}} {
+		extended.extend(batch)
+		heights = append(heights, batch...)
+		rebuilt.reset(heights)
+		for i := range rebuilt {
+			if extended[i] != rebuilt[i] {
+				t.Fatalf("position index after %d rows at %d: got %+v, want %+v", len(heights), i, extended[i], rebuilt[i])
+			}
+		}
+		// Point updates must propagate through entries created by extend.
+		for i, h := range heights {
+			if h < 0 {
+				extended.measure(i, h, 1)
+				heights[i] = 1
+			}
+		}
+	}
+}
+
+// A root-only expansion can count a child slice directly. Its length
+// must be read live, and a new expanded key below the root must expose
+// its grandchildren on the next frame.
+func TestLiveTreeRootExpansion(t *testing.T) {
+	exp := []string{"root"}
+	tree := []TreeNode{{Key: "root", Children: []TreeNode{{Key: "child"}}}}
+	selectTree := []TreeSelectNode{{Value: "root", Children: []TreeSelectNode{{Value: "child"}}}}
+	for i := range 7 {
+		key := fmt.Sprintf("root-%d", i)
+		exp = append(exp, key)
+		tree = append(tree, TreeNode{Key: key})
+		selectTree = append(selectTree, TreeSelectNode{Value: key})
+	}
+	value := ""
+	var selectExp []string
+	var w *TreeW
+	var s *TreeSelectW
+	d := newPerfDriver(perfPage(func(c *Context) {
+		w = Tree(c, tree).Expanded(&exp).Height(240).Show()
+		s = TreeSelect(c, &value, selectTree).ExpandedKeys(&selectExp).Virtual(true).Open()
+	}), false)
+	check := func(want int) {
+		t.Helper()
+		selectExp = append(selectExp[:0], exp...)
+		d.r.Invalidate()
+		d.Frame()
+		sb := State[scrollState](s.c, scrollStateKey(s.box.listID), nil)
+		if wantExtent := float64(want) * float64(s.rowH()); w.Built() != want || sb.extent.Y != wantExtent {
+			t.Fatalf("tree built %d, dropdown extent %g, want %d rows and extent %g", w.Built(), sb.extent.Y, want, wantExtent)
+		}
+	}
+	check(9)
+	tree[0].Children = append(tree[0].Children, TreeNode{Key: "sibling"})
+	selectTree[0].Children = append(selectTree[0].Children, TreeSelectNode{Value: "sibling"})
+	check(10)
+	tree[0].Children[0].Children = []TreeNode{{Key: "grandchild"}}
+	selectTree[0].Children[0].Children = []TreeSelectNode{{Value: "grandchild"}}
+	check(10)
+	previous := exp[len(exp)-1]
+	exp[len(exp)-1] = "child"
+	check(11)
+	exp[len(exp)-1] = previous
+	check(10)
+}

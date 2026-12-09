@@ -74,6 +74,10 @@ type BubbleListW struct {
 	first, end int
 	version    int
 	verSet     bool
+	appendFrom struct {
+		version, count int
+		set            bool
+	}
 }
 
 // BubbleList adds a message list of n items; key(i) must be a stable,
@@ -131,6 +135,17 @@ func (w *BubbleListW) NoAutoScroll() *BubbleListW { w.noFollow = true; return w 
 // is called live for the messages built. The list keeps the keys of the
 // current version until it changes.
 func (w *BubbleListW) DataVersion(v int) *BubbleListW { w.version, w.verSet = v, true; return w }
+
+// AppendFrom declares that DataVersion(previousVersion+1) solely appends
+// messages to the previousCount messages of previousVersion, with all
+// previous keys still at the same indexes. Use it only for a tail append.
+// For prepends, removals, replacements or reordering, use DataVersion alone.
+// If the cached version or count differs, the version is not consecutive,
+// or the list did not grow, the new version reads all keys as usual.
+func (w *BubbleListW) AppendFrom(previousVersion, previousCount int) *BubbleListW {
+	w.appendFrom.version, w.appendFrom.count, w.appendFrom.set = previousVersion, previousCount, true
+	return w
+}
 
 // ScrollToBottom jumps to the end and resumes following new content.
 func (w *BubbleListW) ScrollToBottom() *BubbleListW { w.toBottom = true; return w }
@@ -311,10 +326,29 @@ func (w *BubbleListW) build() {
 func (w *BubbleListW) versionedPositions(changed bool) ([]string, int) {
 	st := w.st
 	fresh := !st.vok || st.ver != w.version || st.vn != w.n
+	from := w.appendFrom
+	appending := fresh && from.set && st.vok && st.ver == from.version && st.vn == from.count &&
+		w.version > st.ver && w.version-1 == st.ver && w.n > st.vn
+	if changed && (!fresh || appending) {
+		// The built indexes still refer to the cached prefix. Update before
+		// extending so the new index entries include the latest measurements.
+		for _, b := range st.built {
+			if h, ok := st.h[b.key]; ok && b.idx < st.vn && st.vkeys[b.idx] == b.key && st.vh[b.idx] != h {
+				st.vpos.measure(b.idx, st.vh[b.idx], h)
+				st.vh[b.idx] = h
+			}
+		}
+	}
 	if fresh {
-		st.vkeys = slices.Grow(st.vkeys[:0], w.n)[:w.n]
-		st.vh = slices.Grow(st.vh[:0], w.n)[:w.n]
-		for i := range w.n {
+		start := 0
+		if appending {
+			start = st.vn
+		} else if w.n < len(st.vkeys) {
+			clear(st.vkeys[w.n:])
+		}
+		st.vkeys = slices.Grow(st.vkeys[:start], w.n-start)[:w.n]
+		st.vh = slices.Grow(st.vh[:start], w.n-start)[:w.n]
+		for i := start; i < w.n; i++ {
 			k := w.key(i)
 			st.vkeys[i] = k
 			st.vh[i] = -1
@@ -322,21 +356,17 @@ func (w *BubbleListW) versionedPositions(changed bool) ([]string, int) {
 				st.vh[i] = h
 			}
 		}
-		st.vpos.reset(st.vh)
-		st.vok, st.ver, st.vn = true, w.version, w.n
-	} else if changed {
-		// st.built is last frame's: same version, so its indexes hold.
-		for _, b := range st.built {
-			if h, ok := st.h[b.key]; ok && b.idx < w.n && st.vkeys[b.idx] == b.key && st.vh[b.idx] != h {
-				st.vpos.measure(b.idx, st.vh[b.idx], h)
-				st.vh[b.idx] = h
-			}
+		if appending {
+			st.vpos.extend(st.vh[start:])
+		} else {
+			st.vpos.reset(st.vh)
 		}
+		st.vok, st.ver, st.vn = true, w.version, w.n
 	}
 	anchor := -1
 	if i := st.anchorIdx; st.anchorKey != "" && i >= 0 && i < w.n && st.vkeys[i] == st.anchorKey {
 		anchor = i
-	} else if fresh && st.anchorKey != "" {
+	} else if fresh && !appending && st.anchorKey != "" {
 		anchor = slices.Index(st.vkeys, st.anchorKey)
 	}
 	return st.vkeys, anchor
@@ -365,6 +395,27 @@ func (p *blPositions) reset(heights []float32) {
 			tree[parent].height += tree[j].height
 			tree[parent].count += tree[j].count
 		}
+	}
+	*p = tree
+}
+
+func (p *blPositions) extend(heights []float32) {
+	start := len(*p)
+	tree := slices.Grow(*p, len(heights))[:start+len(heights)]
+	for i, h := range heights {
+		j := start + i
+		var entry blMeasured
+		if h >= 0 {
+			entry = blMeasured{height: float64(h), count: 1}
+		}
+		// The new entry spans (j-lowbit(j), j]. Existing entries
+		// cover that interval up to j-1 without including other rows.
+		first := j - (j & -j)
+		for k := j - 1; k > first; k -= k & -k {
+			entry.height += tree[k].height
+			entry.count += tree[k].count
+		}
+		tree[j] = entry
 	}
 	*p = tree
 }

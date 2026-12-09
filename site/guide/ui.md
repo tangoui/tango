@@ -83,7 +83,7 @@ if ui.Button(c, "保存").Primary().Clicked() { ... }
 
 ### AI 对话组件
 
-从 [BubbleList 消息流演示](/components/catalog/bubblelist) 可以试玩消息气泡、输入框和模拟流式回复。其余组件见侧栏「AI 对话」，包括会话列表、工具调用和权限确认。这些组件只负责界面；应用自行接入模型或后端。
+从 [BubbleList 消息流演示](/components/bubblelist) 可以试玩消息气泡、输入框和模拟流式回复。其余组件见侧栏「AI 对话」，包括会话列表、工具调用和权限确认。这些组件只负责界面；应用自行接入模型或后端。
 
 ### 大数据量组件
 

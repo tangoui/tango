@@ -56,6 +56,8 @@ type treeState struct {
 	vc         treeVerCache  // Height + DataVersion cache (data_tree_cache.go)
 	flat       []treeFlatRow // scratch for the unversioned viewport
 	spans      []treeRowSpan // scratch for consecutive unfiltered siblings
+	spanExp    []string
+	spanExpIdx map[string]bool
 }
 
 // TreeW is a hierarchical list with expand, select, check, drag and search.
@@ -566,6 +568,7 @@ func (w *TreeW) setExpanded(k string, on bool) {
 	if on == w.isExpanded(k) {
 		return
 	}
+	w.expIdx = nil
 	if on {
 		if w.accordion {
 			// Collapse the expanded siblings of k.
@@ -1531,6 +1534,7 @@ func (w *TreeW) flatRows(out []treeFlatRow) []treeFlatRow {
 type treeRowSpan struct {
 	nodes      []TreeNode
 	first, end int
+	depth      int
 	lasts      []bool
 }
 
@@ -1540,27 +1544,47 @@ func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
 	old := w.st.spans
 	spans := old[:0]
 	count := 0
-	w.indexExpanded()
-	var walk func([]TreeNode, []bool)
-	walk = func(nodes []TreeNode, lasts []bool) {
+	hasExpanded := len(*w.expanded) != 0
+	// If all expanded keys occur at the root level, its child slices are
+	// complete spans. Keys are unique, so none of those children can be
+	// expanded, even when the app replaces them in place.
+	rootOnly := false
+	if n := len(*w.expanded); n > 0 && n <= len(w.nodes) {
+		matched := 0
+		for i := range w.nodes {
+			if w.isExpanded(w.nodes[i].Key) {
+				matched++
+				if matched == n {
+					rootOnly = true
+					break
+				}
+			}
+		}
+	}
+	allRoots := rootOnly && len(*w.expanded) == len(w.nodes)
+	var walk func([]TreeNode, int, []bool, bool)
+	walk = func(nodes []TreeNode, depth int, lasts []bool, expand bool) {
 		count += len(nodes)
 		start := 0
-		if len(*w.expanded) != 0 {
+		if expand {
+			all := depth == 0 && allRoots
 			for i := range nodes {
-				if children := nodes[i].Children; len(children) != 0 && w.isExpanded(nodes[i].Key) {
-					spans = append(spans, treeRowSpan{nodes, start, i + 1, lasts})
-					path := append(lasts[:len(lasts):len(lasts)], i == len(nodes)-1)
-					walk(children, path)
+				if children := nodes[i].Children; len(children) != 0 && (all || w.isExpanded(nodes[i].Key)) {
+					spans = append(spans, treeRowSpan{nodes, start, i + 1, depth, lasts})
+					var path []bool
+					if w.showLine {
+						path = append(lasts[:len(lasts):len(lasts)], i == len(nodes)-1)
+					}
+					walk(children, depth+1, path, !rootOnly)
 					start = i + 1
 				}
 			}
 		}
 		if start < len(nodes) {
-			spans = append(spans, treeRowSpan{nodes, start, len(nodes), lasts})
+			spans = append(spans, treeRowSpan{nodes, start, len(nodes), depth, lasts})
 		}
 	}
-	walk(w.nodes, nil)
-	w.expIdx = nil
+	walk(w.nodes, 0, nil, hasExpanded)
 	if len(spans) < len(old) {
 		clear(old[len(spans):])
 	}
@@ -1574,8 +1598,11 @@ func (w *TreeW) renderSpans(spans []treeRowSpan, first, end int) {
 		lo := max(s.first, s.first+first-offset)
 		hi := min(s.end, s.first+end-offset)
 		for i := lo; i < hi; i++ {
-			lasts := append(s.lasts[:len(s.lasts):len(s.lasts)], i == len(s.nodes)-1)
-			w.virtualRow(&s.nodes[i], len(s.lasts), lasts, i+1, len(s.nodes))
+			var lasts []bool
+			if w.showLine {
+				lasts = append(s.lasts[:len(s.lasts):len(s.lasts)], i == len(s.nodes)-1)
+			}
+			w.virtualRow(&s.nodes[i], s.depth, lasts, i+1, len(s.nodes))
 		}
 		offset += s.end - s.first
 		if offset >= end {
@@ -1585,7 +1612,7 @@ func (w *TreeW) renderSpans(spans []treeRowSpan, first, end int) {
 }
 
 func (w *TreeW) virtualRow(nd *TreeNode, depth int, lasts []bool, pos, size int) {
-	Key(w.c, nd.Key, func() {
+	keyString(w.c, nd.Key, func() {
 		w.built++
 		w.row(nd, depth, lasts, pos, size)
 	})
@@ -1602,6 +1629,7 @@ func (w *TreeW) virtualBody() {
 	var spans []treeRowSpan
 	var count int
 	if !w.cached() && w.visible == nil && !w.reveal {
+		w.indexSpanExpansion()
 		spans, count = w.rowSpans()
 		clear(w.st.flat)
 		w.st.flat = w.st.flat[:0]
@@ -1645,6 +1673,7 @@ func (w *TreeW) virtualBody() {
 			w.virtualRow(fr.nd, fr.depth, fr.lasts, fr.pos, fr.size)
 		}
 	})
+	w.expIdx = nil
 }
 
 func treeFlatIndex(rows []treeFlatRow, key string) int {
