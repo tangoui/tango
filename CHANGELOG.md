@@ -35,6 +35,12 @@
 - `Command`、`Cascader`、`CascaderPanel` 的虚拟列表求宽同样改为先估算再精确测量最宽的几项。10 万项时首次打开从约 4.6 s / 4.0 s / 3.9 s（macOS）、0.65 s / 0.38 s / 0.36 s（Windows）、0.72 s / 0.45 s / 0.40 s（Linux）降到 10–50 ms；`Command` 每次改变过滤词后重新测宽也从秒级（macOS 4.7 s、Windows 2.4 s、Linux 0.67 s）降到 24–47 ms。
 - 通过 `Context.Invalidator()` 从后台请求的帧（异步加载、表单异步校验、ProTable/ProForm 请求回调、确认框加载状态等）与 `Runner.Invalidate` 一样推断脏区并局部重绘，不再整帧重画。宿主自行发起、没有任何请求的重画帧仍然全量绘制。
 
+### 修复
+
+- macOS：没有可见窗口时 `share.Share` 也能弹出分享菜单。`tan dev` 热重载下应用代码运行在不带窗口的 worker 进程里，以前会报 “no visible window to show the share picker from”；现在会在指针处临时放一个透明、不接收点击的窗口来挂分享菜单，菜单关闭后移除。托盘等无窗口应用同样受益。
+- 视频：缺少脚本支持的 libmpv（例如 Windows 上的 LGPL 构建）拒绝关闭 `load-scripts`、`osc` 选项时不再启动失败。
+- 视频：修正 amd64 System V（Linux amd64、Intel Mac）上查询帧时间的调用约定，以前 libmpv 返回 -19，帧时间丢失。
+
 ## [0.7.0] - 2026-12-08
 
 ### 新增

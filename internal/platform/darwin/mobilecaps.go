@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -31,18 +32,32 @@ var (
 var shareState struct {
 	once     sync.Once
 	msgShow  func(obj id, s objc.SEL, r nsRect, view id, edge uint)
+	msgMouse func(obj id, s objc.SEL) nsPoint
 	pending  map[id]func(error) // delegate -> done
+	anchors  map[id]id          // delegate -> temporary anchor window
 	delegate id
 }
 
 func initShare() {
 	shareState.once.Do(func() {
 		purego.RegisterFunc(&shareState.msgShow, msgSendAddr)
+		purego.RegisterFunc(&shareState.msgMouse, msgSendAddr)
 		shareState.pending = map[id]func(error){}
+		shareState.anchors = map[id]id{}
+		// The picker closes at once over a window that cannot be key, which
+		// a borderless NSPanel by default cannot.
+		classDef("TangoShareAnchor", "NSPanel", nil, []objc.MethodDef{
+			method("canBecomeKeyWindow", func(id, objc.SEL) bool { return true }),
+		})
 		classDef("TangoSharePickerDelegate", "NSObject", []string{"NSSharingServicePickerDelegate"}, []objc.MethodDef{
 			method("sharingServicePicker:didChooseSharingService:", func(self id, _ objc.SEL, picker, service id) {
 				done := shareState.pending[self]
 				delete(shareState.pending, self)
+				if anchor := shareState.anchors[self]; anchor != 0 {
+					delete(shareState.anchors, self)
+					send(anchor, "orderOut:", 0)
+					release(anchor)
+				}
 				release(self)
 				if done == nil {
 					return
@@ -72,16 +87,42 @@ func (b *backend) shareWindow() id {
 	return 0
 }
 
+// shareAnchor is a transparent, click-through window at the pointer for a
+// picker with no window to point at: a `tan dev` worker, whose windows live
+// in the dev host process, or a windowless (tray, accessory) app. The
+// caller owns the returned window.
+func shareAnchor() id {
+	const side = 2
+	at := shareState.msgMouse(class("NSEvent"), sel("mouseLocation"))
+	rect := nsRect{Origin: nsPoint{X: at.X - side/2, Y: at.Y - side/2}, Size: nsSize{Width: side, Height: side}}
+	const nsWindowStyleMaskBorderless = 0
+	w := msgInitWindow(send(class("TangoShareAnchor"), "alloc"), sel("initWithContentRect:styleMask:backing:defer:"),
+		rect, nsWindowStyleMaskBorderless, nsBackingStoreBuffered, false)
+	if w == 0 {
+		return 0
+	}
+	send(w, "setReleasedWhenClosed:", boolArg(false))
+	send(w, "setOpaque:", boolArg(false))
+	send(w, "setHasShadow:", boolArg(false))
+	send(w, "setBackgroundColor:", uintptr(send(class("NSColor"), "clearColor")))
+	send(w, "setIgnoresMouseEvents:", boolArg(true))
+	send(w, "setLevel:", uintptr(nsPopUpMenuWindowLevel))
+	return w
+}
+
 // Share shows NSSharingServicePicker over the key window's content. done(nil)
 // once the user picked a service, ErrCanceled when the picker was closed.
 func (b *backend) Share(opts platform.ShareOptions, done func(error)) {
 	initShare()
 	var err error
 	withPool(func() {
-		w := b.shareWindow()
+		w, anchor := b.shareWindow(), id(0)
 		if w == 0 {
-			err = errors.New("tango/darwin: no visible window to show the share picker from")
-			return
+			if anchor = shareAnchor(); anchor == 0 {
+				err = errors.New("tango/darwin: no window to show the share picker from")
+				return
+			}
+			w = anchor
 		}
 		var items []id
 		if opts.Text != "" {
@@ -96,28 +137,66 @@ func (b *backend) Share(opts platform.ShareOptions, done func(error)) {
 			items = append(items, fileURL(p))
 		}
 		if len(items) == 0 {
+			if anchor != 0 {
+				release(anchor)
+			}
 			err = errors.New("tango/darwin: nothing to share")
 			return
 		}
-		picker := autorelease(send(send(class("NSSharingServicePicker"), "alloc"), "initWithItems:", uintptr(nsArray(items...))))
+		picker := send(send(class("NSSharingServicePicker"), "alloc"), "initWithItems:", uintptr(nsArray(items...)))
 		del := alloc("TangoSharePickerDelegate") // released when it answers
 		shareState.pending[del] = done
+		if anchor != 0 {
+			shareState.anchors[del] = anchor
+		}
 		send(picker, "setDelegate:", uintptr(del))
 		// The picker closes at once over an inactive app or a non-key window.
-		if !sendBool(b.app, "isActive") {
+		active := sendBool(b.app, "isActive")
+		if !active {
 			send(b.app, "activateIgnoringOtherApps:", 1)
 		}
 		send(w, "makeKeyAndOrderFront:", 0)
-		view := send(w, "contentView")
-		bounds := msgRect(view, sel("bounds"))
-		// The centre of the content; the picker points at it.
-		r := nsRect{Origin: nsPoint{X: bounds.Size.Width / 2, Y: bounds.Size.Height / 2}, Size: nsSize{Width: 1, Height: 1}}
-		const nsMinYEdge = 1
-		shareState.msgShow(picker, sel("showRelativeToRect:ofView:preferredEdge:"), r, view, nsMinYEdge)
+		if anchor != 0 {
+			send(w, "orderFrontRegardless")
+		}
+		if active || anchor == 0 {
+			showSharePicker(picker, w)
+			return
+		}
+		// A windowless app (a `tan dev` worker) becomes active a moment
+		// after asking; showing the picker before that closes it at once.
+		go func() {
+			deadline := time.Now().Add(time.Second)
+			for time.Now().Before(deadline) {
+				time.Sleep(20 * time.Millisecond)
+				ready := make(chan bool, 1)
+				postMain(func() { ready <- sendBool(b.app, "isActive") })
+				if <-ready {
+					break
+				}
+			}
+			postMain(func() {
+				withPool(func() {
+					send(w, "makeKeyAndOrderFront:", 0)
+					showSharePicker(picker, w)
+				})
+			})
+		}()
 	})
 	if err != nil {
 		done(err)
 	}
+}
+
+// showSharePicker points picker at the centre of w's content and releases
+// it; the picker keeps itself alive while it is on screen.
+func showSharePicker(picker, w id) {
+	view := send(w, "contentView")
+	bounds := msgRect(view, sel("bounds"))
+	r := nsRect{Origin: nsPoint{X: bounds.Size.Width / 2, Y: bounds.Size.Height / 2}, Size: nsSize{Width: 1, Height: 1}}
+	const nsMinYEdge = 1
+	shareState.msgShow(picker, sel("showRelativeToRect:ofView:preferredEdge:"), r, view, nsMinYEdge)
+	release(picker)
 }
 
 // ---------------------------------------------------------------------------
