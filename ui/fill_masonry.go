@@ -206,6 +206,24 @@ func fillMasonryPlace(heights []float32, cols int, gap float32, pin func(i int) 
 	return col, top, colH
 }
 
+// refreshHeights calls ItemHeight in item order, including the suffix after
+// the first change. The unchanged loop need not carry a dirty flag.
+func (w *MasonryW) refreshHeights(hs []float32) bool {
+	for i := range hs {
+		h := w.height(i)
+		if h != hs[i] {
+			hs[i] = h
+			for j := i + 1; j < len(hs); j++ {
+				if h := w.height(j); h != hs[j] {
+					hs[j] = h
+				}
+			}
+			return true
+		}
+	}
+	return false
+}
+
 // Show builds the layout.
 func (w *MasonryW) Show() *MasonryW {
 	w.c.didShow(w)
@@ -227,21 +245,12 @@ func (w *MasonryW) Show() *MasonryW {
 	keyed := w.key != nil
 	dataChanged := w.verSet && (!st.verSet || st.version != w.version || st.keyed != keyed)
 	st.version, st.verSet, st.keyed = w.version, w.verSet, keyed
-	same := true
 	if w.height != nil && (!w.verSet || dataChanged || rebuild) {
-		if len(st.hs) != w.count {
-			same = false
-		}
 		hs = slices.Grow(hs, w.count)[:w.count]
-		for i := range hs {
-			h := w.height(i)
-			if hs[i] != h {
-				hs[i] = h
-				same = false
-			}
-		}
+		changed := w.refreshHeights(hs)
+		rebuild = rebuild || changed || len(st.hs) != w.count
 	}
-	rebuild = rebuild || !same || (w.pin != nil && (!w.verSet || dataChanged)) || (w.height == nil && dataChanged)
+	rebuild = rebuild || (w.pin != nil && (!w.verSet || dataChanged)) || (w.height == nil && dataChanged)
 	if rebuild {
 		if w.height == nil {
 			for i := 0; i < w.count; i++ {
@@ -254,7 +263,13 @@ func (w *MasonryW) Show() *MasonryW {
 		}
 		st.hs = hs
 		st.col, st.top, st.colH = fillMasonryPlace(hs, cols, w.gv, w.pin)
-		st.perCol = make([][]int32, cols)
+		if len(st.perCol) != cols {
+			st.perCol = make([][]int32, cols)
+		} else {
+			for k := range st.perCol {
+				st.perCol[k] = st.perCol[k][:0]
+			}
+		}
 		for i, k := range st.col {
 			st.perCol[k] = append(st.perCol[k], int32(i))
 		}
@@ -266,7 +281,8 @@ func (w *MasonryW) Show() *MasonryW {
 		st.col = slices.Clone(st.shown)
 		st.exposed = false
 	}
-	hs, top, colH := st.hs, st.top, st.colH
+	hs, top := st.hs, st.top
+	extent := fillMaxF(st.colH) - w.gv
 	w.assign = st.col
 	if (rebuild || st.exposed) && !slices.Equal(st.shown, st.col) {
 		w.changed = st.shown != nil || len(st.col) > 0
@@ -299,7 +315,7 @@ func (w *MasonryW) Show() *MasonryW {
 							b := Column(c, func() { w.render(i) }, layout.MinW(0))
 							b.Semantics(a11y.RoleListItem, "")
 							if w.height != nil {
-								b.Style(layout.H(hs[i]))
+								b.n.ln.Height = hs[i]
 							}
 							st.ids[key] = b.ID()
 						})
@@ -307,14 +323,14 @@ func (w *MasonryW) Show() *MasonryW {
 					}
 				}, layout.Grow(1), layout.MinW(0), layout.Gap(w.gv), layout.Self(layout.AlignStart))
 			}
-		}, layout.Gap(w.gh), layout.MinH(fillMaxF(colH)-w.gv))
+		}, layout.Gap(w.gh), layout.MinH(extent))
 	}
 	if !w.virtual {
 		content()
 		return w
 	}
 	w.sb = fillViewport(c, "fill-masonry", []layout.Option{layout.H(w.viewH)})
-	total := float64(max(0, fillMaxF(colH)-w.gv))
+	total := float64(max(0, extent))
 	view := fillViewH(w.sb, w.viewH)
 	w.sb.s.extent.Y = total
 	fillClampOff(w.sb, total, view)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -56,6 +57,7 @@ type treeState struct {
 	vc         treeVerCache  // Height + DataVersion cache (data_tree_cache.go)
 	flat       []treeFlatRow // scratch for the unversioned viewport
 	spans      []treeRowSpan // scratch for consecutive unfiltered siblings
+	rootEnds   []int         // end row of each expanded root's group
 	spanExp    []string
 	spanExpIdx map[string]bool
 }
@@ -698,7 +700,14 @@ func (w *TreeW) show() *TreeW {
 	if w.checkable {
 		w.refreshChecks()
 	}
-	w.targets, w.rows = map[ID]string{}, map[string]ID{}
+	// Dragging already consumed the previous build's row locations.
+	w.targets, w.rows = st.targets, st.rows
+	if w.rows == nil {
+		w.targets, w.rows = make(map[ID]string), make(map[string]ID)
+	} else {
+		clear(w.targets)
+		clear(w.rows)
+	}
 	w.box = c.box("tree", layout.Column, nil)
 	ia := c.interact(w.box.n, true, input.CursorDefault)
 	w.box.n.ownKeys = true
@@ -1167,19 +1176,21 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 			w.refreshChecks()
 		}
 	}
-	rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered || (w.focusVis && w.st.cursor == key)) && !disabled), th.DurationFast)
-	rb.Paint(func(l *paint.List, r geom.Rect) {
-		if el {
-			if selected {
-				l.Fill(r, geom.Rad(tk.NodeBorderRadius), tk.NodeSelectedBg)
-			} else if rowHov > 0 {
-				l.Fill(r, geom.Rad(tk.NodeBorderRadius), theme.Fade(tk.NodeHoverBg, float64(rowHov)))
+	if el || w.showLine {
+		rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered || (w.focusVis && w.st.cursor == key)) && !disabled), th.DurationFast)
+		rb.Paint(func(l *paint.List, r geom.Rect) {
+			if el {
+				if selected {
+					l.Fill(r, geom.Rad(tk.NodeBorderRadius), tk.NodeSelectedBg)
+				} else if rowHov > 0 {
+					l.Fill(r, geom.Rad(tk.NodeBorderRadius), theme.Fade(tk.NodeHoverBg, float64(rowHov)))
+				}
 			}
-		}
-		if w.showLine {
-			w.paintLines(l, r, nd, depth, lasts, open)
-		}
-	})
+			if w.showLine {
+				w.paintLines(l, r, nd, depth, lasts, open)
+			}
+		})
+	}
 	if w.draggable {
 		rb.PaintOver(func(l *paint.List, r geom.Rect) { w.paintDrop(l, r, key, title, indent) })
 	}
@@ -1592,6 +1603,60 @@ func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
 	return spans, count
 }
 
+// rootRanges handles the case where the expansion list matches the roots
+// in order. Rebuild the prefix from the current children so replacing or
+// growing a child slice in place affects the very next build.
+func (w *TreeW) rootRanges() []int {
+	keys := *w.expanded
+	if len(keys) == 0 || len(keys) != len(w.nodes) {
+		return nil
+	}
+	ends := w.st.rootEnds
+	if cap(ends) < len(keys) {
+		ends = make([]int, len(keys))
+	}
+	ends = ends[:len(keys)]
+	w.st.rootEnds = ends
+	count := 0
+	for i, key := range keys {
+		nd := &w.nodes[i]
+		if nd.Key != key {
+			return nil
+		}
+		count += 1 + len(nd.Children)
+		ends[i] = count
+	}
+	return ends
+}
+
+func (w *TreeW) renderRootRanges(ends []int, first, end int) {
+	group := sort.SearchInts(ends, first+1)
+	offset := 0
+	if group > 0 {
+		offset = ends[group-1]
+	}
+	for ; offset < end; group++ {
+		root := &w.nodes[group]
+		lastRoot := group == len(w.nodes)-1
+		if offset >= first {
+			var lasts []bool
+			if w.showLine {
+				lasts = []bool{lastRoot}
+			}
+			w.virtualRow(root, 0, lasts, group+1, len(w.nodes))
+		}
+		offset++
+		for i := max(0, first-offset); i < min(len(root.Children), end-offset); i++ {
+			var lasts []bool
+			if w.showLine {
+				lasts = []bool{lastRoot, i == len(root.Children)-1}
+			}
+			w.virtualRow(&root.Children[i], 1, lasts, i+1, len(root.Children))
+		}
+		offset = ends[group]
+	}
+}
+
 func (w *TreeW) renderSpans(spans []treeRowSpan, first, end int) {
 	offset := 0
 	for _, s := range spans {
@@ -1627,10 +1692,18 @@ func (w *TreeW) virtualBody() {
 	ih := float64(rowH + gap)
 	var rows []treeFlatRow
 	var spans []treeRowSpan
+	var ends []int
 	var count int
 	if !w.cached() && w.visible == nil && !w.reveal {
 		w.indexSpanExpansion()
-		spans, count = w.rowSpans()
+		ends = w.rootRanges()
+		if len(ends) != 0 {
+			count = ends[len(ends)-1]
+			clear(w.st.spans)
+			w.st.spans = w.st.spans[:0]
+		} else {
+			spans, count = w.rowSpans()
+		}
 		clear(w.st.flat)
 		w.st.flat = w.st.flat[:0]
 	} else {
@@ -1665,6 +1738,10 @@ func (w *TreeW) virtualBody() {
 		first := max(0, int(math.Floor(s.off.Y/ih))-overscan)
 		end := min(count, int(math.Ceil((s.off.Y+view)/ih))+overscan)
 		s.base.Y = float64(first) * ih
+		if len(ends) != 0 {
+			w.renderRootRanges(ends, first, end)
+			return
+		}
 		if len(spans) != 0 {
 			w.renderSpans(spans, first, end)
 			return

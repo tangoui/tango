@@ -156,6 +156,44 @@ func TestTransferFrameSequence(t *testing.T) {
 	}
 }
 
+func TestTransferLiveSingleTarget(t *testing.T) {
+	items := []TransferItem{
+		{Key: "a", Title: "first duplicate", Disabled: true},
+		{Key: "b", Title: "middle item"},
+		{Key: "a", Title: "second duplicate"},
+		{Key: "c", Title: "last item"},
+	}
+	target := []string{"a"}
+	order := "unshift"
+	var w *TransferW
+	d := NewDriver(func(c *Context) {
+		w = Transfer(c, items, &target).DefaultChecked("a").TargetOrder(order).Actions("move right", "move left")
+	}, DriverOptions{Width: 640, Height: 440})
+	d.Settle()
+	if _, ok := d.Find("second duplicate"); ok {
+		t.Fatal("target order should show only the first matching row")
+	}
+	d.Click(mustFind(t, d, "move left").Center())
+	if len(target) != 1 {
+		t.Fatal("a later enabled duplicate made the disabled first row movable")
+	}
+	order = "original"
+	d.Settle()
+	mustFind(t, d, "second duplicate")
+	items[2].Disabled = true
+	d.Settle()
+	d.Click(mustFind(t, d, "move left").Center())
+	if len(target) != 1 {
+		t.Fatal("move remained enabled after disabling the duplicate in place")
+	}
+	items[2].Disabled = false
+	d.Settle()
+	d.Click(mustFind(t, d, "move left").Center())
+	if len(target) != 0 || len(w.Checked(1)) != 0 {
+		t.Fatalf("moving the enabled duplicate left: target %v, checked %v", target, w.Checked(1))
+	}
+}
+
 func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 	items := []TransferItem{{Key: "a", Title: "甲"}, {Key: "b", Title: "乙"}, {Key: "c", Title: "丙", Disabled: true}, {Key: "d", Title: "丁"}}
 	var target []string

@@ -240,7 +240,7 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 	sb.Body(func() {
 		for i := first; i < end; i++ {
 			i, it := i, shown[i]
-			Key(c, it.Key, func() {
+			keyString(c, it.Key, func() {
 				n := w.item(side, it, dis)
 				n.aKbd = true // arrow keys reach every item
 				if c.a11yOn {

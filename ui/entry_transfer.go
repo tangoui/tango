@@ -177,6 +177,134 @@ func (w *TransferW) side(it TransferItem) int {
 	return 0
 }
 
+type tfLiveList struct {
+	items               []TransferItem
+	key                 string
+	checked, nChecked   int
+	total               int
+	enabled, allChecked bool
+}
+
+func (l *tfLiveList) countChecked(it *TransferItem) {
+	l.total++
+	if !it.Disabled {
+		l.nChecked++
+	}
+}
+
+func (l *tfLiveList) finish(checked map[string]bool) {
+	if l.total == 0 {
+		delete(checked, l.key)
+	} else {
+		l.checked = 1
+	}
+	l.enabled = l.nChecked > 0
+	l.allChecked = true
+	for i := range l.items {
+		it := &l.items[i]
+		if !it.Disabled && (l.checked == 0 || it.Key != l.key) {
+			l.enabled, l.allChecked = true, false
+			break
+		}
+	}
+}
+
+// liveLists combines membership, check pruning and duplicate counts for
+// unfiltered lists with at most one target and one checked key per side.
+// The views are local to the build and no application callback uses them.
+func (w *TransferW) liveLists() ([2]tfLiveList, bool) {
+	var lists [2]tfLiveList
+	left, right := &lists[0], &lists[1]
+	target := *w.target
+	checks := w.st.checked
+	if w.cached() || w.render != nil || w.tree != nil || len(target) > 1 ||
+		len(checks[0]) > 1 || len(checks[1]) > 1 ||
+		strings.TrimSpace(w.st.query[0]) != "" || strings.TrimSpace(w.st.query[1]) != "" {
+		return lists, false
+	}
+	var checkLeft, checkRight bool
+	for left.key, checkLeft = range checks[0] {
+	}
+	for right.key, checkRight = range checks[1] {
+	}
+	items := w.items
+	if len(target) == 0 {
+		left.items = items
+		if checkLeft {
+			for i := range items {
+				it := &items[i]
+				if it.Key == left.key {
+					left.countChecked(it)
+				}
+			}
+		}
+	} else {
+		key := target[0]
+		checkLeft = checkLeft && left.key != key
+		checkRight = checkRight && right.key == key
+		start, end := 0, len(items)
+		original := w.order == "original"
+		// Peel off excluded prefixes and suffixes so the common contiguous
+		// source can borrow the input slice. Copy only when it has a hole.
+		addTarget := func(i int) {
+			if original {
+				right.items = append(right.items, items[i])
+			} else if len(right.items) == 0 {
+				right.items = items[i : i+1]
+			}
+		}
+		for start < end && items[start].Key == key {
+			addTarget(start)
+			start++
+		}
+		suffix := end
+		for suffix > start && items[suffix-1].Key == key {
+			suffix--
+		}
+		run := start
+		exclude := func(i int) {
+			addTarget(i)
+			if left.items == nil {
+				left.items = make([]TransferItem, 0, suffix-start-1)
+			}
+			left.items = append(left.items, items[run:i]...)
+			run = i + 1
+		}
+		if checkLeft {
+			for i := start; i < suffix; i++ {
+				it := &items[i]
+				if it.Key == key {
+					exclude(i)
+				} else if it.Key == left.key {
+					left.countChecked(it)
+				}
+			}
+		} else {
+			for i := start; i < suffix; i++ {
+				if items[i].Key == key {
+					exclude(i)
+				}
+			}
+		}
+		if left.items == nil {
+			left.items = items[start:suffix]
+		} else {
+			left.items = append(left.items, items[run:suffix]...)
+		}
+		for i := suffix; i < end && (original || len(right.items) == 0); i++ {
+			addTarget(i)
+		}
+		if checkRight {
+			for i := range right.items {
+				right.countChecked(&right.items[i])
+			}
+		}
+	}
+	left.finish(checks[0])
+	right.finish(checks[1])
+	return lists, true
+}
+
 // list returns the (filtered) items of a side. The source list follows
 // the item order; the target list follows the bound slice unless
 // TargetOrder is "original" (Ant orders it by targetKeys).
@@ -274,9 +402,13 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 }
 
 func (w *TransferW) move(from int) {
+	w.moveItems(from, w.list(from, false))
+}
+
+func (w *TransferW) moveItems(from int, items []TransferItem) {
 	var keys []string
 	checked := w.st.checked[from]
-	for _, it := range w.list(from, false) {
+	for _, it := range items {
 		if checked[it.Key] && !it.Disabled {
 			keys = append(keys, it.Key)
 			delete(checked, it.Key)
@@ -326,6 +458,18 @@ func (w *TransferW) build() {
 	}
 	Disabled(c, w.disabled, func() {
 		dis := w.disabled || w.n.disabled
+		if lists, ok := w.liveLists(); ok {
+			w.listBox(0, dis, &lists[0])
+			w.buttons(dis, &lists)
+			if w.changed {
+				// The move button sits between the lists. The right list
+				// must see the keys it just moved, even in this build.
+				w.listBox(1, dis, nil)
+			} else {
+				w.listBox(1, dis, &lists[1])
+			}
+			return
+		}
 		// Drop checks of items that moved or vanished.
 		for side := 0; side < 2; side++ {
 			for k := range w.st.checked[side] {
@@ -349,17 +493,24 @@ func (w *TransferW) build() {
 				}
 			}
 		}
-		w.listBox(0, dis)
-		w.buttons(dis)
-		w.listBox(1, dis)
+		w.listBox(0, dis, nil)
+		w.buttons(dis, nil)
+		w.listBox(1, dis, nil)
 	})
 }
 
-func (w *TransferW) buttons(dis bool) {
+func (w *TransferW) buttons(dis bool, lists *[2]tfLiveList) {
 	c := w.c
 	el := w.th.Flavor == theme.Element
 	has := [2]bool{}
 	for side := 0; side < 2; side++ {
+		if lists != nil {
+			list := &lists[side]
+			if len(w.st.checked[side]) == list.checked && (list.checked == 0 || w.st.checked[side][list.key]) {
+				has[side] = list.nChecked != 0
+				continue
+			}
+		}
 		if w.cached() {
 			cache := w.syncGroups()
 			for key, on := range w.st.checked[side] {
@@ -374,12 +525,14 @@ func (w *TransferW) buttons(dis bool) {
 			continue
 		}
 		items := w.items
-		if side == 1 && w.order != "original" {
+		if lists != nil {
+			items = lists[side].items
+		} else if side == 1 && w.order != "original" {
 			items = w.list(side, false)
 		}
 		for _, it := range items {
 			if w.st.checked[side][it.Key] && !it.Disabled {
-				if w.side(it) == side {
+				if lists != nil || w.side(it) == side {
 					has[side] = true
 					break
 				}
@@ -417,7 +570,11 @@ func (w *TransferW) buttons(dis bool) {
 				b.Small()
 			}
 			if b.Clicked() {
-				w.move(side)
+				if lists != nil && !w.changed {
+					w.moveItems(side, lists[side].items)
+				} else {
+					w.move(side)
+				}
 			}
 		}
 		switch {
@@ -433,7 +590,7 @@ func (w *TransferW) buttons(dis bool) {
 	}, layout.Gap(4), layout.Margin(geom.Insets{Left: m, Right: m}), layout.Middle())
 }
 
-func (w *TransferW) listBox(side int, dis bool) {
+func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 	c := w.c
 	th, tk := w.th, w.tk
 	el := th.Flavor == theme.Element
@@ -445,7 +602,12 @@ func (w *TransferW) listBox(side int, dis bool) {
 		lh = tk.ListHeight
 	}
 	shad := th.Flavor == theme.StyleShadcn
-	all := w.list(side, false)
+	var all []TransferItem
+	if live != nil {
+		all = live.items
+	} else {
+		all = w.list(side, false)
+	}
 	shown := all
 	filtered := strings.TrimSpace(w.st.query[side]) != ""
 	if filtered {
@@ -467,6 +629,8 @@ func (w *TransferW) listBox(side int, dis bool) {
 		enabled := false
 		allChecked := true
 		switch {
+		case live != nil:
+			nChecked, total, enabled, allChecked = live.nChecked, live.total, live.enabled, live.allChecked
 		case w.cached():
 			nChecked, total, enabled, allChecked = w.cachedHeader(side)
 		case len(checked) == 0:
@@ -591,7 +755,7 @@ func (w *TransferW) listBox(side int, dis bool) {
 		sb := Scroll(c, func() {
 			for _, it := range shown {
 				it := it
-				Key(c, it.Key, func() { nodes = append(nodes, w.item(side, it, dis)) })
+				keyString(c, it.Key, func() { nodes = append(nodes, w.item(side, it, dis)) })
 			}
 		}, layout.Grow(1), layout.Padding(geom.Insets{Top: 4, Bottom: 4}))
 		// A multi-selectable listbox of checkable options: one Tab stop,
