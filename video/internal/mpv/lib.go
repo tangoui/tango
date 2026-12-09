@@ -44,7 +44,7 @@ type library struct {
 	renderCreate    func(*uintptr, uintptr, *renderParam) int32
 	renderUpdateCB  func(uintptr, uintptr, uintptr)
 	renderUpdate    func(uintptr) uint64
-	renderGetInfo   func(uintptr, renderParam) int32
+	renderGetInfo   func(uintptr, renderInfoParam) int32
 	render          func(uintptr, *renderParam) int32
 	renderFree      func(uintptr)
 }

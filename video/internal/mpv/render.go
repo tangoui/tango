@@ -13,6 +13,14 @@ type renderParam struct {
 	value unsafe.Pointer
 }
 
+// The by-value query needs explicit padding so PureGo keeps the enum and
+// pointer in separate eightbytes on amd64 System V.
+type renderInfoParam struct {
+	kind int32
+	_    int32
+	info *renderFrameInfo
+}
+
 const (
 	renderAPIType  = 1
 	renderGLInit   = 2
@@ -35,7 +43,7 @@ type renderFrameInfo struct {
 
 func (a *library) frameTarget(handle, context uintptr) (time.Time, error) {
 	var info renderFrameInfo
-	if err := a.check("get next frame info", a.renderGetInfo(context, renderParam{renderNextInfo, unsafe.Pointer(&info)})); err != nil {
+	if err := a.check("get next frame info", a.renderGetInfo(context, renderInfoParam{kind: renderNextInfo, info: &info})); err != nil {
 		return time.Time{}, err
 	}
 	if info.targetNS <= 0 {
