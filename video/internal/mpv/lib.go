@@ -23,6 +23,8 @@ const (
 	formatMap    = 8
 )
 
+const errorOptionNotFound = -5 // MPV_ERROR_OPTION_NOT_FOUND
+
 type library struct {
 	version         func() uintptr
 	apiMinor        uint16
@@ -150,7 +152,12 @@ func New(path string, options []Option) (Client, error) {
 		return nil, errors.New("mpv: could not create player")
 	}
 	for _, opt := range options {
-		if err := api.check("set "+opt.Name, api.setOption(handle, opt.Name, opt.Value)); err != nil {
+		status := api.setOption(handle, opt.Name, opt.Value)
+		// Builds without a scripting engine can omit both script toggles.
+		if status == errorOptionNotFound && opt.Value == "no" && (opt.Name == "load-scripts" || opt.Name == "osc") {
+			continue
+		}
+		if err := api.check("set "+opt.Name, status); err != nil {
 			api.destroy(handle)
 			return nil, err
 		}
