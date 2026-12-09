@@ -88,10 +88,13 @@ Retained component state is identified by creation order. When list rows can be 
 
 ### Large data sets
 
+With tens of thousands of items, use `DataVersion(int)` (`Items` for `AvatarGroup`). Without a version, a component cannot tell whether the app changed the data in place, so it reads all of it every frame: keys, height callbacks, the whole tree. The cost grows with the item count, reaching several to tens of milliseconds per frame at 100,000 items, and virtualization does not remove it. With a version, the component rereads only when the version changes, and a steady frame costs about the same as the viewport. Increment the version after changing data in place; most components refresh automatically when you pass a new slice.
+
 - `AutoComplete`, `Mentions`, `Command`, `Cascader` and `CascaderPanel` accept `Virtual(bool)` to force virtualization on or off. Increment `DataVersion(int)` when changing option data in place to invalidate the cache.
 - `List`, `ProList` and `Conversations` accept `Height(float32)` and `Virtual()` to limit which items are built. `List` accepts a fixed `ItemHeight(float32)` or an `EstimatedItemHeight(float32)` for unmeasured items. `RowKey(func(int) any)` identifies cached heights, `ScrollToKey(key, align, offset)` scrolls to an item, and `Range()` returns the last half-open built range `[first, end)`.
 - `ProTable`, `EditableProTable`, `CellEditorTable` and `RowEditorTable` accept `ScrollY(float32)` and `Virtual()` for body virtualization. `ProTable` also accepts `RowHeight(float32)`. `Tree` can cache work with `Height` and `DataVersion(int)`. Increment the version when node structure, filtering or check rules change in place.
-- `BubbleList` caches message keys and positions with `DataVersion(int)`, so a steady frame no longer calls `key` for every message; change the version when messages are appended, prepended, removed, reordered or replaced. `AvatarGroup.Items(n, item)` with `Max` builds only the avatars shown; the folded ones are built while the "+n" popover is open.
+- `BubbleList` caches message keys and positions with `DataVersion(int)`, so a steady frame no longer calls `key` for every message; change the version when messages are appended, prepended, removed, reordered or replaced. For a pure tail append, also pass `AppendFrom(previousVersion, previousCount)` so only the new messages are read. `AvatarGroup.Items(n, item)` with `Max` builds only the avatars shown; the folded ones are built while the "+n" popover is open.
+- `Masonry`, `Transfer` and `TreeSelect` cache heights and column placement, side lists and duplicate counts, and value indexes and dropdown row ranges with `DataVersion(int)`. Increment the version after changing data in place.
 
 ### Follow system appearance and language
 

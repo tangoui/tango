@@ -61,6 +61,8 @@ func disabled(c *ui.Context, items []ui.TransferItem, target *[]string) {
 
 普通列表可用 `DataVersion(v)` 缓存键索引、左右分组、重复键计数和搜索结果。原地修改条目的 `Key`、`Title` 或 `Disabled` 后更新 `v`。切片身份或长度、目标键内容、`TargetOrder` 和搜索词变化都会自动刷新对应缓存。`TreeSource` 继续从当前树派生条目。缓存会保留原切片，直到数据被替换或组件状态释放。 [English API](/en/components/transfer)
 
+数据上万条时请使用`DataVersion`。不传时组件每帧都要重读全部数据，10 万条每帧要几毫秒到几十毫秒；虚拟化只减少绘制的行数，省不掉这一步。
+
 ## 主题与样式
 
 Transfer 令牌控制列表尺寸、头部、选中项、操作按钮和错误状态。条目的 `Disabled` 可禁止移动。

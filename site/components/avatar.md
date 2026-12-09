@@ -58,7 +58,7 @@ func members(c *ui.Context) {
 }
 ```
 
-成员很多时用 `Items(n, item)`：配合 `Max`，每帧只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。每次 `item(i)` 添加一个头像。
+成员很多时用 `Items(n, item)`：配合 `Max`，每帧只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。每次 `item(i)` 添加一个头像。成员上万时请用 `Items`：`Body` 会在每次构建时执行整个闭包，10 万个头像每帧要几十毫秒。
 
 ```go
 func team(c *ui.Context, names []string) {

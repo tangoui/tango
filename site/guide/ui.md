@@ -87,10 +87,13 @@ if ui.Button(c, "保存").Primary().Clicked() { ... }
 
 ### 大数据量组件
 
+数据有上万条时，请用 `DataVersion(int)`（`AvatarGroup` 用 `Items`）。不传版本号时，组件不知道应用有没有原地改过数据，只能每帧把全部数据读一遍：读键、调高度回调、遍历整棵树。耗时随条数线性增长，10 万条时每帧要几毫秒到几十毫秒，虚拟化也省不掉这一步。传入版本号后，组件只在版本变化时重读，平稳帧的耗时只和视口大小有关。约定是：原地修改数据后把版本加一；换成新的切片时，多数组件会自动刷新。
+
 - `AutoComplete`、`Mentions`、`Command`、`Cascader`、`CascaderPanel` 用 `Virtual(bool)` 显式开关虚拟化，原地修改选项时递增 `DataVersion(int)` 让缓存重算。
 - `List`、`ProList`、`Conversations` 可用 `Height(float32)` 加 `Virtual()` 限制渲染范围。`List` 可设固定 `ItemHeight(float32)` 或用 `EstimatedItemHeight(float32)` 估算未测量条目高度。`RowKey(func(int) any)` 为高度缓存提供稳定身份，`ScrollToKey(key, align, offset)` 定位条目，`Range()` 返回上次构建的半开区间 `[first, end)`。
 - `ProTable`、`EditableProTable`、`CellEditorTable`、`RowEditorTable` 用 `ScrollY(float32)` 加 `Virtual()` 虚拟化表体，`ProTable` 可设 `RowHeight(float32)`。`Tree` 的 `DataVersion(int)` 配合 `Height` 启用缓存，原地改节点结构、筛选结果或勾选规则后应更新版本。
-- `BubbleList` 的 `DataVersion(int)` 缓存消息键和位置，平稳帧不再逐条调用 `key`；追加、前插、删除、重排或替换消息时更新版本。`AvatarGroup` 的 `Items(n, item)` 配合 `Max` 只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。
+- `BubbleList` 的 `DataVersion(int)` 缓存消息键和位置，平稳帧不再逐条调用 `key`；追加、前插、删除、重排或替换消息时更新版本。只在末尾追加时，再传 `AppendFrom(上一版本, 上一条数)`，组件只读新增的消息。`AvatarGroup` 的 `Items(n, item)` 配合 `Max` 只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。
+- `Masonry`、`Transfer`、`TreeSelect` 的 `DataVersion(int)` 分别缓存高度与列分配、左右分组与重复键计数、值索引与下拉行范围。原地改数据后更新版本。
 
 ## 主题
 
