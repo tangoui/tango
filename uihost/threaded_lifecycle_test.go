@@ -21,6 +21,9 @@ import (
 
 func TestResizeWaitsForNewSizeFrame(t *testing.T) {
 	t.Setenv("TANGO_RENDERER", "cpu")
+	// The test asserts ordering, not the 16.7 ms budget: give the frame
+	// room on slow runners (Windows timer granularity, -race).
+	uihost.SetResizeWait(t, time.Second)
 	a, fb := faketest.Run(t, tango.Options{})
 	_, _, tc, cv := openThreaded(t, a, fb, func(*ui.Context) {})
 	tc.flush(t)

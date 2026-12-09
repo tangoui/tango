@@ -336,7 +336,9 @@ func (h *host) stopStarting(t *threadedHost) {
 	})
 }
 
-const resizeWait = 16700 * time.Microsecond
+// resizeWait bounds how long a main-thread resize waits for its frame:
+// one 60 Hz refresh. A variable only so tests can widen it on slow CI.
+var resizeWait = 16700 * time.Microsecond
 
 // resizedOnMain queues a resize and waits at most one refresh for the
 // matching Present call to return. The clock still schedules the frame.
