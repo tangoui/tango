@@ -13,9 +13,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR supersedes the run in progress:
+# the macOS test job alone takes over an hour, so runs for superseded
+# commits would otherwise queue ahead of the latest one. Tag runs
+# (releases) are never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   # Smoke programs stretch their own timeouts by this factor on CI runners.
