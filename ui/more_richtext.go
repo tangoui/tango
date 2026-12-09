@@ -227,7 +227,7 @@ func (w *RichTextW) finish() {
 func (w *RichTextW) linkNodes() {
 	c := w.c
 	st := w.st
-	if st.width == 0 && len(st.links) == 0 {
+	if w.links && st.width == 0 && len(st.links) == 0 {
 		c.invalid = true // not painted yet: build the link nodes next frame
 	}
 	seen := -1
