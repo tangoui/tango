@@ -6,6 +6,7 @@
 
 ### 新增
 
+- 新增实验性的屏幕采集包 `sys/screencap`：`Snapshot` 截取一帧，`Record` 按 `MaxFPS`（默认 30）持续回调帧，帧为自上而下的 BGRA8 图像并带缩放比例和单调时间戳。`Options` 可指定显示器（来自 `screen.All`）、区域、是否包含鼠标指针，以及排除本进程窗口（`ExcludeOwnWindows`）。后端为 macOS ScreenCaptureKit、Windows Graphics Capture、Linux X11 XShm 和 Wayland 门户 + PipeWire；Linux 不支持排除本进程窗口，会返回 `ErrUnsupported`。新增权限 `permission.ScreenRecording` 用于检查和申请录屏授权。
 - AI 技能新增「GUI 项目目录分层」参考（`references/project-layout.md`）：自绘应用变大后拆成 `internal/ui`（绘制、交互、界面状态）和 `internal/core`（文件、网络、数据，不依赖窗口），并附检查 core 是否越界依赖的命令。`ui` 模板的文件注释也指向这份说明。
 - `BubbleListW.AppendFrom(previousVersion, previousCount)` 配合 `DataVersion` 增量处理纯尾部追加。传入追加前的版本和条数，并将当前版本加 1。前插、删除、替换或重排时只更新 `DataVersion`。
 - `ImageW.DataVersion(v)` 可在原地修改图像像素后刷新缩略图、备用图和预览图。在每次构建时传入当前版本，改写像素后更新版本并请求一帧。已有的图片替换和直接绘制接口可照常使用。
