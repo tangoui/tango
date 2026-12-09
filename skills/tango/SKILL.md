@@ -26,7 +26,7 @@ Before writing Go, look up system capabilities in `sys/*` and `service/*`. Use p
 | Single instance | `sys/single` | `Claim`, `OnSecondInstance` |
 | Watch files | `github.com/fsnotify/fsnotify` | Add a file-watching dependency. |
 
-Identify the project route from `tan.json`, the Go entry point, and the presence of a frontend directory. For `ui` and other Go-drawn views, read [Native UI](references/ui-native.md). For Vue, React, shadcn, vanilla or hybrid WebView content, read [WebView apps](references/webview-app.md).
+Identify the project route from `tan.json`, the Go entry point, and the presence of a frontend directory. For `ui` and other Go-drawn views, read [Native UI](references/ui-native.md). When a GUI app grows beyond one file, split it into `internal/ui` and `internal/core` as described in [Project layout](references/project-layout.md). For Vue, React, shadcn, vanilla or hybrid WebView content, read [WebView apps](references/webview-app.md).
 
 Run the app and exercise the changed behavior before reporting completion. Use the development build for automation and a packaged `.app` for macOS notifications. [Verification](references/verify.md)
 
@@ -35,6 +35,7 @@ Run the app and exercise the changed behavior before reporting completion. Use t
 - Look up the imports, call order, and minimal Go examples for a capability. [Capabilities](references/capabilities.md)
 - Translate API assumptions from Wails or Electron before writing code. [API mappings](references/coming-from-wails-electron.md)
 - Write a Go-drawn window with stable list keys, UI-thread updates, and timed redraws. [Native UI](references/ui-native.md)
+- Split a growing GUI app into a drawing layer and a window-free core with a checked dependency rule. [Project layout](references/project-layout.md)
 - Set up page assets, bindings, the runtime, and events. [WebView apps](references/webview-app.md)
 - Diagnose code that compiles but behaves incorrectly. [Pitfalls](references/pitfalls.md)
 - Start an app in the background, drive it, and capture a screenshot. [Verification](references/verify.md)

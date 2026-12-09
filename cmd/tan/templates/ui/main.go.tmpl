@@ -4,6 +4,10 @@
 // Under "tan dev" the window hot-reloads: save a .go file and the new code
 // shows up in the same window, keeping the values registered with
 // uihost.Persist.
+//
+// One file is enough to start. When you add file, network or other non-UI
+// logic, move drawing code to internal/ui and window-free logic to
+// internal/core (see .agents/skills/tango/references/project-layout.md).
 package main
 
 import (

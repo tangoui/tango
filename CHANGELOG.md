@@ -6,6 +6,7 @@
 
 ### 新增
 
+- AI 技能新增「GUI 项目目录分层」参考（`references/project-layout.md`）：自绘应用变大后拆成 `internal/ui`（绘制、交互、界面状态）和 `internal/core`（文件、网络、数据，不依赖窗口），并附检查 core 是否越界依赖的命令。`ui` 模板的文件注释也指向这份说明。
 - `ImageW.DataVersion(v)` 可在原地修改图像像素后刷新缩略图、备用图和预览图。在每次构建时传入当前版本，改写像素后更新版本并请求一帧。已有的图片替换和直接绘制接口可照常使用。
 - `MenuItem.Tip` 和 `MenuItem.Swatch`（`MenubarItem` 有同名字段）：`Tip` 在指针悬停或键盘焦点到条目时在旁边显示提示，禁用的条目也显示，可用 `\n` 分行，并作为读屏软件读出的描述；`Swatch` 在图标位置显示颜色，单独使用是小色块，和 `Icon` 一起用是图标下方的色条。Dropdown、Menu 弹出子菜单、Menubar 和 ContextMenuAt 都支持。这两个字段是 Tango 在 antd 之外的扩展。
 - `AvatarGroupW.Items(n, item)` 按索引构建头像：配合 `Max`，每帧只构建露出的头像，被折叠的头像在「+n」浮层打开时才构建。10 万个头像的帧耗时从约 22 ms 降到约 5 µs。
