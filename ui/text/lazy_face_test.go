@@ -5,7 +5,7 @@ package text
 import (
 	"testing"
 
-	"github.com/go-text/typesetting/font"
+	"github.com/tangoui/tango/internal/gotext/font"
 	"golang.org/x/image/font/gofont/goregular"
 
 	"github.com/tangoui/tango/ui/paint"

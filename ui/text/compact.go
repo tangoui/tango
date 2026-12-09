@@ -7,11 +7,11 @@ import (
 	"unicode"
 
 	"github.com/go-text/typesetting/di"
-	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/font/opentype/tables"
-	"github.com/go-text/typesetting/harfbuzz"
-	"github.com/go-text/typesetting/shaping"
+	"github.com/tangoui/tango/internal/gotext/font"
+	"github.com/tangoui/tango/internal/gotext/harfbuzz"
+	"github.com/tangoui/tango/internal/gotext/shaping"
 )
 
 // compactShaper uses HarfBuzz's public buffer API for horizontal layout.
@@ -51,7 +51,7 @@ func (s *compactShaper) append(dst []sg, in shaping.Input, face *Face, run int32
 	}
 	b := s.buffer
 	b.AddRunes(in.Text, in.RunStart, in.RunEnd-in.RunStart)
-	b.Props.Direction = in.Direction.Harfbuzz()
+	b.Props.Direction = harfbuzz.Direction(in.Direction.Harfbuzz())
 	b.Props.Script = in.Script
 	b.Props.Language = in.Language
 	entry, ok := s.fonts[in.Face]

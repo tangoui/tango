@@ -50,7 +50,7 @@ func TestSharedFilesImportNoGoText(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, im := range f.Imports {
-			if p, _ := strconv.Unquote(im.Path.Value); strings.HasPrefix(p, "github.com/go-text/") {
+			if p, _ := strconv.Unquote(im.Path.Value); isGoTextImport(p) {
 				bad = append(bad, name)
 				break
 			}
@@ -85,11 +85,15 @@ func TestCoreTextBuildHasNoGoText(t *testing.T) {
 	}
 	var bad []string
 	for _, p := range strings.Fields(string(out)) {
-		if strings.HasPrefix(p, "github.com/go-text/") {
+		if isGoTextImport(p) {
 			bad = append(bad, p)
 		}
 	}
 	if len(bad) > 0 {
 		t.Fatalf("the default darwin build links go-text: %s", strings.Join(bad, ", "))
 	}
+}
+
+func isGoTextImport(p string) bool {
+	return strings.HasPrefix(p, "github.com/go-text/") || strings.HasPrefix(p, "github.com/tangoui/tango/internal/gotext/")
 }

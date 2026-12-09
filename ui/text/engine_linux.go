@@ -10,8 +10,8 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
+	"github.com/tangoui/tango/internal/gotext/font"
 )
 
 // FreeType + fontconfig engine (Linux), written against the FreeType 2 API

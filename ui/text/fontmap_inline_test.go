@@ -3,7 +3,7 @@
 package text
 
 import (
-	"github.com/go-text/typesetting/font"
+	"github.com/tangoui/tango/internal/gotext/font"
 	"testing"
 )
 

@@ -10,11 +10,11 @@ import (
 	"testing"
 
 	"github.com/go-text/typesetting/di"
-	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/font/opentype/tables"
 	"github.com/go-text/typesetting/language"
-	"github.com/go-text/typesetting/shaping"
+	"github.com/tangoui/tango/internal/gotext/font"
+	"github.com/tangoui/tango/internal/gotext/shaping"
 	"golang.org/x/image/math/fixed"
 )
 

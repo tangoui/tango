@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/ebitengine/purego"
-	"github.com/go-text/typesetting/font"
+	"github.com/tangoui/tango/internal/gotext/font"
 	"github.com/tangoui/tango/ui/paint"
 )
 

@@ -31,8 +31,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
+	"github.com/tangoui/tango/internal/gotext/font"
 )
 
 // afAxis is one <axis tag=... stylevalue=...>.

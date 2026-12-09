@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-text/typesetting/shaping"
+	"github.com/tangoui/tango/internal/gotext/shaping"
 )
 
 // Bidi tests that look into the go-text engine (shapeHook, the frozen

@@ -10,9 +10,9 @@ import (
 	"unicode"
 
 	"github.com/go-text/typesetting/di"
-	"github.com/go-text/typesetting/font"
 	"github.com/go-text/typesetting/language"
-	"github.com/go-text/typesetting/shaping"
+	"github.com/tangoui/tango/internal/gotext/font"
+	"github.com/tangoui/tango/internal/gotext/shaping"
 	"github.com/tangoui/tango/ui/paint"
 	"golang.org/x/image/math/fixed"
 )

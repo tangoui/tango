@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"runtime"
 	"testing"
+	"time"
 )
 
 var measureFontMemory = flag.Bool("font-memory", false, "measure retained shaping heap in fresh processes")
@@ -53,8 +54,12 @@ func TestFontMemoryChild(t *testing.T) {
 	for _, weight := range fontMemoryWeights {
 		faces := map[*Face]bool{}
 		for _, size := range fontMemorySizes {
-			for _, sample := range fontMemorySamples {
+			for i, sample := range fontMemorySamples {
+				start := time.Now()
 				l := Shape(sample, Style{FontFamily: stack, Weight: weight, Size: size}, Options{NoWrap: true})
+				if size == fontMemorySizes[0] {
+					t.Logf("weight=%d sample=%d first_shape_us=%.1f", weight, i, float64(time.Since(start))/float64(time.Microsecond))
+				}
 				for _, g := range l.Glyphs {
 					if f, ok := g.Src.(*Face); ok {
 						faces[f] = true

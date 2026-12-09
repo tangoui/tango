@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-text/typesetting/shaping"
+	"github.com/tangoui/tango/internal/gotext/shaping"
 )
 
 // lineRef is what LineCache.Shape must return: ShapeRuns with the options

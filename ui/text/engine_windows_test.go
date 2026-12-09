@@ -5,15 +5,12 @@ package text
 import (
 	"bytes"
 	"crypto/sha256"
-	"image"
-	"image/color"
 	"os"
 	"runtime"
 	"testing"
 
-	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
-	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/internal/gotext/font"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -128,10 +125,10 @@ func TestDirectWritePixels(t *testing.T) {
 	withEngine(t, true)
 	clearCache()
 	t.Cleanup(clearCache)
-	got := directWritePixels(t, Shape)
+	got := fontPixels(t, Shape)
 	clearCache()
 	ref := registry{engineOn: true, engImpl: uncachedDirectWrite{sysEngine: e, t: t}, engOpened: true}
-	want := directWritePixels(t, func(s string, st Style, opt Options) *Layout {
+	want := fontPixels(t, func(s string, st Style, opt Options) *Layout {
 		st = st.norm()
 		chain, preferred := ref.chainFor(st)
 		mu.Lock()
@@ -188,33 +185,4 @@ func parseDirectWriteReference(t *testing.T, path string, index int) *font.Face 
 		t.Fatal(err)
 	}
 	return font.NewFace(fn)
-}
-
-func directWritePixels(t *testing.T, shape func(string, Style, Options) *Layout) *image.RGBA {
-	t.Helper()
-	var list paint.List
-	y := float32(4)
-	for _, family := range fontMemoryFamilies {
-		for _, weight := range fontMemoryWeights {
-			for _, size := range fontMemorySizes {
-				for _, italic := range []bool{false, true} {
-					l := shape("GoOffice 中文表格样式 ✓ → © 😀 \U0010FFFF", Style{FontFamily: family.stack, Weight: weight, Size: size, Italic: italic}, Options{NoWrap: true})
-					list.Glyphs(geom.Point{X: 5.25, Y: y}, l.Glyphs, color.NRGBA{A: 255})
-					y += l.Height + 4
-				}
-			}
-		}
-	}
-	cpu := paint.NewCPU()
-	if err := cpu.Render(&list, geom.Size{W: 400, H: y}, 1); err != nil {
-		t.Fatal(err)
-	}
-	img := cpu.Image()
-	for i := 3; i < len(img.Pix); i += 4 {
-		if img.Pix[i] != 0 {
-			return img
-		}
-	}
-	t.Fatal("rendered no glyph pixels")
-	return nil
 }
