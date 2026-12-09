@@ -66,8 +66,9 @@ type Face struct {
 
 	// Lazily built engine faces (newLazyEngineFace): a family registers all
 	// its styles, but only the ones a layout picks parse their tables.
-	once   sync.Once
-	broken bool // build failed: the face cannot be used
+	once       sync.Once
+	broken     bool            // build failed: the face cannot be used
+	mightCover func(rune) bool // optional cmap probe before building the face
 }
 
 // usable reports whether f is not a lazy face that failed to build.
@@ -132,11 +133,22 @@ func (fm *family) ensure() {
 // asked for but the family has no italic face, so the caller slants the
 // upright outline.
 func (fm *family) pick(w Weight, italic bool) (f *Face, synth bool) {
+	f, synth, _ = fm.pickFace(w, italic, nil)
+	return f, synth
+}
+
+// pickFace lets a caller rule out a match before opening its shaping face.
+// A missing glyph ends the search within this family, as it does after a
+// successful build. Only a failed build retries the weight/slant match.
+func (fm *family) pickFace(w Weight, italic bool, skip func(*Face) bool) (f *Face, synth, skipped bool) {
 	fm.ensure()
 	for {
 		f, synth = fm.pickBuilt(w, italic)
+		if f != nil && skip != nil && skip(f) {
+			return f, synth, true
+		}
 		if f == nil || f.usable() {
-			return f, synth
+			return f, synth, false
 		}
 		// A lazy face whose tables could not be read: drop it, pick again.
 		fm.faces = slices.DeleteFunc(fm.faces, func(x *Face) bool { return x == f })

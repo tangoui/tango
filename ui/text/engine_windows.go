@@ -10,9 +10,11 @@ import (
 	"sync"
 	"syscall"
 	"unsafe"
+	"weak"
 
 	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
+	"github.com/go-text/typesetting/font/opentype/tables"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -140,12 +142,32 @@ func openDirectWrite() sysEngine {
 	if dwFactory == nil {
 		return nil
 	}
-	return &dwEngine{files: map[string]*os.File{}}
+	return &dwEngine{
+		files: make(map[string][]*ot.Loader),
+		fonts: make(map[dwFontKey]weak.Pointer[dwFont]),
+	}
 }
 
 type dwEngine struct {
 	mu    sync.Mutex
-	files map[string]*os.File // font files kept open for go-text's lazy reads
+	files map[string][]*ot.Loader
+	fonts map[dwFontKey]weak.Pointer[dwFont] // live faces own the tables, including across TrimFontCaches
+}
+
+type dwFontKey struct {
+	path  string
+	index int
+}
+
+type dwFont struct {
+	engine *dwEngine
+	key    dwFontKey
+
+	mu       sync.Mutex
+	probed   bool
+	cmap     font.Cmap
+	parsed   *font.Font
+	parseErr error
 }
 
 func (e *dwEngine) name() string { return "directwrite" }
@@ -239,40 +261,123 @@ func (e *dwEngine) face(name string, f comObj, normalOnly bool, seen map[faceKey
 	seen[key] = true
 	raster := &dwRaster{face: ff}
 	runtime.AddCleanup(raster, comRelease, ff)
-	return newLazyEngineFace(name, w, italic, func() (*font.Face, glyphEngine, func(uint32) *paint.Path) {
-		gt, err := e.goText(path, index)
+	data := e.fontData(dwFontKey{path, index})
+	fac := newLazyEngineFace(name, w, italic, func() (*font.Face, glyphEngine, func(uint32) *paint.Path) {
+		gt, err := data.goText()
 		if err != nil {
 			return nil, nil, nil
 		}
 		return gt, raster, nil
 	})
+	fac.mightCover = data.mightCover
+	return fac
 }
 
-// goText opens face index of the font file at path for shaping. Variable
-// faces are set to their weight (DirectWrite lists named instances).
-func (e *dwEngine) goText(path string, index int) (*font.Face, error) {
+func (e *dwEngine) fontData(key dwFontKey) *dwFont {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	fh, ok := e.files[path]
-	if !ok {
-		var err error
-		if fh, err = os.Open(path); err != nil {
+	if data := e.fonts[key].Value(); data != nil {
+		return data
+	}
+	data := &dwFont{engine: e, key: key}
+	e.fonts[key] = weak.Make(data)
+	return data
+}
+
+func (e *dwEngine) loader(key dwFontKey) (*ot.Loader, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	lds := e.files[key.path]
+	if lds == nil {
+		fh, err := os.Open(key.path)
+		if err != nil {
 			return nil, err
 		}
-		e.files[path] = fh
+		lds, err = ot.NewLoaders(fh)
+		if err != nil {
+			fh.Close()
+			return nil, err
+		}
+		e.files[key.path] = lds
 	}
-	lds, err := ot.NewLoaders(fh)
-	if err != nil {
-		return nil, err
-	}
-	if index >= len(lds) {
+	if key.index < 0 || key.index >= len(lds) {
 		return nil, os.ErrNotExist
 	}
-	fn, err := font.NewFont(lds[index])
-	if err != nil {
-		return nil, err
+	return lds[key.index], nil
+}
+
+// goText shares the immutable font tables. Each face keeps its own glyph
+// caches, ppem and variation coordinates.
+func (d *dwFont) goText() (*font.Face, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.parsed == nil && d.parseErr == nil {
+		ld, err := d.engine.loader(d.key)
+		if err != nil {
+			return nil, err
+		}
+		d.parsed, d.parseErr = font.NewFont(ld)
+		d.cmap = nil
 	}
-	return font.NewFace(fn), nil
+	if d.parseErr != nil {
+		return nil, d.parseErr
+	}
+	return font.NewFace(d.parsed), nil
+}
+
+func (d *dwFont) mightCover(r rune) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.parsed != nil {
+		_, ok := d.parsed.NominalGlyph(r)
+		return ok
+	}
+	if !d.probed && d.parseErr == nil {
+		ld, err := d.engine.loader(d.key)
+		if err == nil {
+			d.cmap = dwCoverage(ld)
+			d.probed = true
+		}
+	}
+	if d.cmap == nil {
+		return true // let the normal build handle a potentially broken face
+	}
+	_, ok := d.cmap.Lookup(r)
+	return ok
+}
+
+// dwCoverage uses the same cmap preference and legacy symbol remapping as
+// font.NewFont. If a table could make NewFont reject the face, leave the
+// decision to the full parser so the family can retry its style match.
+func dwCoverage(ld *ot.Loader) font.Cmap {
+	if _, _, err := font.LoadHeadTable(ld, nil); err != nil {
+		return nil
+	}
+	raw, _ := ld.RawTable(ot.MustNewTag("maxp"))
+	if _, _, err := tables.ParseMaxp(raw); err != nil {
+		return nil
+	}
+	if ld.HasTable(ot.MustNewTag("COLR")) {
+		raw, _ := ld.RawTable(ot.MustNewTag("CPAL"))
+		cpal, _, err := tables.ParseCPAL(raw)
+		if err != nil || len(cpal.ColorRecordIndices) == 0 {
+			return nil
+		}
+		for _, start := range cpal.ColorRecordIndices {
+			if int(start)+int(cpal.NumPaletteEntries) > len(cpal.ColorRecordsArray) {
+				return nil
+			}
+		}
+	}
+	raw, _ = ld.RawTable(ot.MustNewTag("cmap"))
+	cmap, _, err := tables.ParseCmap(raw)
+	if err != nil {
+		return nil
+	}
+	raw, _ = ld.RawTable(ot.MustNewTag("OS/2"))
+	os2, _, _ := tables.ParseOs2(raw)
+	coverage, _, _ := font.ProcessCmap(cmap, os2.FontPage())
+	return coverage
 }
 
 // dwFacePath returns the local file of a font face.

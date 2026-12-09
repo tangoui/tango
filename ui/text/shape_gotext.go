@@ -89,11 +89,22 @@ func (m *fontmap) ResolveFace(r rune) *font.Face {
 	if f, _ := m.resolve(r); f != nil {
 		return f.gt()
 	}
-	if m.first != nil {
-		m.remember(m.first.gt(), m.first)
-		return m.first.gt()
+	if f := m.lastResort(); f != nil {
+		m.rememberFace(f)
+		return f.gt()
 	}
 	return nil
+}
+
+func (m *fontmap) lastResort() *Face {
+	for _, fam := range m.firstSkipped {
+		if f, _ := fam.pick(m.w, m.italic); f != nil {
+			m.first = f
+			break
+		}
+	}
+	m.firstSkipped = nil
+	return m.first
 }
 
 func fx(v fixed.Int26_6) float32 { return float32(v) / 64 }

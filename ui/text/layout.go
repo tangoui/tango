@@ -2,6 +2,7 @@ package text
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -256,13 +257,14 @@ func Width(s string, st Style) float32 { return Shape(s, st, Options{NoWrap: tru
 func LineHeightOf(st Style) float32 { return st.norm().LineHeight }
 
 type fontmap struct {
-	chain     []*family
-	preferred int          // prefix tried in order before script-specific fallback
-	eng       *engineState // system engine: per-rune platform fallback
-	w         Weight
-	italic    bool
-	first     *Face
-	noLiga    bool // shape with liga, clig and calt off (Options.noLiga)
+	chain        []*family
+	preferred    int          // prefix tried in order before script-specific fallback
+	eng          *engineState // system engine: per-rune platform fallback
+	w            Weight
+	italic       bool
+	first        *Face
+	firstSkipped []*family // candidates before first, deferred until a last resort is needed
+	noLiga       bool      // shape with liga, clig and calt off (Options.noLiga)
 	fontmapImpl
 }
 
@@ -271,7 +273,15 @@ type fontmap struct {
 // nil.
 func (m *fontmap) resolve(r rune) (*Face, *family) {
 	try := func(fam *family) *Face {
-		f, _ := fam.pick(m.w, m.italic)
+		f, _, skipped := fam.pickFace(m.w, m.italic, func(f *Face) bool {
+			return f.mightCover != nil && !f.mightCover(r)
+		})
+		if skipped {
+			if m.first == nil && !slices.Contains(m.firstSkipped, fam) {
+				m.firstSkipped = append(m.firstSkipped, fam)
+			}
+			return nil
+		}
 		if f == nil {
 			return nil
 		}

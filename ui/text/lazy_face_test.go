@@ -73,3 +73,41 @@ func TestLazyEngineFaceThatFailsIsDropped(t *testing.T) {
 		t.Fatalf("picked %+v from a family that cannot be built", f)
 	}
 }
+
+func TestFontmapDefersFirstMissingFaceUntilLastResort(t *testing.T) {
+	primary := newLazyEngineFace("First", Regular, false, func() (*font.Face, glyphEngine, func(uint32) *paint.Path) {
+		gt, _, err := goTextFace(goregular.TTF)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return gt, nil, nil
+	})
+	primary.mightCover = func(r rune) bool { return r != '\U0010FFFF' }
+	// The first match claims a miss, but fails to build when needed as a
+	// last resort. Its family's next usable style must still be first.
+	broken := newLazyEngineFace("First", Bold, false, func() (*font.Face, glyphEngine, func(uint32) *paint.Path) {
+		return nil, nil, nil
+	})
+	broken.mightCover = func(rune) bool { return false }
+	other, _, err := goTextFace(goregular.TTF)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fallback := newFace("Second", Bold, other)
+	fm := &fontmap{
+		w: Bold,
+		chain: []*family{
+			{faces: []*Face{primary, broken}, loaded: true},
+			{faces: []*Face{fallback}, loaded: true},
+		},
+	}
+	if got, _ := fm.resolve('A'); got != fallback {
+		t.Fatalf("resolved %p, want fallback %p", got, fallback)
+	}
+	if broken.broken || primary.face != nil {
+		t.Fatal("built a face from the first family while the second family covered the rune")
+	}
+	if got := fm.ResolveFace('\U0010FFFF'); got == nil || got != primary.face {
+		t.Fatalf("last resort %p, want first usable face %p", got, primary.face)
+	}
+}

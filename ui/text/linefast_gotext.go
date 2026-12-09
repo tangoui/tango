@@ -77,8 +77,10 @@ type fastFont struct {
 	// tabs ending with a tab (the face mapping tab, else the primary).
 	asciiFace, tabFace *Face
 	// Per line.
-	firstSet bool
-	first    *Face
+	firstSet  bool
+	firstRune rune
+	first     *Face
+	firstOpen bool
 }
 
 type resolved struct {
@@ -169,15 +171,20 @@ func (ff *fastFont) firstTried(r rune) (*Face, *family) {
 func (ff *fastFont) ResolveFace(r rune) *font.Face {
 	if !ff.firstSet {
 		ff.firstSet = true
-		f, fam := ff.firstTried(r)
+		ff.firstRune = r
+		ff.firstOpen = false
+	}
+	if f := ff.lookup(r); f != nil {
+		return f.gt()
+	}
+	if !ff.firstOpen {
+		ff.firstOpen = true
+		f, fam := ff.firstTried(ff.firstRune)
 		ff.first = f
 		if f != nil {
 			ff.byFont[f.gt()] = f
 			ff.fams[f] = fam
 		}
-	}
-	if f := ff.lookup(r); f != nil {
-		return f.gt()
 	}
 	if ff.first != nil {
 		return ff.first.gt()
