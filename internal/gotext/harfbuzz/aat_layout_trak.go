@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 package harfbuzz
 
 // https://developer.apple.com/documentation/coretext/1508745-ctfontcreatewithgraphicsfont

@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 // Package harfbuzz provides advanced text layout for various scripts and languages,
 // with font-aware substitutions and positionning.
 //

@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 package harfbuzz
 
 // Code generated with ragel -Z -o ot_shape_use_machine.go ot_shape_use_machine.rl ; sed -i '/^\/\/line/ d' ot_shape_use_machine.go ; goimports -w ot_shape_use_machine.go  DO NOT EDIT.

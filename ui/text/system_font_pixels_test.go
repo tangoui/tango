@@ -1,6 +1,7 @@
 package text
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"flag"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"image/color"
 	"os"
 	"os/exec"
+	"reflect"
 	"testing"
 	"time"
 
@@ -59,6 +61,109 @@ func fontPixels(t *testing.T, shape func(string, Style, Options) *Layout) *image
 	}
 	t.Fatal("rendered no glyph pixels")
 	return nil
+}
+
+// diffFontRows reports the first layout differences between two shaping
+// paths, so a pixel mismatch on an unfamiliar font set names the row, glyph
+// and field that changed.
+func diffFontRows(t *testing.T, a, b func(string, Style, Options) *Layout) {
+	t.Helper()
+	reported := 0
+	for _, family := range fontMemoryFamilies {
+		for _, weight := range fontMemoryWeights {
+			for _, size := range fontMemorySizes {
+				for _, italic := range []bool{false, true} {
+					st := Style{FontFamily: family.stack, Weight: weight, Size: size, Italic: italic}
+					s := "GoOffice 中文表格样式 ✓ → © 😀 \U0010FFFF"
+					ga, gb := a(s, st, Options{NoWrap: true}), b(s, st, Options{NoWrap: true})
+					row := fmt.Sprintf("%s w%d %.0fpx italic=%v", family.name, weight, size, italic)
+					if reported == 0 && family.name == fontMemoryFamilies[0].name && weight == fontMemoryWeights[0] && size == fontMemorySizes[0] && !italic {
+						for i := range ga.Glyphs {
+							x, y := ga.Glyphs[i], gb.Glyphs[i%max(1, len(gb.Glyphs))]
+							t.Logf("first row glyph %d: id %d x %.3f/%.3f size %.2f src %T/%T %p/%p", i, x.ID, x.X, y.X, x.Size, x.Src, y.Src, x.Src, y.Src)
+						}
+					}
+					if ga.Height != gb.Height || len(ga.Glyphs) != len(gb.Glyphs) {
+						t.Logf("%s: height %v vs %v, glyphs %d vs %d", row, ga.Height, gb.Height, len(ga.Glyphs), len(gb.Glyphs))
+						reported++
+					} else {
+						for i := range ga.Glyphs {
+							x, y := ga.Glyphs[i], gb.Glyphs[i]
+							same := x.ID == y.ID && x.X == y.X && x.Y == y.Y && x.Size == y.Size && x.Skew == y.Skew &&
+								fmt.Sprintf("%T", x.Src) == fmt.Sprintf("%T", y.Src)
+							if same && x.Src != nil && y.Src != nil && !reflect.DeepEqual(x.Src.GlyphPath(x.ID, x.Size), y.Src.GlyphPath(y.ID, y.Size)) {
+								t.Logf("%s glyph %d (id %d, %T): outline differs", row, i, x.ID, x.Src)
+								reported++
+								break
+							}
+							if same && x.Src != nil && y.Src != nil {
+								ra, okA := x.Src.(paint.GlyphRasterizer)
+								rb, okB := y.Src.(paint.GlyphRasterizer)
+								if okA != okB {
+									t.Logf("%s glyph %d (id %d): rasterizer %v vs %v (%T vs %T)", row, i, x.ID, okA, okB, x.Src, y.Src)
+									reported++
+									break
+								}
+								for subx := uint8(0); okA && subx < 4; subx++ {
+									ma, oa, va := ra.RasterGlyph(x.ID, x.Size, subx, x.Skew)
+									mb, ob, vb := rb.RasterGlyph(y.ID, y.Size, subx, y.Skew)
+									if va != vb || oa != ob || (ma == nil) != (mb == nil) || (ma != nil && mb != nil && (ma.Rect != mb.Rect || !bytes.Equal(ma.Pix, mb.Pix))) {
+										t.Logf("%s glyph %d (id %d, %T, x %.3f) subx %d: native raster ok %v/%v off %v/%v", row, i, x.ID, x.Src, x.X, subx, va, vb, oa, ob)
+										reported++
+										break
+									}
+								}
+							}
+							if !same {
+								t.Logf("%s glyph %d: %+v vs %+v (src %T vs %T)", row, i, x, y, x.Src, y.Src)
+								reported++
+								break
+							}
+						}
+					}
+					if reported >= 12 {
+						return
+					}
+				}
+			}
+		}
+	}
+	if reported == 0 {
+		t.Log("layouts identical; difference is in rasterization")
+	}
+}
+
+// fontRowFaces lists, for every row fontPixels draws, each glyph's face
+// family, weight, style and glyph ID. Call it on a cleared cache so each
+// shaping path resolves its own faces.
+func fontRowFaces(shape func(string, Style, Options) *Layout) []string {
+	var rows []string
+	for _, family := range fontMemoryFamilies {
+		for _, weight := range fontMemoryWeights {
+			for _, size := range fontMemorySizes {
+				for _, italic := range []bool{false, true} {
+					l := shape("GoOffice 中文表格样式 ✓ → © 😀 \U0010FFFF", Style{FontFamily: family.stack, Weight: weight, Size: size, Italic: italic}, Options{NoWrap: true})
+					row := fmt.Sprintf("%s w%d %.0fpx italic=%v:", family.name, weight, size, italic)
+					for _, g := range l.Glyphs {
+						if f, ok := g.Src.(*Face); ok {
+							f.mu.Lock()
+							failed := len(f.noRaster)
+							f.mu.Unlock()
+							var outline [32]byte
+							if gp := f.GlyphPath(g.ID, g.Size); gp != nil {
+								outline = sha256.Sum256([]byte(fmt.Sprintf("%+v", *gp)))
+							}
+							row += fmt.Sprintf(" %s/%d/%v#%d[ras=%v fail=%d path=%x]", f.Family, f.Weight, f.Italic, g.ID, f.ras != nil, failed, outline[:4])
+						} else {
+							row += fmt.Sprintf(" %T#%d", g.Src, g.ID)
+						}
+					}
+					rows = append(rows, row)
+				}
+			}
+		}
+	}
+	return rows
 }
 
 func TestFontFirstPaint(t *testing.T) {

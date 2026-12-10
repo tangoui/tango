@@ -125,17 +125,56 @@ func TestDirectWritePixels(t *testing.T) {
 	withEngine(t, true)
 	clearCache()
 	t.Cleanup(clearCache)
+	cold := fontPixels(t, Shape)
+	clearCache()
 	got := fontPixels(t, Shape)
+	if !bytes.Equal(cold.Pix, got.Pix) {
+		t.Logf("cold first render differs from a second render: %x vs %x", sha256.Sum256(cold.Pix), sha256.Sum256(got.Pix))
+	}
 	clearCache()
 	ref := registry{engineOn: true, engImpl: uncachedDirectWrite{sysEngine: e, t: t}, engOpened: true}
-	want := fontPixels(t, func(s string, st Style, opt Options) *Layout {
+	refShape := func(s string, st Style, opt Options) *Layout {
 		st = st.norm()
 		chain, preferred := ref.chainFor(st)
 		mu.Lock()
 		defer mu.Unlock()
 		return layoutRuns(s, []runStyle{{st: st, chain: chain, preferred: preferred, lang: resolveLang(st)}}, nil, nil, opt)
-	})
+	}
+	want := fontPixels(t, refShape)
 	if got.Rect != want.Rect || !bytes.Equal(got.Pix, want.Pix) {
+		if got.Rect == want.Rect {
+			diff := 0
+			for i := range got.Pix {
+				if got.Pix[i] != want.Pix[i] {
+					if diff == 0 {
+						px := i / 4
+						t.Logf("first differing pixel at x=%d y=%d", px%got.Rect.Dx(), px/got.Rect.Dx())
+					}
+					diff++
+				}
+			}
+			t.Logf("%d differing bytes of %d", diff, len(got.Pix))
+		} else {
+			t.Logf("rect %v vs %v", got.Rect, want.Rect)
+		}
+		// Render first so faces record native raster failures, then list.
+		clearCache()
+		fontPixels(t, Shape)
+		a := fontRowFaces(Shape)
+		clearCache()
+		fontPixels(t, refShape)
+		b := fontRowFaces(refShape)
+		shown := 0
+		for i := range a {
+			if a[i] != b[i] && shown < 6 {
+				t.Logf("faces differ:\n  got  %s\n  want %s", a[i], b[i])
+				shown++
+			}
+		}
+		if shown == 0 {
+			clearCache()
+			diffFontRows(t, Shape, refShape)
+		}
 		t.Fatalf("DirectWrite pixels changed: got %x, want %x", sha256.Sum256(got.Pix), sha256.Sum256(want.Pix))
 	}
 	t.Logf("DirectWrite pixels SHA256: %x", sha256.Sum256(got.Pix))

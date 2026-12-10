@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 // Package unicodedata provides additional lookup functions for unicode
 // properties, not covered by the standard package unicode.
 package unicodedata

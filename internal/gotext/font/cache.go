@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 package font
 
 type glyphExtents struct {

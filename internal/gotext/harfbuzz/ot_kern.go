@@ -1,3 +1,5 @@
+//go:build !darwin || ios || tango_gotext
+
 package harfbuzz
 
 import fontP "github.com/tangoui/tango/internal/gotext/font"
