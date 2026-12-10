@@ -4,6 +4,15 @@
 
 ## [未发布]
 
+## [0.8.1] - 2026-12-10
+
+### 性能
+
+- Windows 上 DirectWrite 选出的候选字体先用轻量 cmap 预查，缺字的候选不再完整解析；同一字体文件和 TTC 索引只解析一次字体表，各字重和可变坐标共享。
+- 字形轮廓按需解码：`glyf`/`gvar` 只保留原始字节和偏移，用到某个字形才解码该字形及其复合部件，每张轮廓表最多缓存 128 个；CFF/CFF2 的解释结果也加了有上限的缓存。为此把 go-text/typesetting v0.3.5 的 `font`、`harfbuzz`、`shaping` 包内置为 `internal/gotext`（保留原 BSD-3-Clause 许可），其余包仍用上游模块，`go.mod` 不含 replace。字形边界、advance、轮廓和塑形结果与上游逐项对照一致，三平台渲染逐像素一致。
+- 效果：Windows 默认中文界面字体链三个字重的 Go 堆从约 200.8 MiB 降到 76.1 MiB，Linux 从 54.4 降到 21.5 MiB，Windows 首次出字从约 118 ms 降到 26 ms。实际应用（GoOffice）在 Windows 打开 200 页 DOCX 后工作集从约 571 降到 324 MiB，10 万行 XLSX 从约 465 降到 318 MiB。macOS 默认走 CoreText，不受影响。
+- 单个字形记录损坏时只影响该字形（请求时报错），不再像上游那样整张 `glyf` 表被丢弃。
+
 ## [0.8.0] - 2026-12-09
 
 ### 新增
@@ -646,7 +655,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.8.0...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/tangoui/tango/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/tangoui/tango/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tangoui/tango/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tangoui/tango/compare/v0.5.1...v0.6.0
