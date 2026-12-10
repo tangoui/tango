@@ -4,6 +4,16 @@
 
 ## [未发布]
 
+## [0.8.2] - 2026-12-10
+
+### 性能
+
+- Windows 上 D3D11 渲染器的四个着色器（quad/present 的顶点和像素着色器，SM4 与 SM5 各一套）改为构建时预编译成 DXBC 内嵌，启动时不再调用 `D3DCompile`（其中 quad 像素着色器单独就要约 427 ms）。实测 `uihost.Open` 从约 478 ms 降到 38 ms，进程启动到首帧呈现从约 523 ms 降到 80 ms。修改着色器源码后用 `go generate ./internal/render/gpu/d3d11` 重新生成，测试会校验源码哈希与内嵌产物一致。
+
+### 新增
+
+- 设置环境变量 `TANGO_STARTUP_TRACE=1` 时把界面启动各阶段（Windows 上的窗口类注册与创建、D3D11 设备与着色器、DirectWrite 初始化，以及首次构建）的耗时打印到标准错误，便于排查冷启动；默认关闭，无额外开销。
+
 ## [0.8.1] - 2026-12-10
 
 ### 性能
@@ -655,7 +665,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.8.1...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/tangoui/tango/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/tangoui/tango/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/tangoui/tango/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/tangoui/tango/compare/v0.6.0...v0.7.0

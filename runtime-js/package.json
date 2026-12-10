@@ -1,6 +1,6 @@
 {
   "name": "@tangoui/runtime",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "JavaScript runtime for Tango apps: calls, events and streams to Go over window.__tango",
   "keywords": [
     "tango",
