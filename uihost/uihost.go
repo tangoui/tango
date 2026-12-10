@@ -38,6 +38,7 @@ import (
 	"github.com/tangoui/tango/internal/corehook"
 	"github.com/tangoui/tango/internal/guiprobe"
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/sys/clipboard"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
@@ -115,6 +116,10 @@ type presentationResult struct {
 // wrapping tango.ErrUnsupported when the platform cannot create such
 // windows.
 func Open(app *tango.App, opts Options, page func(*ui.Context), ropts ui.RunnerOptions) (*ui.Runner, *tango.Surface, error) {
+	started := startuptrace.Start()
+	if startuptrace.Enabled {
+		defer startuptrace.End(started, "uihost.open")
+	}
 	if app == nil {
 		return nil, nil, errors.New("uihost: nil app")
 	}
@@ -128,7 +133,9 @@ func Open(app *tango.App, opts Options, page func(*ui.Context), ropts ui.RunnerO
 		return r, s, err
 	}
 	h := &host{app: app}
+	canvasStart := startuptrace.Start()
 	so, cv, err := corehook.NewCanvasSurface(app, opts.Surface, h)
+	startuptrace.End(canvasStart, "uihost.canvas")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -483,6 +490,7 @@ type window struct {
 	resizePresented chan struct{}
 	startup         *threadedHost // immutable once attached; serializes Runner.Post across startup
 	firstPresent    func(FirstPresent)
+	tracedPresent   bool
 
 	// The UI state of a threaded window that its snapshot publishes
 	// (snapshot.go); UI thread.
@@ -579,12 +587,17 @@ func (w *window) SetTextInput(on bool, caret geom.Rect) {
 	w.onMain(func() { w.cv.SetTextInput(on, caret) })
 }
 func (w *window) Present(img *image.RGBA) error {
+	trace := startuptrace.Enabled && !w.tracedPresent
+	var started time.Time
+	if trace {
+		started = time.Now()
+	}
 	var err error
 	var result presentationResult
 	switch {
 	case img == nil && w.gpu != nil:
 		var first *presentationResult
-		if w.firstPresent != nil {
+		if w.firstPresent != nil || trace {
 			first = &result
 		}
 		err = w.gpu.presentFrameAt(w.cv, w.id, w.size, w.scale, w.t != nil, first)
@@ -592,8 +605,14 @@ func (w *window) Present(img *image.RGBA) error {
 		err = w.presentFull(img) // damage.go
 		result.submitted = img != nil && !img.Bounds().Empty()
 	}
-	if err == nil && result.submitted && w.firstPresent != nil {
-		dispatchFirstPresent(w.app, &w.firstPresent, result.displayed)
+	if err == nil && result.submitted {
+		if trace {
+			w.tracedPresent = true
+			startuptrace.End(started, "uihost.first_present")
+		}
+		if w.firstPresent != nil {
+			dispatchFirstPresent(w.app, &w.firstPresent, result.displayed)
+		}
 	}
 	if w.resizePresented != nil {
 		close(w.resizePresented)

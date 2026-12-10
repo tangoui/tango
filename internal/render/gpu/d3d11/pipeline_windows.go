@@ -9,6 +9,7 @@ import (
 
 	"github.com/tangoui/tango/internal/render/gpu/gen"
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 // pipeline is the fixed state the quad shader draws with: shaders, input
@@ -24,19 +25,15 @@ type pipeline struct {
 	frameU   uintptr // ID3D11Buffer: the FrameU constant buffer (b0)
 }
 
-// newPipeline compiles gen.QuadHLSL for the device's feature level and
+// newPipeline loads the shaders for the device's feature level and
 // creates the quad pipeline's state objects. On error everything created
 // so far is released.
 func newPipeline(dev uintptr, featureLevel uint32) (p *pipeline, err error) {
-	vsTarget, psTarget := shaderProfiles(featureLevel)
-	vsCode, err := compileShader(gen.QuadHLSL, gen.QuadVSEntry, vsTarget)
-	if err != nil {
-		return nil, err
+	started := startuptrace.Start()
+	if startuptrace.Enabled {
+		defer startuptrace.End(started, "d3d11.quad_pipeline")
 	}
-	psCode, err := compileShader(gen.QuadHLSL, gen.QuadPSEntry, psTarget)
-	if err != nil {
-		return nil, err
-	}
+	vsCode, psCode := quadShaders(featureLevel)
 	p = &pipeline{}
 	// "return nil, err" sets p to nil before deferred calls run, so release
 	// the pipeline through its own variable.
@@ -48,6 +45,7 @@ func newPipeline(dev uintptr, featureLevel uint32) (p *pipeline, err error) {
 		}
 	}()
 
+	shaderStart := startuptrace.Start()
 	// CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader)
 	hr := comCall(dev, devCreateVertexShader, uintptr(unsafe.Pointer(&vsCode[0])), uintptr(len(vsCode)), 0, uintptr(unsafe.Pointer(&p.vs)))
 	if err := hrError("CreateVertexShader", hr); err != nil {
@@ -62,6 +60,8 @@ func newPipeline(dev uintptr, featureLevel uint32) (p *pipeline, err error) {
 	if p.layout, err = newInputLayout(dev, vsCode); err != nil {
 		return nil, err
 	}
+
+	startuptrace.End(shaderStart, "d3d11.quad_shader_load")
 
 	// Premultiplied alpha "over": ONE, INV_SRC_ALPHA for color and alpha.
 	var bd blendDesc

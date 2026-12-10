@@ -10,7 +10,7 @@ import (
 )
 
 // TestCompileQuad compiles both entry points of the generated quad shader
-// with the system's d3dcompiler_47.dll (fxc), the way the device does, for
+// with the system's d3dcompiler_47.dll (fxc) for
 // shader model 5.0 and 4.0.
 func TestCompileQuad(t *testing.T) {
 	for _, tc := range []struct{ entry, target string }{

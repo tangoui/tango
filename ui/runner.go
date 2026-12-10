@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/internal/uithread"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
@@ -56,7 +57,8 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	_ [0]func()
+	tracedBuild bool
+	_           [0]func()
 
 	c                *Context
 	page             func(*Context)
@@ -321,6 +323,11 @@ func (r *Runner) Frame() error {
 	c.updateEdges() // window_edges.go
 	had := r.processEvents()
 	inferDamage = inferDamage || had
+	traceBuild := startuptrace.Enabled && !r.tracedBuild
+	var buildStart time.Time
+	if traceBuild {
+		buildStart = time.Now()
+	}
 	for pass := 0; ; pass++ {
 		c.invalid = false
 		r.build()
@@ -347,6 +354,10 @@ func (r *Runner) Frame() error {
 	}()
 	r.videoTexture = false
 	r.layoutAndPaint()
+	if traceBuild {
+		r.tracedBuild = true
+		startuptrace.End(buildStart, "ui.first_build")
+	}
 	if r.videoTexture {
 		// Opt into paint fingerprints even when the only animation is
 		// a new video generation. An empty hint permits a no-damage frame.

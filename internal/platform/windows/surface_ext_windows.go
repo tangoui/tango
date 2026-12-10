@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 var (
@@ -566,6 +567,7 @@ func (s *surface) SetAppearance(a platform.Appearance) {
 	}
 
 	// DWM: frame extension (shadow, transparency) and backdrop.
+	dwmStart := startuptrace.Start()
 	if m := frameMargins(a); first || m != frameMargins(old) {
 		if has(wxDwmExtendFrameIntoClient) {
 			wxDwmExtendFrameIntoClient.Call(s.hwnd, uintptr(unsafe.Pointer(&m)))
@@ -577,6 +579,8 @@ func (s *surface) SetAppearance(a platform.Appearance) {
 			wxDwmSetWindowAttribute.Call(s.hwnd, wxDwmwaSystemBackdropType, uintptr(unsafe.Pointer(&v)), unsafe.Sizeof(v))
 		}
 	}
+
+	startuptrace.End(dwmStart, "win.dwm")
 
 	if first || old.AlwaysOnTop != a.AlwaysOnTop {
 		after := wxHwndNoTopmost

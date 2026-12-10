@@ -10,14 +10,16 @@ import (
 	"runtime"
 	"sync"
 	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 // The system libraries are loaded by absolute path from the system
 // directory (never the application or current directory, which would
-// allow DLL preloading), lazily: nothing is loaded until a device is
-// created or a shader compiled.
+// allow DLL preloading), lazily when a device is created.
 
 // systemDirectory is System32, as GetSystemDirectoryW reports it.
 // kernel32.dll is a KnownDLL, so loading it by name is safe.
@@ -77,13 +79,11 @@ func (p *sysProc) call(args ...uintptr) uintptr {
 }
 
 var (
-	d3d11DLL       = newSysDLL("d3d11.dll")
-	dxgiDLL        = newSysDLL("dxgi.dll")
-	d3dcompilerDLL = newSysDLL("d3dcompiler_47.dll")
+	d3d11DLL = newSysDLL("d3d11.dll")
+	dxgiDLL  = newSysDLL("dxgi.dll")
 
 	procD3D11CreateDevice  = d3d11DLL.proc("D3D11CreateDevice")
 	procCreateDXGIFactory1 = dxgiDLL.proc("CreateDXGIFactory1")
-	procD3DCompile         = d3dcompilerDLL.proc("D3DCompile")
 )
 
 // forceHardwareFail makes createDevice treat the hardware adapter as
@@ -100,6 +100,12 @@ const warpEnv = "TANGO_D3D_WARP"
 // to WARP, Windows' software rasterizer; warpOnly, or TANGO_D3D_WARP=1,
 // skips the hardware attempt. Failures wrap ErrNoDevice.
 func createDevice(warpOnly bool) (dev, ctx uintptr, featureLevel uint32, err error) {
+	started := startuptrace.Start()
+	if startuptrace.Enabled {
+		defer func() {
+			startuptrace.EndAt(started, time.Now(), "d3d11.device", fmt.Sprintf(" feature_level=%#x", featureLevel))
+		}()
+	}
 	if err := procD3D11CreateDevice.find(); err != nil {
 		return 0, 0, 0, fmt.Errorf("%w: %w", ErrNoDevice, err)
 	}

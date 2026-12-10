@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 type surface struct {
@@ -112,11 +113,13 @@ func (b *Backend) newWindow(id platform.SurfaceID, opts platform.SurfaceOptions,
 	}
 	exStyle, owner := s.prepareExtras(ex)
 	b.creating = s
+	started := startuptrace.Start()
 	hwnd, _, err := procCreateWindowExW.Call(exStyle,
 		uintptr(unsafe.Pointer(u16(surfaceClass))), uintptr(unsafe.Pointer(u16(opts.Title))),
 		uintptr(s.style), cwUseDefault, cwUseDefault, cwUseDefault, cwUseDefault,
 		owner, 0, instance(), 0)
 	b.creating = nil
+	startuptrace.End(started, "win.surface_create_window")
 	if hwnd == 0 {
 		if s.hwnd != 0 {
 			delete(b.surfaces, s.hwnd)

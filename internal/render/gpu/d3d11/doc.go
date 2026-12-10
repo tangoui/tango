@@ -2,11 +2,10 @@
 // gpu.Device that executes internal/render/gpu frames on a D3D11 device and a presenter
 // that shows them in a window through a DXGI flip-model swap chain.
 //
-// It calls Direct3D through COM without cgo: d3d11.dll, dxgi.dll and
-// d3dcompiler_47.dll are loaded from the system directory on first use,
-// and interface methods are called through their vtables with
-// syscall.SyscallN. The quad shader (internal/render/gpu/gen.QuadHLSL) is compiled at
-// run time with D3DCompile, so no shader compiler is needed at build time.
+// It calls Direct3D through COM without cgo. It loads d3d11.dll and
+// dxgi.dll from the system directory on first use and calls interface methods
+// through their vtables with syscall.SyscallN. The quad and present shaders
+// are compiled to DXBC during shader generation and embedded in the binary.
 //
 // The device prefers a hardware adapter and falls back to WARP, the
 // software rasterizer shipped with Windows, so virtual machines, remote
@@ -16,8 +15,7 @@
 // own tests run on WARP unless TANGO_D3D_HARDWARE=1. Setting
 // TANGO_D3D_DEBUG=1 creates the device with the Direct3D debug layer when
 // it is installed (Windows' optional "Graphics Tools" feature; otherwise
-// the device is created without it and that is logged once) and logs the
-// shader compiler's warnings once per entry point.
+// the device is created without it and that is logged once).
 //
 // The backend exists on windows/amd64 and windows/arm64. Everywhere else
 // NewDevice and NewPresenter fail with ErrUnsupported.

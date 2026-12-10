@@ -8,6 +8,8 @@ import (
 	"unsafe"
 )
 
+var procD3DCompile = newSysDLL("d3dcompiler_47.dll").proc("D3DCompile")
+
 // shaderSourceName is the file name D3DCompile reports in its messages
 // ("tango_quad.hlsl(12,5): error X3004: ...").
 const shaderSourceName = "tango_quad.hlsl"
@@ -15,8 +17,7 @@ const shaderSourceName = "tango_quad.hlsl"
 // compileShader compiles HLSL src at entry point entry for target (such as
 // "vs_5_0") with d3dcompiler_47.dll's D3DCompile and returns the bytecode.
 // A failed compile returns an error carrying the compiler's messages; a
-// missing d3dcompiler_47.dll is an error wrapping ErrNoDevice (so the
-// caller falls back to the CPU renderer), never a panic. With
+// missing d3dcompiler_47.dll is an error wrapping ErrNoDevice. With
 // TANGO_D3D_DEBUG=1 the warnings of a successful compile are logged, once
 // per entry point and target.
 func compileShader(src, entry, target string) (blob []byte, err error) {

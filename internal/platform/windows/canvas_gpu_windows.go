@@ -40,6 +40,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 var (
@@ -167,16 +168,21 @@ func (c *canvas) createSibling() error {
 	if c.sibling != 0 {
 		return nil
 	}
-	if err := registerSiblingClass(); err != nil {
+	classStart := startuptrace.Start()
+	err := registerSiblingClass()
+	startuptrace.End(classStart, "win.gpu_sibling_register_class")
+	if err != nil {
 		return err
 	}
 	siblingCreating = c
+	windowStart := startuptrace.Start()
 	hwnd, _, err := procCreateWindowExW.Call(0,
 		uintptr(unsafe.Pointer(u16(canvasCPUClass))), 0,
 		canvasWsChild|canvasWsClipSiblings, // not visible until a CPU frame comes
 		0, 0, uintptr(max(c.pxW, 1)), uintptr(max(c.pxH, 1)),
 		c.parent, canvasGPUSiblingID, instance(), 0)
 	siblingCreating = nil
+	startuptrace.End(windowStart, "win.gpu_sibling_create_window")
 	if hwnd == 0 {
 		for h, sc := range siblingByHwnd {
 			if sc == c {

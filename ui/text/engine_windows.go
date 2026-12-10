@@ -15,6 +15,7 @@ import (
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/font/opentype/tables"
 	"github.com/tangoui/tango/internal/gotext/font"
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -120,16 +121,22 @@ func init() {
 
 func openDirectWrite() sysEngine {
 	dwOnce.Do(func() {
+		factoryStart := startuptrace.Start()
 		if procDWriteCreateFactory.Find() != nil {
+			startuptrace.End(factoryStart, "dwrite.factory")
 			return
 		}
 		var f comObj
 		hr, _, _ := procDWriteCreateFactory.Call(0 /* SHARED */, uintptr(unsafe.Pointer(&iidIDWriteFactory)), uintptr(unsafe.Pointer(&f)))
+		startuptrace.End(factoryStart, "dwrite.factory")
 		if !hrOK(hr) || f == nil {
 			return
 		}
 		var coll comObj
-		if !hrOK(comCall(f, vtFactoryGetSystemFontCollection, uintptr(unsafe.Pointer(&coll)), 0)) || coll == nil {
+		collectionStart := startuptrace.Start()
+		hr = comCall(f, vtFactoryGetSystemFontCollection, uintptr(unsafe.Pointer(&coll)), 0)
+		startuptrace.End(collectionStart, "dwrite.system_font_collection")
+		if !hrOK(hr) || coll == nil {
 			comRelease(f)
 			return
 		}

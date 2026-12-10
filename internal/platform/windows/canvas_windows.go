@@ -72,6 +72,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 )
@@ -329,7 +330,10 @@ func newCanvasChild(parent uintptr, sink platform.CanvasSink) (*canvas, error) {
 	if parent == 0 {
 		return nil, errors.New("tango/windows: canvas: no parent window")
 	}
-	if err := registerCanvasClass(); err != nil {
+	classStart := startuptrace.Start()
+	err := registerCanvasClass()
+	startuptrace.End(classStart, "win.canvas_register_class")
+	if err != nil {
 		return nil, err
 	}
 	c := &canvas{parent: parent, sink: sink, downKeys: map[input.Key]bool{}, scale: 1, dpi: baseDPI}
@@ -337,12 +341,14 @@ func newCanvasChild(parent uintptr, sink platform.CanvasSink) (*canvas, error) {
 	procGetClientRect.Call(parent, uintptr(unsafe.Pointer(&pr)))
 	c.SetCursor(input.CursorDefault) // WM_SETCURSOR may come before CreateWindowExW returns
 	canvasCreating = c
+	windowStart := startuptrace.Start()
 	hwnd, _, err := procCreateWindowExW.Call(0,
 		uintptr(unsafe.Pointer(u16(canvasClass))), 0,
 		canvasWsChild|canvasWsVisible|canvasWsClipSiblings,
 		0, 0, uintptr(pr.Right-pr.Left), uintptr(pr.Bottom-pr.Top),
 		parent, canvasChildID, instance(), 0)
 	canvasCreating = nil
+	startuptrace.End(windowStart, "win.canvas_create_window")
 	if hwnd == 0 {
 		if c.hwnd != 0 {
 			delete(canvasByHwnd, c.hwnd)

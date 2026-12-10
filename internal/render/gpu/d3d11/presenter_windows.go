@@ -8,9 +8,11 @@ import (
 	"image"
 	"image/color"
 	"runtime"
+	"time"
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/render/gpu"
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -63,24 +65,6 @@ import (
 // other failures are counted on a counter of presents (health), which
 // only a successful present resets: maxFailures failed presents in a row
 // lose the device even when every frame in between executes fine.
-
-// presentHLSL is the copy pass. It is Direct3D-specific (not generated
-// from internal/render/gpu/shaders): a full-screen triangle and a texel load, valid for
-// shader model 4.0 and 5.0.
-const presentHLSL = `Texture2D<float4> src : register(t0);
-
-float4 present_vs(uint vid : SV_VertexID) : SV_Position {
-	float2 p = float2(float((vid << 1) & 2), float(vid & 2)); // (0,0) (2,0) (0,2)
-	return float4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-
-float4 present_ps(float4 pos : SV_Position) : SV_Target {
-	uint w, h;
-	src.GetDimensions(w, h);
-	uint2 q = min(uint2(pos.xy), uint2(w - 1, h - 1));
-	return src.Load(int3(q, 0));
-}
-`
 
 // NewPresenter attaches a GPU renderer to the window hwnd: a Device (a
 // hardware adapter, else WARP) and a flip-model swap chain for the
@@ -163,12 +147,17 @@ func newPresenter(hwnd uintptr) (p *presenter, err error) {
 		}
 	}()
 	setFrameLatency(d.dev)
+	adapterStart := startuptrace.Start()
 	factory, err := factoryOf(d.dev)
+	startuptrace.End(adapterStart, "d3d11.adapter_factory")
 	if err != nil {
 		return nil, err
 	}
 	defer release(factory)
-	if p.swap, p.effect, err = createSwapChain(factory, d.dev, hwnd); err != nil {
+	swapStart := startuptrace.Start()
+	p.swap, p.effect, err = createSwapChain(factory, d.dev, hwnd)
+	startuptrace.End(swapStart, "d3d11.swap_chain")
+	if err != nil {
 		return nil, err
 	}
 	p.setBackground(color.NRGBA{A: 255})
@@ -182,15 +171,8 @@ func newPresenter(hwnd uintptr) (p *presenter, err error) {
 	}
 	p.bufSize = image.Pt(int(desc.Width), int(desc.Height))
 
-	vsTarget, psTarget := shaderProfiles(d.featureLevel)
-	vsCode, err := compileShader(presentHLSL, "present_vs", vsTarget)
-	if err != nil {
-		return nil, err
-	}
-	psCode, err := compileShader(presentHLSL, "present_ps", psTarget)
-	if err != nil {
-		return nil, err
-	}
+	shaderStart := startuptrace.Start()
+	vsCode, psCode := presentShaders(d.featureLevel)
 	hr := comCall(d.dev, devCreateVertexShader, uintptr(unsafe.Pointer(&vsCode[0])), uintptr(len(vsCode)), 0, uintptr(unsafe.Pointer(&p.vs)))
 	if err := hrError("CreateVertexShader(present)", hr); err != nil {
 		p.vs = 0
@@ -203,6 +185,7 @@ func newPresenter(hwnd uintptr) (p *presenter, err error) {
 	}
 	runtime.KeepAlive(vsCode)
 	runtime.KeepAlive(psCode)
+	startuptrace.End(shaderStart, "d3d11.present_shader_load")
 	p.r = &presenterRenderer{Renderer: gpu.NewRenderer(d), p: p}
 	return p, nil
 }
@@ -323,11 +306,19 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	size = presentSize(size, d.maxTex)
 	resized := false
 	if size != p.bufSize {
+		var resizeStart time.Time
+		traceResize := startuptrace.Enabled && p.presented == 0
+		if traceResize {
+			resizeStart = time.Now()
+		}
 		p.releaseBackBuffer()
 		comCall(d.ctx, ctxFlush) // let the runtime drop deferred references to the buffers
 		// ResizeBuffers(BufferCount (0: keep), Width, Height, NewFormat
 		// (UNKNOWN: keep), SwapChainFlags)
 		hr := checkHR("ResizeBuffers", comCall(p.swap, swapResizeBuffers, 0, uintptr(size.X), uintptr(size.Y), formatUnknown, 0))
+		if traceResize {
+			startuptrace.End(resizeStart, "d3d11.first_resize_buffers")
+		}
 		p.resizes++
 		if err := hrError("ResizeBuffers", hr); err != nil {
 			return p.failed(err)
@@ -370,7 +361,16 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	}
 	// Present1(SyncInterval, PresentFlags, pPresentParameters). params
 	// points at dirty (Go memory inside a structure): kept alive below.
+	var presentStart time.Time
+	tracePresent := startuptrace.Enabled && p.presented == 0
+	if tracePresent {
+		presentStart = time.Now()
+	}
 	hr := checkHR("Present1", comCall(p.swap, swap1Present1, 1, 0, uintptr(unsafe.Pointer(&params))))
+	if tracePresent {
+		startuptrace.EndAt(presentStart, time.Now(), "d3d11.first_present1",
+			fmt.Sprintf(" hresult=%#x", uint32(hr)))
+	}
 	runtime.KeepAlive(dirty)
 	runtime.KeepAlive(&params)
 	if err := hrError("Present1", hr); err != nil {

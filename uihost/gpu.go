@@ -48,6 +48,7 @@ import (
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/internal/platform"
 	"github.com/tangoui/tango/internal/render/gpu"
+	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/paint"
@@ -222,7 +223,9 @@ func acquireLayer(app *tango.App, fn func() (uintptr, error)) (uintptr, error) {
 func startGPU(cv platform.Canvas, forced bool) *gpuRenderer { return startGPUOn(nil, cv, forced) }
 
 func startGPUOn(app *tango.App, cv platform.Canvas, forced bool) *gpuRenderer {
+	started := startuptrace.Start()
 	target, err := acquireLayer(app, func() (uintptr, error) { return gpuTarget(cv) })
+	startuptrace.End(started, "uihost.gpu_target")
 	return buildGPU(cv, forced, target, err)
 }
 
@@ -231,7 +234,9 @@ func buildGPU(cv platform.Canvas, forced bool, target uintptr, err error) *gpuRe
 		logGPUUnavailable(err, forced)
 		return nil
 	}
+	started := startuptrace.Start()
 	r, present, err := newPresenter(target)
+	startuptrace.End(started, "uihost.gpu_presenter")
 	if err == nil && !forced {
 		if name, ok := softwareGL(r); ok {
 			if c, ok := r.(io.Closer); ok {

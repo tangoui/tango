@@ -16,6 +16,7 @@ import (
 	win "golang.org/x/sys/windows"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 // Backend is the Win32 + WebView2 implementation of platform.Backend.
@@ -136,14 +137,19 @@ func (b *Backend) Init(h platform.Host, opts platform.AppOptions) error {
 	b.h, b.opts = h, opts
 	theBackend = b
 	prepareProcess()
-	if err := registerClasses(); err != nil {
+	classesStart := startuptrace.Start()
+	err := registerClasses()
+	startuptrace.End(classesStart, "win.app_register_classes")
+	if err != nil {
 		return err
 	}
 	// The application window is never shown; it receives the backend's
 	// private messages and the session and system notifications.
+	windowStart := startuptrace.Start()
 	hwnd, _, err := procCreateWindowExW.Call(0,
 		uintptr(unsafe.Pointer(u16(appClass))), uintptr(unsafe.Pointer(u16(opts.Name))),
 		wsOverlapped, 0, 0, 0, 0, 0, 0, instance(), 0)
+	startuptrace.End(windowStart, "win.app_create_window")
 	if hwnd == 0 {
 		return fmt.Errorf("tango: cannot create the application window: %v", err)
 	}

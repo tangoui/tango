@@ -15,6 +15,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/internal/devkit"
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
 	"github.com/tangoui/tango/internal/render/shader/sl"
+	"github.com/tangoui/tango/internal/startuptrace"
 )
 
 // Device executes gpu.Frames with Direct3D 11 into a persistent offscreen
@@ -152,22 +153,23 @@ func checkHR(call string, hr uintptr) uintptr {
 }
 
 // NewDevice creates a Direct3D 11 device (a hardware adapter, else WARP)
-// and compiles the quad shader. It fails with an error wrapping
-// ErrNoDevice when there is no device or no d3dcompiler_47.dll; the
-// caller then uses the CPU renderer (it should for any error). When the
+// and loads the quad shaders. It fails with an error wrapping
+// ErrNoDevice when there is no device. The caller should use the CPU
+// renderer on any error. When the
 // pipeline cannot be built on a hardware adapter of feature level 10_x
 // (shader model 4), the device is created on WARP instead.
 //
 // With the environment variable TANGO_D3D_DEBUG=1 the device is created
 // with the Direct3D debug layer when it is installed (Windows' optional
-// "Graphics Tools" feature; without it the device is created normally)
-// and shader compiler warnings are logged.
+// "Graphics Tools" feature; without it the device is created normally).
 func NewDevice() (*Device, error) {
 	dev, ctx, fl, err := createDevice(false)
 	if err != nil {
 		return nil, err
 	}
+	adapterStart := startuptrace.Start()
 	warp := isWARP(dev)
+	startuptrace.End(adapterStart, "d3d11.adapter")
 	d, err := newDeviceOn(dev, ctx, fl)
 	if err == nil || warp || fl >= featureLevel11_0 || errors.Is(err, ErrNoDevice) {
 		return d, err
