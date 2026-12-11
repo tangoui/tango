@@ -853,6 +853,9 @@ func (r *CPU) image(o Image) {
 	w, h := ImageReduction(o.Img.Bounds(), dr.W, dr.H)
 	src := r.preparedImage(o.Img, w, h)
 	if ImageAligned(dr, src.Rect.Size()) {
+		if o.Radii.IsZero() && r.cmask == nil && r.copyOpaqueImage(src, dr) {
+			return
+		}
 		// Every pixel center is a texel center: the filter is the texel.
 		r.shadeRect(o.Rect, o.Radii, func(p geom.Point, _, _ int) [4]float32 {
 			return ImageTexelF(src, p.X-dr.X, p.Y-dr.Y)
