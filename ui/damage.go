@@ -210,6 +210,13 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	paintHints, unsafe, blur := scanDamageOps(r.list.Ops, c.fp.ownedImages)
 	declared := c.declared || paintHints
 	full = full || !declared && (!infer && !c.transitioning || unsafe || s.unsafe || c.animating)
+	if r.cpu != nil && blur {
+		// CPU replays the whole frame for backdrop blur. Only a damage
+		// presenter still needs the blur's affected screen rectangles.
+		if _, ok := r.win.(DamagePresenter); !ok {
+			full = true
+		}
+	}
 	s.unsafe = unsafe
 
 	var auto []geom.Rect
@@ -334,7 +341,12 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	regions := c.resolveShifts(&dam)
 	dam = append(dam, auto...)
 	// Whatever changed without a declaration (damage_fp.go).
-	dam, _ = c.fingerprintDamage(dam, r.list.Ops, false)
+	dam, ordered := c.fingerprintDamage(dam, r.list.Ops, false)
+	if !ordered {
+		c.fp.fpEnd(true)
+		r.list.Damage(geom.Rect{W: r.renderSize.W, H: r.renderSize.H})
+		return nil
+	}
 	if !maps.Equal(oldOverlays, s.overlays) {
 		dam = c.overlayDamage(dam, c.fp.prev, oldOverlays, s.overlays, c.fp.prevUnbounded, true)
 		dam = c.overlayDamage(dam, c.fp.cur, s.overlays, oldOverlays, c.fp.unbounded, false)

@@ -374,7 +374,14 @@ func (r *Runner) Frame() error {
 	if a11yOn {
 		r.reportA11y(host)
 	}
-	err := r.renderer.Render(&r.list, r.renderSize, r.renderScale)
+	var err error
+	if r.cpu != nil {
+		// A full CPU replay can still supply the pixels for a partial
+		// presentation, for example when a backdrop blur reads its source.
+		_, err = r.cpu.RenderDamage(&r.list, r.renderSize, r.renderScale, dirty)
+	} else {
+		err = r.renderer.Render(&r.list, r.renderSize, r.renderScale)
+	}
 	if err == nil {
 		if r.cpu == nil {
 			err = r.win.Present(nil)

@@ -21,17 +21,18 @@ func (r *CPU) shade(p *Path, fn func(x, y float32, dx, dy int) [4]float32) {
 	}
 	m, at := r.coverage(p, r.clip)
 	dst := r.cur
-	for y := 0; y < m.Rect.Dy(); y++ {
-		for x := 0; x < m.Rect.Dx(); x++ {
-			cov := uint32(m.Pix[y*m.Stride+x])
+	visible := m.Rect.Add(at).Intersect(dst.Rect)
+	for dy := visible.Min.Y; dy < visible.Max.Y; dy++ {
+		for dx := visible.Min.X; dx < visible.Max.X; dx++ {
+			cov := uint32(m.Pix[(dy-at.Y)*m.Stride+dx-at.X])
 			if cov != 0 && r.cmask != nil {
-				cov = (cov*r.clipCov(at.X+x, at.Y+y) + 127) / 255
+				cov = (cov*r.clipCov(dx, dy) + 127) / 255
 			}
 			if cov == 0 {
 				continue
 			}
-			lp := inv.Apply(geom.Pt(float32(at.X+x)+0.5, float32(at.Y+y)+0.5))
-			blendPremulF(dst, at.X+x, at.Y+y, fn(lp.X, lp.Y, at.X+x, at.Y+y), float32(cov)/255)
+			lp := inv.Apply(geom.Pt(float32(dx)+0.5, float32(dy)+0.5))
+			blendPremulF(dst, dx, dy, fn(lp.X, lp.Y, dx, dy), float32(cov)/255)
 		}
 	}
 }

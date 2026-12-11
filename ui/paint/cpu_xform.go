@@ -126,7 +126,8 @@ func (r *CPU) textTransformed(o Text) {
 		}
 		p = p.Transform(r.m.Mul(t))
 		mask, at := r.coverage(p, r.clip)
-		if mask.Rect.Empty() {
+		dst := mask.Rect.Add(at).Intersect(r.cur.Rect)
+		if dst.Empty() {
 			continue
 		}
 		if r.TextGamma != 1 {
@@ -134,11 +135,12 @@ func (r *CPU) textTransformed(o Text) {
 				mask.Pix[i] = r.gammaLUT[v]
 			}
 		}
-		dst := image.Rectangle{Min: at, Max: at.Add(mask.Rect.Size())}
+		offset := dst.Min.Sub(at)
 		if r.cmask != nil {
 			mask = r.clipMask(mask, at, dst)
+			offset = image.Point{}
 		}
-		draw.DrawMask(r.cur, dst, src, image.Point{}, mask, image.Point{}, draw.Over)
+		draw.DrawMask(r.cur, dst, src, image.Point{}, mask, offset, draw.Over)
 	}
 }
 
@@ -229,10 +231,10 @@ func (r *CPU) imageTransformed(o Image) {
 	src := r.preparedImage(o.Img, w, h)
 	mask, at := r.coverage(NewPath().RRect(o.Rect, o.Radii).Transform(r.m), r.clip)
 	dst := r.cur
-	for y := 0; y < mask.Rect.Dy(); y++ {
-		for x := 0; x < mask.Rect.Dx(); x++ {
-			cov := uint32(mask.Pix[y*mask.Stride+x])
-			dx, dy := at.X+x, at.Y+y
+	visible := mask.Rect.Add(at).Intersect(dst.Rect)
+	for dy := visible.Min.Y; dy < visible.Max.Y; dy++ {
+		for dx := visible.Min.X; dx < visible.Max.X; dx++ {
+			cov := uint32(mask.Pix[(dy-at.Y)*mask.Stride+dx-at.X])
 			if cov != 0 && r.cmask != nil {
 				cov = (cov*r.clipCov(dx, dy) + 127) / 255
 			}

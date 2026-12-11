@@ -330,7 +330,8 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 		s.prevUnbounded = s.unbounded
 	}
 	s.hash(s.cur, ops)
-	if inferred && (s.unbounded || s.prevUnbounded) {
+	strict := inferred || c.runner != nil && c.runner.cpu != nil
+	if strict && (s.unbounded || s.prevUnbounded) {
 		return dam, false
 	}
 	cur, prev := s.cur, s.prev
@@ -399,11 +400,11 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 		// Equal paint still changes pixels when overlapping nodes trade
 		// places, or when a node crosses a parent's over-paint or group.
 		if byIndex {
-			if inferred && cr.parent != pr.parent {
+			if strict && cr.parent != pr.parent {
 				return dam, false
 			}
 		} else {
-			if inferred && (j <= last || fpParent(cur, cr) != fpParent(prev, pr)) {
+			if strict && (j <= last || fpParent(cur, cr) != fpParent(prev, pr)) {
 				return dam, false
 			}
 			used[j] = true

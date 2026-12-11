@@ -66,7 +66,7 @@ func (r *CPU) drawTextShadows(o Text) {
 		return
 	}
 	scale := r.m.MaxScale() * r.scale
-	clip := r.clip.Intersect(r.cur.Rect)
+	clip := r.clip
 	for i := len(o.Shadows) - 1; i >= 0; i-- {
 		shadow := o.Shadows[i]
 		if !shadow.visible() {
@@ -79,7 +79,7 @@ func (r *CPU) drawTextShadows(o Text) {
 		ink := r.devBounds(moved)
 		reach := shadowReach(shadow.Blur, scale)
 		dst := ink.Inset(-reach).Intersect(clip)
-		if dst.Empty() {
+		if dst.Intersect(r.cur.Rect).Empty() {
 			continue
 		}
 		mask, at := r.coverage(moved, dst.Inset(-reach))
@@ -93,6 +93,7 @@ func (r *CPU) drawTextShadows(o Text) {
 		if dst.Empty() {
 			continue
 		}
+		dst = dst.Intersect(r.cur.Rect)
 		offset := dst.Min.Sub(at)
 		if r.cmask != nil && !r.clipOpaque(dst) {
 			mask = r.clipMask(mask, at, dst)

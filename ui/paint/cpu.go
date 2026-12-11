@@ -12,9 +12,13 @@ import (
 
 // CPU is the pure-Go reference renderer. It is not safe for concurrent use.
 type CPU struct {
-	img   *image.RGBA
-	scale float32
-	z     vector.Rasterizer
+	img        *image.RGBA
+	scale      float32
+	size       geom.Size
+	background color.NRGBA
+	frameScale float32
+	frameGamma float64
+	z          vector.Rasterizer
 
 	stack      []layer
 	groups     []*image.RGBA // free opacity targets, bounded by groupCacheBytes
@@ -97,15 +101,10 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 		r.groups, r.groupBytes = nil, 0
 	}
 	r.prepare(scale)
+	r.size, r.background = size, l.Background
+	r.frameScale, r.frameGamma = scale, r.TextGamma
 	r.gen++
-	draw.Draw(r.img, r.img.Rect, image.NewUniform(l.Background), image.Point{}, draw.Src)
-	r.cur = r.img
-	r.clip = r.img.Rect
-	r.frame = r.img.Rect
-	r.cmask = nil
-	r.stack = r.stack[:0]
-	r.m, r.ident = geom.Identity(), true
-	r.replay(l.Ops)
+	r.drawFrame(l, r.img)
 	r.trimCaches()
 	return nil
 }
@@ -305,11 +304,12 @@ func (r *CPU) pushPathClip(p *Path) {
 	r.clip = r.clip.Intersect(r.devBounds(p))
 	m, at := r.coverage(p, r.clip)
 	if r.cmask != nil {
-		for y := 0; y < m.Rect.Dy(); y++ {
-			row := m.Pix[y*m.Stride:]
-			for x := 0; x < m.Rect.Dx(); x++ {
-				if v := uint32(row[x]); v != 0 {
-					row[x] = uint8((v*r.clipCov(at.X+x, at.Y+y) + 127) / 255)
+		visible := m.Rect.Add(at).Intersect(r.cur.Rect)
+		for y := visible.Min.Y; y < visible.Max.Y; y++ {
+			row := m.Pix[(y-at.Y)*m.Stride:]
+			for x := visible.Min.X; x < visible.Max.X; x++ {
+				if i := x - at.X; row[i] != 0 {
+					row[i] = uint8((uint32(row[i])*r.clipCov(x, y) + 127) / 255)
 				}
 			}
 		}
@@ -370,6 +370,14 @@ func (r *CPU) rrectMask(g geom.Rect, rad geom.Radii, bounds image.Rectangle) (*i
 		// The rectangular scissor already excludes every partial pixel of
 		// this rounded clip. Its only remaining coverage is the parent mask.
 		return r.cmask, r.cmaskAt
+	}
+	// Evaluate the mask-elision test on the logical clip first. Rasterization
+	// under a mask uses 8-bit path coverage even in its opaque interior.
+	if r.cur != nil {
+		bounds = bounds.Intersect(r.cur.Rect)
+	}
+	if bounds.Empty() {
+		return image.NewAlpha(image.Rectangle{}), bounds.Min
 	}
 	bx0, bx1 := max(bounds.Min.X, x0), min(bounds.Max.X, x1)
 	m := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
@@ -583,19 +591,29 @@ func (r *CPU) fill(p *Path, c color.NRGBA) {
 		return
 	}
 	b := r.devBounds(p).Intersect(r.clip)
-	if b.Empty() {
+	dst := b.Intersect(r.cur.Rect)
+	if dst.Empty() {
 		return
 	}
 	if r.cmask != nil {
 		m, at := r.coverage(p, b)
-		dst := image.Rectangle{Min: at, Max: at.Add(m.Rect.Size())}
 		draw.DrawMask(r.cur, dst, image.NewUniform(c), image.Point{}, r.clipMask(m, at, dst), image.Point{}, draw.Over)
 		return
 	}
 	r.z.Reset(b.Dx(), b.Dy())
 	r.feed(p, r.scale, geom.Pt(float32(b.Min.X), float32(b.Min.Y)), true)
 	r.z.DrawOp = draw.Over
-	r.z.Draw(r.cur, b, image.NewUniform(c), image.Point{})
+	src := image.NewUniform(c)
+	if dst == b {
+		r.z.Draw(r.cur, b, src, image.Point{})
+		return
+	}
+	// Keep the original path grid and 16-bit mask, then blend only dst.
+	// Cropping the rasterizer changes its fixed/float math and edge steps.
+	mask := image.NewAlpha16(image.Rect(0, 0, b.Dx(), b.Dy()))
+	r.z.DrawOp = draw.Src
+	r.z.Draw(mask, mask.Rect, image.Opaque, image.Point{})
+	draw.DrawMask(r.cur, dst, src, image.Point{}, mask, dst.Min.Sub(b.Min), draw.Over)
 }
 
 // coverage rasterizes p into an alpha mask clipped to bounds; returns the
@@ -755,7 +773,7 @@ func (r *CPU) text(o Text) {
 		if gm == nil {
 			continue
 		}
-		dst := image.Rectangle{Min: at, Max: at.Add(gm.mask.Rect.Size())}.Intersect(r.clip)
+		dst := image.Rectangle{Min: at, Max: at.Add(gm.mask.Rect.Size())}.Intersect(r.clip).Intersect(r.cur.Rect)
 		if dst.Empty() {
 			continue
 		}
