@@ -16,10 +16,12 @@ type CPU struct {
 	scale float32
 	z     vector.Rasterizer
 
-	stack []layer
-	cur   *image.RGBA
-	clip  image.Rectangle
-	frame image.Rectangle // the frame's device pixels (a BackdropBlur's edges)
+	stack      []layer
+	groups     []*image.RGBA // free opacity targets, bounded by groupCacheBytes
+	groupBytes int
+	cur        *image.RGBA
+	clip       image.Rectangle
+	frame      image.Rectangle // the frame's device pixels (a BackdropBlur's edges)
 	// cmask is the coverage of the active rounded clips (their product),
 	// origin 0,0, placed at cmaskAt; nil when none is active. It covers
 	// clip. Every drawing op multiplies its own coverage by it, exactly as
@@ -92,6 +94,7 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	h := int(math.Ceil(float64(size.H * scale)))
 	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h {
 		r.img = image.NewRGBA(image.Rect(0, 0, w, h))
+		r.groups, r.groupBytes = nil, 0
 	}
 	r.prepare(scale)
 	r.gen++
@@ -102,12 +105,7 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	r.cmask = nil
 	r.stack = r.stack[:0]
 	r.m, r.ident = geom.Identity(), true
-	for _, op := range l.Ops {
-		r.exec(op)
-	}
-	for len(r.stack) > 0 {
-		r.pop()
-	}
+	r.replay(l.Ops)
 	r.trimCaches()
 	return nil
 }
@@ -194,12 +192,7 @@ func (r *CPU) RenderRegionInto(dst *image.RGBA, ops []Op, region image.Rectangle
 	saveM, saveIdent, saveFrame := r.m, r.ident, r.frame
 	r.cur, r.clip, r.stack, r.cmask, r.frame = dst, region, nil, nil, region
 	r.m, r.ident = geom.Identity(), true
-	for _, op := range ops {
-		r.exec(op)
-	}
-	for len(r.stack) > 0 {
-		r.pop()
-	}
+	r.replay(ops)
 	r.cur, r.clip, r.stack, r.cmask, r.cmaskAt = saveCur, saveClip, saveStack, saveMask, saveMaskAt
 	r.m, r.ident, r.frame = saveM, saveIdent, saveFrame
 	return dst
@@ -288,10 +281,6 @@ func (r *CPU) exec(op Op) {
 		if !o.Radii.IsZero() {
 			r.cmask, r.cmaskAt = r.rrectMask(o.Rect, o.Radii, r.clip)
 		}
-	case PushOpacity:
-		// A real group: drawn unclipped by the rounded clips around it, then
-		// composited through their coverage.
-		r.pushGroup(r.clip, o.Alpha, r.cmask, r.cmaskAt)
 	case PushTransform:
 		r.pushState()
 		r.m = r.m.Mul(o.M)
@@ -331,11 +320,7 @@ func (r *CPU) pushPathClip(p *Path) {
 func (r *CPU) pushGroup(bounds image.Rectangle, alpha float32, mask *image.Alpha, at image.Point) {
 	r.stack = append(r.stack, layer{target: r.cur, clip: r.clip, alpha: alpha, mask: mask, maskAt: at, isGroup: true,
 		cmask: r.cmask, cmaskAt: r.cmaskAt, m: r.m, ident: r.ident})
-	if bounds.Empty() {
-		bounds = image.Rect(0, 0, 0, 0)
-	}
-	r.cur = image.NewRGBA(bounds)
-	r.clip = bounds
+	r.cur = r.acquireGroup(bounds)
 	r.cmask = nil // mask is applied when the group is composited
 }
 
@@ -353,6 +338,7 @@ func (r *CPU) pop() {
 	if l.isGroup {
 		src := r.cur
 		compositeLayer(l.target, src, l.mask, l.maskAt, l.alpha, l.clip)
+		r.releaseGroup(src)
 	}
 	r.cur = l.target
 	r.clip = l.clip
@@ -763,33 +749,12 @@ func (r *CPU) text(o Text) {
 	if o.Color.A == 0 {
 		return
 	}
-	// The identity and uniform scale+translate transforms keep glyphs
-	// upright, so the cached masks apply at size·k. With no transform
-	// this is exactly GlyphPlacement (k = scale, e = 0).
-	k, ex, ey := r.scale, float32(0), float32(0)
-	if !r.ident {
-		k, ex, ey = r.scale*r.m.A, r.scale*r.m.E, r.scale*r.m.F
-	}
 	src := image.NewUniform(o.Color)
 	for _, g := range o.Glyphs {
-		if g.Src == nil {
+		gm, at := r.placedGlyph(o.Origin, g, r.m, r.ident)
+		if gm == nil {
 			continue
 		}
-		var ix, iy int
-		var sub uint8
-		if r.ident {
-			ix, iy, sub = GlyphPlacement(o.Origin, g, k)
-		} else {
-			px := float64((o.Origin.X+g.X)*k + ex)
-			py := math.Round(float64((o.Origin.Y+g.Y)*k + ey))
-			fx := math.Floor(px)
-			ix, iy, sub = int(fx), int(py), uint8(math.Floor((px-fx)*4))
-		}
-		gm := r.glyph(g, g.Size*k, sub)
-		if gm == nil || gm.mask == nil {
-			continue
-		}
-		at := image.Pt(ix+gm.off.X, iy+gm.off.Y)
 		dst := image.Rectangle{Min: at, Max: at.Add(gm.mask.Rect.Size())}.Intersect(r.clip)
 		if dst.Empty() {
 			continue
@@ -800,6 +765,30 @@ func (r *CPU) text(o Text) {
 		}
 		draw.DrawMask(r.cur, dst, src, image.Point{}, gm.mask, dst.Min.Sub(at), draw.Over)
 	}
+}
+
+// placedGlyph places a glyph under identity or a uniform scale+translate.
+func (r *CPU) placedGlyph(origin geom.Point, g Glyph, m geom.Affine, ident bool) (*glyphMask, image.Point) {
+	if g.Src == nil {
+		return nil, image.Point{}
+	}
+	k := r.scale
+	var ix, iy int
+	var sub uint8
+	if ident {
+		ix, iy, sub = GlyphPlacement(origin, g, k)
+	} else {
+		k *= m.A
+		px := float64((origin.X+g.X)*k + r.scale*m.E)
+		py := math.Round(float64((origin.Y+g.Y)*k + r.scale*m.F))
+		fx := math.Floor(px)
+		ix, iy, sub = int(fx), int(py), uint8(math.Floor((px-fx)*4))
+	}
+	gm := r.glyph(g, g.Size*k, sub)
+	if gm == nil || gm.mask == nil {
+		return nil, image.Point{}
+	}
+	return gm, image.Pt(ix+gm.off.X, iy+gm.off.Y)
 }
 
 func (r *CPU) glyph(g Glyph, size float32, sub uint8) *glyphMask {
