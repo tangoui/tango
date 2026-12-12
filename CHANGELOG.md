@@ -4,6 +4,19 @@
 
 ## [未发布]
 
+## [0.8.3] - 2026-12-12
+
+### 性能
+
+- CPU 渲染的半透明组（`PushOpacity` 等离屏组）改为按组内实际绘制内容的设备像素边界分配离屏缓冲，不再按父裁剪范围整块分配；空闲缓冲按尺寸跨组、跨帧复用（最多 32 个、合计 16 MiB）。24 个半透明组的基准从约 1.14 s 降到 4.5 ms，分配从 57.6 MB 降到几十字节。
+- CPU 渲染绘制不透明图片时，若与设备像素 1∶1 对齐、无圆角蒙版且可见区域不含透明像素，直接逐行复制像素，不再逐像素采样混合；旋转、分数坐标和放大仍走原采样路径。1000 × 800 不透明位图从约 497 ms 降到 26 ms。
+- CPU 渲染按 `Runner` 收集的损伤区域只重放并提交变化部分，其余像素保留；首帧、尺寸或主题变化、背景模糊、依赖目标内容的操作及损伤过大时仍整帧重绘。小矩形损伤帧从约 4 ms 降到 0.03 ms。
+- 实际应用（一页办公）CPU 无头压力测试五对配对：Windows 上 100 页演示滚动 P95 从 113 降到 54 ms、500 页 PDF 从 82 降到 15 ms，Linux 上 PDF 滚动 P95 从 29 降到 6 ms；所有改动均有逐像素回归测试。
+
+### 新增
+
+- 实验性 API `(*paint.CPU).RenderDamage(list, size, scale, damage)`：只重放给定设备像素矩形内的绘制并保留其余像素，返回是否退回了整帧重绘。
+
 ## [0.8.2] - 2026-12-10
 
 ### 性能
@@ -665,7 +678,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.8.2...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/tangoui/tango/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/tangoui/tango/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/tangoui/tango/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/tangoui/tango/compare/v0.7.0...v0.8.0
