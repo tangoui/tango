@@ -10,4 +10,5 @@ func (r *CPU) Trim() {
 	r.glyphs = map[glyphKey]*glyphMask{}
 	r.imgs = map[imgCacheKey]*imgCacheEntry{}
 	r.shadows = map[shadowKey]*image.Alpha{}
+	r.filter = imageFilterScratch{}
 }

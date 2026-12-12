@@ -53,12 +53,7 @@ func (r *CPU) fillRect(g geom.Rect, c color.NRGBA) {
 				continue
 			}
 			row := dst.Pix[dst.PixOffset(in0, y):dst.PixOffset(in1, y)]
-			if len(row) >= 4 {
-				copy(row, px[:])
-				for k := 4; k < len(row); k *= 2 {
-					copy(row[k:], row[:k])
-				}
-			}
+			fillOpaquePixels(row, px)
 			if ix0 < in0 {
 				blendCov(dst, ix0, y, c, cover(ix0, x0, x1))
 			}
@@ -103,6 +98,75 @@ func blendCov(dst *image.RGBA, x, y int, c color.NRGBA, cv float64) {
 	blendPixel(dst, x, y, c, uint32(cv*255+0.5))
 }
 
+func fillOpaquePixels(dst []byte, px [4]byte) {
+	copy(dst, px[:])
+	for n := 4; n < len(dst); n *= 2 {
+		copy(dst[n:], dst[:n])
+	}
+}
+
+// strokeSolidSpans reuses the solid ring coverage along straight edges.
+// hole is strictly inside both rectangles and beyond all corner radii.
+// Within its x range, the top and bottom only depend on y. Within its y
+// range, the two side edges only depend on x.
+func (r *CPU) strokeSolidSpans(b, hole image.Rectangle, dr geom.Rect, radii geom.Radii, width float32, c color.NRGBA) bool {
+	x0 := min(b.Max.X, max(b.Min.X, hole.Min.X))
+	x1 := max(b.Min.X, min(b.Max.X, hole.Max.X))
+	var edges [64]uint32
+	edgeCount := x0 - b.Min.X + b.Max.X - x1
+	if edgeCount > len(edges) {
+		return false
+	}
+	coverage := func(x, y int) uint32 {
+		cv := strokeCoverage(float32(x)+0.5, float32(y)+0.5, dr, radii, width, [4]float32{}, 0)
+		return uint32(float64(cv)*255 + 0.5)
+	}
+	for x := b.Min.X; x < x0; x++ {
+		edges[x-b.Min.X] = coverage(x, hole.Min.Y)
+	}
+	for x := x1; x < b.Max.X; x++ {
+		edges[x0-b.Min.X+x-x1] = coverage(x, hole.Min.Y)
+	}
+	dst := r.cur
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		if y >= hole.Min.Y && y < hole.Max.Y {
+			for x := b.Min.X; x < x0; x++ {
+				if cov := edges[x-b.Min.X]; cov != 0 {
+					blendPixel(dst, x, y, c, cov)
+				}
+			}
+			for x := x1; x < b.Max.X; x++ {
+				if cov := edges[x0-b.Min.X+x-x1]; cov != 0 {
+					blendPixel(dst, x, y, c, cov)
+				}
+			}
+			continue
+		}
+		for x := b.Min.X; x < x0; x++ {
+			if cov := coverage(x, y); cov != 0 {
+				blendPixel(dst, x, y, c, cov)
+			}
+		}
+		if x0 < x1 {
+			cov := coverage(x0, y)
+			if cov == 255 && c.A == 255 {
+				dstRow := dst.Pix[dst.PixOffset(x0, y):dst.PixOffset(x1, y)]
+				fillOpaquePixels(dstRow, [4]byte{c.R, c.G, c.B, 255})
+			} else if cov != 0 {
+				for x := x0; x < x1; x++ {
+					blendPixel(dst, x, y, c, cov)
+				}
+			}
+		}
+		for x := x1; x < b.Max.X; x++ {
+			if cov := coverage(x, y); cov != 0 {
+				blendPixel(dst, x, y, c, cov)
+			}
+		}
+	}
+	return true
+}
+
 // fillRRect fills a rounded rectangle with the shared RRectCoverage
 // definition (the GPU shader's), times the rounded-clip coverage.
 func (r *CPU) fillRRect(g geom.Rect, rad geom.Radii, c color.NRGBA) {
@@ -129,6 +193,11 @@ func (r *CPU) fillRRect(g geom.Rect, rad geom.Radii, c color.NRGBA) {
 	dst := r.cur
 	opaque := c.A == 255 && r.cmask == nil
 	px := [4]uint8{c.R, c.G, c.B, 255}
+	// On rows beyond the corners, only the fractional side edges can
+	// have partial coverage. Use the whole-pixel span for an opaque fill.
+	straight := opaque && x0 >= -(1<<20) && y0 >= -(1<<20) && x1 <= 1<<20 && y1 <= 1<<20
+	midY0, midY1 := int(math.Ceil(y0+rmax))+1, int(math.Floor(y1-rmax))-1
+	insideX0, insideX1 := max(b.Min.X, int(math.Ceil(x0))), min(b.Max.X, int(math.Floor(x1)))
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		py := float32(y) + 0.5
 		pixel := func(x int, cv float32) {
@@ -138,28 +207,29 @@ func (r *CPU) fillRRect(g geom.Rect, rad geom.Radii, c color.NRGBA) {
 			}
 			blendCov(dst, x, y, c, f)
 		}
-		if bx0 >= bx1 {
+		left, right := bx0, bx1
+		if straight && y >= midY0 && y < midY1 && insideX0 < insideX1 {
+			left, right = insideX0, insideX1
+		}
+		if left >= right {
 			for x := b.Min.X; x < b.Max.X; x++ {
 				pixel(x, RRectCoverage(float32(x)+0.5, py, dr, drad))
 			}
 			continue
 		}
-		for x := b.Min.X; x < bx0; x++ {
+		for x := b.Min.X; x < left; x++ {
 			pixel(x, RRectCoverage(float32(x)+0.5, py, dr, drad))
 		}
-		band := RRectCoverage(float32(bx0)+0.5, py, dr, drad)
+		band := RRectCoverage(float32(left)+0.5, py, dr, drad)
 		if opaque && band == 1 {
-			row := dst.Pix[dst.PixOffset(bx0, y):dst.PixOffset(bx1, y)]
-			copy(row, px[:])
-			for k := 4; k < len(row); k *= 2 {
-				copy(row[k:], row[:k])
-			}
+			row := dst.Pix[dst.PixOffset(left, y):dst.PixOffset(right, y)]
+			fillOpaquePixels(row, px)
 		} else if band > 0 {
-			for x := bx0; x < bx1; x++ {
+			for x := left; x < right; x++ {
 				pixel(x, band)
 			}
 		}
-		for x := bx1; x < b.Max.X; x++ {
+		for x := right; x < b.Max.X; x++ {
 			pixel(x, RRectCoverage(float32(x)+0.5, py, dr, drad))
 		}
 	}

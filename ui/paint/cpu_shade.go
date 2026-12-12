@@ -49,9 +49,7 @@ func (r *CPU) shadeRect(g geom.Rect, rad geom.Radii, fn func(p geom.Point, x, y 
 		return
 	}
 	drad := geom.Radii{TL: rad.TL * s, TR: rad.TR * s, BR: rad.BR * s, BL: rad.BL * s}
-	b := r.clip.Intersect(r.cur.Rect).Intersect(image.Rect(
-		clampPx(math.Floor(float64(dr.X))), clampPx(math.Floor(float64(dr.Y))),
-		clampPx(math.Ceil(float64(dr.X+dr.W))), clampPx(math.Ceil(float64(dr.Y+dr.H)))))
+	b := r.shadeBounds(dr)
 	dst := r.cur
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		py := float32(y) + 0.5
@@ -67,6 +65,12 @@ func (r *CPU) shadeRect(g geom.Rect, rad geom.Radii, fn func(p geom.Point, x, y 
 			blendPremulF(dst, x, y, fn(geom.Pt(px, py), x, y), cov)
 		}
 	}
+}
+
+func (r *CPU) shadeBounds(dr geom.Rect) image.Rectangle {
+	return r.clip.Intersect(r.cur.Rect).Intersect(image.Rect(
+		clampPx(math.Floor(float64(dr.X))), clampPx(math.Floor(float64(dr.Y))),
+		clampPx(math.Ceil(float64(dr.X+dr.W))), clampPx(math.Ceil(float64(dr.Y+dr.H)))))
 }
 
 // clampPx converts a device coordinate to int, keeping huge values defined.

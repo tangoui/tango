@@ -35,7 +35,8 @@ type CPU struct {
 	m       geom.Affine // current logical transform (PushTransform)
 	ident   bool        // m is the identity: the fast paths apply
 
-	imgs map[imgCacheKey]*imgCacheEntry // sources prepared for transformed images
+	imgs   map[imgCacheKey]*imgCacheEntry // sources prepared for transformed images
+	filter imageFilterScratch
 
 	glyphs  map[glyphKey]*glyphMask
 	shadows map[shadowKey]*image.Alpha
@@ -664,6 +665,13 @@ func (r *CPU) strokeRect(o StrokeRect) {
 		hx0, hx1 = int(math.Ceil(x0+m))+1, int(math.Floor(x1-m))-1
 		hy0, hy1 = int(math.Ceil(y0+m))+1, int(math.Floor(y1-m))-1
 	}
+	if r.cmask == nil && !(d[0] > 0) && hx0 < hx1 && hy0 < hy1 &&
+		x0 >= -(1<<20) && y0 >= -(1<<20) && x1 <= 1<<20 && y1 <= 1<<20 {
+		hole := image.Rect(hx0, hy0, hx1, hy1)
+		if r.strokeSolidSpans(b, hole, dr, drad, w, o.Color) {
+			return
+		}
+	}
 	dst := r.cur
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		py := float32(y) + 0.5
@@ -871,13 +879,16 @@ func (r *CPU) image(o Image) {
 	w, h := ImageReduction(o.Img.Bounds(), dr.W, dr.H)
 	src := r.preparedImage(o.Img, w, h)
 	if ImageAligned(dr, src.Rect.Size()) {
-		if o.Radii.IsZero() && r.cmask == nil && r.copyOpaqueImage(src, dr) {
+		if o.Radii.IsZero() && r.cmask == nil && r.drawAlignedImage(src, dr) {
 			return
 		}
 		// Every pixel center is a texel center: the filter is the texel.
 		r.shadeRect(o.Rect, o.Radii, func(p geom.Point, _, _ int) [4]float32 {
 			return ImageTexelF(src, p.X-dr.X, p.Y-dr.Y)
 		})
+		return
+	}
+	if r.drawScaledImage(src, dr, o.Radii) {
 		return
 	}
 	r.shadeRect(o.Rect, o.Radii, func(p geom.Point, _, _ int) [4]float32 {

@@ -52,12 +52,7 @@ func SampleCatmullRomF(src *image.RGBA, u, v float32) [4]float32 {
 	if !(w > 0) || !(h > 0) {
 		return [4]float32{}
 	}
-	x := u*w - 0.5
-	y := v*h - 0.5
-	x0 := float32(math.Floor(float64(x)))
-	y0 := float32(math.Floor(float64(y)))
-	wx := CatmullRomWeights(x - x0)
-	wy := CatmullRomWeights(y - y0)
+	x0, y0, wx, wy := catmullRomGrid(u, v, w, h)
 	var c [4]float32
 	for j := range 4 {
 		r := catmullRomRow(src, x0-1, y0-1+float32(j), wx, w, h)
@@ -69,6 +64,21 @@ func SampleCatmullRomF(src *image.RGBA, u, v float32) [4]float32 {
 	}
 	a := clampF(c[3], 0, 1)
 	return [4]float32{clampF(c[0], 0, a), clampF(c[1], 0, a), clampF(c[2], 0, a), a}
+}
+
+// Keep both sampling paths on the same compiled float32 arithmetic. Inlining
+// one Catmull-Rom axis into a different caller can change which operations
+// the compiler fuses and shift the final byte at a rounding boundary.
+//
+//go:noinline
+func catmullRomGrid(u, v, w, h float32) (x0, y0 float32, wx, wy [4]float32) {
+	x := u*w - 0.5
+	y := v*h - 0.5
+	x0 = float32(math.Floor(float64(x)))
+	y0 = float32(math.Floor(float64(y)))
+	wx = CatmullRomWeights(x - x0)
+	wy = CatmullRomWeights(y - y0)
+	return
 }
 
 // SampleCatmullRom is SampleCatmullRomF rounded to 8-bit premultiplied
