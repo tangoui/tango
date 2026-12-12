@@ -62,4 +62,5 @@ ui/terminal/...         experimental
 examples/...            exclude
 site/...                exclude
 skills/tango/examples/... exclude
+scripts/...             exclude
 tools/...               exclude
