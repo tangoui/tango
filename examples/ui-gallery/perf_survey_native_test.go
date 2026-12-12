@@ -46,7 +46,8 @@ func TestPerfSurveyNative(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, "xvfb-run", "-a", exe, "-test.run", "^TestPerfSurveyNative$", "-test.v", "survey-r2-native")
-		cmd.Env = append(os.Environ(), "TANGO_SURVEY_ISOLATED_DISPLAY=1")
+		cmd.WaitDelay = 2 * time.Second
+		cmd.Env = append(os.Environ(), "TANGO_SURVEY_ISOLATED_DISPLAY=1", "GDK_BACKEND=x11", "WAYLAND_DISPLAY=")
 		out, err := cmd.CombinedOutput()
 		fmt.Print(string(out))
 		if err != nil {
@@ -92,7 +93,7 @@ func TestPerfSurveyStartupApps(t *testing.T) {
 	}
 	cmd := exec.CommandContext(t.Context(), "xvfb-run", "-a", "python3", "scripts/perf/r2-startup.py")
 	cmd.Dir = "../.."
-	cmd.Env = append(os.Environ(), "TANGO_SURVEY_ISOLATED_DISPLAY=1")
+	cmd.Env = append(os.Environ(), "TANGO_SURVEY_ISOLATED_DISPLAY=1", "GDK_BACKEND=x11", "WAYLAND_DISPLAY=")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)

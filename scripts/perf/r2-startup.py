@@ -61,6 +61,8 @@ def measure(folder, env):
     system = platform.system()
     if system == "Windows" or system == "Linux" and os.environ.get("TANGO_SURVEY_ISOLATED_DISPLAY") != "1":
         raise SystemExit("Use macOS or a private Linux display (xvfb-run, TANGO_SURVEY_ISOLATED_DISPLAY=1).")
+    if system == "Linux":
+        env = dict(env, GDK_BACKEND="x11", WAYLAND_DISPLAY="")
     for case, name in (("tan-init-ui", "template"), ("editor-demo", "editor")):
         for pair in range(1, 6):
             arms = [("default", ""), ("cpu", "cpu")]
