@@ -5,6 +5,8 @@
 # everywhere.
 internal/render/shader/*/testdata/** text eol=lf
 internal/render/gpu/gen/** text eol=lf
+internal/render/gpu/d3d11/dxbc/*.sha256 text eol=lf
+internal/render/gpu/d3d11/dxbc/*.dxbc binary
 ui/testdata/*.txt text eol=lf
 ui/editor/testdata/**/*.txt text eol=lf
 # API snapshots and contracts, compared with what the code exports and parsed
