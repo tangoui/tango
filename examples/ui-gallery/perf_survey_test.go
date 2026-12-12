@@ -155,6 +155,12 @@ func surveyCase(t *testing.T, scene string) (func(*ui.Context), func(*ui.Runner,
 		return dashboard, func(r *ui.Runner, i int) {
 			r.HandleEvent(input.Pointer{Kind: input.Move, Pos: geom.Pt(500+float32(i%2)*200, 500)})
 		}, empty
+	case "gallery-page":
+		dash = newDash()
+		return dashboard, func(r *ui.Runner, i int) {
+			dash.page = 1 + i%2
+			r.Invalidate()
+		}, empty
 	case "table-hover":
 		page, ok := gallery.Find("TableBasic")
 		if !ok {
@@ -204,7 +210,7 @@ func TestPerfSurveyFrames(t *testing.T) {
 	if !slices.Contains(os.Args, "survey-r2-frames") {
 		t.Skip("measurement only: pass -args survey-r2-frames")
 	}
-	for _, scene := range []string{"gallery", "editor-type", "editor-scroll", "list100k", "table-hover"} {
+	for _, scene := range []string{"gallery", "gallery-page", "editor-type", "editor-scroll", "list100k", "table-hover"} {
 		t.Run(scene, func(t *testing.T) {
 			for pair := range 5 {
 				arms := []string{"cpu", "gpu", "noop"}
