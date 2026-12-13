@@ -33,8 +33,10 @@ import (
 // single-buffered; the CPU work of building the next Frame still overlaps
 // the GPU work of the last one).
 //
-// Uploads. All of a frame's upload pixels are copied into one shared
-// staging MTLBuffer, then copied into the private textures by blit
+// Uploads. Apple Silicon presenters write sampled textures directly when
+// all uploads precede drawing. This avoids initializing the GPU blit path.
+// Frames with interleaved uploads and other devices copy pixels into one shared
+// staging MTLBuffer, then transfer them into textures with blit
 // encoders inside the frame's command buffer: Frame.Uploads and the first
 // batch's Uploads before the first render pass; a later batch with
 // Uploads ends the render pass, blits, and starts a new pass with
@@ -44,8 +46,8 @@ import (
 // Renderer re-uploads everything it samples when MaskSize/ColorSize/RampSize
 // change.
 //
-// Images. Each gpu.ImageUpload owns a private RGBA8Unorm texture, filled
-// completely by the first blit like the other uploads, and kept in d.images
+// Images. Each gpu.ImageUpload owns an RGBA8Unorm texture, filled
+// completely before the first draw like the other uploads, and kept in d.images
 // until Frame.ImageFrees names it
 // (detached before the frame's uploads; the previous frame has completed
 // by then). A bounded exact-size handoff can reuse those textures during
@@ -126,6 +128,7 @@ type Device struct {
 
 	dev, queue, pipeline id
 	presentPipeline      id // RGBA target → BGRA drawable copy (presenter_darwin.go)
+	sharedUploads        bool
 
 	target, mask, color, ramp                 id
 	targetSize, maskSize, colorSize, rampSize image.Point
@@ -265,6 +268,7 @@ type staged struct {
 	tex      id
 	off, bpr uint64
 	rect     image.Rectangle
+	bpp      int
 }
 
 // instanceSize is the per-instance vertex buffer stride: the size of
@@ -456,7 +460,10 @@ func (d *Device) Execute(f *gpu.Frame) error {
 	if err := d.applyImages(f); err != nil {
 		return d.syncFailed(err)
 	}
-	if err := d.stage(f); err != nil {
+	directUploads := d.sharedUploads && !slices.ContainsFunc(f.Batches[min(1, len(f.Batches)):], func(b gpu.Batch) bool {
+		return len(b.Uploads) != 0
+	})
+	if err := d.stage(f, directUploads); err != nil {
 		d.imagePool.clear()
 		return err
 	}
@@ -539,7 +546,11 @@ func (d *Device) Execute(f *gpu.Frame) error {
 	if len(f.Batches) > 0 {
 		first += len(f.Batches[0].Uploads)
 	}
-	d.blit(cb, ups[:first])
+	if directUploads {
+		d.uploadBeforeDraw(f)
+	} else {
+		d.blit(cb, ups[:first])
+	}
 	ups = ups[first:]
 	var enc id
 	cur := -1                                // the open pass's target
@@ -1170,11 +1181,17 @@ func (d *Device) blit(cb id, ups []staged) {
 	enc.Send(sel("endEncoding"))
 }
 
-// newTexture creates a private w×h texture.
+// newTexture creates a w×h texture. Upload textures on Apple Silicon
+// presenters use a CPU-writable layout. Render targets stay GPU-private.
 func (d *Device) newTexture(w, h int, format, usage uint64) (id, error) {
 	desc := msgTexDesc(class("MTLTextureDescriptor"), sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"), format, uint64(w), uint64(h), false)
 	msgSetU64(desc, sel("setUsage:"), usage)
-	msgSetU64(desc, sel("setStorageMode:"), textureStoragePrivate)
+	if d.sharedUploads && usage == usageShaderRead {
+		msgSetU64(desc, sel("setStorageMode:"), storageModeShared)
+		msgSetBool(desc, sel("setAllowGPUOptimizedContents:"), false)
+	} else {
+		msgSetU64(desc, sel("setStorageMode:"), textureStoragePrivate)
+	}
 	t := d.dev.Send(sel("newTextureWithDescriptor:"), desc)
 	if t == 0 {
 		return 0, fmt.Errorf("metal: cannot create %d×%d texture", w, h)
@@ -1182,18 +1199,21 @@ func (d *Device) newTexture(w, h int, format, usage uint64) (id, error) {
 	return t, nil
 }
 
-// stage validates every upload of f and copies its pixels into the staging
-// buffer, filling d.staged in command order (Frame.ImageUploads, whose
+// stage validates every upload and copies pixels into the staging buffer
+// for the blit path. d.staged follows command order (Frame.ImageUploads, whose
 // textures applyImages created, then Frame.Uploads, then each batch's),
 // one entry per upload so the per-batch counts line up; empty uploads get
 // an entry that blit skips. Rows are packed tightly, each upload starting
 // 16-byte aligned.
-func (d *Device) stage(f *gpu.Frame) error {
+func (d *Device) stage(f *gpu.Frame, direct bool) error {
 	d.staged = d.staged[:0]
 	total := 0
 	for _, u := range f.ImageUploads {
 		total = align16(total)
-		d.staged = append(d.staged, staged{tex: d.images[u.ID], off: uint64(total), bpr: uint64(4 * u.Size.X), rect: image.Rectangle{Max: u.Size}})
+		d.staged = append(d.staged, staged{
+			tex: d.images[u.ID], off: uint64(total), bpr: uint64(4 * u.Size.X),
+			rect: image.Rectangle{Max: u.Size}, bpp: 4,
+		})
 		total += 4 * u.Size.X * u.Size.Y
 	}
 	lists := 1 + len(f.Batches)
@@ -1210,16 +1230,20 @@ func (d *Device) stage(f *gpu.Frame) error {
 				return err
 			}
 			w, h := u.Rect.Dx(), u.Rect.Dy()
-			if w > 0 && h > 0 && len(u.Pix) < (h-1)*u.Stride+w*bpp {
+			if !uploadFits(len(u.Pix), u.Stride, w*bpp, h) {
 				return fmt.Errorf("metal: upload %v: %d bytes with stride %d", u.Rect, len(u.Pix), u.Stride)
 			}
 			if !u.Rect.In(image.Rectangle{Max: size}) {
 				return fmt.Errorf("metal: upload %v outside texture %v", u.Rect, size)
 			}
 			total = align16(total)
-			d.staged = append(d.staged, staged{tex: tex, off: uint64(total), bpr: uint64(w * bpp), rect: u.Rect})
+			d.staged = append(d.staged, staged{tex: tex, off: uint64(total), bpr: uint64(w * bpp), rect: u.Rect, bpp: bpp})
 			total += w * h * bpp
 		}
+	}
+	if direct {
+		d.stagedBytes = 0
+		return nil
 	}
 	d.stagedBytes = total
 	if total == 0 {
@@ -1249,6 +1273,49 @@ func (d *Device) stage(f *gpu.Frame) error {
 		}
 	}
 	return nil
+}
+
+func uploadFits(length, stride, row, height int) bool {
+	return row <= 0 || height <= 0 ||
+		length >= row && (height == 1 || stride >= 0 && stride <= (length-row)/(height-1))
+}
+
+// uploadBeforeDraw writes the already-validated uploads in command order.
+// Execute has retired every submission that could still sample these
+// textures. Pending present-only submissions read the render target.
+func (d *Device) uploadBeforeDraw(f *gpu.Frame) {
+	k := 0
+	upload := func(pix []byte, stride int) {
+		s := d.staged[k]
+		k++
+		if s.rect.Empty() {
+			return
+		}
+		row, height := int(s.bpr), s.rect.Dy()
+		if height == 1 {
+			stride = row
+		}
+		if stride < row || stride%s.bpp != 0 {
+			// The blit path also accepts overlapping or unaligned source rows.
+			packed := make([]byte, row*height)
+			for y := range height {
+				copy(packed[y*row:][:row], pix[y*stride:][:row])
+			}
+			pix, stride = packed, row
+		}
+		replaceTextureRegion(s.tex, s.rect, unsafe.Pointer(unsafe.SliceData(pix)), uint64(stride))
+	}
+	for _, u := range f.ImageUploads {
+		upload(u.Pix, u.Stride)
+	}
+	for _, u := range f.Uploads {
+		upload(u.Pix, u.Stride)
+	}
+	if len(f.Batches) > 0 {
+		for _, u := range f.Batches[0].Uploads {
+			upload(u.Pix, u.Stride)
+		}
+	}
 }
 
 func (d *Device) uploadTarget(u gpu.Upload) (bpp int, tex id, size image.Point, err error) {

@@ -82,7 +82,7 @@ func (d *Device) applyImages(f *gpu.Frame) (err error) {
 		if u.ID <= 0 || w <= 0 || h <= 0 {
 			return fmt.Errorf("metal: image upload %d of size %v", u.ID, u.Size)
 		}
-		if len(u.Pix) < (h-1)*u.Stride+4*w {
+		if !uploadFits(len(u.Pix), u.Stride, 4*w, h) {
 			return fmt.Errorf("metal: image upload %d: %d bytes with stride %d for %v", u.ID, len(u.Pix), u.Stride, u.Size)
 		}
 		if _, external := d.externals[u.ID]; external {

@@ -25,8 +25,12 @@ type id = objc.ID
 // Metal structs (64-bit layouts). How the ones larger than 16 bytes
 // travel depends on the architecture; see bigargs_*_darwin.go.
 type (
-	mtlOrigin      struct{ X, Y, Z uint64 }
-	mtlSize        struct{ W, H, D uint64 }
+	mtlOrigin struct{ X, Y, Z uint64 }
+	mtlSize   struct{ W, H, D uint64 }
+	mtlRegion struct {
+		Origin mtlOrigin
+		Size   mtlSize
+	}
 	mtlClearColor  struct{ R, G, B, A float64 } // an HFA: by value in float registers
 	mtlScissorRect struct{ X, Y, W, H uint64 }
 )

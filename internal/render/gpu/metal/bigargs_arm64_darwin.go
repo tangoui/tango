@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"image"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -17,6 +18,7 @@ import (
 // value, which crashes the callee; so these senders take the pointers
 // explicitly.
 var (
+	msgReplace       func(o id, s objc.SEL, region unsafe.Pointer, level uint64, pix unsafe.Pointer, stride uint64)
 	msgScissorP      func(o id, s objc.SEL, r unsafe.Pointer)
 	msgBufToTextureP func(o id, s objc.SEL, buf id, off, bpr, bpi uint64, size unsafe.Pointer, tex id, slice, level uint64, origin unsafe.Pointer)
 	msgTexToBufferP  func(o id, s objc.SEL, tex id, slice, level uint64, origin, size unsafe.Pointer, buf id, off, bpr, bpi uint64)
@@ -24,6 +26,7 @@ var (
 )
 
 func registerBigArgs(send uintptr) {
+	purego.RegisterFunc(&msgReplace, send)
 	purego.RegisterFunc(&msgScissorP, send)
 	purego.RegisterFunc(&msgBufToTextureP, send)
 	purego.RegisterFunc(&msgTexToBufferP, send)
@@ -47,4 +50,9 @@ func copyTextureToBuffer(enc, tex id, origin mtlOrigin, size mtlSize, buf id, of
 func copyTextureToTexture(enc, src id, origin mtlOrigin, size mtlSize, dst id, dorigin mtlOrigin) {
 	msgTexToTextureP(enc, sel("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"),
 		src, 0, 0, unsafe.Pointer(&origin), unsafe.Pointer(&size), dst, 0, 0, unsafe.Pointer(&dorigin))
+}
+
+func replaceTextureRegion(tex id, r image.Rectangle, pix unsafe.Pointer, stride uint64) {
+	region := mtlRegion{mtlOrigin{uint64(r.Min.X), uint64(r.Min.Y), 0}, mtlSize{uint64(r.Dx()), uint64(r.Dy()), 1}}
+	msgReplace(tex, sel("replaceRegion:mipmapLevel:withBytes:bytesPerRow:"), unsafe.Pointer(&region), 0, pix, stride)
 }

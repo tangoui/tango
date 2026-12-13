@@ -3,6 +3,7 @@
 package metal
 
 import (
+	"bytes"
 	"errors"
 	"image"
 	"image/color"
@@ -11,10 +12,104 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/tangoui/tango/internal/render/gpu"
 	"github.com/tangoui/tango/internal/render/gpu/internal/gputest"
+	"github.com/tangoui/tango/internal/render/gpu/shaders"
+	"github.com/tangoui/tango/internal/render/shader/sl"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/paint"
 )
+
+func TestPresenterUploadsKeepPixelsAndOrder(t *testing.T) {
+	if runtime.GOARCH != "arm64" {
+		t.Skip("shared presenter uploads require Apple Silicon")
+	}
+	p := startPresenter(t, newTestLayer(t, image.Pt(8, 4)))
+	control := newDevice(t)
+	mask := func(coverage byte) gpu.Upload {
+		return gpu.Upload{Tex: gpu.TexMask, Rect: image.Rect(1, 1, 2, 3), Pix: []byte{coverage, 0, 0, coverage}, Stride: 3}
+	}
+	quad := func(x float32) shaders.Instance {
+		return shaders.Instance{
+			Rect: sl.V4(x, 0, 4, 4), Color: sl.V4(1, 0, 0, 1),
+			UV: sl.V4(.25, .25, .5, .75), Kind: sl.V4(shaders.KindMask, .125, .125, 0),
+		}
+	}
+	for step, ordered := range []bool{false, true, false} {
+		frame := &gpu.Frame{
+			Size: image.Pt(8, 4), MaskSize: image.Pt(4, 4),
+			Uploads: []gpu.Upload{mask(255)},
+			ImageUploads: []gpu.ImageUpload{{
+				ID: 1, Size: image.Pt(2, 2), Pix: bytes.Repeat([]byte{200}, 17), Stride: 9,
+			}},
+			Batches: []gpu.Batch{{Instances: []shaders.Instance{quad(0)}}, {
+				Image: 1, Instances: []shaders.Instance{{
+					Rect: sl.V4(0, 0, 4, 4), UV: sl.V4(0, 0, 1, 1),
+					Kind: sl.V4(shaders.KindImage, .25, .25, 0), Color: sl.V4(1, 1, 1, 1),
+				}},
+			}},
+		}
+		if ordered {
+			frame.Batches = append(frame.Batches, gpu.Batch{
+				Uploads: []gpu.Upload{mask(127)}, Instances: []shaders.Instance{quad(4)},
+			})
+		}
+		for _, d := range []*Device{p.dev, control} {
+			if err := d.Execute(frame); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if step == 0 && p.dev.staging != 0 {
+			t.Fatal("the first frame allocated a staging buffer for shared uploads")
+		}
+		if ordered && p.dev.staging == 0 {
+			t.Fatal("interleaved uploads did not use the command-ordered path")
+		}
+		got, want := readPixels(t, p.dev), readPixels(t, control)
+		if !bytes.Equal(got.Pix, want.Pix) {
+			t.Fatalf("shared uploads changed pixels with ordered=%v", ordered)
+		}
+	}
+}
+
+func TestPresenterSharedUploadsLifecyclePixels(t *testing.T) {
+	if runtime.GOARCH != "arm64" {
+		t.Skip("shared presenter uploads require Apple Silicon")
+	}
+	first := startPresenter(t, newTestLayer(t, image.Pt(32, 32)))
+	second := startPresenter(t, newTestLayer(t, image.Pt(32, 32)))
+	controlDevice := newDevice(t)
+	control := gpu.NewRenderer(controlDevice)
+	scene := solidAndText(t)
+	scene.DrawImage(gputest.TestImage(), geom.R(20, 18, 24, 28), geom.Rad(2))
+	draw := func(p *presenter, size geom.Size, scale float32) {
+		t.Helper()
+		if err := control.Render(scene, size, scale); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.r.Render(scene, size, scale); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.present(devicePixels(size, scale), scale); err != nil {
+			t.Fatal(err)
+		}
+		got, want := readPixels(t, p.dev), readPixels(t, controlDevice)
+		if got.Rect != want.Rect || !bytes.Equal(got.Pix, want.Pix) {
+			t.Fatalf("pixels differ at %v, scale %v, background %v", size, scale, scene.Background)
+		}
+	}
+	draw(first, geom.Size{W: 96, H: 56}, 1)
+	draw(second, geom.Size{W: 96, H: 56}, 2)
+	scene.Background = color.NRGBA{R: 34, G: 31, B: 40, A: 255}
+	draw(first, geom.Size{W: 96, H: 56}, 2)
+	draw(second, geom.Size{W: 116, H: 76}, 2)
+	first.r.(*presenterRenderer).Trim()
+	control.Trim()
+	draw(first, geom.Size{W: 96, H: 56}, 2)
+	second.Close()
+	second = startPresenter(t, newTestLayer(t, image.Pt(32, 32)))
+	draw(second, geom.Size{W: 116, H: 76}, 1)
+}
 
 // newTestLayer returns a standalone CAMetalLayer (no window, no view) with
 // the given drawableSize, released at the end of the test. The calling

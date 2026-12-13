@@ -267,6 +267,7 @@ func newPresenter(layer uintptr) (*presenter, error) {
 		return nil, err
 	}
 	dev.presentPipeline = pipe
+	dev.sharedUploads = runtime.GOARCH == "arm64"
 
 	msgSetID(l, sel("setDevice:"), dev.dev)
 	msgSetU64(l, sel("setPixelFormat:"), pixelFormatBGRA8Unorm)
