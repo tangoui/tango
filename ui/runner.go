@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/internal/uithread"
 	"github.com/tangoui/tango/ui/a11y"
@@ -58,6 +59,7 @@ type RunnerOptions struct {
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
 	tracedBuild bool
+	traceInput  int64
 	_           [0]func()
 
 	c                *Context
@@ -214,6 +216,9 @@ func (r *Runner) Invalidate() {
 // HandleEvent queues an input event and requests a frame.
 func (r *Runner) HandleEvent(e input.Event) {
 	r.checkThread()
+	if wintrace.Enabled && r.traceInput == 0 {
+		r.traceInput = wintrace.Stamp()
+	}
 	e = logicalEvent(e, r.hitScale)
 	if !r.pendingFocusChange() {
 		if fn := r.c.terminalEvents[r.c.focus]; fn != nil && fn(e) {
@@ -289,6 +294,9 @@ func (r *Runner) Frame() error {
 	if r.closed.Load() || r.win == nil {
 		return nil
 	}
+	started := wintrace.Stamp()
+	inputAt := r.traceInput
+	r.traceInput = 0
 	c := r.c
 	c.now = r.clock()
 	windowSize := r.win.Size()
@@ -323,6 +331,7 @@ func (r *Runner) Frame() error {
 	c.updateEdges() // window_edges.go
 	had := r.processEvents()
 	inferDamage = inferDamage || had
+	buildAt := wintrace.Stamp()
 	traceBuild := startuptrace.Enabled && !r.tracedBuild
 	var buildStart time.Time
 	if traceBuild {
@@ -353,7 +362,9 @@ func (r *Runner) Frame() error {
 		r.presentCallbacks = r.presentCallbacks[:0]
 	}()
 	r.videoTexture = false
-	r.layoutAndPaint()
+	layoutAt := wintrace.Stamp()
+	layoutNS, listNS := r.layoutAndPaint()
+	listDone := wintrace.Stamp()
 	if traceBuild {
 		r.tracedBuild = true
 		startuptrace.End(buildStart, "ui.first_build")
@@ -374,6 +385,7 @@ func (r *Runner) Frame() error {
 	if a11yOn {
 		r.reportA11y(host)
 	}
+	renderAt := wintrace.Stamp()
 	var err error
 	if r.cpu != nil {
 		// A full CPU replay can still supply the pixels for a partial
@@ -382,6 +394,7 @@ func (r *Runner) Frame() error {
 	} else {
 		err = r.renderer.Render(&r.list, r.renderSize, r.renderScale)
 	}
+	presentAt := wintrace.Stamp()
 	if err == nil {
 		if r.cpu == nil {
 			err = r.win.Present(nil)
@@ -395,6 +408,10 @@ func (r *Runner) Frame() error {
 		r.dmg.started = false // this frame may not be on screen: next one is full
 	}
 	presented = err == nil
+	if wintrace.Enabled {
+		wintrace.Log("runner runner=%p input=%d begin=%d build=%d layout=%d layout_ns=%d list_ns=%d list_done=%d render=%d present=%d end=%d ok=%t",
+			r, inputAt, started, buildAt, layoutAt, layoutNS, listNS, listDone, renderAt, presentAt, wintrace.Stamp(), presented)
+	}
 	return err
 }
 
@@ -690,7 +707,10 @@ func link(n *node) {
 	}
 }
 
-func (r *Runner) layoutAndPaint() {
+// layoutAndPaint also returns the separate layout and display-list wall times
+// when tracing. Overlay layout and paint interleave, so time each pass.
+func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
+	start := wintrace.Stamp()
 	c := r.c
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
 	r.list.Ops = c.fp.fpBegin(r.list.Ops)
@@ -709,13 +729,21 @@ func (r *Runner) layoutAndPaint() {
 		c.contentSize.W = max(c.contentSize.W, k.ln.Rect.Right()+k.ln.Margin.Right)
 		c.contentSize.H = max(c.contentSize.H, k.ln.Rect.Bottom()+k.ln.Margin.Bottom)
 	}
+	paintAt := wintrace.Stamp()
+	layoutNS = paintAt - start
 	c.paintNode(&r.list, c.root, 0, 0, view, 0)
 	clear(c.nextOverlayLayer)
 	for i, o := range c.overlays {
 		c.nextOverlayLayer[o.root.id] = i + 1
+		overlayAt := wintrace.Stamp()
+		listNS += overlayAt - paintAt
 		c.layoutOverlay(o)
+		paintAt = wintrace.Stamp()
+		layoutNS += paintAt - overlayAt
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
 	}
+	listNS += wintrace.Stamp() - paintAt
+	return layoutNS, listNS
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {

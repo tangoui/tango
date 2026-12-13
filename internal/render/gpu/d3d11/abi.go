@@ -392,6 +392,8 @@ const (
 	swapPresent             = int(unsafe.Offsetof(vtIDXGISwapChain1{}.Present) / slotSize)
 	swapGetBuffer           = int(unsafe.Offsetof(vtIDXGISwapChain1{}.GetBuffer) / slotSize)
 	swapResizeBuffers       = int(unsafe.Offsetof(vtIDXGISwapChain1{}.ResizeBuffers) / slotSize)
+	swapGetFrameStatistics  = int(unsafe.Offsetof(vtIDXGISwapChain1{}.GetFrameStatistics) / slotSize)
+	swapGetLastPresentCount = int(unsafe.Offsetof(vtIDXGISwapChain1{}.GetLastPresentCount) / slotSize)
 	swap1Present1           = int(unsafe.Offsetof(vtIDXGISwapChain1{}.Present1) / slotSize)
 	swap1GetDesc1           = int(unsafe.Offsetof(vtIDXGISwapChain1{}.GetDesc1) / slotSize)
 	swap1SetBackgroundColor = int(unsafe.Offsetof(vtIDXGISwapChain1{}.SetBackgroundColor) / slotSize)

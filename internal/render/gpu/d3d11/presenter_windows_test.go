@@ -90,6 +90,46 @@ func TestPresenterBasic(t *testing.T) {
 	}
 }
 
+func TestPresenterReusesUnchangedFrame(t *testing.T) {
+	p := startPresenter(t, newTestWindow(t, 320, 200))
+	size := image.Pt(96, 56)
+	renderScene(t, p, gputest.SceneSize, 1)
+	occluded := true
+	calls := 0
+	setInjectHR(t, func(call string) uintptr {
+		if call != "Present1" {
+			return 0
+		}
+		calls++
+		if occluded {
+			return dxgiStatusOccluded
+		}
+		return 0
+	})
+	submit := func(size image.Point) {
+		t.Helper()
+		if err := p.present(size, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	submit(size)
+	occluded = false
+	submit(size)
+	submit(size)
+	if calls != 2 {
+		t.Fatalf("occlusion retry plus unchanged frame: %d Present1 calls, want 2", calls)
+	}
+	submit(image.Pt(100, 60))
+	if calls != 3 {
+		t.Fatalf("resized back buffer: %d Present1 calls, want 3", calls)
+	}
+	renderScene(t, p, gputest.SceneSize, 1)
+	submit(image.Pt(100, 60))
+	if calls != 4 {
+		t.Fatalf("new frame: %d Present1 calls, want 4", calls)
+	}
+}
+
 // TestPresenterCopy: the back buffer holds the target's bytes (RGBA →
 // BGRA), and a back buffer larger than the target repeats its last row
 // and column.
@@ -254,6 +294,7 @@ func TestPresenterFailuresCounted(t *testing.T) {
 	fail = true
 	var err error
 	for range maxFailures {
+		renderScene(t, p, gputest.SceneSize, 1)
 		err = p.present(image.Pt(96, 56), 1)
 	}
 	if !errors.Is(err, ErrDeviceLost) {

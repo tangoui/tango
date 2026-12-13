@@ -14,6 +14,7 @@ import (
 	"github.com/tangoui/tango/internal/render/gpu/gen"
 	"github.com/tangoui/tango/internal/render/gpu/internal/devkit"
 	"github.com/tangoui/tango/internal/render/gpu/shaders"
+	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/internal/render/shader/sl"
 	"github.com/tangoui/tango/internal/startuptrace"
 )
@@ -212,8 +213,14 @@ func newDeviceOn(dev, ctx uintptr, fl uint32) (*Device, error) {
 // Execute implements gpu.Device. A frame without pixels is skipped without
 // issuing anything.
 func (d *Device) Execute(f *gpu.Frame) error {
+	start := wintrace.Stamp()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if wintrace.Enabled {
+		defer func() {
+			wintrace.Log("execute device=%p frame=%d begin=%d end=%d", d, d.frameSeq, start, wintrace.Stamp())
+		}()
+	}
 	if d.closed {
 		return ErrClosed
 	}
@@ -513,8 +520,14 @@ func (d *Device) removed() error {
 // before the first frame with pixels and after a failed frame that
 // recreated the target.
 func (d *Device) ReadPixels() (*image.RGBA, error) {
+	start := wintrace.Stamp()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if wintrace.Enabled {
+		defer func() {
+			wintrace.Log("readback device=%p frame=%d begin=%d end=%d", d, d.frameSeq, start, wintrace.Stamp())
+		}()
+	}
 	if d.closed {
 		return nil, ErrClosed
 	}

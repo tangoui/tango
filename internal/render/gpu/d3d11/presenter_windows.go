@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/render/gpu"
+	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui/paint"
 )
@@ -311,6 +312,7 @@ func (p *presenter) present(size image.Point, scale float32) error {
 		if traceResize {
 			resizeStart = time.Now()
 		}
+		p.presentedSeq = 0 // the new buffers must be populated even if the scene stayed the same
 		p.releaseBackBuffer()
 		comCall(d.ctx, ctxFlush) // let the runtime drop deferred references to the buffers
 		// ResizeBuffers(BufferCount (0: keep), Width, Height, NewFormat
@@ -326,6 +328,19 @@ func (p *presenter) present(size image.Point, scale float32) error {
 		p.bufSize, resized = size, true
 	}
 	if !d.hasFrame || d.target.srv == 0 {
+		return nil
+	}
+	// A no-damage Render can leave the same image on the device. The
+	// flip chain retains the last submitted image for DWM, including
+	// exposes. Submitting it again can block behind its own queued flip.
+	if p.presentedSeq == d.frameSeq {
+		if err := d.removed(); err != nil {
+			d.hasFrame = false
+			return d.health.lose(err)
+		}
+		if wintrace.Enabled {
+			p.tracePresent(0, wintrace.Stamp(), 0)
+		}
 		return nil
 	}
 	if p.backRTV == 0 {
@@ -366,9 +381,17 @@ func (p *presenter) present(size image.Point, scale float32) error {
 	if tracePresent {
 		presentStart = time.Now()
 	}
+	callAt := wintrace.Stamp()
 	hr := checkHR("Present1", comCall(p.swap, swap1Present1, 1, 0, uintptr(unsafe.Pointer(&params))))
+	var presentEnd time.Time
 	if tracePresent {
-		startuptrace.EndAt(presentStart, time.Now(), "d3d11.first_present1",
+		presentEnd = time.Now()
+	}
+	if wintrace.Enabled {
+		p.tracePresent(callAt, wintrace.Stamp(), hr)
+	}
+	if tracePresent {
+		startuptrace.EndAt(presentStart, presentEnd, "d3d11.first_present1",
 			fmt.Sprintf(" hresult=%#x", uint32(hr)))
 	}
 	runtime.KeepAlive(dirty)

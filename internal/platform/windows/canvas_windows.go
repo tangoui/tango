@@ -72,6 +72,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/internal/startuptrace"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
@@ -239,15 +240,20 @@ type canvas struct {
 	sibling uintptr // CPU-fallback window above the canvas once switched
 
 	// Frame scheduling.
-	frameWanted bool
-	lastFrame   time.Time
-	timerAt     time.Time // pending InvalidateAt deadline
-	throttleAt  time.Time // next frame allowed (refresh pacing)
-	armedAt     time.Time // what the timer is set to
-	timer       *time.Timer
-	period      time.Duration
-	periodMon   uintptr
-	periodAt    time.Time
+	traceQueued   int64 // first invalidate, under mu
+	traceWake     int64
+	traceRequest  int64
+	traceDeadline time.Time
+	traceNative   int64
+	frameWanted   bool
+	lastFrame     time.Time
+	timerAt       time.Time // pending InvalidateAt deadline
+	throttleAt    time.Time // next frame allowed (refresh pacing)
+	armedAt       time.Time // what the timer is set to
+	timer         *time.Timer
+	period        time.Duration
+	periodMon     uintptr
+	periodAt      time.Time
 
 	// Pointer (canvas_input_windows.go).
 	cursor     input.Cursor
@@ -478,7 +484,14 @@ func (c *canvas) enqueue(set func()) {
 }
 
 // Invalidate implements platform.Canvas. Any goroutine.
-func (c *canvas) Invalidate() { c.enqueue(func() { c.qFrame = true }) }
+func (c *canvas) Invalidate() {
+	c.enqueue(func() {
+		c.qFrame = true
+		if wintrace.Enabled && c.traceQueued == 0 {
+			c.traceQueued = wintrace.Stamp()
+		}
+	})
+}
 
 // InvalidateAt implements platform.Canvas. Any goroutine.
 func (c *canvas) InvalidateAt(t time.Time) {
@@ -493,6 +506,13 @@ func (c *canvas) InvalidateAt(t time.Time) {
 func (c *canvas) wake() {
 	c.mu.Lock()
 	frame, at, focus := c.qFrame, c.qAt, c.qFocus
+	if wintrace.Enabled && frame && c.traceWake == 0 {
+		c.traceWake = wintrace.Stamp()
+		c.traceRequest = c.traceQueued
+		c.traceQueued = 0
+	} else if wintrace.Enabled && frame {
+		c.traceQueued = 0
+	}
 	c.qPosted, c.qFrame, c.qAt, c.qFocus = false, false, time.Time{}, false
 	c.mu.Unlock()
 	if c.closed {
@@ -524,6 +544,9 @@ func (c *canvas) requestFrame() {
 		return
 	}
 	c.throttleAt = next
+	if wintrace.Enabled {
+		c.traceDeadline = next
+	}
 	c.armTimer()
 }
 
@@ -663,9 +686,23 @@ func (c *canvas) frame() {
 	c.timerAt = time.Time{} // this frame satisfies the deadline
 	c.armTimer()
 	c.lastFrame = time.Now()
+	var native, request, wake, begin, deadline int64
+	gpuFrame := c.gpu.on
+	if wintrace.Enabled {
+		native, request, wake = c.traceNative, c.traceRequest, c.traceWake
+		begin = wintrace.Stamp()
+		if !c.traceDeadline.IsZero() {
+			deadline = begin + c.traceDeadline.Sub(c.lastFrame).Nanoseconds()
+		}
+		c.traceNative, c.traceRequest, c.traceWake, c.traceDeadline = 0, 0, 0, time.Time{}
+	}
 	c.sinkDepth++
 	c.sink.CanvasFrame()
 	c.sinkDepth--
+	if wintrace.Enabled {
+		wintrace.Log("canvas hwnd=%#x native=%d request=%d wake=%d deadline=%d begin=%d end=%d gpu=%t paint=%t",
+			c.hwnd, native, request, wake, deadline, begin, wintrace.Stamp(), gpuFrame, c.inPaint)
+	}
 }
 
 // blit copies the last frame to hdc and fills what it does not cover with

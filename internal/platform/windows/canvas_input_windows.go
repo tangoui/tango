@@ -45,6 +45,7 @@ import (
 	"unsafe"
 
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 )
@@ -276,6 +277,9 @@ func (c *canvas) inputMessage(m uint32, wp, lp uintptr) (uintptr, bool) {
 // input delivers ev to the sink.
 func (c *canvas) input(ev input.Event) {
 	if c.ready && !c.closed {
+		if wintrace.Enabled && c.traceNative == 0 {
+			c.traceNative = wintrace.Stamp()
+		}
 		c.sinkDepth++
 		c.sink.CanvasInput(ev)
 		c.sinkDepth--
@@ -606,6 +610,9 @@ func (c *canvas) key(vk uint16, lp uintptr, down, repeat bool) input.KeyEvent {
 
 func (c *canvas) deliverKey(ev input.KeyEvent, synthetic bool) {
 	if c.ready && !c.closed {
+		if wintrace.Enabled && c.traceNative == 0 {
+			c.traceNative = wintrace.Stamp()
+		}
 		c.sinkDepth++
 		platform.DeliverCanvasKey(c.sink, ev, synthetic)
 		c.sinkDepth--
