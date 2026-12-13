@@ -52,6 +52,10 @@ var (
 	kCTFontOpenTypeFeatureValue     uintptr
 
 	ctLineGetTrailingWhitespaceWidth func(line uintptr) float64
+	ctRunGetGlyphsPtr                func(uintptr) *uint16
+	ctRunGetPositionsPtr             func(uintptr) *cgPoint
+	ctRunGetAdvancesPtr              func(uintptr) *cgSize
+	ctRunGetStringIndicesPtr         func(uintptr) *int64
 
 	// CTFontCreateForStringWithLanguage (macOS 10.15); nil when missing.
 	ctFontCreateForStringWithLanguage func(f, s uintptr, r cfRange, lang uintptr) uintptr
@@ -83,6 +87,10 @@ func loadCTShape() bool {
 		purego.RegisterLibFunc(&cfArrayCreate, cf, "CFArrayCreate")
 		purego.RegisterLibFunc(&ctFontCopyFeatureSettings, ct, "CTFontCopyFeatureSettings")
 		purego.RegisterLibFunc(&ctLineGetTrailingWhitespaceWidth, ct, "CTLineGetTrailingWhitespaceWidth")
+		purego.RegisterLibFunc(&ctRunGetGlyphsPtr, ct, "CTRunGetGlyphsPtr")
+		purego.RegisterLibFunc(&ctRunGetPositionsPtr, ct, "CTRunGetPositionsPtr")
+		purego.RegisterLibFunc(&ctRunGetAdvancesPtr, ct, "CTRunGetAdvancesPtr")
+		purego.RegisterLibFunc(&ctRunGetStringIndicesPtr, ct, "CTRunGetStringIndicesPtr")
 		if p, err := purego.Dlsym(cf, "kCFTypeArrayCallBacks"); err == nil {
 			kCFTypeArrayCallBacks = p // the structure's address
 		}
@@ -411,34 +419,28 @@ func (sh *ctShaper) item(out []sg, runes []rune, it item, fm *fontmap, adv []flo
 			out, pen = sh.ownGlyphs(out, runes, toRune, run, rtl, segs, it, pen)
 			continue
 		}
-		sh.glyphs = grow(sh.glyphs, n)
-		sh.pos = grow(sh.pos, n)
-		sh.advs = grow(sh.advs, n)
-		sh.idx = grow(sh.idx, n)
-		r := cfRange{0, n}
-		ctRunGetGlyphs(run, r, &sh.glyphs[0])
-		ctRunGetPositions(run, r, &sh.pos[0])
-		ctRunGetAdvances(run, r, &sh.advs[0])
-		ctRunGetStringIndices(run, r, &sh.idx[0])
-		sh.mergeReordered(toRune, a, n, rtl, last)
-		for g := int64(0); g < n; g++ {
-			u := sh.idx[g]
+		glyphs := ctRunValues(run, n, ctRunGetGlyphsPtr, ctRunGetGlyphs, &sh.glyphs)
+		pos := ctRunValues(run, n, ctRunGetPositionsPtr, ctRunGetPositions, &sh.pos)
+		advs := ctRunValues(run, n, ctRunGetAdvancesPtr, ctRunGetAdvances, &sh.advs)
+		idx := ctRunValues(run, n, ctRunGetStringIndicesPtr, ctRunGetStringIndices, &sh.idx)
+		sh.mergeReordered(toRune, a, idx, rtl, last)
+		for g, u := range idx {
 			if u < 0 || u >= last {
-				pen += sh.advs[g].W
+				pen += advs[g].W
 				continue
 			}
 			ri := int(toRune[u])
 			c := a + int(sh.start[ri-a])
 			out = append(out, sg{
 				face:    face,
-				gid:     uint32(sh.glyphs[g]),
-				adv:     float32(sh.advs[g].W),
-				xoff:    float32(sh.pos[g].X - pen),
-				yoff:    float32(sh.pos[g].Y), // CoreText y grows upwards, as yoff does
+				gid:     uint32(glyphs[g]),
+				adv:     float32(advs[g].W),
+				xoff:    float32(pos[g].X - pen),
+				yoff:    float32(pos[g].Y), // CoreText y grows upwards, as yoff does
 				cluster: c,
 				run:     it.run,
 			})
-			pen += sh.advs[g].W
+			pen += advs[g].W
 		}
 	}
 	for _, gl := range out[first:] {
@@ -464,9 +466,7 @@ func segFace(segs []ctSegment, f *Face) bool {
 // the run, which the positions of later runs include.
 func (sh *ctShaper) ownGlyphs(out []sg, runes []rune, toRune []int32, run uintptr, rtl bool, segs []ctSegment, it item, pen float64) ([]sg, float64) {
 	if n := ctRunGetGlyphCount(run); n > 0 {
-		sh.advs = grow(sh.advs, n)
-		ctRunGetAdvances(run, cfRange{0, n}, &sh.advs[0])
-		for _, a := range sh.advs[:n] {
+		for _, a := range ctRunValues(run, n, ctRunGetAdvancesPtr, ctRunGetAdvances, &sh.advs) {
 			pen += a.W
 		}
 	}
@@ -512,16 +512,41 @@ func grow[T any](s []T, n int64) []T {
 	return s[:n]
 }
 
+// ctRunValues borrows a read-only array until the owning CTLine is released.
+// CoreText can return nil for any array, even when the run has glyphs.
+func ctRunValues[T any](run uintptr, n int64, ptr func(uintptr) *T, copyValues func(uintptr, cfRange, *T), scratch *[]T) []T {
+	if values := ptr(run); values != nil {
+		return unsafe.Slice(values, n)
+	}
+	*scratch = grow(*scratch, n)
+	copyValues(run, cfRange{0, n}, &(*scratch)[0])
+	return *scratch
+}
+
 // segmentItem cuts runes[a:b] into segments of one face (fm.resolve per
 // rune, then langFace). A rune no face maps joins the segment before it
 // (the first such runes the segment after them); nil when no rune resolves
 // and fm has no face at all.
 func segmentItem(runes []rune, a, b int, fm *fontmap, lang string) []ctSegment {
 	var segs []ctSegment
+	// The font map and language are fixed for this item. Reuse the
+	// complete fallback decision, including misses, for repeated runes.
+	// Bound scratch memory for paragraphs with many distinct characters.
+	var faces map[rune]*Face
+	if b-a >= 32 {
+		faces = make(map[rune]*Face)
+	}
 	var u int64
 	for i := a; i < b; i++ {
-		f := fm.resolveCTFace(runes[i], lang)
-		n := int64(utf16Len(runes[i]))
+		r := runes[i]
+		f, ok := faces[r]
+		if !ok {
+			f = fm.resolveCTFace(r, lang)
+			if faces != nil && len(faces) < 512 {
+				faces[r] = f
+			}
+		}
+		n := int64(utf16Len(r))
 		switch k := len(segs) - 1; {
 		case f == nil && k >= 0, k >= 0 && segs[k].face == f:
 			segs[k].b, segs[k].ub = i+1, u+n
@@ -726,17 +751,17 @@ func clusterExtend(r rune) bool {
 }
 
 // mergeReordered merges into one cluster the runes a glyph of the current
-// run (sh.idx[:n], visual order, reversed in logical order when rtl) was
+// run (idx, visual order, reversed in logical order when rtl) was
 // moved across: walking the glyphs in logical order, a glyph of a rune
 // before the furthest rune seen joins every rune up to it.
-func (sh *ctShaper) mergeReordered(toRune []int32, a int, n int64, rtl bool, last int64) {
+func (sh *ctShaper) mergeReordered(toRune []int32, a int, idx []int64, rtl bool, last int64) {
 	far := -1
-	for k := int64(0); k < n; k++ {
+	for k := range idx {
 		g := k
 		if rtl {
-			g = n - 1 - k
+			g = len(idx) - 1 - k
 		}
-		u := sh.idx[g]
+		u := idx[g]
 		if u < 0 || u >= last {
 			continue
 		}
