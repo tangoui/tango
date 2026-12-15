@@ -3,6 +3,7 @@ package ui
 import (
 	"reflect"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/tangoui/tango/ui/internal/reactive"
@@ -32,6 +33,8 @@ type rscope struct {
 	hooks            []hookSlot
 	hookIndex        int
 	schedule         scopeSchedule
+	wake             func()
+	wakeRetired      atomic.Bool
 	inline           bool
 	disposed         bool
 }
@@ -286,6 +289,7 @@ func (s *rscope) descendsFrom(parent *rscope) bool {
 
 func (s *rscope) dispose(c *Context) {
 	s.disposed = true
+	s.wakeRetired.Store(true)
 	c.clearInputReads(s)
 	for _, child := range s.kidByID {
 		child.dispose(c)

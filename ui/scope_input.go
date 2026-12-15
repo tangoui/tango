@@ -1,8 +1,13 @@
 package ui
 
-import "github.com/tangoui/tango/ui/input"
+import (
+	"math/bits"
 
-type inputReads uint8
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
+)
+
+type inputReads uint16
 
 const (
 	readKeys inputReads = 1 << iota
@@ -11,42 +16,67 @@ const (
 	readPointers
 	readPointerPos
 	readScroll
+	readFocus
+	readHot
+	readActive
+	inputReadCount = iota
 )
 
-func (c *Context) readInput(bits inputReads) {
+func (c *Context) focusID() ID {
+	c.readInput(readFocus)
+	return c.focus
+}
+
+func (c *Context) hotID() ID {
+	c.readInput(readHot)
+	return c.hot
+}
+
+func (c *Context) activeID() ID {
+	c.readInput(readActive)
+	return c.active
+}
+
+func (c *Context) pointerPos() geom.Point {
+	c.readInput(readPointerPos)
+	return c.pointer
+}
+
+func (c *Context) isFocusVisible() bool {
+	c.readInput(readFocus)
+	return c.focusVisible
+}
+
+func (c *Context) readInput(read inputReads) {
 	if c.recording == nil {
 		return
 	}
-	for i := range c.inputReaders {
-		bit := inputReads(1) << i
-		if bits&bit == 0 || c.rs.inputReads&bit != 0 {
-			continue
-		}
+	for pending := read &^ c.rs.inputReads; pending != 0; pending &= pending - 1 {
+		i := bits.TrailingZeros16(uint16(pending))
 		if c.inputReaders[i] == nil {
 			c.inputReaders[i] = make(map[*rscope]struct{})
 		}
 		c.inputReaders[i][c.rs] = struct{}{}
 	}
-	c.rs.inputReads |= bits
+	c.rs.inputReads |= read
 }
 
 func (c *Context) clearInputReads(s *rscope) {
-	for i := range c.inputReaders {
-		if s.inputReads&(inputReads(1)<<i) != 0 {
-			delete(c.inputReaders[i], s)
-		}
+	for pending := s.inputReads; pending != 0; pending &= pending - 1 {
+		delete(c.inputReaders[bits.TrailingZeros16(uint16(pending))], s)
 	}
 	s.inputReads = 0
 }
 
-func (c *Context) dirtyReaders(bits inputReads) {
-	for i, readers := range c.inputReaders {
-		if bits&(inputReads(1)<<i) != 0 {
-			for s := range readers {
-				s.obs.MarkDirty()
-			}
+func (c *Context) dirtyReaders(read inputReads) bool {
+	marked := false
+	for pending := read; pending != 0; pending &= pending - 1 {
+		for s := range c.inputReaders[bits.TrailingZeros16(uint16(pending))] {
+			s.obs.MarkDirty()
+			marked = true
 		}
 	}
+	return marked
 }
 
 func (c *Context) dirtyOwners(ids ...ID) bool {
@@ -70,6 +100,7 @@ func (c *Context) focusFromPointer(id ID) {
 	if c.focus != id {
 		c.dirtyOwners(c.focus, id)
 		c.focus = id
+		c.dirtyReaders(readFocus)
 	}
 }
 
@@ -82,9 +113,14 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 	c := r.c
 	if old.hot != c.hot {
 		c.dirtyOwners(old.hot, c.hot)
+		c.dirtyReaders(readHot)
 	}
 	if old.focus != c.focus || old.focusVisible != c.focusVisible {
 		c.dirtyOwners(old.focus, c.focus)
+		c.dirtyReaders(readFocus)
+	}
+	if old.active != c.active {
+		c.dirtyReaders(readActive)
 	}
 	switch event := e.(type) {
 	case input.Pointer:

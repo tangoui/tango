@@ -616,8 +616,13 @@ func (r *Runner) processEvents() bool {
 	if len(r.actions) > 0 {
 		had = true
 		for _, a := range r.actions {
+			oldFocus := c.focus
 			c.applyAction(a)
 			c.dirtyOwners(c.focus)
+			if oldFocus != c.focus {
+				c.dirtyOwners(oldFocus)
+				c.dirtyReaders(readFocus)
+			}
 			c.rootScope.obs.MarkDirty()
 		}
 		r.actions = r.actions[:0]
@@ -1164,9 +1169,11 @@ func (r *Runner) afterFrame() {
 		var followup bool
 		if focusChanged || c.focus != oldFocus {
 			followup = c.dirtyOwners(oldFocus, c.focus)
+			followup = c.dirtyReaders(readFocus) || followup
 		}
 		if c.hot != oldHot {
 			followup = c.dirtyOwners(oldHot, c.hot) || followup
+			followup = c.dirtyReaders(readHot) || followup
 		}
 		if followup {
 			r.wakeSignals()

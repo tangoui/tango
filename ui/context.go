@@ -163,7 +163,7 @@ type Context struct {
 	effects               map[*reactive.Observer]*effectHook
 	effectQueue           []*effectHook
 	owner                 map[ID]*rscope
-	inputReaders          [6]map[*rscope]struct{}
+	inputReaders          [inputReadCount]map[*rscope]struct{}
 	root                  *node
 	cur                   *node
 	avatarOverflow        *avatarGroupOverflow
@@ -567,7 +567,9 @@ func (c *Context) hovered(id ID) bool {
 func (c *Context) SetFocus(id ID) {
 	c.checkThread()
 	if c.focus != id {
+		c.dirtyOwners(c.focus, id)
 		c.focus = id
+		c.dirtyReaders(readFocus)
 		c.invalid = true
 	}
 }
