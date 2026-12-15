@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"testing"
+	"time"
 	"weak"
 
 	"github.com/tangoui/tango/ui/internal/reactive"
@@ -248,5 +249,69 @@ func TestKeyedScopeKeepsStateOnReorder(t *testing.T) {
 	second, a := d.FindText("a:10")
 	if !a || !b || first.Y >= second.Y {
 		t.Fatal("keyed scopes failed to reorder with their retained state")
+	}
+}
+
+func TestStateInSkippedScopeSurvives(t *testing.T) {
+	tick := NewSignal(0)
+	var got int
+	d := NewDriver(func(c *Context) {
+		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
+		Scope(c, "keeper", func() {
+			p := State(c, hashID(c.scope, "k"), func() int { return 42 })
+			got, *p = *p, 7
+		})
+	}, DriverOptions{Width: 120, Height: 80})
+	defer d.Runner().Close()
+	d.Frame()
+	for i := 1; i <= 400; i++ {
+		tick.Set(i)
+		d.Frame()
+	}
+	d.Runner().Invalidate()
+	d.Frame()
+	if got != 7 {
+		t.Fatalf("state of skipped scope was collected: got %d", got)
+	}
+}
+
+func TestAnimatingScopeRerunsAloneEachFrame(t *testing.T) {
+	var ra, rb int
+	d := NewDriver(func(c *Context) {
+		Scope(c, "spin", func() { ra++; c.animating = true })
+		Scope(c, "still", func() { rb++ })
+	}, DriverOptions{})
+	defer d.Runner().Close()
+	d.Frame()
+	for range 5 {
+		d.Advance(16 * time.Millisecond)
+		d.Frame()
+	}
+	if ra != 6 || rb != 1 {
+		t.Fatalf("spin=%d still=%d", ra, rb)
+	}
+}
+
+func TestWakeAtInScope(t *testing.T) {
+	var runs int
+	d := NewDriver(func(c *Context) {
+		Scope(c, "timer", func() {
+			runs++
+			if runs == 1 {
+				c.WakeAt(c.Now().Add(time.Second))
+			}
+		})
+	}, DriverOptions{})
+	defer d.Runner().Close()
+	d.Frame()
+	d.Advance(500 * time.Millisecond)
+	d.Frame()
+	if runs != 1 {
+		t.Fatalf("ran early: %d", runs)
+	}
+	d.Advance(600 * time.Millisecond)
+	d.Frame()
+	if runs != 2 || !d.r.NextWake().IsZero() {
+		t.Fatalf("runs=%d next wake=%v, want one timer run and no next wake", runs, d.r.NextWake())
 	}
 }

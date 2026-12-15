@@ -15,6 +15,8 @@ type anim struct {
 	start         time.Time
 	dur           time.Duration
 	seen          uint64
+	owner         *rscope
+	seenRun       uint64
 	ease          func(float64) float64
 }
 
@@ -34,10 +36,15 @@ func (c *Context) anim(id ID, slot string, initial, target float32, dur time.Dur
 	k := animKey{id, slot}
 	a := c.anims[k]
 	if a == nil {
-		a = &anim{from: initial, to: target, val: initial, start: c.now, dur: dur, ease: ease}
+		owner := c.rs
+		if !c.running && c.owner[id] != nil {
+			owner = c.owner[id]
+		}
+		a = &anim{from: initial, to: target, val: initial, start: c.now, dur: dur, ease: ease, owner: owner}
 		c.anims[k] = a
 	}
 	a.seen = c.pass
+	a.seenRun = a.owner.runs
 	if a.to != target {
 		a.from, a.to, a.start, a.dur, a.ease = a.val, target, c.now, dur, ease
 	}

@@ -125,8 +125,10 @@ type hit struct {
 }
 
 type stateEntry struct {
-	v    any
-	seen uint64
+	v       any
+	seen    uint64
+	owner   *rscope
+	seenRun uint64
 }
 
 // Context is passed to page functions; it builds the frame's widget tree
@@ -466,6 +468,9 @@ func State[T any](c *Context, id ID, init func() T) *T {
 	c.checkThread()
 	if e, ok := c.states[id]; ok {
 		e.seen = c.pass
+		if e.owner != nil {
+			e.seenRun = e.owner.runs
+		}
 		if p, ok := e.v.(*T); ok {
 			return p
 		}
@@ -474,7 +479,7 @@ func State[T any](c *Context, id ID, init func() T) *T {
 	if init != nil {
 		*v = init()
 	}
-	c.states[id] = &stateEntry{v: v, seen: c.pass}
+	c.states[id] = &stateEntry{v: v, seen: c.pass, owner: c.rs, seenRun: c.rs.runs}
 	return v
 }
 

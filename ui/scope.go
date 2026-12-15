@@ -3,6 +3,7 @@ package ui
 import (
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/theme"
@@ -27,6 +28,7 @@ type rscope struct {
 	body             func()
 	props            any
 	inputReads       inputReads
+	schedule         scopeSchedule
 	inline           bool
 	disposed         bool
 }
@@ -137,6 +139,8 @@ func (c *Context) beginScope(s *rscope) {
 }
 
 func (c *Context) runScope(s *rscope) {
+	previousSchedule := c.takeSchedule()
+	defer c.finishScopeSchedule(s, previousSchedule, true)
 	inline := s.inline
 	s.inline = false
 	prev, cur, id := c.rs, c.cur, c.scope
@@ -173,6 +177,57 @@ func (c *Context) runScope(s *rscope) {
 	c.beginScope(s)
 	s.body()
 	s.commitOutput(kids, slots)
+}
+
+type scopeSchedule struct {
+	animating, transitioning bool
+	wake                     time.Time
+}
+
+func (s *scopeSchedule) merge(other scopeSchedule) {
+	s.animating = s.animating || other.animating
+	s.transitioning = s.transitioning || other.transitioning
+	if s.wake.IsZero() || (!other.wake.IsZero() && other.wake.Before(s.wake)) {
+		s.wake = other.wake
+	}
+}
+
+func (c *Context) takeSchedule() scopeSchedule {
+	s := scopeSchedule{c.animating, c.transitioning, c.wakeAt}
+	c.animating, c.transitioning, c.wakeAt = false, false, time.Time{}
+	return s
+}
+
+func (c *Context) finishScopeSchedule(s *rscope, previous scopeSchedule, replace bool) {
+	current := c.takeSchedule()
+	if replace {
+		s.schedule = current
+	} else {
+		s.schedule.merge(current)
+	}
+	c.animating, c.transitioning, c.wakeAt = previous.animating, previous.transitioning, previous.wake
+}
+
+func (s *rscope) dirtyWhenScheduled(now time.Time) {
+	if s.schedule.animating || s.schedule.transitioning || (!s.schedule.wake.IsZero() && !now.Before(s.schedule.wake)) {
+		s.obs.MarkDirty()
+	}
+	for _, child := range s.kids {
+		child.dirtyWhenScheduled(now)
+	}
+}
+
+func (s *rscope) mergeSchedule(sum *scopeSchedule) {
+	sum.merge(s.schedule)
+	for _, child := range s.kids {
+		child.mergeSchedule(sum)
+	}
+}
+
+func (c *Context) mergeScopeSchedules() {
+	s := c.takeSchedule()
+	c.rootScope.mergeSchedule(&s)
+	c.animating, c.transitioning, c.wakeAt = s.animating, s.transitioning, s.wake
 }
 
 func (s *rscope) commitOutput(kids []*node, slots []*scopeSlot) {

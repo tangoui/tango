@@ -81,6 +81,10 @@ func (z *lazy) observeDeferred(fn func()) {
 	c.recording = &z.log
 	c.rs = z.rs
 	defer func() { c.recording, c.rs = previous, previousScope }()
+	if z.rs.parent != nil || c.hasChildScopes() {
+		previousSchedule := c.takeSchedule()
+		defer c.finishScopeSchedule(z.rs, previousSchedule, false)
+	}
 	z.rs.obs.TrackMore(fn)
 }
 

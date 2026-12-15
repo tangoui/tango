@@ -88,6 +88,7 @@ type Runner struct {
 	closed         atomic.Bool // read by Post from any goroutine
 	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
 	sigPending     atomic.Bool
+	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
 	life         sync.Mutex
@@ -378,6 +379,7 @@ func (r *Runner) Frame() error {
 	r.traceInput = 0
 	c := r.c
 	sigPending := r.sigPending.Swap(false)
+	scheduled := r.schedPending.Swap(false)
 	oldSize, oldRenderScale := c.size, r.renderScale
 	oldSafe, oldKeyboard := c.safe.cur, c.kb.cur
 	c.now = r.clock()
@@ -424,8 +426,11 @@ func (r *Runner) Frame() error {
 	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
 		oldRenderScale != r.renderScale || oldSafe != c.safe.cur || oldKeyboard != c.kb.cur ||
 		c.Theme != c.envRoot.th || c.envRoot.rtl != resolveRTL(DirAuto, nil) || c.kb.pending
-	if !(sigPending || had) || invalidated || had && !c.hasChildScopes() || animatingAtStart || envChanged {
+	if !(sigPending || scheduled || had) || invalidated ||
+		had && !c.hasChildScopes() || animatingAtStart && !scheduled || envChanged {
 		r.markAllDirty()
+	} else if scheduled {
+		c.rootScope.dirtyWhenScheduled(c.now)
 	}
 	built := false
 	for pass := 0; pass < 3; pass++ {
@@ -453,12 +458,15 @@ func (r *Runner) Frame() error {
 	}
 	if !built {
 		r.clearFrameInput()
-		c.wakeAt = oldWake
+		if !scheduled {
+			c.wakeAt = oldWake
+		}
 		c.ime.aware = r.editAware
 		c.tabCap.next = c.tabCap.cur
 		c.escClaim.next = c.escClaim.cur
 		c.backNext = c.backClaimed
 	}
+	c.mergeScopeSchedules()
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
 		// retained pointer for the new frame, even if it did not move.
@@ -808,6 +816,8 @@ func (r *Runner) resetBuild() {
 func (r *Runner) buildRoot() {
 	c := r.c
 	s := c.rootScope
+	s.schedule = scopeSchedule{}
+	previousSchedule := c.takeSchedule()
 	c.beginScope(s)
 	c.resetRootEnv()
 	c.root = c.takeNode(s.ns)
@@ -819,6 +829,11 @@ func (r *Runner) buildRoot() {
 	c.stampEnv(c.root)
 	c.cur, c.scope = c.root, c.root.id
 	r.page(c)
+	c.finishScopeSchedule(s, previousSchedule, false)
+	if !c.hasChildScopes() {
+		c.mergeScopeSchedules()
+		s.schedule = scopeSchedule{}
+	}
 	r.finishBuild()
 }
 
@@ -1161,20 +1176,29 @@ func (r *Runner) afterFrame() {
 	r.checkKeyboard() // keyboard.go
 	// GC retained state.
 	for k, s := range c.states {
-		if c.pass-s.seen > 300 {
+		if scopeStateExpired(c.pass, s.seen, s.owner, s.seenRun) {
 			delete(c.states, k)
 		}
 	}
 	for k, a := range c.anims {
-		if c.pass-a.seen > 300 {
+		if scopeStateExpired(c.pass, a.seen, a.owner, a.seenRun) {
 			delete(c.anims, k)
 		}
 	}
 	if r.Animating() {
+		r.schedPending.Store(c.hasChildScopes())
 		r.win.InvalidateAt(c.now.Add(16 * time.Millisecond))
 	} else if !c.wakeAt.IsZero() {
+		r.schedPending.Store(c.hasChildScopes())
 		r.win.InvalidateAt(c.wakeAt)
 	}
+}
+
+func scopeStateExpired(pass, seen uint64, owner *rscope, seenRun uint64) bool {
+	if owner == nil || owner.parent == nil {
+		return pass-seen > 300
+	}
+	return owner.disposed || owner.runs-seenRun > 300
 }
 
 // Animating reports whether the last frame had running transitions.
