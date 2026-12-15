@@ -11,6 +11,11 @@ type Source[T any] struct {
 	subs    []*sourceMirror[T]
 }
 
+type sourceHandle interface {
+	unsubscribe(*Graph)
+	observerCount(*Graph) int
+}
+
 type sourceMirror[T any] struct {
 	node
 	graph   *Graph
@@ -61,7 +66,7 @@ func (s *Source[T]) writeLocked(v T, update func(T) T, pending []*Graph) []*Grap
 	s.value = v
 	s.version++
 	for _, m := range s.subs {
-		if !m.queued {
+		if !m.queued && !m.graph.Closed() {
 			m.queued = true
 			if m.graph.enqueue(m.refresh) {
 				pending = append(pending, m.graph)
@@ -112,7 +117,7 @@ func (s *Source[T]) subscribe(g *Graph) *sourceMirror[T] {
 	}
 	s.subs = append(s.subs, m)
 	if g.mirrors == nil {
-		g.mirrors = make(map[any]any)
+		g.mirrors = make(map[sourceHandle]any)
 	}
 	g.mirrors[s] = m
 	return m
@@ -124,4 +129,27 @@ func (s *Source[T]) observerCount(g *Graph) int {
 		return 0
 	}
 	return len(m.observers)
+}
+
+func (s *Source[T]) subscriberCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.subs)
+}
+
+func (s *Source[T]) unsubscribe(g *Graph) {
+	m := g.mirrors[s].(*sourceMirror[T])
+	s.mu.Lock()
+	for i, sub := range s.subs {
+		if sub == m {
+			last := len(s.subs) - 1
+			s.subs[i] = s.subs[last]
+			s.subs[last] = nil
+			s.subs = s.subs[:last]
+			break
+		}
+	}
+	s.mu.Unlock()
+	g.dispose(&m.node)
+	delete(g.mirrors, s)
 }

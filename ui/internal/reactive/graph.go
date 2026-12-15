@@ -16,9 +16,8 @@ type Graph struct {
 
 	batch     []func() // owner goroutine only
 	stack     []*node
-	cursor    int
-	mirrors   map[any]any
-	computeds map[any]any
+	mirrors   map[sourceHandle]any
+	computeds map[computedHandle]any
 	observers map[*Observer]struct{}
 	dirty     []*Observer
 	nextSeq   uint64
@@ -38,6 +37,7 @@ type node struct {
 	onDirty   func()
 	confirm   func()
 	disposed  bool
+	cursor    int
 }
 
 type edge struct {
@@ -86,7 +86,9 @@ func (g *Graph) enqueue(fn func()) bool {
 
 func (g *Graph) signalWake() {
 	defer g.waking.Done()
-	g.wake()
+	if !g.Closed() {
+		g.wake()
+	}
 }
 
 // Drain executes inbox work in FIFO order, including work posted during Drain.
@@ -126,11 +128,29 @@ func (g *Graph) Drain() (count int) {
 // Close discards pending work and stops further posts and wake calls.
 func (g *Graph) Close() {
 	g.inboxMu.Lock()
+	if g.closed.Load() {
+		g.inboxMu.Unlock()
+		return
+	}
 	g.closed.Store(true)
 	g.inbox = nil
 	g.inboxMu.Unlock()
 	g.waking.Wait()
+	g.wake = nil
 	g.batch = nil
+	for o := range g.observers {
+		o.Dispose()
+	}
+	for c := range g.computeds {
+		c.release(g, false)
+	}
+	for s := range g.mirrors {
+		s.unsubscribe(g)
+	}
+	g.observers = nil
+	g.computeds = nil
+	g.mirrors = nil
+	g.dirty = nil
 }
 
 // Closed reports whether the graph has been closed.
@@ -139,14 +159,14 @@ func (g *Graph) Closed() bool {
 }
 
 func (g *Graph) track(source *node) {
-	if len(g.stack) == 0 {
+	if len(g.stack) == 0 || source.disposed {
 		return
 	}
 	target := g.stack[len(g.stack)-1]
 	if target.disposed {
 		return
 	}
-	i := g.cursor
+	i := target.cursor
 	if i < len(target.sources) && target.sources[i].source == source {
 		target.sources[i].version = source.version
 	} else {
@@ -154,23 +174,23 @@ func (g *Graph) track(source *node) {
 		target.sources = append(target.sources, edge{source, source.version, len(source.observers)})
 		source.observers = append(source.observers, observerEdge{target, i})
 	}
-	g.cursor++
+	target.cursor++
 }
 
 func (g *Graph) beginRun(n *node) runToken {
-	token := runToken{cursor: g.cursor}
+	token := runToken{cursor: n.cursor}
 	g.stack = append(g.stack, n)
-	g.cursor = 0
+	n.cursor = 0
 	n.state = stateClean
 	return token
 }
 
 func (g *Graph) endRun(n *node, token runToken) {
-	n.truncateSources(g.cursor)
+	n.truncateSources(n.cursor)
 	last := len(g.stack) - 1
 	g.stack[last] = nil
 	g.stack = g.stack[:last]
-	g.cursor = token.cursor
+	n.cursor = token.cursor
 }
 
 func (g *Graph) withObserver(n *node, fn func()) {
@@ -181,6 +201,16 @@ func (g *Graph) withObserver(n *node, fn func()) {
 
 func (g *Graph) trackingDepth() int {
 	return len(g.stack)
+}
+
+func (g *Graph) nodeCount() int {
+	count := len(g.observers) + len(g.computeds)
+	for s := range g.mirrors {
+		if s.observerCount(g) != 0 {
+			count++
+		}
+	}
+	return count
 }
 
 // confirmSources resolves Check by pulling dependencies in read order.
@@ -254,6 +284,9 @@ func (g *Graph) dispose(n *node) {
 		last := len(sources) - 1
 		sources[last] = edge{}
 		link.target.sources = sources[:last]
+		if index < link.target.cursor {
+			link.target.cursor--
+		}
 		for j := index; j < last; j++ {
 			source := sources[j]
 			source.source.observers[source.observerIndex].sourceIndex = j

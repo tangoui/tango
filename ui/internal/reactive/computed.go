@@ -11,6 +11,10 @@ type Computed[T any] struct {
 	instances map[*Graph]*computedNode[T]
 }
 
+type computedHandle interface {
+	release(g *Graph, invalidate bool)
+}
+
 type computedNode[T any] struct {
 	node
 	value       T
@@ -50,7 +54,7 @@ func (c *Computed[T]) create(g *Graph) *computedNode[T] {
 
 	// The graph can look up instances on its owning goroutine without a lock.
 	if g.computeds == nil {
-		g.computeds = make(map[any]any)
+		g.computeds = make(map[computedHandle]any)
 	}
 	g.computeds[c] = n
 	return n
@@ -88,11 +92,17 @@ func (c *Computed[T]) evaluate(g *Graph, n *computedNode[T]) {
 
 // Release discards the instance for g and invalidates its dependents.
 func (c *Computed[T]) Release(g *Graph) {
+	c.release(g, true)
+}
+
+func (c *Computed[T]) release(g *Graph, invalidate bool) {
 	n, ok := g.computeds[c].(*computedNode[T])
 	if !ok {
 		return
 	}
-	g.markChanged(&n.node)
+	if invalidate {
+		g.markChanged(&n.node)
+	}
 	g.dispose(&n.node)
 	delete(g.computeds, c)
 
