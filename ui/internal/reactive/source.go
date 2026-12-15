@@ -162,3 +162,14 @@ func (s *Source[T]) unsubscribe(g *Graph) {
 	g.dispose(&m.node)
 	delete(g.mirrors, s)
 }
+
+// Release drops this source's snapshot and subscription on g.
+// Call it on the graph's owning goroutine.
+func (s *Source[T]) Release(g *Graph) {
+	if _, exists := g.mirrors[s]; exists {
+		s.unsubscribe(g)
+	}
+}
+
+// MirrorCount returns the number of source snapshots on the owning goroutine.
+func (g *Graph) MirrorCount() int { return len(g.mirrors) }

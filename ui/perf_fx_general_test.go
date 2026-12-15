@@ -313,6 +313,9 @@ func init() {
 		perfFixture{Name: "Key", Skip: "Scopes child identity; emits no visible node of its own."},
 		perfFixture{Name: "Scope", Skip: "Owns child builds; frame cost is measured separately by the scope benchmarks."},
 		perfFixture{Name: "Comp", Skip: "Owns child builds; frame cost is measured separately by the scope benchmarks."},
+		perfFixture{Name: "UseSignal", Skip: "Registers reactive state for the current scope."},
+		perfFixture{Name: "UseComputed", Skip: "Registers a computed value for the current scope."},
+		perfFixture{Name: "UseEffect", Skip: "Registers a frame-end callback for the current scope."},
 		perfFixture{Name: "HoverDelay", Skip: "Sets hover timing policy; emits no visible node."},
 		perfFixture{Name: "ScreenBreakpoint", Skip: "Queries the window breakpoint; emits no visible node."},
 	)

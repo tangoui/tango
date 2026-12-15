@@ -643,6 +643,9 @@ pkg github.com/tangoui/tango/ui, func TreeMove([]TreeNode, string, string, int) 
 pkg github.com/tangoui/tango/ui, func TreeSelect(*Context, *string, []TreeSelectNode) *TreeSelectW
 pkg github.com/tangoui/tango/ui, func Upload(*Context, *[]UploadFile) *UploadW
 pkg github.com/tangoui/tango/ui, func UseApp(*Context) AppAPI
+pkg github.com/tangoui/tango/ui, func UseComputed[T any](*Context, func(*Context) T) *Computed[T]
+pkg github.com/tangoui/tango/ui, func UseEffect(*Context, func(*Context) func())
+pkg github.com/tangoui/tango/ui, func UseSignal[T any](*Context, T) *Signal[T]
 pkg github.com/tangoui/tango/ui, func VDivider(*Context)
 pkg github.com/tangoui/tango/ui, func Video(*Context, *video.Player, ...ui/layout.Option) *VideoW
 pkg github.com/tangoui/tango/ui, func VirtualList(*Context, int, float32, func(int), ...ui/layout.Option) *VirtualListW

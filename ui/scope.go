@@ -28,6 +28,8 @@ type rscope struct {
 	body             func()
 	props            any
 	inputReads       inputReads
+	hooks            []hookSlot
+	hookIndex        int
 	schedule         scopeSchedule
 	inline           bool
 	disposed         bool
@@ -124,6 +126,7 @@ func (s *rscope) retainSlots(oldHost, host *node, offset int) {
 
 func (c *Context) beginScope(s *rscope) {
 	c.clearInputReads(s)
+	s.hookIndex = 0
 	s.runs++
 	s.log.clear()
 	c.recording = &s.log
@@ -277,6 +280,7 @@ func (s *rscope) dispose(c *Context) {
 		child.dispose(c)
 	}
 	s.obs.Dispose()
+	s.releaseHooks(c)
 	s.kids, s.kidByID = nil, nil
 	s.nodes, s.nextNodes = nil, nil
 	s.tops, s.scratch = nil, nil
@@ -300,7 +304,15 @@ func (r *Runner) walkRound() bool {
 	c.graph.Drain()
 	var scratch [1]*reactive.Observer
 	batch := c.graph.TakeDirtyInto(scratch[:])
-	if len(batch) == 0 {
+	hasBuild := false
+	for _, observer := range batch {
+		if h := c.effects[observer]; h != nil {
+			c.queueEffect(h)
+		} else {
+			hasBuild = true
+		}
+	}
+	if !hasBuild {
 		return false
 	}
 	r.resetBuild()
@@ -311,7 +323,13 @@ func (r *Runner) walkRound() bool {
 	if c.rootScope.runs == runs {
 		r.finishBuild()
 	}
+	if c.rootScope.runs != runs {
+		c.rootScope.finishHooks(c)
+	}
 	for _, s := range c.ranScopes {
+		if s != c.rootScope {
+			s.finishHooks(c)
+		}
 		for id, child := range s.kidByID {
 			if child.mountedAt != s.runs {
 				child.dispose(c)

@@ -76,3 +76,20 @@ func TestManySetsOneNotificationPerDrain(t *testing.T) {
 		t.Fatal()
 	}
 }
+
+func TestSourceRelease(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	s := NewSource(0, nil)
+	s.Read(g)
+	s.Set(1)
+	s.Release(g)
+	s.Release(g)
+	if n := g.MirrorCount(); n != 0 || s.subscriberCount() != 0 {
+		t.Fatalf("remaining mirrors=%d subscribers=%d", n, s.subscriberCount())
+	}
+	g.Drain()
+	if got := s.Read(g); got != 1 {
+		t.Fatalf("new mirror read %d, want current value", got)
+	}
+}

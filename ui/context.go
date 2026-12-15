@@ -159,6 +159,8 @@ type Context struct {
 	ranScopes      []*rscope
 	roundScopes    []*rscope
 	recording      *scopeLog
+	effects        map[*reactive.Observer]*effectHook
+	effectQueue    []*effectHook
 	owner          map[ID]*rscope
 	inputReaders   [6]map[*rscope]struct{}
 	root           *node

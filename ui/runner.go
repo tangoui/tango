@@ -346,8 +346,12 @@ func (r *Runner) exitUI() {
 }
 
 func (r *Runner) closeGraph() {
-	r.c.graph.Close()
-	removeGraphContext(weak.Make(r.c.graph))
+	c := r.c
+	defer removeGraphContext(weak.Make(c.graph))
+	defer c.graph.Close()
+	c.rootScope.dispose(c)
+	clear(c.effectQueue)
+	c.effectQueue = nil
 }
 
 func (r *Runner) wakeSignals() {
@@ -528,6 +532,9 @@ func (r *Runner) Frame() error {
 		r.dmg.started = false // this frame may not be on screen: next one is full
 	}
 	presented = err == nil
+	if !r.closed.Load() {
+		c.runEffects()
+	}
 	if wintrace.Enabled {
 		wintrace.Log("runner runner=%p input=%d begin=%d build=%d layout=%d layout_ns=%d list_ns=%d list_done=%d render=%d present=%d end=%d ok=%t",
 			r, inputAt, started, buildAt, layoutAt, layoutNS, listNS, listDone, renderAt, presentAt, wintrace.Stamp(), presented)
