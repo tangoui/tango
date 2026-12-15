@@ -755,7 +755,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	// PressedNow holds for every build of the press frame; start once.
 	if resizable && ia.PressedNow && !(st.dragging && st.dragBar == i) {
 		st.dragStart = append(st.dragStart[:0], st.frac...)
-		st.dragFrom = c.pointer
+		st.dragFrom = c.pointerPos()
 		st.dragBar = i
 		st.dragging = true
 		st.previewOn = false
@@ -775,12 +775,12 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 		c.KeepPointer(n.id)
 		// Logical delta: in RTL the start pane is on the right, so dragging
 		// left grows it.
-		d := c.pointer.X - st.dragFrom.X
+		d := c.pointerPos().X - st.dragFrom.X
 		if c.IsRTL() {
 			d = -d
 		}
 		if s.vertical {
-			d = c.pointer.Y - st.dragFrom.Y
+			d = c.pointerPos().Y - st.dragFrom.Y
 		}
 		if s.lazy {
 			na, _ := clampA(st.dragStart[a]+d/total, st.dragStart, false)

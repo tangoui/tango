@@ -666,7 +666,7 @@ func (w *TreeSelectW) build() {
 	if !w.forceOpen {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focus == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	w.keys()
@@ -814,7 +814,7 @@ func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 		sb.n.setRole(a11y.RoleTree).setName(w.box.popupName()).stateIf(w.multiple(), a11y.Multiselectable)
 		w.box.listID = sb.n.id
 	})
-	st.ptr = c.pointer
+	st.ptr = c.pointerPos()
 	ov.n.ln.Padding = entListPad(c)
 	if !el {
 		ov.n.ln.Padding = geom.VH(4, 4)
@@ -885,7 +885,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 		st.active = i
 	}
 	if ia.Clicked {
-		x := c.inline(c.rects[n.id]).Off(c.pointer.X) // from the start edge
+		x := c.inline(c.rects[n.id]).Off(c.pointerPos().X) // from the start edge
 		if act, _, ok := c.A11yAction(n.id); ok && (act == a11y.Expand || act == a11y.Collapse) {
 			x = 0 // expand / collapse from assistive technology: the switcher
 		}

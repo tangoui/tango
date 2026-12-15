@@ -22,7 +22,7 @@ const (
 func rovingStep(c *Context, ids []ID, enabled func(i int) bool, axis rovingAxis) int {
 	cur := -1
 	for i, id := range ids {
-		if id != 0 && c.focus == id {
+		if id != 0 && c.focusID() == id {
 			cur = i
 			break
 		}

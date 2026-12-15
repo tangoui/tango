@@ -155,7 +155,7 @@ func (d *DockW) Show() *DockW {
 	flexbox.Apply(&d.root.n.ln.Style, d.opts...)
 	d.root.Bg(tk.Bg).Clip()
 	d.st = State[dockState](c, d.root.n.id, nil)
-	if c.active == 0 {
+	if c.activeID() == 0 {
 		d.st.drag.on = false // a drag whose bar went away
 	}
 	c.body(d.root.n, func() {
@@ -257,7 +257,7 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 		}
 	}
 	if ia.PressedNow && !gs.on {
-		gs.on, gs.start, gs.from = true, slices.Clone(s.Sizes), c.pointer
+		gs.on, gs.start, gs.from = true, slices.Clone(s.Sizes), c.pointerPos()
 	}
 	if gs.on && !c.Dragging(n.id) {
 		gs.on = false
@@ -265,9 +265,9 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 	}
 	if gs.on && c.Dragging(n.id) && len(gs.start) == len(s.Sizes) {
 		c.KeepPointer(n.id)
-		delta := c.pointer.Y - gs.from.Y
+		delta := c.pointerPos().Y - gs.from.Y
 		if row {
-			delta = c.pointer.X - gs.from.X
+			delta = c.pointerPos().X - gs.from.X
 			if c.IsRTL() {
 				delta = -delta // the first child is on the right
 			}

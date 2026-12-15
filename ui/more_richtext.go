@@ -139,7 +139,7 @@ func (w *RichTextW) Selectable() *RichTextW {
 		if w.ia.PressedNow {
 			w.c.SetFocus(w.n.id)
 		}
-		w.ia.Focused = w.c.focus == w.n.id
+		w.ia.Focused = w.c.focusID() == w.n.id
 	}
 	return w
 }
@@ -166,7 +166,7 @@ func (w *RichTextW) finish() {
 	link := ""
 	if w.ia.Hovered || w.ia.Clicked {
 		for _, l := range st.links {
-			if l.r.Contains(c.pointer) {
+			if l.r.Contains(c.pointerPos()) {
 				link = l.url
 				break
 			}
@@ -183,7 +183,7 @@ func (w *RichTextW) finish() {
 		return
 	}
 	if w.ia.PressedNow {
-		i := w.indexAt(c.pointer)
+		i := w.indexAt(c.pointerPos())
 		switch {
 		case w.ia.Clicks >= 3 || c.clickCount >= 3:
 			st.anc, st.cur = 0, len(w.displayRunes())
@@ -194,7 +194,7 @@ func (w *RichTextW) finish() {
 		}
 		c.invalid = true
 	} else if c.Dragging(w.n.id) {
-		if i := w.indexAt(c.pointer); i != st.cur {
+		if i := w.indexAt(c.pointerPos()); i != st.cur {
 			st.cur = i
 			c.invalid = true
 		}
@@ -202,7 +202,7 @@ func (w *RichTextW) finish() {
 	if w.ia.Clicked && link != "" && st.anc == st.cur {
 		w.clicked = link
 	}
-	if c.focus != w.n.id {
+	if c.focusID() != w.n.id {
 		return
 	}
 	for _, k := range c.KeysFor(w.n.id) {

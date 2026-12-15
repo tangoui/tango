@@ -871,7 +871,7 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *string, nav func(time.Time)
 	grid.n.setRole(a11y.RoleGrid).setName(loc.Year(st.view.Year()))
 	// Arrows move by month (Left / Right) or row (Up / Down) inside the year.
 	for i, id := range cells {
-		if id == 0 || c.focus != id {
+		if id == 0 || c.focusID() != id {
 			continue
 		}
 		to := i

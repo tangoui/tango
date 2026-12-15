@@ -287,7 +287,7 @@ func (w *InputW) Changed() bool { w.finish(); return w.res.changed || w.cleared 
 func (w *InputW) Submitted() bool { w.finish(); return w.res.submitted }
 
 // Focused reports keyboard focus.
-func (w *InputW) Focused() bool { return w.c.focus == w.ed.id }
+func (w *InputW) Focused() bool { return w.c.focusID() == w.ed.id }
 
 // Focus requests keyboard focus.
 func (w *InputW) Focus() *InputW { w.c.SetFocus(w.ed.id); return w }
@@ -1156,7 +1156,7 @@ func (w *InputNumberW) finish() {
 	if w.ia.PressedNow && !w.edIA.PressedNow && !w.upIA.PressedNow && !w.dnIA.PressedNow {
 		c.SetFocus(w.ed.id)
 	}
-	focused := c.focus == w.ed.id
+	focused := c.focusID() == w.ed.id
 	if focused && !w.st.editing {
 		w.st.editing = true
 		w.st.buf = w.shown()
@@ -1242,7 +1242,7 @@ func (w *InputNumberW) commit() {
 	if w.readOnly {
 		// rc-input-number: a read-only field never updates its value (no
 		// clamping, rounding or precision on blur / Enter).
-		w.st.editing = w.c.focus == w.ed.id
+		w.st.editing = w.c.focusID() == w.ed.id
 		w.st.buf = w.shown()
 		return
 	}
@@ -1259,6 +1259,6 @@ func (w *InputNumberW) commit() {
 			w.set(v)
 		}
 	}
-	w.st.editing = w.c.focus == w.ed.id
+	w.st.editing = w.c.focusID() == w.ed.id
 	w.st.buf = w.shown()
 }

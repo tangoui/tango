@@ -368,7 +368,7 @@ func (w *TextAreaW) Disabled(on bool) *TextAreaW {
 func (w *TextAreaW) Changed() bool { w.finish(); return w.res.changed || w.cleared }
 
 // Focused reports keyboard focus.
-func (w *TextAreaW) Focused() bool { return w.c.focus == w.ed.id }
+func (w *TextAreaW) Focused() bool { return w.c.focusID() == w.ed.id }
 
 // ID returns the editor ID.
 func (w *TextAreaW) ID() ID { return w.ed.id }
@@ -465,7 +465,7 @@ func (w *TextAreaW) finish() {
 	if w.box.disabled {
 		return
 	}
-	if w.allowClear && w.boxIA.Clicked && *w.val != "" && w.st.clearRect.Expand(3).Contains(c.pointer) {
+	if w.allowClear && w.boxIA.Clicked && *w.val != "" && w.st.clearRect.Expand(3).Contains(c.pointerPos()) {
 		*w.val = ""
 		w.st.edit.cur, w.st.edit.anc = 0, 0
 		w.cleared = true
@@ -489,7 +489,7 @@ func (w *TextAreaW) finish() {
 	w.res = c.processEdit(w.ed.id, e, w.val, editConfig{multiline: true, maxLen: ml, readOnly: w.readOnly}, w.edIA)
 	// Keep the caret visible inside the scroll view when it moved.
 	n := len(*w.val)
-	if c.focus == w.ed.id && (e.cur != w.st.lastCur || n != w.st.lastLen) {
+	if c.focusID() == w.ed.id && (e.cur != w.st.lastCur || n != w.st.lastLen) {
 		wid := float32(200)
 		if r, ok := c.rects[w.ed.id]; ok && r.W > 0 {
 			wid = r.W

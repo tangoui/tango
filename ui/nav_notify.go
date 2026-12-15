@@ -1071,7 +1071,7 @@ func noteSem(c *Context, card *Box, n *navNote, title, desc, status string) {
 			}
 		}
 	}
-	n.focused = c.focus != 0 && navHasNode(card.n, c.focus)
+	n.focused = c.focusID() != 0 && navHasNode(card.n, c.focusID())
 }
 
 // ---------------------------------------------------------------------------

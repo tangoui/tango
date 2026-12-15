@@ -110,7 +110,7 @@ func (t *TabsW) dragKeys(nodes []*node) {
 	c := t.c
 	cur := -1
 	for i, n := range nodes {
-		if n.id == c.focus {
+		if n.id == c.focusID() {
 			cur = i
 		}
 	}
@@ -240,7 +240,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 	t.drag.barID, t.drag.nodes = outer.n.id, nodes
 	st := State[tabDragState](c, hashID(outer.n.id, "tab-drag"), nil)
 	hook := t.drag.hook
-	if st.on && c.active != st.src {
+	if st.on && c.activeID() != st.src {
 		// Released (or cancelled by the system).
 		drop := !st.cancel && c.released[st.src] && !c.PointerCancelled(st.src)
 		p := c.releasePos[st.src]
@@ -254,12 +254,12 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 		st.on = false
 		c.invalid = true
 	}
-	if !st.on && c.active != 0 {
+	if !st.on && c.activeID() != 0 {
 		for i, n := range nodes {
-			if n.id != c.active || t.items[i].Disabled {
+			if n.id != c.activeID() || t.items[i].Disabled {
 				continue
 			}
-			dx, dy := c.pointer.X-c.pressPos.X, c.pointer.Y-c.pressPos.Y
+			dx, dy := c.pointerPos().X-c.pressPos.X, c.pointerPos().Y-c.pressPos.Y
 			if dx*dx+dy*dy >= DragSlop*DragSlop {
 				r := c.rects[n.id]
 				*st = tabDragState{on: true, src: n.id, key: t.items[i].Key, from: i, to: i,
@@ -275,7 +275,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 	if !st.cancel && c.Escape() {
 		st.cancel = true
 		if hook != nil {
-			hook.tabDragEnd(t, st.key, c.pointer, false)
+			hook.tabDragEnd(t, st.key, c.pointerPos(), false)
 		}
 	}
 	if st.cancel {
@@ -287,12 +287,12 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 	}
 	src := nodes[st.from]
 	if hook != nil {
-		ghost := geom.Rect{X: c.pointer.X - st.grab.X, Y: c.pointer.Y - st.grab.Y, W: st.size.W, H: st.size.H}
-		hook.tabDragMove(t, st.key, c.pointer, ghost)
+		ghost := geom.Rect{X: c.pointerPos().X - st.grab.X, Y: c.pointerPos().Y - st.grab.Y, W: st.size.W, H: st.size.H}
+		hook.tabDragMove(t, st.key, c.pointerPos(), ghost)
 	} else {
 		st.to = -1
-		if !c.outsideWindow(c.pointer) {
-			st.to = tabInsertIndex(c, t.rectsOf(nodes), c.pointer, t.vertical())
+		if !c.outsideWindow(c.pointerPos()) {
+			st.to = tabInsertIndex(c, t.rectsOf(nodes), c.pointerPos(), t.vertical())
 		}
 	}
 	th := t.th

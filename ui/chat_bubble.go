@@ -423,7 +423,7 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 		}) {
 			save = true
 		}
-		cancel := c.focus == id && c.Escape()
+		cancel := c.focusID() == id && c.Escape()
 		Row(c, func() {
 			if Button(c, loc.Cancel).Small().Clicked() {
 				cancel = true

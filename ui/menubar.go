@@ -155,7 +155,7 @@ func (m *MenubarW) menuKey(i int) string {
 func (m *MenubarW) hotkeys() {
 	c, st := m.c, m.st
 	c.readInput(readKeys)
-	if c.shortcutCapture != 0 && c.shortcutCapture == c.focus {
+	if c.shortcutCapture != 0 && c.shortcutCapture == c.focusID() {
 		return // the focused shortcut recorder owns Alt and F10 this frame
 	}
 	for i, k := range c.keys {
@@ -201,12 +201,12 @@ func (m *MenubarW) hotkeys() {
 func (m *MenubarW) inBar() bool {
 	c := m.c
 	for _, t := range m.trig {
-		if t.id == c.focus {
+		if t.id == c.focusID() {
 			return true
 		}
 	}
 	for _, id := range m.st.popup.ids {
-		if id == c.focus {
+		if id == c.focusID() {
 			return true
 		}
 	}
@@ -224,7 +224,7 @@ func (m *MenubarW) build() {
 	}
 	// Keyboard navigation suspends hover switching until the pointer
 	// moves (panel() ends it then).
-	hoverOK := !st.popup.kbd || c.pointer != st.popup.ptr
+	hoverOK := !st.popup.kbd || c.pointerPos() != st.popup.ptr
 	font := c.style(tk.TriggerFontSize, themeWeight(tk.TriggerFontWeight))
 	focusFill := tk.TriggerFocusBg.A > 0
 	var ias []Interaction
@@ -287,7 +287,7 @@ func (m *MenubarW) build() {
 				c.SetFocus(0)
 			}
 		} else if j := m.step(-1, 1); j >= 0 {
-			st.back = c.focus
+			st.back = c.focusID()
 			navFocus(c, m.trig[j].id)
 		}
 	}
@@ -384,7 +384,7 @@ func (m *MenubarW) close(refocus bool) {
 func (m *MenubarW) triggerKeys(i int) {
 	c, st := m.c, m.st
 	t := m.trig[i]
-	if c.focus != t.id {
+	if c.focusID() != t.id {
 		return
 	}
 	if st.open == "" && st.back != 0 && c.Escape() {

@@ -219,7 +219,7 @@ func (w *MentionsW) DataVersion(v int) *MentionsW { w.version = v; return w }
 // screenshots).
 func (w *MentionsW) Open() *MentionsW {
 	w.forced = true
-	if w.c.focus != w.ed.id {
+	if w.c.focusID() != w.ed.id {
 		n := len([]rune(*w.val))
 		w.st.edit.cur, w.st.edit.anc = n, n
 	}
@@ -351,7 +351,7 @@ func (w *MentionsW) finish() {
 	all := w.filtered(q)
 	busy := w.busy(all)
 	opts = w.pickable(all)
-	focused := c.focus == w.ed.id || (c.focus == 0 && st.pop.open)
+	focused := c.focusID() == w.ed.id || (c.focusID() == 0 && st.pop.open)
 	st.pop.open = pos >= 0 && pos != st.skip && (focused || w.forced) && (opts.len() > 0 || busy)
 	if st.active >= opts.len() {
 		st.active = 0

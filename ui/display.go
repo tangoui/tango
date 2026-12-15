@@ -423,7 +423,7 @@ func (t *TagW) Closed() bool {
 	}
 	// The close icon sits in the last 18px at the inline end.
 	r := t.c.rects[t.n.id]
-	return t.c.inline(r).Off(t.c.pointer.X) > r.W-18
+	return t.c.inline(r).Off(t.c.pointerPos().X) > r.W-18
 }
 
 func (t *TagW) font() text.Style {
@@ -1180,7 +1180,7 @@ func (t *TooltipW) build() {
 		show = within && !st.escShut
 	default:
 		// Keyboard users see the tip while focus is on the trigger.
-		kbd := c.focusVisible && within
+		kbd := c.isFocusVisible() && within
 		if !t.ia.Hovered && !kbd {
 			st.escShut = false
 		}

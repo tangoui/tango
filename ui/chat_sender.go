@@ -290,7 +290,7 @@ func (w *SenderW) edit() {
 		st.edit.cur, st.edit.anc, st.edit.wasFocused = n, n, true
 		c.SetFocus(id)
 	}
-	composing := c.focus == id && c.composing != ""
+	composing := c.focusID() == id && c.composing != ""
 	recent := st.composed // the Enter that ends a composition is not a send
 	st.composed = composing
 	pos, tr, q := w.trigger()
@@ -317,7 +317,7 @@ func (w *SenderW) edit() {
 			send = true
 		}
 	}
-	if w.loading && c.focus == id && !st.pop.open && c.Escape() {
+	if w.loading && c.focusID() == id && !st.pop.open && c.Escape() {
 		w.stopped = true
 	}
 	st.edit.hints.Enter = input.EnterSend
@@ -339,7 +339,7 @@ func (w *SenderW) edit() {
 		st.skip = -1
 	}
 	opts = w.options(tr, q)
-	st.pop.open = pos >= 0 && pos != st.skip && c.focus == id && len(opts) > 0
+	st.pop.open = pos >= 0 && pos != st.skip && c.focusID() == id && len(opts) > 0
 	if st.active >= len(opts) {
 		st.active = 0
 	}
@@ -358,7 +358,7 @@ func (w *SenderW) reveal() {
 	c, st := w.c, w.st
 	e := &st.edit
 	n := len(*w.val)
-	if c.focus != w.ed.id || (e.cur == st.lastCur && n == st.lastLen) {
+	if c.focusID() != w.ed.id || (e.cur == st.lastCur && n == st.lastLen) {
 		st.lastCur, st.lastLen = e.cur, n
 		return
 	}

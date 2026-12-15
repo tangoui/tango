@@ -207,7 +207,7 @@ func (b *selector) build(labels []string) {
 		ed.ln.Margin.Left = padL
 	}
 	// Nothing to type (or not focused and empty): the editor takes no room.
-	hidden := len(labels) > 0 && (!b.search || (c.focus != ed.id && b.st.query == ""))
+	hidden := len(labels) > 0 && (!b.search || (c.focusID() != ed.id && b.st.query == ""))
 	if hidden {
 		ed.ln.Margin.Left = -gap
 	}
@@ -299,7 +299,7 @@ func (b *selector) chipCount() int {
 }
 
 // focused reports whether the editor has keyboard focus.
-func (b *selector) focused() bool { return b.ed != nil && b.c.focus == b.ed.id }
+func (b *selector) focused() bool { return b.ed != nil && b.c.focusID() == b.ed.id }
 
 // clicked reports a click on the frame or editor (not on the clear icon).
 func (b *selector) clicked() bool {
@@ -308,7 +308,7 @@ func (b *selector) clicked() bool {
 
 // clearClicked reports a click on the clear button.
 func (b *selector) clearClicked() bool {
-	return b.allowClear && b.hasValue && !b.disabled && b.ia.Clicked && b.st.clearRect.Expand(3).Contains(b.c.pointer)
+	return b.allowClear && b.hasValue && !b.disabled && b.ia.Clicked && b.st.clearRect.Expand(3).Contains(b.c.pointerPos())
 }
 
 // takeKeys removes the key presses accepted by want from the frame's input
@@ -363,7 +363,7 @@ func (b *selector) paintEditor(l *paint.List, r geom.Rect) {
 
 func (b *selector) hovered(r geom.Rect) bool {
 	c := b.c
-	return !b.disabled && c.pointerIn && r.Contains(c.pointer) && c.topLayer == 0
+	return !b.disabled && c.pointerIn && r.Contains(c.pointerPos()) && c.topLayer == 0
 }
 
 func (b *selector) paint(l *paint.List, r geom.Rect) {
@@ -529,7 +529,7 @@ func selectorTag(c *Context, label, shown string, closable, disabled bool, size 
 	res := 0
 	if ia.Clicked && !disabled {
 		res = 1
-		if r := c.rects[n.id]; closable && c.inline(r).Off(c.pointer.X) > r.W-pad-14 {
+		if r := c.rects[n.id]; closable && c.inline(r).Off(c.pointerPos().X) > r.W-pad-14 {
 			res = 2
 			c.invalid = true
 		}

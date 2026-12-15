@@ -79,7 +79,7 @@ func (e *EditableProTableW[T]) preset(t *TableW, enter bool) {
 		switch {
 		case st.fresh:
 			e.focusEditor()
-		case (within || busy && (c.focus == 0 || c.focus == t.fr.focusID())) && c.Escape():
+		case (within || busy && (c.focusID() == 0 || c.focusID() == t.fr.focusID())) && c.Escape():
 			e.stopEdit(k)
 			c.SetFocus(t.fr.focusID())
 		case within && submit && !busy:

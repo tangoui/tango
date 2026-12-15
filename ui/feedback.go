@@ -1383,11 +1383,11 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		header.label = m.title // lets tests and screenshots locate the drag handle
 		ia := c.interact(header, false, input.CursorMove)
 		if ia.PressedNow {
-			st.from, st.dragFrom = st.off, c.pointer
+			st.from, st.dragFrom = st.off, c.pointerPos()
 		}
 		if c.Dragging(header.id) {
-			nx := st.from.X + c.pointer.X - st.dragFrom.X
-			ny := st.from.Y + c.pointer.Y - st.dragFrom.Y
+			nx := st.from.X + c.pointerPos().X - st.dragFrom.X
+			ny := st.from.Y + c.pointerPos().Y - st.dragFrom.Y
 			// Keep the header reachable.
 			if r, ok := c.rects[dlg.n.id]; ok {
 				baseX, baseY := r.X-st.off.X, r.Y-st.off.Y
@@ -1899,11 +1899,11 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 		}
 	}
 	if ia.PressedNow && rs.dragStart == 0 { // PressedNow holds for every build of the frame
-		rs.dragStart, rs.dragFrom = size, c.pointer
+		rs.dragStart, rs.dragFrom = size, c.pointerPos()
 	}
 	if c.Dragging(n.id) && rs.dragStart > 0 {
 		c.KeepPointer(n.id)
-		dx, dy := c.pointer.X-rs.dragFrom.X, c.pointer.Y-rs.dragFrom.Y
+		dx, dy := c.pointerPos().X-rs.dragFrom.X, c.pointerPos().Y-rs.dragFrom.Y
 		switch place {
 		case DrawerRight:
 			set(rs.dragStart - dx)
@@ -2140,7 +2140,7 @@ func (p *PopconfirmW) build() {
 		st.open = !st.open
 		c.invalid = true
 		if st.open {
-			opened, st.ret = true, c.focus
+			opened, st.ret = true, c.focusID()
 		} else {
 			popRestore(c, st)
 		}
@@ -2199,7 +2199,7 @@ func (p *PopconfirmW) build() {
 			}
 			if opened {
 				// Keyboard focus moves into the bubble (Tab reaches Cancel).
-				if c.focusVisible {
+				if c.isFocusVisible() {
 					navFocus(c, ok.n.id)
 				} else {
 					c.SetFocus(ok.n.id)

@@ -571,7 +571,7 @@ func (f *tblFrame) resizeHandle(col *TableColumn, li int, w, h float32) {
 	n.ownKeys = true
 	ia := c.interact(n, true, input.CursorResizeEW)
 	if ia.PressedNow {
-		st.rzKey, st.rzX, st.rzW = col.Key, c.pointer.X, f.leaves[li].w
+		st.rzKey, st.rzX, st.rzW = col.Key, c.pointerPos().X, f.leaves[li].w
 	}
 	minW := col.MinWidth
 	if minW <= 0 {
@@ -604,7 +604,7 @@ func (f *tblFrame) resizeHandle(col *TableColumn, li int, w, h float32) {
 	if dragging || step != 0 {
 		nw := max(minW, cw+step)
 		if dragging {
-			nw = max(minW, st.rzW+(c.pointer.X-st.rzX)*f.inl(geom.Rect{}).Sign())
+			nw = max(minW, st.rzW+(c.pointerPos().X-st.rzX)*f.inl(geom.Rect{}).Sign())
 		}
 		if nw != st.widths[col.Key] {
 			st.widths[col.Key] = nw

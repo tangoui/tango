@@ -158,7 +158,7 @@ func (w *ColorPickerPanelW) element() {
 		cp.bar("alpha", false, 0, cp.tk.BarHeight)
 	}
 	cp.presetsElement()
-	if st.ids[0] == 0 || c.focus != st.ids[0] {
+	if st.ids[0] == 0 || c.focusID() != st.ids[0] {
 		st.bufs[0] = cp.formatHSVA(st.hsva)
 	}
 	Row(c, func() {

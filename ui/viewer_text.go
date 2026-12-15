@@ -536,7 +536,7 @@ func (v *txView) handlePointer() {
 		return
 	}
 	cid := v.content.id
-	p := c.pointer
+	p := c.pointerPos()
 	if v.ia.PressedNow {
 		pos := v.posAt(p)
 		inGutter := v.numbers != nil && p.X < st.view.X+st.gutterW
@@ -592,7 +592,7 @@ func (v *txView) handlePointer() {
 
 func (v *txView) handleKeys() {
 	c, st := v.c, v.st
-	if c.focus != v.content.id {
+	if c.focusID() != v.content.id {
 		return
 	}
 	s := v.sb.s

@@ -56,7 +56,7 @@ type navPopupState struct {
 func (s *navPopupState) escape(c *Context) bool { return s.layer != 0 && c.EscapeAt(s.layer) }
 
 // keyboard marks keyboard navigation; it ends when the pointer moves.
-func (s *navPopupState) keyboard(c *Context) { s.kbd, s.ptr = true, c.pointer }
+func (s *navPopupState) keyboard(c *Context) { s.kbd, s.ptr = true, c.pointerPos() }
 
 type navMenuPopup struct {
 	c        *Context
@@ -161,7 +161,7 @@ func navStep(ents []navEntry, i, d int, filter func(e navEntry) bool) int {
 // navFocus moves keyboard focus to id and shows the focus highlight.
 func navFocus(c *Context, id ID) {
 	c.SetFocus(id)
-	c.focusVisible = true
+	c.setFocusVisible(true)
 	c.invalid = true
 }
 
@@ -231,8 +231,8 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 	c := p.c
 	if level == 0 {
 		p.st.ids = p.st.ids[:0]
-		if c.pointer != p.st.ptr {
-			p.st.ptr = c.pointer
+		if c.pointerPos() != p.st.ptr {
+			p.st.ptr = c.pointerPos()
 			p.st.kbd = false
 		}
 	}
@@ -450,7 +450,7 @@ func (p *navMenuPopup) group(it MenuItem, i int, items []MenuItem, add func(Menu
 // hasFocus reports whether keyboard focus is on one of the panel items.
 func (p *navMenuPopup) hasFocus() bool {
 	for _, id := range p.st.ids {
-		if id == p.c.focus {
+		if id == p.c.focusID() {
 			return true
 		}
 	}
@@ -882,7 +882,7 @@ func (p *navMenuPopup) key(ents []navEntry, i int, k input.Key, mods input.Modif
 		navFocus(c, ents[j].id)
 	}
 	p.st.keyboard(c)
-	p.st.reveal = c.focus
+	p.st.reveal = c.focusID()
 	c.invalid = true
 }
 
@@ -909,7 +909,7 @@ func (p *navMenuPopup) rootKey(ents []navEntry, k input.Key, mods input.Modifier
 	}
 	navFocus(p.c, ents[j].id)
 	p.st.keyboard(p.c)
-	p.st.reveal = p.c.focus
+	p.st.reveal = p.c.focusID()
 	p.c.invalid = true
 }
 
@@ -1303,8 +1303,8 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	// enter it; a context-menu area opens with the Menu key, Shift+F10 or
 	// (when the area itself has focus) Enter / Space.
 	kbdOpen := false
-	if !disabled && navHasNode(b.n, c.focus) {
-		for _, k := range c.KeysFor(c.focus) {
+	if !disabled && navHasNode(b.n, c.focusID()) {
+		for _, k := range c.KeysFor(c.focusID()) {
 			if !k.Down {
 				continue
 			}
@@ -1314,7 +1314,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 					if r, ok := c.rects[b.n.id]; ok {
 						d.OpenAt(geom.Pt(r.X+r.W/2, r.Y+r.H/2))
 					} else {
-						d.OpenAt(c.pointer)
+						d.OpenAt(c.pointerPos())
 					}
 					d.st.popup.focus = 1
 					d.st.popup.keyboard(c)
@@ -1340,7 +1340,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	}
 	popFocus := func() bool {
 		for _, id := range d.st.popup.ids {
-			if id == c.focus {
+			if id == c.focusID() {
 				return true
 			}
 		}
@@ -1379,7 +1379,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 			if c.Dragging(b.n.id) && !d.st.pressAt.IsZero() {
 				if c.now.Sub(d.st.pressAt) >= 500*time.Millisecond {
 					d.st.pressAt = time.Time{}
-					d.OpenAt(c.pointer)
+					d.OpenAt(c.pointerPos())
 				} else {
 					c.WakeAt(d.st.pressAt.Add(500 * time.Millisecond))
 				}

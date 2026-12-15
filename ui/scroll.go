@@ -563,13 +563,13 @@ func (c *Context) dragScrollbars(id ID, s *scrollState) {
 			}
 		}
 	}
-	held := c.active == bar || c.released[bar]
+	held := c.activeID() == bar || c.released[bar]
 	old := s.off
 	if s.dragY {
 		if !held {
 			s.dragY = false
 		} else if _, size := s.scrollThumb(vr.H, s.view.H, s.content.Y, s.off.Y); vr.H > size {
-			s.off.Y = float64((c.pointer.Y-vr.Y-s.grab)/(vr.H-size)) * s.maxY()
+			s.off.Y = float64((c.pointerPos().Y-vr.Y-s.grab)/(vr.H-size)) * s.maxY()
 			s.clampOffset()
 		}
 	}
@@ -577,7 +577,7 @@ func (c *Context) dragScrollbars(id ID, s *scrollState) {
 		if !held {
 			s.dragX = false
 		} else if _, size := s.scrollThumb(hr.W, s.view.W, s.content.X, s.physOffX()); hr.W > size {
-			s.off.X = float64((c.pointer.X-hr.X-s.grab)/(hr.W-size)) * s.maxX()
+			s.off.X = float64((c.pointerPos().X-hr.X-s.grab)/(hr.W-size)) * s.maxX()
 			if s.rtl {
 				s.off.X = s.maxX() - s.off.X
 			}

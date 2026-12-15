@@ -677,7 +677,7 @@ func (w *VirtualSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focus == 0 {
+	if st.pop.open && c.focusID() == 0 {
 		c.SetFocus(b.ed.id)
 	}
 	w.keys(b.takeKeys(w.wantKey), rows)
@@ -786,7 +786,7 @@ func (w *VirtualSelectW) show() {
 		st.listShown = false
 		st.list, st.activeID = 0, 0
 	}
-	st.ptr = c.pointer
+	st.ptr = c.pointerPos()
 }
 
 func (w *VirtualSelectW) rowH() float32 {
@@ -851,7 +851,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 		}
 		st.shownH = rh
-		moved := c.pointer != st.ptr
+		moved := c.pointerPos() != st.ptr
 		first, end := 0, len(rows)
 		if !w.fullList {
 			first, end = fillSpan(sb.s.off.Y, view, float64(rh), len(rows), 3)

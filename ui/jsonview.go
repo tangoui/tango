@@ -701,7 +701,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 			c.SetFocus(w.tree.n.id)
 			onSwitch := false
 			if exp {
-				p := c.pointer
+				p := c.pointerPos()
 				if rr, ok := c.rects[rn.id]; ok {
 					sx := c.inline(rr).Rect(indent, rr.Y, sw+4, rr.H)
 					onSwitch = sx.Contains(p)

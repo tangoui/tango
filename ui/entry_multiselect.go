@@ -19,7 +19,7 @@ import (
 // msTakeKeys removes the key-down events of focused id accepted by want
 // from the frame's queue and returns them; other keys stay for editors.
 func msTakeKeys(c *Context, id ID, want func(k input.KeyEvent) bool) []input.KeyEvent {
-	if c.focus != id {
+	if c.focusID() != id {
 		return nil
 	}
 	var out []input.KeyEvent
@@ -232,7 +232,7 @@ func (w *MultiSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focus == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	opts := w.filtered()

@@ -172,7 +172,7 @@ func (w *SelectW) finishRich(ed *node) {
 		st.listShown = true
 	}
 	if w.ia.Clicked {
-		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointer.X) > r.W-30 {
+		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
 			*w.val = ""
 			w.changed = true
 			es.pop.open = false
@@ -193,8 +193,8 @@ func (w *SelectW) finishRich(ed *node) {
 	if es.pop.open && c.EscapeAt(es.pop.panel) {
 		es.pop.open = false
 	}
-	if c.focus == w.n.id || c.focus == w.edID {
-		e.keys(msTakeKeys(c, c.focus, e.wantKey), rows)
+	if c.focusID() == w.n.id || c.focusID() == w.edID {
+		e.keys(msTakeKeys(c, c.focusID(), e.wantKey), rows)
 	}
 	ed.aHidden = true // the search editor is part of the combobox
 	if es.pop.open && w.search {
@@ -213,7 +213,7 @@ func (w *SelectW) finishRich(ed *node) {
 	w.listID = es.list
 	if !st.open {
 		st.listShown = false
-		if c.focus == w.edID {
+		if c.focusID() == w.edID {
 			c.SetFocus(w.n.id)
 		}
 	}

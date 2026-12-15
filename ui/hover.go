@@ -53,7 +53,7 @@ func SetHoverOpen(c *Context, key ID, open bool) {
 // pointerOver reports whether the pointer is inside any of the rects of
 // the given widgets in the last frame.
 func (c *Context) pointerOver(ids ...ID) bool {
-	c.readInput(readPointerPos)
+	p := c.pointerPos()
 	if !c.pointerIn {
 		return false
 	}
@@ -61,8 +61,22 @@ func (c *Context) pointerOver(ids ...ID) bool {
 		if id == 0 {
 			continue
 		}
-		if r, ok := c.rects[id]; ok && r.Contains(c.pointer) {
+		if r, ok := c.rects[id]; ok && r.Contains(p) {
 			return true
+		}
+	}
+	return false
+}
+
+// hovered is used by the node's owner and while painting.
+func (c *Context) hovered(id ID) bool {
+	if !c.pointerIn {
+		return false
+	}
+	for i := len(c.hits) - 1; i >= 0; i-- {
+		h := c.hits[i]
+		if h.id == id && h.rect.Contains(c.pointer) {
+			return h.layer >= c.topLayer
 		}
 	}
 	return false
@@ -84,18 +98,7 @@ func (c *Context) clickedWithin(n *node) bool {
 
 // focusWithin reports whether keyboard focus is on n or a descendant.
 func (c *Context) focusWithin(n *node) bool {
-	if c.focus == 0 {
-		return false
-	}
-	if n.id == c.focus {
-		return true
-	}
-	for _, k := range n.kids {
-		if c.focusWithin(k) {
-			return true
-		}
-	}
-	return false
+	return findFocused(n, c.focusID()) != nil
 }
 
 // keyActivatedWithin reports Enter or Space pressed this frame on the
@@ -103,7 +106,7 @@ func (c *Context) focusWithin(n *node) bool {
 // itself: the keyboard twin of clickedWithin (a Button wrapped by a
 // Popconfirm trigger).
 func (c *Context) keyActivatedWithin(n *node) bool {
-	f := findFocused(n, c.focus)
+	f := findFocused(n, c.focusID())
 	if f == nil || !f.focus || f.ownKeys {
 		return false
 	}

@@ -186,7 +186,7 @@ func (c *Context) PointerCancelled(id ID) bool { return id != 0 && c.ptr.cap.los
 // from id while it holds it (CSS touch-action: none). Call it during the
 // build of each frame in which id drags by itself.
 func (c *Context) KeepPointer(id ID) {
-	if id != 0 && c.active == id {
+	if id != 0 && c.activeID() == id {
 		c.ptr.cap.keepNext = id
 	}
 }

@@ -431,14 +431,14 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 		g.setOpen(!g.isOpen())
 	}
 	if g.trigger == "hover" && trig != nil {
-		if g.st.kbd && c.pointer != g.st.ptr {
+		if g.st.kbd && c.pointerPos() != g.st.ptr {
 			g.st.kbd = false
 		}
 		if trigger.Clicked() && navNonPointer(c, trig.id) {
 			// Keyboard / screen reader activation toggles a hover group;
 			// it stays as chosen until the pointer moves.
 			g.setOpen(!g.isOpen())
-			g.st.kbd, g.st.ptr = true, c.pointer
+			g.st.kbd, g.st.ptr = true, c.pointerPos()
 		} else if !g.st.kbd {
 			over := c.pointerOver(trig.id, members.id)
 			want := HoverDelay(c, gid, over, 100*time.Millisecond, 200*time.Millisecond)
@@ -447,7 +447,7 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 			}
 		}
 	}
-	if g.trigger != "" && g.isOpen() && trig != nil && (navHasNode(members, c.focus) || c.focus == trig.id) &&
+	if g.trigger != "" && g.isOpen() && trig != nil && (navHasNode(members, c.focusID()) || c.focusID() == trig.id) &&
 		c.EscapeAt(members.id) {
 		g.setOpen(false)
 		g.st.kbd = false
@@ -466,7 +466,7 @@ func navNonPointer(c *Context, id ID) bool {
 	if _, _, ok := c.A11yAction(id); ok {
 		return true
 	}
-	if c.focus != id {
+	if c.focusID() != id {
 		return false
 	}
 	for _, k := range c.keys {

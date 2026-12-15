@@ -278,7 +278,7 @@ func (w *TimeSelectW) finish() {
 		st.open = false
 		c.invalid = true
 	}
-	if st.open && c.focus != 0 && c.focus != w.n.id {
+	if st.open && c.focusID() != 0 && c.focusID() != w.n.id {
 		st.open = false // focus moved on (Tab)
 		c.invalid = true
 	}
@@ -318,7 +318,7 @@ func (w *TimeSelectW) finish() {
 	if st.open {
 		w.dropdown()
 	}
-	st.ptr = c.pointer
+	st.ptr = c.pointerPos()
 }
 
 // clearHit reports a click on the clear icon area.
@@ -328,9 +328,9 @@ func (w *TimeSelectW) clearHit() bool {
 	}
 	r := w.c.rects[w.n.id]
 	if w.c.IsRTL() { // clear at the inline end
-		return w.c.pointer.X < r.X+30
+		return w.c.pointerPos().X < r.X+30
 	}
-	return w.c.pointer.X > r.Right()-30
+	return w.c.pointerPos().X > r.Right()-30
 }
 
 // optionH is the option row height (the Select token's OptionHeight).
@@ -344,7 +344,7 @@ func (w *TimeSelectW) dropdown() {
 	st := w.st
 	a := c.AnimFrom(w.n.id, "open", 0, 1, th.DurationMid)
 	oh := w.optionH()
-	moved := c.pointer != st.ptr
+	moved := c.pointerPos() != st.ptr
 	pad := float32(4)
 	if el {
 		pad = 6

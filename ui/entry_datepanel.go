@@ -99,7 +99,7 @@ func (f *dtField) setDisabled() {
 	f.n.cursor, f.ed.cursor = input.CursorNotAllowed, input.CursorNotAllowed
 }
 
-func (f *dtField) focused() bool { return f.c.focus == f.ed.id }
+func (f *dtField) focused() bool { return f.c.focusID() == f.ed.id }
 
 func (f *dtField) padding() geom.Insets {
 	th := f.c.Theme
@@ -128,7 +128,7 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 		st.editing = false
 		return
 	}
-	if f.ia.Clicked && f.allowClear && hasValue && f.st.clearR.Expand(3).Contains(c.pointer) {
+	if f.ia.Clicked && f.allowClear && hasValue && f.st.clearR.Expand(3).Contains(c.pointerPos()) {
 		cleared = true
 		st.pop.open = false
 		st.buf = ""
@@ -149,12 +149,12 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 		c.SetFocus(f.ed.id)
 		c.invalid = true
 	}
-	if st.pop.open && c.focus == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
+	if st.pop.open && c.focusID() == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
 		// Clicks on the (non-focusable) panel options keep the keyboard
 		// in the field.
 		c.SetFocus(f.ed.id)
 	}
-	if st.pop.dismiss(c, f.n.id) && c.focus == f.ed.id && c.PressedOutside(f.n.id) {
+	if st.pop.dismiss(c, f.n.id) && c.focusID() == f.ed.id && c.PressedOutside(f.n.id) {
 		c.SetFocus(0)
 	}
 	if f.focused() {
@@ -359,7 +359,7 @@ func dtTypeEditKey(k input.KeyEvent, typing bool) bool {
 // text, Backspace / Delete and paste start typing: text and paste replace
 // the shown value, deletion edits it from the end.
 func dtTypeInput(c *Context, id ID, t *dtTyping, display func() string) (ev dtTypeEvt) {
-	if c.focus != id {
+	if c.focusID() != id {
 		if t.on {
 			t.on, ev.blurred = false, true
 		}
@@ -410,10 +410,10 @@ func dtTypeInput(c *Context, id ID, t *dtTyping, display func() string) (ev dtTy
 // dtFocusIn reports whether the focused widget lies in the panel (a footer
 // button clicked while typing must not close it).
 func dtFocusIn(c *Context, panel ID) bool {
-	if c.focus == 0 || panel == 0 {
+	if c.focusID() == 0 || panel == 0 {
 		return false
 	}
-	pr, fr := c.rects[panel], c.rects[c.focus]
+	pr, fr := c.rects[panel], c.rects[c.focusID()]
 	return !fr.Empty() && pr.Contains(fr.Center())
 }
 
@@ -421,7 +421,7 @@ func dtFocusIn(c *Context, panel ID) bool {
 // area), or requests text input for a focused trigger that is not typing
 // yet so that the host delivers keystrokes (soft keyboards, IME).
 func dtPaintTyping(c *Context, l *paint.List, r geom.Rect, id ID, t *dtTyping, st text.Style, col theme.Color, ph string) bool {
-	if c.focus != id {
+	if c.focusID() != id {
 		return false
 	}
 	if !t.on {

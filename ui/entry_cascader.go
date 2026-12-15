@@ -511,7 +511,7 @@ func (w *CascaderW) build() {
 	if !st.pop.open {
 		b.st.query = ""
 	}
-	if st.pop.open && c.focus == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	searching := b.search && b.st.query != ""
@@ -889,7 +889,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 		}
 		if ia.Clicked {
 			r := c.rects[it.id]
-			onBox := c.inline(r).Off(c.pointer.X) < padL
+			onBox := c.inline(r).Off(c.pointerPos().X) < padL
 			switch {
 			case multi && (!hasKids || onBox) && !loading:
 				w.toggleNode(o, path)

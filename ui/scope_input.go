@@ -47,6 +47,16 @@ func (c *Context) isFocusVisible() bool {
 	return c.focusVisible
 }
 
+func (c *Context) nodeInteraction(n *node) (hovered, pressed, focused, focusVisible bool) {
+	// Input routing already dirties the node's owner. Track the shared
+	// interaction state when a caller is querying a node in another scope.
+	if n.rs != nil && n.rs != c.rs {
+		c.readInput(readFocus | readHot | readActive | readPointerPos)
+	}
+	focused = c.focus == n.id
+	return c.hovered(n.id), c.active == n.id && c.hot == n.id, focused, focused && c.focusVisible
+}
+
 func (c *Context) readInput(read inputReads) {
 	if c.recording == nil {
 		return
@@ -97,9 +107,23 @@ func (c *Context) focusFromPointer(id ID) {
 		c.SetFocus(id)
 		return
 	}
-	if c.focus != id {
-		c.dirtyOwners(c.focus, id)
-		c.focus = id
+	c.changeFocus(id)
+}
+
+func (c *Context) changeFocus(id ID) bool {
+	if c.focus == id {
+		return false
+	}
+	c.dirtyOwners(c.focus, id)
+	c.focus = id
+	c.dirtyReaders(readFocus)
+	return true
+}
+
+func (c *Context) setFocusVisible(visible bool) {
+	if c.focusVisible != visible {
+		c.focusVisible = visible
+		c.dirtyOwners(c.focus)
 		c.dirtyReaders(readFocus)
 	}
 }

@@ -411,8 +411,8 @@ func (w *CommandW) build() {
 		*w.searchPtr = w.st.query
 		w.st.bound = w.st.query
 	}
-	w.st.moved = c.pointer != w.st.ptr
-	w.st.ptr = c.pointer
+	w.st.moved = c.pointerPos() != w.st.ptr
+	w.st.ptr = c.pointerPos()
 	queryChanged := w.st.query != w.st.last
 	if queryChanged {
 		w.st.last, w.st.active = w.st.query, 0

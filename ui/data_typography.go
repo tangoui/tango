@@ -185,7 +185,7 @@ func (t *Label) suffixClicked(st *typoState, ia Interaction, kind string) bool {
 		return false
 	}
 	for i, s := range st.suffixes {
-		if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(t.c.pointer) {
+		if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(t.c.pointerPos()) {
 			return true
 		}
 	}
@@ -197,7 +197,7 @@ func (t *Label) suffixHovered(st *typoState, ia Interaction, kind string) (geom.
 		return geom.Rect{}, false
 	}
 	for i, s := range st.suffixes {
-		if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(t.c.pointer) {
+		if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(t.c.pointerPos()) {
 			return st.rects[i], true
 		}
 	}
@@ -342,7 +342,7 @@ func (t *Label) Expandable(open *bool) *Label {
 		bn, bia = t.typoButton(st, "expand", name, st.linkR)
 		bn.setState(a11y.Expandable).stateIf(*open, a11y.Expanded)
 	}
-	if (ia.Clicked && st.linkR.Expand(2).Contains(c.pointer)) || bia.Clicked {
+	if (ia.Clicked && st.linkR.Expand(2).Contains(c.pointerPos())) || bia.Clicked {
 		*open = !*open
 		c.invalid = true
 	}

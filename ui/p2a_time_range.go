@@ -363,7 +363,7 @@ func (w *TimeRangePickerW) finish() {
 		st.pop.open = false
 		return
 	}
-	if w.ia.Clicked && w.allowClear && w.hasValue() && st.clearR.Expand(3).Contains(c.pointer) {
+	if w.ia.Clicked && w.allowClear && w.hasValue() && st.clearR.Expand(3).Contains(c.pointerPos()) {
 		*w.val = [2]time.Time{}
 		w.changed = true
 		st.pop.open = false
@@ -373,7 +373,7 @@ func (w *TimeRangePickerW) finish() {
 	if w.ia.PressedNow {
 		r := c.rects[w.n.id]
 		seg := 0
-		if (c.pointer.X > r.X+r.W/2) != c.IsRTL() { // start end at the inline start
+		if (c.pointerPos().X > r.X+r.W/2) != c.IsRTL() { // start end at the inline start
 			seg = 1
 		}
 		if !st.pop.open {
@@ -389,7 +389,7 @@ func (w *TimeRangePickerW) finish() {
 	if st.pop.open && !st.lastOpen && !w.ia.PressedNow {
 		w.open(st.active)
 	}
-	if st.pop.open && c.focus == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
+	if st.pop.open && c.focusID() == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
 		c.SetFocus(w.n.id) // clicks inside the panel keep the keyboard here
 	}
 	st.pop.dismiss(c, w.n.id)

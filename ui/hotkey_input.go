@@ -87,7 +87,7 @@ func HotkeyInput(c *Context, accel *string) *HotkeyInputW {
 	// Esc that cancels recording is taken now, before an enclosing dialog
 	// (built around this field) checks for it at the end of its body.
 	f := w.frame.n
-	if st := State[hotkeyState](c, f.id, nil); st.recording && c.focus == f.id && !f.disabled && c.Escape() {
+	if st := State[hotkeyState](c, f.id, nil); st.recording && c.focusID() == f.id && !f.disabled && c.Escape() {
 		st.recording, st.mods = false, 0
 		c.invalid = true
 	}
@@ -167,7 +167,7 @@ func (w *HotkeyInputW) build() {
 	}
 	w.ia = c.interact(f, true, input.CursorPointer)
 	st := State[hotkeyState](c, f.id, nil)
-	focused := !disabled && c.focus == f.id
+	focused := !disabled && c.focusID() == f.id
 	switch {
 	case !focused || c.winBlurred || c.shortcutBlurred:
 		st.recording, st.mods = false, 0
@@ -184,7 +184,7 @@ func (w *HotkeyInputW) build() {
 		if c.recording != nil {
 			id := f.id
 			c.record(logEntry{apply: func(c *Context) {
-				if c.focus == id && !c.winBlurred {
+				if c.focusID() == id && !c.winBlurred {
 					c.shortcutCaptureNext = id
 				}
 			}})

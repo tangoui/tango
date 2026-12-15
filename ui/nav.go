@@ -550,7 +550,7 @@ func (t *TabsW) keys(nodes []*node, active int) {
 	// Delete / Backspace close the focused tab of an editable bar.
 	if t.closable {
 		for i, id := range ids {
-			if id != c.focus || t.items[i].NoClose || t.items[i].Disabled {
+			if id != c.focusID() || t.items[i].NoClose || t.items[i].Disabled {
 				continue
 			}
 			for _, k := range c.keys {

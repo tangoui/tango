@@ -295,14 +295,14 @@ func (w *RateW) finish() {
 	}
 	r, ok := c.rects[w.n.id]
 	if ok && w.ia.Hovered {
-		w.hoverVal = w.valueAt(r, c.pointer.X)
+		w.hoverVal = w.valueAt(r, c.pointerPos().X)
 		if i := int(math.Ceil(w.hoverVal)) - 1; i >= 0 && i < len(w.tips) && w.tips[i] != "" {
 			s, g := w.starSize(), w.gap()
 			typoTip(c, w.n.id, c.inline(r).Rect(float32(i)*(s+g), r.Y+(r.H-s)/2, s, s), w.tips[i])
 		}
 	}
-	if w.ia.Clicked && ok && c.pointer.X > 0 {
-		v := w.valueAt(r, c.pointer.X)
+	if w.ia.Clicked && ok && c.pointerPos().X > 0 {
+		v := w.valueAt(r, c.pointerPos().X)
 		if v > 0 {
 			if w.allowClear && v == *w.val {
 				v = 0

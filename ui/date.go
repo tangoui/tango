@@ -270,7 +270,7 @@ func (w *DatePickerW) finish() {
 		st.open = on
 		c.invalid = true
 	}
-	if w.ia.Clicked && w.allowClear && !w.val.IsZero() && !(w.needConfirm && st.open) && st.clearR.Expand(3).Contains(c.pointer) {
+	if w.ia.Clicked && w.allowClear && !w.val.IsZero() && !(w.needConfirm && st.open) && st.clearR.Expand(3).Contains(c.pointerPos()) {
 		*w.val = time.Time{}
 		w.changed = true
 		st.open = false
@@ -280,7 +280,7 @@ func (w *DatePickerW) finish() {
 	if w.ia.Clicked {
 		setOpen(!st.open)
 	}
-	if st.open && c.focus == 0 && c.pressedAny && c.rects[st.panel].Contains(c.pressPos) {
+	if st.open && c.focusID() == 0 && c.pressedAny && c.rects[st.panel].Contains(c.pressPos) {
 		// Clicks inside the panel keep the keyboard on the picker.
 		c.SetFocus(w.n.id)
 	}

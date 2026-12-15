@@ -528,7 +528,7 @@ func (w *ImageW) previewOverlay() {
 		flexbox.Apply(&pan.ln.Style, layout.Abs(0, 0, 0, 0))
 		ia := c.interact(pan, false, input.CursorDefault)
 		if ia.PressedNow {
-			st.last = c.pointer
+			st.last = c.pointerPos()
 			st.rotDrag = c.pressMods.Has(input.ModShift) && st.imgRect.Contains(c.pressPos)
 		}
 		if c.Dragging(pan.id) && (st.rotDrag || !w.noMove) {
@@ -557,7 +557,7 @@ func (w *ImageW) previewOverlay() {
 			k = max(1/1.5, min(k, 1.5))
 			ns := max(imgMinScale, min(st.scale*k, imgMaxScale))
 			if ns != st.scale {
-				p := c.pointer
+				p := c.pointerPos()
 				f := 1 - ns/st.scale
 				st.pan.X += (p.X - st.center.X) * f
 				st.pan.Y += (p.Y - st.center.Y) * f
@@ -575,7 +575,7 @@ func (w *ImageW) previewOverlay() {
 			} else {
 				st.scale, st.pan = 1, geom.Point{}
 			}
-		} else if ia.Clicked && triOr(w.maskClose, tk.PreviewMaskClosable) && !st.imgRect.Contains(c.pressPos) && c.pressPos == c.pointer {
+		} else if ia.Clicked && triOr(w.maskClose, tk.PreviewMaskClosable) && !st.imgRect.Contains(c.pressPos) && c.pressPos == c.pointerPos() {
 			st.open = false // clicking the backdrop closes
 		}
 

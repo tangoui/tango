@@ -17,7 +17,7 @@ import (
 // later calls in the same frame return nil.
 func (c *Context) EventsFor(id ID) []input.Event {
 	c.readInput(readKeys | readText)
-	if id == 0 || c.focus != id || len(c.events) == 0 {
+	if id == 0 || c.focusID() != id || len(c.events) == 0 {
 		return nil
 	}
 	ev := c.events

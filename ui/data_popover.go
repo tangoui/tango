@@ -69,10 +69,10 @@ func popFocusable(n *node) *node {
 // n that activates it like a click (keyboard clicks are not recorded in
 // c.clicked, which clickedWithin reads).
 func (c *Context) popKbdActivated(n *node) bool {
-	if c.focus == 0 {
+	if c.focusID() == 0 {
 		return false
 	}
-	f := popFindID(n, c.focus)
+	f := popFindID(n, c.focusID())
 	if f == nil || f.ownKeys || f == n {
 		return false
 	}
@@ -283,7 +283,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 		if !within {
 			st.escShut = false
 		}
-		kbd := within && c.focusVisible && !st.escShut
+		kbd := within && c.isFocusVisible() && !st.escShut
 		active := ia.Hovered || (*open && c.hovered(st.panel)) || kbd
 		enter := p.enter
 		if kbd {
@@ -908,8 +908,8 @@ func (t *TourW) Show() *TourW {
 // and so does a widget in the panel that handles keys itself.
 func (t *TourW) arrowKeys(panel *node) {
 	c := t.c
-	if c.focus != 0 {
-		f := findFocused(panel, c.focus)
+	if c.focusID() != 0 {
+		f := findFocused(panel, c.focusID())
 		if f == nil || f.ownKeys {
 			return
 		}

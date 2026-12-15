@@ -240,7 +240,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	ia := c.interact(n, true, input.CursorPointer)
 	if st.refocus == it.Key {
 		st.refocus = ""
-		if c.focus == 0 {
+		if c.focusID() == 0 {
 			navFocus(c, n.id)
 		}
 	}
@@ -336,8 +336,8 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 		c.SetFocus(id)
 		return
 	}
-	commit := in.Submitted() || c.focus != id
-	if c.focus == id && c.Escape() {
+	commit := in.Submitted() || c.focusID() != id
+	if c.focusID() == id && c.Escape() {
 		st.renaming, st.refocus = "", it.Key
 		c.SetFocus(0)
 		return
@@ -347,7 +347,7 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 		if t != "" && t != it.Title {
 			w.renamedKey, w.renamedTitle = it.Key, t
 		}
-		if c.focus == id {
+		if c.focusID() == id {
 			st.refocus = it.Key
 			c.SetFocus(0)
 		}

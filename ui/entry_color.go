@@ -397,7 +397,7 @@ func (w *ColorPickerW) Trigger(t Trigger) *ColorPickerW { w.hoverTrig = t == Tri
 func (w *ColorPickerW) hoverOpen() {
 	c, st := w.c, w.st
 	over := c.pointerOver(w.n.id, st.pop.panel, st.selPop)
-	if st.pop.open && c.active != 0 {
+	if st.pop.open && c.activeID() != 0 {
 		over = true // dragging a handle out of the panel keeps it
 	}
 	if !over {
@@ -559,7 +559,7 @@ func (w *ColorPickerW) inputsAnt() {
 	st := w.st
 	col := theme.FromHSVA(st.hsva)
 	refresh := func(i int, s string) {
-		if st.ids[i] == 0 || c.focus != st.ids[i] {
+		if st.ids[i] == 0 || c.focusID() != st.ids[i] {
 			st.bufs[i] = s
 		}
 	}
@@ -678,7 +678,7 @@ func (w *ColorPickerW) panelElement() {
 		w.bar("alpha", false, 0, tk.BarHeight)
 	}
 	w.presetsElement()
-	if st.ids[0] == 0 || c.focus != st.ids[0] {
+	if st.ids[0] == 0 || c.focusID() != st.ids[0] {
 		st.bufs[0] = w.formatHSVA(st.hsva)
 	}
 	Row(c, func() {
@@ -760,8 +760,8 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 	}
 	if r, ok := c.rects[n.id]; ok && (ia.PressedNow || c.Dragging(n.id)) && r.W > 0 {
 		h := st.hsva
-		h.S = cpClamp01(float64((c.pointer.X - r.X) / r.W))
-		h.V = 1 - cpClamp01(float64((c.pointer.Y-r.Y)/r.H))
+		h.S = cpClamp01(float64((c.pointerPos().X - r.X) / r.W))
+		h.V = 1 - cpClamp01(float64((c.pointerPos().Y-r.Y)/r.H))
 		w.apply(h)
 	}
 	for _, k := range c.KeysFor(n.id) {
@@ -880,9 +880,9 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 	rtl := c.IsRTL() && !vert
 	if r, ok := c.rects[n.id]; ok && (ia.PressedNow || c.Dragging(n.id)) {
 		if vert && r.H > 0 {
-			set(float64((c.pointer.Y - r.Y) / r.H))
+			set(float64((c.pointerPos().Y - r.Y) / r.H))
 		} else if r.W > 2*inset {
-			px := c.pointer.X
+			px := c.pointerPos().X
 			if rtl {
 				px = 2*r.X + r.W - px
 			}
@@ -1351,21 +1351,21 @@ func (w *ColorPickerW) gradBar() {
 		hit := -1
 		for _, i := range cpSortedIdx(g.Stops) { // the topmost (last drawn) wins
 			x := r.X + inset + float32(g.Stops[i].Offset)*(r.W-2*inset)
-			if math.Abs(float64(c.pointer.X-x)) <= float64(inset)+1 {
+			if math.Abs(float64(c.pointerPos().X-x)) <= float64(inset)+1 {
 				hit = i
 			}
 		}
 		if hit < 0 {
-			w.gradAdd(toT(c.pointer.X))
+			w.gradAdd(toT(c.pointerPos().X))
 		} else {
 			w.gradSelect(hit)
 		}
 		st.gdrag = true
 	} else if ok && st.gdrag && c.Dragging(n.id) {
-		if math.Abs(float64(c.pointer.Y-(r.Y+r.H/2))) > 32 && len(g.Stops) > 2 {
+		if math.Abs(float64(c.pointerPos().Y-(r.Y+r.H/2))) > 32 && len(g.Stops) > 2 {
 			w.gradRemove() // dragged away from the bar
 		} else {
-			move(toT(c.pointer.X))
+			move(toT(c.pointerPos().X))
 		}
 	} else if !c.Dragging(n.id) {
 		st.gdrag = false

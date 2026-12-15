@@ -394,7 +394,7 @@ func moreRenderBoxIn(c *Context, d *ConfirmRef, top bool) {
 	if !d.focused && focusID != 0 {
 		d.focused = true
 		if !d.retSet {
-			d.ret, d.retSet = c.focus, true
+			d.ret, d.retSet = c.focusID(), true
 		}
 		c.SetFocus(focusID)
 	}
@@ -425,13 +425,13 @@ func (d *ConfirmRef) drag(c *Context, dlg ID) {
 	}
 	ia := c.interact(h, false, input.CursorMove)
 	if ia.PressedNow {
-		d.from, d.at0 = d.off, c.pointer
+		d.from, d.at0 = d.off, c.pointerPos()
 	}
 	if !c.Dragging(h.id) {
 		return
 	}
-	nx := d.from.X + c.pointer.X - d.at0.X
-	ny := d.from.Y + c.pointer.Y - d.at0.Y
+	nx := d.from.X + c.pointerPos().X - d.at0.X
+	ny := d.from.Y + c.pointerPos().Y - d.at0.Y
 	if r, ok := c.rects[dlg]; ok {
 		baseX, baseY := r.X-d.off.X, r.Y-d.off.Y
 		nx = max(-baseX, min(nx, c.size.W-baseX-r.W))

@@ -280,7 +280,7 @@ func (w *SelectW) finish() {
 		return
 	}
 	if w.ia.Clicked {
-		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointer.X) > r.W-30 {
+		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
 			*w.val = ""
 			w.changed = true
 			st.open = false
@@ -301,7 +301,7 @@ func (w *SelectW) finish() {
 		st.open = false
 	}
 	opts := w.filtered()
-	if c.focus == w.n.id || c.focus == w.edID {
+	if c.focusID() == w.n.id || c.focusID() == w.edID {
 		for _, k := range c.keys {
 			if !k.Down {
 				continue
@@ -342,13 +342,13 @@ func (w *SelectW) finish() {
 			delete(c.anims, animKey{w.n.id, "open"})
 		}
 		st.listShown = false
-		if c.focus == w.edID {
+		if c.focusID() == w.edID {
 			c.SetFocus(w.n.id)
 		}
 		return
 	}
 	w.dropdown(opts)
-	st.ptr = c.pointer
+	st.ptr = c.pointerPos()
 }
 
 // prefixNode adds the Prefix icon / PrefixText before the value (a
@@ -452,7 +452,7 @@ func (w *SelectW) dropdown(opts []Option) {
 	}
 	st := w.st
 	follow := !st.listShown || st.active != st.shown
-	moved := c.pointer != st.ptr
+	moved := c.pointerPos() != st.ptr
 	optH := tk.OptionHeight
 	listH := selectListHeight(w.rx.listH, 256)
 	off := float32(4)

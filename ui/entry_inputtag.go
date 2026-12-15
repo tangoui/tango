@@ -267,7 +267,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 	}
 	dropped := false
 	if st.drag {
-		if c.active != st.src {
+		if c.activeID() != st.src {
 			// Released (or cancelled).
 			if c.released[st.src] && st.from < len(*w.val) {
 				to := st.to
@@ -283,12 +283,12 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 			}
 			st.drag = false
 		}
-	} else if c.active != 0 {
+	} else if c.activeID() != 0 {
 		for i, n := range tags {
-			if n.id != c.active {
+			if n.id != c.activeID() {
 				continue
 			}
-			dx, dy := c.pointer.X-c.pressPos.X, c.pointer.Y-c.pressPos.Y
+			dx, dy := c.pointerPos().X-c.pressPos.X, c.pointerPos().Y-c.pressPos.Y
 			if dx*dx+dy*dy >= 16 {
 				st.drag, st.src, st.from, st.to = true, n.id, i, i
 			}
@@ -308,16 +308,16 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 			continue
 		}
 		dy := float32(0)
-		if c.pointer.Y < r.Y {
-			dy = r.Y - c.pointer.Y
-		} else if c.pointer.Y > r.Bottom() {
-			dy = c.pointer.Y - r.Bottom()
+		if c.pointerPos().Y < r.Y {
+			dy = r.Y - c.pointerPos().Y
+		} else if c.pointerPos().Y > r.Bottom() {
+			dy = c.pointerPos().Y - r.Bottom()
 		}
 		dx := float32(0)
-		if c.pointer.X < r.X {
-			dx = r.X - c.pointer.X
-		} else if c.pointer.X > r.Right() {
-			dx = c.pointer.X - r.Right()
+		if c.pointerPos().X < r.X {
+			dx = r.X - c.pointerPos().X
+		} else if c.pointerPos().X > r.Right() {
+			dx = c.pointerPos().X - r.Right()
 		}
 		if d := dy*1000 + dx; best < 0 || d < bestD {
 			best, bestD = i, d
@@ -326,7 +326,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 	if best >= 0 {
 		r := c.rects[tags[best].id]
 		st.to = best
-		if c.inline(r).Off(c.pointer.X) > r.W/2 {
+		if c.inline(r).Off(c.pointerPos().X) > r.W/2 {
 			st.to = best + 1
 		}
 	}

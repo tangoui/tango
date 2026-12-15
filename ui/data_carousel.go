@@ -376,7 +376,7 @@ func (w *CarouselW) Show() *Box {
 	if w.cur != nil {
 		*w.cur = w.mod(st.seq)
 	}
-	st.focusIn = c.focus != 0 && c.focusVisible && subtreeHas(outer.n, c.focus)
+	st.focusIn = c.focusID() != 0 && c.isFocusVisible() && subtreeHas(outer.n, c.focusID())
 	return outer
 }
 
@@ -410,12 +410,12 @@ func (w *CarouselW) swipeDrag(box *Box, st *carouselState, size float32, goTo fu
 		c.KeepPointer(id)
 		if !st.dragging {
 			st.dragging, st.delta, st.lastD, st.vel, st.lastT = true, 0, 0, 0, c.now
-			st.dragFrom = c.pointer
+			st.dragFrom = c.pointerPos()
 			if from, ok := c.PointerTaken(id); ok {
 				st.dragFrom = from
 			}
 		}
-		d := along(c.pointer)
+		d := along(c.pointerPos())
 		if dt := c.now.Sub(st.lastT).Seconds(); dt > 0 {
 			v := (d - st.lastD) / float32(dt)
 			st.vel = 0.6*v + 0.4*st.vel

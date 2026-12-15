@@ -319,7 +319,7 @@ func (w *TreeSelectW) virtualList(rows tsDropdownRows, set map[string]bool) {
 	if (!st.listShown || st.active != st.shown || st.shownH != rh) && st.active >= 0 && st.active < rows.count {
 		fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 	}
-	moved := c.pointer != st.ptr
+	moved := c.pointerPos() != st.ptr
 	first, end := fillSpan(sb.s.off.Y, view, float64(rh), rows.count, 3)
 	sb.s.base.Y = float64(first) * float64(rh)
 	keep := st.active

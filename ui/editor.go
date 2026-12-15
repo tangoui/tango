@@ -475,7 +475,7 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	rs := []rune(*val)
 	e.cur = clampIdx(e.cur, len(rs))
 	e.anc = clampIdx(e.anc, len(rs))
-	focused := c.focus == id
+	focused := c.focusID() == id
 	e.imeHints = editHints(e.hints, cfg)
 	if focused && !e.wasFocused {
 		e.activity = c.now
@@ -491,7 +491,7 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	// Pointer.
 	if ia.PressedNow && e.lay != nil {
 		e.lead = false
-		i := e.indexAt(c.pointer.Sub(e.origin))
+		i := e.indexAt(c.pointerPos().Sub(e.origin))
 		e.cur = i
 		e.anc = i
 		e.dragging = true
@@ -501,10 +501,10 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 		e.activity = c.now
 	}
 	if e.dragging {
-		if c.active != id {
+		if c.activeID() != id {
 			e.dragging = false
 		} else if e.lay != nil && c.clickCount < 2 {
-			e.cur = e.indexAt(c.pointer.Sub(e.origin))
+			e.cur = e.indexAt(c.pointerPos().Sub(e.origin))
 			e.lead = false
 		}
 	}

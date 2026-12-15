@@ -369,7 +369,7 @@ func (g *ToggleGroupW) keys(cur int) {
 	ids := make([]ID, len(g.nodes))
 	for i, n := range g.nodes {
 		ids[i] = n.id
-		if n.id == c.focus {
+		if n.id == c.focusID() {
 			cur = i
 		}
 	}

@@ -1380,7 +1380,7 @@ func (w *TreeW) dragBegin() {
 	c, st := w.c, w.st
 	d := &st.drag
 	if d.active {
-		if c.active != d.src {
+		if c.activeID() != d.src {
 			// Released (or cancelled).
 			if c.released[d.src] && d.over != "" {
 				w.dropped = true
@@ -1393,21 +1393,21 @@ func (w *TreeW) dragBegin() {
 		w.dragOver()
 		return
 	}
-	if c.active == 0 {
+	if c.activeID() == 0 {
 		return
 	}
-	key, ok := st.targets[c.active]
+	key, ok := st.targets[c.activeID()]
 	if !ok {
 		return
 	}
 	if n := w.find(key); n == nil || n.Disabled || (w.allowDrag != nil && !w.allowDrag(key)) {
 		return
 	}
-	dx, dy := c.pointer.X-c.pressPos.X, c.pointer.Y-c.pressPos.Y
+	dx, dy := c.pointerPos().X-c.pressPos.X, c.pointerPos().Y-c.pressPos.Y
 	if dx*dx+dy*dy < 16 {
 		return
 	}
-	*d = treeDrag{key: key, src: c.active, active: true}
+	*d = treeDrag{key: key, src: c.activeID(), active: true}
 	w.dragOver()
 }
 
@@ -1418,7 +1418,7 @@ func (w *TreeW) dragOver() {
 	rowH, _, _, _ := w.metrics()
 	for k, id := range st.rows {
 		r, ok := c.rects[id]
-		if !ok || !r.Contains(c.pointer) || k == d.key {
+		if !ok || !r.Contains(c.pointerPos()) || k == d.key {
 			continue
 		}
 		// Not into its own subtree.
@@ -1432,7 +1432,7 @@ func (w *TreeW) dragOver() {
 		if bad {
 			continue
 		}
-		y := c.pointer.Y - r.Y
+		y := c.pointerPos().Y - r.Y
 		switch {
 		case y < rowH*0.25:
 			d.pos = TreeDropBefore

@@ -478,8 +478,8 @@ func (w *SliderW) finish() {
 	}
 	// Rail presses pick the nearest handle and drag it.
 	tr, ok := c.rects[w.track.id]
-	if ok && w.ia.PressedNow && tr.Expand(6).Contains(c.pointer) {
-		v := w.fromPoint(tr, c.pointer)
+	if ok && w.ia.PressedNow && tr.Expand(6).Contains(c.pointerPos()) {
+		v := w.fromPoint(tr, c.pointerPos())
 		i := 0
 		if w.hi != nil && math.Abs(v-*w.hi) < math.Abs(v-*w.val) || (w.hi != nil && v > *w.hi) {
 			i = 1
@@ -504,9 +504,9 @@ func (w *SliderW) finish() {
 	}
 	switch {
 	case ok && w.st.grab >= 0:
-		w.st.grab = w.drag(w.st.grab, w.fromPoint(tr, c.pointer))
+		w.st.grab = w.drag(w.st.grab, w.fromPoint(tr, c.pointerPos()))
 	case ok && w.st.drag >= 0:
-		w.st.drag = w.drag(w.st.drag, w.fromPoint(tr, c.pointer))
+		w.st.drag = w.drag(w.st.drag, w.fromPoint(tr, c.pointerPos()))
 	}
 	if w.st.grab >= 0 || w.st.drag >= 0 {
 		w.st.moved = w.st.moved || w.changed
@@ -746,7 +746,7 @@ func (w *SliderW) tooltips() {
 	for i := 0; i < w.handles(); i++ {
 		h := w.thumbs[i]
 		show := w.tipMode > 0 || (w.tia[i].Hovered && w.st.grab < 0) || w.st.grab == i ||
-			(w.st.drag == i && c.Dragging(w.n.id)) || (c.focus == h.id && c.focusVisible)
+			(w.st.drag == i && c.Dragging(w.n.id)) || (c.focusID() == h.id && c.isFocusVisible())
 		if !show {
 			continue
 		}

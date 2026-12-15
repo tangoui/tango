@@ -238,8 +238,8 @@ func (m *MenuW) Show() *MenuW {
 			m.st.open[k] = true
 		}
 	}
-	if c.pointer != m.st.ptr {
-		m.st.ptr = c.pointer
+	if c.pointerPos() != m.st.ptr {
+		m.st.ptr = c.pointerPos()
 		m.st.kbd = false
 	}
 	m.st.items = m.st.items[:0]
@@ -314,7 +314,7 @@ func (m *MenuW) Show() *MenuW {
 func (m *MenuW) tabStop() {
 	cur := -1
 	for i, e := range m.ents {
-		if e.id == m.c.focus {
+		if e.id == m.c.focusID() {
 			cur = i
 			break
 		}
@@ -937,7 +937,7 @@ func (m *MenuW) openPop(key string) {
 	m.st.popup.path = nil
 	m.st.popup.focus = 1
 	m.st.popup.keyboard(m.c)
-	m.st.kbd, m.st.ptr = true, m.c.pointer
+	m.st.kbd, m.st.ptr = true, m.c.pointerPos()
 	m.c.invalid = true
 }
 
@@ -1120,9 +1120,9 @@ func (m *MenuW) popups() {
 	if pop.clicked != "" {
 		m.choose(pop.clicked)
 		// Restore focus without turning a pointer selection into keyboard focus.
-		visible := c.focusVisible
+		visible := c.isFocusVisible()
 		m.closePop(pop.hasFocus())
-		c.focusVisible = visible
+		c.setFocusVisible(visible)
 	}
 }
 

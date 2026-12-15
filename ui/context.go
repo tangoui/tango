@@ -528,14 +528,11 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 	if n.disabled {
 		return ia
 	}
-	ia.Hovered = c.hovered(id)
-	ia.Pressed = c.active == id && c.hot == id
+	ia.Hovered, ia.Pressed, ia.Focused, ia.FocusVisible = c.nodeInteraction(n)
 	ia.PressedNow = c.pressed[id]
 	if k := c.clicked[id]; k > 0 {
 		ia.Clicked, ia.Clicks = true, k
 	}
-	ia.Focused = c.focus == id
-	ia.FocusVisible = ia.Focused && c.focusVisible
 	if focusable && ia.Focused && !n.ownKeys {
 		for _, k := range c.keys {
 			if k.Down && (k.Key == input.KeyEnter || k.Key == input.KeySpace) {
@@ -550,38 +547,22 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 	return ia
 }
 
-func (c *Context) hovered(id ID) bool {
-	if !c.pointerIn {
-		return false
-	}
-	for i := len(c.hits) - 1; i >= 0; i-- {
-		h := c.hits[i]
-		if h.id == id && h.rect.Contains(c.pointer) {
-			return h.layer >= c.topLayer
-		}
-	}
-	return false
-}
-
 // SetFocus moves keyboard focus to id (0 clears it).
 func (c *Context) SetFocus(id ID) {
 	c.checkThread()
-	if c.focus != id {
-		c.dirtyOwners(c.focus, id)
-		c.focus = id
-		c.dirtyReaders(readFocus)
+	if c.changeFocus(id) {
 		c.invalid = true
 	}
 }
 
 // Focused returns the focused widget.
-func (c *Context) Focused() ID { return c.focus }
+func (c *Context) Focused() ID { return c.focusID() }
 
 // KeysFor returns the key events delivered to id this frame when it has
 // focus, and marks them consumed.
 func (c *Context) KeysFor(id ID) []input.KeyEvent {
 	c.readInput(readKeys)
-	if c.focus != id {
+	if c.focusID() != id {
 		return nil
 	}
 	k := c.keys
@@ -592,7 +573,7 @@ func (c *Context) KeysFor(id ID) []input.KeyEvent {
 // TextFor returns committed text input for focused id.
 func (c *Context) TextFor(id ID) []string {
 	c.readInput(readText)
-	if c.focus != id {
+	if c.focusID() != id {
 		return nil
 	}
 	t := c.text
@@ -603,7 +584,7 @@ func (c *Context) TextFor(id ID) []string {
 // CompositionFor returns the current IME pre-edit string for focused id.
 func (c *Context) CompositionFor(id ID) (string, int) {
 	c.readInput(readText)
-	if c.focus != id {
+	if c.focusID() != id {
 		return "", 0
 	}
 	return c.composing, c.composeCursor
@@ -623,8 +604,7 @@ func (c *Context) WantTextInput(caret geom.Rect) {
 
 // Pointer returns the pointer position and whether it is inside the window.
 func (c *Context) Pointer() (geom.Point, bool) {
-	c.readInput(readPointerPos)
-	return c.pointer, c.pointerIn
+	return c.pointerPos(), c.pointerIn
 }
 
 // PointerEvents returns every pointer event of the frame (Move, Press,
@@ -644,7 +624,7 @@ func (c *Context) PointerEvents() []input.Pointer {
 func (c *Context) MiddlePressed(id ID) bool { return c.middlePressed[id] }
 
 // Dragging reports whether id holds the pointer capture.
-func (c *Context) Dragging(id ID) bool { return c.active == id }
+func (c *Context) Dragging(id ID) bool { return c.activeID() == id }
 
 // ---------------------------------------------------------------------------
 // Containers

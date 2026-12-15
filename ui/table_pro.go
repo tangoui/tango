@@ -1011,12 +1011,12 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 	if st.dragOn {
 		target := -1
 		for i, id := range rowIDs {
-			if r, ok := c.rects[id]; ok && c.pointer.Y >= r.Y {
+			if r, ok := c.rects[id]; ok && c.pointerPos().Y >= r.Y {
 				target = i
 			}
 		}
 		target = max(0, target)
-		if c.active == 0 {
+		if c.activeID() == 0 {
 			from := -1
 			for i, k := range shown {
 				if k == st.dragKey {
@@ -1084,7 +1084,7 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 		}
 		Spacer(c)
 		hov := false
-		if r, ok := c.rects[c.cur.id]; ok && r.Contains(c.pointer) && c.pointerIn {
+		if r, ok := c.rects[c.cur.id]; ok && r.Contains(c.pointerPos()) && c.pointerIn {
 			hov = true
 		}
 		pin := func(label, tip string, ic *icon.Icon, fx string) {

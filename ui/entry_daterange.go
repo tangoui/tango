@@ -459,7 +459,7 @@ func (w *RangePickerW) finish() {
 		st.pop.open = false
 		return
 	}
-	if w.ia.Clicked && w.allowClear && w.hasValue() && w.st.clearR.Expand(3).Contains(c.pointer) {
+	if w.ia.Clicked && w.allowClear && w.hasValue() && w.st.clearR.Expand(3).Contains(c.pointerPos()) {
 		*w.val = [2]time.Time{}
 		w.changed = true
 		st.pop.open = false
@@ -467,7 +467,7 @@ func (w *RangePickerW) finish() {
 		return
 	}
 	if w.ia.PressedNow {
-		seg := w.segment(c.pointer.X)
+		seg := w.segment(c.pointerPos().X)
 		switch {
 		case !st.pop.open:
 			w.openAt(seg)

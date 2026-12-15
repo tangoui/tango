@@ -405,7 +405,7 @@ func (f *tblFrame) body() {
 			}
 		}
 		if f.keeping() {
-			st.focusSeen = c.focus
+			st.focusSeen = c.focusID()
 		}
 		f.scrollThumbs()
 	})
@@ -608,7 +608,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 		// Activate the cell under the pointer (fixed cells sit on top, so
 		// search from the end).
 		for i := len(cellIDs) - 1; i >= 0; i-- {
-			if rr, ok := c.rects[cellIDs[i]]; ok && rr.Contains(c.pointer) {
+			if rr, ok := c.rects[cellIDs[i]]; ok && rr.Contains(c.pointerPos()) {
 				st.actPos, st.actCol, st.actOn, st.kbd = pos, cellLeaf[i], true, false
 				break
 			}
@@ -755,7 +755,7 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 	innerW := w - 2*f.ph - txtX
 	wrap := painted && col.Wrap
 	if painted && col.Ellipsis && !wrap && rv.hov && !editing {
-		if rr, ok := c.rects[n.id]; ok && rr.Contains(c.pointer) && f.truncated(txt, innerW, ts) {
+		if rr, ok := c.rects[n.id]; ok && rr.Contains(c.pointerPos()) && f.truncated(txt, innerW, ts) {
 			f.tip(n.id, txt, false)
 		}
 	}
@@ -988,7 +988,7 @@ func (f *tblFrame) dragTarget() int {
 	if br.Empty() {
 		return -1
 	}
-	return f.posAt(float64(f.c.pointer.Y-br.Y) + f.sy)
+	return f.posAt(float64(f.c.pointerPos().Y-br.Y) + f.sy)
 }
 
 // dragUpdate finishes a drag-sort when the pointer is released.
@@ -997,7 +997,7 @@ func (f *tblFrame) dragUpdate() {
 	if !st.drag.on {
 		return
 	}
-	if c.active == st.drag.id {
+	if c.activeID() == st.drag.id {
 		f.autoScroll() // still dragging
 		return
 	}
@@ -1036,7 +1036,7 @@ func (f *tblFrame) autoScroll() {
 	if bot-top < 2*edge {
 		return
 	}
-	py := c.pointer.Y
+	py := c.pointerPos().Y
 	d := float32(0)
 	switch {
 	case py < top+edge:
@@ -1083,7 +1083,7 @@ func (f *tblFrame) scrollThumbs() {
 	if !f.bounded {
 		vh = float32(contentH)
 	}
-	pIn := f.bodyRect.Contains(c.pointer) && c.pointerIn
+	pIn := f.bodyRect.Contains(c.pointerPos()) && c.pointerIn
 	thumb := func(kind string, vertical bool) {
 		var track float32
 		var content, off float64
@@ -1110,15 +1110,15 @@ func (f *tblFrame) scrollThumbs() {
 		ia := c.interact(n, false, input.CursorDefault)
 		st := State[tblThumb](c, n.id, nil)
 		if ia.PressedNow {
-			st.start, st.off = c.pointer, off
+			st.start, st.off = c.pointerPos(), off
 		}
 		drag := c.Dragging(n.id)
 		if drag {
-			d := c.pointer.Y - st.start.Y
+			d := c.pointerPos().Y - st.start.Y
 			if !vertical {
 				// The thumb tracks the logical offset: in RTL it starts at
 				// the right end and moves left as the offset grows.
-				d = (c.pointer.X - st.start.X) * f.inl(geom.Rect{}).Sign()
+				d = (c.pointerPos().X - st.start.X) * f.inl(geom.Rect{}).Sign()
 			}
 			span := content - float64(track)
 			nv := max(0, min(span, st.off+float64(d)*span/float64(track-size)))
