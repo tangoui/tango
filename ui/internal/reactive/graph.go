@@ -14,10 +14,11 @@ type Graph struct {
 	wake     func()
 	waking   sync.WaitGroup
 
-	batch   []func() // owner goroutine only
-	stack   []*node
-	cursor  int
-	mirrors map[any]any
+	batch     []func() // owner goroutine only
+	stack     []*node
+	cursor    int
+	mirrors   map[any]any
+	computeds map[any]any
 }
 
 const (
@@ -32,6 +33,7 @@ type node struct {
 	sources   []edge
 	observers []observerEdge
 	onDirty   func()
+	confirm   func()
 }
 
 type edge struct {
@@ -168,6 +170,28 @@ func (g *Graph) withObserver(n *node, fn func()) {
 	token := g.beginRun(n)
 	defer g.endRun(n, token)
 	fn()
+}
+
+func (g *Graph) trackingDepth() int {
+	return len(g.stack)
+}
+
+// confirmSources resolves Check by pulling dependencies in read order.
+func (n *node) confirmSources() {
+	if n.state != stateCheck {
+		return
+	}
+	for _, link := range n.sources {
+		source := link.source
+		if source.confirm != nil {
+			source.confirm()
+		}
+		if n.state == stateDirty || source.version != link.version {
+			n.state = stateDirty
+			return
+		}
+	}
+	n.state = stateClean
 }
 
 func (g *Graph) markChanged(n *node) {
