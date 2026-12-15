@@ -19,6 +19,9 @@ type Graph struct {
 	cursor    int
 	mirrors   map[any]any
 	computeds map[any]any
+	observers map[*Observer]struct{}
+	dirty     []*Observer
+	nextSeq   uint64
 }
 
 const (
@@ -34,6 +37,7 @@ type node struct {
 	observers []observerEdge
 	onDirty   func()
 	confirm   func()
+	disposed  bool
 }
 
 type edge struct {
@@ -139,6 +143,9 @@ func (g *Graph) track(source *node) {
 		return
 	}
 	target := g.stack[len(g.stack)-1]
+	if target.disposed {
+		return
+	}
 	i := g.cursor
 	if i < len(target.sources) && target.sources[i].source == source {
 		target.sources[i].version = source.version
@@ -233,6 +240,7 @@ func (n *node) truncateSources(length int) {
 }
 
 func (g *Graph) dispose(n *node) {
+	n.disposed = true
 	n.truncateSources(0)
 	n.sources = nil
 	for len(n.observers) != 0 {

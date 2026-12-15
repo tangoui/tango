@@ -1,0 +1,177 @@
+package reactive
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+)
+
+// ErrCascadeLimit reports that dirty observers remain after the last round.
+var ErrCascadeLimit = errors.New("reactive: cascade did not settle")
+
+// Observer is a tracked callback scheduled on its graph's goroutine.
+type Observer struct {
+	node
+	graph      *Graph
+	run        func()
+	depth      int
+	seq        uint64
+	queueIndex int // -1 when absent from the dirty queue
+	running    bool
+}
+
+// NewObserver creates an observer. Call Run to establish its dependencies.
+func (g *Graph) NewObserver(depth int, run func()) *Observer {
+	o := &Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}
+	if g.Closed() {
+		o.disposed = true
+		o.run = nil
+		return o
+	}
+	g.nextSeq++
+	o.onDirty = func() { g.enqueueObserver(o) }
+	if g.observers == nil {
+		g.observers = make(map[*Observer]struct{})
+	}
+	g.observers[o] = struct{}{}
+	return o
+}
+
+// Run executes the callback and refreshes its dependencies.
+func (o *Observer) Run() {
+	if o.disposed || o.graph.Closed() || o.running {
+		return
+	}
+	o.graph.removeQueued(o)
+	o.running = true
+	defer func() { o.running = false }()
+	o.graph.withObserver(&o.node, o.run)
+}
+
+// Dirty reports whether the observer needs to rerun or confirm its sources.
+func (o *Observer) Dirty() bool {
+	return !o.disposed && !o.graph.Closed() && o.state != stateClean
+}
+
+// MarkDirty schedules the observer for another run.
+func (o *Observer) MarkDirty() {
+	if o.disposed || o.graph.Closed() {
+		return
+	}
+	o.state = stateDirty
+	o.graph.enqueueObserver(o)
+}
+
+// Dispose removes the observer and its subscriptions.
+func (o *Observer) Dispose() {
+	if o.disposed {
+		return
+	}
+	g := o.graph
+	g.removeQueued(o)
+	g.dispose(&o.node)
+	delete(g.observers, o)
+	o.onDirty = nil
+	o.run = nil
+}
+
+func (g *Graph) enqueueObserver(o *Observer) {
+	if o.queueIndex < 0 {
+		o.queueIndex = len(g.dirty)
+		g.dirty = append(g.dirty, o)
+	}
+}
+
+func (g *Graph) removeQueued(o *Observer) {
+	if o.queueIndex < 0 {
+		return
+	}
+	last := len(g.dirty) - 1
+	moved := g.dirty[last]
+	g.dirty[o.queueIndex] = moved
+	moved.queueIndex = o.queueIndex
+	g.dirty[last] = nil
+	g.dirty = g.dirty[:last]
+	o.queueIndex = -1
+}
+
+// TakeDirty clears the dirty queue and returns observers with confirmed changes,
+// ordered by depth and then creation order.
+func (g *Graph) TakeDirty() []*Observer {
+	batch := g.dirty
+	g.dirty = nil
+	for _, o := range batch {
+		o.queueIndex = -1
+	}
+	slices.SortFunc(batch, func(a, b *Observer) int {
+		if byDepth := cmp.Compare(a.depth, b.depth); byDepth != 0 {
+			return byDepth
+		}
+		return cmp.Compare(a.seq, b.seq)
+	})
+
+	read, ready := 0, 0
+	defer func() {
+		// A panic while confirming a computed leaves this work available.
+		if read < len(batch) {
+			g.requeue(batch[:ready])
+			g.requeue(batch[read:])
+		}
+	}()
+	for read < len(batch) {
+		o := batch[read]
+		if o.Dirty() {
+			o.confirmSources()
+			if o.Dirty() {
+				batch[ready] = o
+				ready++
+			}
+		}
+		read++
+	}
+	clear(batch[ready:])
+	return batch[:ready]
+}
+
+func (g *Graph) requeue(batch []*Observer) {
+	for _, o := range batch {
+		if o.Dirty() {
+			g.enqueueObserver(o)
+		}
+	}
+}
+
+// Settle drains work in successive rounds. A round counts only when there
+// are observers to run. Pending observers survive an exhausted limit.
+func (g *Graph) Settle(limit int, run func(o *Observer)) (rounds int, err error) {
+	for {
+		g.Drain()
+		batch := g.TakeDirty()
+		if len(batch) == 0 {
+			g.inboxMu.Lock()
+			empty := len(g.inbox) == 0
+			g.inboxMu.Unlock()
+			if empty && len(g.dirty) == 0 {
+				return rounds, nil
+			}
+			continue
+		}
+		if rounds >= limit {
+			g.requeue(batch)
+			return rounds, ErrCascadeLimit
+		}
+		rounds++
+		g.runBatch(batch, run)
+	}
+}
+
+func (g *Graph) runBatch(batch []*Observer, run func(*Observer)) {
+	defer func() { g.requeue(batch) }()
+	for len(batch) != 0 {
+		o := batch[0]
+		if o.Dirty() {
+			run(o)
+		}
+		batch = batch[1:]
+	}
+}
