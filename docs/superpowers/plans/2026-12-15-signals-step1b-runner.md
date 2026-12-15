@@ -180,7 +180,7 @@ Expected: FAIL（`sigPending` 未定义）
 - **关闭（第三次预检后定稿：帧准入与关闭交接）**：`Runner.Close` 仍可从任意 goroutine 调用，且**不等待**正在运行的页面（避免页面等待关闭返回时死锁）。
   - `Runner` 增加 `life sync.Mutex`、`inUI int`、`closePending bool`、`graphClosed bool`。
   - 所有会读写图的 UI 线程入口（`Frame`，以及 `Post` 投递的任务执行体）都用 `enterUI()/exitUI()` 包住：`enterUI` 加锁，若已关闭则返回 false（调用方直接返回，但若图尚未清理且 `inUI == 0` 则由它执行清理），否则 `inUI++`；`exitUI` 加锁 `inUI--`，若 `inUI == 0 && closePending` 则取走标记，解锁后执行 `closeGraph()`。
-  - `Close`：先 `Graph.Stop()`（任意 goroutine：停止接收 `Post`、丢弃收件箱、不再唤醒；从 1a `Close` 中把加锁那段拆出来），再加锁：若 `inUI > 0` 置 `closePending = true` 后返回（由正在运行的帧在退出时清理）；否则标记 `graphClosed` 后解锁，在调用方直接执行 `closeGraph()`。
+  - `Close`：先 `Graph.Stop()`（任意 goroutine：停止接收 `Post`、丢弃收件箱、不再唤醒；从 1a `Close` 中把加锁那段拆出来）。`Stop` 后 `Graph.Stopped()` 为真，`Graph.Closed()` 只在 `Close()` 完成全部释放后才为真（调整 1a 中 `Closed()` 的含义，相应更新内核测试），再加锁：若 `inUI > 0` 置 `closePending = true` 后返回（由正在运行的帧在退出时清理）；否则标记 `graphClosed` 后解锁，在调用方直接执行 `closeGraph()`。
   - `closeGraph()`：`Graph.Close()` + 从「图→Context」映射删除本图；由上面的锁保证只执行一次、且不与任何 UI 入口重叠。
   - 不再依赖 UI 线程投递或 `UIPoster`（`Thread.Stop` 后仍可能在跑最后一帧、宿主 closing 后 `PostUI` 会丢弃，二者都不能作为清理入口）。
   - 跨图共享的结构（`Source` 订阅表、`Computed` 每图实例表）有自己的锁，`Graph.Close` 释放它们线程安全。
