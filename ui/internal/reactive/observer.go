@@ -212,3 +212,13 @@ func (g *Graph) runBatch(batch []*Observer, run func(*Observer)) {
 		batch = batch[1:]
 	}
 }
+
+// HasPendingWork reports queued observer or inbox work on the owning goroutine.
+func (g *Graph) HasPendingWork() bool {
+	if g.HasDirty() {
+		return true
+	}
+	g.inboxMu.Lock()
+	defer g.inboxMu.Unlock()
+	return len(g.inbox) != 0
+}

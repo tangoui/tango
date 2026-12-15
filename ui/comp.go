@@ -10,6 +10,7 @@ import (
 func Scope(c *Context, key any, fn func()) {
 	c.checkThread()
 	s := c.childScope(c.newID("scope", fmt.Sprint(key)))
+	recordScopeSite(s)
 	s.body = fn
 	c.mountScope(s, c.scopeEntry())
 	s.inline = true
@@ -23,6 +24,7 @@ func Comp[P comparable](c *Context, fn func(c *Context, p P), p P) {
 	code := reflect.ValueOf(fn).Pointer()
 	id := c.newID("comp", fmt.Sprintf("%x", code))
 	s := c.childScope(id)
+	recordScopeSite(s)
 	entry := c.scopeEntry()
 	oldHost, oldSlot := s.host, s.slot
 	keep := s.runs != 0 && !s.obs.Dirty() && s.entry.equal(entry) && propsEqual(s.props, p)

@@ -28,6 +28,7 @@ type rscope struct {
 	body             func()
 	props            any
 	inputReads       inputReads
+	purity           purityScope
 	hooks            []hookSlot
 	hookIndex        int
 	schedule         scopeSchedule
@@ -304,7 +305,7 @@ func (r *Runner) walkRound() bool {
 	c.graph.Drain()
 	var scratch [1]*reactive.Observer
 	batch := c.graph.TakeDirtyInto(scratch[:])
-	hasBuild := false
+	hasBuild := r.purityProbe()
 	for _, observer := range batch {
 		if h := c.effects[observer]; h != nil {
 			c.queueEffect(h)

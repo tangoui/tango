@@ -65,6 +65,7 @@ type Runner struct {
 	traceInput  int64
 	_           [0]func()
 
+	purity           purityState
 	c                *Context
 	page             func(*Context)
 	win              Window
@@ -430,19 +431,23 @@ func (r *Runner) Frame() error {
 	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
 		oldRenderScale != r.renderScale || oldSafe != c.safe.cur || oldKeyboard != c.kb.cur ||
 		c.Theme != c.envRoot.th || c.envRoot.rtl != resolveRTL(DirAuto, nil) || c.kb.pending
-	if !(sigPending || scheduled || had) || invalidated ||
-		had && !c.hasChildScopes() || animatingAtStart && !scheduled || envChanged {
+	fullBuild := !(sigPending || scheduled || had) || invalidated ||
+		had && !c.hasChildScopes() || animatingAtStart && !scheduled || envChanged
+	r.beginPurityFrame(!fullBuild)
+	if fullBuild {
 		r.markAllDirty()
 	} else if scheduled {
 		c.rootScope.dirtyWhenScheduled(c.now)
 	}
 	built := false
+	rounds := 0
 	for pass := 0; pass < 3; pass++ {
 		c.invalid = false
 		if !r.walkRound() {
 			break
 		}
 		built = true
+		rounds++
 		if c.invalid {
 			r.markAllDirty()
 		} else if had {
@@ -457,6 +462,7 @@ func (r *Runner) Frame() error {
 		had = false
 		r.clearFrameInput()
 	}
+	r.finishPurityFrame(rounds)
 	if c.graph.HasDirty() {
 		r.wakeSignals()
 	}
