@@ -599,6 +599,7 @@ git add ui && git -c user.name=tango -c user.email=903300326@qq.com commit -m "u
     - `focus`/`focusVisible` 变化（Tab、点击、`updateFocus`）：新旧焦点节点的 `owner`。
   - `afterFrame` 里「hot 变化 → `c.animating = true`」与「focus 移动 → `c.animating = true`」改为标脏新旧 owner 并请求下一帧（设 `sigPending` 并 `Invalidate` 窗口，不触发 `markAllDirty`）。
   - Task 1 中「有事件则 `markAllDirty()`」改为调用 `dirtyForEvent`；`c.invalid`、`Runner.Invalidate`、环境变化仍 `markAllDirty()`。
+  - **事件到达不得再置 `invalidated`**：`HandleEvent`（runner.go:230）与终端事件路径（:225）现在调用 `r.Invalidate()`，会把每个事件帧变成「未知起因」帧而整树重建。改为只唤醒窗口（`r.win.Invalidate()`），事件本身作为已知起因由 `had` 与 `dirtyForEvent` 处理；终端事件回调返回 true 时标脏 `owner(focus)`。其他 `r.Invalidate()` 调用点（主题、缩放、安全区、键盘、无障碍开关、拖放等）保持不变，它们属于环境变化，应整树重建。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -691,7 +692,7 @@ git add ui && git -c user.name=tango -c user.email=903300326@qq.com commit -m "u
   - `stateEntry`、动画条目增 `owner *rscope`、`seenRun uint64`；GC 规则改为：`owner.disposed` 则删；否则 `owner.runs - seenRun > 300` 则删（只按其所属作用域自己的运行次数计，跳过的作用域状态不再被误删）。
   - 每个作用域运行前保存并清零 `c.animating`、`c.transitioning`、`c.wakeAt`，运行后把结果记到 `s.animating`、`s.wakeAt`，再与保存值合并（或、取最小）。
   - 帧开始：`s.animating` 为真的作用域、`s.wakeAt <= now` 的作用域标脏；Task 1 里「帧开始时在动画中 → `markAllDirty`」删除。
-  - `Runner` 新字段 `schedPending atomic.Bool`：`afterFrame` 因作用域动画或作用域定时唤醒而调用 `InvalidateAt` 时置位；它是 Global Constraints「帧起因判定」里的第二种定向起因，使这些帧不触发 `markAllDirty()`。帧开始时与 `sigPending` 一起清零。绘制阶段 `Anim`（如按钮悬停渐变，button.go:447）设置的 `transitioning` 只请求下一帧，不标脏任何作用域。
+  - `Runner` 新字段 `schedPending atomic.Bool`：`afterFrame` 因动画（作用域动画、绘制阶段过渡）或作用域定时唤醒而调用 `InvalidateAt` 时置位（`Driver.Settle` 在 `Animating()` 为真时连续跑帧，这些帧必须是定向帧，否则每帧整树重建）；它是 Global Constraints「帧起因判定」里的第二种定向起因，使这些帧不触发 `markAllDirty()`。帧开始时与 `sigPending` 一起清零。绘制阶段 `Anim`（如按钮悬停渐变，button.go:447）设置的 `transitioning` 只请求下一帧，不标脏任何作用域。
 
 - [ ] **Step 1: 写失败测试**
 
