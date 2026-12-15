@@ -70,12 +70,18 @@ func (z *lazy) runDeferred() {
 	if z.done {
 		return
 	}
+	z.observeDeferred(z.run)
+}
+
+func (z *lazy) observeDeferred(fn func()) {
 	z.wasDeferred = true
 	c := z.c
 	previous := c.recording
+	previousScope := c.rs
 	c.recording = &z.log
-	defer func() { c.recording = previous }()
-	z.rs.obs.TrackMore(z.run)
+	c.rs = z.rs
+	defer func() { c.recording, c.rs = previous, previousScope }()
+	z.rs.obs.TrackMore(fn)
 }
 
 func (z *lazy) replay() { z.log.replay(z.c) }

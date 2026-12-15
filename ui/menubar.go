@@ -154,6 +154,7 @@ func (m *MenubarW) menuKey(i int) string {
 // from the keys still unconsumed.
 func (m *MenubarW) hotkeys() {
 	c, st := m.c, m.st
+	c.readInput(readKeys)
 	if c.shortcutCapture != 0 && c.shortcutCapture == c.focus {
 		return // the focused shortcut recorder owns Alt and F10 this frame
 	}

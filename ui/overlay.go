@@ -146,7 +146,7 @@ type overlay struct {
 // then reach only the top-most open layer.
 func Overlay(c *Context, o OverlayOptions, fn func(), opts ...layout.Option) *Box {
 	prev, prevScope, prevOv := c.cur, c.scope, c.curOverlay
-	root := &node{id: c.newID("overlay", ""), disabled: false}
+	root := &node{id: c.newID("overlay", ""), rs: c.rs}
 	root.ln.Ref = root
 	flexbox.Apply(&root.ln.Style, opts...)
 	root.hit = true

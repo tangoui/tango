@@ -237,12 +237,19 @@ func (r *Runner) HandleEvent(e input.Event) {
 	e = logicalEvent(e, r.hitScale)
 	if !r.pendingFocusChange() {
 		if fn := r.c.terminalEvents[r.c.focus]; fn != nil && fn(e) {
-			r.Invalidate()
+			if r.c.hasChildScopes() {
+				r.c.dirtyOwners(r.c.focus)
+				r.wakeSignals()
+			} else {
+				r.Invalidate()
+			}
 			return
 		}
 	}
 	r.queue = append(r.queue, e)
-	r.Invalidate()
+	if r.win != nil {
+		r.win.Invalidate()
+	}
 }
 
 func (r *Runner) pendingFocusChange() bool {
@@ -417,7 +424,7 @@ func (r *Runner) Frame() error {
 	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
 		oldRenderScale != r.renderScale || oldSafe != c.safe.cur || oldKeyboard != c.kb.cur ||
 		c.Theme != c.envRoot.th || c.envRoot.rtl != resolveRTL(DirAuto, nil) || c.kb.pending
-	if !sigPending || invalidated || had || animatingAtStart || envChanged {
+	if !(sigPending || had) || invalidated || had && !c.hasChildScopes() || animatingAtStart || envChanged {
 		r.markAllDirty()
 	}
 	built := false
@@ -427,13 +434,21 @@ func (r *Runner) Frame() error {
 			break
 		}
 		built = true
-		if had || c.invalid {
+		if c.invalid {
 			r.markAllDirty()
+		} else if had {
+			if len(c.roundScopes) == 0 {
+				r.markAllDirty()
+			} else {
+				for _, scope := range c.roundScopes {
+					scope.obs.MarkDirty()
+				}
+			}
 		}
 		had = false
 		r.clearFrameInput()
 	}
-	if c.rootScope.obs.Dirty() {
+	if c.graph.HasDirty() {
 		r.wakeSignals()
 	}
 	if !built {
@@ -565,153 +580,10 @@ func (r *Runner) processEvents() bool {
 	r.queue = r.expandTouches(r.queue) // touch.go: route fingers, emulate the pointer
 	r.queue = r.imeEdits(r.queue)      // textstate.go: TextEdit for widgets that know only keys
 	for _, e := range r.queue {
-		switch ev := e.(type) {
-		case input.Pointer:
-			c.framePointers = append(c.framePointers, ev)
-			c.pointerMods = ev.Mods
-			c.pointer = ev.Pos
-			c.pointerIn = ev.Kind != input.Leave
-			c.updateHot()
-			switch ev.Kind {
-			case input.Press:
-				if ev.Button == input.ButtonLeft && c.edges.hot != "" {
-					// The window manager owns the press now (window_edges.go).
-					c.edges.resizer.StartWindowResize(c.edges.hot)
-					continue
-				}
-				if ev.Button == input.ButtonMiddle && c.hot != 0 {
-					if c.middlePressed == nil {
-						c.middlePressed = make(map[ID]bool)
-					}
-					c.middlePressed[c.hot] = true
-				}
-				if ev.Button == input.ButtonRight {
-					c.ctxPressed, c.ctxPos, c.ctxLayer = true, ev.Pos, c.topLayer
-				}
-				if ev.Button != input.ButtonLeft {
-					continue
-				}
-				c.active = c.hot
-				c.pressPos = ev.Pos
-				c.pressMods = ev.Mods
-				c.pressedAny = true
-				c.pressLayer = c.topLayer
-				c.focusVisible = false
-				if bar, ok := c.scrollbarAt(ev.Pos); ok {
-					// The press grabs the scrollbar, not the widget under it.
-					c.active = bar
-					c.pressed[bar] = true
-				} else if c.hot != 0 {
-					c.pressed[c.hot] = true
-				}
-				c.capPress(ev.Pos, ev.Source) // pointer_capture.go
-				if !c.focusOrder.Contains(c.hot) {
-					c.focus = 0
-				}
-				n := ev.Clicks
-				if n == 0 {
-					if c.hot == c.lastClickID && c.now.Sub(c.lastClick) < 400*time.Millisecond {
-						c.clickCount++
-					} else {
-						c.clickCount = 1
-					}
-					n = c.clickCount
-				}
-				c.clickCount = n
-				c.lastClick, c.lastClickID = c.now, c.hot
-			case input.Release:
-				if ev.Button != input.ButtonLeft {
-					continue
-				}
-				taken := c.capRelease()
-				if c.active != 0 {
-					c.released[c.active] = true
-					if c.releasePos == nil {
-						c.releasePos = map[ID]geom.Point{}
-					}
-					c.releasePos[c.active] = ev.Pos
-					if c.hot == c.active && !taken {
-						c.clicked[c.active] = max(1, c.clickCount)
-					}
-				}
-				c.active = 0
-			case input.Move:
-				c.capMove(ev.Pos)
-			case input.Cancel:
-				c.capCancel()
-				c.active = 0
-			}
-		case input.Scroll:
-			c.pointerMods = ev.Mods
-			c.pointer, c.pointerIn = ev.Pos, true
-			c.updateHot()
-			r.applyScroll(ev)
-		case input.KeyEvent:
-			c.pointerMods = ev.Mods
-			if ev.Key == input.KeyTab && c.tabCaptured(ev) {
-				ev.Code = ev.Key
-				c.keys = append(c.keys, ev) // tab_capture.go: the focused widget wants Tab
-				c.events = append(c.events, ev)
-				continue
-			}
-			if ev.Down && ev.Key == input.KeyTab {
-				if id, ok := c.tabNext(c.focus, ev.Mods.Has(input.ModShift)); ok {
-					c.focus = id
-					c.focusVisible = true
-				}
-				continue
-			}
-			if ev.Down && ev.Key == input.KeyEscape {
-				if ev.Code == 0 {
-					ev.Code = ev.Key // a set Code stays: input.KeyBack marks the system Back
-				}
-				if c.escapeClaimed(ev) {
-					c.tabCap.escaped = false // escape_claim.go: the widget took Esc, Tab stays captured
-					c.keys = append(c.keys, ev)
-					c.events = append(c.events, ev)
-					continue
-				}
-				c.tabEscaped() // the next Tab moves focus even out of a Tab-capturing widget
-				c.escape = true
-				if !c.backClaimedAway(ev) { // escape_claim.go: an Esc claimer sees no Back
-					c.events = append(c.events, ev) // ordered stream only: Esc stays an overlay key
-				}
-				continue
-			}
-			if !ev.Down && c.backClaimedAway(ev) {
-				continue // escape_claim.go: Back's press went to the overlays, so does its release
-			}
-			if ev.Down {
-				c.tabCap.escaped = false
-			}
-			// Components match on Key; keypad duplicates (NumpadEnter,
-			// Numpad0-9, ...) fold onto the main key so Enter submits and
-			// digits type everywhere. Code keeps the physical key.
-			if ev.Code == 0 {
-				ev.Code = ev.Key
-			}
-			ev.Key = ev.Key.Base()
-			c.keys = append(c.keys, ev)
-			c.frameKeys = append(c.frameKeys, ev)
-			c.events = append(c.events, ev)
-		case input.TextInput:
-			c.text = append(c.text, ev.Text)
-			c.events = append(c.events, ev)
-			c.composing = ""
-		case input.Composition:
-			c.composing = ev.Text
-			c.composeCursor = ev.Cursor
-			c.events = append(c.events, ev)
-		case input.TextEdit, input.SelectionChange:
-			c.ime.edits = append(c.ime.edits, ev)
-			c.events = append(c.events, ev)
-		case input.WindowFocus:
-			c.winBlurred = !ev.Focused
-			c.shortcutBlurred = c.shortcutBlurred || !ev.Focused
-			if !ev.Focused {
-				c.capCancel()
-				c.active = 0
-			}
+		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible}
+		r.processEvent(e)
+		if c.hasChildScopes() {
+			r.dirtyForEvent(e, old)
 		}
 	}
 	r.queue = r.queue[:0]
@@ -719,10 +591,164 @@ func (r *Runner) processEvents() bool {
 		had = true
 		for _, a := range r.actions {
 			c.applyAction(a)
+			c.dirtyOwners(c.focus)
+			c.rootScope.obs.MarkDirty()
 		}
 		r.actions = r.actions[:0]
 	}
 	return had
+}
+
+func (r *Runner) processEvent(e input.Event) {
+	c := r.c
+	switch ev := e.(type) {
+	case input.Pointer:
+		c.framePointers = append(c.framePointers, ev)
+		c.pointerMods = ev.Mods
+		c.pointer = ev.Pos
+		c.pointerIn = ev.Kind != input.Leave
+		c.updateHot()
+		switch ev.Kind {
+		case input.Press:
+			if ev.Button == input.ButtonLeft && c.edges.hot != "" {
+				// The window manager owns the press now (window_edges.go).
+				c.edges.resizer.StartWindowResize(c.edges.hot)
+				return
+			}
+			if ev.Button == input.ButtonMiddle && c.hot != 0 {
+				if c.middlePressed == nil {
+					c.middlePressed = make(map[ID]bool)
+				}
+				c.middlePressed[c.hot] = true
+			}
+			if ev.Button == input.ButtonRight {
+				c.ctxPressed, c.ctxPos, c.ctxLayer = true, ev.Pos, c.topLayer
+			}
+			if ev.Button != input.ButtonLeft {
+				return
+			}
+			c.active = c.hot
+			c.pressPos = ev.Pos
+			c.pressMods = ev.Mods
+			c.pressedAny = true
+			c.pressLayer = c.topLayer
+			c.focusVisible = false
+			if bar, ok := c.scrollbarAt(ev.Pos); ok {
+				// The press grabs the scrollbar, not the widget under it.
+				c.active = bar
+				c.pressed[bar] = true
+			} else if c.hot != 0 {
+				c.pressed[c.hot] = true
+			}
+			c.capPress(ev.Pos, ev.Source) // pointer_capture.go
+			if !c.focusOrder.Contains(c.hot) {
+				c.focus = 0
+			}
+			n := ev.Clicks
+			if n == 0 {
+				if c.hot == c.lastClickID && c.now.Sub(c.lastClick) < 400*time.Millisecond {
+					c.clickCount++
+				} else {
+					c.clickCount = 1
+				}
+				n = c.clickCount
+			}
+			c.clickCount = n
+			c.lastClick, c.lastClickID = c.now, c.hot
+		case input.Release:
+			if ev.Button != input.ButtonLeft {
+				return
+			}
+			taken := c.capRelease()
+			if c.active != 0 {
+				c.released[c.active] = true
+				if c.releasePos == nil {
+					c.releasePos = map[ID]geom.Point{}
+				}
+				c.releasePos[c.active] = ev.Pos
+				if c.hot == c.active && !taken {
+					c.clicked[c.active] = max(1, c.clickCount)
+				}
+			}
+			c.active = 0
+		case input.Move:
+			c.capMove(ev.Pos)
+		case input.Cancel:
+			c.capCancel()
+			c.active = 0
+		}
+	case input.Scroll:
+		c.pointerMods = ev.Mods
+		c.pointer, c.pointerIn = ev.Pos, true
+		c.updateHot()
+		r.applyScroll(ev)
+	case input.KeyEvent:
+		c.pointerMods = ev.Mods
+		if ev.Key == input.KeyTab && c.tabCaptured(ev) {
+			ev.Code = ev.Key
+			c.keys = append(c.keys, ev) // tab_capture.go: the focused widget wants Tab
+			c.events = append(c.events, ev)
+			return
+		}
+		if ev.Down && ev.Key == input.KeyTab {
+			if id, ok := c.tabNext(c.focus, ev.Mods.Has(input.ModShift)); ok {
+				c.focus = id
+				c.focusVisible = true
+			}
+			return
+		}
+		if ev.Down && ev.Key == input.KeyEscape {
+			if ev.Code == 0 {
+				ev.Code = ev.Key // a set Code stays: input.KeyBack marks the system Back
+			}
+			if c.escapeClaimed(ev) {
+				c.tabCap.escaped = false // escape_claim.go: the widget took Esc, Tab stays captured
+				c.keys = append(c.keys, ev)
+				c.events = append(c.events, ev)
+				return
+			}
+			c.tabEscaped() // the next Tab moves focus even out of a Tab-capturing widget
+			c.escape = true
+			if !c.backClaimedAway(ev) { // escape_claim.go: an Esc claimer sees no Back
+				c.events = append(c.events, ev) // ordered stream only: Esc stays an overlay key
+			}
+			return
+		}
+		if !ev.Down && c.backClaimedAway(ev) {
+			return // escape_claim.go: Back's press went to the overlays, so does its release
+		}
+		if ev.Down {
+			c.tabCap.escaped = false
+		}
+		// Components match on Key; keypad duplicates (NumpadEnter,
+		// Numpad0-9, ...) fold onto the main key so Enter submits and
+		// digits type everywhere. Code keeps the physical key.
+		if ev.Code == 0 {
+			ev.Code = ev.Key
+		}
+		ev.Key = ev.Key.Base()
+		c.keys = append(c.keys, ev)
+		c.frameKeys = append(c.frameKeys, ev)
+		c.events = append(c.events, ev)
+	case input.TextInput:
+		c.text = append(c.text, ev.Text)
+		c.events = append(c.events, ev)
+		c.composing = ""
+	case input.Composition:
+		c.composing = ev.Text
+		c.composeCursor = ev.Cursor
+		c.events = append(c.events, ev)
+	case input.TextEdit, input.SelectionChange:
+		c.ime.edits = append(c.ime.edits, ev)
+		c.events = append(c.events, ev)
+	case input.WindowFocus:
+		c.winBlurred = !ev.Focused
+		c.shortcutBlurred = c.shortcutBlurred || !ev.Focused
+		if !ev.Focused {
+			c.capCancel()
+			c.active = 0
+		}
+	}
 }
 
 func (c *Context) updateHot() {
@@ -756,6 +782,8 @@ func (r *Runner) build() {
 
 func (r *Runner) resetBuild() {
 	c := r.c
+	clear(c.roundScopes)
+	c.roundScopes = c.roundScopes[:0]
 	if h := c.terminalFocus; h != nil {
 		clear(h.handlers)
 	}
@@ -833,6 +861,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	clear(c.nextRects)
 	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
+	clear(c.owner)
 	link(c.root)
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
@@ -859,6 +888,17 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
+	if c.owner != nil {
+		for parent := n; parent != nil; parent = parent.parent {
+			if parent.rs != nil {
+				c.owner[n.id] = parent.rs
+				if n.scroll != nil {
+					c.owner[n.id^scrollTag] = parent.rs
+				}
+				break
+			}
+		}
+	}
 	if e := n.env; e != nil && e != c.env {
 		// Paint (and the subtree) in the scope the node was built in.
 		prev, prevTh := c.enterEnv(e)
@@ -1071,9 +1111,9 @@ func (r *Runner) afterFrame() {
 	c.escTop = c.escNext
 	r.updateBack() // back.go
 	c.focusList, c.nextFocus = c.nextFocus, c.focusList
-	if f := c.focus; c.updateFocus() || c.focus != f {
-		c.animating = true // repaint the focus ring where focus moved
-	}
+	oldFocus := c.focus
+	focusChanged := c.updateFocus()
+
 	if c.focus != 0 && !c.focusOrder.Contains(c.focus) {
 		c.focus = 0
 	}
@@ -1086,8 +1126,19 @@ func (r *Runner) afterFrame() {
 	}
 	oldHot := c.hot
 	c.updateHot()
-	if c.hot != oldHot {
-		c.animating = true // hover changed under a static pointer after relayout
+	if c.hasChildScopes() {
+		var followup bool
+		if focusChanged || c.focus != oldFocus {
+			followup = c.dirtyOwners(oldFocus, c.focus)
+		}
+		if c.hot != oldHot {
+			followup = c.dirtyOwners(oldHot, c.hot) || followup
+		}
+		if followup {
+			r.wakeSignals()
+		}
+	} else if focusChanged || c.focus != oldFocus || c.hot != oldHot {
+		c.animating = true
 	}
 	// Cursor.
 	cur := input.CursorDefault

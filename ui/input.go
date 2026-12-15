@@ -207,7 +207,7 @@ func Input(c *Context, val *string) *InputW {
 	w.boxIA = c.interact(w.box, false, input.CursorText)
 	w.configDefaults()
 	w.sizeDefaults("Input")
-	c.deferred = append(c.deferred, w.finish)
+	c.deferScope(w.finish)
 	return w
 }
 
@@ -406,7 +406,7 @@ func (w *InputW) finish() {
 		w.parts()
 	}
 	if w.boxIA.PressedNow && !w.edIA.PressedNow {
-		c.SetFocus(w.ed.id)
+		c.focusFromPointer(w.ed.id)
 	}
 	w.e.hints = input.TextHints{Kind: w.kind, Enter: w.enter}
 	if w.password {

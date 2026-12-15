@@ -44,3 +44,13 @@ func (c *Context) walkScope(s *rscope) {
 		s.log.replay(c)
 	}
 }
+
+func (c *Context) deferScope(fn func()) {
+	if c.rs.parent == nil {
+		c.deferred = append(c.deferred, fn)
+		return
+	}
+	z := &lazy{c: c, rs: c.rs, fn: fn}
+	c.deferred = append(c.deferred, func() { z.observeDeferred(fn) })
+	c.record(logEntry{lazy: z})
+}

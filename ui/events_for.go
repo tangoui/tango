@@ -16,6 +16,7 @@ import (
 // id declared CaptureTab. Like KeysFor it hands the events over once:
 // later calls in the same frame return nil.
 func (c *Context) EventsFor(id ID) []input.Event {
+	c.readInput(readKeys | readText)
 	if id == 0 || c.focus != id || len(c.events) == 0 {
 		return nil
 	}

@@ -744,7 +744,9 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	if res.changed {
 		*val = string(rs)
 		e.activity = c.now
-		c.invalid = true
+		if !c.hasChildScopes() || !c.dirtyOwners(id) {
+			c.invalid = true
+		}
 	}
 	return res
 }

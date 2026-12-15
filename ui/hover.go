@@ -53,6 +53,7 @@ func SetHoverOpen(c *Context, key ID, open bool) {
 // pointerOver reports whether the pointer is inside any of the rects of
 // the given widgets in the last frame.
 func (c *Context) pointerOver(ids ...ID) bool {
+	c.readInput(readPointerPos)
 	if !c.pointerIn {
 		return false
 	}

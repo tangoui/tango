@@ -64,6 +64,7 @@ func (c *Context) WantTextInputState(caret geom.Rect, st input.TextInputState) {
 // focus, and records that id applies them itself: from the next frame on
 // they reach it unconverted. Like KeysFor it hands them over once.
 func (c *Context) TextEditsFor(id ID) []input.Event {
+	c.readInput(readText)
 	if id == 0 || c.focus != id {
 		return nil
 	}

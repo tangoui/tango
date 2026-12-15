@@ -267,6 +267,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 			w.target, w.pending, w.queued = h.id, true, c.pass
 			w.dx += dx
 			w.dy += dy
+			c.dirtyOwners(h.id)
 			c.invalid = true
 			return
 		}
@@ -286,6 +287,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		s.off.X += float64(ldx)
 		s.off.Y += float64(dy)
 		s.clampOffset()
+		c.dirtyOwners(h.id)
 		c.invalid = true
 		return
 	}
@@ -308,6 +310,7 @@ func (c *Context) scrollTargetOf(hitID ID) *scrollState {
 // the frame after the first call. Wheel over a widget that never asks
 // keeps scrolling the containers around it.
 func (c *Context) WheelFor(id ID) (dx, dy float32, ok bool) {
+	c.readInput(readScroll)
 	w := c.wheel()
 	w.listen[id] = c.pass
 	if !w.pending || w.target != id {
@@ -385,7 +388,10 @@ func (s *ScrollBox) Always() *ScrollBox { s.s.always = true; return s }
 
 // Offset returns the scroll offset: the content position at the viewport's
 // top-left corner (top-right in RTL, where x counts from the right end).
-func (s *ScrollBox) Offset() (x, y float64) { return s.s.off.X, s.s.off.Y }
+func (s *ScrollBox) Offset() (x, y float64) {
+	s.c.readInput(readScroll)
+	return s.s.off.X, s.s.off.Y
+}
 
 // PaintedOffset returns the logical scroll offset used by the last paint.
 // It stays at that position until scheduled scrolling is drawn.

@@ -155,7 +155,10 @@ type Context struct {
 	buildHost      *node
 	buildAt        int
 	ranScopes      []*rscope
+	roundScopes    []*rscope
 	recording      *scopeLog
+	owner          map[ID]*rscope
+	inputReaders   [6]map[*rscope]struct{}
 	root           *node
 	cur            *node
 	avatarOverflow *avatarGroupOverflow
@@ -533,7 +536,7 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 		}
 	}
 	if ia.PressedNow && focusable {
-		c.SetFocus(id)
+		c.focusFromPointer(id)
 		ia.Focused = true
 	}
 	return ia
@@ -567,6 +570,7 @@ func (c *Context) Focused() ID { return c.focus }
 // KeysFor returns the key events delivered to id this frame when it has
 // focus, and marks them consumed.
 func (c *Context) KeysFor(id ID) []input.KeyEvent {
+	c.readInput(readKeys)
 	if c.focus != id {
 		return nil
 	}
@@ -577,6 +581,7 @@ func (c *Context) KeysFor(id ID) []input.KeyEvent {
 
 // TextFor returns committed text input for focused id.
 func (c *Context) TextFor(id ID) []string {
+	c.readInput(readText)
 	if c.focus != id {
 		return nil
 	}
@@ -587,6 +592,7 @@ func (c *Context) TextFor(id ID) []string {
 
 // CompositionFor returns the current IME pre-edit string for focused id.
 func (c *Context) CompositionFor(id ID) (string, int) {
+	c.readInput(readText)
 	if c.focus != id {
 		return "", 0
 	}
@@ -606,7 +612,10 @@ func (c *Context) WantTextInput(caret geom.Rect) {
 }
 
 // Pointer returns the pointer position and whether it is inside the window.
-func (c *Context) Pointer() (geom.Point, bool) { return c.pointer, c.pointerIn }
+func (c *Context) Pointer() (geom.Point, bool) {
+	c.readInput(readPointerPos)
+	return c.pointer, c.pointerIn
+}
 
 // PointerEvents returns every pointer event of the frame (Move, Press,
 // Release, Leave), in arrival order, in the same coordinates as Pointer.
@@ -615,7 +624,10 @@ func (c *Context) Pointer() (geom.Point, bool) { return c.pointer, c.pointerIn }
 // Like keys, the events reach the first build of the frame only; a
 // rebuild of the same frame sees none. The slice is valid until the next
 // build.
-func (c *Context) PointerEvents() []input.Pointer { return c.framePointers }
+func (c *Context) PointerEvents() []input.Pointer {
+	c.readInput(readPointers | readPointerPos)
+	return c.framePointers
+}
 
 // MiddlePressed reports a middle-button press on the visible hit region
 // of id. The topmost overlay wins and clipped content does not receive presses.

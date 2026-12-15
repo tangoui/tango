@@ -59,6 +59,7 @@ func (c *Context) escapeAt(layer int) bool {
 // panel as a listener). panel is the overlay's box ID (Overlay(...).ID());
 // before the panel was first painted the caller's own layer is used.
 func (c *Context) EscapeAt(panel ID) bool {
+	c.readInput(readEscape)
 	c.recordEscapePanel(panel)
 	l := c.layerOf(panel)
 	if l < 0 {
@@ -76,6 +77,7 @@ func (c *Context) EscapeAt(panel ID) bool {
 // in. Overlays that check Escape outside their own content (after building
 // the panel) must use EscapeAt with the panel ID instead.
 func (c *Context) Escape() bool {
+	c.readInput(readEscape)
 	c.recordEscapePanel(c.curOverlay)
 	return c.escapeAt(c.buildLayer())
 }
@@ -92,6 +94,7 @@ func (c *Context) recordEscapePanel(panel ID) {
 // from a Modal) is not "outside" the panel. The highest layer among ids
 // (usually the panel; anchors on the page do not raise it) is the panel's.
 func (c *Context) PressedOutside(ids ...ID) bool {
+	c.readInput(readPointers)
 	if !c.pressedAny {
 		return false
 	}

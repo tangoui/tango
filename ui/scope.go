@@ -26,6 +26,7 @@ type rscope struct {
 	runs, mountedAt  uint64
 	body             func()
 	props            any
+	inputReads       inputReads
 	inline           bool
 	disposed         bool
 }
@@ -73,6 +74,9 @@ func (e scopeEntry) equal(other scopeEntry) bool {
 }
 
 func (c *Context) childScope(id ID) *rscope {
+	if c.owner == nil {
+		c.owner = make(map[ID]*rscope)
+	}
 	parent := c.rs
 	s := parent.kidByID[id]
 	if s == nil {
@@ -117,6 +121,7 @@ func (s *rscope) retainSlots(oldHost, host *node, offset int) {
 }
 
 func (c *Context) beginScope(s *rscope) {
+	c.clearInputReads(s)
 	s.runs++
 	s.log.clear()
 	c.recording = &s.log
@@ -127,6 +132,7 @@ func (c *Context) beginScope(s *rscope) {
 	c.beginNodeReuse()
 	if len(s.kidByID) != 0 || s.parent != nil {
 		c.ranScopes = append(c.ranScopes, s)
+		c.roundScopes = append(c.roundScopes, s)
 	}
 }
 
@@ -209,10 +215,11 @@ func (s *rscope) descendsFrom(parent *rscope) bool {
 	return false
 }
 
-func (s *rscope) dispose() {
+func (s *rscope) dispose(c *Context) {
 	s.disposed = true
+	c.clearInputReads(s)
 	for _, child := range s.kidByID {
-		child.dispose()
+		child.dispose(c)
 	}
 	s.obs.Dispose()
 	s.kids, s.kidByID = nil, nil
@@ -252,7 +259,7 @@ func (r *Runner) walkRound() bool {
 	for _, s := range c.ranScopes {
 		for id, child := range s.kidByID {
 			if child.mountedAt != s.runs {
-				child.dispose()
+				child.dispose(c)
 				delete(s.kidByID, id)
 			}
 		}

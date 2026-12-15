@@ -23,6 +23,9 @@ type Observer struct {
 // ObserverCount returns the number of live observers on the owning goroutine.
 func (g *Graph) ObserverCount() int { return len(g.observers) }
 
+// HasDirty reports whether any observers are queued on the owning goroutine.
+func (g *Graph) HasDirty() bool { return len(g.dirty) != 0 }
+
 // NewObserver creates an observer. Call Run to establish its dependencies.
 func (g *Graph) NewObserver(depth int, run func()) *Observer {
 	o := &Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}
