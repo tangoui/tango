@@ -14,8 +14,9 @@ type Graph struct {
 	wake     func()
 	waking   sync.WaitGroup
 
-	batch []func() // owner goroutine only
-	stack []*node
+	batch   []func() // owner goroutine only
+	stack   []*node
+	mirrors map[any]any
 }
 
 type node struct {
@@ -37,10 +38,17 @@ func NewGraph(wake func()) *Graph {
 
 // Post enqueues fn in the graph's inbox. It can be called from any goroutine.
 func (g *Graph) Post(fn func()) {
+	if g.enqueue(fn) {
+		g.signalWake()
+	}
+}
+
+// enqueue reserves a wake for the caller to deliver after releasing its locks.
+func (g *Graph) enqueue(fn func()) bool {
 	g.inboxMu.Lock()
 	if g.closed.Load() {
 		g.inboxMu.Unlock()
-		return
+		return false
 	}
 	wake := len(g.inbox) == 0 && !g.draining && g.wake != nil
 	g.inbox = append(g.inbox, fn)
@@ -48,10 +56,12 @@ func (g *Graph) Post(fn func()) {
 		g.waking.Add(1)
 	}
 	g.inboxMu.Unlock()
-	if wake {
-		defer g.waking.Done()
-		g.wake()
-	}
+	return wake
+}
+
+func (g *Graph) signalWake() {
+	defer g.waking.Done()
+	g.wake()
 }
 
 // Drain executes inbox work in FIFO order, including work posted during Drain.
