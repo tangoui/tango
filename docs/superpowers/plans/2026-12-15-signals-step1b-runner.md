@@ -22,7 +22,10 @@
 - 每个任务结束时：`go test ./ui/... -count=1` 全部通过，`go vet ./ui/...` 通过；不使用新原语的现有页面、组件、Driver 测试行为不变（这是 spec §3「`next` 每一步结束时整仓必须能编译、`go vet` 与 CI 通过」在 1b 的落实）。
 - 公开 API 不暴露 `ui/internal/reactive` 的任何类型；改了公开 API 后运行 `go run ./internal/cmd/apitxt -w` 并把 `api/go` 变化一起提交，`go run ./internal/cmd/apitxt -check` 必须通过。
 - 读信号登记依赖必须传 `c`：`s.Get(c)`；`Peek()`、`Set`、`Update` 不需要 `c`，可在任意 goroutine 调用（1a 汇报时已告知用户）。
-- 同一轮内 `Set` 后 `Get(c)` 读到旧值（快照语义），读改写用 `Update`。
+- 快照语义：`Get(c)` 返回「本窗口最近一次排空收件箱时」的值；某信号在本窗口**首次**被读时，取读时的共享值（1a 内核行为，预检确认）。因此同一轮内对已读过的信号 `Set` 后再 `Get(c)` 读到旧值；读改写用 `Update`。
+- 值相等判断（`Signal`、`Computed`、`Comp` 入参通用）：静态类型 `Comparable()` 为真时用 `any(a) == any(b)`，并用 `recover` 兜住动态值不可比较的 panic（如 `struct{ V any }` 里装着切片），panic 一律按「已变化」处理；静态类型不可比较时总按已变化处理。
+- **帧起因判定（预检后定稿）**：一帧只有在「起因全部已知且都是定向的」时才走定向模式（只跑脏作用域）——定向起因只有两种：信号唤醒（`sigPending`）和作用域自己安排的动画/定时唤醒（`schedPending`，Task 7 引入）。其余任何情况（有输入事件以外的未知起因、主动调用 `Frame` 却没有任何起因、`Invalidate`、`c.invalid`、环境变化）一律 `markAllDirty()`，与今天「每次 `Frame` 都整树构建」等价。很多现有测试直接改普通变量后调用 `d.Frame()`，依赖的正是这条。输入事件由 Task 6 改为定向标脏；Task 6 之前也按 `markAllDirty()` 处理。
+- **输入帧的第二轮（预检后定稿）**：现在一帧处理了输入后，即使 `c.invalid` 为假也会再构建一次（清空输入后），旧页面靠它在点击帧就显示新文字。新循环保留这条：某一轮消费了输入，则下一轮把本轮运行过的作用域再标脏一次（输入已清空）。只有根作用域时与现在完全一致。
 - Graph 的 wake 回调只设原子标记并调用 `Window.Invalidate()`，不得用 `Runner.Post`（无头模式下 `Post` 在调用方同步执行，见 1a 注意点）。
 - 级联上限：每帧最多 3 轮（与现在「最多 build 3 次」一致）；超过时剩余脏作用域留到下一帧，开发版（`tango_dev`）打印一次报告。
 - 只借 Compose/Vue/Solid/Preact 思路，实现按 Tango 风格自研。
@@ -60,7 +63,7 @@
 
 **Files:**
 - Create: `ui/scope.go`
-- Modify: `ui/runner.go`（`NewRunner`、`Frame` 的构建循环 :339-349、`build` :655、`Close`、`Invalidate`）、`ui/context.go`（`Context` 增字段）、`ui/node_reuse.go`
+- Modify: `ui/runner.go`（`NewRunner`、`Frame` 的构建循环 :339-349、`build` :655、`Close`、`Invalidate`）、`ui/context.go`（`Context` 增字段）、`ui/node_reuse.go`、`ui/internal/reactive/graph.go`（拆出 `Stop()`）、`ui/internal/reactive/source.go`（通知时移除已停止图的订阅）
 - Test: `ui/scope_test.go`
 
 **Interfaces:**
@@ -94,12 +97,28 @@ func TestInvalidateRebuildsEverything(t *testing.T) {
 	if builds != 2 { t.Fatalf("builds=%d, want 2", builds) }
 }
 
-func TestEventFrameRebuildsRoot(t *testing.T) { // 等价性：旧式页面每次输入都重建
-	clicks := 0
-	d := NewDriver(func(c *Context) { if Button(c, "b").Clicked() { clicks++ } }, DriverOptions{})
+func TestEventFrameRebuildsRootTwice(t *testing.T) { // 等价性：旧式页面在点击帧就显示新文字
+	clicks, builds := 0, 0
+	d := NewDriver(func(c *Context) {
+		builds++
+		Text(c, fmt.Sprintf("n=%d", clicks)) // 先画状态
+		if Button(c, "b").Clicked() { clicks++ } // 后改普通变量
+	}, DriverOptions{})
 	d.Frame()
-	if err := d.ClickLabel("b"); err != nil { t.Fatal(err) }
+	builds = 0
+	r, _ := d.Find("b")
+	d.Click(r.Center()) // Click 内部会跑帧；若不跑，再调用一次 d.Frame()
 	if clicks != 1 { t.Fatalf("clicks=%d", clicks) }
+	if _, ok := d.FindText("n=1"); !ok { t.Fatal("click frame must already show n=1 (second pass)") }
+}
+
+func TestExplicitFrameWithoutCauseRebuilds(t *testing.T) { // 现有测试改普通变量后直接 Frame
+	v := "a"
+	d := NewDriver(func(c *Context) { Text(c, v) }, DriverOptions{})
+	d.Frame()
+	v = "b"
+	d.Frame()
+	if _, ok := d.FindText("b"); !ok { t.Fatal("frame without a known cause must rebuild everything") }
 }
 
 func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
@@ -112,19 +131,20 @@ func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
 
 - [ ] **Step 2: 运行确认失败**
 
-Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestInvalidFlag' -count=1`
+Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestInvalidFlag' -count=1`
 Expected: FAIL（`sigPending` 未定义）
 
 - [ ] **Step 3: 实现**
 
-- `NewRunner` 建图：`reactive.NewGraph(func(){ r.sigPending.Store(true); if w := r.win; w != nil { w.Invalidate() } })`；建根作用域（depth 0，body 为 `r.page(c)`）；`Close` 关闭图。
-- `Frame` 中把 `for pass := 0; ; pass++ { build ... }` 换成：先判定本帧是否「只有信号唤醒」——`onlySignals := r.sigPending.Swap(false) && !invalidated && !had && !animatingAtStart && 尺寸/缩放/安全区/键盘遮挡/主题与上一帧相同`；不是 `onlySignals` 时 `markAllDirty()`。然后最多 3 轮 `walkRound()`，第 2 轮起先 `clearFrameInput()`（与现在第 2 次 build 起看不到输入一致）；本轮内 `c.invalid` 被置位则 `markAllDirty()` 进入下一轮。
+- `NewRunner` 建图：`reactive.NewGraph(func(){ if r.closed.Load() { return }; r.sigPending.Store(true); if w := r.win; w != nil { w.Invalidate() } })`；建根作用域（depth 0，body 为 `r.page(c)`）。
+- **关闭（预检后定稿）**：`Runner.Close` 仍可从任意 goroutine 调用，只调用内核新增的 `Graph.Stop()`（任意 goroutine：停止接收 `Post`、丢弃收件箱、不再唤醒；1a 的 `Close` 中加锁的那一段拆出来即可）。真正的 `Graph.Close()`（遍历释放节点）在 UI 线程执行：`Frame` 开头发现已关闭时、或 UI 线程退出时。`Source` 在 `Set`/`Update` 通知时顺手移除已 `Stop` 的图的订阅，避免共享信号长期持有关掉的窗口。
+- `Frame` 中把 `for pass := 0; ; pass++ { build ... }` 换成：按 Global Constraints 的「帧起因判定」决定定向还是 `markAllDirty()`（`targeted := (sigPending || schedPending) && !invalidated && !had && !animatingAtStart && 尺寸/缩放/安全区/键盘遮挡/主题与上一帧相同`；本任务还没有 `schedPending`，按 false）。然后最多 3 轮 `walkRound()`；第 2 轮起先 `clearFrameInput()`；按「输入帧的第二轮」规则，消费过输入的那一轮之后把其运行过的作用域再标脏；本轮内 `c.invalid` 被置位则 `markAllDirty()`。
 - `build()` 拆成「本轮重置」与「walk」两半；`c.pass++` 每轮一次。归属要分清：根节点与构建游标的重置（:662-671 的 `counters`、`resetRootEnv`、节点复用、`c.root`/`c.cur`/`c.scope`）属于**根作用域运行**，只在根作用域重跑时做；注册表类重置（:672-685 的 `overlays`、`escNext`/`escPending`、`backNext`、`shortcutCaptureNext`、`wantText`、`ime.want`/`imagePaste`、`traps`、`semOver`、`deferred`，以及 :657 的终端 handler）属于**本轮重置**，有脏作用域的每一轮都做。
 - `node_reuse.go`：节点复用池改为挂在 `c.rs` 上（`beginNodeReuse` 在作用域开始运行时做，`takeNode` 查 `c.rs.nodes`）。本任务只有根作用域，行为不变。
 
 - [ ] **Step 4: 运行确认通过并跑全量**
 
-Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestInvalidFlag' -count=1 && go test ./ui/... -count=1`
+Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestInvalidFlag' -count=1 && go test ./ui/... -count=1 && go test ./ui/internal/reactive/ -race -count=3`
 Expected: PASS（全量无回归）
 
 - [ ] **Step 5: 提交**
@@ -151,7 +171,7 @@ git add ui && git -c user.name=tango -c user.email=903300326@qq.com commit -m "u
   - `type Computed[T any] struct{ /* 未导出 */ }`
   - `func NewComputed[T any](fn func(c *Context) T) *Computed[T]` — 每窗口各算一份。
   - `func (m *Computed[T]) Get(c *Context) T`
-- 相等判断：构造时用 `reflect.TypeFor[T]()` 判定；`Comparable()` 为真且 `Kind() != reflect.Interface` 时用 `==`（`any(a) == any(b)`），否则视为总是变化。
+- 相等判断：按 Global Constraints 的「值相等判断」，与 Task 4 的 `propsEqual` 共用同一个函数。
 - graph→Context：包级 `sync.Map`（`*reactive.Graph` → `*Context`），Runner 建图时登记、关闭时删除；`NewComputed` 的包装函数据此把 `fn(g)` 转成 `fn(c)`。
 
 - [ ] **Step 1: 写失败测试**
@@ -169,14 +189,22 @@ func TestSignalSetFromBackgroundRequestsFrameAndRebuilds(t *testing.T) {
 	if _, ok := d.FindText("b"); !ok { t.Fatal("new value not shown") }
 }
 
-func TestSignalEqualSetNoRebuild(t *testing.T) {
+func TestSignalEqualSetNoWake(t *testing.T) {
 	s := NewSignal(1)
-	builds := 0
-	d := NewDriver(func(c *Context) { builds++; Text(c, fmt.Sprint(s.Get(c))) }, DriverOptions{})
+	d := NewDriver(func(c *Context) { Text(c, fmt.Sprint(s.Get(c))) }, DriverOptions{})
 	d.Frame()
 	s.Set(1)
+	if d.NeedsFrame() { t.Fatal("equal Set must not request a frame") }
+}
+
+type anyBox struct{ V any }
+
+func TestDynamicUncomparableValueNoPanic(t *testing.T) {
+	s := NewSignal(anyBox{V: []int{1}})
+	d := NewDriver(func(c *Context) { _ = s.Get(c) }, DriverOptions{})
 	d.Frame()
-	if builds != 1 { t.Fatalf("builds=%d", builds) }
+	s.Set(anyBox{V: []int{1}}) // 不得 panic，按已变化处理
+	if !d.NeedsFrame() { t.Fatal("uncomparable dynamic value must count as changed") }
 }
 
 func TestSliceSignalAlwaysNotifies(t *testing.T) {
@@ -185,8 +213,9 @@ func TestSliceSignalAlwaysNotifies(t *testing.T) {
 	d := NewDriver(func(c *Context) { builds++; _ = s.Get(c) }, DriverOptions{})
 	d.Frame()
 	s.Set([]int{1})
+	if !d.NeedsFrame() { t.Fatal("non-comparable types must always notify") }
 	d.Frame()
-	if builds != 2 { t.Fatalf("builds=%d, non-comparable types must always notify", builds) }
+	if builds != 2 { t.Fatalf("builds=%d", builds) }
 }
 
 func TestBackgroundSetDuringBuildIsSnapshot(t *testing.T) {
@@ -216,7 +245,7 @@ func TestComputedPerWindow(t *testing.T) {
 
 - [ ] **Step 2: 运行确认失败**
 
-Run: `go test ./ui/ -run 'TestSignal|TestSlice|TestBackgroundSet|TestComputedPerWindow' -count=1`
+Run: `go test ./ui/ -run 'TestSignal|TestSlice|TestDynamic|TestBackgroundSet|TestComputedPerWindow' -count=1`
 Expected: FAIL（`undefined: NewSignal`）
 
 - [ ] **Step 3: 实现 `ui/signal.go`**（读取在 `c.rs` 的观察者下进行由内核追踪栈保证；walk 运行作用域时用 `Observer.Run` 包住 body）
@@ -405,7 +434,7 @@ func TestCompDisabledWrapperNotSkipped(t *testing.T) {
 	var sawDisabled []bool
 	card := func(c *Context, _ struct{}) { b := Button(c, "x"); sawDisabled = append(sawDisabled, b.n.disabled) }
 	d := NewDriver(func(c *Context) {
-		if dis.Get(c) { Disabled(c, func() { Comp(c, card, struct{}{}) }) } else { Comp(c, card, struct{}{}) }
+		Disabled(c, dis.Get(c), func() { Comp(c, card, struct{}{}) })
 	}, DriverOptions{})
 	d.Frame()
 	dis.Set(true); d.Frame()
@@ -421,7 +450,9 @@ func TestEnvChangeRebuildsSkippedComp(t *testing.T) {
 	d.Frame()
 	d.Resize(800, 600)
 	d.Frame()
-	if runs != 3 { t.Fatalf("runs=%d, theme and size changes must rebuild all scopes", runs) }
+	d.Runner().SetUIScale(1.25)
+	d.Frame()
+	if runs != 4 { t.Fatalf("runs=%d, theme, size and UI scale changes must rebuild all scopes", runs) }
 }
 
 type fnProps struct{ OnClick any }
@@ -437,7 +468,7 @@ func TestUncomparablePropsTreatedAsChanged(t *testing.T) {
 }
 ```
 
-（`Disabled(c, fn)` 见 context.go:471。）
+（签名 `Disabled(c, on, fn)`，见 context.go:471。）
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -659,7 +690,8 @@ git add ui && git -c user.name=tango -c user.email=903300326@qq.com commit -m "u
 - Produces:
   - `stateEntry`、动画条目增 `owner *rscope`、`seenRun uint64`；GC 规则改为：`owner.disposed` 则删；否则 `owner.runs - seenRun > 300` 则删（只按其所属作用域自己的运行次数计，跳过的作用域状态不再被误删）。
   - 每个作用域运行前保存并清零 `c.animating`、`c.transitioning`、`c.wakeAt`，运行后把结果记到 `s.animating`、`s.wakeAt`，再与保存值合并（或、取最小）。
-  - 帧开始：`s.animating` 为真的作用域、`s.wakeAt <= now` 的作用域标脏；Task 1 里「帧开始时在动画中 → `markAllDirty`」删除。绘制阶段 `Anim`（如按钮悬停渐变，button.go:447）设置的 `transitioning` 只请求下一帧，不标脏任何作用域。
+  - 帧开始：`s.animating` 为真的作用域、`s.wakeAt <= now` 的作用域标脏；Task 1 里「帧开始时在动画中 → `markAllDirty`」删除。
+  - `Runner` 新字段 `schedPending atomic.Bool`：`afterFrame` 因作用域动画或作用域定时唤醒而调用 `InvalidateAt` 时置位；它是 Global Constraints「帧起因判定」里的第二种定向起因，使这些帧不触发 `markAllDirty()`。帧开始时与 `sigPending` 一起清零。绘制阶段 `Anim`（如按钮悬停渐变，button.go:447）设置的 `transitioning` 只请求下一帧，不标脏任何作用域。
 
 - [ ] **Step 1: 写失败测试**
 
@@ -831,7 +863,7 @@ git add ui api && git -c user.name=tango -c user.email=903300326@qq.com commit -
 **Interfaces:**
 - Consumes: Task 3–7。
 - Produces:
-  - `func (r *Runner) purityProbe()` — 开发版：**不主动请求帧**（否则开发版应用会每秒被唤醒，也会让 `Driver.NeedsFrame` 一类断言失效），只搭乘本来就要发生、且没有作用域变脏的帧（如仅绘制或动画帧）。按时钟每约 1 秒最多探测一次，轮转选一个未脏的作用域强制重跑，比较重跑前后其子树的结构签名（节点 id、kind、label、子节点顺序）与随后一次绘制的节点指纹（复用 damage.go 的指纹）；不同即按创建位置报告一次（`log.Printf("tango: scope at %s read state outside signals", site)`），同一位置只报一次。
+  - `func (r *Runner) purityProbe()` — 开发版：**不主动请求帧**（否则开发版应用会每秒被唤醒，也会让 `Driver.NeedsFrame` 一类断言失效），只搭乘本来就要发生的定向帧（非 `markAllDirty` 帧；整树重建的帧里所有作用域都重跑了，无需探测）。按时钟每约 1 秒最多探测一次，轮转选一个本帧未脏的作用域强制重跑，比较重跑前后其子树的结构签名（节点 id、kind、label 文本、子节点顺序）。只改颜色等绘制细节而结构与文本不变的不纯读取，1b 不保证能抓到（报告里注明）；不同即按创建位置报告一次（`log.Printf("tango: scope at %s read state outside signals", site)`），同一位置只报一次。
   - 发布版 `purityProbe` 为空函数，不分配。
   - `var purityReport func(site string)` — 测试钩子，默认打印日志。
 
@@ -844,10 +876,14 @@ func TestPurityProbeCatchesPlainGlobalRead(t *testing.T) {
 	var reported []string
 	purityReport = func(site string) { reported = append(reported, site) }
 	defer func() { purityReport = nil }()
-	d := NewDriver(func(c *Context) { Scope(c, "bad", func() { Text(c, plainGlobal) }) }, DriverOptions{})
+	tick := NewSignal(0)
+	d := NewDriver(func(c *Context) {
+		Scope(c, "tick", func() { _ = tick.Get(c) }) // 让后续帧成为定向帧
+		Scope(c, "bad", func() { Text(c, plainGlobal) })
+	}, DriverOptions{})
 	d.Frame()
 	plainGlobal = "y" // 非信号写入，框架不知道
-	for i := 0; i < 120 && len(reported) == 0; i++ { d.Advance(20 * time.Millisecond); d.Frame() }
+	for i := 1; i <= 120 && len(reported) == 0; i++ { d.Advance(20 * time.Millisecond); tick.Set(i); d.Frame() }
 	if len(reported) != 1 || !strings.Contains(reported[0], "purity_dev_test.go") { t.Fatalf("reported %v", reported) }
 }
 
@@ -855,9 +891,13 @@ func TestPurityProbeQuietForPureScope(t *testing.T) {
 	var reported []string
 	purityReport = func(site string) { reported = append(reported, site) }
 	defer func() { purityReport = nil }()
-	s := NewSignal("x")
-	d := NewDriver(func(c *Context) { Scope(c, "ok", func() { Text(c, s.Get(c)) }) }, DriverOptions{})
-	for i := 0; i < 120; i++ { d.Advance(20 * time.Millisecond); d.Frame() }
+	s, tick := NewSignal("x"), NewSignal(0)
+	d := NewDriver(func(c *Context) {
+		Scope(c, "tick", func() { _ = tick.Get(c) })
+		Scope(c, "ok", func() { Text(c, s.Get(c)) })
+	}, DriverOptions{})
+	d.Frame()
+	for i := 1; i <= 120; i++ { d.Advance(20 * time.Millisecond); tick.Set(i); d.Frame() }
 	if len(reported) != 0 { t.Fatalf("false positive %v", reported) }
 }
 ```
