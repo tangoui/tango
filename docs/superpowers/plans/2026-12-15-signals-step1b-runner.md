@@ -75,12 +75,11 @@
 - [ ] **Step 1: 写失败测试**
 
 ```go
-func TestRootSkipsBuildWhenOnlyUnreadSignalChanged(t *testing.T) {
-	s := NewSignal(0) // Task 2 实现；本任务先用内部 helper testSource 代替，Task 2 改回
+func TestRootSkipsBuildWhenOnlySignalsWoke(t *testing.T) {
 	builds := 0
 	d := NewDriver(func(c *Context) { builds++; Text(c, "x") }, DriverOptions{})
 	d.Frame()
-	s.Set(1)
+	d.Runner().sigPending.Store(true) // 模拟一次只来自信号的唤醒，且没有作用域读过该信号
 	d.Frame()
 	if builds != 1 { t.Fatalf("builds=%d, want 1 (no scope read s)", builds) }
 	if _, ok := d.FindText("x"); !ok { t.Fatal("retained tree must still paint") }
@@ -113,8 +112,8 @@ func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
 
 - [ ] **Step 2: 运行确认失败**
 
-Run: `cd <worktree> && go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestInvalidFlag' -count=1`
-Expected: FAIL（`TestRootSkips...` builds=2）
+Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestInvalidFlag' -count=1`
+Expected: FAIL（`sigPending` 未定义）
 
 - [ ] **Step 3: 实现**
 
@@ -140,7 +139,6 @@ git add ui && git -c user.name=tango -c user.email=903300326@qq.com commit -m "u
 
 **Files:**
 - Create: `ui/signal.go`
-- Modify: `ui/scope_test.go`（把 Task 1 的 `testSource` 换成 `NewSignal`）
 - Test: `ui/signal_test.go`
 
 **Interfaces:**
@@ -312,17 +310,20 @@ func TestKeyedScopeKeepsStateOnReorder(t *testing.T) {
 	order := NewSignal([]string{"a", "b"})
 	d := NewDriver(func(c *Context) {
 		for _, k := range order.Get(c) {
-			Scope(c, k, func() { st := State[int](c, c.ID("n"), func() int { return len(k) * 10 }); Text(c, fmt.Sprintf("%s:%d", k, *st)) })
+			Scope(c, k, func() {
+				st := State[int](c, hashID(c.scope, "n"), func() int { return 10 })
+				if k == "b" && *st == 10 { *st = 99 } // 只有 b 的状态被改过
+				Text(c, fmt.Sprintf("%s:%d", k, *st))
+			})
 		}
 	}, DriverOptions{})
 	d.Frame()
-	// 修改 b 的状态后重排
 	order.Set([]string{"b", "a"}); d.Frame()
-	if _, ok := d.FindText("b:10"); !ok { t.Fatal("keyed state lost on reorder") }
+	for _, want := range []string{"b:99", "a:10"} { if _, ok := d.FindText(want); !ok { t.Fatalf("keyed state lost on reorder: missing %q", want) } }
 }
 ```
 
-（`c.ID(...)` 用 Context 现有的按当前作用域派生 ID 的方法；若名称不同，用现有等价方法。`ObserverCount` 是给测试用的只读计数，加在 `reactive.Graph` 上。）
+（`ObserverCount`、`MirrorCount` 是给测试用的只读计数，加在 `reactive.Graph` 上。）
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -416,7 +417,7 @@ func TestEnvChangeRebuildsSkippedComp(t *testing.T) {
 	card := func(c *Context, _ struct{}) { runs++; Text(c, "t") }
 	d := NewDriver(func(c *Context) { Comp(c, card, struct{}{}) }, DriverOptions{})
 	d.Frame()
-	d.SetTheme(theme.Element())
+	d.SetTheme(theme.ElementPlus())
 	d.Frame()
 	d.Resize(800, 600)
 	d.Frame()
@@ -436,7 +437,7 @@ func TestUncomparablePropsTreatedAsChanged(t *testing.T) {
 }
 ```
 
-（`theme.Element()` 用仓库里现有的 Element 主题构造函数名；`Disabled(c, fn)` 见 context.go:471。）
+（`Disabled(c, fn)` 见 context.go:471。）
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -513,8 +514,7 @@ func TestFocusTrapInSkippedScope(t *testing.T) {
 	d.Settle()
 	tick.Set(1); d.Frame()
 	for i := 0; i < 4; i++ { d.Key(input.KeyTab, 0); d.Frame() }
-	f := d.Runner().c.focus
-	if !d.Runner().c.traps.Contains(f) && !focusInsideModal(d, f) { t.Fatal("Tab escaped the trap of a skipped scope") }
+	// 断言：d.Runner().c.focus 必须是弹窗内两个输入框之一（实现者在构建时把两者的节点 id 记到局部变量里比较）
 }
 
 func TestRegistriesMatchFullRebuild(t *testing.T) {
@@ -524,7 +524,7 @@ func TestRegistriesMatchFullRebuild(t *testing.T) {
 }
 ```
 
-（`focusInsideModal`、`TestRegistriesMatchFullRebuild` 的页面体由实现者按注释写；该测试是本任务的主断言，必须覆盖上面列出的每一种持久注册。）
+（`TestRegistriesMatchFullRebuild` 的页面体由实现者按注释写；该测试是本任务的主断言，必须覆盖上面列出的每一种持久注册。）
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -587,11 +587,11 @@ func TestTypingInScopeRerunsOnlyThatScope(t *testing.T) {
 	var txt string
 	var rb int
 	d := NewDriver(func(c *Context) {
-		Scope(c, "a", func() { Input(c, &txt) })
+		Scope(c, "a", func() { Input(c, &txt).Placeholder("type") })
 		Scope(c, "b", func() { rb++; Text(c, "b") })
 	}, DriverOptions{})
 	d.Frame()
-	r, _ := d.Find("") // 取输入框：实现者用 Input 的 Placeholder 或 a11y 名称定位
+	r, _ := d.Find("type") // 若 Find 不匹配占位文字，改用 a11y 名称定位
 	d.Click(r.Center()); d.Type("hi"); d.Settle()
 	if txt != "hi" { t.Fatalf("txt=%q", txt) }
 	if rb != 1 { t.Fatalf("b reran %d", rb-1) }
@@ -614,10 +614,10 @@ func TestRootShortcutStillFiresWhenFocusInScope(t *testing.T) {
 	var txt string
 	d := NewDriver(func(c *Context) {
 		for _, k := range c.KeysFor(0) { if k.Key == input.KeyS && k.Mods&input.ModShortcut != 0 { fired++ } } // 根作用域登记 readKeys
-		Scope(c, "a", func() { Input(c, &txt) })
+		Scope(c, "a", func() { Input(c, &txt).Placeholder("type") })
 	}, DriverOptions{})
 	d.Frame()
-	r, _ := d.Find("")
+	r, _ := d.Find("type")
 	d.Click(r.Center()); d.Settle()
 	d.Key(input.KeyS, input.ModShortcut); d.Settle()
 	if fired != 1 { t.Fatalf("fired=%d", fired) }
@@ -667,7 +667,7 @@ func TestStateInSkippedScopeSurvives(t *testing.T) {
 	var got int
 	d := NewDriver(func(c *Context) {
 		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
-		Scope(c, "keeper", func() { p := State[int](c, c.ID("k"), func() int { return 42 }); got = *p; *p = 7 })
+		Scope(c, "keeper", func() { p := State[int](c, hashID(c.scope, "k"), func() int { return 42 }); got = *p; *p = 7 })
 	}, DriverOptions{})
 	d.Frame()
 	for i := 1; i <= 400; i++ { tick.Set(i); d.Frame() }
