@@ -4,6 +4,8 @@
 
 ## [未发布]
 
+## [0.8.4] - 2026-12-15
+
 ### 性能
 
 - Apple Silicon 上的 Metal 窗口在上传先于绘制时直接写入共享采样纹理，避免为这批上传启动 GPU blit。五轮后台真实窗口配对中，10 万行列表升级的 footprint 增量 P50 从 132.64 降至 91.61 MiB，固定 Metal 的 Dashboard 空闲 footprint P50 从 236.00 降至 192.94 MiB。
@@ -686,7 +688,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.8.3...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/tangoui/tango/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/tangoui/tango/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/tangoui/tango/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/tangoui/tango/compare/v0.8.0...v0.8.1
