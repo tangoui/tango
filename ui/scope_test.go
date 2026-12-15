@@ -68,10 +68,10 @@ func TestExplicitFrameWithoutCauseRebuilds(t *testing.T) {
 }
 
 func TestCloseReleasesGraphWithoutFurtherFrames(t *testing.T) {
-	shared := reactive.NewSource(1, nil)
-	sq := reactive.NewComputed(func(g *reactive.Graph) int { return shared.Read(g) * 2 }, nil)
+	shared := NewSignal(1)
+	sq := NewComputed(func(c *Context) int { return shared.Get(c) * 2 })
 	graph := func() weak.Pointer[reactive.Graph] {
-		d := NewDriver(func(c *Context) { _ = shared.Read(c.graph); _ = sq.Read(c.graph) }, DriverOptions{})
+		d := NewDriver(func(c *Context) { _ = shared.Get(c); _ = sq.Get(c) }, DriverOptions{})
 		d.Frame()
 		g := d.Runner().c.graph
 		done := make(chan struct{})
@@ -79,6 +79,9 @@ func TestCloseReleasesGraphWithoutFurtherFrames(t *testing.T) {
 		<-done
 		if !g.Closed() {
 			t.Fatal("idle Close must release the graph before returning")
+		}
+		if _, exists := graphContexts.Load(weak.Make(g)); exists {
+			t.Fatal("closed graph still has a context entry")
 		}
 		return weak.Make(g)
 	}()

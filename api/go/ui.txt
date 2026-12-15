@@ -505,10 +505,12 @@ pkg github.com/tangoui/tango/ui, func MultiDatePicker(*Context, *[]time.Time) *M
 pkg github.com/tangoui/tango/ui, func MultiSelect(*Context, *[]string, []Option) *MultiSelectW
 pkg github.com/tangoui/tango/ui, func MustBeTrue(string) RuleOf[bool]
 pkg github.com/tangoui/tango/ui, func NativeView(*Context, string, ...ui/layout.Option) *NativeViewW
+pkg github.com/tangoui/tango/ui, func NewComputed[T any](func(*Context) T) *Computed[T]
 pkg github.com/tangoui/tango/ui, func NewDockLayout(...string) *DockLayout
 pkg github.com/tangoui/tango/ui, func NewDriver(func(*Context), DriverOptions) *Driver
 pkg github.com/tangoui/tango/ui, func NewLogBuffer(int) *LogBuffer
 pkg github.com/tangoui/tango/ui, func NewRunner(func(*Context), RunnerOptions) *Runner
+pkg github.com/tangoui/tango/ui, func NewSignal[T any](T) *Signal[T]
 pkg github.com/tangoui/tango/ui, func Notification(*Context, string, string) *NotificationRef
 pkg github.com/tangoui/tango/ui, func NotificationCenter(*Context, *[]NotificationItem) *NotificationCenterW
 pkg github.com/tangoui/tango/ui, func NotificationDestroy(*Context, string)
@@ -1174,6 +1176,7 @@ pkg github.com/tangoui/tango/ui, method (*CompactW) Layout(...ui/layout.Option) 
 pkg github.com/tangoui/tango/ui, method (*CompactW) Orientation(string) *CompactW
 pkg github.com/tangoui/tango/ui, method (*CompactW) Size(ControlSize) *CompactW
 pkg github.com/tangoui/tango/ui, method (*CompactW) Vertical() *CompactW
+pkg github.com/tangoui/tango/ui, method (*Computed[T]) Get(*Context) T
 pkg github.com/tangoui/tango/ui, method (*ConfigProviderW) Body(func())
 pkg github.com/tangoui/tango/ui, method (*ConfigProviderW) Compact(bool) *ConfigProviderW
 pkg github.com/tangoui/tango/ui, method (*ConfigProviderW) ComponentDisabled(bool) *ConfigProviderW
@@ -2836,6 +2839,10 @@ pkg github.com/tangoui/tango/ui, method (*SiderW) CollapsedWidth(float32) *Sider
 pkg github.com/tangoui/tango/ui, method (*SiderW) Light() *SiderW
 pkg github.com/tangoui/tango/ui, method (*SiderW) NoTrigger() *SiderW
 pkg github.com/tangoui/tango/ui, method (*SiderW) ReverseArrow() *SiderW
+pkg github.com/tangoui/tango/ui, method (*Signal[T]) Get(*Context) T
+pkg github.com/tangoui/tango/ui, method (*Signal[T]) Peek() T
+pkg github.com/tangoui/tango/ui, method (*Signal[T]) Set(T)
+pkg github.com/tangoui/tango/ui, method (*Signal[T]) Update(func(T) T)
 pkg github.com/tangoui/tango/ui, method (*SkeletonW) Active() *SkeletonW
 pkg github.com/tangoui/tango/ui, method (*SkeletonW) Avatar(bool) *SkeletonW
 pkg github.com/tangoui/tango/ui, method (*SkeletonW) AvatarSize(float32) *SkeletonW
@@ -4468,6 +4475,7 @@ pkg github.com/tangoui/tango/ui, type CommandW struct
 pkg github.com/tangoui/tango/ui, type CommandW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type CompactW struct
 pkg github.com/tangoui/tango/ui, type CompactW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Computed[T any] struct
 pkg github.com/tangoui/tango/ui, type ConfigProviderW struct
 pkg github.com/tangoui/tango/ui, type ConfigProviderW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type ConfirmAction string
@@ -5534,6 +5542,7 @@ pkg github.com/tangoui/tango/ui, type SiderBoxW struct, embedded *Box
 pkg github.com/tangoui/tango/ui, type SiderBoxW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type SiderW struct
 pkg github.com/tangoui/tango/ui, type SiderW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Signal[T any] struct
 pkg github.com/tangoui/tango/ui, type SkeletonW struct
 pkg github.com/tangoui/tango/ui, type SkeletonW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type SliderLocale struct

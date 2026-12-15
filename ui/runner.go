@@ -5,6 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 
 	"github.com/tangoui/tango/internal/render/gpu/wintrace"
 	"github.com/tangoui/tango/internal/startuptrace"
@@ -126,6 +127,7 @@ func NewRunner(page func(*Context), o RunnerOptions) *Runner {
 	r := &Runner{page: page, c: newContext(th), clock: o.Clock, renderer: o.Renderer}
 	c := r.c
 	c.graph = reactive.NewGraph(r.wakeSignals)
+	registerGraphContext(c)
 	c.rootScope.ns = hashID("root")
 	c.rootScope.obs = c.graph.NewObserver(0, r.buildRoot)
 	r.requestedScale = normalizeUIScale(o.UIScale)
@@ -337,6 +339,7 @@ func (r *Runner) exitUI() {
 
 func (r *Runner) closeGraph() {
 	r.c.graph.Close()
+	removeGraphContext(weak.Make(r.c.graph))
 }
 
 func (r *Runner) wakeSignals() {
