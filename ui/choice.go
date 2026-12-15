@@ -48,13 +48,14 @@ type lazy struct {
 	fn     func()
 	ov     ID   // overlay being built when the widget was created
 	env    *env // scope the widget was created in
+	rs     *rscope
 	cfg    navConfig
 	hasCfg bool
 	done   bool
 }
 
 func (c *Context) lazy(n *node, fn func()) *lazy {
-	z := &lazy{c: c, n: n, fn: fn, ov: c.curOverlay, env: c.env}
+	z := &lazy{c: c, n: n, fn: fn, ov: c.curOverlay, env: c.env, rs: c.rs}
 	if cf := c.navConfig(); cf != nil {
 		z.cfg, z.hasCfg = *cf, true
 	}
@@ -69,6 +70,8 @@ func (z *lazy) run() {
 	z.done = true
 	c := z.c
 	prev, prevScope, prevOv := c.cur, c.scope, c.curOverlay
+	prevRunScope := c.rs
+	c.rs = z.rs
 	c.cur, c.scope, c.curOverlay = z.n, z.n.id, z.ov
 	if z.env != nil && z.env != c.env {
 		pe, pt := c.enterEnv(z.env)
@@ -87,6 +90,7 @@ func (z *lazy) run() {
 		z.fn()
 	}
 	c.cur, c.scope, c.curOverlay = prev, prevScope, prevOv
+	c.rs = prevRunScope
 }
 
 // ---------------------------------------------------------------------------

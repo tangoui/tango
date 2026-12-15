@@ -20,6 +20,9 @@ type Observer struct {
 	running    bool
 }
 
+// ObserverCount returns the number of live observers on the owning goroutine.
+func (g *Graph) ObserverCount() int { return len(g.observers) }
+
 // NewObserver creates an observer. Call Run to establish its dependencies.
 func (g *Graph) NewObserver(depth int, run func()) *Observer {
 	o := &Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}

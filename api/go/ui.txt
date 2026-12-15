@@ -573,6 +573,7 @@ pkg github.com/tangoui/tango/ui, func Row(*Context, func(), ...ui/layout.Option)
 pkg github.com/tangoui/tango/ui, func RowEditorTable[T any](*Context, []ProColumn[T], *[]T) *RowEditorTableW[T]
 pkg github.com/tangoui/tango/ui, func RulesOf[T any](*FormItemW, *T, ...RuleOf[T]) *FormItemW
 pkg github.com/tangoui/tango/ui, func SchemaForm(*Context, []ProField) *SchemaFormW
+pkg github.com/tangoui/tango/ui, func Scope(*Context, any, func())
 pkg github.com/tangoui/tango/ui, func ScreenBreakpoint(*Context) Breakpoint
 pkg github.com/tangoui/tango/ui, func Scroll(*Context, func(), ...ui/layout.Option) *ScrollBox
 pkg github.com/tangoui/tango/ui, func ScrollH(*Context, func(), ...ui/layout.Option) *ScrollBox

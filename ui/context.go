@@ -63,6 +63,8 @@ type node struct {
 	ordinal  int
 	parent   *node
 	kids     []*node
+	rs       *rscope
+	slots    []*scopeSlot
 	paint    PaintFunc
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
@@ -150,6 +152,9 @@ type Context struct {
 	graph          *reactive.Graph
 	rs             *rscope
 	rootScope      *rscope
+	buildHost      *node
+	buildAt        int
+	ranScopes      []*rscope
 	root           *node
 	cur            *node
 	avatarOverflow *avatarGroupOverflow
@@ -387,8 +392,8 @@ func (c *Context) newID(kind, label string) ID {
 	h.WriteString(label)
 	h.WriteByte(0)
 	base := ID(h.Sum64())
-	n := c.counters[base]
-	c.counters[base] = n + 1
+	n := c.rs.counters[base]
+	c.rs.counters[base] = n + 1
 	h.Reset()
 	writeIDPart(&h, uint64(base))
 	writeIDPart(&h, uint64(n))
@@ -420,13 +425,18 @@ func keyString(c *Context, key string, fn func()) {
 func (c *Context) add(kind, label string) *node {
 	id := c.newID(kind, label)
 	n := c.takeNode(id)
-	if n.kind != "" && (n.kind != kind || n.idLabel != label || n.parentID != c.scope || n.ordinal != len(c.cur.kids)) {
+	ordinal := len(c.cur.kids)
+	if c.cur == c.buildHost {
+		ordinal += c.buildAt
+	}
+	if n.kind != "" && (n.kind != kind || n.idLabel != label || n.parentID != c.scope || n.ordinal != ordinal) {
 		n = c.allocNode()
 		c.rs.nextNodes[id] = n
 	} else {
 		resetNode(n)
 	}
-	n.id, n.kind, n.idLabel, n.label, n.parent, n.parentID, n.ordinal, n.disabled = id, kind, label, label, c.cur, c.scope, len(c.cur.kids), c.disabledDepth > 0
+	n.id, n.kind, n.idLabel, n.label, n.parent, n.parentID, n.ordinal, n.disabled = id, kind, label, label, c.cur, c.scope, ordinal, c.disabledDepth > 0
+	n.rs = c.rs
 	n.ln.Ref = n
 	c.stampEnv(n)
 	if c.cur != nil {

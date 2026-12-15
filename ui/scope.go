@@ -1,29 +1,227 @@
 package ui
 
-import "github.com/tangoui/tango/ui/internal/reactive"
+import (
+	"slices"
+
+	"github.com/tangoui/tango/ui/internal/reactive"
+	"github.com/tangoui/tango/ui/theme"
+)
 
 type rscope struct {
 	obs              *reactive.Observer
+	parent           *rscope
+	kids             []*rscope
+	kidByID          map[ID]*rscope
 	ns               ID
+	host             *node
+	slot             *scopeSlot
+	tops             []*node
+	scratch          []*node
 	counters         map[ID]int
 	nodes, nextNodes map[ID]*node
-	runs             uint64
+	entry            scopeEntry
+	depth            int
+	runs, mountedAt  uint64
+	body             func()
+	inline           bool
+	disposed         bool
+}
+
+type scopeSlot struct {
+	at int
+	s  *rscope
+}
+
+type scopeEntry struct {
+	env            *env
+	th             *theme.Theme
+	rtl            bool
+	disabledDepth  int
+	itemStatus     string
+	avatarOverflow *avatarGroupOverflow
+	overlay        ID
+	navCfg         navConfig
+	hasNavCfg      bool
+}
+
+func (c *Context) scopeEntry() scopeEntry {
+	e := scopeEntry{
+		env: c.env, th: c.Theme, rtl: c.dir.rtl, disabledDepth: c.disabledDepth,
+		itemStatus: c.itemStatus, avatarOverflow: c.avatarOverflow, overlay: c.curOverlay,
+	}
+	if cfg := c.navConfig(); cfg != nil {
+		e.navCfg, e.hasNavCfg = *cfg, true
+	}
+	return e
+}
+
+func (c *Context) useScopeEntry(e scopeEntry) {
+	c.env, c.Theme, c.dir.rtl = e.env, e.th, e.rtl
+	c.disabledDepth, c.itemStatus = e.disabledDepth, e.itemStatus
+	c.avatarOverflow, c.curOverlay = e.avatarOverflow, e.overlay
+}
+
+func (c *Context) childScope(id ID) *rscope {
+	parent := c.rs
+	s := parent.kidByID[id]
+	if s == nil {
+		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1, counters: make(map[ID]int)}
+		s.obs = c.graph.NewObserver(s.depth, func() { c.runScope(s) })
+		if parent.kidByID == nil {
+			parent.kidByID = make(map[ID]*rscope)
+		}
+		parent.kidByID[id] = s
+	}
+	s.mountedAt = parent.runs
+	parent.kids = append(parent.kids, s)
+	return s
+}
+
+func (c *Context) mountScope(s *rscope) {
+	s.host, s.entry = c.cur, c.scopeEntry()
+	s.slot = &scopeSlot{at: len(c.cur.kids), s: s}
+	c.cur.slots = append(c.cur.slots, s.slot)
+}
+
+func (c *Context) beginScope(s *rscope) {
+	s.runs++
+	clear(s.kids)
+	s.kids = s.kids[:0]
+	clear(s.counters)
+	c.rs = s
+	c.beginNodeReuse()
+	if len(s.kidByID) != 0 || s.parent != nil {
+		c.ranScopes = append(c.ranScopes, s)
+	}
+}
+
+func (c *Context) runScope(s *rscope) {
+	inline := s.inline
+	s.inline = false
+	prev, cur, id := c.rs, c.cur, c.scope
+	c.cur, c.scope = s.host, s.ns
+	defer func() { c.rs, c.cur, c.scope = prev, cur, id }()
+	if inline {
+		c.beginScope(s)
+		s.body()
+		clear(s.tops)
+		s.tops = append(s.tops[:0], s.host.kids[s.slot.at:]...)
+		return
+	}
+
+	entry := c.scopeEntry()
+	c.useScopeEntry(s.entry)
+	defer c.useScopeEntry(entry)
+	if s.entry.hasNavCfg {
+		stack := c.navConfigs()
+		depth := len(stack.frames)
+		stack.frames = append(stack.frames, s.entry.navCfg)
+		defer func() { stack.frames = stack.frames[:depth] }()
+	}
+	host := s.host
+	kids, slots := host.kids, host.slots
+	prevHost, prevAt := c.buildHost, c.buildAt
+	c.buildHost, c.buildAt = host, s.slot.at
+	clear(s.scratch)
+	host.kids, host.slots = s.scratch[:0], nil
+	defer func() { c.buildHost, c.buildAt = prevHost, prevAt }()
+	c.beginScope(s)
+	s.body()
+	s.commitOutput(kids, slots)
+}
+
+func (s *rscope) commitOutput(kids []*node, slots []*scopeSlot) {
+	host := s.host
+	at, oldCount := s.slot.at, len(s.tops)
+	s.scratch = host.kids
+	newSlots := host.slots
+	delta := len(s.scratch) - oldCount
+	host.kids = slices.Replace(kids, at, at+oldCount, s.scratch...)
+	clear(s.tops)
+	s.tops = append(s.tops[:0], s.scratch...)
+	for index := at + len(s.tops); index < len(host.kids); index++ {
+		host.kids[index].ordinal = index
+	}
+	start := slices.Index(slots, s.slot) + 1
+	end := start
+	for end < len(slots) && slots[end].s.descendsFrom(s) {
+		end++
+	}
+	for _, slot := range newSlots {
+		slot.at += at
+	}
+	for _, slot := range slots[end:] {
+		slot.at += delta
+	}
+	host.slots = slices.Replace(slots, start, end, newSlots...)
+	for p := s.parent; p != nil && p.host == host; p = p.parent {
+		start := p.slot.at
+		clear(p.tops)
+		p.tops = append(p.tops[:0], host.kids[start:start+len(p.tops)+delta]...)
+	}
+}
+
+func (s *rscope) descendsFrom(parent *rscope) bool {
+	for p := s.parent; p != nil; p = p.parent {
+		if p == parent {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *rscope) dispose() {
+	s.disposed = true
+	for _, child := range s.kidByID {
+		child.dispose()
+	}
+	s.obs.Dispose()
+	s.kids, s.kidByID = nil, nil
+	s.nodes, s.nextNodes = nil, nil
+	s.tops, s.scratch = nil, nil
+	s.host, s.slot, s.body = nil, nil, nil
+}
+
+func (s *rscope) markDirty() {
+	s.obs.MarkDirty()
+	for _, child := range s.kids {
+		child.markDirty()
+	}
 }
 
 func (r *Runner) markAllDirty() {
-	r.c.rootScope.obs.MarkDirty()
+	r.c.rootScope.markDirty()
 }
 
 func (r *Runner) walkRound() bool {
 	c := r.c
 	c.graph.Drain()
 	var scratch [1]*reactive.Observer
-	if len(c.graph.TakeDirtyInto(scratch[:])) == 0 {
+	batch := c.graph.TakeDirtyInto(scratch[:])
+	if len(batch) == 0 {
 		return false
 	}
 	r.resetBuild()
 	c.running = true
 	defer func() { c.running = false }()
-	c.rootScope.obs.Run()
+	runs := c.rootScope.runs
+	for _, observer := range batch {
+		if observer.Dirty() {
+			observer.Run()
+		}
+	}
+	if c.rootScope.runs == runs {
+		r.finishBuild()
+	}
+	for _, s := range c.ranScopes {
+		for id, child := range s.kidByID {
+			if child.mountedAt != s.runs {
+				child.dispose()
+				delete(s.kidByID, id)
+			}
+		}
+	}
+	clear(c.ranScopes)
+	c.ranScopes = c.ranScopes[:0]
 	return true
 }

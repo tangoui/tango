@@ -778,19 +778,22 @@ func (r *Runner) resetBuild() {
 func (r *Runner) buildRoot() {
 	c := r.c
 	s := c.rootScope
-	c.rs = s
-	s.runs++
-	clear(s.counters)
+	c.beginScope(s)
 	c.resetRootEnv()
-	c.beginNodeReuse()
 	c.root = c.takeNode(s.ns)
 	resetNode(c.root)
 	c.root.id = s.ns
+	c.root.rs = s
 	c.root.ln.Ref = c.root
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.stampEnv(c.root)
 	c.cur, c.scope = c.root, c.root.id
 	r.page(c)
+	r.finishBuild()
+}
+
+func (r *Runner) finishBuild() {
+	c := r.c
 	c.useEnv(c.rootEnvPtr()) // global layers and layout start in the root scope
 	i := 0
 	runDeferred := func() {
