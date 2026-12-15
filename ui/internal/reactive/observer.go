@@ -100,6 +100,19 @@ func (g *Graph) removeQueued(o *Observer) {
 func (g *Graph) TakeDirty() []*Observer {
 	batch := g.dirty
 	g.dirty = nil
+	return g.takeDirty(batch)
+}
+
+// TakeDirtyInto writes the dirty batch into scratch, reusing the graph's queue.
+// Scratch belongs to the caller and can be reused after running the batch.
+func (g *Graph) TakeDirtyInto(scratch []*Observer) []*Observer {
+	batch := append(scratch[:0], g.dirty...)
+	clear(g.dirty)
+	g.dirty = g.dirty[:0]
+	return g.takeDirty(batch)
+}
+
+func (g *Graph) takeDirty(batch []*Observer) []*Observer {
 	for _, o := range batch {
 		o.queueIndex = -1
 	}

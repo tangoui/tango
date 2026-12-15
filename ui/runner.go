@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
+	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
 )
@@ -84,6 +86,12 @@ type Runner struct {
 	renderScale    float32
 	closed         atomic.Bool // read by Post from any goroutine
 	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
+	sigPending     atomic.Bool
+	wakeWindow     atomic.Pointer[Window]
+
+	life         sync.Mutex
+	inUI         int
+	closePending bool
 
 	thread atomic.Pointer[uithread.Thread] // BindThread; nil: the caller's thread
 	poster atomic.Pointer[uiPosterRef]     // the attached window's UIPoster, read by Post
@@ -116,6 +124,10 @@ func NewRunner(page func(*Context), o RunnerOptions) *Runner {
 		th = theme.AntDesign()
 	}
 	r := &Runner{page: page, c: newContext(th), clock: o.Clock, renderer: o.Renderer}
+	c := r.c
+	c.graph = reactive.NewGraph(r.wakeSignals)
+	c.rootScope.ns = hashID("root")
+	c.rootScope.obs = c.graph.NewObserver(0, r.buildRoot)
 	r.requestedScale = normalizeUIScale(o.UIScale)
 	r.uiScale, r.hitScale = 1, 1
 	r.c.runner = r
@@ -186,6 +198,7 @@ func (r *Runner) Attach(w Window) {
 	r.dmg.started = false
 	r.win = w
 	r.c.win = w
+	r.wakeWindow.Store(&w)
 	if p, ok := w.(UIPoster); ok {
 		r.poster.Store(&uiPosterRef{p})
 	} else {
@@ -253,9 +266,10 @@ func (r *Runner) Post(fn func()) {
 		return
 	}
 	run := func() {
-		if r.closed.Load() {
+		if !r.enterUI() {
 			return
 		}
+		defer r.exitUI()
 		fn()
 		r.Invalidate()
 	}
@@ -282,7 +296,58 @@ func (r *Runner) Post(fn func()) {
 }
 
 // Close releases resources. It may be called from any goroutine.
-func (r *Runner) Close() { r.closed.Store(true) }
+func (r *Runner) Close() {
+	r.life.Lock()
+	if r.closed.Swap(true) {
+		r.life.Unlock()
+		return
+	}
+	r.c.graph.Stop()
+	if r.inUI != 0 {
+		r.closePending = true
+		r.life.Unlock()
+		return
+	}
+	r.life.Unlock()
+	r.closeGraph()
+}
+
+func (r *Runner) enterUI() bool {
+	r.life.Lock()
+	defer r.life.Unlock()
+	if r.closed.Load() {
+		return false
+	}
+	r.inUI++
+	return true
+}
+
+func (r *Runner) exitUI() {
+	r.life.Lock()
+	r.inUI--
+	closeGraph := r.inUI == 0 && r.closePending
+	if closeGraph {
+		r.closePending = false
+	}
+	r.life.Unlock()
+	if closeGraph {
+		r.closeGraph()
+	}
+}
+
+func (r *Runner) closeGraph() {
+	r.c.graph.Close()
+}
+
+func (r *Runner) wakeSignals() {
+	if r.closed.Load() {
+		return
+	}
+	r.sigPending.Store(true)
+	if w := r.wakeWindow.Load(); w != nil && *w != nil {
+		(*w).Invalidate()
+	}
+}
 
 // List returns the display list in UI logical pixels (debugging, GPU hosts).
 // FrameMetrics gives the parameters for rendering it.
@@ -291,13 +356,20 @@ func (r *Runner) List() *paint.List { return &r.list }
 // Frame processes queued input, rebuilds the UI and presents it.
 func (r *Runner) Frame() error {
 	r.checkThread()
-	if r.closed.Load() || r.win == nil {
+	if !r.enterUI() {
+		return nil
+	}
+	defer r.exitUI()
+	if r.win == nil {
 		return nil
 	}
 	started := wintrace.Stamp()
 	inputAt := r.traceInput
 	r.traceInput = 0
 	c := r.c
+	sigPending := r.sigPending.Swap(false)
+	oldSize, oldRenderScale := c.size, r.renderScale
+	oldSafe, oldKeyboard := c.safe.cur, c.kb.cur
 	c.now = r.clock()
 	windowSize := r.win.Size()
 	deviceScale := r.win.Scale()
@@ -318,7 +390,9 @@ func (r *Runner) Frame() error {
 	r.editAware, c.ime.aware = c.ime.aware, 0
 	// Idle frames keep the lazy fingerprint baseline. Input, explicit
 	// invalidation and transition ticks can pay for a comparison.
-	inferDamage := r.invalidated.Swap(false) || r.Animating()
+	invalidated, animatingAtStart := r.invalidated.Swap(false), r.Animating()
+	inferDamage := invalidated || animatingAtStart || sigPending
+	oldWake := c.wakeAt
 	c.animating, c.transitioning = false, false
 	c.wakeAt = time.Time{}
 	host, a11yOn := r.accessibilityOn()
@@ -337,16 +411,35 @@ func (r *Runner) Frame() error {
 	if traceBuild {
 		buildStart = time.Now()
 	}
-	for pass := 0; ; pass++ {
+	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
+		oldRenderScale != r.renderScale || oldSafe != c.safe.cur || oldKeyboard != c.kb.cur ||
+		c.Theme != c.envRoot.th || c.envRoot.rtl != resolveRTL(DirAuto, nil) || c.kb.pending
+	if !sigPending || invalidated || had || animatingAtStart || envChanged {
+		r.markAllDirty()
+	}
+	built := false
+	for pass := 0; pass < 3; pass++ {
 		c.invalid = false
-		r.build()
-		if !(had || c.invalid) || pass >= 2 {
+		if !r.walkRound() {
 			break
+		}
+		built = true
+		if had || c.invalid {
+			r.markAllDirty()
 		}
 		had = false
 		r.clearFrameInput()
 	}
-	r.clearFrameInput()
+	if c.rootScope.obs.Dirty() {
+		r.wakeSignals()
+	}
+	if !built {
+		r.clearFrameInput()
+		c.wakeAt = oldWake
+		c.ime.aware = r.editAware
+		c.tabCap.next = c.tabCap.cur
+		c.escClaim.next = c.escClaim.cur
+	}
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
 		// retained pointer for the new frame, even if it did not move.
@@ -653,22 +746,17 @@ func (c *Context) updateHot() {
 }
 
 func (r *Runner) build() {
+	r.markAllDirty()
+	r.walkRound()
+}
+
+func (r *Runner) resetBuild() {
 	c := r.c
 	if h := c.terminalFocus; h != nil {
 		clear(h.handlers)
 	}
 	c.pass++
 	c.stashShifts()
-	clear(c.counters)
-	c.resetRootEnv()
-	c.beginNodeReuse()
-	c.root = c.takeNode(hashID("root"))
-	resetNode(c.root)
-	c.root.id = hashID("root")
-	c.root.ln.Ref = c.root
-	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
-	c.stampEnv(c.root)
-	c.cur, c.scope = c.root, c.root.id
 	c.overlays = c.overlays[:0]
 	c.curOverlay = 0
 	c.escNext = 0
@@ -681,8 +769,24 @@ func (r *Runner) build() {
 	c.ime.imagePaste = false
 	c.traps = c.traps[:0]
 	clear(c.semOver)
-	c.running = true
 	c.deferred = c.deferred[:0]
+}
+
+func (r *Runner) buildRoot() {
+	c := r.c
+	s := c.rootScope
+	c.rs = s
+	s.runs++
+	clear(s.counters)
+	c.resetRootEnv()
+	c.beginNodeReuse()
+	c.root = c.takeNode(s.ns)
+	resetNode(c.root)
+	c.root.id = s.ns
+	c.root.ln.Ref = c.root
+	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
+	c.stampEnv(c.root)
+	c.cur, c.scope = c.root, c.root.id
 	r.page(c)
 	c.useEnv(c.rootEnvPtr()) // global layers and layout start in the root scope
 	i := 0
@@ -695,7 +799,6 @@ func (r *Runner) build() {
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
 	c.checkShown()
-	c.running = false
 }
 
 func link(n *node) {

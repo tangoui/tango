@@ -10,6 +10,7 @@ type Graph struct {
 	inboxMu  sync.Mutex
 	inbox    []func()
 	draining bool // guarded by inboxMu
+	stopped  atomic.Bool
 	closed   atomic.Bool
 	wake     func()
 	waking   sync.WaitGroup
@@ -71,7 +72,7 @@ func (g *Graph) Post(fn func()) {
 // enqueue reserves a wake for the caller to deliver after releasing its locks.
 func (g *Graph) enqueue(fn func()) bool {
 	g.inboxMu.Lock()
-	if g.closed.Load() {
+	if g.Stopped() {
 		g.inboxMu.Unlock()
 		return false
 	}
@@ -86,7 +87,7 @@ func (g *Graph) enqueue(fn func()) bool {
 
 func (g *Graph) signalWake() {
 	defer g.waking.Done()
-	if !g.Closed() {
+	if !g.Stopped() {
 		g.wake()
 	}
 }
@@ -94,7 +95,7 @@ func (g *Graph) signalWake() {
 // Drain executes inbox work in FIFO order, including work posted during Drain.
 func (g *Graph) Drain() (count int) {
 	g.inboxMu.Lock()
-	if g.draining || g.closed.Load() {
+	if g.draining || g.Stopped() {
 		g.inboxMu.Unlock()
 		return 0
 	}
@@ -125,16 +126,25 @@ func (g *Graph) Drain() (count int) {
 	}
 }
 
-// Close discards pending work and stops further posts and wake calls.
-func (g *Graph) Close() {
+// Stop discards queued work and prevents new posts and wakes. It can be
+// called from any goroutine. Work already running may finish.
+func (g *Graph) Stop() {
 	g.inboxMu.Lock()
-	if g.closed.Load() {
-		g.inboxMu.Unlock()
-		return
-	}
-	g.closed.Store(true)
+	g.stopped.Store(true)
 	g.inbox = nil
 	g.inboxMu.Unlock()
+}
+
+// Stopped reports whether the graph has stopped accepting posts.
+func (g *Graph) Stopped() bool { return g.stopped.Load() }
+
+// Close stops the graph and releases its nodes. It must be serialized with
+// all operations on the graph other than Stop, Post and source writes.
+func (g *Graph) Close() {
+	if g.Closed() {
+		return
+	}
+	g.Stop()
 	g.waking.Wait()
 	g.wake = nil
 	g.batch = nil
@@ -151,6 +161,7 @@ func (g *Graph) Close() {
 	g.computeds = nil
 	g.mirrors = nil
 	g.dirty = nil
+	g.closed.Store(true)
 }
 
 // Closed reports whether the graph has been closed.

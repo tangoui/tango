@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
+	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
@@ -146,8 +147,9 @@ type Context struct {
 	noBlur     bool
 	imageCache imageInvalidator // optional renderer cache capability
 
-	nodeIndex      map[ID]*node
-	nextNodeIndex  map[ID]*node
+	graph          *reactive.Graph
+	rs             *rscope
+	rootScope      *rscope
 	root           *node
 	cur            *node
 	avatarOverflow *avatarGroupOverflow
@@ -302,6 +304,8 @@ func newContext(th *theme.Theme) *Context {
 		overlayLayer:     map[ID]int{},
 		nextOverlayLayer: map[ID]int{},
 	}
+	c.rootScope = &rscope{counters: c.counters}
+	c.rs = c.rootScope
 	c.resetRootEnv()
 	return c
 }
@@ -418,7 +422,7 @@ func (c *Context) add(kind, label string) *node {
 	n := c.takeNode(id)
 	if n.kind != "" && (n.kind != kind || n.idLabel != label || n.parentID != c.scope || n.ordinal != len(c.cur.kids)) {
 		n = c.allocNode()
-		c.nextNodeIndex[id] = n
+		c.rs.nextNodes[id] = n
 	} else {
 		resetNode(n)
 	}

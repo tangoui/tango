@@ -4,25 +4,25 @@ package ui
 // widget identity contract; reusing by ID preserves interaction geometry while
 // each frame still resets all per-frame fields and child links.
 func (c *Context) beginNodeReuse() {
-	if c.nodeIndex == nil {
-		c.nodeIndex = map[ID]*node{}
-		c.nextNodeIndex = map[ID]*node{}
+	s := c.rs
+	if s.nodes == nil {
+		s.nodes = map[ID]*node{}
+		s.nextNodes = map[ID]*node{}
 		return
 	}
-	for k := range c.nodeIndex {
-		delete(c.nodeIndex, k)
-	}
-	c.nodeIndex, c.nextNodeIndex = c.nextNodeIndex, c.nodeIndex
+	clear(s.nodes)
+	s.nodes, s.nextNodes = s.nextNodes, s.nodes
 }
 func (c *Context) finishNodeReuse() {}
 func (c *Context) takeNode(id ID) *node {
-	if n := c.nodeIndex[id]; n != nil {
-		delete(c.nodeIndex, id)
-		c.nextNodeIndex[id] = n
+	s := c.rs
+	if n := s.nodes[id]; n != nil {
+		delete(s.nodes, id)
+		s.nextNodes[id] = n
 		return n
 	}
 	n := c.allocNode()
-	c.nextNodeIndex[id] = n
+	s.nextNodes[id] = n
 	return n
 }
 func resetNode(n *node) {

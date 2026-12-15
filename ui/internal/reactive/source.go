@@ -65,14 +65,21 @@ func (s *Source[T]) writeLocked(v T, update func(T) T, pending []*Graph) []*Grap
 	}
 	s.value = v
 	s.version++
+	live := s.subs[:0]
 	for _, m := range s.subs {
-		if !m.queued && !m.graph.Closed() {
+		if m.graph.Stopped() {
+			continue
+		}
+		live = append(live, m)
+		if !m.queued {
 			m.queued = true
 			if m.graph.enqueue(m.refresh) {
 				pending = append(pending, m.graph)
 			}
 		}
 	}
+	clear(s.subs[len(live):])
+	s.subs = live
 	return pending
 }
 
@@ -115,7 +122,9 @@ func (s *Source[T]) subscribe(g *Graph) *sourceMirror[T] {
 		s.mu.Unlock()
 		g.markChanged(&m.node)
 	}
-	s.subs = append(s.subs, m)
+	if !g.Stopped() {
+		s.subs = append(s.subs, m)
+	}
 	if g.mirrors == nil {
 		g.mirrors = make(map[sourceHandle]any)
 	}
