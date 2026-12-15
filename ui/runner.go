@@ -61,9 +61,11 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	tracedBuild bool
-	traceInput  int64
-	_           [0]func()
+	tracedBuild  bool
+	traceInput   int64
+	measureBuild bool
+	buildElapsed time.Duration
+	_            [0]func()
 
 	purity           purityState
 	c                *Context
@@ -425,7 +427,7 @@ func (r *Runner) Frame() error {
 	buildAt := wintrace.Stamp()
 	traceBuild := startuptrace.Enabled && !r.tracedBuild
 	var buildStart time.Time
-	if traceBuild {
+	if traceBuild || r.measureBuild {
 		buildStart = time.Now()
 	}
 	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
@@ -463,6 +465,9 @@ func (r *Runner) Frame() error {
 		r.clearFrameInput()
 	}
 	r.finishPurityFrame(rounds)
+	if r.measureBuild {
+		r.buildElapsed = time.Since(buildStart)
+	}
 	if c.graph.HasDirty() {
 		r.wakeSignals()
 	}
@@ -803,6 +808,7 @@ func (r *Runner) build() {
 
 func (r *Runner) resetBuild() {
 	c := r.c
+	c.hasScopeRegistrations = false
 	clear(c.roundScopes)
 	c.roundScopes = c.roundScopes[:0]
 	if h := c.terminalFocus; h != nil {

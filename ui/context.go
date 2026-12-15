@@ -151,27 +151,28 @@ type Context struct {
 	noBlur     bool
 	imageCache imageInvalidator // optional renderer cache capability
 
-	graph          *reactive.Graph
-	rs             *rscope
-	rootScope      *rscope
-	buildHost      *node
-	buildAt        int
-	ranScopes      []*rscope
-	roundScopes    []*rscope
-	recording      *scopeLog
-	effects        map[*reactive.Observer]*effectHook
-	effectQueue    []*effectHook
-	owner          map[ID]*rscope
-	inputReaders   [6]map[*rscope]struct{}
-	root           *node
-	cur            *node
-	avatarOverflow *avatarGroupOverflow
-	pairW          map[text.Style]*pairWidths // label width estimates by style (text_estimate.go)
-	scope          ID
-	counters       map[ID]int
-	overlays       []*overlay
-	layer          int
-	globalLayers   [globalLayerCount]func(*Context)
+	graph                 *reactive.Graph
+	rs                    *rscope
+	rootScope             *rscope
+	buildHost             *node
+	buildAt               int
+	ranScopes             []*rscope
+	roundScopes           []*rscope
+	recording             *scopeLog
+	hasScopeRegistrations bool
+	effects               map[*reactive.Observer]*effectHook
+	effectQueue           []*effectHook
+	owner                 map[ID]*rscope
+	inputReaders          [6]map[*rscope]struct{}
+	root                  *node
+	cur                   *node
+	avatarOverflow        *avatarGroupOverflow
+	pairW                 map[text.Style]*pairWidths // label width estimates by style (text_estimate.go)
+	scope                 ID
+	counters              map[ID]int
+	overlays              []*overlay
+	layer                 int
+	globalLayers          [globalLayerCount]func(*Context)
 
 	states map[ID]*stateEntry
 	anims  map[animKey]*anim

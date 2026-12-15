@@ -18,6 +18,9 @@ func (l *scopeLog) clear() {
 func (c *Context) record(entry logEntry) {
 	if c.recording != nil {
 		c.recording.entries = append(c.recording.entries, entry)
+		if entry.child == nil {
+			c.hasScopeRegistrations = true
+		}
 	}
 }
 
@@ -27,11 +30,13 @@ func (l *scopeLog) replay(c *Context) {
 		case entry.child != nil:
 			c.walkScope(entry.child)
 		case entry.lazy != nil:
+			c.hasScopeRegistrations = true
 			z := entry.lazy
 			if z.wasDeferred {
 				c.deferred = append(c.deferred, z.replay)
 			}
 		default:
+			c.hasScopeRegistrations = true
 			entry.apply(c)
 		}
 	}

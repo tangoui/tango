@@ -240,24 +240,34 @@ func (s *rscope) commitOutput(kids []*node, slots []*scopeSlot) {
 	s.scratch = host.kids
 	newSlots := host.slots
 	delta := len(s.scratch) - oldCount
-	host.kids = slices.Replace(kids, at, at+oldCount, s.scratch...)
+	if delta == 0 {
+		copy(kids[at:at+oldCount], s.scratch)
+		host.kids = kids
+	} else {
+		host.kids = slices.Replace(kids, at, at+oldCount, s.scratch...)
+		for index := at + len(s.scratch); index < len(host.kids); index++ {
+			host.kids[index].ordinal = index
+		}
+	}
 	clear(s.tops)
 	s.tops = append(s.tops[:0], s.scratch...)
-	for index := at + len(s.tops); index < len(host.kids); index++ {
-		host.kids[index].ordinal = index
+	host.slots = slots
+	if delta != 0 || len(s.kidByID) != 0 {
+		start := slices.Index(slots, s.slot) + 1
+		end := start
+		for end < len(slots) && slots[end].s.descendsFrom(s) {
+			end++
+		}
+		for _, slot := range newSlots {
+			slot.at += at
+		}
+		if delta != 0 {
+			for _, slot := range slots[end:] {
+				slot.at += delta
+			}
+		}
+		host.slots = slices.Replace(slots, start, end, newSlots...)
 	}
-	start := slices.Index(slots, s.slot) + 1
-	end := start
-	for end < len(slots) && slots[end].s.descendsFrom(s) {
-		end++
-	}
-	for _, slot := range newSlots {
-		slot.at += at
-	}
-	for _, slot := range slots[end:] {
-		slot.at += delta
-	}
-	host.slots = slices.Replace(slots, start, end, newSlots...)
 	for p := s.parent; p != nil && p.host == host; p = p.parent {
 		start := p.slot.at
 		clear(p.tops)
@@ -305,22 +315,30 @@ func (r *Runner) walkRound() bool {
 	c.graph.Drain()
 	var scratch [1]*reactive.Observer
 	batch := c.graph.TakeDirtyInto(scratch[:])
-	hasBuild := r.purityProbe()
+	probed := r.purityProbe()
+	var pending *reactive.Observer
+	buildCount := 0
 	for _, observer := range batch {
 		if h := c.effects[observer]; h != nil {
 			c.queueEffect(h)
 		} else {
-			hasBuild = true
+			buildCount++
+			pending = observer
 		}
 	}
-	if !hasBuild {
+	if buildCount == 0 && !probed {
 		return false
 	}
+	replay := c.hasScopeRegistrations || probed || buildCount != 1
 	r.resetBuild()
 	c.running = true
 	defer func() { c.running, c.recording = false, nil }()
 	runs := c.rootScope.runs
-	c.walkScope(c.rootScope)
+	if replay {
+		c.walkScope(c.rootScope)
+	} else {
+		pending.Run()
+	}
 	if c.rootScope.runs == runs {
 		r.finishBuild()
 	}
