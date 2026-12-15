@@ -138,6 +138,27 @@ func TestCloseReleasesGraphWithoutFurtherFrames(t *testing.T) {
 	if wg.Value() != nil { t.Fatal("closed runner's graph still reachable") }
 }
 
+func TestCloseDuringBuildCleansUpWhenFrameExits(t *testing.T) { // -race
+	shared := NewSignal(1)
+	inBuild, release := make(chan struct{}), make(chan struct{})
+	first := true
+	d := NewDriver(func(c *Context) {
+		_ = shared.Get(c)
+		if first { first = false; return }
+		close(inBuild); <-release // 第二帧停在构建中
+	}, DriverOptions{})
+	d.Frame()
+	g := d.Runner().c.graph
+	frameDone := make(chan struct{})
+	go func() { d.Runner().Invalidate(); d.Frame(); close(frameDone) }()
+	<-inBuild
+	d.Runner().Close() // 帧还在构建：不得等待、不得立即释放图
+	if g.Closed() { t.Fatal("graph closed while a frame was still building") }
+	close(release); <-frameDone
+	if !g.Closed() { t.Fatal("frame exit must run the pending graph close") }
+	if n := shared.src.SubscriberCount(); n != 0 { t.Fatalf("still subscribed: %d", n) }
+}
+
 func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
 	builds := 0
 	d := NewDriver(func(c *Context) { builds++; c.invalid = true }, DriverOptions{})
@@ -150,26 +171,26 @@ func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
 
 - [ ] **Step 2: 运行确认失败**
 
-Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestCloseReleases|TestInvalidFlag' -count=1`
+Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestCloseReleases|TestCloseDuringBuild|TestInvalidFlag' -count=1`
 Expected: FAIL（`sigPending` 未定义）
 
 - [ ] **Step 3: 实现**
 
 - `NewRunner` 建图：`reactive.NewGraph(func(){ if r.closed.Load() { return }; r.sigPending.Store(true); if w := r.win; w != nil { w.Invalidate() } })`；建根作用域（depth 0，body 为 `r.page(c)`）。
-- **关闭（第二次预检后定稿）**：`Runner.Close` 仍可从任意 goroutine 调用。它先调内核新增的 `Graph.Stop()`（任意 goroutine：停止接收 `Post`、丢弃收件箱、不再唤醒；把 1a `Close` 里加锁的那一段拆出来），然后**安排一次且仅一次**的 `r.closeGraph()`（`sync.Once` 包住 `Graph.Close()` 与从「图→Context」映射中删除本图）：
-  1. 绑定了 UI 线程（`r.thread`）且 `t.Post(r.closeGraph)` 成功：在 UI 线程执行；
-  2. 否则有 `UIPoster`：`p.PostUI(r.closeGraph)`；
-  3. 否则（无头 Runner、Driver，或 UI 线程已停止、`Post` 失败）：在调用方直接执行。此时不会有并发的 `Frame`：无头 Runner 的既有契约是调用方就在 UI 线程上，线程已停止则不再有帧。
-  - 另外 `Frame` 开头发现已关闭时也调用 `r.closeGraph()`（幂等）。
-  - 注意 `Runner.Post` 在关闭后会丢弃任务，所以这里不能用它，要直接调用线程或 poster。
-  - 跨图共享的结构（`Source` 订阅表、`Computed` 每图实例表）本来就有自己的锁，`Graph.Close` 释放它们是线程安全的。图内部节点只在没有并发帧时才释放，由上面的调度保证。
+- **关闭（第三次预检后定稿：帧准入与关闭交接）**：`Runner.Close` 仍可从任意 goroutine 调用，且**不等待**正在运行的页面（避免页面等待关闭返回时死锁）。
+  - `Runner` 增加 `life sync.Mutex`、`inUI int`、`closePending bool`、`graphClosed bool`。
+  - 所有会读写图的 UI 线程入口（`Frame`，以及 `Post` 投递的任务执行体）都用 `enterUI()/exitUI()` 包住：`enterUI` 加锁，若已关闭则返回 false（调用方直接返回，但若图尚未清理且 `inUI == 0` 则由它执行清理），否则 `inUI++`；`exitUI` 加锁 `inUI--`，若 `inUI == 0 && closePending` 则取走标记，解锁后执行 `closeGraph()`。
+  - `Close`：先 `Graph.Stop()`（任意 goroutine：停止接收 `Post`、丢弃收件箱、不再唤醒；从 1a `Close` 中把加锁那段拆出来），再加锁：若 `inUI > 0` 置 `closePending = true` 后返回（由正在运行的帧在退出时清理）；否则标记 `graphClosed` 后解锁，在调用方直接执行 `closeGraph()`。
+  - `closeGraph()`：`Graph.Close()` + 从「图→Context」映射删除本图；由上面的锁保证只执行一次、且不与任何 UI 入口重叠。
+  - 不再依赖 UI 线程投递或 `UIPoster`（`Thread.Stop` 后仍可能在跑最后一帧、宿主 closing 后 `PostUI` 会丢弃，二者都不能作为清理入口）。
+  - 跨图共享的结构（`Source` 订阅表、`Computed` 每图实例表）有自己的锁，`Graph.Close` 释放它们线程安全。
 - `Frame` 中把 `for pass := 0; ; pass++ { build ... }` 换成：按 Global Constraints 的「帧起因判定」决定定向还是 `markAllDirty()`（`targeted := (sigPending || schedPending) && !invalidated && !had && !animatingAtStart && 尺寸/缩放/安全区/键盘遮挡/主题与上一帧相同`；本任务还没有 `schedPending`，按 false）。然后最多 3 轮 `walkRound()`；第 2 轮起先 `clearFrameInput()`；按「输入帧的第二轮」规则，消费过输入的那一轮之后把其运行过的作用域再标脏；本轮内 `c.invalid` 被置位则 `markAllDirty()`。
 - `build()` 拆成「本轮重置」与「walk」两半；`c.pass++` 每轮一次。归属要分清：根节点与构建游标的重置（:662-671 的 `counters`、`resetRootEnv`、节点复用、`c.root`/`c.cur`/`c.scope`）属于**根作用域运行**，只在根作用域重跑时做；注册表类重置（:672-685 的 `overlays`、`escNext`/`escPending`、`backNext`、`shortcutCaptureNext`、`wantText`、`ime.want`/`imagePaste`、`traps`、`semOver`、`deferred`，以及 :657 的终端 handler）属于**本轮重置**，有脏作用域的每一轮都做。
 - `node_reuse.go`：节点复用池改为挂在 `c.rs` 上（`beginNodeReuse` 在作用域开始运行时做，`takeNode` 查 `c.rs.nodes`）。本任务只有根作用域，行为不变。
 
 - [ ] **Step 4: 运行确认通过并跑全量**
 
-Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestCloseReleases|TestInvalidFlag' -count=1 && go test ./ui/... -count=1 && go test ./ui/internal/reactive/ -race -count=3`
+Run: `go test ./ui/ -run 'TestRootSkips|TestInvalidateRebuilds|TestEventFrame|TestExplicitFrame|TestCloseReleases|TestCloseDuringBuild|TestInvalidFlag' -count=1 && go test ./ui/... -count=1 && go test ./ui/internal/reactive/ -race -count=3`
 Expected: PASS（全量无回归）
 
 - [ ] **Step 5: 提交**
