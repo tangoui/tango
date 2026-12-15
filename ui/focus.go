@@ -26,6 +26,9 @@ type trapEntry struct {
 func (c *Context) TrapFocus(panel ID) {
 	if panel != 0 {
 		c.traps = append(c.traps, panel)
+		if c.recording != nil {
+			c.record(logEntry{apply: func(c *Context) { c.traps = append(c.traps, panel) }})
+		}
 	}
 }
 

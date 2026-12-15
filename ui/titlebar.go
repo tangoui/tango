@@ -413,11 +413,10 @@ func (t *TitleBarW) build() {
 	if f != nil && t.frame == nil && !t.manual {
 		// The host may start the move itself (Runner.DragRegions); a
 		// double click there still maximizes or restores.
-		if c.dragBars.pass != c.pass {
-			c.dragBars.pass = c.pass
-			c.dragBars.nodes = c.dragBars.nodes[:0]
+		c.dragBars.add(c.pass, n)
+		if c.recording != nil {
+			c.record(logEntry{apply: func(c *Context) { c.dragBars.add(c.pass, n) }})
 		}
-		c.dragBars.nodes = append(c.dragBars.nodes, n)
 	}
 	if a := c.hostBarAct; a.act != "" {
 		if r, ok := c.rects[n.id]; ok && r.Contains(a.pos) {

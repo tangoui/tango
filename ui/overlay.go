@@ -155,6 +155,9 @@ func Overlay(c *Context, o OverlayOptions, fn func(), opts ...layout.Option) *Bo
 	ov := &overlay{root: root, opts: o, rtl: c.IsRTL()}
 	root.ln.RTL = ov.rtl
 	c.overlays = append(c.overlays, ov)
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.overlays = append(c.overlays, ov) }})
+	}
 	c.cur, c.scope, c.curOverlay = root, root.id, root.id
 	fn()
 	c.cur, c.scope, c.curOverlay = prev, prevScope, prevOv

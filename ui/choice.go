@@ -43,15 +43,17 @@ func Opts(labels ...string) []Option {
 // the node environment (theme, direction), so nodes the deferred build adds
 // belong to the scope the widget was created in.
 type lazy struct {
-	c      *Context
-	n      *node
-	fn     func()
-	ov     ID   // overlay being built when the widget was created
-	env    *env // scope the widget was created in
-	rs     *rscope
-	cfg    navConfig
-	hasCfg bool
-	done   bool
+	c           *Context
+	n           *node
+	fn          func()
+	ov          ID   // overlay being built when the widget was created
+	env         *env // scope the widget was created in
+	rs          *rscope
+	cfg         navConfig
+	hasCfg      bool
+	done        bool
+	wasDeferred bool
+	log         scopeLog
 }
 
 func (c *Context) lazy(n *node, fn func()) *lazy {
@@ -59,9 +61,24 @@ func (c *Context) lazy(n *node, fn func()) *lazy {
 	if cf := c.navConfig(); cf != nil {
 		z.cfg, z.hasCfg = *cf, true
 	}
-	c.deferred = append(c.deferred, z.run)
+	c.deferred = append(c.deferred, z.runDeferred)
+	c.record(logEntry{lazy: z})
 	return z
 }
+
+func (z *lazy) runDeferred() {
+	if z.done {
+		return
+	}
+	z.wasDeferred = true
+	c := z.c
+	previous := c.recording
+	c.recording = &z.log
+	defer func() { c.recording = previous }()
+	z.rs.obs.TrackMore(z.run)
+}
+
+func (z *lazy) replay() { z.log.replay(z.c) }
 
 func (z *lazy) run() {
 	if z.done {

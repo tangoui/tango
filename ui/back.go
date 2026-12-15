@@ -37,7 +37,12 @@ func (c *Context) WantBack() bool { return c.escTop > 0 || c.backClaimed }
 // above it and take Escape first). Call it every frame the page has
 // something Back should undo, typically an in-page navigation stack that
 // is not at its root.
-func (c *Context) ClaimBack() { c.backNext = true }
+func (c *Context) ClaimBack() {
+	c.backNext = true
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.backNext = true }})
+	}
+}
 
 // updateBack publishes WantBack to the window after a frame.
 func (r *Runner) updateBack() {

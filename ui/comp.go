@@ -29,6 +29,7 @@ func Comp[P comparable](c *Context, fn func(c *Context, p P), p P) {
 	c.mountScope(s, entry)
 	if keep {
 		s.retainOutput(oldHost, s.slot.at-oldSlot.at)
+		s.log.replay(c)
 		return
 	}
 	s.props = p

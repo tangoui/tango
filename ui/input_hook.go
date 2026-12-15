@@ -18,6 +18,9 @@ func (c *Context) TerminalEvents(id ID, fn func(input.Event) bool) {
 		c.terminalEvents = make(map[ID]func(input.Event) bool)
 	}
 	c.terminalEvents[id] = fn
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.terminalEvents[id] = fn }})
+	}
 }
 
 type terminalFocusHooks struct {
@@ -42,6 +45,9 @@ func (c *Context) TerminalFocus(id ID, fn func(bool)) {
 		c.terminalFocus = &terminalFocusHooks{handlers: make(map[ID]func(bool))}
 	}
 	c.terminalFocus.handlers[id] = fn
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.terminalFocus.handlers[id] = fn }})
+	}
 }
 
 func (h *terminalFocusHooks) dispatch(focused ID) {
@@ -55,5 +61,4 @@ func (h *terminalFocusHooks) dispatch(focused ID) {
 		h.previous(false)
 	}
 	h.active, h.previous = focused, next
-	clear(h.handlers)
 }

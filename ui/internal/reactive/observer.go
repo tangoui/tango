@@ -51,6 +51,24 @@ func (o *Observer) Run() {
 	o.graph.withObserver(&o.node, o.run)
 }
 
+// TrackMore attributes deferred reads to an observer's current run.
+// The next Run refreshes both the immediate and deferred dependencies.
+func (o *Observer) TrackMore(fn func()) {
+	g := o.graph
+	if o.disposed || g.Closed() {
+		return
+	}
+	if len(g.stack) != 0 && g.stack[len(g.stack)-1] == &o.node {
+		fn()
+		return
+	}
+	cursor := o.cursor
+	o.cursor = len(o.sources)
+	g.stack = append(g.stack, &o.node)
+	defer g.endRun(&o.node, runToken{cursor: cursor})
+	fn()
+}
+
 // Dirty reports whether the observer needs to rerun or confirm its sources.
 func (o *Observer) Dirty() bool {
 	return !o.disposed && !o.graph.Closed() && o.state != stateClean

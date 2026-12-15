@@ -132,6 +132,9 @@ func (c *Context) Semantics(id ID, role a11y.Role, name string, states ...a11y.S
 		c.semOver = map[ID]semOverride{}
 	}
 	c.semOver[id] = o
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.semOver[id] = o }})
+	}
 }
 
 // Semantics sets the box's role and accessible name (an empty name is

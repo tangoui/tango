@@ -155,6 +155,7 @@ type Context struct {
 	buildHost      *node
 	buildAt        int
 	ranScopes      []*rscope
+	recording      *scopeLog
 	root           *node
 	cur            *node
 	avatarOverflow *avatarGroupOverflow
@@ -598,6 +599,10 @@ func (c *Context) CompositionFor(id ID) (string, int) {
 func (c *Context) WantTextInput(caret geom.Rect) {
 	c.wantText = true
 	c.textCaret = c.screenRect(caret)
+	if c.recording != nil {
+		caret = c.textCaret
+		c.record(logEntry{apply: func(c *Context) { c.wantText, c.textCaret = true, caret }})
+	}
 }
 
 // Pointer returns the pointer position and whether it is inside the window.

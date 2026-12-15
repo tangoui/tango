@@ -21,6 +21,7 @@ type rscope struct {
 	counters         map[ID]int
 	nodes, nextNodes map[ID]*node
 	entry            scopeEntry
+	log              scopeLog
 	depth            int
 	runs, mountedAt  uint64
 	body             func()
@@ -91,6 +92,7 @@ func (c *Context) mountScope(s *rscope, entry scopeEntry) {
 	s.host, s.entry = c.cur, entry
 	s.slot = &scopeSlot{at: len(c.cur.kids), s: s}
 	c.cur.slots = append(c.cur.slots, s.slot)
+	c.record(logEntry{child: s})
 }
 
 func (s *rscope) retainOutput(oldHost *node, offset int) {
@@ -116,6 +118,8 @@ func (s *rscope) retainSlots(oldHost, host *node, offset int) {
 
 func (c *Context) beginScope(s *rscope) {
 	s.runs++
+	s.log.clear()
+	c.recording = &s.log
 	clear(s.kids)
 	s.kids = s.kids[:0]
 	clear(s.counters)
@@ -130,8 +134,12 @@ func (c *Context) runScope(s *rscope) {
 	inline := s.inline
 	s.inline = false
 	prev, cur, id := c.rs, c.cur, c.scope
+	recording := c.recording
 	c.cur, c.scope = s.host, s.ns
-	defer func() { c.rs, c.cur, c.scope = prev, cur, id }()
+	defer func() {
+		c.rs, c.cur, c.scope = prev, cur, id
+		c.recording = recording
+	}()
 	if inline {
 		c.beginScope(s)
 		s.body()
@@ -210,6 +218,7 @@ func (s *rscope) dispose() {
 	s.kids, s.kidByID = nil, nil
 	s.nodes, s.nextNodes = nil, nil
 	s.tops, s.scratch = nil, nil
+	s.log.entries = nil
 	s.host, s.slot, s.body = nil, nil, nil
 }
 
@@ -234,13 +243,9 @@ func (r *Runner) walkRound() bool {
 	}
 	r.resetBuild()
 	c.running = true
-	defer func() { c.running = false }()
+	defer func() { c.running, c.recording = false, nil }()
 	runs := c.rootScope.runs
-	for _, observer := range batch {
-		if observer.Dirty() {
-			observer.Run()
-		}
-	}
+	c.walkScope(c.rootScope)
 	if c.rootScope.runs == runs {
 		r.finishBuild()
 	}

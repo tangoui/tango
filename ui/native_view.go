@@ -46,14 +46,22 @@ func NativeView(c *Context, key string, opts ...layout.Option) *NativeViewW {
 	n.ownKeys = true
 	n.setRole(a11y.RoleGroup)
 	n.aKbd = true
-	if c.natives.pass != c.pass {
-		c.natives.pass = c.pass
-		c.natives.nodes = c.natives.nodes[:0]
+	c.natives.add(c.pass, n)
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.natives.add(c.pass, n) }})
 	}
-	c.natives.nodes = append(c.natives.nodes, n)
 	w := &NativeViewW{Box: b}
 	w.ia = c.interact(n, true, input.CursorDefault)
 	return w
+}
+
+func (s *nativeState) add(pass uint64, n *node) {
+	if s.pass != pass {
+		s.pass = pass
+		clear(s.nodes)
+		s.nodes = s.nodes[:0]
+	}
+	s.nodes = append(s.nodes, n)
 }
 
 // Focusable puts the box in the Tab order (the default) or takes it out.

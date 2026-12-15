@@ -24,6 +24,13 @@ type tabCapture struct {
 func (c *Context) CaptureTab(id ID) {
 	if id != 0 && c.focus == id {
 		c.tabCap.next = id
+		if c.recording != nil {
+			c.record(logEntry{apply: func(c *Context) {
+				if c.focus == id {
+					c.tabCap.next = id
+				}
+			}})
+		}
 	}
 }
 

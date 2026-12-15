@@ -28,6 +28,13 @@ type escapeClaim struct {
 func (c *Context) ClaimEscape(id ID) {
 	if id != 0 && c.focus == id {
 		c.escClaim.next = id
+		if c.recording != nil {
+			c.record(logEntry{apply: func(c *Context) {
+				if c.focus == id {
+					c.escClaim.next = id
+				}
+			}})
+		}
 	}
 }
 

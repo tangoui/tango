@@ -59,6 +59,7 @@ func (c *Context) escapeAt(layer int) bool {
 // panel as a listener). panel is the overlay's box ID (Overlay(...).ID());
 // before the panel was first painted the caller's own layer is used.
 func (c *Context) EscapeAt(panel ID) bool {
+	c.recordEscapePanel(panel)
 	l := c.layerOf(panel)
 	if l < 0 {
 		// Not painted yet (opened this frame, or built before its panel in
@@ -74,7 +75,16 @@ func (c *Context) EscapeAt(panel ID) bool {
 // widget, routed like EscapeAt using the layer the caller is being built
 // in. Overlays that check Escape outside their own content (after building
 // the panel) must use EscapeAt with the panel ID instead.
-func (c *Context) Escape() bool { return c.escapeAt(c.buildLayer()) }
+func (c *Context) Escape() bool {
+	c.recordEscapePanel(c.curOverlay)
+	return c.escapeAt(c.buildLayer())
+}
+
+func (c *Context) recordEscapePanel(panel ID) {
+	if panel != 0 && c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.escPending = append(c.escPending, panel) }})
+	}
+}
 
 // PressedOutside reports whether the primary button went down this frame
 // outside the last-frame rectangles of all ids and not on a layer above

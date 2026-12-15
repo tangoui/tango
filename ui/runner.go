@@ -442,6 +442,7 @@ func (r *Runner) Frame() error {
 		c.ime.aware = r.editAware
 		c.tabCap.next = c.tabCap.cur
 		c.escClaim.next = c.escClaim.cur
+		c.backNext = c.backClaimed
 	}
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
@@ -758,6 +759,7 @@ func (r *Runner) resetBuild() {
 	if h := c.terminalFocus; h != nil {
 		clear(h.handlers)
 	}
+	clear(c.terminalEvents)
 	c.pass++
 	c.stashShifts()
 	c.overlays = c.overlays[:0]
@@ -802,6 +804,7 @@ func (r *Runner) finishBuild() {
 		}
 	}
 	runDeferred()
+	c.recording = nil
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
 	c.checkShown()

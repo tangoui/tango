@@ -40,7 +40,12 @@ type imeState struct {
 // WantImagePaste tells the host that the focused text field can handle
 // image-only Paste. Call alongside WantTextInput on each active frame.
 // The host still delivers the regular Paste shortcut.
-func (c *Context) WantImagePaste() { c.ime.imagePaste = true }
+func (c *Context) WantImagePaste() {
+	c.ime.imagePaste = true
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.ime.imagePaste = true }})
+	}
+}
 
 // WantTextInputState is WantTextInput for a field that describes its text
 // to the input method: st carries the text around the selection (rune
@@ -49,6 +54,9 @@ func (c *Context) WantImagePaste() { c.ime.imagePaste = true }
 func (c *Context) WantTextInputState(caret geom.Rect, st input.TextInputState) {
 	c.WantTextInput(caret)
 	c.ime.want, c.ime.st = true, st
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) { c.ime.want, c.ime.st = true, st }})
+	}
 }
 
 // TextEditsFor returns, in arrival order, the input.TextEdit and
@@ -60,6 +68,13 @@ func (c *Context) TextEditsFor(id ID) []input.Event {
 		return nil
 	}
 	c.ime.aware = id
+	if c.recording != nil {
+		c.record(logEntry{apply: func(c *Context) {
+			if c.focus == id {
+				c.ime.aware = id
+			}
+		}})
+	}
 	ev := c.ime.edits
 	c.ime.edits = nil
 	return ev

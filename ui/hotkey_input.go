@@ -181,6 +181,14 @@ func (w *HotkeyInputW) build() {
 	}
 	if focused && st.recording {
 		c.shortcutCaptureNext = f.id
+		if c.recording != nil {
+			id := f.id
+			c.record(logEntry{apply: func(c *Context) {
+				if c.focus == id && !c.winBlurred {
+					c.shortcutCaptureNext = id
+				}
+			}})
+		}
 	}
 	if w.conflict != nil && *w.val != "" {
 		w.msg = w.conflict(*w.val)
