@@ -119,7 +119,7 @@ Expected: FAIL（`sigPending` 未定义）
 
 - `NewRunner` 建图：`reactive.NewGraph(func(){ r.sigPending.Store(true); if w := r.win; w != nil { w.Invalidate() } })`；建根作用域（depth 0，body 为 `r.page(c)`）；`Close` 关闭图。
 - `Frame` 中把 `for pass := 0; ; pass++ { build ... }` 换成：先判定本帧是否「只有信号唤醒」——`onlySignals := r.sigPending.Swap(false) && !invalidated && !had && !animatingAtStart && 尺寸/缩放/安全区/键盘遮挡/主题与上一帧相同`；不是 `onlySignals` 时 `markAllDirty()`。然后最多 3 轮 `walkRound()`，第 2 轮起先 `clearFrameInput()`（与现在第 2 次 build 起看不到输入一致）；本轮内 `c.invalid` 被置位则 `markAllDirty()` 进入下一轮。
-- `build()` 拆成「本轮重置」与「walk」两半；`c.pass++` 每轮一次。
+- `build()` 拆成「本轮重置」与「walk」两半；`c.pass++` 每轮一次。归属要分清：根节点与构建游标的重置（:662-671 的 `counters`、`resetRootEnv`、节点复用、`c.root`/`c.cur`/`c.scope`）属于**根作用域运行**，只在根作用域重跑时做；注册表类重置（:672-685 的 `overlays`、`escNext`/`escPending`、`backNext`、`shortcutCaptureNext`、`wantText`、`ime.want`/`imagePaste`、`traps`、`semOver`、`deferred`，以及 :657 的终端 handler）属于**本轮重置**，有脏作用域的每一轮都做。
 - `node_reuse.go`：节点复用池改为挂在 `c.rs` 上（`beginNodeReuse` 在作用域开始运行时做，`takeNode` 查 `c.rs.nodes`）。本任务只有根作用域，行为不变。
 
 - [ ] **Step 4: 运行确认通过并跑全量**
@@ -483,6 +483,8 @@ walk(s):
       else: e.apply(c)                                                  // 把注册重新写进 Context
 ```
 
+  - **延迟构建阶段的注册单独记录**：`lazy`（67 处，choice.go:56）在整页构建之后才运行，其中产生的注册（例如 Select 下拉在 lazy 里打开的弹层）在整树重建时排在所有页面阶段注册之后。因此每个作用域另有 `deferLog`，记录其 lazy 运行期间的注册及其在 `deferred` 队列中的先后。walk 之后的延迟阶段按 `deferred` 队列原有顺序执行：运行过的作用域执行自己本轮登记的 lazy，被跳过的作用域在相同位置重放 `deferLog`。嵌套 lazy（lazy 里再登记 lazy）按现在的「追加到队尾」规则排序。最终注册顺序必须与整树重建逐项一致（弹层顺序就是叠放顺序）。
+
   根作用域每轮从 `walk(root)` 开始；本轮重置（Task 1）之后注册表为空，因此「运行的写新的、跳过的重放旧的」按树序合成出与整树重建相同的注册表，弹层下标、Esc 层次随之一致。重放弹层时把 `c.curOverlay` 设为该弹层下标，使其内部子作用域的 `entry.overlay` 能查到下标。
 
 - [ ] **Step 1: 写失败测试**
@@ -524,7 +526,7 @@ func TestRegistriesMatchFullRebuild(t *testing.T) {
 }
 ```
 
-（`TestRegistriesMatchFullRebuild` 的页面体由实现者按注释写；该测试是本任务的主断言，必须覆盖上面列出的每一种持久注册。）
+（`TestRegistriesMatchFullRebuild` 的页面体由实现者按注释写；该测试是本任务的主断言，必须覆盖上面列出的每一种持久注册，并且必须包含：前一个作用域里由 lazy 打开的弹层（如打开状态的 Select 下拉）加后一个兄弟作用域里的普通弹层，用来验证延迟阶段注册的顺序。）
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -829,7 +831,7 @@ git add ui api && git -c user.name=tango -c user.email=903300326@qq.com commit -
 **Interfaces:**
 - Consumes: Task 3–7。
 - Produces:
-  - `func (r *Runner) purityProbe()` — 开发版：在没有其他作用域变脏的帧里（空闲时每约 1 秒安排一帧），按轮转选一个未脏的作用域强制重跑，比较重跑前后其子树的结构签名（节点 id、kind、label、子节点顺序）与随后一次绘制的节点指纹（复用 damage.go 的指纹）；不同即按创建位置报告一次（`log.Printf("tango: scope at %s read state outside signals", site)`），同一位置只报一次。
+  - `func (r *Runner) purityProbe()` — 开发版：**不主动请求帧**（否则开发版应用会每秒被唤醒，也会让 `Driver.NeedsFrame` 一类断言失效），只搭乘本来就要发生、且没有作用域变脏的帧（如仅绘制或动画帧）。按时钟每约 1 秒最多探测一次，轮转选一个未脏的作用域强制重跑，比较重跑前后其子树的结构签名（节点 id、kind、label、子节点顺序）与随后一次绘制的节点指纹（复用 damage.go 的指纹）；不同即按创建位置报告一次（`log.Printf("tango: scope at %s read state outside signals", site)`），同一位置只报一次。
   - 发布版 `purityProbe` 为空函数，不分配。
   - `var purityReport func(site string)` — 测试钩子，默认打印日志。
 
