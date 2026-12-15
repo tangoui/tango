@@ -108,6 +108,7 @@ func (s *Source[T]) subscribe(g *Graph) *sourceMirror[T] {
 		m.version = s.version
 		m.queued = false
 		s.mu.Unlock()
+		g.markChanged(&m.node)
 	}
 	s.subs = append(s.subs, m)
 	if g.mirrors == nil {
@@ -115,4 +116,12 @@ func (s *Source[T]) subscribe(g *Graph) *sourceMirror[T] {
 	}
 	g.mirrors[s] = m
 	return m
+}
+
+func (s *Source[T]) observerCount(g *Graph) int {
+	m, ok := g.mirrors[s].(*sourceMirror[T])
+	if !ok {
+		return 0
+	}
+	return len(m.observers)
 }

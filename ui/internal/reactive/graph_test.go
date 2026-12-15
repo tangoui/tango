@@ -65,3 +65,59 @@ func TestPostConcurrent(t *testing.T) {
 		t.Fatalf("ran %d", n.Load())
 	}
 }
+func TestConditionalDependencySwitch(t *testing.T) {
+	g := NewGraph(nil)
+	flag := NewSource(true, eqBool)
+	a := NewSource(1, eqInt)
+	b := NewSource(2, eqInt)
+	o := testObserver(g, func() {
+		if flag.Read(g) {
+			a.Read(g)
+		} else {
+			b.Read(g)
+		}
+	})
+	o.run()
+	flag.Set(false)
+	g.Drain()
+	o.run() // 现在依赖 flag、b
+	o.dirtyCount = 0
+	a.Set(10)
+	g.Drain()
+	if o.dirtyCount != 0 {
+		t.Fatal("old dependency a must be released")
+	}
+	b.Set(20)
+	g.Drain()
+	if o.dirtyCount != 1 {
+		t.Fatalf("dirty=%d, want 1", o.dirtyCount)
+	}
+}
+
+func TestDisposeRemovesEdges(t *testing.T) {
+	g := NewGraph(nil)
+	a := NewSource(1, eqInt)
+	o := testObserver(g, func() { a.Read(g) })
+	o.run()
+	g.dispose(o.n)
+	if got := a.observerCount(g); got != 0 {
+		t.Fatalf("source still holds %d observers", got)
+	}
+}
+
+type testObserverState struct {
+	n          *node
+	run        func()
+	dirtyCount int
+}
+
+func testObserver(g *Graph, fn func()) *testObserverState {
+	o := &testObserverState{n: &node{}}
+	o.n.onDirty = func() { o.dirtyCount++ }
+	o.run = func() {
+		token := g.beginRun(o.n)
+		defer g.endRun(o.n, token)
+		fn()
+	}
+	return o
+}

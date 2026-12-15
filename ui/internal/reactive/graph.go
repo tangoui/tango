@@ -16,18 +16,37 @@ type Graph struct {
 
 	batch   []func() // owner goroutine only
 	stack   []*node
+	cursor  int
 	mirrors map[any]any
 }
+
+const (
+	stateClean uint8 = iota
+	stateCheck
+	stateDirty
+)
 
 type node struct {
 	state     uint8
 	version   uint64
 	sources   []edge
-	observers []*node
+	observers []observerEdge
+	onDirty   func()
 }
 
 type edge struct {
-	source *node
+	source        *node
+	version       uint64
+	observerIndex int
+}
+
+type observerEdge struct {
+	target      *node
+	sourceIndex int
+}
+
+type runToken struct {
+	cursor int
 }
 
 // NewGraph creates a graph. Wake can run on any goroutine and must return
@@ -113,14 +132,100 @@ func (g *Graph) Closed() bool {
 	return g.closed.Load()
 }
 
-func (g *Graph) track(n *node) {}
+func (g *Graph) track(source *node) {
+	if len(g.stack) == 0 {
+		return
+	}
+	target := g.stack[len(g.stack)-1]
+	i := g.cursor
+	if i < len(target.sources) && target.sources[i].source == source {
+		target.sources[i].version = source.version
+	} else {
+		target.truncateSources(i)
+		target.sources = append(target.sources, edge{source, source.version, len(source.observers)})
+		source.observers = append(source.observers, observerEdge{target, i})
+	}
+	g.cursor++
+}
+
+func (g *Graph) beginRun(n *node) runToken {
+	token := runToken{cursor: g.cursor}
+	g.stack = append(g.stack, n)
+	g.cursor = 0
+	n.state = stateClean
+	return token
+}
+
+func (g *Graph) endRun(n *node, token runToken) {
+	n.truncateSources(g.cursor)
+	last := len(g.stack) - 1
+	g.stack[last] = nil
+	g.stack = g.stack[:last]
+	g.cursor = token.cursor
+}
 
 func (g *Graph) withObserver(n *node, fn func()) {
-	g.stack = append(g.stack, n)
-	defer func() {
-		last := len(g.stack) - 1
-		g.stack[last] = nil
-		g.stack = g.stack[:last]
-	}()
+	token := g.beginRun(n)
+	defer g.endRun(n, token)
 	fn()
+}
+
+func (g *Graph) markChanged(n *node) {
+	for _, edge := range n.observers {
+		invalidate(edge.target, stateDirty)
+	}
+}
+
+func invalidate(n *node, state uint8) {
+	previous := n.state
+	n.state = max(previous, state)
+	if n.onDirty != nil {
+		n.onDirty()
+		return
+	}
+	if previous == stateClean {
+		for _, edge := range n.observers {
+			invalidate(edge.target, stateCheck)
+		}
+	}
+}
+
+func (n *node) removeObserver(i int) {
+	last := len(n.observers) - 1
+	moved := n.observers[last]
+	n.observers[i] = moved
+	moved.target.sources[moved.sourceIndex].observerIndex = i
+	n.observers[last] = observerEdge{}
+	n.observers = n.observers[:last]
+}
+
+func (n *node) truncateSources(length int) {
+	for i := len(n.sources) - 1; i >= length; i-- {
+		link := n.sources[i]
+		link.source.removeObserver(link.observerIndex)
+		n.sources[i] = edge{}
+		n.sources = n.sources[:i]
+	}
+}
+
+func (g *Graph) dispose(n *node) {
+	n.truncateSources(0)
+	n.sources = nil
+	for len(n.observers) != 0 {
+		i := len(n.observers) - 1
+		link := n.observers[i]
+		n.observers[i] = observerEdge{}
+		n.observers = n.observers[:i]
+		sources := link.target.sources
+		index := link.sourceIndex
+		copy(sources[index:], sources[index+1:])
+		last := len(sources) - 1
+		sources[last] = edge{}
+		link.target.sources = sources[:last]
+		for j := index; j < last; j++ {
+			source := sources[j]
+			source.source.observers[source.observerIndex].sourceIndex = j
+		}
+	}
+	n.observers = nil
 }
