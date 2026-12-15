@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"reflect"
 	"slices"
 
 	"github.com/tangoui/tango/ui/internal/reactive"
@@ -23,6 +24,7 @@ type rscope struct {
 	depth            int
 	runs, mountedAt  uint64
 	body             func()
+	props            any
 	inline           bool
 	disposed         bool
 }
@@ -61,6 +63,14 @@ func (c *Context) useScopeEntry(e scopeEntry) {
 	c.avatarOverflow, c.curOverlay = e.avatarOverflow, e.overlay
 }
 
+func (e scopeEntry) equal(other scopeEntry) bool {
+	return e.env == other.env && e.th == other.th && e.rtl == other.rtl &&
+		(e.disabledDepth > 0) == (other.disabledDepth > 0) &&
+		e.itemStatus == other.itemStatus && e.avatarOverflow == other.avatarOverflow &&
+		e.overlay == other.overlay && e.hasNavCfg == other.hasNavCfg &&
+		(!e.hasNavCfg || reflect.DeepEqual(e.navCfg, other.navCfg))
+}
+
 func (c *Context) childScope(id ID) *rscope {
 	parent := c.rs
 	s := parent.kidByID[id]
@@ -77,10 +87,31 @@ func (c *Context) childScope(id ID) *rscope {
 	return s
 }
 
-func (c *Context) mountScope(s *rscope) {
-	s.host, s.entry = c.cur, c.scopeEntry()
+func (c *Context) mountScope(s *rscope, entry scopeEntry) {
+	s.host, s.entry = c.cur, entry
 	s.slot = &scopeSlot{at: len(c.cur.kids), s: s}
 	c.cur.slots = append(c.cur.slots, s.slot)
+}
+
+func (s *rscope) retainOutput(oldHost *node, offset int) {
+	host := s.host
+	host.kids = append(host.kids, s.tops...)
+	for i, n := range s.tops {
+		n.parent, n.ordinal = host, s.slot.at+i
+	}
+	s.retainSlots(oldHost, host, offset)
+}
+
+func (s *rscope) retainSlots(oldHost, host *node, offset int) {
+	for _, child := range s.kids {
+		if child.host != oldHost {
+			continue
+		}
+		child.host = host
+		child.slot.at += offset
+		host.slots = append(host.slots, child.slot)
+		child.retainSlots(oldHost, host, offset)
+	}
 }
 
 func (c *Context) beginScope(s *rscope) {

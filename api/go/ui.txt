@@ -398,6 +398,7 @@ pkg github.com/tangoui/tango/ui, func ColorPickerPanel(*Context, *ui/theme.Color
 pkg github.com/tangoui/tango/ui, func ColorPickerPanelGradient(*Context, *ui/theme.Gradient) *ColorPickerPanelW
 pkg github.com/tangoui/tango/ui, func Column(*Context, func(), ...ui/layout.Option) *Box
 pkg github.com/tangoui/tango/ui, func Command(*Context, []CommandItem) *CommandW
+pkg github.com/tangoui/tango/ui, func Comp[P comparable](*Context, func(*Context, P), P)
 pkg github.com/tangoui/tango/ui, func Compact(*Context) *CompactW
 pkg github.com/tangoui/tango/ui, func ConfigProvider(*Context) *ConfigProviderW
 pkg github.com/tangoui/tango/ui, func Confirm(*Context, ConfirmOptions) *ConfirmRef
