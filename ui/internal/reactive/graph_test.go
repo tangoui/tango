@@ -103,3 +103,35 @@ func TestDisposeRemovesEdges(t *testing.T) {
 		t.Fatalf("source still holds %d observers", got)
 	}
 }
+
+func TestDeepChainPropagationIterative(t *testing.T) {
+	const depth = 100_000
+	g := NewGraph(nil)
+	defer g.Close()
+	root, tail := deepChain(depth)
+	var got int
+	o := g.NewObserver(0, func() { got = tail.Read(g) })
+	o.Run()
+	if got != depth {
+		t.Fatalf("initial value = %d, want %d", got, depth)
+	}
+	root.Set(1)
+	g.Drain()
+	if dirty := g.TakeDirty(); !slices.Equal(dirty, []*Observer{o}) {
+		t.Fatalf("dirty queue = %v, want one tail observer", dirty)
+	}
+	o.Run()
+	if got != depth+1 {
+		t.Fatalf("updated value = %d, want %d", got, depth+1)
+	}
+}
+
+func deepChain(depth int) (*Source[int], *Computed[int]) {
+	root := NewSource(0, eqInt)
+	tail := NewComputed(func(g *Graph) int { return root.Read(g) + 1 }, eqInt)
+	for range depth - 1 {
+		parent := tail
+		tail = NewComputed(func(g *Graph) int { return parent.Read(g) + 1 }, eqInt)
+	}
+	return root, tail
+}

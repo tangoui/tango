@@ -15,13 +15,14 @@ type Graph struct {
 	wake     func()
 	waking   sync.WaitGroup
 
-	batch     []func() // owner goroutine only
-	stack     []*node
-	mirrors   map[sourceHandle]any
-	computeds map[computedHandle]any
-	observers map[*Observer]struct{}
-	dirty     []*Observer
-	nextSeq   uint64
+	batch      []func() // owner goroutine only
+	stack      []*node
+	dirtyStack []*node
+	mirrors    map[sourceHandle]any
+	computeds  map[computedHandle]any
+	observers  map[*Observer]struct{}
+	dirty      []*Observer
+	nextSeq    uint64
 }
 
 const (
@@ -161,6 +162,7 @@ func (g *Graph) Close() {
 	g.computeds = nil
 	g.mirrors = nil
 	g.dirty = nil
+	g.dirtyStack = nil
 	g.closed.Store(true)
 }
 
@@ -244,21 +246,40 @@ func (n *node) confirmSources() {
 
 func (g *Graph) markChanged(n *node) {
 	for _, edge := range n.observers {
-		invalidate(edge.target, stateDirty)
+		target := edge.target
+		if target.onDirty != nil {
+			target.state = stateDirty
+			target.onDirty()
+		} else {
+			g.invalidate(target, stateDirty)
+		}
 	}
 }
 
-func invalidate(n *node, state uint8) {
-	previous := n.state
-	n.state = max(previous, state)
-	if n.onDirty != nil {
-		n.onDirty()
-		return
-	}
-	if previous == stateClean {
-		for _, edge := range n.observers {
-			invalidate(edge.target, stateCheck)
+func (g *Graph) invalidate(n *node, state uint8) {
+	stack := g.dirtyStack
+	for {
+		previous := n.state
+		n.state = max(previous, state)
+		if n.onDirty != nil {
+			n.onDirty()
+		} else if previous == stateClean && len(n.observers) != 0 {
+			// Descend into the first child immediately. Only siblings need
+			// scratch space, and reverse insertion preserves visit order.
+			for i := len(n.observers) - 1; i > 0; i-- {
+				stack = append(stack, n.observers[i].target)
+			}
+			n, state = n.observers[0].target, stateCheck
+			continue
 		}
+		if len(stack) == 0 {
+			g.dirtyStack = stack
+			return
+		}
+		last := len(stack) - 1
+		n = stack[last]
+		stack[last] = nil
+		stack = stack[:last]
 	}
 }
 

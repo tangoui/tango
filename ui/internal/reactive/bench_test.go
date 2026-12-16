@@ -83,3 +83,21 @@ func BenchmarkDiamondDepth(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkDeepChain(b *testing.B) {
+	for _, depth := range []int{1_000, 10_000, 100_000} {
+		b.Run(fmt.Sprintf("n=%d", depth), func(b *testing.B) {
+			g := NewGraph(nil)
+			defer g.Close()
+			root, tail := deepChain(depth)
+			tail.Read(g)
+			for value := 1; b.Loop(); value++ {
+				root.Set(value)
+				g.Drain()
+				if got := tail.Read(g); got != value+depth {
+					b.Fatalf("computed returned %d, want %d", got, value+depth)
+				}
+			}
+		})
+	}
+}
