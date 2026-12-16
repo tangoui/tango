@@ -454,6 +454,24 @@ func TestProFormIdleDigitRangeDoesNotRepublish(t *testing.T) {
 	}
 }
 
+func TestProFormListIdleDigitRangeDoesNotRepublish(t *testing.T) {
+	values := NewSignal(ProValues{"rows": []ProValues{{"price": [2]float64{10, math.NaN()}}}})
+	builds := 0
+	rangeField := ProField{Key: "price", Label: "Price", ValueType: ValueDigitRange}
+	fields := []ProField{{Key: "rows", Label: "Rows", List: &ProFieldList{Fields: []ProField{rangeField}}}}
+	d := NewDriver(func(c *Context) {
+		builds++
+		ProForm(c, fields).Values(values).NoReset().Show()
+	}, DriverOptions{})
+	defer d.r.Close()
+	d.Frame()
+	before := builds
+	d.Frame()
+	if builds != before {
+		t.Fatalf("idle frame rebuilt the form %d times", builds-before)
+	}
+}
+
 func TestProFieldValueTypesEdit(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		vals := NewSignal[ProValues](p2eTypeValues())

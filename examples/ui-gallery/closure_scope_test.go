@@ -38,6 +38,27 @@ func galleryNodes(r *ui.Runner) []retainedNode {
 	return nodes
 }
 
+func TestTransferTreeSourceIdleDoesNotRebuild(t *testing.T) {
+	for _, p := range gallery.Pages() {
+		if p.Name != "TransferAdvanced" {
+			continue
+		}
+		r, _ := newGalleryRunner(p)
+		defer r.Close()
+		before := scopeRuns(r)
+		for range 40 {
+			if err := r.Frame(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if runs := scopeRuns(r) - before; runs != 0 {
+			t.Fatalf("TransferAdvanced ran %d scopes over 40 idle frames, want 0", runs)
+		}
+		return
+	}
+	t.Fatal("TransferAdvanced page missing")
+}
+
 func TestGalleryScopedFramesMatchFullRebuild(t *testing.T) {
 	for _, p := range gallery.Pages() {
 		if gallery.IsVariant(p) {

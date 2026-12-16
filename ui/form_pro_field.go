@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -83,12 +85,19 @@ func (v ProValues) DigitRange(k string) [2]float64 {
 }
 
 func equalProFieldValue(a, b any) bool {
-	if x, ok := a.([2]float64); ok {
+	switch x := a.(type) {
+	case [2]float64:
 		y, ok := b.([2]float64)
 		// A digit range uses NaN for an empty endpoint.
 		return ok && equalDigitEndpoint(x[0], y[0]) && equalDigitEndpoint(x[1], y[1])
+	case []ProValues:
+		y, ok := b.([]ProValues)
+		return ok && (x == nil) == (y == nil) && slices.EqualFunc(x, y, func(a, b ProValues) bool {
+			return (a == nil) == (b == nil) && maps.EqualFunc(a, b, equalProFieldValue)
+		})
+	default:
+		return reflect.DeepEqual(a, b)
 	}
-	return reflect.DeepEqual(a, b)
 }
 
 func equalDigitEndpoint(a, b float64) bool {

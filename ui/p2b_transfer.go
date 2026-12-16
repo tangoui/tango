@@ -4,6 +4,8 @@ package ui
 // source list (Ant tree transfer) and virtual lists for long data.
 
 import (
+	"slices"
+
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
@@ -12,7 +14,6 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
-	"slices"
 )
 
 // Render builds each row's content with fn instead of the title (the row
@@ -359,21 +360,21 @@ func tfMarkTree(nodes []TreeNode, target map[string]bool) []TreeNode {
 // treeBody builds the left list as a checkable tree.
 func (w *TransferW) treeBody(dis bool) {
 	c, st := w.c, w.st
+	targetKeys := w.target.Get(c)
 	target := map[string]bool{}
-	for _, k := range w.target.Get(w.c) {
+	for _, k := range targetKeys {
 		target[k] = true
 	}
 	nodes := tfMarkTree(w.tree, target)
-	keys := st.treeKeys.Get(w.c)[:0]
-	for _, k := range w.target.Get(w.c) {
-		keys = append(keys, k)
-	}
+	keys := slices.Clone(targetKeys)
 	for _, it := range w.items {
 		if st.checked[0][it.Key] {
 			keys = append(keys, it.Key)
 		}
 	}
-	st.treeKeys.Set(keys)
+	if !slices.Equal(st.treeKeys.Get(c), keys) {
+		st.treeKeys.Set(keys)
+	}
 	var sel = draftSignal[[]string](nil)
 	Scroll(c, func() {
 		Div(c, layout.Padding(geom.VH(4, 8))).inline(func() {
