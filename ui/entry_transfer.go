@@ -81,7 +81,7 @@ func Transfer(c *Context, items []TransferItem, target *Signal[[]string]) *Trans
 	w.n.ln.Dir = layout.Row
 	w.n.ln.Align = layout.AlignCenter
 	w.n.ln.NoStretch = true
-	w.st = State(c, w.n.id, func() tfState {
+	w.st = state(c, w.n.id, func() tfState {
 		return tfState{checked: [2]map[string]bool{{}, {}}, treeKeys: NewSignal[[]string](nil), treeExp: NewSignal[[]string](nil)}
 	})
 	w.order = Prop(c, "Transfer", "targetOrder", "unshift")
@@ -446,7 +446,7 @@ func (w *TransferW) moveItems(from int, items []TransferItem) {
 		}
 	}
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TransferW) build() {
@@ -816,7 +816,7 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		} else {
 			checked[it.Key] = true
 		}
-		c.invalid = true
+		c.touch()
 	}
 	on := checked[it.Key]
 	n.setRole(a11y.RoleOption).setState(a11y.Selectable|a11y.Checkable).stateIf(on, a11y.Selected|a11y.Checked)

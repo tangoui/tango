@@ -53,7 +53,7 @@ func Form(c *Context) *FormW {
 	f := &FormW{c: c, labelWidth: 100, labelAlign: AlignEnd, colon: c.Theme.Flavor == theme.Ant}
 	f.n = c.add("form", "")
 	f.n.setRole(a11y.RoleForm)
-	f.st = State[formState](c, f.n.id, func() formState {
+	f.st = state[formState](c, f.n.id, func() formState {
 		return formState{errs: map[string]string{}, touched: map[string]bool{}, last: map[string]string{}, deps: map[string]string{}, async: map[string]*formAsync{}}
 	})
 	f.st.ensure()
@@ -159,7 +159,7 @@ func (f *FormW) finish() {
 			st.submit = false
 			if ok {
 				st.finished = true
-				f.c.invalid = true
+				f.c.touch()
 			}
 		}
 	}
@@ -182,7 +182,7 @@ func (f *FormW) finish() {
 // validation fails (ScrollToFirstError).
 func (f *FormW) Submit() {
 	f.st.submit = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // Finished reports (once) that a Submit passed validation.
@@ -364,7 +364,7 @@ func (it *FormItemW) check() string {
 	a.started, a.val, a.pending, a.msg = true, v, true, ""
 	a.seq++
 	seq := a.seq
-	wake := it.f.c.Invalidator()
+	wake := it.f.c.wakeScope()
 	rules := async
 	var run func(i int)
 	run = func(i int) {
@@ -414,7 +414,7 @@ func (it *FormItemW) Body(fn func()) {
 		if old, seen := f.st.deps[key]; seen && old != sig {
 			if it.onDeps != nil {
 				it.onDeps()
-				c.invalid = true
+				c.touch()
 			}
 			if it.value != nil && (f.st.touched[key] || it.value() != "") {
 				f.st.touched[key] = true
@@ -739,7 +739,7 @@ func (f *FormW) validate(want map[string]bool) bool {
 	if first != "" && f.scrollErr && !f.Validating() {
 		f.st.scrollTo = first
 	}
-	f.c.invalid = true
+	f.c.touch()
 	return ok
 }
 
@@ -760,7 +760,7 @@ func (f *FormW) ResetValidation() {
 	clear(f.st.async)
 	f.st.mu.Unlock()
 	f.st.submit, f.st.scrollTo = false, ""
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // Errors returns the current error message per item label.

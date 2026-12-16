@@ -169,7 +169,7 @@ func (w *WindowControlsW) build() {
 	}
 	if w.act != "" && !w.manual {
 		applyWindowAction(f, w.act)
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 
@@ -425,7 +425,7 @@ func (t *TitleBarW) build() {
 		}
 	}
 	if t.ia.PressedNow {
-		st := State[titleBarState](c, hashID(n.id, "titlebar"), nil)
+		st := state[titleBarState](c, hashID(n.id, "titlebar"), nil)
 		p := c.pressPos
 		dbl := !st.last.IsZero() && c.now.Sub(st.last) < 450*time.Millisecond &&
 			abs32(p.X-st.lastPos.X) < 5 && abs32(p.Y-st.lastPos.Y) < 5
@@ -496,7 +496,7 @@ func (t *TitleBarW) build() {
 	}
 	if t.act != "" && !t.manual && !t.hostDone {
 		applyWindowAction(f, t.act)
-		c.invalid = true
+		c.touch()
 	}
 }
 

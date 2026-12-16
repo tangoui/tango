@@ -226,7 +226,7 @@ type wheelState struct {
 var wheelKey = hashID("ui.wheel")
 
 func (c *Context) wheel() *wheelState {
-	return State[wheelState](c, wheelKey, func() wheelState { return wheelState{listen: map[ID]uint64{}} })
+	return state[wheelState](c, wheelKey, func() wheelState { return wheelState{listen: map[ID]uint64{}} })
 }
 
 // wheelLayer is the lowest layer that may receive wheel input at p: the
@@ -268,7 +268,6 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 			w.dx += dx
 			w.dy += dy
 			c.dirtyOwners(h.id)
-			c.invalid = true
 			return
 		}
 		s := c.scrollTargetOf(h.id)
@@ -288,7 +287,6 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		s.off.Y += float64(dy)
 		s.clampOffset()
 		c.dirtyOwners(h.id)
-		c.invalid = true
 		return
 	}
 }
@@ -366,7 +364,7 @@ func ScrollH(c *Context, fn func(), opts ...layout.Option) *ScrollBox {
 }
 
 func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
-	s := State[scrollState](c, scrollStateKey(b.n.id), nil)
+	s := state[scrollState](c, scrollStateKey(b.n.id), nil)
 	b.n.scroll = s
 	s.base, s.extent = vec64{}, vec64{}
 	s.ln = &b.n.ln
@@ -406,7 +404,7 @@ func (s *ScrollBox) MaxOffset() (x, y float64) { return s.s.maxX(), s.s.maxY() }
 func (s *ScrollBox) ScrollTo(x, y float64) *ScrollBox {
 	if s.s.off != (vec64{x, y}) {
 		s.s.off = vec64{x, y}
-		s.c.invalid = true
+		s.c.touch()
 	}
 	return s
 }
@@ -422,7 +420,7 @@ func (s *ScrollBox) ScrollToSmooth(y float32, dur time.Duration) *ScrollBox {
 // keyboard-selected row in view.
 func (s *ScrollBox) Reveal(y, h float64) *ScrollBox {
 	if s.s.reveal(y, h) {
-		s.c.invalid = true
+		s.c.touch()
 	}
 	return s
 }
@@ -449,7 +447,7 @@ func (c *Context) ScrollIntoView(scrollID, id ID) bool {
 		changed = s.revealX(x, float64(ir.W)) || changed
 	}
 	if changed {
-		c.invalid = true
+		c.touch()
 	}
 	return true
 }
@@ -508,7 +506,7 @@ func (c *Context) revealInset(scrollID ID, target geom.Rect, inset geom.Insets) 
 		changed = s.revealX(px+s.painted.X, float64(target.W)) || changed
 	}
 	if changed {
-		c.invalid = true
+		c.touch()
 	}
 	return changed, true
 }
@@ -587,7 +585,7 @@ func (c *Context) dragScrollbars(id ID, s *scrollState) {
 	// The next build still sees the held pointer. Invalidate only if the
 	// resulting offset changed so a stable drag does not rerun the page.
 	if s.off != old {
-		c.invalid = true
+		c.touch()
 	}
 }
 

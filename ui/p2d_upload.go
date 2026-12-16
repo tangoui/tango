@@ -230,7 +230,7 @@ func (w *UploadW) startPick() {
 	st.picking = true
 	st.mu.Unlock()
 	accept, multiple, dir := w.accept, w.multiple, w.dir
-	wake := w.c.Invalidator()
+	wake := w.c.wakeScope()
 	go func() {
 		paths, err := fn(accept, multiple, dir)
 		st.mu.Lock()
@@ -368,7 +368,7 @@ func (w *UploadW) addPaths(paths []string) {
 		}
 	}
 	w.setRejects(rejects)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 type upEntry struct {
@@ -450,7 +450,7 @@ func (w *UploadW) startJob(f UploadFile) {
 	j := &upJob{total: f.Size, cancel: cancel}
 	st.jobs[f.UID] = j
 	req := w.req
-	wake := w.c.Invalidator()
+	wake := w.c.wakeScope()
 	go func() {
 		defer cancel()
 		var err error

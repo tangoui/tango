@@ -95,7 +95,7 @@ func TestMoreRichTextLinksAndThemes(t *testing.T) {
 	})
 	d.Frame()
 	d.Frame()
-	st := State[moreRichState](d.r.c, d.r.c.root.kids[0].kids[0].id, nil)
+	st := state[moreRichState](d.r.c, d.r.c.root.kids[0].kids[0].id, nil)
 	if len(st.links) != 1 {
 		t.Fatalf("links %v", st.links)
 	}
@@ -175,7 +175,7 @@ func TestMoreRichTextSelectCopy(t *testing.T) {
 	}
 	// A plain click on the link still follows it; Tab skips the text.
 	d.Advance(time.Second)
-	st := State[moreRichState](d.r.c, w.ID(), nil)
+	st := state[moreRichState](d.r.c, w.ID(), nil)
 	d.Click(st.links[0].r.Center())
 	if link != "u" {
 		t.Fatalf("link %q", link)

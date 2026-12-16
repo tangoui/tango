@@ -50,9 +50,9 @@ func CascaderPanel(c *Context, val *Signal[[]string], opts []CascaderOption) *Ca
 	p.configDefaults() // the column keys of Defaults("Cascader", ...)
 	p.box = c.box("cascader-panel", layout.Row, nil)
 	p.box.n.ln.NoStretch = true
-	w.st = State[casState](c, hashID(p.box.n.id, "cas"), nil)
+	w.st = state[casState](c, hashID(p.box.n.id, "cas"), nil)
 	w.st.pop.open = true // the menus are always shown
-	p.ps = State[casPanelState](c, hashID(p.box.n.id, "panel"), nil)
+	p.ps = state[casPanelState](c, hashID(p.box.n.id, "panel"), nil)
 	w.focusID = p.box.n.id
 	p.z = c.lazy(p.box.n, p.build)
 	return p

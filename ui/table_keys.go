@@ -115,7 +115,7 @@ func (f *tblFrame) keys() {
 		}
 	}
 	st.kbd = true
-	c.invalid = true
+	c.touch()
 	f.ensureVisible(st.actPos, st.actCol)
 }
 

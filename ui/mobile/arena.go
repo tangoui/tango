@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"slices"
 	"strconv"
 	"time"
@@ -93,7 +94,7 @@ type arena struct {
 var keyArena = ui.ID(0x6d6f62696c650002)
 
 func arenaOf(c *ui.Context) *arena {
-	a := ui.State(c, keyArena, func() arena {
+	a := scopewake.State(c, keyArena, func() arena {
 		return arena{entries: map[ui.ID]*entry{}, seen: map[ui.ID]*consumer{}}
 	})
 	a.sync(c)
@@ -162,7 +163,7 @@ func (a *arena) observe(c *ui.Context, id ui.ID, ia ui.Interaction) {
 		// Pressed and released between two frames: an instant tap.
 		a.begin(c, id, Sample{p, now})
 		a.end(c, now)
-		c.Invalidate() // let widgets built earlier in this pass see it
+		scopewake.Touch(c) // let widgets built earlier in this pass see it
 	}
 }
 

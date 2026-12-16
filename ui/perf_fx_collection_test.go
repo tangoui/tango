@@ -271,7 +271,7 @@ func perfCollWheel(dy float32) func(*perfRun, int) {
 // shows the defect without it and fails once LogView is fixed (then
 // delete this function).
 func perfCollLogSettle(c *Context) {
-	State(c, perfCollID("log.settle"), func() bool { c.animating = true; return true })
+	state(c, perfCollID("log.settle"), func() bool { c.animating = true; return true })
 }
 
 // perfCollLogWheel is LogView's large interaction: it follows the newest
@@ -482,7 +482,7 @@ func init() {
 			// An action link toggles the row's favourite flag (its label).
 			Name: "ListActions",
 			Build: func(c *Context) {
-				fav := State(c, perfCollID("list.fav"), func() []bool { return make([]bool, 3) })
+				fav := state(c, perfCollID("list.fav"), func() []bool { return make([]bool, 3) })
 				List(c, 3).Item(func(i int) {
 					perfCollListRow(c, perfCollNames[i])
 					ListActions(c, func() {
@@ -511,7 +511,7 @@ func init() {
 			// again clears the selection.
 			Name: "Listy",
 			Build: func(c *Context) {
-				sel := State(c, perfCollID("listy"), func() int { return -1 })
+				sel := state(c, perfCollID("listy"), func() int { return -1 })
 				l := Listy(c, 200, func(i int) {
 					Row(c, func() {
 						Text(c, perfCollItem(i)).Layout(layout.Grow(1))
@@ -639,7 +639,7 @@ func init() {
 			// top.
 			Name: "InfiniteScroll",
 			Build: func(c *Context) {
-				count := State(c, perfCollID("infinite"), func() int { return 8 })
+				count := state(c, perfCollID("infinite"), func() int { return 8 })
 				inf := InfiniteScroll(c, func() {
 					for i := 0; i < *count; i++ {
 						Key(c, i, func() { perfCollListRow(c, perfCollItem(i)) })
@@ -668,14 +668,14 @@ func init() {
 			// following), step 1 wheels back down to the bottom.
 			Name: "LogView",
 			Build: func(c *Context) {
-				buf := State(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
+				buf := state(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
 				LogView(c, *buf).Height(320).LineNumbers(true).Layout(layout.W(960))
 				perfCollLogSettle(c)
 			},
 			Interact: perfCollWheel(-120),
 			Large: func(n int) func(*Context) {
 				return func(c *Context) {
-					buf := State(c, perfCollID("log.large"), func() *LogBuffer { return perfCollLogBuffer(n) })
+					buf := state(c, perfCollID("log.large"), func() *LogBuffer { return perfCollLogBuffer(n) })
 					LogView(c, *buf).Height(760).LineNumbers(true).Layout(layout.W(960))
 					perfCollLogSettle(c)
 				}
@@ -693,7 +693,7 @@ func perfCollState[T any](d *Driver, key string) T {
 			return (*value).Peek()
 		}
 	}
-	return *State[T](c, id, nil)
+	return *state[T](c, id, nil)
 }
 
 // perfCollScrolls are the driver's retained scroll states (read only).
@@ -1028,7 +1028,7 @@ func TestPerfCollLarge(t *testing.T) {
 // fixed: delete perfCollLogSettle and this test.
 func TestPerfCollLogViewFirstFrame(t *testing.T) {
 	d := newPerfDriver(perfPage(func(c *Context) {
-		buf := State(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
+		buf := state(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
 		LogView(c, *buf).Height(320).LineNumbers(true).Layout(layout.W(960))
 	}), false)
 	d.Settle()

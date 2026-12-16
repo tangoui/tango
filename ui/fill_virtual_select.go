@@ -160,7 +160,7 @@ func VirtualSelect(c *Context, val *Signal[string], opts []Option) *VirtualSelec
 
 // fillVSStateOf returns the retained dropdown state of the select owning id.
 func fillVSStateOf(c *Context, id ID) *fillVSState {
-	return State(c, hashID(id, "fill-vs"), func() fillVSState { return fillVSState{labels: map[string]string{}} })
+	return state(c, hashID(id, "fill-vs"), func() fillVSState { return fillVSState{labels: map[string]string{}} })
 }
 
 // query returns the current search text.
@@ -576,7 +576,7 @@ func (w *VirtualSelectW) pick(r fillVSRow) {
 		w.setQuery("")
 	}
 	w.changed = true
-	c.invalid = true
+	c.touch()
 }
 
 // step moves the highlight to the next selectable row.
@@ -674,7 +674,7 @@ func (w *VirtualSelectW) finish() {
 			}
 		}
 		c.SetFocus(b.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)

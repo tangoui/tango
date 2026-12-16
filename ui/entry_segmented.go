@@ -231,7 +231,7 @@ func (w *SegmentedW) pick(i int) {
 	if w.val.Get(w.c) != w.opts[i].Value {
 		w.val.Set(w.opts[i].Value)
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 

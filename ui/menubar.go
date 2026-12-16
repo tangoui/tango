@@ -113,7 +113,7 @@ func Menubar(c *Context, menus []MenubarMenu) *MenubarW {
 	}
 	m.n.setRole(a11y.RoleMenuBar).setState(a11y.Horizontal)
 	m.n.paint = m.paintBar
-	m.st = State[menubarState](c, m.n.id, nil)
+	m.st = state[menubarState](c, m.n.id, nil)
 	// The bar reads the hotkeys before the page's focused widget takes
 	// the keys of this frame (the triggers are built later, lazily).
 	m.hotkeys()
@@ -193,7 +193,7 @@ func (m *MenubarW) hotkeys() {
 		}
 	}
 	if m.hot {
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -359,7 +359,7 @@ func (m *MenubarW) openMenu(i int, kbd bool) {
 	} else {
 		st.popup.kbd = false
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // close closes the open menu; refocus moves focus back to its trigger
@@ -377,7 +377,7 @@ func (m *MenubarW) close(refocus bool) {
 	st.popup.layer = 0
 	st.popup.ids = st.popup.ids[:0]
 	st.panels = nil
-	c.invalid = true
+	c.touch()
 }
 
 // triggerKeys applies the keys pressed on trigger i.

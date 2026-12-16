@@ -53,14 +53,14 @@ func navScrollTo(c *Context, id ID, y float32, dur time.Duration) {
 		return
 	}
 	to := max(0, min(float64(y), s.maxY()))
-	tw := State[navScrollTween](c, hashID(id, "scroll-tween"), nil)
+	tw := state[navScrollTween](c, hashID(id, "scroll-tween"), nil)
 	*tw = navScrollTween{from: s.off.Y, to: to, start: c.now, dur: dur, active: true}
 	navScrollStep(c, id)
 }
 
 // navScrollStep advances a running tween; call it every frame.
 func navScrollStep(c *Context, id ID) {
-	tw := State[navScrollTween](c, hashID(id, "scroll-tween"), nil)
+	tw := state[navScrollTween](c, hashID(id, "scroll-tween"), nil)
 	if !tw.active {
 		return
 	}
@@ -73,7 +73,7 @@ func navScrollStep(c *Context, id ID) {
 	if c.still() || t >= 1 { // reduced motion: jump
 		s.off.Y = tw.to
 		tw.active = false
-		c.invalid = true
+		c.touch()
 		return
 	}
 	s.off.Y = tw.from + (tw.to-tw.from)*EaseInOut(t)

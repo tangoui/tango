@@ -44,7 +44,7 @@ func (pl *proLayout) shadSide() {
 					if cfg.Collapsed != nil {
 						if shad2dTrigger(c, collapsed) {
 							cfg.Collapsed.Set(!cfg.Collapsed.Get(pl.c))
-							c.invalid = true
+							c.touch()
 						}
 					}
 					if cfg.HeaderContentRender != nil {

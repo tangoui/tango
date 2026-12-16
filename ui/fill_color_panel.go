@@ -35,7 +35,7 @@ func ColorPickerPanel(c *Context, val *Signal[theme.Color]) *ColorPickerPanelW {
 	cp := &ColorPickerW{c: c, val: val, status: c.itemStatus, loc: c.Locale(), size: c.defaultSize(), n: w.box.n, gcol: draftSignal(theme.Color{})}
 	cp.cpTheme(c)
 	cp.presetName = cp.loc.ColorPicker.Presets
-	cp.st = State(c, hashID(w.box.n.id, "fill-cp"), func() cpState { return cpState{format: NewSignal[string]("hex")} })
+	cp.st = state(c, hashID(w.box.n.id, "fill-cp"), func() cpState { return cpState{format: NewSignal[string]("hex")} })
 	cp.configDefaults() // Defaults("ColorPicker", ...): size, allowClear, disabledAlpha, format
 	w.cp = cp
 	w.z = c.lazy(w.box.n, w.build)

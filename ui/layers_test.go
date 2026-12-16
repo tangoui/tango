@@ -113,7 +113,7 @@ func TestInvalidatorFromGoroutines(t *testing.T) {
 	var inv func()
 	d := driver(func(c *Context) {
 		if inv == nil {
-			inv = c.Invalidator()
+			inv = c.wakeScope()
 		}
 		Text(c, "x")
 	})

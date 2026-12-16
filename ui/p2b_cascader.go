@@ -165,7 +165,7 @@ func (w *CascaderW) pollLoads() {
 	for _, r := range in {
 		z.loaded[r.key] = r.kids
 		delete(z.loading, r.key)
-		w.c.invalid = true
+		w.c.touch()
 		w.inheritCheck(r.key)
 	}
 	if len(z.loading) > 0 {

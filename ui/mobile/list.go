@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -212,7 +213,7 @@ func (w *CellW) Switch(on *ui.Signal[bool]) *CellW {
 	if w.pr.Tap && !w.disabled && (zone.Contains(w.pr.TapPos) || w.pr.KeyTap) {
 		on.Set(!on.Get(w.c))
 		w.changed = true
-		w.c.Invalidate()
+		scopewake.Touch(w.c)
 	}
 	w.swK = w.c.Anim(w.b.ID(), "switch", b2f(on.Get(w.c)), 200*time.Millisecond)
 	return w
@@ -368,7 +369,7 @@ func SwipeCell(c *ui.Context) *SwipeCellW {
 		w.closeOnClick = v
 	}
 	w.outer = ui.Div(c).Clip()
-	w.st = ui.State[swipeState](c, w.outer.ID(), nil)
+	w.st = scopewake.State[swipeState](c, w.outer.ID(), nil)
 	return w
 }
 
@@ -383,7 +384,7 @@ func (w *SwipeCellW) Left(a ...SwipeAction) *SwipeCellW { w.left = a; return w }
 // Open opens the Right (end, side > 0) or Left (start, side < 0) actions.
 func (w *SwipeCellW) Open(side int) *SwipeCellW {
 	w.st.pending, w.st.hasPend = side, true
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 	return w
 }
 
@@ -403,7 +404,7 @@ func (w *SwipeCellW) target(side int, now time.Time) {
 	}
 	sc.SnapTo(t, now)
 	w.st.gen++
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 }
 
 func (w *SwipeCellW) actionWidth(a SwipeAction) float32 {

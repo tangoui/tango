@@ -170,7 +170,7 @@ func (w *LogViewW) build() {
 	th := c.ThemeFor(theme.CompLogView)
 	tk := &th.Components.LogView
 	loc := &c.Locale().LogView
-	st := State(c, w.b.n.id, func() logViewState {
+	st := state(c, w.b.n.id, func() logViewState {
 		return logViewState{cur: -1, follow: NewSignal[bool](true), levelSel: NewSignal[string](""), query: NewSignal[string](""), wrap: NewSignal[bool](false), minLevel: NewSignal[LogLevel](0)}
 	})
 	w.st = st
@@ -455,7 +455,7 @@ func (w *LogViewW) step(d int) {
 	}
 	st.cur = ((max(st.cur, 0)+d)%len(st.matches) + len(st.matches)) % len(st.matches)
 	st.jumped = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogViewLocale, wrap *Signal[bool], follow *Signal[bool]) {
@@ -502,7 +502,7 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 				n = n*10 + int(ch-'0')
 			}
 			lv.Set(LogLevel(n))
-			c.invalid = true
+			c.touch()
 		}
 		Spacer(c)
 		Text(c, loc.Lines(len(snap.lines))).Size(c.Theme.FontSizeSM).Color(c.Theme.TextSecondary)
@@ -511,13 +511,13 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 		})
 		Tooltip(c, loc.Follow, func() {
 			if Toggle(c, "", follow).IconOnly(icon.VerticalAlignBot).Size(Small).A11yLabel(loc.Follow).Changed() && follow.Get(w.c) {
-				c.invalid = true
+				c.touch()
 			}
 		})
 		Tooltip(c, c.Locale().Clear, func() {
 			if IconButton(c, icon.Delete, c.Locale().Clear).Size(24, 14).Clicked() {
 				w.buf.Clear()
-				c.invalid = true
+				c.touch()
 			}
 		})
 	}, layout.Middle(), layout.Gap(tk.ToolbarGap), layout.PadVH(6, 8)).PaintOver(func(l *paint.List, r geom.Rect) {

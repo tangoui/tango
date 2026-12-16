@@ -273,7 +273,7 @@ func (p *ProTableW[T]) PausePolling() {
 func (p *ProTableW[T]) ResumePolling() {
 	if p.st != nil && p.st.pollPaused {
 		p.st.pollPaused = false
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -339,7 +339,7 @@ func (p *ProTableW[T]) colState() *TableColumnState {
 func (p *ProTableW[T]) clearSelection() {
 	if p.selection != nil {
 		p.selection.Set((p.selection.Get(p.c))[:0])
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -419,7 +419,7 @@ func (p *ProTableW[T]) RowClass(fn func(row T) RowStyle) *ProTableW[T] { p.rowSt
 func (p *ProTableW[T]) MovePageRow(from, to int) {
 	if p.st != nil {
 		p.st.rows = tblMoveSlice(p.st.rows, from, to)
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -427,7 +427,7 @@ func (p *ProTableW[T]) MovePageRow(from, to int) {
 func (p *ProTableW[T]) Reload() {
 	if p.st != nil {
 		p.st.reload++
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -523,7 +523,7 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	c := p.c
 	root := c.box("protable", layout.Column, nil)
 	p.id = root.n.id
-	st := State[proState[T]](c, p.id, func() proState[T] {
+	st := state[proState[T]](c, p.id, func() proState[T] {
 		return proState[T]{page: NewSignal[int](1), pageSize: NewSignal[int](p.pageSize), query: NewSignal[ProValues](ProValues{}), params: map[string]string{}, filters: NewSignal[map[string][]string](map[string][]string{}), sort: NewSignal[[]SortState](nil)}
 	})
 	p.st = st
@@ -633,7 +633,7 @@ func (p *ProTableW[T]) poll() {
 	}
 	st.silent = false
 	st.lastDone = p.c.Now()
-	p.c.invalid = true
+	p.c.touch()
 }
 
 // maybeRequest issues a request when its parameters changed.
@@ -664,7 +664,7 @@ func (p *ProTableW[T]) maybeRequest() {
 	seq := st.seq
 	st.mu.Unlock()
 	st.loading = true // a polling request (silent) hides the mask
-	wake := p.c.Invalidator()
+	wake := p.c.wakeScope()
 	p.request(req, func(r ProResult[T]) {
 		st.mu.Lock()
 		if seq == st.seq {
@@ -738,7 +738,7 @@ func (p *ProTableW[T]) queryFilter() {
 		st.params = q.Params()
 		st.page.Set(1)
 		st.reload++
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -773,7 +773,7 @@ func (p *ProTableW[T]) toolbarSettings() {
 		if ok {
 			st.densOpen = !st.densOpen
 			st.densFocus = st.densOpen
-			c.invalid = true
+			c.touch()
 		}
 		if st.densOpen {
 			p.densityMenu(anchor)
@@ -781,7 +781,7 @@ func (p *ProTableW[T]) toolbarSettings() {
 		ok, anchor = p.settingTool(st.setOpen)
 		if ok {
 			st.setOpen = !st.setOpen
-			c.invalid = true
+			c.touch()
 		}
 		if st.setOpen {
 			p.columnSettings(anchor)
@@ -795,7 +795,7 @@ func (p *ProTableW[T]) toolbarSettings() {
 		}
 		if ok, _ := p.tool(label, ic, false, false); ok {
 			st.full = !st.full
-			c.invalid = true
+			c.touch()
 		}
 	}, layout.Gap(4), layout.Middle(), layout.Margin(geom.Insets{Left: 12}))
 }
@@ -877,7 +877,7 @@ func (p *ProTableW[T]) densityMenu(anchor ID) {
 			}
 			if ia.Clicked {
 				st.density, st.densitySet, st.densOpen = it.size, true, false
-				c.invalid = true
+				c.touch()
 			}
 		}
 	}, layout.Pad(4))
@@ -892,7 +892,7 @@ func (p *ProTableW[T]) densityMenu(anchor ID) {
 		st.densFocus = !painted
 		c.SetFocus(ids[curIdx])
 		if !painted {
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if to := rovingStep(c, ids, nil, rovingVertical); to >= 0 {
@@ -901,7 +901,7 @@ func (p *ProTableW[T]) densityMenu(anchor ID) {
 	st.densPanel = ov.n.id
 	if c.Dismissed(st.densPanel, anchor) {
 		st.densOpen = false
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -993,7 +993,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 			Spacer(c)
 			if Link(c, loc.Reset).Clicked() {
 				*p.colState() = TableColumnState{Hidden: map[string]bool{}, Fixed: map[string]string{}}
-				c.invalid = true
+				c.touch()
 			}
 		}, layout.PadVH(8, 12), layout.MinW(240), layout.Middle())
 		Div(c, layout.H(1)).Bg(th.Split)
@@ -1048,7 +1048,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 				p.colState().Order = no
 			}
 			st.dragOn = false
-			c.invalid = true
+			c.touch()
 		} else if target < len(rowIDs) {
 			if r, ok := c.rects[rowIDs[target]]; ok {
 				ov.PaintOver(func(l *paint.List, _ geom.Rect) {
@@ -1058,7 +1058,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 		}
 	} else if c.Dismissed(st.setPanel, anchor) {
 		st.setOpen = false
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -1105,7 +1105,7 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 			ia := c.interact(n, true, input.CursorPointer)
 			if ia.Clicked {
 				p.colState().Fixed[k] = fx
-				c.invalid = true
+				c.touch()
 			}
 			n.paint = func(l *paint.List, r geom.Rect) {
 				if !hov && !ia.Hovered && !ia.FocusVisible {
@@ -1159,7 +1159,7 @@ func (p *ProTableW[T]) moveColumn(k string, down bool) {
 		if j >= 0 && j < len(order) {
 			order[i], order[j] = order[j], order[i]
 			p.colState().Order = order
-			p.c.invalid = true
+			p.c.touch()
 		}
 		return
 	}
@@ -1180,7 +1180,7 @@ func (p *ProTableW[T]) alertBar() {
 			Row(c, func() { p.alertOpt(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
 		} else if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
 			p.selection.Set((p.selection.Get(p.c))[:0])
-			c.invalid = true
+			c.touch()
 		}
 	}, layout.PadVH(9, 24), layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16})).
 		Bg(th.Primary.Bg).Border(1, th.Primary.Border).Radius(th.RadiusLG)

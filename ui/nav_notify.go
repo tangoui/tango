@@ -138,7 +138,7 @@ type toasts struct {
 }
 
 func (c *Context) toasts() *toasts {
-	return State[toasts](c, hashID("global-toasts"), nil)
+	return state[toasts](c, hashID("global-toasts"), nil)
 }
 
 // MessageDuration is how long Message toasts stay visible by default.
@@ -172,7 +172,7 @@ func Message(c *Context, status, content string) *MessageRef {
 		m.maxCount = int(n) // applied when rendered, after Key / Grouping (EP order)
 	}
 	t.msgs = append(t.msgs, m)
-	c.invalid = true
+	c.touch()
 	return &MessageRef{t: t, m: m, now: c.now}
 }
 
@@ -320,7 +320,7 @@ func MessageDestroy(c *Context, key string) {
 			m.close(c.now)
 		}
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // Messages and notifications are drawn by global layers after the page,
@@ -348,7 +348,7 @@ func liveRole(status string) a11y.Role {
 }
 
 func renderMessages(c *Context) {
-	t := State[toasts](c, hashID("global-toasts"), nil)
+	t := state[toasts](c, hashID("global-toasts"), nil)
 	if len(t.msgs) == 0 {
 		return
 	}
@@ -518,7 +518,7 @@ func messageRow(c *Context, m *toast, align layout.Align, bottom bool) {
 		if m.closable {
 			if IconButton(c, icon.Close, c.Locale().Close).Size(16, 12).NoHoverBg().Color(tk.CloseColor).Clicked() && !leaving {
 				m.close(c.now)
-				c.invalid = true
+				c.touch()
 			}
 		}
 	}, layout.PadVH(tk.PaddingBlock, tk.PaddingInline), layout.Gap(8), layout.Middle(), layout.Margin(margin), layout.Self(align))
@@ -647,7 +647,7 @@ type navNotes struct {
 var navNotesKey = hashID("nav-notifications")
 
 func (c *Context) navNotes() *navNotes {
-	return State[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
+	return state[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
 }
 
 // NotifyStackThreshold is the count above which cards collapse into a
@@ -690,7 +690,7 @@ func Notification(c *Context, status, title string) *NotificationRef {
 			}
 		}
 	}
-	c.invalid = true
+	c.touch()
 	return &NotificationRef{ns: ns, n: n, now: c.now}
 }
 
@@ -777,7 +777,7 @@ func NotificationDestroy(c *Context, key string) {
 			n.closing = c.now
 		}
 	}
-	c.invalid = true
+	c.touch()
 }
 
 func (n *navNote) duration() time.Duration {
@@ -800,7 +800,7 @@ func (n *navNote) elapsed(now time.Time) time.Duration {
 }
 
 func renderNavNotes(c *Context) {
-	ns := State[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
+	ns := state[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
 	if len(ns.list) == 0 {
 		return
 	}
@@ -1131,7 +1131,7 @@ func sonnerNoteStyle(c *Context) sonnerStyle {
 // side the stack hugs) follows the resolved placement. It returns the
 // stack's node ID (for hover checks).
 func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, style func(c *Context) sonnerStyle) ID {
-	st := State[sonnerState](c, key, nil)
+	st := state[sonnerState](c, key, nil)
 	bottom := notifyBottom(pl)
 	width := style(c).width
 	if width <= 0 {
@@ -1281,7 +1281,7 @@ func renderMessagesSonner(c *Context, pl MessagePlacement, msgs []*toast) {
 		key = hashID("sonner-messages", string(pl))
 	}
 	// Sonner pauses every toast of a stack while it is hovered.
-	over := c.pointerOver(State[sonnerState](c, key, nil).col)
+	over := c.pointerOver(state[sonnerState](c, key, nil).col)
 	cards := make([]sonnerCard, 0, len(msgs))
 	for _, m := range msgs {
 		m := m
@@ -1302,7 +1302,7 @@ func renderMessagesSonner(c *Context, pl MessagePlacement, msgs []*toast) {
 			if m.closable {
 				if IconButton(c, icon.Close, c.Locale().Close).Size(20, 14).NoHoverBg().Color(tk.CloseColor).Clicked() && !leaving {
 					m.close(c.now)
-					c.invalid = true
+					c.touch()
 				}
 			}
 		}})
@@ -1418,7 +1418,7 @@ func noteClose(c *Context, n *navNote, tk *theme.NotificationToken, box, size, g
 	}
 	if ib.Clicked() && n.closing.IsZero() {
 		n.closing = c.now
-		c.invalid = true
+		c.touch()
 	}
 }
 

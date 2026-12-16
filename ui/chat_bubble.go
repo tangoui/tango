@@ -103,7 +103,7 @@ func Bubble(c *Context, role ChatRole, content string) *BubbleW {
 	w := &BubbleW{c: c, role: role, content: content, cps: 60, loc: c.Locale()}
 	w.b = c.box("bubble", layout.Row, nil)
 	w.b.n.ln.Align = layout.AlignStart
-	w.st = State[bubbleState](c, w.b.n.id, func() bubbleState { return bubbleState{draft: NewSignal[string]("")} })
+	w.st = state[bubbleState](c, w.b.n.id, func() bubbleState { return bubbleState{draft: NewSignal[string]("")} })
 	w.b.n.setRole(a11y.RoleGroup).fill(w)
 	w.z = c.lazy(w.b.n, w.build)
 	return w
@@ -388,7 +388,7 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 		var cache *bubbleTextCache
 		markdown := w.useMarkdown()
 		if !w.typing && (markdown || len(shown) <= bubbleTextMaxBytes) {
-			cache = State[bubbleTextCache](c, bubbleTextCacheID, nil)
+			cache = state[bubbleTextCache](c, bubbleTextCacheID, nil)
 		}
 		if markdown {
 			md := Markdown(c, shown)
@@ -436,10 +436,10 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 		case save && strings.TrimSpace(st.draft.Get(w.c)) != "":
 			w.edited, w.editText = true, st.draft.Get(w.c)
 			st.editing = false
-			c.invalid = true
+			c.touch()
 		case cancel:
 			st.editing = false
-			c.invalid = true
+			c.touch()
 		}
 	}, layout.Gap(8), layout.Self(layout.AlignStretch))
 }
@@ -472,7 +472,7 @@ func (w *BubbleW) buildActions(th *theme.Theme, tk *theme.ChatToken, user bool) 
 				st.copiedAt = c.now
 				w.copied = true
 				c.Announce(loc.Copied, a11y.LivePolite)
-				c.invalid = true
+				c.touch()
 			}
 		}
 		if w.actions&BubbleRetry != 0 && act(icon.Reload, loc.Retry) {
@@ -481,7 +481,7 @@ func (w *BubbleW) buildActions(th *theme.Theme, tk *theme.ChatToken, user bool) 
 		if w.actions&BubbleEdit != 0 && act(icon.Edit, loc.Edit) {
 			st.editing = true
 			st.draft.Set(w.content)
-			c.invalid = true
+			c.touch()
 		}
 		if w.meta != "" {
 			t := Text(c, w.meta).Size(th.FontSizeSM).Color(tk.MetaColor).NoWrap()

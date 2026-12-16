@@ -174,14 +174,14 @@ func TestMorePromptValidate(t *testing.T) {
 		}
 		if _, ok := d.Find("邮箱格式不正确"); !ok {
 			// error text is not interactive; check the state instead
-			bs := State[moreBoxes](d.r.c, moreBoxesKey, nil)
+			bs := state[moreBoxes](d.r.c, moreBoxesKey, nil)
 			if bs.list[0].errMsg == "" {
 				t.Fatalf("%s: no error", th.Name)
 			}
 		}
 		// Focus returns to the input with its text selected; retype.
 		d.Type("abc@x.cn")
-		if bs := State[moreBoxes](d.r.c, moreBoxesKey, nil); bs.list[0].errMsg != "" {
+		if bs := state[moreBoxes](d.r.c, moreBoxesKey, nil); bs.list[0].errMsg != "" {
 			t.Fatalf("%s: error not revalidated", th.Name)
 		}
 		d.Key(input.KeyEnter, 0)

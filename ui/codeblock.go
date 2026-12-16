@@ -227,7 +227,7 @@ func (w *CodeBlockW) build() {
 	th := c.ThemeFor(theme.CompCodeBlock)
 	tk := &th.Components.CodeBlock
 	loc := c.Locale()
-	st := State[codeBlockState](c, w.b.n.id, nil)
+	st := state[codeBlockState](c, w.b.n.id, nil)
 	w.st = st
 	st.sync(w.code)
 	// The highlighter document (rebuilt for new code, language or highlighter).

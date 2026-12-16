@@ -1,6 +1,7 @@
 package chart
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"testing"
 	"time"
@@ -131,7 +132,7 @@ func TestEmptyAndUpdateTween(t *testing.T) {
 	}
 	d = ui.NewDriver(page, ui.DriverOptions{Width: 400, Height: 300, Animations: true})
 	d.Settle()
-	st := ui.State[chartState](d.Runner().Context(), v.ID(), nil)
+	st := scopewake.State[chartState](d.Runner().Context(), v.ID(), nil)
 	if st.tw.cur[0] != 10 {
 		t.Fatalf("settled value %v", st.tw.cur)
 	}

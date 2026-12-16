@@ -67,7 +67,7 @@ func (w *VirtualListW) ScrollToIndex(i int) *VirtualListW {
 	i = max(0, min(i, w.count-1))
 	w.sb.s.off.Y = float64(i) * float64(w.itemH)
 	w.clamp()
-	w.c.invalid = true
+	w.c.touch()
 	return w
 }
 
@@ -84,7 +84,7 @@ func (w *VirtualListW) ScrollIntoView(i int) *VirtualListW {
 		s.off.Y = top + float64(w.itemH) - view
 	}
 	w.clamp()
-	w.c.invalid = true
+	w.c.touch()
 	return w
 }
 

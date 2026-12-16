@@ -115,7 +115,7 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	c := a.c
 	ph := c.add("affix", "")
 	ph.ln.Dir = layout.Column
-	a.st = State[affixState](c, ph.id, nil)
+	a.st = state[affixState](c, ph.id, nil)
 	a.changed, a.st.changed = a.st.changed, false
 	if !a.st.affixed {
 		// In flow: content scrolls with the page until it reaches the edge.
@@ -184,7 +184,7 @@ type anchorRegistry struct {
 var anchorRegKey = hashID("anchor-registry")
 
 func (c *Context) anchorReg() *anchorRegistry {
-	r := State[anchorRegistry](c, anchorRegKey, func() anchorRegistry { return anchorRegistry{ids: map[string]ID{}} })
+	r := state[anchorRegistry](c, anchorRegKey, func() anchorRegistry { return anchorRegistry{ids: map[string]ID{}} })
 	return r
 }
 
@@ -344,10 +344,10 @@ func (a *AnchorW) Show() *AnchorW {
 	flattenAnchor(a.items, 0, &flat)
 	b := c.box("anchor", layout.Column, nil)
 	b.n.setRole(a11y.RoleNavigation).setName(c.Locale().A11y.Navigation)
-	a.st = State[anchorState](c, b.n.id, nil)
+	a.st = state[anchorState](c, b.n.id, nil)
 	if a.target != 0 {
 		navScrollStep(c, a.target)
-		tw := State[navScrollTween](c, hashID(a.target, "scroll-tween"), nil)
+		tw := state[navScrollTween](c, hashID(a.target, "scroll-tween"), nil)
 		if !tw.active {
 			a.st.clicked = ""
 		}
@@ -409,7 +409,7 @@ func (a *AnchorW) Show() *AnchorW {
 					}
 				}
 			}
-			c.invalid = true
+			c.touch()
 		}
 		n.paint = func(l *paint.List, r geom.Rect) {
 			col := tk.LinkColor

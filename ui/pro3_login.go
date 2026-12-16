@@ -264,7 +264,7 @@ func (w *LoginFormW) poll() {
 		}
 		st.submitting, st.err = false, err
 		w.done = err == nil
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 
@@ -274,7 +274,7 @@ func (w *LoginFormW) build() {
 	loc := c.Locale()
 	root := c.box("login-form", layout.Column, []layout.Option{layout.W(w.width), layout.Grow(0)})
 	w.id = root.n.id
-	st := State[pro3LoginState](c, w.id, func() pro3LoginState {
+	st := state[pro3LoginState](c, w.id, func() pro3LoginState {
 		return pro3LoginState{remember: NewSignal[bool](true), captcha: NewSignal[string](""), username: NewSignal[string](""), password: NewSignal[string](""), mobile: NewSignal[string](""), tab: NewSignal[string]("")}
 	})
 	w.st = st
@@ -298,7 +298,7 @@ func (w *LoginFormW) build() {
 				}).Show()
 				if tb.Changed() {
 					st.err = nil
-					c.invalid = true
+					c.touch()
 				}
 			}, layout.Center(), layout.Margin(geom.Insets{Bottom: 8}))
 		}
@@ -312,11 +312,11 @@ func (w *LoginFormW) build() {
 			w.done = true
 		} else {
 			st.submitting, st.err = true, nil
-			ch, inv := st.subRes.chInit(), c.Invalidator()
+			ch, inv := st.subRes.chInit(), c.wakeScope()
 			w.onFinish(w.Values(), func(err error) { ch <- err; inv() })
 			w.poll()
 		}
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -447,7 +447,7 @@ func (w *LoginFormW) codeButton(f *FormW, rules []Rule, size ControlSize) {
 	}
 	if msg := pro3Check(rules, st.mobile.Get(w.c)); msg != "" {
 		f.st.touched["mobile"] = true
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if w.onSendCode == nil {

@@ -112,7 +112,7 @@ func (s *StatusBarW) build() {
 	s.box.Style(layout.H(tk.Height), layout.PadVH(0, tk.PaddingInline), layout.Gap(tk.Gap))
 	_, fg, solid := s.colors()
 	// Items find the bar through this slot (statusBarOf).
-	*State[statusBarEnv](c, hashID(s.box.n.id, "statusbar-env"), nil) = statusBarEnv{fg: fg, solid: solid}
+	*state[statusBarEnv](c, hashID(s.box.n.id, "statusbar-env"), nil) = statusBarEnv{fg: fg, solid: solid}
 	side := func(fn func(), grow bool) {
 		b := Row(c, func() {
 			if fn != nil {

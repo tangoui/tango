@@ -220,17 +220,17 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 			if fd.Dragger {
 				up.Dragger()
 			}
-			st := State[p2eUploadState](c, hashID(up.n.id, "p2e-upload"), nil) // Upload keeps its own state on up.n.id
+			st := state[p2eUploadState](c, hashID(up.n.id, "p2e-upload"), nil) // Upload keeps its own state on up.n.id
 			for {
 				got, ok := st.res.poll()
 				if !ok {
 					break
 				}
 				files.Set(append(slices.Clone(files.Peek()), got...))
-				c.invalid = true
+				c.touch()
 			}
 			if fd.Pick != nil {
-				pick, ch, inv := fd.Pick, st.res.chInit(), c.Invalidator()
+				pick, ch, inv := fd.Pick, st.res.chInit(), c.wakeScope()
 				up.OnPick(func() { pick(func(fs []UploadFile) { ch <- fs; inv() }) })
 			}
 			if up.Changed() || len(files.Peek()) != before {

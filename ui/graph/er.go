@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"hash/fnv"
 	"math"
 
@@ -76,7 +77,7 @@ const erSalt ui.ID = 0x9e3779b97f4a7c15
 // graphFor returns the retained graph for the tables, rebuilt when they
 // change (positions of tables that stay are kept).
 func (d *erData) graphFor(c *ui.Context, id ui.ID, sty *Style) *Graph {
-	st := ui.State[erState](c, id^erSalt, nil)
+	st := scopewake.State[erState](c, id^erSalt, nil)
 	sig := d.sig()
 	if st.sig == sig && len(st.g.Nodes) == len(d.tables) {
 		return &st.g

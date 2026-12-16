@@ -135,7 +135,7 @@ func (w *ApprovalW) build() {
 	w.b.Bg(bg).Radius(tk.CardRadius).Border(1, border)
 	w.b.n.ln.Padding = geom.All(12)
 	w.b.n.ln.Gap = 8
-	st := State[approvalState](c, w.b.n.id, nil)
+	st := state[approvalState](c, w.b.n.id, nil)
 	if w.decision == ApproveNone && !st.announced {
 		st.announced = true
 		c.Announce(w.title+" "+w.desc, a11y.LiveAssertive)

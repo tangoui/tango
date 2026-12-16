@@ -8,6 +8,7 @@ import (
 	"github.com/tangoui/tango/examples/ui-gallery/gallery"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/layout"
+	"slices"
 )
 
 func init() {
@@ -38,7 +39,7 @@ func proPatternShell(c *ui.Context, title string, body func()) {
 
 func proPatternList(c *ui.Context) {
 	proPatternShell(c, "查询列表", func() {
-		rows := ui.State(c, ui.ID(0xb410), func() []tbRule { return tbRules(18) })
+		rows := ui.UseSignal(c, tbRules(18))
 		selected := ui.UseSignal[[]string](c, nil)
 		cols := []ui.ProColumn[tbRule]{
 			{Key: "name", Title: "规则名称", Value: func(r tbRule) any { return r.name }},
@@ -50,12 +51,14 @@ func proPatternList(c *ui.Context) {
 		table := ui.ProTable(c, cols).Title("规则管理").PageSize(5).RowKey(func(r tbRule) string { return r.key }).Selection(selected)
 		table.ToolBar(func() {
 			if ui.Button(c, "新建规则").Primary().Clicked() {
-				*rows = append(*rows, tbRule{key: fmt.Sprint("demo-", len(*rows)), name: "新规则", owner: "演示用户", status: "running"})
+				rows.Update(func(old []tbRule) []tbRule {
+					return append(slices.Clone(old), tbRule{key: fmt.Sprint("demo-", len(old)), name: "新规则", owner: "演示用户", status: "running"})
+				})
 				table.Reload()
 			}
 		}).
 			Request(func(req ui.ProRequest, done func(ui.ProResult[tbRule])) {
-				rs, total, err := tbRuleServer(*rows, req)
+				rs, total, err := tbRuleServer(rows.Peek(), req)
 				done(ui.ProResult[tbRule]{Rows: rs, Total: total, Err: err})
 			}).Show()
 		if len(selected.Get(c)) > 0 {

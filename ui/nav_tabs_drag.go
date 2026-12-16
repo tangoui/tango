@@ -98,7 +98,7 @@ func (t *TabsW) reorder(from, to int) {
 		return
 	}
 	t.drag.reordered = moveItems(t.items, from, to)
-	t.c.invalid = true
+	t.c.touch()
 }
 
 // dragKeys moves the focused tab with Shift + shortcut + arrow (or Page
@@ -238,7 +238,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 	}
 	c := t.c
 	t.drag.barID, t.drag.nodes = outer.n.id, nodes
-	st := State[tabDragState](c, hashID(outer.n.id, "tab-drag"), nil)
+	st := state[tabDragState](c, hashID(outer.n.id, "tab-drag"), nil)
 	hook := t.drag.hook
 	if st.on && c.activeID() != st.src {
 		// Released (or cancelled by the system).
@@ -252,7 +252,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 			t.dropAt(st, nodes, p)
 		}
 		st.on = false
-		c.invalid = true
+		c.touch()
 	}
 	if !st.on && c.activeID() != 0 {
 		for i, n := range nodes {

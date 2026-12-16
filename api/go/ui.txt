@@ -603,7 +603,6 @@ pkg github.com/tangoui/tango/ui, func Spin(*Context) *SpinW
 pkg github.com/tangoui/tango/ui, func Splitter(*Context) *SplitterW
 pkg github.com/tangoui/tango/ui, func SplitterPanel(*Context) *SplitterPanelW
 pkg github.com/tangoui/tango/ui, func StackBox(*Context, func(), ...ui/layout.Option) *Box
-pkg github.com/tangoui/tango/ui, func State[T any](*Context, ID, func() T) *T
 pkg github.com/tangoui/tango/ui, func Statistic(*Context, string, float64, int) *StatisticW
 pkg github.com/tangoui/tango/ui, func StatisticCard(*Context, string) *StatisticCardW
 pkg github.com/tangoui/tango/ui, func StatisticCardDivider(*Context, string) *StatisticCardDividerW
@@ -1228,9 +1227,7 @@ pkg github.com/tangoui/tango/ui, method (*Context) FileDrag() (ui/geom.Point, bo
 pkg github.com/tangoui/tango/ui, method (*Context) Focused() ID
 pkg github.com/tangoui/tango/ui, method (*Context) Inline(ui/geom.Rect) InlineSpan
 pkg github.com/tangoui/tango/ui, method (*Context) InlineKey(ui/input.Key) (bool, bool)
-pkg github.com/tangoui/tango/ui, method (*Context) Invalidate()
 pkg github.com/tangoui/tango/ui, method (*Context) InvalidateImage(image.Image)
-pkg github.com/tangoui/tango/ui, method (*Context) Invalidator() func()
 pkg github.com/tangoui/tango/ui, method (*Context) IsRTL() bool
 pkg github.com/tangoui/tango/ui, method (*Context) KeepPointer(ID)
 pkg github.com/tangoui/tango/ui, method (*Context) KeyboardCover(ui/geom.Rect) float32

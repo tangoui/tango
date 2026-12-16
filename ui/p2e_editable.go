@@ -431,7 +431,7 @@ func (e *EditableProTableW[T]) startEdit(r p2eEditRow[T]) {
 		e.st.keys = tblToggle(e.st.keys, r.key, true)
 	}
 	e.table.revealRow(r.key) // bounded table: show the row (Edit, AddRow)
-	e.c.invalid = true
+	e.c.touch()
 }
 
 // stopEdit leaves edit mode (a new row is dropped).
@@ -456,7 +456,7 @@ func (e *EditableProTableW[T]) stopEdit(k string) {
 			st.newOrder = slices.Delete(st.newOrder, i, i+1)
 		}
 	}
-	e.c.invalid = true
+	e.c.touch()
 }
 
 // Show builds the table.
@@ -466,7 +466,7 @@ func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
 	root := c.box("editable-protable", layout.Column, nil)
 	e.id = root.n.id
 	e.disabled = root.n.disabled
-	st := State[p2eEditState[T]](c, e.id, func() p2eEditState[T] {
+	st := state[p2eEditState[T]](c, e.id, func() p2eEditState[T] {
 		return p2eEditState[T]{drafts: map[string]ProValues{}, errs: map[string]map[string]string{},
 			pending: map[string]T{}, gen: map[string]int{}, waiting: map[string]int{}, saving: map[string]bool{},
 			saveErr: map[string]string{}, page: NewSignal[int](1), pageSz: NewSignal[int](max(1, e.pageSize))}
@@ -601,7 +601,7 @@ func (e *EditableProTableW[T]) poll() {
 				e.table.revealRow(r.key)
 			}
 		}
-		e.c.invalid = true
+		e.c.touch()
 	}
 	for {
 		r, ok := st.saveRes.poll()
@@ -617,7 +617,7 @@ func (e *EditableProTableW[T]) poll() {
 		} else {
 			e.write(r.key)
 		}
-		e.c.invalid = true
+		e.c.touch()
 	}
 }
 
@@ -669,7 +669,7 @@ func (e *EditableProTableW[T]) save(k string) {
 			async = append(async, fd)
 		}
 	}
-	c.invalid = true
+	c.touch()
 	if len(st.errs[k]) > 0 {
 		e.table.revealRow(k) // bounded table: show the failing row
 		return
@@ -679,7 +679,7 @@ func (e *EditableProTableW[T]) save(k string) {
 		return
 	}
 	st.waiting[k] = len(async)
-	ch, inv := st.async.chInit(), c.Invalidator()
+	ch, inv := st.async.chInit(), c.wakeScope()
 	for _, fd := range async {
 		col := fd.Key
 		fd.AsyncValidate(draft[col], func(msg string) {
@@ -722,7 +722,7 @@ func (e *EditableProTableW[T]) commit(k string) {
 	}
 	st.saving[k] = true
 	gen := st.gen[k]
-	ch, inv := st.saveRes.chInit(), e.c.Invalidator()
+	ch, inv := st.saveRes.chInit(), e.c.wakeScope()
 	e.onSave(row, idx, func(err error) {
 		ch <- p2eSaveResult{key: k, gen: gen, err: err}
 		inv()
@@ -762,7 +762,7 @@ func (e *EditableProTableW[T]) remove(r p2eEditRow[T]) {
 		*e.rows = slices.Delete(*e.rows, r.index, r.index+1)
 	}
 	e.deleted = true
-	e.c.invalid = true
+	e.c.touch()
 	e.buildView()
 }
 

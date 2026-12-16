@@ -212,7 +212,7 @@ func (w *DiagramW) show() *DiagramView {
 	scopewake.Observe(c, uint64(box.ID()), g, g.OnChange)
 	g.stale()
 	w.measure(sty)
-	st := ui.State[diagState](c, box.ID(), func() diagState {
+	st := scopewake.State[diagState](c, box.ID(), func() diagState {
 		return diagState{zoom: 1, sel: map[string]bool{}, selEdges: map[string]bool{}, fingers: map[int64]geom.Point{}, hoverNode: -1, hoverEdge: -1, pressNode: -1}
 	})
 	v := &DiagramView{Box: box, c: c, st: st, g: g, w: w, clicked: -1, dbl: -1, edgeClicked: -1, ctxNode: -1}
@@ -998,13 +998,13 @@ func (v *DiagramView) ScreenRect(id string) (geom.Rect, bool) {
 }
 
 // FitView fits the whole graph into the canvas.
-func (v *DiagramView) FitView() { v.st.fitReq = true; v.c.Invalidate() }
+func (v *DiagramView) FitView() { v.st.fitReq = true; scopewake.Touch(v.c) }
 
 // ZoomTo sets the zoom factor about the canvas centre.
 func (v *DiagramView) ZoomTo(k float32) {
 	r := v.Rect()
 	v.st.zoomAbout(r, r.Center(), k, v.w.minZ, v.w.maxZ)
-	v.c.Invalidate()
+	scopewake.Touch(v.c)
 }
 
 // CenterOn pans so node id is in the middle of the canvas.
@@ -1017,7 +1017,7 @@ func (v *DiagramView) CenterOn(id string) {
 	ctr := n.Center()
 	v.st.pan = geom.Pt(r.W/2-ctr.X*v.st.zoom, r.H/2-ctr.Y*v.st.zoom)
 	v.st.touched = true
-	v.c.Invalidate()
+	scopewake.Touch(v.c)
 }
 
 // Select replaces the node selection.
@@ -1028,7 +1028,7 @@ func (v *DiagramView) Select(ids ...string) {
 		v.st.sel[id] = true
 	}
 	v.w.syncSelOut(v.st)
-	v.c.Invalidate()
+	scopewake.Touch(v.c)
 }
 
 // statusColor returns the accent of a status string (zero: none).

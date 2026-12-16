@@ -80,7 +80,7 @@ func (f *tblFrame) maybeStartEdit(r tblRow, li int) bool {
 	}
 	*e = tblEdit{on: true, key: r.key, col: col.Key, fresh: true}
 	e.d.load(col, r.data)
-	f.c.invalid = true
+	f.c.touch()
 	return true
 }
 
@@ -103,7 +103,7 @@ func validateDraft(col *TableColumn, d *tblDraft) bool {
 func (f *tblFrame) commitCell(r tblRow, col *TableColumn) bool {
 	e := &f.st.edit
 	if !validateDraft(col, &e.d) {
-		f.c.invalid = true
+		f.c.touch()
 		return false
 	}
 	if col.Editor.Set != nil && e.d.v.Get(f.c) != editValue(col, r.data) {
@@ -112,7 +112,7 @@ func (f *tblFrame) commitCell(r tblRow, col *TableColumn) bool {
 	}
 	e.on = false
 	f.c.SetFocus(f.focusID())
-	f.c.invalid = true
+	f.c.touch()
 	return true
 }
 
@@ -235,7 +235,7 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 	case (focused || kind == "select" || kind == "date") && c.Escape():
 		e.on = false
 		c.SetFocus(f.focusID())
-		c.invalid = true
+		c.touch()
 	case e.hadFocus && !focused && (kind == "" || kind == "text" || kind == "number"):
 		// Blur commits (a failed validation keeps the editor open).
 		if !f.commitCell(r, col) {
@@ -269,7 +269,7 @@ func (t *TableW) Edit(row int) {
 	if st := t.state(); st != nil {
 		delete(st.rowDrafts, k)
 	}
-	t.c.invalid = true
+	t.c.touch()
 }
 
 // Save validates the row's editors and commits them; it returns false and
@@ -291,7 +291,7 @@ func (t *TableW) Save(row int) bool {
 			ok = false
 		}
 	})
-	t.c.invalid = true
+	t.c.touch()
 	if !ok {
 		return false
 	}
@@ -317,5 +317,5 @@ func (t *TableW) Cancel(row int) {
 	if st := t.state(); st != nil {
 		delete(st.rowDrafts, k)
 	}
-	t.c.invalid = true
+	t.c.touch()
 }

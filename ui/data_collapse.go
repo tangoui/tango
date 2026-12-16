@@ -104,7 +104,7 @@ type CollapseW struct {
 // Configure with chained modifiers and finish with Show.
 func Collapse(c *Context, active *Signal[[]string], items []CollapseItem) *CollapseW {
 	if active == nil {
-		active = *State(c, c.newID("collapse-state", ""), func() *Signal[[]string] { return NewSignal([]string(nil)) })
+		active = *state(c, c.newID("collapse-state", ""), func() *Signal[[]string] { return NewSignal([]string(nil)) })
 	}
 	w := needShow(c, &CollapseW{c: c, active: active, items: items, size: c.defaultSize()})
 	// ConfigProvider.Defaults("Collapse", ...) keys: "size", "bordered"
@@ -201,7 +201,7 @@ func (w *CollapseW) toggle(key string) bool {
 		w.active.Set(append(slices.Clone(w.active.Get(w.c)), key))
 	}
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 	return true
 }
 

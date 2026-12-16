@@ -49,7 +49,7 @@ func (m *MarkdownW) ScrollToBlock(block int) bool {
 	}
 	st.window.jump, st.window.hasJump = block, true
 	if m.z.done {
-		m.c.Invalidate()
+		m.c.touch()
 	}
 	return true
 }

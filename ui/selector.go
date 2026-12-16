@@ -75,7 +75,7 @@ func newSelector(c *Context, kind string) *selector {
 	b := &selector{c: c, status: c.itemStatus, arrow: true, removed: -1, size: c.defaultSize()}
 	b.th = c.ThemeFor(theme.CompSelect)
 	b.n = c.add(kind, "")
-	b.st = State[selectorState](c, hashID(b.n.id, "ms-box"), nil)
+	b.st = state[selectorState](c, hashID(b.n.id, "ms-box"), nil)
 	b.ia = c.interact(b.n, false, input.CursorPointer)
 	b.n.paint = b.paint
 	// The frame is the combobox; keyboard focus sits in its editor (a
@@ -531,11 +531,11 @@ func selectorTag(c *Context, label, shown string, closable, disabled bool, size 
 		res = 1
 		if r := c.rects[n.id]; closable && c.inline(r).Off(c.pointerPos().X) > r.W-pad-14 {
 			res = 2
-			c.invalid = true
+			c.touch()
 		}
 		if act, _, ok := c.A11yAction(n.id); ok && act == a11y.Press && closable {
 			res = 2
-			c.invalid = true
+			c.touch()
 		}
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {

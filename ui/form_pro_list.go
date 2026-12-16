@@ -114,7 +114,7 @@ func (l *FormListW[T]) Body(fn func(row *FormListRow[T])) *FormListW[T] {
 	c := f.c
 	th := c.Theme
 	loc := c.Locale()
-	st := State[formListState](c, hashID(f.n.id, "form-list", l.label), nil)
+	st := state[formListState](c, hashID(f.n.id, "form-list", l.label), nil)
 	items := *l.items
 	// Keep one key per element (the app may have changed the slice).
 	for len(st.keys) < len(items) {
@@ -192,7 +192,7 @@ func (l *FormListW[T]) Body(fn func(row *FormListRow[T])) *FormListW[T] {
 		l.swap(st, op.index, op.index+1)
 	}
 	if l.changed {
-		c.invalid = true
+		c.touch()
 	}
 	return l
 }

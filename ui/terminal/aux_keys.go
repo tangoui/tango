@@ -4,6 +4,7 @@ import (
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/terminal/vt"
 )
@@ -29,7 +30,7 @@ func ViewWithAuxKeys(c *ui.Context, t *Terminal) *ViewW {
 			for _, key := range auxiliaryKeys {
 				b := ui.Button(c, key.label).Small().A11yLabel(key.accessible)
 				if key.key == input.KeyCtrlLeft {
-					ctrl = ui.State[bool](c, b.ID(), nil)
+					ctrl = scopewake.State[bool](c, b.ID(), nil)
 					states := a11y.Toggleable
 					if *ctrl {
 						b.Primary()
@@ -76,5 +77,5 @@ func (w *ViewW) sendAuxKey(key input.Key) {
 		w.t.sendInputLocked(b, false)
 	}
 	w.t.Unlock()
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 }

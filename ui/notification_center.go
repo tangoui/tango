@@ -133,7 +133,7 @@ func (w *NotificationCenterW) build() {
 	loc := c.Locale()
 	open := w.open
 	if open == nil {
-		open = State[notifyCenterState](c, c.cur.id, func() notifyCenterState { return notifyCenterState{open: NewSignal[bool](false)} }).open
+		open = state[notifyCenterState](c, c.cur.id, func() notifyCenterState { return notifyCenterState{open: NewSignal[bool](false)} }).open
 	}
 	unread := notifyUnread(w.items.Get(w.c))
 	name := loc.A11y.Notifications
@@ -147,7 +147,7 @@ func (w *NotificationCenterW) build() {
 	w.isOpen = open.Get(w.c)
 	if w.clicked != "" || w.action[1] != "" {
 		open.Set(false)
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -237,7 +237,7 @@ func (w *NotificationCenterW) panel() {
 		s := w.items.Get(w.c)
 		w.items.Set(append(slices.Clone(s[:remove]), s[remove+1:]...))
 		w.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	_ = th
 }

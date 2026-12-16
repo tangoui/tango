@@ -77,7 +77,7 @@ func (w *MarkdownEditorW) ClickedLink() string { w.z.run(); return w.clicked }
 // CurrentMode returns the active view.
 func (w *MarkdownEditorW) CurrentMode() string {
 	w.z.run()
-	return State[moreMDEState](w.c, w.b.n.id, nil).mode
+	return state[moreMDEState](w.c, w.b.n.id, nil).mode
 }
 
 type moreMDTool struct {
@@ -129,7 +129,7 @@ func moreMDTools(loc *MarkdownEditorLocale) []moreMDTool {
 
 func (w *MarkdownEditorW) build() {
 	c, th := w.c, w.c.Theme
-	st := State[moreMDEState](c, w.b.n.id, func() moreMDEState { return moreMDEState{mode: w.mode} })
+	st := state[moreMDEState](c, w.b.n.id, func() moreMDEState { return moreMDEState{mode: w.mode} })
 	if st.mode != "edit" && st.mode != "preview" {
 		st.mode = "split"
 	}
@@ -155,7 +155,7 @@ func (w *MarkdownEditorW) build() {
 				items = append(items, t.n)
 				if t.Changed() {
 					st.mode = m.id
-					c.invalid = true
+					c.touch()
 				}
 			}
 		}, layout.Gap(4), layout.Middle())
@@ -164,7 +164,7 @@ func (w *MarkdownEditorW) build() {
 	}).Semantics(a11y.RoleToolbar, c.Locale().A11y.Toolbar).A11yState(a11y.Horizontal)
 	w.toolbarKeys(items)
 	// The toolbar wraps on narrow editors; size the body from its last height.
-	st2 := State[moreMDEBody](c, hashID(w.b.n.id, "body"), nil)
+	st2 := state[moreMDEBody](c, hashID(w.b.n.id, "body"), nil)
 	bodyH := max(60, w.height-max(41, st2.bar)-2)
 	Row(c, func() {
 		if st.mode != "preview" {
@@ -203,7 +203,7 @@ func (w *MarkdownEditorW) build() {
 					e.wasFocused = true // keep the selection instead of select-all on refocus
 					c.SetFocus(ta.ed.id)
 					w.changed = true
-					c.invalid = true
+					c.touch()
 				}
 			}, layout.Grow(1), layout.Basis(0))
 		}
@@ -221,7 +221,7 @@ func (w *MarkdownEditorW) build() {
 				if i, ok := md.TaskToggled(); ok {
 					w.src.Set(ToggleMarkdownTask(w.src.Get(w.c), i))
 					w.changed = true
-					c.invalid = true
+					c.touch()
 				}
 			}, layout.Grow(1), layout.Basis(0), layout.PadVH(12, 16))
 		}
@@ -245,7 +245,7 @@ func (w *MarkdownEditorW) build() {
 // arrow keys, Home and End move between the items.
 func (w *MarkdownEditorW) toolbarKeys(items []*node) {
 	c := w.c
-	st := State[moreMDEBody](c, hashID(w.b.n.id, "body"), nil)
+	st := state[moreMDEBody](c, hashID(w.b.n.id, "body"), nil)
 	ids := make([]ID, len(items))
 	cur := -1
 	for i, n := range items {

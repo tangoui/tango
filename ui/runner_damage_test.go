@@ -942,7 +942,7 @@ func TestRunnerInvalidatorInfersDamage(t *testing.T) {
 	var loaded atomic.Bool
 	var wake func()
 	page := func(c *Context) {
-		wake = c.Invalidator()
+		wake = c.wakeScope()
 		Div(c, layout.Size(200, 40)).Bg(c.Theme.Primary.Base)
 		label := "loading"
 		if loaded.Load() {

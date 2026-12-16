@@ -190,7 +190,7 @@ func TestG4DrawerSlidesTowardsItsEdge(t *testing.T) {
 // top-left corner in RTL; NotifyTopRight stays physical.
 func TestG4NotificationEndCornerRTL(t *testing.T) {
 	d := NewDriver(func(c *Context) {
-		s := State[bool](c, hashID("g4-fire"), nil)
+		s := state[bool](c, hashID("g4-fire"), nil)
 		g4Dir(c, RTL, func() {
 			if !*s {
 				*s = true
@@ -225,7 +225,7 @@ func TestG4MessageKeepsCallerScope(t *testing.T) {
 	light := theme.AntDesign()
 	dark := theme.AntDesign(theme.Dark())
 	d := NewDriver(func(c *Context) {
-		s := State[bool](c, hashID("g4-fire"), nil)
+		s := state[bool](c, hashID("g4-fire"), nil)
 		Column(c, func() {
 			ConfigProvider(c).Dark(true).Direction(RTL).Body(func() {
 				if !*s {

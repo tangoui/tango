@@ -155,7 +155,7 @@ func (f *tblFrame) noteFocus(n *node, r tblRow) {
 		}
 	}
 	st.revKey, st.revLeaf, st.revOn = r.key, leaf, true
-	c.invalid = true
+	c.touch()
 }
 
 // pendingReveal scrolls a row asked for by noteFocus or revealRow into
@@ -202,5 +202,5 @@ func (t *TableW) revealRow(k string) {
 		return
 	}
 	t.st.revKey, t.st.revLeaf, t.st.revOn = k, -1, true
-	t.c.invalid = true
+	t.c.touch()
 }

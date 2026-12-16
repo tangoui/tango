@@ -25,7 +25,7 @@ func followRowBy(c *Context, sb *ScrollBox, idx, cur int, span func(i int) (y, h
 	if sb == nil {
 		return
 	}
-	st := State[rowFollow](c, sb.n.id^0x7e5ea1, func() rowFollow { return rowFollow{seen: -1, pending: true} })
+	st := state[rowFollow](c, sb.n.id^0x7e5ea1, func() rowFollow { return rowFollow{seen: -1, pending: true} })
 	if idx != st.seen {
 		st.pending = true
 	}

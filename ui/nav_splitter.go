@@ -51,7 +51,7 @@ var splitterKey = hashID("splitter-ctx")
 func SplitterPanel(c *Context) *SplitterPanelW {
 	p := &SplitterPanelW{c: c}
 	p.configDefaults() // Defaults("SplitterPanel", ...): collapsible, resizable
-	if st := State[[]*splitterCtx](c, splitterKey, nil); len(*st) > 0 {
+	if st := state[[]*splitterCtx](c, splitterKey, nil); len(*st) > 0 {
 		s := (*st)[len(*st)-1]
 		s.panels = append(s.panels, p)
 	}
@@ -320,11 +320,11 @@ func (s *SplitterW) Body(fn func()) *Box {
 	c := s.c
 	s.th = c.ThemeFor(theme.CompSplitter)
 	s.tk = &s.th.Components.Splitter
-	st := State[[]*splitterCtx](c, splitterKey, nil)
+	st := state[[]*splitterCtx](c, splitterKey, nil)
 	ctx := &splitterCtx{}
 	*st = append(*st, ctx)
 	fn()
-	st = State[[]*splitterCtx](c, splitterKey, nil)
+	st = state[[]*splitterCtx](c, splitterKey, nil)
 	*st = (*st)[:len(*st)-1]
 	panels := ctx.panels
 	dir := layout.Row
@@ -332,7 +332,7 @@ func (s *SplitterW) Body(fn func()) *Box {
 		dir = layout.Column
 	}
 	b := c.box("splitter", dir, s.opts)
-	s.st = State[splitterState](c, b.n.id, nil)
+	s.st = state[splitterState](c, b.n.id, nil)
 	n := len(panels)
 	prevRect, known := c.rects[b.n.id]
 	if !known {
@@ -623,7 +623,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			st.frac[from] = 0
 		}
 		s.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	// toggle folds the CollapseToggle pane into its neighbour or restores it.
 	toggle := func() {
@@ -640,7 +640,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			return
 		}
 		s.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	switch {
 	case tgt >= 0 && arrows[0].Clicked:
@@ -686,7 +686,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			st.frac[a], st.frac[bIdx] = max(0, na), max(0, nb)
 			st.saved[a], st.saved[bIdx] = 0, 0
 			s.changed = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if resizable && ia.Focused {
@@ -769,7 +769,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 		}
 		st.dragging, st.previewOn = false, false
 		s.ended = i
-		c.invalid = true
+		c.touch()
 	}
 	if resizable && c.Dragging(n.id) && st.dragBar == i && len(st.dragStart) == len(st.frac) {
 		c.KeepPointer(n.id)

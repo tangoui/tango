@@ -59,7 +59,7 @@ func BenchmarkTableVirtualScrollNoRaster(b *testing.B) {
 		d.Inject(input.Scroll{Pos: p, DY: 120})
 		r.c.now = d.Now()
 		r.processEvents()
-		r.c.invalid = false
+
 		r.build()
 		r.clearFrameInput()
 		r.layoutAndPaint()
@@ -127,7 +127,7 @@ func BenchmarkTableVirtualWrapScrollNoRaster(b *testing.B) {
 		d.Inject(input.Scroll{Pos: p, DY: 120})
 		r.c.now = d.Now()
 		r.processEvents()
-		r.c.invalid = false
+
 		r.build()
 		r.clearFrameInput()
 		r.layoutAndPaint()

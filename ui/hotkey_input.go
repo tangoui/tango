@@ -87,9 +87,9 @@ func HotkeyInput(c *Context, accel *Signal[string]) *HotkeyInputW {
 	// Esc that cancels recording is taken now, before an enclosing dialog
 	// (built around this field) checks for it at the end of its body.
 	f := w.frame.n
-	if st := State[hotkeyState](c, f.id, nil); st.recording && c.focusID() == f.id && !f.disabled && c.Escape() {
+	if st := state[hotkeyState](c, f.id, nil); st.recording && c.focusID() == f.id && !f.disabled && c.Escape() {
 		st.recording, st.mods = false, 0
-		c.invalid = true
+		c.touch()
 	}
 	w.z = c.lazy(w.wrap.n, w.build)
 	return w
@@ -135,7 +135,7 @@ func (w *HotkeyInputW) Changed() bool { w.z.run(); return w.changed }
 // Recording reports whether the field is waiting for a key.
 func (w *HotkeyInputW) Recording() bool {
 	w.z.run()
-	return State[hotkeyState](w.c, w.frame.n.id, nil).recording
+	return state[hotkeyState](w.c, w.frame.n.id, nil).recording
 }
 
 // ConflictText returns the message of the Conflict check ("" for none).
@@ -149,7 +149,7 @@ func (w *HotkeyInputW) set(v string) {
 		w.val.Set(v)
 		w.changed = true
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *HotkeyInputW) build() {
@@ -166,14 +166,14 @@ func (w *HotkeyInputW) build() {
 		f.setName(w.name)
 	}
 	w.ia = c.interact(f, true, input.CursorPointer)
-	st := State[hotkeyState](c, f.id, nil)
+	st := state[hotkeyState](c, f.id, nil)
 	focused := !disabled && c.focusID() == f.id
 	switch {
 	case !focused || c.winBlurred || c.shortcutBlurred:
 		st.recording, st.mods = false, 0
 	case !st.focused || (w.ia.PressedNow && !st.recording):
 		st.recording, st.mods = true, 0
-		c.invalid = true
+		c.touch()
 	}
 	st.focused = focused
 	if focused && !c.winBlurred && !c.shortcutBlurred {
@@ -282,7 +282,7 @@ func (w *HotkeyInputW) keys(st *hotkeyState) {
 			switch {
 			case bare && (k.Key == input.KeyEnter || k.Key == input.KeySpace):
 				st.recording, st.mods = true, 0
-				c.invalid = true
+				c.touch()
 			case bare && (k.Key == input.KeyBackspace || k.Key == input.KeyDelete):
 				w.set("")
 			}
@@ -290,7 +290,7 @@ func (w *HotkeyInputW) keys(st *hotkeyState) {
 		}
 		if k.Key.Modifier() != 0 {
 			st.mods = k.Mods
-			c.invalid = true
+			c.touch()
 			continue
 		}
 		if !k.Down || k.Repeat {

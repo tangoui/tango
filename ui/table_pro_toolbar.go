@@ -103,7 +103,7 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 		name = c.Locale().A11y.MoreActions
 	}
 	root.Semantics(a11y.RoleToolbar, name)
-	st := State[listToolBarState](c, w.id, func() listToolBarState {
+	st := state[listToolBarState](c, w.id, func() listToolBarState {
 		return listToolBarState{search: NewSignal[string](""), menu: NewSignal[string](""), tab: NewSignal[string]("")}
 	})
 	if w.searchDefault {
@@ -201,5 +201,5 @@ func (w *ListToolBarW) headerMenu(st *listToolBarState) {
 	if label == "" {
 		label = w.menu[0].Label
 	}
-	TableDropdown(c, items).Button(label).Trigger(TriggerClick).OnSelect(func(k string) { active.Set(k); c.invalid = true }).Show()
+	TableDropdown(c, items).Button(label).Trigger(TriggerClick).OnSelect(func(k string) { active.Set(k); c.touch() }).Show()
 }

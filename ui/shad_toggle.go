@@ -53,7 +53,7 @@ func Toggle(c *Context, label string, on *Signal[bool]) *ToggleW {
 		if w.ia.Clicked && !w.disabled && !w.n.disabled {
 			w.val.Set(!w.val.Get(c))
 			w.changed = true
-			c.invalid = true
+			c.touch()
 		}
 	})
 	return w

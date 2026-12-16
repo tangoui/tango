@@ -75,7 +75,7 @@ func ContextMenuAt(c *Context, owner ID, pos geom.Point, items []MenuItem, onSel
 // when the menu (re)opens.
 func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, onSelect func(key string), opts ContextMenuOptions) {
 	c.useGlobalLayer(globalContextMenu, renderContextMenu)
-	st := State[contextMenuState](c, contextMenuKey, nil)
+	st := state[contextMenuState](c, contextMenuKey, nil)
 	st.items, st.onSelect, st.fresh = items, onSelect, true
 	if st.open && st.owner == owner && st.pos == pos {
 		return
@@ -89,13 +89,13 @@ func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, o
 	} else {
 		st.popup = navPopupState{focus: 1} // focus the first enabled item once built
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // CloseContextMenu closes the context menu opened for owner, if any,
 // returning focus to owner when it was inside the menu.
 func CloseContextMenu(c *Context, owner ID) {
-	if st := State[contextMenuState](c, contextMenuKey, nil); st.open && st.owner == owner {
+	if st := state[contextMenuState](c, contextMenuKey, nil); st.open && st.owner == owner {
 		st.close(c)
 	}
 }
@@ -103,7 +103,7 @@ func CloseContextMenu(c *Context, owner ID) {
 // ContextMenuOpen reports whether a context menu opened for owner is
 // shown.
 func ContextMenuOpen(c *Context, owner ID) bool {
-	st := State[contextMenuState](c, contextMenuKey, nil)
+	st := state[contextMenuState](c, contextMenuKey, nil)
 	return st.open && st.owner == owner
 }
 
@@ -123,7 +123,7 @@ func (st *contextMenuState) close(c *Context) {
 	st.open, st.fresh = false, false
 	st.items, st.onSelect, st.env, st.panels = nil, nil, nil, nil
 	st.popup = navPopupState{}
-	c.invalid = true
+	c.touch()
 }
 
 // outside reports a press (primary or secondary) this frame outside the
@@ -147,7 +147,7 @@ func (st *contextMenuState) outside(c *Context) bool {
 }
 
 func renderContextMenu(c *Context) {
-	st := State[contextMenuState](c, contextMenuKey, nil)
+	st := state[contextMenuState](c, contextMenuKey, nil)
 	if !st.open {
 		return
 	}

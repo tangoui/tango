@@ -134,7 +134,7 @@ func (e *EditableProTableW[T]) preset(t *TableW, enter bool) {
 	}
 	e.startEdit(r)
 	st.focusCol, st.fresh, st.hadFocus = col, true, false
-	c.invalid = true
+	c.touch()
 }
 
 // Enter belongs to popup/choice controls (and multiline text), not the

@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"time"
 
@@ -621,7 +622,7 @@ func NoticeBar(c *ui.Context, msg string) *NoticeBarW {
 		return geom.Size{W: maxW, H: 40}
 	}, nop)
 	w.b = b
-	w.st = ui.State[noticeState](c, b.ID(), nil)
+	w.st = scopewake.State[noticeState](c, b.ID(), nil)
 	w.pr = touchAs(c, b, touchPointer)
 	if w.st.start.IsZero() {
 		w.st.start = c.Now()
@@ -663,7 +664,7 @@ func (w *NoticeBarW) Closeable() *NoticeBarW {
 	if (w.pr.Tap || p.tap) && !w.st.closed {
 		if p.tap || ok && spanOf(r, w.rtl).P(w.pr.TapPos.X) > r.Right()-w.th.PadH-28 {
 			w.st.closed, w.closed = true, true
-			w.c.Invalidate()
+			scopewake.Touch(w.c)
 		}
 	}
 	return w

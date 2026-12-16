@@ -74,7 +74,7 @@ func (c *Context) deriveEnv(key ID, th *theme.Theme, rtl bool, loc *Locale) *env
 	if p != nil && p.th == th && p.rtl == rtl && p.loc == loc {
 		return p
 	}
-	slot := State[envSlot](c, key, nil)
+	slot := state[envSlot](c, key, nil)
 	if e := slot.e; e != nil && e.th == th && e.rtl == rtl && e.loc == loc {
 		return e
 	}

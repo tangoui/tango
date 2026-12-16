@@ -219,7 +219,7 @@ func (m *MenuW) Show() *MenuW {
 	}
 	b := c.box("menu", dir, nil)
 	m.id = b.n.id
-	m.st = State[menuState](c, b.n.id, func() menuState {
+	m.st = state[menuState](c, b.n.id, func() menuState {
 		st := menuState{open: map[string]bool{}}
 		for _, k := range m.defOpen {
 			st.open[k] = true
@@ -391,7 +391,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		if level == 0 && m.popupMode() && ia.Hovered && !disabled && m.st.pop != it.Key && !m.st.kbd && (!m.clickOpen() || !hasKids && !m.clickPopOpen()) {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
-			c.invalid = true
+			c.touch()
 		}
 		if ia.Clicked && !disabled {
 			switch {
@@ -403,7 +403,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 				m.choose(it.Key)
 				m.st.pop = ""
 			}
-			c.invalid = true
+			c.touch()
 		}
 		indent := m.levelIndent(level)
 		if ci := tk.ItemContentInset; ci > 0 {
@@ -745,7 +745,7 @@ func (m *MenuW) setOpen(key string, open bool) {
 // to the bound OpenKeys (in item order).
 func (m *MenuW) syncOpen() {
 	m.openChanged = true
-	m.c.invalid = true
+	m.c.touch()
 	if m.openKeys == nil {
 		return
 	}
@@ -795,14 +795,14 @@ func (m *MenuW) horizontal() {
 		if hasKids && ia.Hovered && !disabled && m.st.pop != it.Key && !m.st.kbd && !m.clickOpen() {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
-			c.invalid = true
+			c.touch()
 		}
 		if !hasKids && ia.Hovered && m.st.pop != "" && !m.st.kbd && !m.clickOpen() {
 			m.st.pop = ""
 		}
 		if ia.Clicked && !disabled && !hasKids {
 			m.choose(it.Key)
-			c.invalid = true
+			c.touch()
 		}
 		if _, _, ok := c.A11yAction(n.id); ok && ia.Clicked && hasKids && !disabled {
 			m.a11yPop(n.id, it.Key)
@@ -927,7 +927,7 @@ func (m *MenuW) clickToggle(key string) {
 		m.st.pop = key
 	}
 	m.st.popup.path = nil
-	m.c.invalid = true
+	m.c.touch()
 }
 
 // openPop opens the pop-out submenu of a root item from the keyboard and
@@ -938,7 +938,7 @@ func (m *MenuW) openPop(key string) {
 	m.st.popup.focus = 1
 	m.st.popup.keyboard(m.c)
 	m.st.kbd, m.st.ptr = true, m.c.pointerPos()
-	m.c.invalid = true
+	m.c.touch()
 }
 
 // closePop closes the pop-out submenu; focus returns to its root item
@@ -956,7 +956,7 @@ func (m *MenuW) closePop(refocus bool) {
 	m.st.popup.layer = 0
 	m.st.kbd = false
 	m.st.panels = nil
-	m.c.invalid = true
+	m.c.touch()
 }
 
 // keyNav applies the navigation key pressed on a menu item this frame.

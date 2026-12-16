@@ -279,7 +279,7 @@ func TestBubbleListAppendFrom(t *testing.T) {
 			}
 			if f.rebuild {
 				f.rebuild = false
-				c.Invalidate()
+				c.touch()
 			}
 		}, DriverOptions{Width: 500, Height: 400, Accessibility: true})
 		f.d.Settle()
@@ -425,7 +425,7 @@ func TestLiveTreeRootExpansion(t *testing.T) {
 		selectExp.Set(append(slices.Clone(selectExp.Peek()[:0]), exp.Peek()...))
 		d.r.Invalidate()
 		d.Frame()
-		sb := State[scrollState](s.c, scrollStateKey(s.box.listID), nil)
+		sb := state[scrollState](s.c, scrollStateKey(s.box.listID), nil)
 		if wantExtent := float64(want) * float64(s.rowH()); w.Built() != want || sb.extent.Y != wantExtent {
 			t.Fatalf("tree built %d, dropdown extent %g, want %d rows and extent %g", w.Built(), sb.extent.Y, want, wantExtent)
 		}

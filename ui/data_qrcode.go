@@ -745,7 +745,7 @@ func (q *QRCodeW) matrix() *QRMatrix {
 	if q.value == "" {
 		return nil
 	}
-	st := State[qrCache](q.c, q.n.id, nil)
+	st := state[qrCache](q.c, q.n.id, nil)
 	boost := !q.noBoost
 	if st.m == nil && st.err == nil || st.value != q.value || st.level != q.level || st.boost != boost {
 		st.value, st.level, st.boost = q.value, q.level, boost

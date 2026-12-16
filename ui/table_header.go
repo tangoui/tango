@@ -310,7 +310,7 @@ func (f *tblFrame) filterTrigger(col *TableColumn, cellW, cellH float32, active 
 			st.fAnchor = n.id
 			open = true
 		}
-		c.invalid = true
+		c.touch()
 	}
 	n.setRole(a11y.RoleButton).setName(c.Locale().Table.Filter).setState(a11y.Expandable|a11y.HasPopup).stateIf(open, a11y.Expanded)
 	n.paint = func(l *paint.List, r geom.Rect) {
@@ -348,7 +348,7 @@ func (f *tblFrame) closeFilter(col *TableColumn, apply bool) {
 		f.applyFilter(col.Key, st.fDraft)
 	}
 	st.fOpen = ""
-	f.c.invalid = true
+	f.c.touch()
 }
 
 func (f *tblFrame) applyFilter(key string, vals []string) {
@@ -461,14 +461,14 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 		// closeDropdown:false: only reset the draft and its search.
 		st.fDraft = f.filterResetValues(col)
 		st.fQuery.Set("")
-		c.invalid = true
+		c.touch()
 	case c.EscapeAt(st.fPanel):
 		st.fOpen = ""
 	case c.PressedOutside(anchor, st.fPanel):
 		f.closeFilter(col, !f.el)
 	}
 	if st.fOpen == "" {
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -507,7 +507,7 @@ func (f *tblFrame) filterItem(col *TableColumn, o Option) {
 			} else {
 				st.fDraft = tblToggle(st.fDraft, o.Value, !on)
 			}
-			c.invalid = true
+			c.touch()
 		}
 		if ia.Hovered && !f.el {
 			b.Bg(th.ItemHoverBg).Radius(th.RadiusSM)
@@ -624,7 +624,7 @@ func (f *tblFrame) resizeHandle(col *TableColumn, li int, w, h float32) {
 				})
 			}
 			t.resizedCh = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
@@ -698,7 +698,7 @@ func (f *tblFrame) applySelection(it TableSelection) {
 		it.OnSelect(f.dataRows())
 		f.loadSelection()
 		t.selCh = true
-		f.c.invalid = true
+		f.c.touch()
 	case it.Key == SelectionPage:
 		f.selectPage(true)
 	case it.Key == SelectionAll:
@@ -711,7 +711,7 @@ func (f *tblFrame) applySelection(it TableSelection) {
 		}
 		f.loadSelection()
 		t.selCh = true
-		f.c.invalid = true
+		f.c.touch()
 	case it.Key == SelectionInvert:
 		var on, off []tblRow
 		for i := 0; i < f.n; i++ {
@@ -819,7 +819,7 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 	}
 	f.loadSelection()
 	t.selCh = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // tblSameFilterSet compares filter keys ignoring order, like antd's

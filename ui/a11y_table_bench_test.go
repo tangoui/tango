@@ -63,7 +63,7 @@ func BenchmarkTableVirtualScrollNoRasterA11y(b *testing.B) {
 		r.c.a11yOn = on
 		r.c.announce = r.c.announce[:0]
 		r.processEvents()
-		r.c.invalid = false
+
 		r.build()
 		r.clearFrameInput()
 		r.layoutAndPaint()

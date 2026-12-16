@@ -92,7 +92,7 @@ func (st *typoState) suffixRect(kind string) geom.Rect {
 }
 
 func (t *Label) typo() *typoState {
-	st := State[typoState](t.c, t.n.id^0x7790, nil)
+	st := state[typoState](t.c, t.n.id^0x7790, nil)
 	if st.pass != t.c.pass {
 		st.pass = t.c.pass
 		st.suffixes = st.suffixes[:0]
@@ -247,7 +247,7 @@ func (t *Label) CopyText(payload string) *Label {
 			c.win.WriteClipboard(payload)
 		}
 		st.copiedAt = c.now
-		c.invalid = true
+		c.touch()
 	}
 	copied := !st.copiedAt.IsZero() && c.now.Sub(st.copiedAt) < 3*time.Second
 	if copied {
@@ -294,13 +294,13 @@ func (t *Label) Editable(val *Signal[string]) *Label {
 			commit := in.Submitted()
 			if c.Focused() == in.ID() && c.Escape() {
 				st.editing = false
-				c.invalid = true
+				c.touch()
 				return
 			}
 			if commit || (c.Focused() != in.ID() && st.started && c.pressedAny) {
 				val.Set(st.draft)
 				st.editing, st.edited = false, true
-				c.invalid = true
+				c.touch()
 			}
 			_ = th
 		})
@@ -312,7 +312,7 @@ func (t *Label) Editable(val *Signal[string]) *Label {
 		st.editing = true
 		st.started = false
 		st.draft = val.Get(t.c)
-		c.invalid = true
+		c.touch()
 	}
 	if r, ok := t.suffixHovered(st, ia, "edit"); ok {
 		typoTip(c, t.n.id, r, c.Locale().Edit)
@@ -332,7 +332,7 @@ func (t *Label) Expandable(open *Signal[bool]) *Label {
 	if n <= 0 {
 		n = 1
 	}
-	st := State[typoState](c, t.n.id^0x7791, nil)
+	st := state[typoState](c, t.n.id^0x7791, nil)
 	ia := c.interact(t.n, false, input.CursorDefault)
 	var bia Interaction
 	if !st.linkR.Empty() {
@@ -346,7 +346,7 @@ func (t *Label) Expandable(open *Signal[bool]) *Label {
 	}
 	if (ia.Clicked && st.linkR.Expand(2).Contains(c.pointerPos())) || bia.Clicked {
 		open.Set(!open.Get(t.c))
-		c.invalid = true
+		c.touch()
 	}
 	expand, collapse := c.Locale().Expand, c.Locale().Collapse
 	linkSt := t.st

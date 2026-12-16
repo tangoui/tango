@@ -236,7 +236,7 @@ func (st *fileDragState) resolve(c *Context) {
 	}
 	if st.next != st.target {
 		st.target = st.next
-		c.invalid = true
+		c.touch()
 	}
 	if st.claimID != 0 && c.pass > st.claimAt+3 {
 		st.claimID, st.claim = 0, fileDrop{} // nobody read it
@@ -246,10 +246,10 @@ func (st *fileDragState) resolve(c *Context) {
 		st.drops = st.drops[1:]
 		if st.dropNext != 0 {
 			st.claim, st.claimID, st.claimAt = d, st.dropNext, c.pass
-			c.invalid = true
+			c.touch()
 		}
 		if len(st.drops) > 0 {
-			c.invalid = true
+			c.touch()
 		}
 	}
 	st.forget(c)

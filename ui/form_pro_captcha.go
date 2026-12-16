@@ -58,7 +58,7 @@ func (st *proCaptcha) remain(now time.Time) int { return pro3Remain(st.until, no
 // start begins the countdown of secs seconds.
 func (st *proCaptcha) start(c *Context, secs int) {
 	st.until = c.Now().Add(time.Duration(secs) * time.Second)
-	c.invalid = true
+	c.touch()
 }
 
 // send calls fn with a done callback; the button spins until done runs
@@ -66,9 +66,9 @@ func (st *proCaptcha) start(c *Context, secs int) {
 // the button ready again (Pro: onGetCaptcha rejecting does not time).
 func (st *proCaptcha) send(c *Context, fn func(done func(error))) {
 	st.sending = true
-	ch, inv := st.res.chInit(), c.Invalidator()
+	ch, inv := st.res.chInit(), c.wakeScope()
 	fn(func(err error) { ch <- err; inv() })
-	c.invalid = true
+	c.touch()
 }
 
 // poll applies delivered send results: it reports whether one arrived and
@@ -84,7 +84,7 @@ func (st *proCaptcha) poll(c *Context, secs int) (got bool, err error) {
 		if e == nil {
 			st.start(c, secs)
 		}
-		c.invalid = true
+		c.touch()
 	}
 }
 

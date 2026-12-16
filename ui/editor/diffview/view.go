@@ -184,7 +184,7 @@ func (d *State) applyOptions(mode Mode) {
 func (w *ViewW) Mode(m Mode) *ViewW {
 	w.d.modeOver = &m
 	if m != w.mode {
-		w.c.Invalidate()
+		scopewake.Touch(w.c)
 	}
 	return w
 }
@@ -218,7 +218,7 @@ func (w *ViewW) HunkActions(fn func(i int, ch diff.Change) []HunkAction) *ViewW 
 	d.actions = fn
 	if on != d.lay.actionOn {
 		d.lay.actionOn = on
-		w.c.Invalidate()
+		scopewake.Touch(w.c)
 	}
 	return w
 }

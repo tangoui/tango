@@ -189,7 +189,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 			if b.Clicked() {
 				w.target.Set(remove(w.target.Get(w.c), it.Key))
 				w.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		}
 	})
@@ -206,7 +206,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 		if k.Down && (k.Key == input.KeyDelete || k.Key == input.KeyBackspace) && !off {
 			w.target.Set(remove(w.target.Get(w.c), it.Key))
 			w.changed = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	_ = h
@@ -302,7 +302,7 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 		if to != cur {
 			st.focusKey[side], st.focusPend[side] = shown[to].Key, true
 			fillReveal(c, sb, 4+float64(to)*float64(rh), float64(rh), view)
-			c.invalid = true
+			c.touch()
 		}
 	}
 }
@@ -400,7 +400,7 @@ func (w *TransferW) treeBody(dis bool) {
 						delete(st.checked[0], it.Key)
 					}
 				}
-				c.invalid = true
+				c.touch()
 			}
 			// Clicking a leaf title toggles its check (Ant's tree transfer).
 			if t.SelectChanged() {
@@ -415,7 +415,7 @@ func (w *TransferW) treeBody(dis bool) {
 						}
 					}
 				}
-				c.invalid = true
+				c.touch()
 			}
 		})
 	}, layout.Grow(1))

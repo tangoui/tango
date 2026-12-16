@@ -121,11 +121,11 @@ func (a *AppW) Body(fn func()) *Box {
 	}
 	var box *Box
 	cp.Body(func() {
-		st := State[pro4AppStack](c, pro4AppKey, nil)
+		st := state[pro4AppStack](c, pro4AppKey, nil)
 		st.frames = append(st.frames, AppAPI{c: c, msg: a.msg, note: a.note, ok: true})
 		depth := len(st.frames)
 		box = Column(c, fn, append([]layout.Option{layout.Grow(1), layout.MinW(0)}, a.opts...)...)
-		st = State[pro4AppStack](c, pro4AppKey, nil)
+		st = state[pro4AppStack](c, pro4AppKey, nil)
 		if len(st.frames) >= depth {
 			st.frames = st.frames[:depth-1]
 		}
@@ -147,7 +147,7 @@ type AppAPI struct {
 // UseApp returns the API of the innermost App being built (outside an
 // App it opens plain messages with the defaults).
 func UseApp(c *Context) AppAPI {
-	st := State[pro4AppStack](c, pro4AppKey, nil)
+	st := state[pro4AppStack](c, pro4AppKey, nil)
 	if n := len(st.frames); n > 0 {
 		api := st.frames[n-1]
 		api.c = c

@@ -74,7 +74,7 @@ func TestVirtualListUsesKeyedHeightsAfterReorder(t *testing.T) {
 			Column(c, func() {}, layout.H(h))
 		})
 		first, end = w.Range()
-		st = State[listVirtState](c, hashID(w.view, "list-virt"), nil)
+		st = state[listVirtState](c, hashID(w.view, "list-virt"), nil)
 	}, false)
 	for range 3 {
 		d.Frame()

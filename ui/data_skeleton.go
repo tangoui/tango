@@ -393,7 +393,7 @@ func newTimer(c *Context, title string, at time.Time, up bool) *CountdownW {
 	w.color = th.TextHeading
 	w.n = c.add("countdown", title)
 	w.n.setRole(a11y.RoleTimer)
-	st := State[countdownState](c, w.n.id, nil)
+	st := state[countdownState](c, w.n.id, nil)
 	w.st = st
 	left := at.Sub(c.now)
 	switch {

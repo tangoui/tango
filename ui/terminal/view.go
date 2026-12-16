@@ -192,7 +192,7 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	w.box.Clip()
 	w.box.Semantics(a11y.RoleTextbox, "Terminal").A11yState(a11y.Multiline | a11y.ReadOnly)
 	id := w.box.ID()
-	w.vs = ui.State(c, id, newViewState)
+	w.vs = scopewake.State(c, id, newViewState)
 	if _, mounted := c.RectOf(id); !mounted || w.vs.term != t {
 		w.cancelClipboardApprovals()
 	}
@@ -552,13 +552,13 @@ func (w *ViewW) runEffects(out []effect) {
 		switch {
 		case e.isLink:
 			w.openLink(e.copy)
-			w.c.Invalidate()
+			scopewake.Touch(w.c)
 		case e.paste != "":
 			w.Paste(e.paste)
-			w.c.Invalidate()
+			scopewake.Touch(w.c)
 		case e.image:
 			if w.pasteImage != nil && w.pasteImage() {
-				w.c.Invalidate()
+				scopewake.Touch(w.c)
 			}
 		case e.isCopy:
 			if win != nil {
@@ -567,7 +567,7 @@ func (w *ViewW) runEffects(out []effect) {
 		default:
 			w.sendInput(e.send, e.typed)
 			if e.typed && w.t.predicting() {
-				w.c.Invalidate()
+				scopewake.Touch(w.c)
 			}
 		}
 	}

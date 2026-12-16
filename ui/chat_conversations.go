@@ -72,7 +72,7 @@ func Conversations(c *Context, items []Conversation, active *Signal[string]) *Co
 	w.b = c.box("conversations", layout.Column, nil)
 	w.b.n.ln.Gap = 2
 	w.b.n.setRole(a11y.RoleListbox).setName(w.loc.Chat.Conversations)
-	w.st = State[convState](c, w.b.n.id, func() convState { return convState{draft: NewSignal[string]("")} })
+	w.st = state[convState](c, w.b.n.id, func() convState { return convState{draft: NewSignal[string]("")} })
 	w.z = c.lazy(w.b.n, w.build)
 	return w
 }
@@ -261,7 +261,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 			w.active.Set(it.Key)
 		}
 		w.selected = it.Key
-		c.invalid = true
+		c.touch()
 	}
 	// Keyboard actions on the focused row.
 	for _, k := range msTakeKeys(c, n.id, func(k input.KeyEvent) bool {
@@ -325,7 +325,7 @@ func (w *ConversationsW) startRename(key, title string) {
 	w.st.renaming = key
 	w.st.draft.Set(title)
 	w.st.focusIn = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conversation) {
@@ -354,6 +354,6 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 			c.SetFocus(0)
 		}
 		st.renaming = ""
-		c.invalid = true
+		c.touch()
 	}
 }

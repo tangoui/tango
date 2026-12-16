@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"time"
 
@@ -442,7 +443,7 @@ func newMirror(c *ui.Context, kbd bool) *mirror {
 	ui.Key(c, "mobile.a11y", func() {
 		m.origin = ui.Div(c, layout.Abs(0, 0, layout.Unset, layout.Unset), layout.Size(0, 0))
 	})
-	m.st = ui.State[mirrorState](c, m.origin.ID(), nil)
+	m.st = scopewake.State[mirrorState](c, m.origin.ID(), nil)
 	return m
 }
 
@@ -467,7 +468,7 @@ func (m *mirror) use(r geom.Rect) {
 	default:
 		return
 	}
-	m.c.Invalidator()()
+	scopewake.Wake(m.c)()
 }
 
 // over lays the frame over owner (hidden from the semantics tree) with

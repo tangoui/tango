@@ -170,7 +170,6 @@ func catalog(c *ui.Context, sel *ui.Signal[string]) {
 						})
 						if b.Clicked() {
 							sel.Set(p.Name)
-							c.Invalidate()
 						}
 					})
 				}

@@ -109,7 +109,7 @@ func RangePicker(c *Context, val *Signal[[2]time.Time]) *RangePickerW {
 	w.noOrder = !order
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
-	w.st = State[dtRangeState](c, w.n.id, nil)
+	w.st = state[dtRangeState](c, w.n.id, nil)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.n.paint = w.paint
@@ -300,7 +300,7 @@ func (w *RangePickerW) typed(d time.Time) {
 	st.a, st.pick, st.active = d, 1, 1-i
 	st.fp.rangeStart = d
 	st.cursor = d
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // follow moves the panels to a valid date being typed.
@@ -315,7 +315,7 @@ func (w *RangePickerW) follow(d time.Time) {
 			st.view = dtMonthStart(d)
 		}
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // core returns the period panel engine (Picker) over the picker state.
@@ -404,7 +404,7 @@ func (w *RangePickerW) openAt(seg int) {
 			st.fp.rangeStart = w.val.Get(w.c)[0]
 		}
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *RangePickerW) pickDay(d time.Time) {
@@ -419,7 +419,7 @@ func (w *RangePickerW) pickDay(d time.Time) {
 	}
 	if st.pick == 0 {
 		st.a, st.pick, st.active = d, 1, 1
-		w.c.invalid = true
+		w.c.touch()
 		return
 	}
 	a, b := st.a, d
@@ -437,7 +437,7 @@ func (w *RangePickerW) set(v [2]time.Time) {
 	w.st.pop.open = false
 	w.st.pick, w.st.active = 0, 0
 	w.st.ty.on = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *RangePickerW) finish() {
@@ -466,7 +466,7 @@ func (w *RangePickerW) finish() {
 		w.val.Set([2]time.Time{})
 		w.changed = true
 		st.pop.open = false
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if w.ia.PressedNow {
@@ -495,7 +495,7 @@ func (w *RangePickerW) finish() {
 		if !dtFocusIn(c, st.pop.panel) {
 			st.pop.open = false
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if ev.started && !st.pop.open {
 		w.openAt(st.active)
@@ -588,7 +588,7 @@ func (w *RangePickerW) panel() {
 			if len(w.presets) > 0 {
 				w.presetList()
 			}
-			nav := func(m int) { st.view = dtAddMonths(st.view, m); c.invalid = true }
+			nav := func(m int) { st.view = dtAddMonths(st.view, m); c.touch() }
 			selA, selB := w.val.Get(w.c)[0], w.val.Get(w.c)[1]
 			if w.showTime {
 				selA, selB = st.draft[0], st.draft[1]
@@ -632,7 +632,7 @@ func (w *RangePickerW) panel() {
 	}))
 	if !hover.Equal(st.hover) {
 		st.hover = hover
-		c.invalid = true
+		c.touch()
 	}
 }
 

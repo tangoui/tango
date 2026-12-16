@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -66,7 +67,7 @@ func Tabs(c *ui.Context, titles []string, active *ui.Signal[int]) *TabsW {
 	}
 	w := &TabsW{c: c, th: ThemeOf(c), titles: titles, active: active, rtl: c.IsRTL()}
 	w.outer = ui.Div(c)
-	w.st = ui.State[tabsState](c, w.outer.ID(), nil)
+	w.st = scopewake.State[tabsState](c, w.outer.ID(), nil)
 	if v, ok := cfgBool(c, "Tabs", "swipeable"); ok {
 		w.swipeable = v
 	}
@@ -83,7 +84,7 @@ func (w *TabsW) set(i int) {
 	if i != w.active.Get(w.c) && i >= 0 && i < len(w.titles) {
 		w.active.Set(i)
 		w.changed = true
-		w.c.Invalidate()
+		scopewake.Touch(w.c)
 	}
 }
 
@@ -555,7 +556,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 		box.Radius(w.radius)
 	}
 	id := box.ID()
-	st := ui.State[swiperState](c, id, nil)
+	st := scopewake.State[swiperState](c, id, nil)
 	if n <= 0 {
 		return w
 	}
@@ -667,7 +668,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 		st.moveTo = 0
 		sc.Pos = 0
 		w.changed = true
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	pos := float32(sc.Pos)
 	Within(c, id, func() {

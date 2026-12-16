@@ -206,14 +206,14 @@ func (s *SiderW) Body(fn func(), opts ...layout.Option) *Box {
 		s.collapsed = dummy
 	}
 	if s.bp > XS {
-		st := State[siderState](c, hashID(c.scope, "sider-bp"), nil)
+		st := state[siderState](c, hashID(c.scope, "sider-bp"), nil)
 		broken := ScreenBreakpoint(c) < s.bp
 		if !st.seen || broken != st.broken {
 			st.seen, st.broken = true, broken
 			if s.collapsed.Get(s.c) != broken {
 				s.collapsed.Set(broken)
 				s.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		}
 		s.broken = broken
@@ -255,7 +255,7 @@ func (s *SiderW) triggerBar(collapsed bool) {
 	if ia.Clicked {
 		s.collapsed.Set(!s.collapsed.Get(s.c))
 		s.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	// Left (towards the start) collapses, Right expands; both mirror in
 	// RTL, where the sider sits on the right.
@@ -604,7 +604,7 @@ func (pl *proLayout) crumbs() []BreadcrumbItem {
 				key := it.Key
 				sel := cfg.Selected
 				c := pl.c
-				bi.OnClick = func() { sel.Set(key); c.invalid = true }
+				bi.OnClick = func() { sel.Set(key); c.touch() }
 			}
 			items = append(items, bi)
 		}
@@ -701,13 +701,13 @@ func (pl *proLayout) breakpoint() {
 	if pl.cfg.Breakpoint <= XS || pl.cfg.Collapsed == nil {
 		return
 	}
-	st := State[siderState](c, hashID(c.scope, "prolayout-bp"), nil)
+	st := state[siderState](c, hashID(c.scope, "prolayout-bp"), nil)
 	broken := ScreenBreakpoint(c) < pl.cfg.Breakpoint
 	if !st.seen || broken != st.broken {
 		st.seen, st.broken = true, broken
 		if pl.cfg.Collapsed.Get(pl.c) != broken {
 			pl.cfg.Collapsed.Set(broken)
-			c.invalid = true
+			c.touch()
 		}
 	}
 }
@@ -767,7 +767,7 @@ type proLayoutCtx struct {
 
 var proLayoutCtxKey = hashID("prolayout-content-ctx")
 
-func proLayoutContext(c *Context) *proLayoutCtx { return State[proLayoutCtx](c, proLayoutCtxKey, nil) }
+func proLayoutContext(c *Context) *proLayoutCtx { return state[proLayoutCtx](c, proLayoutCtxKey, nil) }
 
 // main builds the scrolling content area (breadcrumb on top for the top
 // and mix layouts, page title, content, footer).
@@ -902,7 +902,7 @@ func (pl *proLayout) side() {
 					ib.n.setState(a11y.Expandable).stateIf(!collapsed, a11y.Expanded) // the sider
 					if ib.Clicked() && cfg.Collapsed != nil {
 						cfg.Collapsed.Set(!cfg.Collapsed.Get(pl.c))
-						c.invalid = true
+						c.touch()
 					}
 					if cfg.HeaderContentRender != nil {
 						Row(c, cfg.HeaderContentRender, layout.Grow(1), layout.MinW(0), layout.Gap(8), layout.Middle())

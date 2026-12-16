@@ -92,7 +92,7 @@ func BubbleList(c *Context, n int, key func(i int) string, item func(i int), opt
 	w := &BubbleListW{c: c, n: max(0, n), key: key, item: item, gap: 8, pad: 16, overscan: 600, loc: c.Locale()}
 	w.outer = c.box("bubble-list", layout.Column, opts)
 	w.outer.n.ln.MinH = 0
-	w.st = State[blState](c, w.outer.n.id, nil)
+	w.st = state[blState](c, w.outer.n.id, nil)
 	if !w.st.init {
 		w.st.init, w.st.follow = true, true
 		w.st.h = map[string]float32{}
@@ -504,7 +504,7 @@ func (w *BubbleListW) bottomButton() {
 			}
 			if ia.Clicked {
 				w.st.follow = true
-				c.invalid = true
+				c.touch()
 			}
 		})
 	}, layout.Abs(0, layout.Unset, 0, 12), layout.Center())

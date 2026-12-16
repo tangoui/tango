@@ -108,7 +108,7 @@ func (f *LightFilterW) Show() *LightFilterW {
 	}
 	root := c.box("light-filter", layout.Row, []layout.Option{layout.Gap(8), layout.Middle(), layout.WrapItems()})
 	f.id = root.n.id
-	st := State[pro3LightState](c, f.id, func() pro3LightState { return pro3LightState{vals: ProValues{}} })
+	st := state[pro3LightState](c, f.id, func() pro3LightState { return pro3LightState{vals: ProValues{}} })
 	f.st = st
 	vals := st.vals
 	if f.vals != nil {
@@ -234,7 +234,7 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 			st.open = ""
 		}
 		f.changed = true
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if ia.Clicked {
@@ -246,7 +246,7 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 			// the popup's editor once it has been laid out.
 			st.focusIn = ia.FocusVisible
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.open == fd.Key {
 		f.popup(fd, vals, b.ID())
@@ -329,16 +329,16 @@ func (f *LightFilterW) popup(fd *ProField, vals ProValues, anchor ID) {
 		}
 		st.open = ""
 		f.changed = true
-		c.invalid = true
+		c.touch()
 	case clr:
 		delete(vals, fd.Key)
 		delete(draft, fd.Key)
 		st.open = ""
 		f.changed = true
-		c.invalid = true
+		c.touch()
 	case c.Dismissed(st.panel, anchor):
 		st.open = ""
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -418,7 +418,7 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 			}
 			st.focusIn = ia.FocusVisible
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.open == pro3MoreKey {
 		f.morePopup(rest, vals, b.ID(), label)
@@ -489,7 +489,7 @@ func (f *LightFilterW) morePopup(rest []*ProField, vals ProValues, anchor ID, ti
 		}
 		st.open = ""
 		f.changed = true
-		c.invalid = true
+		c.touch()
 	case clr:
 		for _, fd := range rest {
 			delete(vals, fd.Key)
@@ -497,9 +497,9 @@ func (f *LightFilterW) morePopup(rest []*ProField, vals ProValues, anchor ID, ti
 		}
 		st.open = ""
 		f.changed = true
-		c.invalid = true
+		c.touch()
 	case c.Dismissed(st.panel, anchor):
 		st.open = ""
-		c.invalid = true
+		c.touch()
 	}
 }

@@ -87,7 +87,7 @@ func perfNavReopen(trigger string) func(*perfRun, int) {
 // imperative pop-ups are called once, like from a Clicked branch, never
 // every frame).
 func perfNavOnce(c *Context, key string, open func()) {
-	State(c, perfNavID(key+".once"), func() bool { open(); return true })
+	state(c, perfNavID(key+".once"), func() bool { open(); return true })
 }
 
 var perfNavMenuItems = []MenuItem{
@@ -280,14 +280,14 @@ func init() {
 			// link in the page content navigates back down.
 			Name: "Breadcrumb",
 			Build: func(c *Context) {
-				path := State(c, perfNavID("crumbs"), func() []string { return append([]string(nil), perfNavCrumbs...) })
+				path := state(c, perfNavID("crumbs"), func() []string { return append([]string(nil), perfNavCrumbs...) })
 				if i := Breadcrumb(c, (*path)...).Clicked(); i >= 0 && i < len(*path)-1 {
 					*path = append([]string(nil), (*path)[:i+1]...)
-					c.Invalidate()
+					c.touch()
 				}
 				if Link(c, "进入某应用").Clicked() {
 					*path = append([]string(nil), perfNavCrumbs...)
-					c.Invalidate()
+					c.touch()
 				}
 			},
 			Interact: perfNavSwitch("应用中心", "进入某应用"),
@@ -346,7 +346,7 @@ func init() {
 				// The Affix is built inside the container it pins to, before
 				// the container's ID exists: keep the (stable) ID of the
 				// last frame, set once, as the gallery does.
-				target := State[ID](c, perfNavID("affix.target"), nil)
+				target := state[ID](c, perfNavID("affix.target"), nil)
 				sb := perfNavScrollBox(c, func() {
 					Affix(c).OffsetTop(0).Target(*target).Body(func() {
 						Row(c, func() {
@@ -359,7 +359,7 @@ func init() {
 				})
 				if *target != sb.ID() {
 					*target = sb.ID()
-					c.Invalidate()
+					c.touch()
 				}
 			},
 			Interact: perfNavWheel,
@@ -387,14 +387,14 @@ func init() {
 			// change stays at the button, not elsewhere on the page.
 			Name: "FloatButton",
 			Build: func(c *Context) {
-				open := State[bool](c, perfNavID("float"), nil)
+				open := state[bool](c, perfNavID("float"), nil)
 				ic, label := icon.Question, "帮助"
 				if *open {
 					ic, label = icon.Close, "关闭帮助"
 				}
 				if FloatButton(c).Icon(ic).Primary().A11yLabel(label).Clicked() {
 					*open = !*open
-					c.Invalidate()
+					c.touch()
 				}
 			},
 			Interact: func(r *perfRun, _ int) {
@@ -480,7 +480,7 @@ func init() {
 			// Escape or an outside press like the built-in popups.
 			Name: "Overlay", Overlay: true,
 			Build: func(c *Context) {
-				open := State(c, perfNavID("overlay"), func() bool { return true })
+				open := state(c, perfNavID("overlay"), func() bool { return true })
 				btn := Button(c, "自定义浮层")
 				if btn.Clicked() {
 					*open = !*open
@@ -494,7 +494,7 @@ func init() {
 				}, layout.Pad(12), layout.Gap(4)).Bg(c.Theme.BgElevated).Radius(c.Theme.RadiusLG).Shadow(c.Theme.ShadowSecondary)
 				if c.Dismissed(ov.ID(), btn.ID()) {
 					*open = false
-					c.Invalidate()
+					c.touch()
 				}
 			},
 			Interact: perfNavReopen("自定义浮层"),
@@ -752,18 +752,18 @@ func init() {
 			// route items are given with Items (no enclosing ProLayout).
 			Name: "ProBreadcrumb",
 			Build: func(c *Context) {
-				path := State(c, perfNavID("procrumbs"), func() []string { return append([]string(nil), perfNavCrumbs...) })
+				path := state(c, perfNavID("procrumbs"), func() []string { return append([]string(nil), perfNavCrumbs...) })
 				items := make([]BreadcrumbItem, len(*path))
 				for i, s := range *path {
 					items[i] = BreadcrumbItem{Label: s}
 				}
 				if i := ProBreadcrumb(c).Items(items).Show().Clicked(); i >= 0 && i < len(*path)-1 {
 					*path = append([]string(nil), (*path)[:i+1]...)
-					c.Invalidate()
+					c.touch()
 				}
 				if Link(c, "进入某应用").Clicked() {
 					*path = append([]string(nil), perfNavCrumbs...)
-					c.Invalidate()
+					c.touch()
 				}
 			},
 			Interact: perfNavSwitch("应用中心", "进入某应用"),
@@ -871,10 +871,10 @@ func TestPerfNavInteractOutcome(t *testing.T) {
 		{"Menu", str("menu"), [3]string{"profile", "form", "profile"}},
 		{"Tabs", str("tabs"), [3]string{"1", "2", "1"}},
 		{"Breadcrumb", func(d *Driver) string {
-			return strings.Join(*State[[]string](d.r.c, perfNavID("crumbs"), nil), "/")
+			return strings.Join(*state[[]string](d.r.c, perfNavID("crumbs"), nil), "/")
 		}, [3]string{"首页/应用中心/应用列表/某应用", "首页/应用中心", "首页/应用中心/应用列表/某应用"}},
 		{"ProBreadcrumb", func(d *Driver) string {
-			return strings.Join(*State[[]string](d.r.c, perfNavID("procrumbs"), nil), "/")
+			return strings.Join(*state[[]string](d.r.c, perfNavID("procrumbs"), nil), "/")
 		}, [3]string{"首页/应用中心/应用列表/某应用", "首页/应用中心", "首页/应用中心/应用列表/某应用"}},
 		{"TopNavHeader", str("topnav"), [3]string{"workplace", "analysis", "workplace"}},
 		{"Pagination", num("page"), [3]string{"1", "2", "1"}},
@@ -906,7 +906,7 @@ func TestPerfNavInteractOutcome(t *testing.T) {
 			}
 			_, closeShown := d.A11yFind(a11y.RoleButton, "关闭帮助")
 			_, helpShown := d.A11yFind(a11y.RoleButton, "帮助")
-			return strconv.FormatBool(*State[bool](d.r.c, perfNavID("float"), nil)) + "," +
+			return strconv.FormatBool(*state[bool](d.r.c, perfNavID("float"), nil)) + "," +
 				strconv.FormatBool(closeShown) + "," + strconv.FormatBool(helpShown)
 		}, [3]string{"false,false,true", "true,true,false", "false,false,true"}},
 		{"FloatButtonGroup", func(d *Driver) string {

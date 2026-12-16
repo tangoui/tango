@@ -270,7 +270,7 @@ func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 	w := &TextAreaW{c: c, val: val, rows: 2, status: c.itemStatus} // antd (native textarea) and Element: 2 rows
 	w.n = c.add("textarea-x", "")
 	w.n.ln.Dir = layout.Column
-	w.st = State[ixTAState](c, w.n.id, func() ixTAState { return ixTAState{lastCur: -1} })
+	w.st = state[ixTAState](c, w.n.id, func() ixTAState { return ixTAState{lastCur: -1} })
 	c.body(w.n, func() {
 		w.box = c.add("textarea-box", "")
 		w.box.ln.Dir = layout.Column
@@ -470,7 +470,7 @@ func (w *TextAreaW) finish() {
 		w.st.edit.cur, w.st.edit.anc = 0, 0
 		w.cleared = true
 		c.SetFocus(w.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	// A press on the padding or on the empty scroll area below the text
 	// (not on a scrollbar) focuses the editor.
@@ -506,7 +506,7 @@ func (w *TextAreaW) finish() {
 		}
 		if y != old {
 			s.off.Y = max(0, y)
-			c.invalid = true
+			c.touch()
 		}
 	}
 	w.st.lastCur, w.st.lastLen = e.cur, n

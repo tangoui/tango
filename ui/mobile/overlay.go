@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -148,7 +149,7 @@ func (w *PopupW) Closed() bool { return w.closed }
 func (w *PopupW) Body(fn func()) *PopupW {
 	c, th := w.c, w.th
 	id := w.a.ID()
-	st := ui.State[popupState](c, id, nil)
+	st := scopewake.State[popupState](c, id, nil)
 	v := motion(c, id, w.open.Get(w.c), 300*time.Millisecond)
 	if v <= 0.001 && !w.open.Get(w.c) {
 		st.drag, st.held = 0, false
@@ -291,7 +292,7 @@ func (w *PopupW) Body(fn func()) *PopupW {
 func (w *PopupW) dismiss() {
 	w.open.Set(false)
 	w.closed = true
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 }
 
 // grabHandle builds the drawer handle: a muted bar on top of the sheet.
@@ -310,7 +311,7 @@ func (w *PopupW) grabHandle(st *popupState) {
 	case g.Pan.Active:
 		st.held = true
 		st.drag = max(0, g.Pan.Delta.Y)
-		c.Invalidate()
+		scopewake.Touch(c)
 	case g.Pan.Ended:
 		st.held = false
 		if w.open.Get(w.c) && (st.drag > st.size.H/4 || g.Pan.Velocity.Y > 800) {
@@ -318,7 +319,7 @@ func (w *PopupW) grabHandle(st *popupState) {
 		} else {
 			st.drag = 0
 		}
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 }
 
@@ -431,7 +432,7 @@ func (w *ActionSheetW) Show() *ActionSheetW {
 	})
 	if w.done {
 		w.open.Set(false)
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	return w
 }
@@ -480,7 +481,7 @@ func (w *ActionSheetW) showCards(p *PopupW) {
 	})
 	if w.done {
 		w.open.Set(false)
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 }
 
@@ -652,7 +653,7 @@ func (w *DialogW) Show() *DialogW {
 	}
 	if w.confirmed || w.cancelled {
 		w.open.Set(false)
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	return w
 }
@@ -838,7 +839,7 @@ func (w *ToastW) Show() *ToastW {
 	w.shown = true
 	c := w.c
 	id := w.a.ID()
-	st := ui.State[toastState](c, id, nil)
+	st := scopewake.State[toastState](c, id, nil)
 	now := c.Now()
 	if w.show.Get(w.c) && !st.was {
 		st.until = now.Add(w.dur)
@@ -848,7 +849,7 @@ func (w *ToastW) Show() *ToastW {
 		if !now.Before(st.until) {
 			w.show.Set(false)
 			st.was = false
-			c.Invalidate()
+			scopewake.Touch(c)
 		} else {
 			c.WakeAt(st.until)
 		}
@@ -962,7 +963,7 @@ var keyToasts = ui.ID(0x6d6f62696c650003)
 // ShowToast shows msg as a toast from event-handling code (replacing the
 // current one). It is drawn by the enclosing Provider.
 func ShowToast(c *ui.Context, msg string, o ...ToastOptions) {
-	q := ui.State[toastQueue](c, keyToasts, nil)
+	q := scopewake.State[toastQueue](c, keyToasts, nil)
 	var opt ToastOptions
 	if len(o) > 0 {
 		opt = o[0]
@@ -975,17 +976,17 @@ func ShowToast(c *ui.Context, msg string, o ...ToastOptions) {
 	}
 	q.msg, q.o, q.until = msg, opt, c.Now().Add(opt.Duration)
 	q.seq++
-	c.Invalidate()
+	scopewake.Touch(c)
 }
 
 // ClearToast hides the imperative toast.
 func ClearToast(c *ui.Context) {
-	q := ui.State[toastQueue](c, keyToasts, nil)
+	q := scopewake.State[toastQueue](c, keyToasts, nil)
 	q.until = time.Time{}
 }
 
 func renderToasts(c *ui.Context) {
-	q := ui.State[toastQueue](c, keyToasts, nil)
+	q := scopewake.State[toastQueue](c, keyToasts, nil)
 	now := c.Now()
 	on := q.msg != "" && now.Before(q.until)
 	if on {

@@ -734,7 +734,7 @@ func dtDatePanel(c *Context, st *dtPanelState, val time.Time, disabled func(time
 	m := dtMonth{
 		view: st.view, today: c.now, selA: val, cursor: st.cursor, disabled: disabled,
 		navPrev: true, navNext: true, ids: ids, bounds: bounds,
-		onNav: func(n int) { st.view = dtAddMonths(st.view, n); c.invalid = true },
+		onNav: func(n int) { st.view = dtAddMonths(st.view, n); c.touch() },
 	}
 	if ids != nil {
 		*ids = dtGridIDs{}
@@ -752,7 +752,7 @@ func dtDatePanel(c *Context, st *dtPanelState, val time.Time, disabled func(time
 	if ok {
 		st.view = dtMonthStart(picked)
 		st.cursor = picked
-		c.invalid = true
+		c.touch()
 	}
 	return picked, ok
 }

@@ -31,7 +31,7 @@ func (w *RangePickerW) draftDay(d time.Time) {
 	} else {
 		st.pick, st.active = 0, 1
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // activate switches the end being edited without dropping the drafts.
@@ -45,7 +45,7 @@ func (w *RangePickerW) activate(seg int) {
 	if !st.draft[seg].IsZero() {
 		st.cursor = dtDay(st.draft[seg])
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *RangePickerW) draftReady() bool {
@@ -143,7 +143,7 @@ func (w *RangePickerW) timeArea() {
 			if dtTextBtn(c, loc.Clear, false) {
 				st.draft = [2]time.Time{}
 				st.pick, st.active, st.a = 0, 0, time.Time{}
-				c.invalid = true
+				c.touch()
 			}
 			Spacer(c)
 			if Button(c, loc.OK).Small().Disabled(w.draftBlocked()).Clicked() {

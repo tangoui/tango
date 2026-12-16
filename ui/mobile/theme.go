@@ -3,6 +3,7 @@ package mobile
 import (
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
@@ -315,7 +316,7 @@ type themeKey struct {
 var keyProvider = ui.ID(0x6d6f62696c650001)
 
 func providers(c *ui.Context) *providerStack {
-	return ui.State(c, keyProvider, func() providerStack { return providerStack{cache: map[themeKey]*Theme{}} })
+	return scopewake.State(c, keyProvider, func() providerStack { return providerStack{cache: map[themeKey]*Theme{}} })
 }
 
 func (s *providerStack) themeFor(base *theme.Theme, style Style) *Theme {

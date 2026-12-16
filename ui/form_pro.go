@@ -171,7 +171,7 @@ func (p *ProFormW) Reset() {
 	if p.st != nil {
 		p.st.reset = true
 	}
-	p.c.invalid = true
+	p.c.touch()
 }
 
 // Finished reports a completed submit (OnFinish called done(nil)), once.
@@ -230,7 +230,7 @@ func (p *ProFormW) Show() *ProFormW {
 	c := p.c
 	root := c.box("proform", layout.Column, nil)
 	p.id = root.n.id
-	st := State[proFormState](c, p.id, func() proFormState { return proFormState{vals: ProValues{}} })
+	st := state[proFormState](c, p.id, func() proFormState { return proFormState{vals: ProValues{}} })
 	p.st = st
 	vals := st.vals
 	if p.vals != nil {
@@ -245,7 +245,7 @@ func (p *ProFormW) Show() *ProFormW {
 		st.init = vals.Clone()
 		if p.request != nil {
 			st.loading = true
-			wake := c.Invalidator()
+			wake := c.wakeScope()
 			st.mu.Lock()
 			st.seq++
 			seq := st.seq
@@ -281,12 +281,12 @@ func (p *ProFormW) poll(vals ProValues) {
 		}
 		proInitial(p.fields, vals)
 		st.init = vals.Clone()
-		p.c.invalid = true
+		p.c.touch()
 	}
 	if sr != nil {
 		st.submitting, st.err = false, sr.err
 		p.finished = sr.err == nil
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -355,7 +355,7 @@ func (p *ProFormW) content(vals ProValues) {
 			p.finished = true
 		} else {
 			st.submitting, st.err = true, nil
-			wake := c.Invalidator()
+			wake := c.wakeScope()
 			p.onFinish(vals.Clone(), func(err error) {
 				st.mu.Lock()
 				st.subRes = &proSubResult{err}
@@ -364,7 +364,7 @@ func (p *ProFormW) content(vals ProValues) {
 			})
 			p.poll(vals)
 		}
-		c.invalid = true
+		c.touch()
 	}
 	_ = th
 }

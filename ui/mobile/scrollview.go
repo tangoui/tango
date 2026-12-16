@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -136,7 +137,7 @@ type ScrollViewW struct {
 func ScrollView(c *ui.Context) *ScrollViewW {
 	w := &ScrollViewW{c: c, th: ThemeOf(c), offset: 50, rtl: c.IsRTL()}
 	w.outer = ui.Div(c, scrollY).Clip().A11yScroller()
-	w.st = ui.State[svState](c, w.outer.ID(), nil)
+	w.st = scopewake.State[svState](c, w.outer.ID(), nil)
 	return w
 }
 
@@ -292,7 +293,7 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 			if d != 0 && sc.Mode != Dragging {
 				sc.Stop()
 				sc.Pos = max(sc.Min, min(sc.Pos+d, sc.Max))
-				c.Invalidate()
+				scopewake.Touch(c)
 			}
 		}
 	}
@@ -309,7 +310,7 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 			sc.Stop()
 			sc.Pos = max(sc.Min, min(sc.Pos+d, sc.Max))
 			c.ClaimKeyboardReveal()
-			c.Invalidate()
+			scopewake.Touch(c)
 		}
 	}
 	// A screen reader asked to show a widget of the content (moving its
@@ -325,7 +326,7 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 			if d := revealDelta(tr, top, bottom); d != 0 {
 				sc.Stop()
 				sc.Pos = max(sc.Min, min(sc.Pos+d, sc.Max))
-				c.Invalidate()
+				scopewake.Touch(c)
 			}
 		}
 	}
@@ -583,7 +584,7 @@ func (w *ScrollViewW) ScrollTo(y float64) *ScrollViewW {
 	sc := &w.st.sc
 	sc.Mode = Idle
 	sc.Pos = max(0, min(y, max(0, w.st.contentH-w.st.viewH)))
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 	return w
 }
 

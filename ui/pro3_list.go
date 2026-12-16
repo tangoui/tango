@@ -195,7 +195,7 @@ func (p *ProListW[T]) Request(fn func(page, size int) ([]T, int, error)) *ProLis
 func (p *ProListW[T]) Reload() {
 	if p.st != nil {
 		p.st.reload++
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -253,7 +253,7 @@ func (p *ProListW[T]) toggle(k string) {
 		p.sel.Set(append(slices.Clone(p.sel.Get(p.c)), k))
 	}
 	p.changed = true
-	p.c.invalid = true
+	p.c.touch()
 }
 
 // Show builds the list.
@@ -262,7 +262,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 	c, th := p.c, p.c.Theme
 	root := c.box("pro-list", layout.Column, nil)
 	p.id = root.n.id
-	st := State[pro3ListState](c, p.id, func() pro3ListState { return pro3ListState{page: NewSignal[int](1), expanded: map[string]bool{}} })
+	st := state[pro3ListState](c, p.id, func() pro3ListState { return pro3ListState{page: NewSignal[int](1), expanded: map[string]bool{}} })
 	p.st = st
 	if p.request != nil {
 		p.remoteData()
@@ -299,7 +299,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 			if shad2dSelectionBar(c, len(p.sel.Get(p.c)), nil, nil) {
 				p.sel.Set((p.sel.Get(p.c))[:0])
 				p.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		} else if p.sel != nil && len(p.sel.Get(p.c)) > 0 {
 			Row(c, func() {
@@ -307,7 +307,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
 					p.sel.Set((p.sel.Get(p.c))[:0])
 					p.changed = true
-					c.invalid = true
+					c.touch()
 				}
 			}, layout.PadVH(9, 24), layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16})).
 				Bg(th.Primary.Bg).Border(1, th.Primary.Border).Radius(th.RadiusLG)
@@ -362,7 +362,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 			}
 			Row(c, func() {
 				if Pagination(c, st.page, st.total, size).Show().Changed() {
-					c.invalid = true
+					c.touch()
 				}
 			}, layout.End(), layout.Margin(geom.Insets{Top: 24}))
 		}
@@ -391,7 +391,7 @@ func (p *ProListW[T]) remoteData() {
 		} else {
 			st.remote = nil
 		}
-		c.invalid = true
+		c.touch()
 	}
 	size := p.pageSize
 	if size <= 0 {
@@ -404,7 +404,7 @@ func (p *ProListW[T]) remoteData() {
 		st.reqPage, st.reqSize, st.reqReload = st.page.Peek(), size, st.reload
 		st.seq++
 		st.loading = true
-		seq, page, fn, ch, inv := st.seq, st.page.Peek(), p.request, st.res.chInit(), c.Invalidator()
+		seq, page, fn, ch, inv := st.seq, st.page.Peek(), p.request, st.res.chInit(), c.wakeScope()
 		go func() {
 			rows, total, err := fn(page, size)
 			ch <- pro3ListRes{seq: seq, rows: rows, total: total, err: err}
@@ -452,7 +452,7 @@ func (p *ProListW[T]) toggleExpanded(k string) {
 	} else {
 		p.st.expanded[k] = !p.st.expanded[k]
 	}
-	p.c.Invalidate()
+	p.c.touch()
 }
 
 // meta builds the avatar + title (+ subtitle) + description block.

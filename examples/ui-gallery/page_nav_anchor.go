@@ -16,13 +16,11 @@ var anchorItems = []ui.AnchorItem{
 
 func anchorPage(c *ui.Context) {
 	th := c.Theme
+	targetID := ui.UseSignal(c, ui.ID(0))
 	navDemo(c, "Anchor 锚点 + Affix 固钉 + BackTop 回到顶部", "右侧内容在容器内滚动：锚点随滚动高亮当前章节，点击平滑滚动；工具条滚过顶部后固定在容器顶部；滚动超过 200px 显示回到顶部按钮。", func() {
 		var sb *ui.ScrollBox
 		ui.Row(c, func() {
-			var target ui.ID
-			if r := ui.State[ui.ID](c, ui.ID(7001), nil); r != nil {
-				target = *r
-			}
+			target := targetID.Get(c)
 			ui.Column(c, func() {
 				ui.Anchor(c, anchorItems).Target(target).Show()
 				ui.Gap(c, 24)
@@ -48,7 +46,7 @@ func anchorPage(c *ui.Context) {
 				}
 				ui.Gap(c, 200)
 			}, layout.H(360), layout.Grow(1), layout.PadVH(0, 16))
-			*ui.State[ui.ID](c, ui.ID(7001), nil) = sb.ID()
+			targetID.Set(sb.ID())
 		}, layout.Gap(24), layout.AlignItems(layout.AlignStart))
 		ui.BackTop(c, sb.ID()).VisibilityHeight(200).Position(80, 60).Show()
 	})

@@ -99,7 +99,7 @@ func TimeRangePicker(c *Context, val *Signal[[2]time.Time]) *TimeRangePickerW {
 			w.ph = p
 		}
 	}
-	w.st = State[dtTimeRangeState](c, w.n.id, nil)
+	w.st = state[dtTimeRangeState](c, w.n.id, nil)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.n.paint = w.paint
@@ -256,7 +256,7 @@ func (w *TimeRangePickerW) typed(t time.Time) {
 		return
 	}
 	st.active = 1 - st.active
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TimeRangePickerW) isDisabled() bool { return w.disabled || w.n.disabled }
@@ -298,7 +298,7 @@ func (w *TimeRangePickerW) open(seg int) {
 		st.ts[i].syncAll()
 		st.ts[i].col = 0
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // commit stores the drafts (ordered by clock) unless an end is missing or
@@ -317,7 +317,7 @@ func (w *TimeRangePickerW) commit() {
 		w.changed = true
 	}
 	st.pop.open = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // dtClockOf is the time of day of t in seconds.
@@ -345,7 +345,7 @@ func (w *TimeRangePickerW) key(k input.Key) {
 	default:
 		dtTimeKey(&st.draft[st.active], cfg, ts, k)
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TimeRangePickerW) finish() {
@@ -369,7 +369,7 @@ func (w *TimeRangePickerW) finish() {
 		w.val.Set([2]time.Time{})
 		w.changed = true
 		st.pop.open = false
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if w.ia.PressedNow {
@@ -382,7 +382,7 @@ func (w *TimeRangePickerW) finish() {
 			w.open(seg)
 		} else {
 			st.active = seg
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if w.forced {
@@ -403,7 +403,7 @@ func (w *TimeRangePickerW) finish() {
 		if !dtFocusIn(c, st.pop.panel) {
 			st.pop.open = false
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if ev.started && !st.pop.open {
 		w.open(st.active)
@@ -479,7 +479,7 @@ func (w *TimeRangePickerW) panel() {
 					Spacer(c)
 					if dtTextBtn(c, loc.Cancel, false) {
 						st.pop.open = false
-						c.invalid = true
+						c.touch()
 					}
 					if dtTextBtn(c, loc.OK, true) {
 						w.commit()

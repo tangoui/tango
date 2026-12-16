@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"fmt"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"slices"
 	"strconv"
@@ -257,7 +258,7 @@ var keyDateCols = ui.ID(0x6d6f62696c650010)
 // minutes only when the range, locale or precision changes, not every
 // frame.
 func dateColumnsFor(c *ui.Context, k dateColsKey) *dateCols {
-	cache := ui.State(c, keyDateCols, func() dateColsCache { return dateColsCache{m: map[dateColsKey]*dateCols{}} })
+	cache := scopewake.State(c, keyDateCols, func() dateColsCache { return dateColsCache{m: map[dateColsKey]*dateCols{}} })
 	if dc, ok := cache.m[k]; ok {
 		return dc
 	}
@@ -370,7 +371,7 @@ func (w *PickerViewW) Show() *PickerViewW {
 					sel = clampSel(sel, cols)
 					w.bind.write(sel, cols)
 					w.changed = true
-					c.Invalidate()
+					scopewake.Touch(c)
 				}
 			})
 		}
@@ -434,7 +435,7 @@ type wheelState struct {
 func wheel(c *ui.Context, th *Theme, opts []ui.Option, sel int, ih, h float32, name string) (int, bool) {
 	b := ui.Div(c, layout.Grow(1), layout.H(h)).Clip()
 	id := b.ID()
-	st := ui.State[wheelState](c, id, nil)
+	st := scopewake.State[wheelState](c, id, nil)
 	sc := &st.sc
 	n := len(opts)
 	sc.Min, sc.Max, sc.Snap, sc.Dim = 0, float64(max(0, n-1))*float64(ih), float64(ih), float64(h)
@@ -656,7 +657,7 @@ type PickerW struct {
 // the wheels read "mobile.PickerView".
 func Picker(c *ui.Context, open *ui.Signal[bool], title string) *PickerW {
 	w := &PickerW{c: c, th: ThemeOf(c), open: open, title: title, a: anchor(c)}
-	w.st = ui.State(c, w.a.ID(), func() pickerState {
+	w.st = scopewake.State(c, w.a.ID(), func() pickerState {
 		return pickerState{strs: ui.NewSignal([]string(nil)), t: ui.NewSignal(time.Time{})}
 	})
 	return w
@@ -722,7 +723,7 @@ func (w *PickerW) Show() *PickerW {
 	}
 	if w.confirmed || w.cancelled {
 		w.open.Set(false)
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	st.wasOpen = w.open.Get(w.c)
 	_ = th

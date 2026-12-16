@@ -38,7 +38,7 @@ const tblOverscan = 3
 // header and body share one horizontal offset.
 func (f *tblFrame) setupScroll(frameID ID) {
 	t := f.t
-	f.scroll = State[scrollState](f.c, hashID(frameID, "tbl-scroll"), nil)
+	f.scroll = state[scrollState](f.c, hashID(frameID, "tbl-scroll"), nil)
 	s := f.scroll
 	f.bounded = t.maxH > 0
 	f.viewH = s.view.H
@@ -330,7 +330,7 @@ func (f *tblFrame) ensureVisible(pos, li int) {
 	if float32(s.off.X) != f.sx || s.off.Y != f.sy {
 		f.sx, f.sy = float32(max(0, s.off.X)), max(0, s.off.Y)
 		f.updateRange()
-		f.c.invalid = true
+		f.c.touch()
 	}
 }
 
@@ -865,7 +865,7 @@ func (f *tblFrame) expandCell(r tblRow) {
 		f.toggleExpKey(r.key, !open)
 		open = !open
 		t.expCh = true
-		c.invalid = true
+		c.touch()
 	}
 	f.toggleSem(n, open)
 	a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
@@ -905,14 +905,14 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 			f.toggleOpenKey(r.key, !open)
 			open = !open
 			t.expCh = true
-			c.invalid = true
+			c.touch()
 		}
 		f.toggleSem(n, open)
 		if open && t.treeLoad != nil && len(t.treeKids(r.data)) == 0 {
 			if !st.loadReq[r.key] {
 				st.loadReq[r.key] = true
 				t.treeLoad(r.data)
-				c.invalid = true
+				c.touch()
 			}
 			loading = len(t.treeKids(r.data)) == 0
 		} else if len(t.treeKids(r.data)) > 0 {
@@ -1003,7 +1003,7 @@ func (f *tblFrame) dragUpdate() {
 	if to >= 0 && to != st.drag.fromPos && t.dragSort != nil {
 		t.dragSort(st.drag.from, f.row(to).data)
 		t.movedCh = true
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -1068,7 +1068,7 @@ func (f *tblFrame) autoScroll() {
 			f.measureWindow()
 		}
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // scrollThumbs paints scrollbars and lets the user drag them.
@@ -1104,7 +1104,7 @@ func (f *tblFrame) scrollThumbs() {
 			n.ln.Width, n.ln.Height = size, 10
 		}
 		ia := c.interact(n, false, input.CursorDefault)
-		st := State[tblThumb](c, n.id, nil)
+		st := state[tblThumb](c, n.id, nil)
 		if ia.PressedNow {
 			st.start, st.off = c.pointerPos(), off
 		}
@@ -1123,7 +1123,7 @@ func (f *tblFrame) scrollThumbs() {
 			} else {
 				s.off.X = nv
 			}
-			c.invalid = true
+			c.touch()
 		}
 		show := c.Anim(n.id, "show", b2f(pIn || drag), th.DurationMid)
 		n.paint = func(l *paint.List, rr geom.Rect) {

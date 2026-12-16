@@ -208,7 +208,7 @@ func (w *CarouselW) Show() *Box {
 	if w.n <= 0 {
 		return outer
 	}
-	st := State[carouselState](c, box.n.id, nil)
+	st := state[carouselState](c, box.n.id, nil)
 	current := 0
 	if w.cur != nil {
 		current = max(0, min(w.cur.Get(c), w.n-1))
@@ -255,7 +255,7 @@ func (w *CarouselW) Show() *Box {
 			st.seq = seq
 			st.since = c.now
 			w.changed = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if ia.Focused {
@@ -303,7 +303,7 @@ func (w *CarouselW) Show() *Box {
 		pos = c.Anim(box.n.id, "pos", float32(st.seq), w.speed)
 	}
 	if size == 0 {
-		c.invalid = true
+		c.touch()
 	}
 	box.Body(func() {
 		if w.card && !w.vertical {
@@ -448,7 +448,7 @@ func (w *CarouselW) swipeDrag(box *Box, st *carouselState, size float32, goTo fu
 			}
 		}
 		st.delta, st.vel = 0, 0
-		c.invalid = true
+		c.touch()
 	}
 	return c.Anim(id, "pos", float32(st.seq), w.speed)
 }

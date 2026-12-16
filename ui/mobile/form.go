@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"strconv"
 	"strings"
@@ -34,7 +35,7 @@ type formField struct {
 // fieldLabel returns the label of the enclosing FormItem for the first
 // control that asks (ok false outside a FormItem or once taken).
 func fieldLabel(c *ui.Context) (f formField, ok bool) {
-	fs := ui.State[formStack](c, keyForm, nil)
+	fs := scopewake.State[formStack](c, keyForm, nil)
 	n := len(fs.items)
 	if n == 0 || fs.items[n-1].used {
 		return f, false
@@ -86,7 +87,7 @@ func (w *FormW) Card() *FormW { w.card = true; return w }
 
 // Body builds the items.
 func (w *FormW) Body(fn func()) {
-	fs := ui.State[formStack](w.c, keyForm, nil)
+	fs := scopewake.State[formStack](w.c, keyForm, nil)
 	fs.vertical = append(fs.vertical, w.vertical)
 	l := List(w.c, w.header)
 	l.role = a11y.RoleForm
@@ -129,7 +130,7 @@ func (w *FormItemW) Arrow() *FormItemW { w.arrow = true; return w }
 // Body builds the field control.
 func (w *FormItemW) Body(fn func()) *FormItemW {
 	c, th := w.c, w.th
-	fs := ui.State[formStack](c, keyForm, nil)
+	fs := scopewake.State[formStack](c, keyForm, nil)
 	vertical := len(fs.vertical) > 0 && fs.vertical[len(fs.vertical)-1]
 	lf := th.Font(th.FontBody, text.Regular)
 	if th.shad() {
@@ -443,7 +444,7 @@ func SearchBar(c *ui.Context, q *ui.Signal[string], placeholder, cancel string) 
 			if pr.Tap {
 				q.Set("")
 				w.cancelled = true
-				c.Invalidate()
+				scopewake.Touch(c)
 			}
 		}
 	}, layout.Padding(pad), layout.Gap(8), layout.Middle())
@@ -533,7 +534,7 @@ func Stepper(c *ui.Context, v *ui.Signal[float64]) *StepperW {
 		w.b.A11y(w.semantics)
 	}
 	w.pr = Touchable(c, w.b)
-	w.st = ui.State[stepperState](c, w.b.ID(), nil)
+	w.st = scopewake.State[stepperState](c, w.b.ID(), nil)
 	if w.pr.Tap && !w.pr.KeyTap {
 		w.st.pending, w.st.pos = true, w.pr.TapPos
 	}
@@ -710,7 +711,7 @@ func (w *StepperW) apply() {
 	if nv != w.v.Get(w.c) {
 		w.v.Set(nv)
 		w.changed = true
-		w.c.Invalidate()
+		scopewake.Touch(w.c)
 	}
 }
 

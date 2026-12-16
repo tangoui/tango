@@ -76,7 +76,7 @@ func TimeSelect(c *Context, val *Signal[string]) *TimeSelectW {
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
 	w.n.paint = w.paint
-	w.st = State[moreTimeSelState](c, w.n.id, nil)
+	w.st = state[moreTimeSelState](c, w.n.id, nil)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.z = c.lazy(w.n, w.finish)
@@ -227,7 +227,7 @@ func (w *TimeSelectW) step1(from, dir int) int {
 func (w *TimeSelectW) openList() {
 	w.st.open, w.st.scroll = true, true
 	w.st.active = w.index(w.val.Get(w.c))
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TimeSelectW) pick(o Option) {
@@ -237,7 +237,7 @@ func (w *TimeSelectW) pick(o Option) {
 	}
 	w.st.open = false
 	w.c.SetFocus(w.n.id)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TimeSelectW) height() float32 { return w.c.controlHeight(w.size) }
@@ -272,19 +272,19 @@ func (w *TimeSelectW) finish() {
 		} else {
 			w.openList()
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.open && c.PressedOutside(w.n.id, st.panel) {
 		st.open = false
-		c.invalid = true
+		c.touch()
 	}
 	if st.open && c.focusID() != 0 && c.focusID() != w.n.id {
 		st.open = false // focus moved on (Tab)
-		c.invalid = true
+		c.touch()
 	}
 	if st.open && c.EscapeAt(st.panel) {
 		st.open = false
-		c.invalid = true
+		c.touch()
 	}
 	for _, k := range c.KeysFor(w.n.id) {
 		if !k.Down {
@@ -313,7 +313,7 @@ func (w *TimeSelectW) finish() {
 				w.changed = true
 			}
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.open {
 		w.dropdown()

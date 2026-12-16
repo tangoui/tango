@@ -5,6 +5,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
 )
 
@@ -129,7 +130,7 @@ func (w *ViewW) Suggest(o SuggestOptions) *ui.Box {
 		confirm = func(i int) {
 			c.SetFocus(w.box.ID())
 			o.Accept(i)
-			c.Invalidate()
+			scopewake.Touch(c)
 		}
 	}
 	w.CompletionKeys(len(o.Labels), o.Selected, confirm, o.Dismiss)
@@ -176,7 +177,7 @@ func (w *ViewW) Suggest(o SuggestOptions) *ui.Box {
 				index       int
 				height, row float32
 			}
-			last := ui.State[selection](c, list.ID(), nil)
+			last := scopewake.State[selection](c, list.ID(), nil)
 			current := selection{selected, listHeight, rowH}
 			_, wasOpen := c.RectOf(list.ID())
 			if valid && (!wasOpen || *last != current) {

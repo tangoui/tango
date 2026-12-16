@@ -77,7 +77,7 @@ func fillReveal(c *Context, sb *ScrollBox, top, h, view float64) {
 	}
 	if off != s.off.Y {
 		s.off.Y = max(0, off)
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -255,7 +255,7 @@ type fillWidthCache struct {
 // one's address. Callers include the component's DataVersion in key so
 // in-place edits can refresh the width.
 func fillWidest(c *Context, id ID, key any, n int, rowW func(i int) float32) float32 {
-	st := State[fillWidthCache](c, hashID(id, "fill-widest"), nil)
+	st := state[fillWidthCache](c, hashID(id, "fill-widest"), nil)
 	if key != nil && st.key == key && st.theme == c.Theme {
 		return st.w
 	}

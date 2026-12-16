@@ -80,7 +80,7 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 	}
 	m := (b - a + cols - 1) / cols
 	first := func(u int) int { return a + u*cols }
-	st := State(c, hashID(sb.n.id, "list-virt"), func() listVirtState {
+	st := state(c, hashID(sb.n.id, "list-virt"), func() listVirtState {
 		return listVirtState{byKey: map[any]float32{}, byIdx: map[int]float32{}, keep: -1}
 	})
 	est := w.estH()
@@ -248,7 +248,7 @@ func listScrollTo(c *Context, sb *ScrollBox, q listScroll, y, h, total, view flo
 	}
 	target += q.offset
 	s.off.Y = max(0, min(target, total-view))
-	c.invalid = true
+	c.touch()
 }
 
 // findKey returns the item of [a, b) with key (-1 when none).
@@ -271,7 +271,7 @@ func (w *ListW) findKey(key any, a, b int) int {
 // from the rows painted in the last frame.
 func (w *ListW) scrollFull(sb *ScrollBox, a, b int) {
 	c := w.c
-	st := State(c, hashID(sb.n.id, "list-scroll"), func() listScroll { return listScroll{} })
+	st := state(c, hashID(sb.n.id, "list-scroll"), func() listScroll { return listScroll{} })
 	if w.req.set {
 		*st = w.req
 	}

@@ -33,7 +33,7 @@ func (p *entPopup) dismiss(c *Context, anchor ID, extra ...ID) bool {
 	}
 	if c.Dismissed(p.panel, append([]ID{anchor}, extra...)...) {
 		p.open = false
-		c.invalid = true
+		c.touch()
 		return true
 	}
 	return false

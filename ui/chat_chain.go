@@ -83,7 +83,7 @@ type ThoughtChainW struct {
 func ThoughtChain(c *Context, items []ChainItem) *ThoughtChainW {
 	w := &ThoughtChainW{c: c, items: items, loc: c.Locale()}
 	w.b = c.box("thought-chain", layout.Column, nil)
-	w.st = State[chainState](c, w.b.n.id, nil)
+	w.st = state[chainState](c, w.b.n.id, nil)
 	if w.st.open == nil {
 		w.st.open = map[string]bool{}
 	}
@@ -233,7 +233,7 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 					st.open[k] = !open
 					w.itemKey = k
 					open = !open
-					c.invalid = true
+					c.touch()
 				}
 			} else {
 				head.n.setRole(a11y.RoleText)
@@ -385,7 +385,7 @@ func ToolCall(c *Context, name string) *ToolCallW {
 	w := &ToolCallW{c: c, name: name, loc: c.Locale(), argsLang: "json", ic: icon.Tool}
 	w.b = c.box("tool-call", layout.Column, nil)
 	w.b.n.setRole(a11y.RoleGroup).setName(w.loc.Chat.ToolCall + " " + name)
-	w.st = State[toolState](c, w.b.n.id, nil)
+	w.st = state[toolState](c, w.b.n.id, nil)
 	w.z = c.lazy(w.b.n, w.build)
 	return w
 }

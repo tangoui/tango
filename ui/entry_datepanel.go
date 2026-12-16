@@ -132,7 +132,7 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 		cleared = true
 		st.pop.open = false
 		st.buf = ""
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if f.ia.PressedNow || f.eia.PressedNow {
@@ -141,13 +141,13 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 		}
 		if !st.pop.open {
 			st.pop.open = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if act, _, ok := c.A11yAction(f.ed.id); ok && (act == a11y.Expand || act == a11y.Collapse) {
 		st.pop.open = act == a11y.Expand
 		c.SetFocus(f.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if st.pop.open && c.focusID() == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
 		// Clicks on the (non-focusable) panel options keep the keyboard
@@ -175,7 +175,7 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 					submitted = true
 				} else if k.Key == input.KeyDown {
 					st.pop.open = true
-					c.invalid = true
+					c.touch()
 				}
 				continue
 			}

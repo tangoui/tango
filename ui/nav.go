@@ -212,7 +212,7 @@ func (st *tabsState) wake(c *Context) {
 // BorderCard puts the list and panel in a bordered card.
 func Tabs(c *Context, active *Signal[string], items []TabItem) *TabsW {
 	if active == nil {
-		active = State[tabsOwnKey](c, c.newID("tabs-key", ""), func() tabsOwnKey { return tabsOwnKey{key: NewSignal[string]("")} }).key
+		active = state[tabsOwnKey](c, c.newID("tabs-key", ""), func() tabsOwnKey { return tabsOwnKey{key: NewSignal[string]("")} }).key
 	}
 	t := newTabs(c, active, items)
 	switch Prop(c, "Tabs", "type", "") {
@@ -330,7 +330,7 @@ func (t *TabsW) activate(key string) bool {
 	}
 	t.active.Set(key)
 	t.changed = true
-	t.c.invalid = true
+	t.c.touch()
 	return true
 }
 
@@ -556,7 +556,7 @@ func (t *TabsW) keys(nodes []*node, active int) {
 			for _, k := range c.keys {
 				if k.Down && (k.Key == input.KeyDelete || k.Key == input.KeyBackspace) {
 					t.closed = t.items[i].Key
-					c.invalid = true
+					c.touch()
 				}
 			}
 		}
@@ -703,7 +703,7 @@ func (t *TabsW) bar() {
 		dir = layout.Column
 	}
 	outer := c.box("tabs-bar", dir, nil)
-	st := State[tabsState](c, outer.n.id, func() tabsState { return tabsState{reveal: true} })
+	st := state[tabsState](c, outer.n.id, func() tabsState { return tabsState{reveal: true} })
 	t.fallback(st)
 	if t.active != nil && st.last != t.active.Get(t.c) {
 		if st.built {
@@ -1070,7 +1070,7 @@ func (t *TabsW) overflow(st *tabsState, sb *ScrollBox, nodes []*node) {
 	if over != st.more {
 		st.more = over
 		st.reveal, st.tries = true, 0 // the more button changes the viewport: reveal again once laid out
-		c.invalid = true
+		c.touch()
 	}
 	if _, ok := c.rects[sb.n.id]; !ok {
 		st.wake(c) // measure the list first
@@ -1192,7 +1192,7 @@ func (t *TabsW) addButton() {
 	}
 	if ia.Clicked {
 		t.added = true
-		c.invalid = true
+		c.touch()
 		if t.onAdd != nil {
 			t.onAdd()
 		}
@@ -1534,7 +1534,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 		}
 		if xia.Clicked && !it.Disabled {
 			t.closed = it.Key
-			c.invalid = true
+			c.touch()
 		}
 		xid := x.id
 		xic := icon.Close
@@ -2056,7 +2056,7 @@ func (p *PaginationW) goTo(n, pages int) {
 	if n != p.page.Get(p.c) {
 		p.page.Set(n)
 		p.changed = true
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -2113,7 +2113,7 @@ func (p *PaginationW) Show() *PaginationW {
 		if ia.Clicked && !disabled && target != p.page.Get(p.c) {
 			p.page.Set(target)
 			p.changed = true
-			c.invalid = true
+			c.touch()
 		}
 		n.paint = func(l *paint.List, r geom.Rect) {
 			rad := geom.Rad(th.Radius)
@@ -2438,7 +2438,7 @@ func (p *PaginationW) quickJumper(pages int) {
 	c, th := p.c, p.th
 	loc := c.Locale()
 	Row(c, func() {
-		st := State[pagerState](c, hashID(c.cur.id, "pager-jump"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
+		st := state[pagerState](c, hashID(c.cur.id, "pager-jump"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
 		col := th.Text
 		if p.disabled {
 			col = th.TextDisabled
@@ -2489,7 +2489,7 @@ func (p *PaginationW) simplePager(pages int) {
 				Layout(layout.Margin(geom.Insets{Left: m, Right: m}))
 			return
 		}
-		st := State[pagerState](c, hashID(c.cur.id, "pager-simple"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
+		st := state[pagerState](c, hashID(c.cur.id, "pager-simple"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
 		if !st.focused && (st.shown != p.page.Get(p.c) || st.jump.Get(p.c) == "") {
 			st.jump.Set(strconv.Itoa(p.page.Get(p.c)))
 			st.shown = p.page.Get(p.c)

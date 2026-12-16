@@ -106,7 +106,7 @@ func Upload(c *Context, files *Signal[[]UploadFile]) *UploadW {
 	}
 	w.n = c.add("upload", "")
 	w.n.ln.Dir = layout.Column
-	w.st = State[upState](c, w.n.id, nil)
+	w.st = state[upState](c, w.n.id, nil)
 	w.configDefaults()
 	w.z = c.lazy(w.n, w.build)
 	return w
@@ -213,7 +213,7 @@ func (w *UploadW) pick() {
 		w.onPick()
 	}
 	w.startPick()
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // remove schedules removal of file i; it is applied after the list was
@@ -224,7 +224,7 @@ func (w *UploadW) remove(i int) {
 	}
 	w.removed = i
 	w.cancelJob((w.files.Get(w.c))[i].UID)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *UploadW) applyRemove() {
@@ -458,7 +458,7 @@ func (w *UploadW) pictureItem(i int) {
 	}
 	if prev.Clicked {
 		w.previewed = i
-		c.invalid = true
+		c.touch()
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		sp := c.inline(r) // thumbnail and name from the inline start, actions at the end
@@ -661,7 +661,7 @@ func (w *UploadW) card(i int) {
 	}
 	if eyeIA.Clicked {
 		w.previewed = i
-		c.invalid = true
+		c.touch()
 	}
 	mask := func() bool { return ia.Hovered || eyeIA.FocusVisible || delIA.FocusVisible || retryIA.FocusVisible }
 	n.paint = func(l *paint.List, r geom.Rect) {

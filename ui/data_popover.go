@@ -236,7 +236,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 	b := c.box("popover-anchor", layout.Column, nil)
 	b.n.ln.NoStretch = true
 	b.Body(fn)
-	st := State[popoverState](c, b.n.id, func() popoverState { return popoverState{open: NewSignal[bool](false)} })
+	st := state[popoverState](c, b.n.id, func() popoverState { return popoverState{open: NewSignal[bool](false)} })
 	open := st.open
 	if p.open != nil {
 		open = p.open
@@ -310,7 +310,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 	}
 	if open.Get(p.c) != was {
 		p.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	p.isOpen = open.Get(p.c)
 	if trig != nil {
@@ -432,7 +432,7 @@ func (p *PopoverW) hoverDebounce(st *popoverState, active bool, enter time.Durat
 	}
 	if d <= 0 || c.now.Sub(st.since) >= d {
 		st.hoverOpen = active
-		c.invalid = true
+		c.touch()
 	} else {
 		c.WakeAt(st.since.Add(d))
 	}
@@ -615,7 +615,7 @@ func (t *TourW) goTo(i int) {
 	if i != t.cur.Get(t.c) {
 		t.cur.Set(i)
 		t.changed = true
-		t.c.invalid = true
+		t.c.touch()
 	}
 }
 
@@ -623,20 +623,20 @@ func (t *TourW) goTo(i int) {
 func (t *TourW) finish() {
 	t.open.Set(false)
 	t.finished = true
-	t.c.invalid = true
+	t.c.touch()
 }
 
 // close dismisses the tour.
 func (t *TourW) close() {
 	t.open.Set(false)
 	t.closed = true
-	t.c.invalid = true
+	t.c.touch()
 }
 
 // revealTarget scrolls the step's target into view once per shown step.
 func (t *TourW) revealTarget(target ID, hasTarget bool) {
 	c := t.c
-	st := State[tourState](c, t.id, nil)
+	st := state[tourState](c, t.id, nil)
 	if !t.open.Get(t.c) {
 		st.revealed = 0
 		return
@@ -763,7 +763,7 @@ func (t *TourW) Show() *TourW {
 	mask.n.hit, mask.n.blocks = false, false
 	// The mask's ops are kept while its geometry holds, so the GPU
 	// renderer finds the corner paths in its atlas (keyed by the path).
-	st := State[tourState](c, t.id, nil)
+	st := state[tourState](c, t.id, nil)
 	mask.n.paint = func(l *paint.List, r geom.Rect) {
 		if !showMask {
 			return
@@ -808,7 +808,7 @@ func (t *TourW) Show() *TourW {
 			if t.closable && IconButton(c, icon.Close, loc.Tour.Close).Size(tk.CloseBtnSize, tk.CloseIconSize).Color(fg2).Clicked() {
 				t.open.Set(false)
 				t.closed = true
-				c.invalid = true
+				c.touch()
 			}
 		}, layout.Middle(), layout.Gap(8), layout.Margin(geom.Insets{Bottom: tk.HeaderMarginBottom}))
 		if step.Description != "" {
@@ -899,7 +899,7 @@ func (t *TourW) Show() *TourW {
 	if c.EscapeAt(ov.ID()) && t.keyboard && t.closable {
 		t.open.Set(false)
 		t.closed = true
-		c.invalid = true
+		c.touch()
 	}
 	if t.keyboard && t.open.Get(t.c) {
 		t.arrowKeys(ov.n)

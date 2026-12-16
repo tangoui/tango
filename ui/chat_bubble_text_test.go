@@ -46,7 +46,7 @@ func TestBubbleTextCacheDisplay(t *testing.T) {
 		return bytes.Clone(a.Pix)
 	}
 	previous := check("warm", false, nil)
-	cache := State[bubbleTextCache](cached.r.c, bubbleTextCacheID, nil)
+	cache := state[bubbleTextCache](cached.r.c, bubbleTextCacheID, nil)
 	key := bubbleTextKey{src: content, imagePrefix: cached.r.c.Locale().Markdown.ImagePrefix}
 	entry := cache.entries[key]
 	if entry == nil || len(entry.layouts) == 0 {
@@ -134,7 +134,7 @@ func TestBubbleTextCacheBypassesResolvedImages(t *testing.T) {
 		return NewDriver(func(c *Context) {
 			md := Markdown(c, "Text ![example](image.png) after an inline image.").Images(load)
 			if cache {
-				md.textCache = State[bubbleTextCache](c, bubbleTextCacheID, nil)
+				md.textCache = state[bubbleTextCache](c, bubbleTextCacheID, nil)
 			}
 		}, DriverOptions{Width: 300, Height: 150})
 	}
@@ -152,7 +152,7 @@ func TestBubbleTextCacheBypassesResolvedImages(t *testing.T) {
 			t.Fatal("the new image size did not change any pixels")
 		}
 	}
-	cache := State[bubbleTextCache](cached.r.c, bubbleTextCacheID, nil)
+	cache := state[bubbleTextCache](cached.r.c, bubbleTextCacheID, nil)
 	if len(cache.entries) != 0 {
 		t.Fatal("a paragraph with a live image resolver entered the cache")
 	}

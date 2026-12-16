@@ -221,7 +221,7 @@ func jvNew(c *Context, opts []layout.Option) *JSONViewW {
 
 func (w *JSONViewW) state() *jvState {
 	if w.st == nil {
-		w.st = State(w.c, w.b.n.id, func() jvState { return jvState{expanded: map[string]bool{}, cur: -1, query: NewSignal[string]("")} })
+		w.st = state(w.c, w.b.n.id, func() jvState { return jvState{expanded: map[string]bool{}, cur: -1, query: NewSignal[string]("")} })
 	}
 	return w.st
 }
@@ -412,7 +412,7 @@ func (w *JSONViewW) setExpanded(n *jvNode, on bool) {
 		delete(st.expanded, n.key)
 	}
 	st.dirty = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *JSONViewW) build() {
@@ -577,7 +577,7 @@ func (w *JSONViewW) handleKeys(keys []input.KeyEvent, tk *theme.JSONViewToken) {
 	if idx >= 0 && idx < len(rows) {
 		st.cursor = rows[idx].key
 		st.reveal = true
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -597,7 +597,7 @@ func (w *JSONViewW) copy(s string) {
 	if w.c.win != nil {
 		w.c.win.WriteClipboard(s)
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // row builds one row: a node with the switcher, key and value painted.
@@ -710,7 +710,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 			if exp && (onSwitch || ia.Clicks >= 2) {
 				w.setExpanded(n, !open)
 			}
-			c.invalid = true
+			c.touch()
 		}
 		if p, ok := c.ContextMenuFor(rn.id); ok && !n.group {
 			st.cursor = n.key
@@ -820,7 +820,7 @@ func (w *JSONViewW) toolbarRow(loc *JSONViewLocale) {
 			if IconButton(c, icon.Minus, loc.CollapseAll).Size(24, 14).Clicked() {
 				st.expanded = map[string]bool{}
 				st.dirty = true
-				c.invalid = true
+				c.touch()
 			}
 		})
 	}, layout.Middle(), layout.Gap(8), layout.PadVH(6, 8)).PaintOver(func(l *paint.List, r geom.Rect) {
@@ -847,7 +847,7 @@ func (w *JSONViewW) expandAll() {
 		}
 	}
 	st.dirty = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *JSONViewW) step(d int) {
@@ -857,7 +857,7 @@ func (w *JSONViewW) step(d int) {
 	}
 	st.cur = ((max(st.cur, 0)+d)%len(st.matches) + len(st.matches)) % len(st.matches)
 	st.jumped = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // search walks the source depth first within a time budget, recording
@@ -990,5 +990,5 @@ func (w *JSONViewW) revealChain(chain []int32) {
 	st.cursor = n.key
 	st.reveal = true
 	st.dirty = true
-	w.c.invalid = true
+	w.c.touch()
 }

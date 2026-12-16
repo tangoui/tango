@@ -92,7 +92,7 @@ func TreeSelect(c *Context, val *Signal[string], nodes []TreeSelectNode) *TreeSe
 	w.box = newSelector(c, "treeselect")
 	w.box.placeholder = c.Locale().SelectPlaceholder
 	w.n = w.box.n
-	w.st = State(c, w.n.id, func() tsState { return tsState{expanded: map[string]bool{}} })
+	w.st = state(c, w.n.id, func() tsState { return tsState{expanded: map[string]bool{}} })
 	w.treeSelectDefaults()
 	selDefaults(c, "TreeSelect", &w.box.variant, &w.box.place)
 	w.z = c.lazy(w.n, w.finish)
@@ -517,7 +517,7 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 		w.box.st.query = ""
 		w.box.st.edit = editState{}
 	}
-	c.invalid = true
+	c.touch()
 }
 
 func (w *TreeSelectW) hasValue() bool {
@@ -669,7 +669,7 @@ func (w *TreeSelectW) build() {
 			st.pop.open = false
 		}
 		c.SetFocus(b.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if !w.forceOpen {
 		st.pop.dismiss(c, b.n.id)
@@ -732,13 +732,13 @@ func (w *TreeSelectW) keys() {
 		if k.Key == input.KeyBackspace {
 			if w.checkable && len(w.chipVals) > 0 {
 				w.removeChip(w.chipVals[len(w.chipVals)-1]) // the last tag, by the checked strategy
-				c.invalid = true
+				c.touch()
 				continue
 			}
 			if n := len(w.vals.Get(w.c)); n > 0 {
 				w.vals.Set(append(slices.Clone([]string(nil)), (w.vals.Get(w.c))[:n-1]...))
 				w.changed = true
-				c.invalid = true
+				c.touch()
 			}
 			continue
 		}
@@ -746,7 +746,7 @@ func (w *TreeSelectW) keys() {
 			switch k.Key {
 			case input.KeyDown, input.KeyEnter, input.KeySpace:
 				w.openAt()
-				c.invalid = true
+				c.touch()
 			}
 			continue
 		}
@@ -783,7 +783,7 @@ func (w *TreeSelectW) keys() {
 		case input.KeyEnd:
 			st.active = rows.count - 1
 		}
-		c.invalid = true
+		c.touch()
 	}
 }
 

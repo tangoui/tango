@@ -134,7 +134,7 @@ type TreeW struct {
 // checks when Checkable and selects otherwise.
 func Tree(c *Context, nodes []TreeNode) *TreeW {
 	id := c.newID("tree", "")
-	st := State(c, id, func() treeState {
+	st := state(c, id, func() treeState {
 		return treeState{loading: map[string]bool{}, loaded: map[string]bool{}, checked: NewSignal[[]string](nil), expanded: NewSignal[[]string](nil), selected: NewSignal[[]string](nil)}
 	})
 	w := needShow(c, &TreeW{c: c, nodes: nodes, st: st})
@@ -595,7 +595,7 @@ func (w *TreeW) setExpanded(k string, on bool) {
 		w.expanded.Set(remove(w.expanded.Peek(), k))
 	}
 	w.expCh = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TreeW) expandable(n *TreeNode) bool {
@@ -932,7 +932,7 @@ func (w *TreeW) handleKeys(keys []input.KeyEvent) {
 	if idx >= 0 && rows[idx].Key != st.cursor {
 		st.cursor = rows[idx].Key
 		w.reveal = true
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -971,7 +971,7 @@ func (w *TreeW) selectNode(nd *TreeNode) {
 		w.selected.Set(append(slices.Clone((w.selected.Get(w.c))[:0]), key))
 	}
 	w.selCh = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TreeW) find(key string) *TreeNode {
@@ -1203,7 +1203,7 @@ func (w *TreeW) toggleExpand(nd *TreeNode, on bool) {
 	w.setExpanded(nd.Key, on)
 	if on && len(nd.Children) == 0 && w.loadData != nil && !nd.IsLeaf && !w.st.loaded[nd.Key] {
 		w.st.loading[nd.Key] = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 
@@ -1388,7 +1388,7 @@ func (w *TreeW) dragBegin() {
 			if c.released[d.src] && d.over != "" {
 				w.dropped = true
 				w.dropDrag, w.dropOn, w.dropPos = d.key, d.over, d.pos
-				c.invalid = true
+				c.touch()
 			}
 			*d = treeDrag{}
 			return
@@ -1449,7 +1449,7 @@ func (w *TreeW) dragOver() {
 		}
 		d.over = k
 	}
-	c.invalid = true
+	c.touch()
 }
 
 func (w *TreeW) paintDrop(l *paint.List, r geom.Rect, key string, title *node, indent float32) {

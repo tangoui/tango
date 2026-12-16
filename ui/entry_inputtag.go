@@ -165,7 +165,7 @@ func (w *InputTagW) add(s string) bool {
 	}
 	w.val.Set(append(slices.Clone(values), s))
 	w.changed, w.added = true, s
-	w.c.invalid = true
+	w.c.touch()
 	return true
 }
 
@@ -177,7 +177,7 @@ func (w *InputTagW) finish() {
 	if w.name != "" {
 		b.ed.setName(w.name)
 	}
-	st := State[inputTagState](c, hashID(b.n.id, "itag"), nil)
+	st := state[inputTagState](c, hashID(b.n.id, "itag"), nil)
 	if b.disabled {
 		st.drag, st.focused = false, false
 		return
@@ -279,7 +279,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 				if to != st.from {
 					w.val.Set(moveTag(w.val.Get(w.c), st.from, to))
 					w.changed = true
-					c.invalid = true
+					c.touch()
 				}
 				dropped = true
 			}
@@ -300,7 +300,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 	if !st.drag {
 		return dropped
 	}
-	c.invalid = true // follow the pointer
+	c.touch() // follow the pointer
 	// The insertion point: before the tag under (or nearest to) the
 	// pointer on its row, after it past its middle.
 	best, bestD := -1, float32(0)

@@ -1135,7 +1135,7 @@ func (g *RadioGroupW) build() {
 			if r.Clicked() && g.val.Get(g.c) != o.Value {
 				g.val.Set(o.Value)
 				g.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		}
 		g.keys(nodes)
@@ -1181,7 +1181,7 @@ func (g *RadioGroupW) build() {
 		if ia.Clicked && !n.disabled && !sel {
 			g.val.Set(o.Value)
 			g.changed = true
-			c.invalid = true
+			c.touch()
 			sel = true
 		}
 		n.paint = func(l *paint.List, r geom.Rect) {
@@ -1371,7 +1371,7 @@ func (w *SwitchW) finish() {
 	c := w.c
 	var st *switchBefore
 	if w.beforeAs != nil {
-		st = State[switchBefore](c, hashID(w.n.id, "sw-before"), nil)
+		st = state[switchBefore](c, hashID(w.n.id, "sw-before"), nil)
 		switch st.res.Load() {
 		case switchWaiting:
 			w.pending = true

@@ -27,7 +27,7 @@ type floatGroupCtx struct {
 var floatGroupKey = hashID("float-group-ctx")
 
 func (c *Context) floatGroup() *[]*floatGroupCtx {
-	return State[[]*floatGroupCtx](c, floatGroupKey, nil)
+	return state[[]*floatGroupCtx](c, floatGroupKey, nil)
 }
 
 // FloatButtonW is a button floating above the page at a window corner.
@@ -356,7 +356,7 @@ func (g *FloatButtonGroupW) setOpen(v bool) {
 		g.open.Set(v)
 	}
 	g.st.open = v
-	g.c.invalid = true
+	g.c.touch()
 }
 
 // Body builds the members.
@@ -364,7 +364,7 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 	c := g.c
 	tk := &c.ThemeFor(theme.CompFloatButton).Components.FloatButton
 	gid := hashID(c.scope, "float-group")
-	g.st = State[floatGroupState](c, gid, nil)
+	g.st = state[floatGroupState](c, gid, nil)
 	stack := c.floatGroup()
 	ctx := &floatGroupCtx{square: g.square}
 	var members, trig *node

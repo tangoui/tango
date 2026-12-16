@@ -201,7 +201,7 @@ func inputWidget(c *Context, val *Signal[string], draft *string) *InputW {
 	w.box = c.add("input", "")
 	w.box.ln.Dir = layout.Row
 	w.box.ln.Align = layout.AlignCenter
-	w.st = State[inputState](c, w.box.id, nil)
+	w.st = state[inputState](c, w.box.id, nil)
 	w.e = &w.st.edit
 	w.ed = &node{id: hashID(w.box.id, "editor"), parent: w.box, disabled: w.box.disabled}
 	w.ed.ln.Ref = w.ed
@@ -491,7 +491,7 @@ func (w *InputW) parts() {
 		}
 		if ia.Clicked {
 			w.st.showPwd = !w.st.showPwd
-			c.invalid = true
+			c.touch()
 		}
 		right += is + 4
 	}
@@ -505,7 +505,7 @@ func (w *InputW) parts() {
 			w.e.cur, w.e.anc = 0, 0
 			w.cleared = true
 			c.SetFocus(w.ed.id)
-			c.invalid = true
+			c.touch()
 		}
 	}
 }
@@ -658,7 +658,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 	w.box = c.add("inputnumber", "")
 	w.box.ln.Dir = layout.Row
 	w.box.ln.Width = tk.ControlWidth
-	w.st = State[numState](c, w.box.id, nil)
+	w.st = state[numState](c, w.box.id, nil)
 	w.ed = &node{id: hashID(w.box.id, "editor"), parent: w.box}
 	w.ed.ln.Ref = w.ed
 	w.ed.ln.Grow = 1
@@ -987,12 +987,12 @@ func (w *InputNumberW) setEmpty() {
 	if w.sval != nil && w.sval.Get(w.c) != "" {
 		w.sval.Set("")
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 	if w.empty != nil && !w.empty.Get(w.c) {
 		w.empty.Set(true)
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 
@@ -1116,7 +1116,7 @@ func (w *InputNumberW) set(v float64) {
 			w.empty.Set(false)
 		}
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 
@@ -1142,7 +1142,7 @@ func (w *InputNumberW) setDec(d dec) {
 			w.empty.Set(false)
 		}
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 	w.val.Set(d.float())
 }

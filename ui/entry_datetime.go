@@ -65,7 +65,7 @@ type DateTimePickerW struct {
 func DateTimePicker(c *Context, val *Signal[time.Time]) *DateTimePickerW {
 	w := &DateTimePickerW{c: c, val: val, format: "2006-01-02 15:04:05", showNow: true}
 	w.f = dtNewField(c, "datetimepicker", icon.Calendar)
-	w.st = State[dtDateTimeState](c, w.f.n.id, nil)
+	w.st = state[dtDateTimeState](c, w.f.n.id, nil)
 	w.f.st = &w.st.field
 	w.f.ph = c.Locale().SelectDateTime
 	w.f.display = func() string { return dtFormat(w.val.Get(c), w.format) }
@@ -206,7 +206,7 @@ func (w *DateTimePickerW) commit(t time.Time) {
 	}
 	w.st.field.pop.open = false
 	w.st.field.editing = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *DateTimePickerW) finish() {
@@ -311,7 +311,7 @@ func (w *DateTimePickerW) panel(cfg dtTimeCfg, hh float32) {
 				}
 				st.draft = time.Date(d.Year(), d.Month(), d.Day(), clock.Hour(), clock.Minute(), clock.Second(), 0, w.loc())
 				f.setText(dtFormat(st.draft, w.format))
-				c.invalid = true
+				c.touch()
 			}
 			Column(c, func() {
 				tf := "15:04:05"

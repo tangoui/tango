@@ -9,7 +9,6 @@
 
 ID
 Invalidate
-State
 Signal
 NewSignal
 Key
@@ -24,8 +23,6 @@ Context.Theme
 Context.Size
 Context.Window
 Context.WindowFocused
-Context.Invalidate
-Context.Invalidator
 Context.Now
 Context.WakeAt
 Context.Anim

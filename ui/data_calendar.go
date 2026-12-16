@@ -198,7 +198,7 @@ func (w *CalendarW) build() {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	outer := w.b
-	st := State[calViewState](c, outer.n.id, func() calViewState {
+	st := state[calViewState](c, outer.n.id, func() calViewState {
 		return calViewState{mode: NewSignal[string](""), yearS: NewSignal[string](""), monS: NewSignal[string]("")}
 	})
 	if !st.init {
@@ -238,7 +238,7 @@ func (w *CalendarW) build() {
 	nav := func(t time.Time) {
 		st.view = clampView(dtMonthUTC(t))
 		w.panelCh = true
-		c.invalid = true
+		c.touch()
 	}
 	pick := func(d time.Time) {
 		if (w.disabled != nil && w.disabled(d)) || !w.inRange(d) || !w.valid(d) {
@@ -250,7 +250,7 @@ func (w *CalendarW) build() {
 			st.view = dtMonthUTC(d)
 			w.panelCh = true
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if !w.full {
 		outer.Border(1, tk.MiniBorderColor).Radius(tk.MiniRadius)
@@ -292,7 +292,7 @@ func (w *CalendarW) antHeader(st *calViewState, mode *Signal[string], nav func(t
 		if g.Changed() {
 			mode.Set(mv.Get(w.c))
 			w.panelCh = true
-			c.invalid = true
+			c.touch()
 		}
 	}, pad, layout.Gap(8), layout.End(), layout.Middle())
 	if !w.full {
@@ -635,7 +635,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 				st.view = dtMonthUTC(to)
 				w.panelCh = true
 			}
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if ia.FocusVisible {

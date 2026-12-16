@@ -232,10 +232,10 @@ type Context struct {
 	shortcutCapture, shortcutCaptureNext ID   // shortcut recorder owner (shortcut_capture.go)
 	shortcutBlurred                      bool // a WindowFocus(false) arrived in this frame, even if followed by true
 
-	wantText      bool
-	textCaret     geom.Rect
-	cursorShape   input.Cursor
-	invalid       bool
+	wantText    bool
+	textCaret   geom.Rect
+	cursorShape input.Cursor
+
 	animating     bool // another frame is needed for work outside Anim/AnimFrom
 	transitioning bool // an Anim/AnimFrom value is still moving
 	wakeAt        time.Time
@@ -347,32 +347,6 @@ func (c *Context) PixelScale() float32 {
 // Window returns the host window.
 func (c *Context) Window() Window { return c.win }
 
-// Invalidate requests another build pass of the current frame (e.g. after
-// changing state that widgets built earlier in this frame read). It must be
-// called on the UI goroutine during a frame; from other goroutines use the
-// function returned by Invalidator.
-func (c *Context) Invalidate() {
-	c.checkThread()
-	c.invalid = true
-}
-
-// Invalidator returns a function that requests a new frame. Unlike
-// Invalidate it is safe to call from any goroutine (background loaders,
-// network callbacks) and after the frame that obtained it has ended.
-// The frame counts as requested by the app, like Runner.Invalidate, so
-// the Runner may infer which parts changed instead of redrawing all.
-func (c *Context) Invalidator() func() {
-	w, r := c.win, c.runner
-	return func() {
-		if w != nil {
-			if r != nil {
-				r.invalidated.Store(true)
-			}
-			w.Invalidate()
-		}
-	}
-}
-
 // Invalidate requests a frame of the window w; it is safe to call from any
 // goroutine. Equivalent to w.Invalidate, but tolerates a nil window.
 func Invalidate(w Window) {
@@ -467,7 +441,7 @@ func (c *Context) body(n *node, fn func()) {
 
 // State returns retained per-widget state, creating it with init on first
 // use. State that is not requested for a while is dropped.
-func State[T any](c *Context, id ID, init func() T) *T {
+func state[T any](c *Context, id ID, init func() T) *T {
 	c.checkThread()
 	if e, ok := c.states[id]; ok {
 		e.seen = c.pass

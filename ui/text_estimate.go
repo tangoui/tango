@@ -166,7 +166,7 @@ const fillWidestTop = 32
 // result a little wider than the widest row, never narrower than the
 // measured ones. Cached like fillWidest.
 func fillWidestEst(c *Context, id ID, key any, n int, est, exact func(i int) float32) float32 {
-	st := State[fillWidthCache](c, hashID(id, "fill-widest"), nil)
+	st := state[fillWidthCache](c, hashID(id, "fill-widest"), nil)
 	if key != nil && st.key == key && st.theme == c.Theme {
 		return st.w
 	}

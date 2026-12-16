@@ -99,7 +99,7 @@ func Sender(c *Context, val *Signal[string]) *SenderW {
 	w.frame.ln.Dir = layout.Column
 	w.frame.ln.Padding = geom.All(tk.SenderPadding)
 	w.frame.ln.Gap = 8
-	w.st = State[senderState](c, hashID(w.frame.id, "st"), nil)
+	w.st = state[senderState](c, hashID(w.frame.id, "st"), nil)
 	if !w.st.init {
 		w.st.init, w.st.skip, w.st.lastCur = true, -1, -1
 	}
@@ -341,7 +341,7 @@ func (w *SenderW) edit() {
 	}
 	if st.pop.open && c.Dismissed(st.pop.panel, w.frame.id) {
 		st.skip = pos
-		c.invalid = true
+		c.touch()
 	}
 	if pos < 0 {
 		st.skip = -1
@@ -388,7 +388,7 @@ func (w *SenderW) reveal() {
 	}
 	if y != s.off.Y {
 		s.off.Y = max(0, y)
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -441,7 +441,7 @@ func (w *SenderW) insert(pos int, tr *senderTrigger, o Option) {
 	w.changed = true
 	w.picked, w.pickedPrefix = o, tr.prefix
 	w.c.SetFocus(w.ed.id)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // popup shows the suggestions above the input (chat inputs sit at the
@@ -561,7 +561,7 @@ func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 					if !w.disabled && IconButton(c, icon.Close, w.loc.RemoveItem(f.Name)).Size(20, 12).Clicked() {
 						w.removed = i
 						w.files.Set(append(slices.Clone(append([]ChatAttachment(nil), files[:i]...)), files[i+1:]...))
-						c.invalid = true
+						c.touch()
 					}
 				})
 			})

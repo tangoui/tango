@@ -45,3 +45,23 @@ func (l *Listeners) Notify() {
 		fn()
 	}
 }
+
+// Touch schedules the current scope after a widget updates private state.
+var Touch func(context any)
+
+// RetainBox retrieves an ID-keyed slot from the current scope.
+var RetainBox func(context any, identity uint64) *any
+
+// State retrieves a built-in widget's state by node identity.
+func State[T any, ID ~uint64](ctx any, id ID, init func() T) *T {
+	slot := RetainBox(ctx, uint64(id))
+	if old, ok := (*slot).(*T); ok {
+		return old
+	}
+	value := new(T)
+	if init != nil {
+		*value = init()
+	}
+	*slot = value
+	return value
+}

@@ -145,7 +145,7 @@ func ColorPicker(c *Context, val *Signal[theme.Color]) *ColorPickerW {
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
 	w.n.paint = w.paint
-	w.st = State[cpState](c, w.n.id, func() cpState { return cpState{format: NewSignal[string]("hex")} })
+	w.st = state[cpState](c, w.n.id, func() cpState { return cpState{format: NewSignal[string]("hex")} })
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.configDefaults()
@@ -326,7 +326,7 @@ func (w *ColorPickerW) apply(h theme.HSVA) {
 		}
 		w.st.synced = w.val.Peek()
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *ColorPickerW) applyColor(col theme.Color) {
@@ -363,7 +363,7 @@ func (w *ColorPickerW) finish() {
 		if w.hoverTrig {
 			SetHoverOpen(c, w.n.id, st.pop.open)
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.pop.dismiss(c, w.n.id, st.selPop) {
 		st.hoverOpen = false
@@ -410,10 +410,10 @@ func (w *ColorPickerW) hoverOpen() {
 	switch {
 	case want && !st.pop.open:
 		st.pop.open, st.hoverOpen = true, true
-		c.invalid = true
+		c.touch()
 	case !want && st.pop.open && st.hoverOpen:
 		st.pop.open, st.hoverOpen = false, false
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -520,7 +520,7 @@ func (w *ColorPickerW) presetGroupsAnt() {
 					}
 					st.groupFlip[gi] = !st.groupFlip[gi]
 					open = !open
-					c.invalid = true
+					c.touch()
 				}
 				if open && len(g.Colors) > 0 {
 					w.swatches(g.Colors, g.Label, tk.SwatchSize, tk.SwatchGap)
@@ -702,7 +702,7 @@ func (w *ColorPickerW) panelElement() {
 			}
 			st.synced = w.val.Get(w.c)
 			st.pop.open = false
-			c.invalid = true
+			c.touch()
 		}
 	}, layout.Gap(8), layout.Middle())
 }
@@ -722,7 +722,7 @@ func (w *ColorPickerW) clear(close bool) {
 	if close {
 		w.st.pop.open = false
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // elPalette adds Element's palette row: the square and the vertical hue
@@ -1171,7 +1171,7 @@ func (w *ColorPickerW) gradEdit(fn func(s []theme.GradientStop) []theme.Gradient
 	w.gradient.Stops = fn(s)
 	w.grad.Set(w.gradient)
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // gradSelect makes stop i the one the editors change.
@@ -1179,7 +1179,7 @@ func (w *ColorPickerW) gradSelect(i int) {
 	w.st.gsel = i
 	w.gcol.Set(w.gradient.Stops[i].Color)
 	w.sync(false)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // gradAdd inserts a stop at offset t with the gradient's color there and
@@ -1309,7 +1309,7 @@ func (w *ColorPickerW) gradientEditor() {
 			w.gradient.Angle = a.Peek()
 			w.grad.Set(w.gradient)
 			w.changed = true
-			c.invalid = true
+			c.touch()
 		}
 	}, layout.Gap(8), layout.Middle())
 }

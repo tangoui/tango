@@ -136,7 +136,7 @@ type txView struct {
 
 // newTxView prepares a viewer; set its fields, then call show.
 func newTxView(c *Context, id ID) *txView {
-	st := State(c, id, func() txvState { return txvState{cache: text.NewLineCache(512)} })
+	st := state(c, id, func() txvState { return txvState{cache: text.NewLineCache(512)} })
 	return &txView{c: c, st: st, size: 13, lineH: 20, padX: 8, padY: 4}
 }
 
@@ -555,7 +555,7 @@ func (v *txView) handlePointer() {
 			}
 		}
 		v.selChanged = true
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if !c.Dragging(cid) {
@@ -586,7 +586,7 @@ func (v *txView) handlePointer() {
 	if pos := v.posAt(p); pos != st.cur {
 		st.cur = pos
 		v.selChanged = true
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -615,7 +615,7 @@ func (v *txView) handleKeys() {
 			case input.KeyEnd, input.KeyDown:
 				s.off.Y = math.MaxFloat32
 			}
-			c.invalid = true
+			c.touch()
 			continue
 		}
 		switch k.Key {
@@ -642,7 +642,7 @@ func (v *txView) handleKeys() {
 		}
 		s.off.X = max(0, s.off.X)
 		s.off.Y = max(0, s.off.Y)
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -747,7 +747,7 @@ func (v *txView) revealRow(row int) {
 	view := fillViewH(v.sb, 200)
 	if top < s.off.Y || top+float64(v.lineH) > s.off.Y+view {
 		s.off.Y = max(0, top-view/2)
-		v.c.invalid = true
+		v.c.touch()
 	}
 }
 
@@ -764,7 +764,7 @@ func (v *txView) revealCol(i, b0 int) {
 	}
 	if x < s.off.X || x > s.off.X+w-float64(8*v.cellW()) {
 		s.off.X = max(0, x-w/3)
-		v.c.invalid = true
+		v.c.touch()
 	}
 }
 

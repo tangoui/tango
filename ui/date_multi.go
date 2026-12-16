@@ -55,7 +55,7 @@ func MultiDatePicker(c *Context, vals *Signal[[]time.Time]) *MultiDatePickerW {
 	w.box = newSelector(c, "multidatepicker")
 	w.box.allowClear = true
 	w.box.arrowIcon = icon.Calendar
-	w.st = State[mdpState](c, hashID(w.box.n.id, "mdp"), nil)
+	w.st = state[mdpState](c, hashID(w.box.n.id, "mdp"), nil)
 	w.configDefaults() // Defaults("DatePicker", ...): format, placeholder, picker, allowClear, width, size
 	w.z = c.lazy(w.box.n, w.finish)
 	return w
@@ -156,7 +156,7 @@ func (w *MultiDatePickerW) setShown(v []time.Time) {
 	} else {
 		w.commit(v)
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *MultiDatePickerW) commit(v []time.Time) {
@@ -222,14 +222,14 @@ func (w *MultiDatePickerW) finish() {
 	case b.clearClicked():
 		w.commit(nil)
 		st.pop.open = false
-		c.invalid = true
+		c.touch()
 	case b.clicked():
 		st.pop.open = !st.pop.open
 		if st.pop.open {
 			w.reopen()
 		}
 		c.SetFocus(b.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
@@ -256,7 +256,7 @@ func (w *MultiDatePickerW) finish() {
 			if k.Key == input.KeyEnter || k.Key == input.KeySpace || k.Key == input.KeyDown {
 				st.pop.open = true
 				w.reopen()
-				c.invalid = true
+				c.touch()
 			}
 		default:
 			core.key(k)
@@ -316,7 +316,7 @@ func (w *MultiDatePickerW) footer() {
 		if ok.Clicked() {
 			w.commit(slices.Clone(st.draft))
 			st.pop.open = false
-			c.invalid = true
+			c.touch()
 		}
 	})
 }

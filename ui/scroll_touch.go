@@ -26,7 +26,7 @@ func (c *Context) touchScroll(b *Box, s *scrollState) {
 		axes |= PanY
 	}
 	b.takePointerTouch(axes)
-	st := State[touchScrollState](c, id^touchScrollTag, nil)
+	st := state[touchScrollState](c, id^touchScrollTag, nil)
 	// Only finger drags of the content: mouse presses and scrollbar
 	// thumb drags (which also make the area the holder) are left alone.
 	if !c.Dragging(id) || !c.ptr.cap.touch || s.dragX || s.dragY {
@@ -62,5 +62,5 @@ func (c *Context) touchScroll(b *Box, s *scrollState) {
 	if b.n.ln.ScrollY {
 		s.off.Y -= float64(dy)
 	}
-	c.invalid = true
+	c.touch()
 }

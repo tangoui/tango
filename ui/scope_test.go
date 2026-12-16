@@ -128,7 +128,7 @@ func TestCloseDuringBuildCleansUpWhenFrameExits(t *testing.T) {
 
 func TestInvalidFlagCascadeCappedAtThreeRounds(t *testing.T) {
 	builds := 0
-	d := NewDriver(func(c *Context) { builds++; c.invalid = true }, DriverOptions{})
+	d := NewDriver(func(c *Context) { builds++; c.touch() }, DriverOptions{})
 	d.Frame()
 	if builds != 3 {
 		t.Fatalf("builds=%d, want 3", builds)
@@ -233,7 +233,7 @@ func TestKeyedScopeKeepsStateOnReorder(t *testing.T) {
 	d := NewDriver(func(c *Context) {
 		for _, k := range order.Get(c) {
 			Scope(c, k, func() {
-				st := State[int](c, hashID(c.scope, "n"), func() int { return 10 })
+				st := state[int](c, hashID(c.scope, "n"), func() int { return 10 })
 				Text(c, fmt.Sprintf("%s:%d", k, *st))
 				if k == "b" {
 					*st = 99
@@ -258,7 +258,7 @@ func TestStateInSkippedScopeSurvives(t *testing.T) {
 	d := NewDriver(func(c *Context) {
 		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
 		Scope(c, "keeper", func() {
-			p := State(c, hashID(c.scope, "k"), func() int { return 42 })
+			p := state(c, hashID(c.scope, "k"), func() int { return 42 })
 			got, *p = *p, 7
 		})
 	}, DriverOptions{Width: 120, Height: 80})
@@ -313,5 +313,25 @@ func TestWakeAtInScope(t *testing.T) {
 	d.Frame()
 	if runs != 2 || !d.r.NextWake().IsZero() {
 		t.Fatalf("runs=%d next wake=%v, want one timer run and no next wake", runs, d.r.NextWake())
+	}
+}
+
+func TestLegacyWidgetInteractionInCompNoLongerRebuildsRoot(t *testing.T) {
+	var root int
+	panel := func(c *Context, _ struct{}) {
+		Collapse(c, UseSignal(c, []string(nil)), []CollapseItem{
+			{Key: "a", Label: "A", Body: func() { Text(c, "body") }},
+		}).Show()
+	}
+	d := NewDriver(func(c *Context) { root++; Comp(c, panel, struct{}{}) }, DriverOptions{})
+	defer d.Runner().Close()
+	d.Frame()
+	r, ok := d.FindText("A")
+	if !ok {
+		t.Fatal("collapse header missing")
+	}
+	d.Click(r.Center())
+	if _, ok := d.FindText("body"); !ok || root != 1 {
+		t.Fatalf("body visible=%v root builds=%d", ok, root)
 	}
 }

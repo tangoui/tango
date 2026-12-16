@@ -27,7 +27,7 @@ type navConfigStack struct {
 var navConfigKey = hashID("nav-config-stack")
 
 func (c *Context) navConfigs() *navConfigStack {
-	return State[navConfigStack](c, navConfigKey, nil)
+	return state[navConfigStack](c, navConfigKey, nil)
 }
 
 func (c *Context) navConfig() *navConfig {
@@ -254,7 +254,7 @@ func (p *ConfigProviderW) scopedComponents(key ID, base *theme.Theme) *theme.The
 		return base
 	}
 	h := p.comps.Hash()
-	cache := State[navCompsCache](p.c, hashID(key, "components"), nil)
+	cache := state[navCompsCache](p.c, hashID(key, "components"), nil)
 	// base == cache.th: the root provider's own output came back as the
 	// window theme; layering the same overrides again changes nothing.
 	if cache.th != nil && cache.hash == h && (cache.base == base || cache.th == base) {
@@ -281,7 +281,7 @@ func (p *ConfigProviderW) highContrastOf(key ID, base *theme.Theme) *theme.Theme
 	if base.HighContrast {
 		return base
 	}
-	cache := State[navHCCache](p.c, hashID(key, "high-contrast"), nil)
+	cache := state[navHCCache](p.c, hashID(key, "high-contrast"), nil)
 	if cache.th == nil || cache.base != base {
 		cache.base, cache.th = base, theme.HighContrast(base)
 	}
@@ -321,7 +321,7 @@ func (p *ConfigProviderW) resolveTheme(key ID) *theme.Theme {
 	}
 	ovr := cur.Overrides()
 	k.ovr = ovr.Hash()
-	cache := State[navThemeCache](c, hashID(key, "theme"), nil)
+	cache := state[navThemeCache](c, hashID(key, "theme"), nil)
 	if cache.th != nil && cache.key == k {
 		return cache.th
 	}
@@ -384,7 +384,7 @@ func (p *ConfigProviderW) Body(fn func()) {
 		// layers, widgets built before it).
 		c.Theme = th
 		c.envRoot.th = th
-		c.invalid = true // rebuild with the new tokens already in place
+		c.touch() // rebuild with the new tokens already in place
 	}
 	if th == nil {
 		th = c.Theme

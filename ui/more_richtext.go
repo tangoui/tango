@@ -113,7 +113,7 @@ func newRichText(c *Context, label string, spans []Span) *RichTextW {
 	}
 	w.n.paint = w.paint
 	w.n.setRole(a11y.RoleParagraph)
-	w.st = State[moreRichState](c, w.n.id, nil)
+	w.st = state[moreRichState](c, w.n.id, nil)
 	if w.links {
 		w.ia = c.interact(w.n, false, input.CursorDefault)
 		w.inter = true
@@ -192,11 +192,11 @@ func (w *RichTextW) finish() {
 		default:
 			st.anc, st.cur = i, i
 		}
-		c.invalid = true
+		c.touch()
 	} else if c.Dragging(w.n.id) {
 		if i := w.indexAt(c.pointerPos()); i != st.cur {
 			st.cur = i
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if w.ia.Clicked && link != "" && st.anc == st.cur {
@@ -212,7 +212,7 @@ func (w *RichTextW) finish() {
 		switch k.Key {
 		case input.KeyA:
 			st.anc, st.cur = 0, len(w.displayRunes())
-			c.invalid = true
+			c.touch()
 		case input.KeyC:
 			if s := w.Selection(); s != "" && c.win != nil {
 				c.win.WriteClipboard(s)
@@ -228,7 +228,7 @@ func (w *RichTextW) linkNodes() {
 	c := w.c
 	st := w.st
 	if w.links && st.width == 0 && len(st.links) == 0 {
-		c.invalid = true // not painted yet: build the link nodes next frame
+		c.touch() // not painted yet: build the link nodes next frame
 	}
 	seen := -1
 	for _, l := range st.links {

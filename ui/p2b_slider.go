@@ -98,7 +98,7 @@ func Slider(c *Context, val *Signal[float64], min, max float64) *SliderW {
 	w.n = c.add("slider", "")
 	w.n.ln.Dir = layout.Row
 	w.n.ln.Align = layout.AlignCenter
-	w.st = State(c, w.n.id, func() sliderState { return sliderState{drag: -1, grab: -1} })
+	w.st = state(c, w.n.id, func() sliderState { return sliderState{drag: -1, grab: -1} })
 	w.ia = c.interact(w.n, false, input.CursorPointer)
 	if v, ok := p2bBool(c, "Slider", "dots"); ok {
 		w.dots = v
@@ -303,7 +303,7 @@ func (w *SliderW) set(i int, v float64) {
 	if v != p.Get(w.c) {
 		p.Set(v)
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 	w.pushOther(i)
 }
@@ -323,7 +323,7 @@ func (w *SliderW) pushOther(i int) {
 		return
 	}
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // drag moves value i to v under the pointer and returns the index the
@@ -350,7 +350,7 @@ func (w *SliderW) drag(i int, v float64) int {
 		return i
 	}
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 	w.c.SetFocus(w.thumbs[i].id)
 	return i
 }

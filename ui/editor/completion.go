@@ -3,6 +3,7 @@ package editor
 import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 )
 
 // OnDocumentChange observes each document change made by this view while
@@ -150,6 +151,6 @@ func (w *ViewW) completionKey(k input.KeyEvent) bool {
 		return false
 	}
 	w.keymap().ClearPending()
-	w.c.Invalidate()
+	scopewake.Touch(w.c)
 	return true
 }

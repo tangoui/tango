@@ -2,6 +2,7 @@ package chart
 
 import (
 	"fmt"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"hash/fnv"
 	"math"
 	"time"
@@ -227,7 +228,7 @@ func (b *common[T]) begin() *frame {
 	mk := func() {
 		opts := append([]layout.Option{layout.H(b.height)}, b.opts...)
 		root := ui.Div(c, opts...)
-		cs := ui.State(c, root.ID(), func() chartState { return chartState{hidden: map[string]bool{}} })
+		cs := scopewake.State(c, root.ID(), func() chartState { return chartState{hidden: map[string]bool{}} })
 		st := StyleOf(c.Theme)
 		if len(b.colors) > 0 {
 			st.Colors = b.colors
@@ -497,7 +498,7 @@ func (f *frame) legend(items []legendItem, pos LegendPos) {
 					if all {
 						f.cs.hidden[it.name] = false
 					}
-					c.Invalidate()
+					scopewake.Touch(c)
 				}
 			})
 		}

@@ -392,7 +392,7 @@ func TestPerfEntryFieldSetEditsInnerField(t *testing.T) {
 	fx := perfRegistry["FieldSet"]
 	d := newPerfDriver(perfPage(fx.Build), false)
 	d.Settle()
-	vals := State[ProValues](d.r.c, hashID("perf.entry.form.values"), nil)
+	vals := state[ProValues](d.r.c, hashID("perf.entry.form.values"), nil)
 	part := func(i int) any {
 		parts := vals.Parts("budget")
 		if i >= len(parts) {
@@ -513,7 +513,7 @@ func init() {
 				CheckAll(c, selected, opts)
 			}
 		}, NA: map[string]string{"Large100k": perfNAOptionGroup}}, perfFixture{Name: "Radio", Build: func(c *Context) {
-			selected := State[int](c, hashID("perf.entry.radio.single"), func() int { return 0 })
+			selected := state[int](c, hashID("perf.entry.radio.single"), func() int { return 0 })
 			a := Radio(c, "备选方案", *selected == 0)
 			b := Radio(c, "其他方案", *selected == 1)
 			if a.Clicked() {
@@ -655,7 +655,7 @@ func init() {
 			TimeSelect(c, ts).Placeholder("选择时刻")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择时刻") }}, perfFixture{Name: "Upload", Build: func(c *Context) {
 			files := fixtureSignal[[]UploadFile](c, hashID("perf.entry.files"), func() []UploadFile { return []UploadFile{{Name: "rules.json", Size: 128, Status: "done"}} })
-			picked := State[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
+			picked := state[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
 			Upload(c, files).Dragger().OnPick(func() { *picked = !*picked }).Width(520)
 			Text(c, map[bool]string{false: "等待上传", true: "已触发上传"}[*picked])
 		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "dragger"); r.D.Click(perfOutside); perfSettle(r) }},
@@ -669,18 +669,18 @@ func init() {
 		}, Interact: func(r *perfRun, i int) { perfEntryFocusAt(r, i, 0.5, 0.5) }},
 		perfFixture{Name: "FieldSet", Build: func(c *Context) {
 			f := Form(c).Layout(layout.W(620))
-			vals := State[ProValues](c, hashID("perf.entry.form.values"), func() ProValues { return ProValues{"budget": []any{float64(1), float64(2)}} })
+			vals := state[ProValues](c, hashID("perf.entry.form.values"), func() ProValues { return ProValues{"budget": []any{float64(1), float64(2)}} })
 			FieldSet(c, f, ProFieldSet{Key: "budget", Label: "预算", Parts: []ProField{{ValueType: ValueDigit}, {ValueType: ValueDigit}}, Separator: "~"}, *vals)
 		}, Interact: perfEntryFieldSet},
 		perfFixture{Name: "Item", Build: func(c *Context) {
-			selected := State[bool](c, hashID("perf.entry.item.selected"), func() bool { return false })
+			selected := state[bool](c, hashID("perf.entry.item.selected"), func() bool { return false })
 			item := Item(c, "安全设置").Description(map[bool]string{false: "双重验证已开启", true: "已选择"}[*selected]).Clickable()
 			if item.Clicked() {
 				*selected = !*selected
 			}
 		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "安全设置"); r.D.Click(perfOutside); perfSettle(r) }},
 		perfFixture{Name: "ItemGroup", Build: func(c *Context) {
-			selected := State[string](c, hashID("perf.entry.itemgroup.selected"), func() string { return "safe" })
+			selected := state[string](c, hashID("perf.entry.itemgroup.selected"), func() string { return "safe" })
 			ItemGroup(c).Bordered().Body(func() {
 				safe := Item(c, "安全设置").Description(map[bool]string{false: "双重验证已开启", true: "已选择"}[*selected == "safe"]).Clickable()
 				notice := Item(c, "通知设置").Description(map[bool]string{false: "邮件与站内信", true: "已选择"}[*selected == "notice"]).Clickable()

@@ -72,7 +72,7 @@ type MasonryW struct {
 //	ui.Masonry(c, len(cards), func(i int) { card(i) }).Columns(4).Gutter(16).Show()
 func Masonry(c *Context, n int, render func(i int)) *MasonryW {
 	id := c.newID("fill-masonry", "")
-	st := State(c, id, func() fillMasonryState {
+	st := state(c, id, func() fillMasonryState {
 		return fillMasonryState{heights: map[any]float32{}, ids: map[any]ID{}}
 	})
 	w := needShow(c, &MasonryW{c: c, count: max(0, n), render: render, cols: 3, est: 120, overscan: 200, st: st})

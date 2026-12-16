@@ -59,7 +59,7 @@ func OTP(c *Context, val *Signal[string], n int) *OTPW {
 	}
 	w.n.ln.NoStretch = true
 	w.n.setRole(a11y.RoleGroup)
-	w.st = State[otpState](c, w.n.id, nil)
+	w.st = state[otpState](c, w.n.id, nil)
 	if len(w.st.cells) != n {
 		w.st.cells = make([]string, n)
 		w.st.cells[0] = "\x00" // force a sync below
@@ -369,7 +369,7 @@ func (w *OTPW) finish() {
 			}
 			w.completed = full
 		}
-		c.invalid = true
+		c.touch()
 	}
 }
 

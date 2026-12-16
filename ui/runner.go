@@ -223,7 +223,8 @@ func (r *Runner) SetTheme(t *theme.Theme) {
 	r.Invalidate()
 }
 
-// Invalidate requests a frame. It is safe to call from any goroutine (it
+// Invalidate rebuilds the tree after a host-level change. Application state
+// uses signals to request frames. It is safe to call from any goroutine (it
 // only forwards to Window.Invalidate, which hosts must make thread-safe);
 // the frame itself still runs on the UI thread.
 func (r *Runner) Invalidate() {
@@ -453,15 +454,12 @@ func (r *Runner) Frame() error {
 	r.buildingGraph.Store(true)
 	defer r.buildingGraph.Store(false)
 	for pass := 0; pass < 3; pass++ {
-		c.invalid = false
 		if !r.walkRound() {
 			break
 		}
 		built = true
 		rounds++
-		if c.invalid {
-			r.markAllDirty()
-		} else if had {
+		if had {
 			if len(c.roundScopes) == 0 {
 				r.markAllDirty()
 			} else {

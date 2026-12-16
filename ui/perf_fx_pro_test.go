@@ -65,7 +65,7 @@ func init() {
 			// The same page in the table's own 300px body (ScrollY +
 			// Virtual); the rows are made once.
 			return func(c *Context) {
-				rows := State(c, hashID("protable.virtual", n), func() []int { return perfProRows(n) })
+				rows := state(c, hashID("protable.virtual", n), func() []int { return perfProRows(n) })
 				Column(c, func() {
 					ProTable(c, perfProCols()).PageSize(n).ScrollY(300).Virtual().
 						Request(func(req ProRequest, done func(ProResult[int])) { done(ProResult[int]{Rows: *rows, Total: n}) }).Show()
@@ -73,7 +73,7 @@ func init() {
 			}
 		}, NA: map[string]string{"Large100k": perfNANonVirtual}},
 		perfFixture{Name: "EditableProTable", Build: func(c *Context) {
-			rows := State(c, hashID("editable"), func() []int { return perfProRows(5) })
+			rows := state(c, hashID("editable"), func() []int { return perfProRows(5) })
 			EditableProTable(c, perfProCols(), rows).Show()
 		}},
 		perfFixture{Name: "ProList", Build: func(c *Context) { ProList[int](c, perfProRows(5), ProListMetas[int]{}).Show() }, Large: func(n int) func(*Context) {
@@ -85,7 +85,7 @@ func init() {
 		}, LargeVirtual: func(n int) func(*Context) {
 			// The rows are made once: the timed steps scroll the list.
 			return func(c *Context) {
-				rows := State(c, hashID("prolist.virtual", n), func() []int { return perfProRows(n) })
+				rows := state(c, hashID("prolist.virtual", n), func() []int { return perfProRows(n) })
 				Column(c, func() {
 					ProList[int](c, *rows, ProListMetas[int]{Title: func(i int) string { return perfCollItem(i) }}).Height(300).Virtual().Show()
 				}, layout.W(640))
@@ -167,7 +167,7 @@ func init() {
 			// The conversations are made once: the timed steps scroll the list.
 			return func(c *Context) {
 				a := fixtureSignal(c, hashID("conv.virtual"), func() string { return "0" })
-				xs := State(c, hashID("conv.virtual", n), func() []Conversation {
+				xs := state(c, hashID("conv.virtual", n), func() []Conversation {
 					xs := make([]Conversation, n)
 					for i := range xs {
 						xs[i] = Conversation{Key: strconv.Itoa(i), Title: perfCollItem(i)}
@@ -367,7 +367,7 @@ func perfProEdit(r *perfRun, i int) {
 func perfProEditLarge(id string, show func(c *Context, rows *[]perfProEditRow)) func(n int) func(*Context) {
 	return func(n int) func(*Context) {
 		return func(c *Context) {
-			rows := State(c, hashID(id), func() []perfProEditRow { return perfProEditRows(n, perfCollItem) })
+			rows := state(c, hashID(id), func() []perfProEditRow { return perfProEditRows(n, perfCollItem) })
 			Scroll(c, func() { show(c, rows) }, layout.Size(640, 300))
 		}
 	}
@@ -378,7 +378,7 @@ func perfProEditLarge(id string, show func(c *Context, rows *[]perfProEditRow)) 
 func perfProEditLargeVirtual(id string, show func(c *Context, rows *[]perfProEditRow)) func(n int) func(*Context) {
 	return func(n int) func(*Context) {
 		return func(c *Context) {
-			rows := State(c, hashID(id, n), func() []perfProEditRow { return perfProEditRows(n, perfCollItem) })
+			rows := state(c, hashID(id, n), func() []perfProEditRow { return perfProEditRows(n, perfCollItem) })
 			Column(c, func() { show(c, rows) }, layout.W(640))
 		}
 	}
@@ -405,7 +405,7 @@ func init() {
 		perfFixture{
 			Name: "CellEditorTable",
 			Build: func(c *Context) {
-				cellShow(c, State(c, hashID("perf.pro.celledit"), func() []perfProEditRow { return perfProEditRows(5, perfProEditName) }))
+				cellShow(c, state(c, hashID("perf.pro.celledit"), func() []perfProEditRow { return perfProEditRows(5, perfProEditName) }))
 			},
 			Interact:     perfProEdit,
 			Large:        perfProEditLarge("perf.pro.celledit.large", cellShow),
@@ -415,7 +415,7 @@ func init() {
 		perfFixture{
 			Name: "RowEditorTable",
 			Build: func(c *Context) {
-				rowShow(c, State(c, hashID("perf.pro.rowedit"), func() []perfProEditRow { return perfProEditRows(5, perfProEditName) }))
+				rowShow(c, state(c, hashID("perf.pro.rowedit"), func() []perfProEditRow { return perfProEditRows(5, perfProEditName) }))
 			},
 			Interact:     perfProEdit,
 			Large:        perfProEditLarge("perf.pro.rowedit.large", rowShow),
@@ -468,7 +468,7 @@ func init() {
 func TestPerfProInteractOutcome(t *testing.T) {
 	name := func(id string) func(*Driver) string {
 		return func(d *Driver) string {
-			rows := *State[[]perfProEditRow](d.r.c, hashID(id), nil)
+			rows := *state[[]perfProEditRow](d.r.c, hashID(id), nil)
 			return rows[1].Name + "," + strconv.Itoa(len(perfProEditors(d)))
 		}
 	}

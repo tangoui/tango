@@ -298,7 +298,7 @@ func (b *ButtonW) LoadingDelay(d time.Duration) *ButtonW {
 // delayed loading state shows yet.
 func (b *ButtonW) resolveLoading() {
 	c := b.c
-	since := State[time.Time](c, hashID(b.n.id, "load-delay"), nil)
+	since := state[time.Time](c, hashID(b.n.id, "load-delay"), nil)
 	if !b.loading || b.loadDelay <= 0 {
 		*since = time.Time{}
 		b.loadShown = b.loading

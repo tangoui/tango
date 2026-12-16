@@ -72,7 +72,7 @@ func (w *TopNavHeaderW) Show() *TopNavHeaderW {
 			b.Semantics(a11y.RoleButton, cp.cfg.Title)
 			if b.Focusable(0).Clicked {
 				w.onHeaderClick()
-				c.Invalidate()
+				c.touch()
 			}
 		}
 	}

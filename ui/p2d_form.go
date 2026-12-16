@@ -176,7 +176,7 @@ func (f *FormW) ClearValidate(names ...string) {
 			st.scrollTo = ""
 		}
 	}
-	f.c.invalid = true
+	f.c.touch()
 }
 
 func formNameSet(names []string) map[string]bool {
@@ -276,7 +276,7 @@ func (it *FormItemW) trackBlur(trig FormTrigger) {
 	in := c.focusWithin(it.row)
 	if st.focusIn[key] && !in {
 		st.force[key] = true
-		c.invalid = true
+		c.touch()
 	}
 	st.focusIn[key] = in
 }

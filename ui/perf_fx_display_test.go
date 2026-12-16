@@ -18,7 +18,7 @@ import (
 // belong to each driver's Context, including drivers sharing a Large closure.
 var perfDisplayID = hashID("perf.display.changed")
 
-func perfDisplayChanged(c *Context) *bool { return State[bool](c, perfDisplayID, nil) }
+func perfDisplayChanged(c *Context) *bool { return state[bool](c, perfDisplayID, nil) }
 
 func perfDisplayLabel(changed bool) string {
 	if changed {
@@ -51,7 +51,7 @@ func perfDisplayClick(r *perfRun, label string) {
 }
 
 func perfDisplayImages(c *Context) *[2]*image.RGBA {
-	return State(c, hashID("perf.display.images"), func() [2]*image.RGBA {
+	return state(c, hashID("perf.display.images"), func() [2]*image.RGBA {
 		var imgs [2]*image.RGBA
 		for v := range imgs {
 			img := image.NewRGBA(image.Rect(0, 0, 96, 64))
@@ -142,7 +142,7 @@ func perfDisplayCarousel(n int) func(*Context) {
 
 func perfDisplaySegments(n int, scroll bool) func(*Context) {
 	return func(c *Context) {
-		*State[bool](c, hashID("perf.display.rtl"), nil) = c.IsRTL()
+		*state[bool](c, hashID("perf.display.rtl"), nil) = c.IsRTL()
 		val := fixtureSignal(c, hashID("perf.display.segment"), func() string { return "0" })
 		opts := make([]Option, n)
 		for i := range opts {
@@ -157,7 +157,7 @@ func perfDisplaySegments(n int, scroll bool) func(*Context) {
 }
 
 func perfDisplayJSONData(c *Context, n int) *[]byte {
-	return State(c, hashID("perf.display.json.bytes"), func() []byte {
+	return state(c, hashID("perf.display.json.bytes"), func() []byte {
 		var b strings.Builder
 		b.WriteString(`{"items":[`)
 		for i := 0; i < n; i++ {
@@ -187,7 +187,7 @@ func perfDisplayJSON(name string) perfFixture {
 			case "JSONView":
 				w = JSONView(c, *perfDisplayJSONData(c, n))
 			case "JSONViewSource":
-				src := State(c, hashID("perf.display.json.source"), func() ValueSource {
+				src := state(c, hashID("perf.display.json.source"), func() ValueSource {
 					s, err := JSONSource(*perfDisplayJSONData(c, n))
 					if err != nil {
 						panic(err)
@@ -196,7 +196,7 @@ func perfDisplayJSON(name string) perfFixture {
 				})
 				w = JSONViewSource(c, *src)
 			case "JSONViewValue":
-				val := State(c, hashID("perf.display.json.value"), func() []perfDisplayJSONItem {
+				val := state(c, hashID("perf.display.json.value"), func() []perfDisplayJSONItem {
 					v := make([]perfDisplayJSONItem, n)
 					for i := range v {
 						v[i].ID, v[i].Name = i, "规则 Rule "+strconv.Itoa(i)
@@ -253,7 +253,7 @@ func perfDisplayDocument(name string, n int) func(*Context) {
 		case "Markdown":
 			Scroll(c, func() { Markdown(c, sources[i], layout.W(640)) }, layout.Size(760, 360)).Always()
 		case "RichText":
-			spans := State(c, hashID("perf.display.spans"), func() []Span {
+			spans := state(c, hashID("perf.display.spans"), func() []Span {
 				v := make([]Span, n)
 				for j := range v {
 					v[j] = Span{Text: "中英混排 Rich text " + strconv.Itoa(j+1) + "\n", Bold: j%2 == 0}
@@ -415,12 +415,12 @@ func init() {
 			// recomputes HoverDelay from the pointer every frame, so it cannot
 			// be open on the first build without pointer input.
 			key := hashID(t.ID(), "tooltip")
-			State(c, key, func() tooltipState { return tooltipState{open: true} })
-			*State[ID](c, hashID("perf.display.tooltip.key"), nil) = key
+			state(c, key, func() tooltipState { return tooltipState{open: true} })
+			*state[ID](c, hashID("perf.display.tooltip.key"), nil) = key
 		}, Interact: func(r *perfRun, i int) {
 			c := r.D.r.c
-			key := *State[ID](c, hashID("perf.display.tooltip.key"), nil)
-			State[tooltipState](c, key, nil).open = i%2 == 1
+			key := *state[ID](c, hashID("perf.display.tooltip.key"), nil)
+			state[tooltipState](c, key, nil).open = i%2 == 1
 			r.D.r.Invalidate()
 			r.D.Frame()
 		}},
@@ -438,12 +438,12 @@ func init() {
 			// real component state in this driver's Context and reopen it there.
 			// Unlike a real trigger click, the seeded open state does not move
 			// focus into the bubble (no focus ring on OK); it measures the panel.
-			State(c, p.b.ID(), func() popState { return popState{open: true} })
-			*State[ID](c, hashID("perf.display.popconfirm.key"), nil) = p.b.ID()
+			state(c, p.b.ID(), func() popState { return popState{open: true} })
+			*state[ID](c, hashID("perf.display.popconfirm.key"), nil) = p.b.ID()
 		}, Interact: func(r *perfRun, i int) {
 			c := r.D.r.c
-			key := *State[ID](c, hashID("perf.display.popconfirm.key"), nil)
-			State[popState](c, key, nil).open = i%2 == 1
+			key := *state[ID](c, hashID("perf.display.popconfirm.key"), nil)
+			state[popState](c, key, nil).open = i%2 == 1
 			r.D.r.Invalidate()
 			r.D.Frame()
 		}},
@@ -474,7 +474,7 @@ func init() {
 				if i%40 >= 20 {
 					dx = -dx
 				}
-				if *State[bool](r.D.r.c, hashID("perf.display.rtl"), nil) {
+				if *state[bool](r.D.r.c, hashID("perf.display.rtl"), nil) {
 					dx = -dx
 				}
 				r.D.Inject(input.Scroll{Pos: r.Center(), DX: dx})
@@ -587,11 +587,11 @@ func TestPerfDisplayLargeData(t *testing.T) {
 					t.Fatalf("JSON contains %d items, want %d", got, n)
 				}
 			case "JSONViewValue":
-				if got := len(*State[[]perfDisplayJSONItem](d.r.c, hashID("perf.display.json.value"), nil)); got != n {
+				if got := len(*state[[]perfDisplayJSONItem](d.r.c, hashID("perf.display.json.value"), nil)); got != n {
 					t.Fatalf("Go value contains %d items, want %d", got, n)
 				}
 			case "RichText":
-				if got := len(*State[[]Span](d.r.c, hashID("perf.display.spans"), nil)); got != n {
+				if got := len(*state[[]Span](d.r.c, hashID("perf.display.spans"), nil)); got != n {
 					t.Fatalf("RichText contains %d spans, want %d", got, n)
 				}
 			case "CodeBlock":

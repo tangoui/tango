@@ -57,7 +57,7 @@ func TestScrollRetainsStateAlongsideWidgetState(t *testing.T) {
 	var own *int
 	d := NewDriver(func(c *Context) {
 		sb = Scroll(c, func() { Div(c, layout.H(1000)) }, layout.Fill())
-		own = State[int](c, sb.ID(), func() int { return 5 })
+		own = state[int](c, sb.ID(), func() int { return 5 })
 	}, DriverOptions{Width: 420, Height: 300})
 	d.Frame()
 	*own = 42

@@ -98,7 +98,7 @@ func Select(c *Context, val *Signal[string], opts []Option) *SelectW {
 	w.n = c.add("select", "")
 	w.n.ln.Dir = layout.Row
 	w.n.ln.Align = layout.AlignCenter
-	w.st = State[selectState](c, w.n.id, nil)
+	w.st = state[selectState](c, w.n.id, nil)
 	w.wasOpen = w.st.open
 	w.edID = hashID(w.n.id, "search")
 	w.n.ln.Measure = nil
@@ -291,11 +291,11 @@ func (w *SelectW) finish() {
 			st.query = ""
 			st.active = max(0, w.index(w.val.Get(w.c)))
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if st.open && c.PressedOutside(w.n.id, st.panel) {
 		st.open = false
-		c.invalid = true
+		c.touch()
 	}
 	if st.open && c.EscapeAt(st.panel) {
 		st.open = false
@@ -412,7 +412,7 @@ func (w *SelectW) pick(o Option) {
 	w.st.open = false
 	w.st.query = ""
 	w.c.SetFocus(w.n.id)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // a11yValueOption resolves the bound option value, independently of the

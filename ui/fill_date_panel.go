@@ -96,7 +96,7 @@ func DatePickerPanel(c *Context, val *Signal[time.Time]) *DatePickerPanelW {
 	w.n.ln.Dir = layout.Column
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
-	w.st = State[fillDPState](c, w.n.id, nil)
+	w.st = state[fillDPState](c, w.n.id, nil)
 	w.ia = c.interact(w.n, true, input.CursorDefault)
 	w.z = c.lazy(w.n, w.build)
 	return w
@@ -265,7 +265,7 @@ func (w *DatePickerPanelW) commit(p time.Time) {
 	c, st := w.c, w.st
 	if !w.ranged && w.onPick != nil {
 		st.cursor = p
-		c.invalid = true
+		c.touch()
 		w.onPick(p)
 		return
 	}
@@ -284,7 +284,7 @@ func (w *DatePickerPanelW) commit(p time.Time) {
 		st.rangeStart = time.Time{}
 		if w.onRange != nil {
 			st.cursor = p
-			c.invalid = true
+			c.touch()
 			w.onRange(a, b)
 			return
 		}
@@ -293,7 +293,7 @@ func (w *DatePickerPanelW) commit(p time.Time) {
 		w.changed = true
 	}
 	st.cursor = p
-	c.invalid = true
+	c.touch()
 }
 
 // pickAt handles a click on a cell of the current level (period start p).
@@ -320,7 +320,7 @@ func (w *DatePickerPanelW) pickAt(p time.Time) {
 	}
 	st.view = fillAnchor(p, st.mode)
 	st.cursor = time.Time{}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *DatePickerPanelW) build() {
@@ -485,7 +485,7 @@ func (w *DatePickerPanelW) key(k input.KeyEvent) bool {
 			st.view = fillAnchorStep(a, st.mode, -1)
 		}
 	}
-	c.invalid = true
+	c.touch()
 	return true
 }
 
@@ -510,7 +510,7 @@ func (w *DatePickerPanelW) zoomOut() bool {
 	}
 	st.view = fillAnchor(base, st.mode)
 	st.cursor = fillPeriodStart(base, st.mode, w.ws())
-	c.invalid = true
+	c.touch()
 	return true
 }
 
@@ -566,7 +566,7 @@ func (w *DatePickerPanelW) header(anchor time.Time, prev, next bool, titles func
 			} else {
 				st.view = fillAnchorStep(st.view, st.mode, n)
 			}
-			c.invalid = true
+			c.touch()
 		}
 	}
 	bigPrev, bigNext := loc.PrevYear, loc.NextYear
@@ -647,13 +647,13 @@ func (w *DatePickerPanelW) titles(anchor time.Time) func() {
 			yearBtn := func() {
 				if w.headBtn(loc.Year(y), true) {
 					st.mode, st.view = PickerYear, fillAnchor(anchor, PickerYear)
-					c.invalid = true
+					c.touch()
 				}
 			}
 			monthBtn := func() {
 				if w.headBtn(loc.Month(m), true) {
 					st.mode, st.view = PickerMonth, fillAnchor(anchor, PickerMonth)
-					c.invalid = true
+					c.touch()
 				}
 			}
 			// Follow the locale's year/month order ("2026年11月" / "Nov 2026").
@@ -674,7 +674,7 @@ func (w *DatePickerPanelW) titles(anchor time.Time) func() {
 		case PickerMonth, PickerQuarter:
 			if w.headBtn(loc.Year(anchor.Year()), true) {
 				st.mode, st.view = PickerYear, fillAnchor(anchor, PickerYear)
-				c.invalid = true
+				c.touch()
 			}
 		default:
 			y := anchor.Year()

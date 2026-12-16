@@ -20,7 +20,7 @@ type hoverDelayState struct {
 // been off for leave (Ant mouseEnterDelay/mouseLeaveDelay, Element
 // show-after/hide-after). key identifies the trigger across frames.
 func HoverDelay(c *Context, key ID, hovering bool, enter, leave time.Duration) bool {
-	st := State[hoverDelayState](c, hashID(key, "hover-delay"), nil)
+	st := state[hoverDelayState](c, hashID(key, "hover-delay"), nil)
 	if hovering != st.hovering {
 		st.hovering, st.since = hovering, c.now
 	}
@@ -34,7 +34,7 @@ func HoverDelay(c *Context, key ID, hovering bool, enter, leave time.Duration) b
 	}
 	if c.noAnim || d <= 0 || c.now.Sub(st.since) >= d {
 		st.open = want
-		c.invalid = true
+		c.touch()
 		return st.open
 	}
 	c.WakeAt(st.since.Add(d))
@@ -44,7 +44,7 @@ func HoverDelay(c *Context, key ID, hovering bool, enter, leave time.Duration) b
 // SetHoverOpen forces the debounced state (used when a click closes a
 // hover-triggered popup).
 func SetHoverOpen(c *Context, key ID, open bool) {
-	st := State[hoverDelayState](c, hashID(key, "hover-delay"), nil)
+	st := state[hoverDelayState](c, hashID(key, "hover-delay"), nil)
 	st.open = open
 	st.hovering = open
 	st.since = c.now

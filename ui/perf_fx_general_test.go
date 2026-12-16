@@ -14,7 +14,7 @@ import (
 // the same Build closure is used by several drivers (mount/large scenes).
 var perfGeneralID = hashID("perf.general.changed")
 
-func perfGeneralChanged(c *Context) *bool { return State[bool](c, perfGeneralID, nil) }
+func perfGeneralChanged(c *Context) *bool { return state[bool](c, perfGeneralID, nil) }
 
 func perfGeneralLabel(changed bool) string {
 	if changed {
@@ -69,7 +69,7 @@ func perfGeneralClick(r *perfRun, label string) {
 // children even for Large100k. Masonry separately exercises its virtual API.
 func perfGeneralScrollPage(n int, horizontal bool) func(*Context) {
 	return func(c *Context) {
-		*State[bool](c, hashID("perf.general.scrollRTL"), nil) = c.IsRTL()
+		*state[bool](c, hashID("perf.general.scrollRTL"), nil) = c.IsRTL()
 		body := func() {
 			for i := 0; i < n; i++ {
 				Text(c, "项目 Item "+strconv.Itoa(i+1)).Layout(layout.Size(160, 32))
@@ -94,7 +94,7 @@ func perfGeneralWheel(horizontal bool, large bool) func(*perfRun, int) {
 			e.DX, e.DY = delta, 0
 			// The wheel delta is physical, while ScrollH offsets are logical.
 			// Read the direction captured inside the Build's provider scope.
-			if *State[bool](r.D.r.c, hashID("perf.general.scrollRTL"), nil) {
+			if *state[bool](r.D.r.c, hashID("perf.general.scrollRTL"), nil) {
 				e.DX = -e.DX
 			}
 		}
@@ -308,7 +308,6 @@ func init() {
 			Custom(c, func(_, _ float32) geom.Size { return geom.Size{W: 320, H: 100} }, nil, layout.Pad(16)).Bg(bg).Body(func() { Button(c, "自定义容器") })
 		}),
 		perfFixture{Name: "UseApp", Skip: "Reads the enclosing App API; emits no visible node."},
-		perfFixture{Name: "State", Skip: "Context-local state storage; emits no visible node."},
 		perfFixture{Name: "Prop", Skip: "Reads a configured property; emits no visible node."},
 		perfFixture{Name: "Key", Skip: "Scopes child identity; emits no visible node of its own."},
 		perfFixture{Name: "Scope", Skip: "Owns child builds; frame cost is measured separately by the scope benchmarks."},

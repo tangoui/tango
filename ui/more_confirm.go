@@ -135,11 +135,11 @@ func Prompt(c *Context, o ConfirmOptions) *ConfirmRef { return moreOpenBox(c, mo
 func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 	c.useGlobalLayer(globalConfirm, moreRenderBoxes)
 	o.defaults(c) // ConfigProvider "Confirm" / "Modal" defaults
-	bs := State[moreBoxes](c, moreBoxesKey, nil)
+	bs := state[moreBoxes](c, moreBoxesKey, nil)
 	bs.seq++
-	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.Invalidator(), loc: c.Locale(), env: c.env}
+	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.wakeScope(), loc: c.Locale(), env: c.env}
 	bs.list = append(bs.list, d)
-	c.invalid = true
+	c.touch()
 	return d
 }
 
@@ -179,7 +179,7 @@ func (d *ConfirmRef) Action() ConfirmAction { return d.action }
 
 // OpenDialogs returns how many Confirm/MessageBox/Prompt dialogs are open.
 func OpenDialogs(c *Context) int {
-	bs := State[moreBoxes](c, moreBoxesKey, nil)
+	bs := state[moreBoxes](c, moreBoxesKey, nil)
 	n := 0
 	for _, d := range bs.list {
 		if d.IsOpen() {
@@ -190,7 +190,7 @@ func OpenDialogs(c *Context) int {
 }
 
 func moreRenderBoxes(c *Context) {
-	bs := State[moreBoxes](c, moreBoxesKey, nil)
+	bs := state[moreBoxes](c, moreBoxesKey, nil)
 	keep := bs.list[:0]
 	for _, d := range bs.list {
 		if motionLive(c, d.id, !d.closed.Load()) { // closed boxes stay while leaving
@@ -232,7 +232,7 @@ func (d *ConfirmRef) ok(c *Context) {
 		d.tried = true
 		if d.errMsg = d.o.Validate(d.value.Peek()); d.errMsg != "" {
 			d.focused = false // put the caret back into the input
-			c.invalid = true
+			c.touch()
 			return
 		}
 	}
@@ -243,7 +243,7 @@ func (d *ConfirmRef) ok(c *Context) {
 	if !d.loading.Load() {
 		d.closed.Store(true)
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // cancel closes the dialog through Cancel (viaClose false) or the close
@@ -263,7 +263,7 @@ func (d *ConfirmRef) cancel(c *Context, viaClose bool) {
 			d.o.OnCancel()
 		}
 	}
-	c.invalid = true
+	c.touch()
 }
 
 func moreRenderBox(c *Context, d *ConfirmRef, top bool) {
@@ -439,7 +439,7 @@ func (d *ConfirmRef) drag(c *Context, dlg ID) {
 	}
 	if nx != d.off.X || ny != d.off.Y {
 		d.off = geom.Point{X: nx, Y: ny}
-		c.invalid = true
+		c.touch()
 	}
 }
 

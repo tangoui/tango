@@ -187,11 +187,11 @@ func (w *SelectW) finishRich(ed *node) {
 				es.listShown = false
 			}
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if es.pop.open && c.PressedOutside(w.n.id, es.pop.panel) {
 		es.pop.open = false
-		c.invalid = true
+		c.touch()
 	}
 	if es.pop.open && c.EscapeAt(es.pop.panel) {
 		es.pop.open = false

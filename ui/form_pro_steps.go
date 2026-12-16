@@ -69,7 +69,7 @@ func (s *StepsFormW) Current() int {
 func (s *StepsFormW) SetCurrent(i int) *StepsFormW {
 	if s.st != nil {
 		s.st.cur = max(0, min(i, len(s.steps)-1))
-		s.c.invalid = true
+		s.c.touch()
 	}
 	return s
 }
@@ -83,7 +83,7 @@ func (s *StepsFormW) Show() *StepsFormW {
 	c := s.c
 	loc := c.Locale()
 	root := c.box("steps-form", layout.Column, nil)
-	st := State[stepsFormState](c, root.n.id, func() stepsFormState { return stepsFormState{vals: NewSignal[ProValues](ProValues{})} })
+	st := state[stepsFormState](c, root.n.id, func() stepsFormState { return stepsFormState{vals: NewSignal[ProValues](ProValues{})} })
 	s.st = st
 	if s.vals == nil {
 		s.vals = st.vals
@@ -119,7 +119,7 @@ func (s *StepsFormW) Show() *StepsFormW {
 				pf.Submitter(func(sb *ProSubmitter) {
 					if cur > 0 && Button(c, loc.Form.PrevStep).Disabled(sb.Loading()).Clicked() {
 						st.cur--
-						c.invalid = true
+						c.touch()
 					}
 					next := loc.Form.NextStep
 					if last {
@@ -136,7 +136,7 @@ func (s *StepsFormW) Show() *StepsFormW {
 					} else {
 						st.cur++
 					}
-					c.invalid = true
+					c.touch()
 				}
 			})
 		}, layout.MaxW(s.width), layout.Self(layout.AlignCenter))

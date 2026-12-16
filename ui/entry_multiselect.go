@@ -70,7 +70,7 @@ type MultiSelectW struct {
 func MultiSelect(c *Context, val *Signal[[]string], opts []Option) *MultiSelectW {
 	w := &MultiSelectW{c: c, val: val, opts: opts}
 	w.box = newSelector(c, "multiselect")
-	w.st = State[msState](c, hashID(w.box.n.id, "ms"), nil)
+	w.st = state[msState](c, hashID(w.box.n.id, "ms"), nil)
 	w.wasOpen = w.st.pop.open
 	w.rx.defaults(c)
 	p2bSelectDefaults(c, w.box, nil, nil, nil)
@@ -180,7 +180,7 @@ func (w *MultiSelectW) toggle(v string) {
 		w.val.Set(append(slices.Clone(append([]string(nil), w.val.Get(w.c)...)), v))
 	}
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // msWithout returns a copy of s without v.
@@ -227,7 +227,7 @@ func (w *MultiSelectW) finish() {
 		}
 		st.active = 0
 		c.SetFocus(b.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)

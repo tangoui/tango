@@ -188,7 +188,7 @@ func (w *TreeSelectW) setExpanded(nd *TreeSelectNode, on bool) {
 		}
 		w.st.loading[nd.Value] = true
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // pollLoads runs LoadData for loading nodes until it reports done.
@@ -205,7 +205,7 @@ func (w *TreeSelectW) pollLoads() {
 		if nd == nil || len(nd.Children) > 0 || !w.loadData(v) {
 			delete(st.loading, v)
 			st.loaded[v] = true
-			w.c.invalid = true
+			w.c.touch()
 			if nd != nil {
 				w.inheritCheck(nd)
 			}

@@ -155,7 +155,7 @@ func (d *DockW) Show() *DockW {
 	d.root.n.ln.MinW, d.root.n.ln.MinH = 0, 0
 	flexbox.Apply(&d.root.n.ln.Style, d.opts...)
 	d.root.Bg(tk.Bg).Clip()
-	d.st = State[dockState](c, d.root.n.id, nil)
+	d.st = state[dockState](c, d.root.n.id, nil)
 	if c.activeID() == 0 {
 		d.st.drag.on = false // a drag whose bar went away
 	}
@@ -173,7 +173,7 @@ func (d *DockW) Show() *DockW {
 		}
 	}
 	if d.changed {
-		c.invalid = true
+		c.touch()
 	}
 	d.root.PaintOver(d.paintDrag)
 	return d
@@ -237,7 +237,7 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 	} else {
 		n.setState(a11y.Horizontal)
 	}
-	gs := State[dockGutterState](c, n.id, nil)
+	gs := state[dockGutterState](c, n.id, nil)
 	br := c.rects[b.n.id]
 	total := br.H
 	if row {
@@ -254,7 +254,7 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 		a = min(max(a, lo), pair-lo)
 		if a != s.Sizes[i] {
 			s.Sizes[i], s.Sizes[i+1] = a, pair-a
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if ia.PressedNow && !gs.on {

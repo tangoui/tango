@@ -162,7 +162,7 @@ func navStep(ents []navEntry, i, d int, filter func(e navEntry) bool) int {
 func navFocus(c *Context, id ID) {
 	c.SetFocus(id)
 	c.setFocusVisible(true)
-	c.invalid = true
+	c.touch()
 }
 
 // navKeys returns the key presses delivered to the focused widget id.
@@ -558,7 +558,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 			}
 			if !navEqualPath(want, p.st.path) {
 				p.st.path = want
-				c.invalid = true
+				c.touch()
 			}
 		}
 		if ia.Clicked && !it.Disabled {
@@ -568,7 +568,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 				} else {
 					p.st.path = append(p.st.path[:min(level, len(p.st.path))], it.Key)
 				}
-				c.invalid = true
+				c.touch()
 			} else {
 				p.clicked = it.Key
 			}
@@ -883,7 +883,7 @@ func (p *navMenuPopup) key(ents []navEntry, i int, k input.Key, mods input.Modif
 	}
 	p.st.keyboard(c)
 	p.st.reveal = c.focusID()
-	c.invalid = true
+	c.touch()
 }
 
 // rootKey applies one key pressed while the root panel of bare panels
@@ -910,7 +910,7 @@ func (p *navMenuPopup) rootKey(ents []navEntry, k input.Key, mods input.Modifier
 	navFocus(p.c, ents[j].id)
 	p.st.keyboard(p.c)
 	p.st.reveal = p.c.focusID()
-	p.c.invalid = true
+	p.c.touch()
 }
 
 // navStartsWith reports whether label starts with the letter or digit r
@@ -1235,7 +1235,7 @@ func (d *DropdownW) setOpen(v bool) {
 		if d.source == "" {
 			d.source = "trigger"
 		}
-		d.c.invalid = true
+		d.c.touch()
 		if !v {
 			d.st.popup.path = nil
 			d.st.popup.kbd = false
@@ -1257,7 +1257,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	b.n.ln.Align = layout.AlignCenter
 	b.Body(trigger)
 	d.id = b.n.id
-	d.st = State[dropdownState](c, b.n.id, nil)
+	d.st = state[dropdownState](c, b.n.id, nil)
 	if d.openPtr != nil && d.openPtr.Get(d.c) != d.st.open {
 		d.st.open = d.openPtr.Get(d.c)
 	}

@@ -129,7 +129,7 @@ func init() {
 							if d.loading {
 								if c.Now().Sub(d.at) > 800*time.Millisecond {
 									d.loading, d.n = false, d.n+30
-									c.Invalidate()
+									c.WakeAt(c.Now())
 								} else {
 									c.WakeAt(d.at.Add(800 * time.Millisecond))
 								}

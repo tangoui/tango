@@ -60,7 +60,7 @@ type AutoCompleteW struct {
 func AutoComplete(c *Context, val *Signal[string], opts []Option) *AutoCompleteW {
 	w := &AutoCompleteW{c: c, val: val, opts: opts, debounce: remoteDebounce}
 	w.in = Input(c, val)
-	w.st = State[acState](c, hashID(w.in.box.id, "ac"), nil)
+	w.st = state[acState](c, hashID(w.in.box.id, "ac"), nil)
 	// Take navigation keys before the input's editor consumes them.
 	open := w.st.pop.open
 	w.keys = msTakeKeys(c, w.in.ed.id, func(k input.KeyEvent) bool {
@@ -217,7 +217,7 @@ func (w *AutoCompleteW) pick(o Option) {
 	w.changed, w.picked, w.selected = true, true, o.Value
 	w.st.pop.open = false
 	c.SetFocus(w.in.ed.id)
-	c.invalid = true
+	c.touch()
 }
 
 func (w *AutoCompleteW) finish() {
@@ -249,7 +249,7 @@ func (w *AutoCompleteW) finish() {
 	if w.onFocus && focused && !st.hadFocus && !typed {
 		if w.remote != nil && !st.remote.pending {
 			w.remote(w.val.Get(w.c))
-			c.invalid = true
+			c.touch()
 		}
 		if opts.len() > 0 || w.keepOpen() {
 			st.pop.open = true

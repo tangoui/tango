@@ -165,7 +165,7 @@ func ctxDriver(p *ctxPage, items []MenuItem) *Driver {
 // ctxPanel returns the rectangle of the open context menu panel.
 func ctxPanel(t *testing.T, d *Driver) geom.Rect {
 	t.Helper()
-	st := State[contextMenuState](d.r.c, contextMenuKey, nil)
+	st := state[contextMenuState](d.r.c, contextMenuKey, nil)
 	if !st.open || len(st.panels) == 0 {
 		t.Fatal("context menu not open")
 	}
@@ -409,7 +409,7 @@ func TestContextMenuAtNoAutoSelect(t *testing.T) {
 		t.Errorf("audit: %+v", rep.Issues)
 	}
 	// No item highlighted, and the panel is not a Tab stop.
-	st := State[contextMenuState](d.r.c, contextMenuKey, nil)
+	st := state[contextMenuState](d.r.c, contextMenuKey, nil)
 	for _, id := range st.popup.ids {
 		if d.r.c.focus == id {
 			t.Fatal("an item is focused on open")

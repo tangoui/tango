@@ -135,7 +135,7 @@ func TestG4OverlayTokenOverrides(t *testing.T) {
 func TestG4GlobalTokenOverrides(t *testing.T) {
 	th := theme.AntDesign()
 	d := NewDriver(func(c *Context) {
-		s := State[bool](c, hashID("g4-fire"), nil)
+		s := state[bool](c, hashID("g4-fire"), nil)
 		g4Scoped(c, theme.Components{
 			Message:      theme.MessageToken{ContentBg: g4Mark},
 			Notification: theme.NotificationToken{Bg: g4Mark},

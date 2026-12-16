@@ -49,7 +49,7 @@ const lineCacheSize = 512
 // over frames), the View never requests frames on its own, not even
 // while highlighting is
 // incomplete. An application that starts the Highlighter's background
-// goroutine passes c.Invalidator() (or ui.Invalidate) as its ready
+// goroutine passes scopewake.Wake(c) (or ui.Invalidate) as its ready
 // callback, so newly final tokens are drawn when they arrive.
 type ViewW struct {
 	c   *ui.Context
@@ -240,7 +240,7 @@ func View(c *ui.Context, st *State) *ViewW {
 		name = "Code editor"
 	}
 	w.box.Semantics(a11y.RoleTextbox, name).A11yState(a11y.Multiline)
-	w.vs = ui.State(c, w.box.ID(), newViewState)
+	w.vs = scopewake.State(c, w.box.ID(), newViewState)
 	// While dragging selected text the pointer is an arrow, or the copy
 	// arrow while the trigger modifier is held (Monaco's mouseStyle
 	// "default" / "copy"; dnd.go).

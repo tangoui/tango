@@ -207,7 +207,7 @@ func (s *StepsW) pick(i int) {
 	if v := s.initial + i; s.cur.Get(s.c) != v {
 		s.cur.Set(v)
 		s.changed = true
-		s.c.invalid = true
+		s.c.touch()
 	}
 }
 

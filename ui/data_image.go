@@ -154,7 +154,7 @@ func Image(c *Context, img image.Image) *ImageW {
 	w.n.ln.Measure = w.measure
 	w.n.paint = w.paint
 	w.n.setRole(a11y.RoleImage).fill(w)
-	w.st = State[imgState](c, w.n.id, func() imgState { return imgState{scale: 1} })
+	w.st = state[imgState](c, w.n.id, func() imgState { return imgState{scale: 1} })
 	c.lazy(w.n, w.finish)
 	return w
 }
@@ -314,7 +314,7 @@ func (w *ImageW) openPreview() {
 	st := w.st
 	st.open, st.scale, st.angle, st.flipX, st.flipY, st.pan = true, 1, 0, false, false, geom.Point{}
 	st.idx, st.original = w.groupIdx, false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // Layout applies layout options.
@@ -327,7 +327,7 @@ func (w *ImageW) Layout(o ...layout.Option) *ImageW { flexbox.Apply(&w.n.ln.Styl
 func (w *ImageW) Rotate(deg float64) *ImageW {
 	if w.st.open {
 		w.st.angle += deg
-		w.c.invalid = true
+		w.c.touch()
 	}
 	return w
 }
@@ -498,7 +498,7 @@ func (w *ImageW) previewOverlay() {
 		if i != st.idx {
 			st.idx = i
 			st.scale, st.angle, st.flipX, st.flipY, st.pan = 1, 0, false, false, geom.Point{}
-			c.invalid = true
+			c.touch()
 		}
 	}
 	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
@@ -565,7 +565,7 @@ func (w *ImageW) previewOverlay() {
 				if ns <= 1 {
 					st.pan = geom.Point{} // not larger than fitted: keep it centred
 				}
-				c.invalid = true
+				c.touch()
 			}
 		}
 		if ia.Clicked && ia.Clicks >= 2 && tk.PreviewDblClickZoom {
@@ -704,7 +704,7 @@ func (w *ImageW) previewOverlay() {
 			}
 		}
 		if !st.open {
-			c.invalid = true
+			c.touch()
 		}
 	})
 	st.overlay = ov.n.id
@@ -718,7 +718,7 @@ func (w *ImageW) previewOverlay() {
 	}
 	if st.open && !w.noEsc && c.EscapeAt(ov.ID()) {
 		st.open = false
-		c.invalid = true
+		c.touch()
 	}
 	mask := tk.PreviewBg
 	ov.n.paint = func(l *paint.List, r geom.Rect) {

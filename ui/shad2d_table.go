@@ -111,17 +111,17 @@ func (p *ProTableW[T]) shadFooter() {
 				if n, err := strconv.Atoi(cur.Get(p.c)); err == nil && n > 0 {
 					st.pageSize.Set(n)
 					st.page.Set(1)
-					c.invalid = true
+					c.touch()
 				}
 			}
 			Text(c, locFmt(loc.A11y.PageFmt, st.page.Get(p.c))+" / "+strconv.Itoa(pages)).Weight(text.Medium).NoWrap()
 			if Button(c, loc.PrevPage).Small().Disabled(st.page.Get(p.c) <= 1).Clicked() && st.page.Get(p.c) > 1 {
 				st.page.Set(st.page.Get(p.c) - 1)
-				c.invalid = true
+				c.touch()
 			}
 			if Button(c, loc.NextPage).Small().Disabled(st.page.Get(p.c) >= pages).Clicked() && st.page.Get(p.c) < pages {
 				st.page.Set(st.page.Get(p.c) + 1)
-				c.invalid = true
+				c.touch()
 			}
 		}, layout.Gap(8), layout.Middle()).Semantics(a11y.RoleNavigation, loc.A11y.Pagination)
 	}, layout.Middle(), layout.Gap(16), layout.Margin(geom.Insets{Top: 12}))

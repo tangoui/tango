@@ -96,7 +96,7 @@ type throttleState struct {
 // dispatches "leading"). Delays are skipped when animations are off
 // (screenshots), unless the Driver runs with animations.
 func throttledOn(c *Context, key ID, on bool, leading, trailing time.Duration, initVal bool) bool {
-	st := State[throttleState](c, key, nil)
+	st := state[throttleState](c, key, nil)
 	schedule := func(d time.Duration) {
 		if d <= 0 || c.noAnim {
 			st.val, st.pend = st.last, false
@@ -241,7 +241,7 @@ func (s *SpinW) px() float32 {
 
 func (s *SpinW) visible(id ID) bool {
 	c := s.c
-	st := State[spinState](c, hashID(id, "spin"), nil)
+	st := state[spinState](c, hashID(id, "spin"), nil)
 	if !s.spinning {
 		st.since = time.Time{}
 	} else if st.since.IsZero() {
@@ -1013,7 +1013,7 @@ func modalMotion(c *Context, id ID, open bool) (modalAnim, bool) {
 	}
 	th := c.Theme
 	el := th.Flavor == theme.Element
-	og := State[modalOrigin](c, id^hashID("modal-origin"), nil)
+	og := state[modalOrigin](c, id^hashID("modal-origin"), nil)
 	opening := false
 	if open {
 		if a := c.anims[animKey{id, "open"}]; a == nil || a.val == 0 && a.to == 0 {
@@ -1213,7 +1213,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	tk := &th.Components.Modal
 	id := hashID(c.scope, "modal", m.title)
 	mo, live := modalMotion(c, id, m.open.Get(m.c))
-	st := State[modalState](c, id, nil)
+	st := state[modalState](c, id, nil)
 	if !live {
 		if st.shown || st.opened {
 			// Also after a close during the open transition (antd
@@ -1307,7 +1307,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 							m.full.Set(st.full)
 						}
 						st.off = geom.Point{}
-						c.invalid = true
+						c.touch()
 					}
 				}
 			}, layout.Middle(), layout.Gap(4))
@@ -1396,7 +1396,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 			}
 			if nx != st.off.X || ny != st.off.Y {
 				st.off = geom.Point{X: nx, Y: ny}
-				c.invalid = true
+				c.touch()
 			}
 		}
 	}
@@ -1405,7 +1405,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	}
 	if m.cancel {
 		m.open.Set(false)
-		c.invalid = true
+		c.touch()
 	}
 	return m
 }
@@ -1640,14 +1640,14 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	c := d.c
 	th := c.ThemeFor(theme.CompDrawer)
 	tk := &th.Components.Drawer
-	stack := State[[]*drawerCtx](c, drawerStackKey, nil)
+	stack := state[[]*drawerCtx](c, drawerStackKey, nil)
 	if len(*stack) > 0 && d.open.Get(d.c) {
 		(*stack)[len(*stack)-1].childOpen = true
 	}
 	id := hashID(c.scope, "drawer", d.title)
 	a, live := drawerMotion(c, id, d.open.Get(d.c))
 	// 1: open since the last close, 2: the open slide finished.
-	shown := State[uint8](c, hashID(id, "shown"), nil)
+	shown := state[uint8](c, hashID(id, "shown"), nil)
 	if !live {
 		if *shown != 0 {
 			*shown, d.settled = 0, true // every close, as antd afterOpenChange(false)
@@ -1677,7 +1677,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	}
 	var rs *drawerResize
 	if d.resizable {
-		rs = State[drawerResize](c, hashID(id, "resize"), nil)
+		rs = state[drawerResize](c, hashID(id, "resize"), nil)
 		if d.bind != nil && d.bind.Get(d.c) > 0 {
 			size = d.bind.Get(d.c)
 		} else if rs.size > 0 {
@@ -1710,7 +1710,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 			}
 			body := Scroll(c, content, layout.Grow(1), layout.Pad(tk.Padding))
 			body.n.ln.Padding.Top = tk.BodyPaddingTop
-			stack = State[[]*drawerCtx](c, drawerStackKey, nil)
+			stack = state[[]*drawerCtx](c, drawerStackKey, nil)
 			*stack = (*stack)[:len(*stack)-1]
 			if d.footer != nil {
 				f := Row(c, d.footer, layout.Gap(8), layout.End(), layout.Padding(geom.Insets{
@@ -1799,7 +1799,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	}
 	if d.closed {
 		d.open.Set(false)
-		c.invalid = true
+		c.touch()
 	}
 	return d
 }
@@ -1849,7 +1849,7 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 				d.bind.Set(v)
 			}
 			d.resized = true
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if ia.Focused {
@@ -2133,12 +2133,12 @@ func (p *PopconfirmW) build() {
 	th := c.ThemeFor(theme.CompPopover)
 	tk := &th.Components.Popover
 	b := p.b
-	st := State[popState](c, b.n.id, nil)
+	st := state[popState](c, b.n.id, nil)
 	opened := false
 	disabled := p.disabled || b.n.disabled
 	if !disabled && (c.released[b.n.id] || c.clickedWithin(b.n) || c.keyActivatedWithin(b.n)) {
 		st.open = !st.open
-		c.invalid = true
+		c.touch()
 		if st.open {
 			opened, st.ret = true, c.focusID()
 		} else {

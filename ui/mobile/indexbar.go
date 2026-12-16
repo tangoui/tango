@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -60,7 +61,7 @@ func (w *IndexBarW) Body(group func(i int)) *IndexBarW {
 		hf = th.Font(th.FontSmall, text.Medium)
 	}
 	wrap := ui.StackBox(c, nil, w.opts...)
-	st := ui.State[indexState](c, wrap.ID(), func() indexState { return indexState{jump: -1} })
+	st := scopewake.State[indexState](c, wrap.ID(), func() indexState { return indexState{jump: -1} })
 	if len(st.anchors) != n {
 		st.anchors = make([]ui.ID, n)
 	}
@@ -152,7 +153,7 @@ func (w *IndexBarW) side(st *indexState, tops []float32) {
 	r, ok := c.RectOf(bar.ID())
 	jump := func(i int) {
 		st.jump, st.active = i, i
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	pick := func(p geom.Point) {
 		if !ok || n == 0 {
@@ -276,7 +277,7 @@ func FloatingBubble(c *ui.Context, ic *icon.Icon, axis Axis, magnetic bool) *Flo
 		axis = AxisBoth
 	}
 	a := anchor(c)
-	st := ui.State[bubbleState](c, a.ID(), nil)
+	st := scopewake.State[bubbleState](c, a.ID(), nil)
 	size := float32(48)
 	if v, ok := cfgNum(c, "FloatingBubble", "size"); ok && float32(v) >= th.TouchMin {
 		size = float32(v)
@@ -365,7 +366,7 @@ func FloatingBubble(c *ui.Context, ic *icon.Icon, axis Axis, magnetic bool) *Flo
 	}
 	if d := geom.Pt(phys(x), y); d != st.disp {
 		st.disp = d
-		c.Invalidate()
+		scopewake.Touch(c)
 	}
 	w.clicked = g.Tap || pr.Tap
 	return w

@@ -115,7 +115,7 @@ func (g *ProFormGroupW) Body(fn func()) *ProFormGroupW {
 	root := c.box("pro-form-group", layout.Column, []layout.Option{layout.MinW(0), layout.Margin(geom.Insets{Bottom: 8})})
 	g.id = root.n.id
 	root.Semantics(a11y.RoleGroup, g.title)
-	st := State[pro4GroupState](c, g.id, nil)
+	st := state[pro4GroupState](c, g.id, nil)
 	if !st.init {
 		st.init, st.collapsed = true, g.defCollapsed
 	}
@@ -185,7 +185,7 @@ func (g *ProFormGroupW) header(folded bool, st *pro4GroupState) bool {
 				st.collapsed = folded
 			}
 			g.toggled = true
-			c.invalid = true
+			c.touch()
 		}
 		hd.PaintOver(func(l *paint.List, r geom.Rect) {
 			if ia.FocusVisible {

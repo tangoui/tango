@@ -8,6 +8,7 @@ import (
 
 // touch schedules the scope whose internal state changed.
 func (c *Context) touch() {
+	c.checkThread()
 	if c.recording != nil {
 		c.rs.obs.MarkDirty()
 		return
@@ -54,6 +55,10 @@ func init() {
 		return context.(*Context).observeModel(ID(identity), model, subscribe)
 	}
 	scopewake.Wake = func(context any) func() { return context.(*Context).wakeScope() }
+	scopewake.Touch = func(context any) { context.(*Context).touch() }
+	scopewake.RetainBox = func(context any, identity uint64) *any {
+		return state[any](context.(*Context), ID(identity), nil)
+	}
 }
 
 func (c *Context) observeModel(id ID, model any, subscribe func(func()) func()) func() {

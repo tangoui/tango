@@ -118,7 +118,7 @@ func (q *QueryFilterW) Show() *QueryFilterW {
 	loc := c.Locale()
 	root := c.box("query-filter", layout.Column, nil)
 	q.id = root.n.id
-	st := State[queryState](c, q.id, func() queryState { return queryState{vals: ProValues{}, open: q.expanded} })
+	st := state[queryState](c, q.id, func() queryState { return queryState{vals: ProValues{}, open: q.expanded} })
 	q.st = st
 	vals := st.vals
 	if q.vals != nil {
@@ -176,7 +176,7 @@ func (q *QueryFilterW) Show() *QueryFilterW {
 		q.searched = true
 	}
 	if q.searched {
-		c.invalid = true
+		c.touch()
 	}
 	_ = th
 	_ = loc
@@ -212,7 +212,7 @@ func (q *QueryFilterW) buttons(collapsible bool) {
 			b.n.setState(a11y.Expandable).stateIf(st.open, a11y.Expanded)
 			if b.Clicked() {
 				st.open = !st.open
-				c.invalid = true
+				c.touch()
 			}
 			return
 		}
@@ -221,7 +221,7 @@ func (q *QueryFilterW) buttons(collapsible bool) {
 			lk.n.setRole(a11y.RoleButton).setState(a11y.Expandable).stateIf(st.open, a11y.Expanded)
 			if lk.Clicked() {
 				st.open = !st.open
-				c.invalid = true
+				c.touch()
 			}
 			Icon(c, ic).Size(12).Color(th.Primary.Base)
 		}, layout.Gap(4), layout.Middle())

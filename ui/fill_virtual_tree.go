@@ -123,7 +123,7 @@ type VirtualTreeW struct {
 //	ui.VirtualTree(c, nodes).Checkable(&checked).Height(400).Show()
 func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 	id := c.newID("fill-vtree", "")
-	st := State(c, id, func() fillVTState {
+	st := state(c, id, func() fillVTState {
 		return fillVTState{expanded: map[string]bool{}, loading: map[string]bool{}, loaded: map[string]bool{}, currentKey: NewSignal[string](""), expandedKeys: NewSignal[[]string](nil), checkedKeys: NewSignal[[]string](nil)}
 	})
 	w := needShow(c, &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200})
@@ -350,7 +350,7 @@ func (w *VirtualTreeW) setExpanded(key string, on bool) {
 	st.expSeen = w.expanded.Peek()
 	st.expVer++
 	w.expCh = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // collapseSiblings collapses the expanded siblings of key (Accordion).
@@ -483,7 +483,7 @@ func (w *VirtualTreeW) toggleCheck(i int32, on bool) {
 	w.checked.Set(keys)
 	st.chkSeen = keys
 	w.checkCh = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // ---------------------------------------------------------------------------
@@ -664,7 +664,7 @@ func (w *VirtualTreeW) build() {
 				top := float64(r) * rh
 				if st.revealCenter {
 					w.sb.s.off.Y = top - (view-rh)/2
-					c.invalid = true
+					c.touch()
 				} else {
 					fillReveal(c, w.sb, top, rh, view)
 				}
@@ -755,7 +755,7 @@ func (w *VirtualTreeW) handleKeys(keys []input.KeyEvent) {
 	if idx >= 0 && idx < len(rows) {
 		st.cursor = st.items[rows[idx]].n.Key
 		st.reveal = true
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -765,7 +765,7 @@ func (w *VirtualTreeW) setCurrent(nd *TreeNode) {
 	}
 	w.current.Set(nd.Key)
 	w.curCh = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *VirtualTreeW) row(item int32) {

@@ -96,7 +96,7 @@ type pro2CardStack struct{ frames []*pro2CardFrame }
 var pro2CardStackID = hashID("pro2-card-stack")
 
 func pro2Stack(c *Context) *pro2CardStack {
-	return State[pro2CardStack](c, pro2CardStackID, nil)
+	return state[pro2CardStack](c, pro2CardStackID, nil)
 }
 
 // ProCard starts a ProCard ("" title = no header unless Extra, Tooltip or
@@ -242,7 +242,7 @@ func (w *ProCardW) IsCollapsed() bool {
 		return w.collapsed.Get(w.c)
 	}
 	if w.box != nil && w.collapsible {
-		return State[pro2CardState](w.c, w.box.n.id, nil).collapsed
+		return state[pro2CardState](w.c, w.box.n.id, nil).collapsed
 	}
 	return false
 }
@@ -363,7 +363,7 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 		if w.collapsed != nil {
 			folded = w.collapsed.Get(w.c)
 		} else {
-			folded = State[pro2CardState](c, b.n.id, func() pro2CardState {
+			folded = state[pro2CardState](c, b.n.id, func() pro2CardState {
 				return pro2CardState{collapsed: w.defCollapsed}
 			}).collapsed
 		}
@@ -456,10 +456,10 @@ func (w *ProCardW) header(pad geom.Insets, folded bool) bool {
 			if w.collapsed != nil {
 				w.collapsed.Set(folded)
 			} else {
-				State[pro2CardState](c, w.box.n.id, nil).collapsed = folded
+				state[pro2CardState](c, w.box.n.id, nil).collapsed = folded
 			}
 			w.toggled = true
-			c.invalid = true
+			c.touch()
 		}
 		hd.PaintOver(func(l *paint.List, r geom.Rect) {
 			if ia.FocusVisible {

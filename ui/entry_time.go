@@ -346,7 +346,7 @@ func dtTimeColumnsLTR(c *Context, val *time.Time, cfg dtTimeCfg, st *dtTimeState
 						st.col = col
 						st.sync[col] = true
 						changed = true
-						c.invalid = true
+						c.touch()
 					}
 					it.paint = func(l *paint.List, r geom.Rect) {
 						in := r
@@ -468,7 +468,7 @@ func timePanel(c *Context, val *Signal[time.Time]) *TimePanelW {
 	w.n = c.add("timepanel", "")
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
-	w.st = State(c, w.n.id, func() dtTimePanelState { s := dtTimePanelState{}; s.ts.syncAll(); return s })
+	w.st = state(c, w.n.id, func() dtTimePanelState { s := dtTimePanelState{}; s.ts.syncAll(); return s })
 	w.ia = c.interact(w.n, true, input.CursorDefault)
 	w.n.setRole(a11y.RoleGroup).setName(c.Locale().SelectTime).fill(w)
 	w.n.over = func(l *paint.List, r geom.Rect) {
@@ -595,7 +595,7 @@ type TimePickerW struct {
 func TimePicker(c *Context, val *Signal[time.Time]) *TimePickerW {
 	w := &TimePickerW{c: c, val: val, format: "15:04:05", loc: c.Locale(), showNow: true}
 	w.f = dtNewField(c, "timepicker", icon.Clock)
-	w.st = State[dtTimePickerState](c, w.f.n.id, nil)
+	w.st = state[dtTimePickerState](c, w.f.n.id, nil)
 	w.f.st = &w.st.field
 	w.f.ph = c.Locale().SelectTime
 	w.f.display = func() string { return p2aFormatClock(w.loc, w.val.Get(c), w.layout()) }
@@ -735,7 +735,7 @@ func (w *TimePickerW) apply(t time.Time) {
 	}
 	w.val.Set(t)
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // commit stores t unless its clock is disabled.
@@ -749,7 +749,7 @@ func (w *TimePickerW) commit(t time.Time) {
 	}
 	w.st.field.pop.open = false
 	w.st.field.editing = false
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *TimePickerW) parse(s string) (time.Time, bool) {
@@ -844,7 +844,7 @@ func (w *TimePickerW) finish() {
 					Spacer(c)
 					if dtTextBtn(c, loc.Cancel, false) {
 						st.field.pop.open = false
-						c.invalid = true
+						c.touch()
 					}
 					if !w.noConfirm && dtTextBtn(c, loc.OK, true) {
 						w.commit(st.draft)

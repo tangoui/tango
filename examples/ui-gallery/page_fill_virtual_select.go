@@ -84,7 +84,7 @@ func init() {
 									d.remoteOpts = append(d.remoteOpts, ui.Option{Label: s, Value: s})
 								}
 							}
-							c.Invalidate()
+							c.WakeAt(c.Now())
 						} else {
 							c.WakeAt(d.remoteAt.Add(600 * time.Millisecond))
 						}

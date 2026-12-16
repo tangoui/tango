@@ -1157,7 +1157,7 @@ func (t *TooltipW) colors() (bg, fg, border theme.Color) {
 func (t *TooltipW) build() {
 	c, th, tk := t.c, t.th, t.tk
 	b := t.Box
-	st := State[tooltipState](c, hashID(b.n.id, "tooltip"), nil)
+	st := state[tooltipState](c, hashID(b.n.id, "tooltip"), nil)
 	within := c.focusWithin(b.n)
 	var show bool
 	switch t.trigger {
@@ -1167,7 +1167,7 @@ func (t *TooltipW) build() {
 		}
 		if t.ia.Clicked || c.clickedWithin(b.n) || c.popKbdActivated(b.n) {
 			st.open = !st.open
-			c.invalid = true
+			c.touch()
 		}
 		if st.open && c.Dismissed(st.panel, b.n.id) {
 			st.open = false
@@ -1196,7 +1196,7 @@ func (t *TooltipW) build() {
 	if (show || ctrlOpen) && t.trigger != "click" && c.EscapeAt(st.panel) {
 		esc = true
 		st.escShut, show = true, false
-		c.invalid = true
+		c.touch()
 	}
 	if t.open != nil {
 		switch {
@@ -1211,7 +1211,7 @@ func (t *TooltipW) build() {
 			if show != t.open.Get(t.c) {
 				t.open.Set(show)
 				t.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		case show != st.want:
 			// Hover / focus: the trigger's wish is written only when it
@@ -1221,7 +1221,7 @@ func (t *TooltipW) build() {
 			if t.open.Get(t.c) != show {
 				t.open.Set(show)
 				t.changed = true
-				c.invalid = true
+				c.touch()
 			}
 		}
 		show = t.open.Get(t.c)

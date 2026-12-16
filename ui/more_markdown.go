@@ -1080,7 +1080,7 @@ func (m *MarkdownW) build() {
 }
 
 func (m *MarkdownW) document() *mdCache {
-	st := State[mdCache](m.c, m.b.n.id, nil)
+	st := state[mdCache](m.c, m.b.n.id, nil)
 	if !st.parsed || st.src != m.src {
 		src := strings.ReplaceAll(m.src, "\r\n", "\n")
 		p := &mdParser{}
@@ -1305,7 +1305,7 @@ func (m *MarkdownW) code(b *mdBlock, mb float32) {
 			if lang == "" && !m.hideCodeLang {
 				lang = loc.CodeBlock.Code
 			}
-			copiedAt := State[time.Time](c, hashID(c.cur.id, "code-copied"), nil)
+			copiedAt := state[time.Time](c, hashID(c.cur.id, "code-copied"), nil)
 			until := copiedAt.Add(1500 * time.Millisecond)
 			copied := c.Now().Before(until)
 			if copied {
@@ -1316,7 +1316,7 @@ func (m *MarkdownW) code(b *mdBlock, mb float32) {
 					c.win.WriteClipboard(b.text)
 				}
 				*copiedAt = c.Now()
-				c.Invalidate()
+				c.touch()
 			})
 		} else if lang != "" || m.copyable {
 			Row(c, func() {

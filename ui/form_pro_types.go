@@ -164,7 +164,7 @@ func proImageControl(c *Context, fd *ProField, vals ProValues, grow []layout.Opt
 	Column(c, func() {
 		changed := false
 		up := Upload(c, files).PictureCard().MaxCount(1)
-		st := State[p2eUploadState](c, hashID(up.n.id, "pro-image"), nil)
+		st := state[p2eUploadState](c, hashID(up.n.id, "pro-image"), nil)
 		for {
 			got, ok := st.res.poll()
 			if !ok {
@@ -172,10 +172,10 @@ func proImageControl(c *Context, fd *ProField, vals ProValues, grow []layout.Opt
 			}
 			files.Set(append(slices.Clone(files.Peek()[:0]), got...))
 			changed = true
-			c.invalid = true
+			c.touch()
 		}
 		if fd.Pick != nil {
-			pick, ch, inv := fd.Pick, st.res.chInit(), c.Invalidator()
+			pick, ch, inv := fd.Pick, st.res.chInit(), c.wakeScope()
 			up.OnPick(func() { pick(func(fs []UploadFile) { ch <- fs; inv() }) })
 		}
 		if up.Changed() || changed || len(files.Peek()) != before {
@@ -254,7 +254,7 @@ func proCaptchaControl(c *Context, fd *ProField, vals ProValues, ph string, grow
 		if in.Changed() {
 			proSetOrDelete(vals, k, s.Peek(), s.Peek() == "")
 		}
-		st := State[proCaptcha](c, hashID(in.ID(), "pro-captcha"), nil)
+		st := state[proCaptcha](c, hashID(in.ID(), "pro-captcha"), nil)
 		st.poll(c, secs)
 		clicked := st.button(c, secs, c.defaultSize(), text, onTiming)
 		if clicked {
@@ -272,7 +272,7 @@ func proCaptchaControl(c *Context, fd *ProField, vals ProValues, ph string, grow
 		c.deferred = append(c.deferred, func() {
 			if disabled || (fd.Captcha != nil && st.phone != proValueText(vals[fd.Captcha.PhoneKey])) {
 				st.validating = false
-				c.invalid = true
+				c.touch()
 				return
 			}
 			if fd.beforeCaptcha != nil {
@@ -282,7 +282,7 @@ func proCaptchaControl(c *Context, fd *ProField, vals ProValues, ph string, grow
 				}
 				if !ok {
 					st.validating = false
-					c.invalid = true
+					c.touch()
 					return
 				}
 			}

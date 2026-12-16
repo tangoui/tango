@@ -98,7 +98,7 @@ func (s *SchemaFormW) Show() *SchemaFormW {
 	case SchemaLayoutModalForm, SchemaLayoutDrawerForm:
 		open := s.open
 		if open == nil {
-			open = *State(c, hashID(c.scope, "schema-form-open", s.title), func() *Signal[bool] { return NewSignal(false) })
+			open = *state(c, hashID(c.scope, "schema-form-open", s.title), func() *Signal[bool] { return NewSignal(false) })
 		}
 		var m *ModalFormW
 		if s.lt == SchemaLayoutDrawerForm {

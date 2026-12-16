@@ -11,7 +11,7 @@ import (
 // fixtureSignal keeps the existing node-keyed fixture identity and lets
 // Driver interactions inspect or replace its value from outside a build.
 func fixtureSignal[T any](c *Context, id ID, init func() T) *Signal[T] {
-	return *State(c, id, func() *Signal[T] {
+	return *state(c, id, func() *Signal[T] {
 		var value T
 		if init != nil {
 			value = init()

@@ -99,13 +99,13 @@ func ProSettingsProvider(c *Context, settings *Signal[ProSettings], fn func()) {
 			fn()
 			return
 		}
-		cache := State[pro4ThemeCache](c, hashID(c.scope, "pro4-weak"), nil)
+		cache := state[pro4ThemeCache](c, hashID(c.scope, "pro4-weak"), nil)
 		if cache.base != c.Theme || cache.th == nil {
 			cache.base, cache.th = c.Theme, theme.HighContrast(c.Theme)
 		}
 		if c.Theme != cache.th && !c.Theme.HighContrast {
 			c.Theme = cache.th
-			c.invalid = true
+			c.touch()
 		}
 		fn()
 	})
@@ -160,12 +160,12 @@ func (w *SettingDrawerW) Show() *SettingDrawerW {
 	t := c.Locale().SettingDrawer
 	open := w.open
 	if open == nil {
-		open = State[pro4DrawerState](c, hashID(c.scope, "setting-drawer"), func() pro4DrawerState { return pro4DrawerState{open: NewSignal[bool](false)} }).open
+		open = state[pro4DrawerState](c, hashID(c.scope, "setting-drawer"), func() pro4DrawerState { return pro4DrawerState{open: NewSignal[bool](false)} }).open
 	}
 	if w.trigger {
 		if FloatButton(c).Icon(icon.Setting).A11yLabel(t.Open).Tooltip(t.Title).Clicked() {
 			open.Set(!open.Get(w.c))
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if !open.Get(w.c) {
@@ -294,7 +294,7 @@ func (w *SettingDrawerW) choice(name string, cur *string, opts []pro4Choice) {
 			if ia.Clicked && !on {
 				*cur = o.value
 				w.changed = true
-				c.invalid = true
+				c.touch()
 			}
 			n.paint = func(l *paint.List, r geom.Rect) {
 				l.Clip(r, geom.Rad(th.RadiusSM))
@@ -351,7 +351,7 @@ func (w *SettingDrawerW) swatches(t SettingDrawerLocale, s *ProSettings) {
 			if ia.Clicked {
 				s.PrimaryColor = col
 				w.changed = true
-				c.invalid = true
+				c.touch()
 			}
 			n.paint = func(l *paint.List, r geom.Rect) {
 				l.Fill(r, geom.Rad(4), col)

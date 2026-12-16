@@ -281,7 +281,7 @@ func (w *RateW) set(v float64) {
 	if v != w.val.Get(w.c) {
 		w.val.Set(v)
 		w.changed = true
-		w.c.invalid = true
+		w.c.touch()
 	}
 }
 

@@ -70,7 +70,7 @@ type dpState struct {
 func DatePicker(c *Context, val *Signal[time.Time]) *DatePickerW {
 	w := &DatePickerW{c: c, val: val, loc: c.Locale(), placeholder: c.Locale().SelectDate, format: "2006-01-02", size: c.defaultSize(), allowClear: true, status: c.itemStatus, showNow: true}
 	w.n = c.add("datepicker", "")
-	w.st = State[dpState](c, w.n.id, func() dpState { return dpState{draft: NewSignal[time.Time](*new(time.Time))} })
+	w.st = state[dpState](c, w.n.id, func() dpState { return dpState{draft: NewSignal[time.Time](*new(time.Time))} })
 	def := p2aDefaults(c, "DatePicker")
 	w.formatSet = def.str("format", &w.format)
 	w.phSet = def.str("placeholder", &w.placeholder)
@@ -268,13 +268,13 @@ func (w *DatePickerW) finish() {
 			st.draft.Set(w.val.Get(w.c))
 		}
 		st.open = on
-		c.invalid = true
+		c.touch()
 	}
 	if w.ia.Clicked && w.allowClear && !w.val.Get(w.c).IsZero() && !(w.needConfirm && st.open) && st.clearR.Expand(3).Contains(c.pointerPos()) {
 		w.val.Set(time.Time{})
 		w.changed = true
 		st.open = false
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if w.ia.Clicked {
@@ -304,7 +304,7 @@ func (w *DatePickerW) finish() {
 			}
 			st.draft.Set(d)
 			st.ty.on = false
-			c.invalid = true
+			c.touch()
 		}
 	}
 	core := w.core(pick)
@@ -324,7 +324,7 @@ func (w *DatePickerW) finish() {
 		if !dtFocusIn(c, st.panel) {
 			st.open = false // Tab out of a typed field closes the panel
 		}
-		c.invalid = true
+		c.touch()
 	}
 	if ev.started && !st.open {
 		setOpen(true)

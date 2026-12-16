@@ -76,7 +76,7 @@ func Cascader(c *Context, val *Signal[[]string], opts []CascaderOption) *Cascade
 	w.th = c.ThemeFor(theme.CompCascader)
 	w.tk = &w.th.Components.Cascader
 	w.box = newSelector(c, "cascader")
-	w.st = State[casState](c, hashID(w.box.n.id, "cas"), nil)
+	w.st = state[casState](c, hashID(w.box.n.id, "cas"), nil)
 	w.cascaderDefaults()
 	selDefaults(c, "Cascader", &w.box.variant, &w.box.place)
 	w.z = c.lazy(w.box.n, w.finish)
@@ -348,7 +348,7 @@ func (w *CascaderW) toggleNode(o CascaderOption, path []string) {
 	}
 	w.multi.Set(out)
 	w.changed = true
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // chips computes the multiple-mode tags by the checked strategy (default
@@ -434,7 +434,7 @@ func (w *CascaderW) selectPath(path []string, close bool) {
 			w.box.st.query = ""
 		}
 	}
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *CascaderW) openMenus() {
@@ -508,7 +508,7 @@ func (w *CascaderW) build() {
 			st.pop.open = false
 		}
 		c.SetFocus(b.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
@@ -887,7 +887,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			if lazyKids {
 				w.load(path)
 			}
-			c.invalid = true
+			c.touch()
 		}
 		if ia.Hovered && w.hoverExpand && hasKids && !expanded {
 			expand()

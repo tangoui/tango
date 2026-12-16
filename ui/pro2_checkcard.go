@@ -162,7 +162,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 	}
 	b := pro2Box(c, "pro2-checkcard", w.title, layout.Column, nil)
 	w.id = b.n.id
-	state := State[checkCardState](c, b.n.id, func() checkCardState { return checkCardState{checked: w.defChecked} })
+	state := state[checkCardState](c, b.n.id, func() checkCardState { return checkCardState{checked: w.defChecked} })
 	if w.checked == nil {
 		on = state.checked
 	}
@@ -205,7 +205,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 			state.checked = on
 		}
 		w.changed = true
-		c.invalid = true
+		c.touch()
 	}
 	w.isChecked = on
 	b.n.stateIf(w.loading, a11y.Busy)
@@ -379,7 +379,7 @@ type checkCardGroupStack struct{ groups []*CheckCardGroupW }
 var checkCardGroupStackID = hashID("pro2-checkcard-group-stack")
 
 func checkCardCurrentGroup(c *Context) *CheckCardGroupW {
-	s := State[checkCardGroupStack](c, checkCardGroupStackID, nil)
+	s := state[checkCardGroupStack](c, checkCardGroupStackID, nil)
 	if len(s.groups) > 0 {
 		return s.groups[len(s.groups)-1]
 	}
@@ -564,7 +564,7 @@ func (g *CheckCardGroupW) render(opts []CheckCardOption) {
 			if len(o.Children) > 0 {
 				Column(c, func() {
 					n := c.add("checkcard-subgroup", title)
-					st := State[struct{ collapsed bool }](c, n.id, nil)
+					st := state[struct{ collapsed bool }](c, n.id, nil)
 					n.ln.Dir = layout.Row
 					n.ln.Padding.Top = c.Theme.PaddingXS
 					n.ln.Padding.Bottom = c.Theme.PaddingXS
@@ -578,7 +578,7 @@ func (g *CheckCardGroupW) render(opts []CheckCardOption) {
 					}
 					if ia.Clicked {
 						st.collapsed = !st.collapsed
-						c.invalid = true
+						c.touch()
 					}
 					c.body(n, func() {
 						ic := icon.Right
@@ -621,14 +621,14 @@ func (g *CheckCardGroupW) Body(fn func()) *CheckCardGroupW {
 	c := g.c
 	opts := append([]layout.Option{layout.Gap(16), layout.WrapItems(), layout.AlignItems(layout.AlignStart)}, g.layout...)
 	b := pro2Box(c, "pro2-checkcard-group", "", layout.Row, opts)
-	g.st = State[checkCardGroupState](c, b.n.id, func() checkCardGroupState {
+	g.st = state[checkCardGroupState](c, b.n.id, func() checkCardGroupState {
 		return checkCardGroupState{value: g.defValue, values: append([]string(nil), g.defValues...)}
 	})
 	g.changed = false
 	g.pending = nil
 	g.order = nil
 	g.collect(g.opts)
-	stack := State[checkCardGroupStack](c, checkCardGroupStackID, nil)
+	stack := state[checkCardGroupStack](c, checkCardGroupStackID, nil)
 	stack.groups = append(stack.groups, g)
 	b.Body(fn)
 	if g.pending != nil {

@@ -67,7 +67,7 @@ type MentionsW struct {
 func Mentions(c *Context, val *Signal[string], opts []Option) *MentionsW {
 	w := &MentionsW{c: c, val: val, opts: opts, prefixes: []string{"@"}, debounce: remoteDebounce, rows: 1, status: c.itemStatus, size: c.defaultSize()}
 	w.box = c.add("mentions", "")
-	w.st = State[mtState](c, hashID(w.box.id, "mt"), nil)
+	w.st = state[mtState](c, hashID(w.box.id, "mt"), nil)
 	if !w.st.init {
 		w.st.skip, w.st.init = -1, true
 	}
@@ -352,7 +352,7 @@ func (w *MentionsW) finish() {
 	}
 	if st.pop.open && c.Dismissed(st.pop.panel, w.box.id) {
 		st.skip = pos
-		c.invalid = true
+		c.touch()
 	}
 	if pos < 0 {
 		st.skip = -1
@@ -398,7 +398,7 @@ func (w *MentionsW) clearPart(pv, lh float32) {
 		w.st.pop.open = false
 		w.changed, w.cleared = true, true
 		c.SetFocus(w.ed.id)
-		c.invalid = true
+		c.touch()
 	}
 }
 
@@ -459,7 +459,7 @@ func (w *MentionsW) wholeDelete() bool {
 	}
 	w.val.Set(string(append(append([]rune(nil), rs[:a]...), rs[b:]...)))
 	st.edit.cur, st.edit.anc = a, a
-	c.invalid = true
+	c.touch()
 	return true
 }
 
@@ -493,7 +493,7 @@ func (w *MentionsW) insert(o Option) {
 	w.changed = true
 	w.selected = o.Value
 	w.c.SetFocus(w.ed.id)
-	w.c.invalid = true
+	w.c.touch()
 }
 
 // caretAt returns the absolute position below rune index i of the editor

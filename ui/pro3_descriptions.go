@@ -172,7 +172,7 @@ func (p *ProDescriptionsW) Editable(onSave func(key string, v any, all ProValues
 func (p *ProDescriptionsW) Reload() {
 	if p.st != nil {
 		p.st.requested = false
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -223,7 +223,7 @@ func (p *ProDescriptionsW) Show() *ProDescriptionsW {
 	c := p.c
 	root := c.box("pro-descriptions", layout.Column, nil)
 	p.id = root.n.id
-	st := State[pro3DescState](c, p.id, func() pro3DescState {
+	st := state[pro3DescState](c, p.id, func() pro3DescState {
 		return pro3DescState{vals: ProValues{}, editing: map[string]ProValues{}, errs: map[string]string{}, saving: map[string]bool{}}
 	})
 	p.st = st
@@ -238,7 +238,7 @@ func (p *ProDescriptionsW) Show() *ProDescriptionsW {
 		st.requested = true
 		st.loading = true
 		st.seq++
-		seq, fn, ch, inv := st.seq, p.request, st.reqRes.chInit(), c.Invalidator()
+		seq, fn, ch, inv := st.seq, p.request, st.reqRes.chInit(), c.wakeScope()
 		go func() {
 			m, err := fn()
 			ch <- pro3DescReq{seq: seq, vals: m, err: err}
@@ -273,7 +273,7 @@ func (p *ProDescriptionsW) poll(vals ProValues) {
 				vals[k] = v
 			}
 		}
-		p.c.invalid = true
+		p.c.touch()
 	}
 	for {
 		r, ok := st.checkRes.poll()
@@ -284,7 +284,7 @@ func (p *ProDescriptionsW) poll(vals ProValues) {
 			continue
 		}
 		delete(st.checking, r.key)
-		p.c.invalid = true
+		p.c.touch()
 		if r.msg != "" {
 			st.errs[r.key] = r.msg
 			continue
@@ -314,7 +314,7 @@ func (p *ProDescriptionsW) poll(vals ProValues) {
 			delete(st.errs, r.key)
 			p.saved = r.key
 		}
-		p.c.invalid = true
+		p.c.touch()
 	}
 }
 
@@ -408,7 +408,7 @@ func (p *ProDescriptionsW) cell(it *ProDescItem, vals ProValues) {
 					}
 					st.editing[it.Key] = d
 					delete(st.errs, it.Key)
-					c.invalid = true
+					c.touch()
 				}
 			}
 		}, layout.Gap(4), layout.Middle(), layout.MinW(0))
@@ -432,7 +432,7 @@ func (p *ProDescriptionsW) cell(it *ProDescItem, vals ProValues) {
 				delete(st.editing, it.Key)
 				delete(st.errs, it.Key)
 				delete(st.checking, it.Key) // a late answer is dropped
-				c.invalid = true
+				c.touch()
 			}
 		}, layout.Gap(4), layout.Middle())
 		if msg := st.errs[it.Key]; msg != "" {
@@ -454,7 +454,7 @@ func (p *ProDescriptionsW) save(fd *ProField, draft, vals ProValues) {
 	rules := proFieldRules(c, fd, all)
 	if msg := pro3Check(rules, proValueText(draft[key])); msg != "" {
 		st.errs[key] = msg
-		c.invalid = true
+		c.touch()
 		return
 	}
 	if fd.AsyncValidate != nil {
@@ -466,12 +466,12 @@ func (p *ProDescriptionsW) save(fd *ProField, draft, vals ProValues) {
 		st.checkGen[key]++
 		st.checking[key] = true
 		delete(st.errs, key)
-		gen, ch, inv := st.checkGen[key], st.checkRes.chInit(), c.Invalidator()
+		gen, ch, inv := st.checkGen[key], st.checkRes.chInit(), c.wakeScope()
 		fd.AsyncValidate(draft[key], func(msg string) {
 			ch <- pro3DescCheck{key: key, gen: gen, msg: msg}
 			inv()
 		})
-		c.invalid = true
+		c.touch()
 		p.poll(vals) // a synchronous validator has already answered
 		return
 	}
@@ -492,15 +492,15 @@ func (p *ProDescriptionsW) commit(fd *ProField, draft, vals ProValues) {
 		delete(st.editing, key)
 		delete(st.errs, key)
 		p.saved = key
-		c.invalid = true
+		c.touch()
 		return
 	}
 	st.saving[key] = true
-	ch, inv := st.saveRes.chInit(), c.Invalidator()
+	ch, inv := st.saveRes.chInit(), c.wakeScope()
 	p.onSave(key, v, all, func(err error) {
 		ch <- pro3DescSave{key: key, v: v, err: err}
 		inv()
 	})
 	p.poll(vals) // a synchronous save has already delivered
-	c.invalid = true
+	c.touch()
 }

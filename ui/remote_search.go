@@ -47,7 +47,7 @@ func (r *remoteSearch) tick(c *Context, fire func()) {
 	if fire != nil {
 		fire()
 	}
-	c.invalid = true
+	c.touch()
 }
 
 // filterOptions returns the options matching query: fn when set, otherwise

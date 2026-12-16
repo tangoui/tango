@@ -110,7 +110,7 @@ type ListyW struct {
 //		Virtual().Height(400).Group(byLetter, letterHeader).Sticky().Show()
 func Listy(c *Context, n int, item func(i int)) *ListyW {
 	id := c.newID("fill-listy", "")
-	st := State(c, id, func() fillListyState {
+	st := state(c, id, func() fillListyState {
 		return fillListyState{heights: map[any]float32{}, hIdx: map[int32]float32{}, ids: map[any]ID{}}
 	})
 	th := c.ThemeFor(theme.CompList)
@@ -429,7 +429,7 @@ func (w *ListyW) applyScroll(offs []float64, total, view float64) {
 		target += q.offset
 	}
 	s.off.Y = max(0, min(target, total-view))
-	w.c.invalid = true
+	w.c.touch()
 }
 
 func (w *ListyW) buildRows(first, end int) {

@@ -2,6 +2,7 @@ package graph
 
 import (
 	"fmt"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"time"
 
 	"github.com/tangoui/tango/ui"
@@ -170,7 +171,7 @@ func (w *GitGraphW) show() *GitGraphView {
 	loc := c.Locale()
 	opts := append([]layout.Option{layout.H(w.height)}, w.opts...)
 	outer := ui.Div(c, opts...)
-	st := ui.State[gitState](c, outer.ID(), func() gitState { return gitState{sel: -1, hover: -1, scrollTo: -1} })
+	st := scopewake.State[gitState](c, outer.ID(), func() gitState { return gitState{sel: -1, hover: -1, scrollTo: -1} })
 	lay := w.layoutFor(st)
 	v := &GitGraphView{Box: outer, commits: w.commits, st: st, clicked: -1, dbl: -1}
 	n := len(w.commits)

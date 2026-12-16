@@ -92,9 +92,9 @@ func (m *ModalFormW) Show() *ModalFormW {
 	m.c.didShow(m)
 	c := m.c
 	loc := c.Locale()
-	st := State[modalFormState](c, hashID(c.scope, "modal-form", m.title), nil)
+	st := state[modalFormState](c, hashID(c.scope, "modal-form", m.title), nil)
 	if m.vals == nil {
-		m.vals = *State(c, hashID(c.scope, "modal-form-vals", m.title), func() *Signal[ProValues] { return NewSignal(ProValues{}) })
+		m.vals = *state(c, hashID(c.scope, "modal-form-vals", m.title), func() *Signal[ProValues] { return NewSignal(ProValues{}) })
 	}
 	if m.open.Get(m.c) && !st.initialized {
 		st.initialized = true
@@ -123,7 +123,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 		if pf.Finished() {
 			m.finished = true
 			m.open.Set(false)
-			c.invalid = true
+			c.touch()
 		}
 	}
 	if m.drawer {
@@ -134,11 +134,11 @@ func (m *ModalFormW) Show() *ModalFormW {
 		d.Footer(func() {
 			if Button(c, loc.Cancel).Clicked() {
 				m.open.Set(false)
-				c.invalid = true
+				c.touch()
 			}
 			if !m.readonly && Button(c, loc.OK).Primary().Loading(st.busy).Clicked() {
 				st.submit = true
-				c.invalid = true
+				c.touch()
 			}
 		})
 		d.Body(form)
@@ -155,7 +155,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 		} else {
 			st.submit = true
 		}
-		c.invalid = true
+		c.touch()
 	}
 	return m
 }

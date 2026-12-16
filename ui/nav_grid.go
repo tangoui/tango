@@ -136,7 +136,7 @@ func (g *GridRowW) NoWrap() *GridRowW { g.noWrap = true; return g }
 // Col adds a column spanning span/24 of the row; call it inside GridRow.Body.
 func Col(c *Context, span int) *GridColW {
 	col := &GridColW{c: c, base: gridSpan{span: span, set: true}}
-	if st := State[[]*gridRowCtx](c, gridRowKey, nil); len(*st) > 0 {
+	if st := state[[]*gridRowCtx](c, gridRowKey, nil); len(*st) > 0 {
 		r := (*st)[len(*st)-1]
 		r.cols = append(r.cols, col)
 	}
@@ -196,11 +196,11 @@ func (col *GridColW) resolve(bp Breakpoint) gridSpan {
 // Body builds the row.
 func (g *GridRowW) Body(fn func()) *Box {
 	c := g.c
-	st := State[[]*gridRowCtx](c, gridRowKey, nil)
+	st := state[[]*gridRowCtx](c, gridRowKey, nil)
 	ctx := &gridRowCtx{}
 	*st = append(*st, ctx)
 	fn()
-	st = State[[]*gridRowCtx](c, gridRowKey, nil)
+	st = state[[]*gridRowCtx](c, gridRowKey, nil)
 	*st = (*st)[:len(*st)-1]
 
 	// Order: a stable sort of the columns by their order value.

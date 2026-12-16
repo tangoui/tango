@@ -216,7 +216,7 @@ func (t *TableW) Show() *TableW {
 	c := t.c
 	root := c.box("table", layout.Column, nil)
 	t.id = root.n.id
-	st := State[tblState](c, t.id, newTblState)
+	st := state[tblState](c, t.id, newTblState)
 	t.st = st
 	th := c.ThemeFor(theme.CompTable)
 	f := &tblFrame{t: t, c: c, th: th, tk: &th.Components.Table, st: st, rtl: c.IsRTL()}
@@ -437,7 +437,7 @@ func (f *tblFrame) clickSort(col *TableColumn) {
 	}
 	t.sortedCh = true
 	f.resetPage()
-	f.c.invalid = true
+	f.c.touch()
 }
 
 func (f *tblFrame) resetPage() {
@@ -824,7 +824,7 @@ func (f *tblFrame) selectPage(on bool) {
 	}
 	f.loadSelection()
 	t.selCh = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // loadLinkage prepares linked tree selection: the parent map and the
@@ -923,7 +923,7 @@ func (f *tblFrame) linkedCheck(ids []int, on bool) {
 	f.loadSelection()
 	f.half = tblTreeHalf(t.treeRoots, t.treeKids, f.linkSel())
 	t.selCh = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // ---------------------------------------------------------------------------
@@ -1142,7 +1142,7 @@ func (f *tblFrame) pager(place string) {
 		if t.page.Get(f.c) != before || t.pageSize.Get(f.c) != beforeSize {
 			t.pageCh = true
 			f.st.actOn = false
-			c.invalid = true
+			c.touch()
 		}
 	}, just, layout.Margin(m))
 }
@@ -1585,7 +1585,7 @@ func (f *tblFrame) setRows(rows []tblRow, on bool) {
 	}
 	f.loadSelection()
 	t.selCh = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // pruneSelection drops selected rows that are not in the data (Ant Design
@@ -1674,7 +1674,7 @@ func (f *tblFrame) expandClicked() {
 		return
 	}
 	t.expCh = true
-	f.c.invalid = true
+	f.c.touch()
 }
 
 // defaultSummary is Element Plus' show-summary row (ShowSummary).
@@ -1734,7 +1734,7 @@ func (f *tblFrame) titleBar(fn func(), footer bool) {
 	// whose Text is the token, cached per base theme.
 	base := c.Theme
 	if col := tk.FooterAreaColor; col != (theme.Color{}) && col != base.Text {
-		cc := State[tblBarTheme](c, hashID(b.n.id, "bar-theme"), nil)
+		cc := state[tblBarTheme](c, hashID(b.n.id, "bar-theme"), nil)
 		if cc.base != base || cc.col != col {
 			cp := *base
 			cp.Text = col

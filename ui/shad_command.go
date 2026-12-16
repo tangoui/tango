@@ -106,7 +106,7 @@ func Command(c *Context, items []CommandItem) *CommandW {
 	if tk.BorderColor.A > 0 {
 		w.box.Border(1, tk.BorderColor)
 	}
-	w.st = State[commandState](c, hashID(w.box.n.id, "cmd"), func() commandState { return commandState{query: NewSignal[string]("")} })
+	w.st = state[commandState](c, hashID(w.box.n.id, "cmd"), func() commandState { return commandState{query: NewSignal[string]("")} })
 	w.z = c.lazy(w.box.n, w.build)
 	return w
 }
@@ -453,7 +453,7 @@ func (w *CommandW) build() {
 				}
 			}
 		}
-		c.invalid = true
+		c.touch()
 	}
 	w.optIDs.reset()
 	w.list = 0
@@ -808,7 +808,7 @@ func (w *CommandW) item(it CommandItem, vi int) *node {
 	if ia.Clicked && !disabled {
 		w.st.active = vi
 		w.picked = &it
-		c.invalid = true
+		c.touch()
 	}
 	active := vi == w.st.active
 	n.paint = func(l *paint.List, r geom.Rect) {

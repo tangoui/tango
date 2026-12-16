@@ -5,6 +5,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 )
@@ -56,7 +57,7 @@ func NavBar(c *ui.Context, title string) *NavBarW {
 	// the painted bar (see mirror).
 	w.m = newMirror(c, true)
 	w.b = ui.Custom(c, func(maxW, _ float32) geom.Size { return geom.Size{W: maxW, H: th.NavBarHeight} }, filled(th.Box, w.paint))
-	w.st = ui.State[navState](c, w.b.ID(), nil)
+	w.st = scopewake.State[navState](c, w.b.ID(), nil)
 	w.pr = touchAs(c, w.b, touchPointer)
 	w.m.over(w.b, a11y.RoleNone, "", 0)
 	w.m.part(w.st.titleRel, a11y.RoleHeading, title, 0, false)
@@ -232,7 +233,7 @@ func TabBar(c *ui.Context, items []TabItem, active *ui.Signal[string]) *TabBarW 
 		if active.Get(c) != items[i].Key {
 			active.Set(items[i].Key)
 			w.changed = true
-			c.Invalidate()
+			scopewake.Touch(c)
 		}
 	}
 	if w.pr.Tap && len(items) > 0 {
