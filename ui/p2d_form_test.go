@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -41,18 +42,18 @@ func p2dTypeAfter(t *testing.T, d *Driver, label, s string) {
 
 func TestP2DFormRulesOf(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		age := 10.0
-		var tags []string
-		agree := false
+		age := NewSignal[float64](10.0)
+		var tags = NewSignal[[]string](nil)
+		agree := NewSignal[bool](false)
 		var f *FormW
 		d := p2dDriver(th, func(c *Context) {
 			f = Form(c)
 			f.Body(func() {
-				RulesOf(f.Item("年龄"), &age, RangeValue(18.0, 60.0, "18 到 60 岁")).Body(func() { InputNumber(c, &age) })
-				RulesOf(f.Item("标签"), &tags, RequiredItems[string]("至少选一个"), MaxItems[string](2, "最多两个")).Body(func() {
-					CheckboxGroup(c, &tags, Opts("a", "b", "c"))
+				RulesOf(f.Item("年龄"), age, RangeValue(18.0, 60.0, "18 到 60 岁")).Body(func() { InputNumber(c, age) })
+				RulesOf(f.Item("标签"), tags, RequiredItems[string]("至少选一个"), MaxItems[string](2, "最多两个")).Body(func() {
+					CheckboxGroup(c, tags, Opts("a", "b", "c"))
 				})
-				RulesOf(f.Item("协议"), &agree, MustBeTrue("请同意协议")).Body(func() { Checkbox(c, "我已阅读并同意", &agree) })
+				RulesOf(f.Item("协议"), agree, MustBeTrue("请同意协议")).Body(func() { Checkbox(c, "我已阅读并同意", agree) })
 			})
 		})
 		ok := f.Validate()
@@ -69,15 +70,16 @@ func TestP2DFormRulesOf(t *testing.T) {
 		if err := d.ClickLabel("我已阅读并同意"); err != nil {
 			t.Fatal(err)
 		}
-		if !agree || f.Errors()["协议"] != "" {
-			t.Fatalf("agree %v err %q", agree, f.Errors()["协议"])
+		if !agree.Peek() || f.Errors()["协议"] != "" {
+			t.Fatalf("agree %v err %q", agree.Peek(), f.Errors()["协议"])
 		}
-		tags = []string{"a", "b", "c"}
+		tags.Set([]string{"a", "b", "c"})
 		d.Settle()
 		if f.Errors()["标签"] != "最多两个" {
 			t.Fatalf("max items: %q", f.Errors()["标签"])
 		}
-		age, tags = 30, []string{"a"}
+		age.Set(30)
+		tags.Set([]string{"a"})
 		d.Settle()
 		if !f.Validate() {
 			t.Fatalf("validate failed: %v", f.Errors())
@@ -90,16 +92,17 @@ func TestP2DFormRulesOf(t *testing.T) {
 
 func TestP2DFormTooltipExtraWarning(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		name, nick := "", ""
+		name := NewSignal[string]("")
+		nick := NewSignal[string]("")
 		var f *FormW
 		var tipItem *FormItemW
 		d := p2dDriver(th, func(c *Context) {
 			f = Form(c)
 			f.Body(func() {
 				tipItem = f.Item("用户名").Tooltip("用于登录的名称").Extra("4 到 16 个字符").
-					Rules(&name, Required("必填"), MinLen(6, "建议至少 6 个字符").Warning())
-				tipItem.Body(func() { Input(c, &name) })
-				f.Item("昵称").ValidateStatus("warning").Help("昵称已被占用").Body(func() { Input(c, &nick) })
+					Rules(name, Required("必填"), MinLen(6, "建议至少 6 个字符").Warning())
+				tipItem.Body(func() { Input(c, name) })
+				f.Item("昵称").ValidateStatus("warning").Help("昵称已被占用").Body(func() { Input(c, nick) })
 			})
 		})
 		d.EnableAccessibility()
@@ -146,13 +149,14 @@ func TestP2DFormTooltipExtraWarning(t *testing.T) {
 
 func TestP2DFormValidateTrigger(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		a, b := "", ""
+		a := NewSignal[string]("")
+		b := NewSignal[string]("")
 		var f *FormW
 		d := p2dDriver(th, func(c *Context) {
 			f = Form(c)
 			f.Body(func() {
-				f.Item("失焦").ValidateTrigger(ValidateOnBlur).Rules(&a, MinLen(3, "失焦太短")).Body(func() { Input(c, &a) })
-				f.Item("提交").ValidateTrigger(ValidateOnSubmit).Rules(&b, MinLen(3, "提交太短")).Body(func() { Input(c, &b) })
+				f.Item("失焦").ValidateTrigger(ValidateOnBlur).Rules(a, MinLen(3, "失焦太短")).Body(func() { Input(c, a) })
+				f.Item("提交").ValidateTrigger(ValidateOnSubmit).Rules(b, MinLen(3, "提交太短")).Body(func() { Input(c, b) })
 			})
 		})
 		p2dTypeAfter(t, d, "失焦", "x")
@@ -180,9 +184,9 @@ func TestP2DFormValidateTrigger(t *testing.T) {
 
 func TestP2DFormSizeAndReset(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		name := "初始"
-		n := 3.0
-		tags := []string{"a"}
+		name := NewSignal[string]("初始")
+		n := NewSignal[float64](3.0)
+		tags := NewSignal[[]string]([]string{"a"})
 		var f *FormW
 		var in *InputW
 		reset := false
@@ -193,24 +197,25 @@ func TestP2DFormSizeAndReset(t *testing.T) {
 			}
 			f = Form(c).Size(Large)
 			f.Body(func() {
-				f.Item("名称").Rules(&name, Required("必填")).Body(func() { in = Input(c, &name) })
-				RulesOf(f.Item("数量"), &n).Body(func() { InputNumber(c, &n) })
-				RulesOf(f.Item("标签"), &tags).Body(func() { CheckboxGroup(c, &tags, Opts("a", "b")) })
+				f.Item("名称").Rules(name, Required("必填")).Body(func() { in = Input(c, name) })
+				RulesOf(f.Item("数量"), n).Body(func() { InputNumber(c, n) })
+				RulesOf(f.Item("标签"), tags).Body(func() { CheckboxGroup(c, tags, Opts("a", "b")) })
 			})
 		})
 		if h := d.r.c.rects[in.box.id].H; h != th.ControlHeightLG {
 			t.Fatalf("large form: input height %v, want %v", h, th.ControlHeightLG)
 		}
-		name, n = "", 9
-		tags = append(tags, "b")
+		name.Set("")
+		n.Set(9)
+		tags.Set(append(slices.Clone(tags.Peek()), "b"))
 		d.Settle()
 		if f.Errors()["名称"] != "必填" {
 			t.Fatalf("not validated: %v", f.Errors())
 		}
 		reset = true
 		d.Settle()
-		if name != "初始" || n != 3 || len(tags) != 1 || tags[0] != "a" {
-			t.Fatalf("reset: %q %v %v", name, n, tags)
+		if name.Peek() != "初始" || n.Peek() != 3 || len(tags.Peek()) != 1 || tags.Peek()[0] != "a" {
+			t.Fatalf("reset: %q %v %v", name.Peek(), n.Peek(), tags.Peek())
 		}
 		if f.Errors()["名称"] != "" {
 			t.Fatalf("reset kept errors: %v", f.Errors())
@@ -219,22 +224,22 @@ func TestP2DFormSizeAndReset(t *testing.T) {
 }
 
 func TestP2DFormConfigDefaults(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	var f *FormW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Form", Props{"validateTrigger": "onSubmit", "layout": "vertical"}).Body(func() {
 			f = Form(c)
 			f.Body(func() {
-				f.Item("字段").Rules(&v, MinLen(3, "太短")).Body(func() { Input(c, &v) })
+				f.Item("字段").Rules(v, MinLen(3, "太短")).Body(func() { Input(c, v) })
 			})
 		})
 	})
 	if f.layout != FormVertical || f.trigger != ValidateOnSubmit {
 		t.Fatalf("defaults not applied: %v %v", f.layout, f.trigger)
 	}
-	v = "x"
+	v.Set("x")
 	d.Settle()
-	v = "xy"
+	v.Set("xy")
 	d.Settle()
 	if f.Errors()["字段"] != "" {
 		t.Fatal("validated before submit")
@@ -247,39 +252,41 @@ func TestP2DFormConfigDefaults(t *testing.T) {
 // still validates.
 func TestP2DFormResetValidationAfterClear(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		name, email := "Bob", "bob@example.com"
+		name := NewSignal[string]("Bob")
+		email := NewSignal[string]("bob@example.com")
 		var f *FormW
 		submit, clearOne := false, false
 		d := p2dDriver(th, func(c *Context) {
 			f = Form(c)
 			f.Body(func() {
-				f.Item("名称").Rules(&name, Required("必填名称")).Body(func() { Input(c, &name) })
-				f.Item("邮箱").Rules(&email, Required("必填邮箱")).Body(func() { Input(c, &email) })
+				f.Item("名称").Rules(name, Required("必填名称")).Body(func() { Input(c, name) })
+				f.Item("邮箱").Rules(email, Required("必填邮箱")).Body(func() { Input(c, email) })
 			})
 			if submit {
 				submit = false
 				if f.Validate() {
-					name, email = "", ""
+					name.Set("")
+					email.Set("")
 					f.ResetValidation()
 				}
 			}
 			if clearOne {
 				clearOne = false
-				email = ""
+				email.Set("")
 				f.ClearValidate("邮箱")
 			}
 		})
 		submit = true
 		d.r.Invalidate()
 		d.Settle()
-		if name != "" || email != "" {
-			t.Fatalf("submit did not clear: %q %q", name, email)
+		if name.Peek() != "" || email.Peek() != "" {
+			t.Fatalf("submit did not clear: %q %q", name.Peek(), email.Peek())
 		}
 		if errs := f.Errors(); errs["名称"] != "" || errs["邮箱"] != "" {
 			t.Fatalf("cleared after ResetValidation but validated: %v", errs)
 		}
 		// ClearValidate(name) re-baselines that item the same way.
-		email = "x@example.com"
+		email.Set("x@example.com")
 		d.r.Invalidate()
 		d.Settle()
 		clearOne = true
@@ -289,10 +296,10 @@ func TestP2DFormResetValidationAfterClear(t *testing.T) {
 			t.Fatalf("cleared after ClearValidate but validated: %v", errs)
 		}
 		// A change after the reset is an edit again.
-		name = "A"
+		name.Set("A")
 		d.r.Invalidate()
 		d.Settle()
-		name = ""
+		name.Set("")
 		d.r.Invalidate()
 		d.Settle()
 		if f.Errors()["名称"] != "必填名称" {

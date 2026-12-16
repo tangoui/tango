@@ -43,14 +43,14 @@ const greeting = "你好，热加载 v1"
 // state survives hot reloads.
 type state struct {
 	Count int
-	Name  string
+	Name  *ui.Signal[string]
 }
 
 var (
 	app    *tango.App
 	runner *ui.Runner
 	surf   *tango.Surface
-	st     state
+	st     = state{Name: ui.NewSignal[string]("")}
 	shown  = -1 // count shown in the title
 	anim   = flag.Bool("anim", false, "animate continuously and log the frame rate")
 
@@ -88,7 +88,7 @@ func page(c *ui.Context) {
 					st.Count = 0
 				}
 			}, layout.Middle(), layout.Gap(12))
-			ui.Input(c, &st.Name).Placeholder("输入点什么，热加载后还在")
+			ui.Input(c, st.Name).Placeholder("输入点什么，热加载后还在")
 			if *anim {
 				ui.Custom(c, func(maxW, maxH float32) geom.Size { return geom.Size{W: maxW, H: 24} },
 					func(l *paint.List, r geom.Rect) {
@@ -174,7 +174,7 @@ func main() {
 	hidden := flag.Bool("hidden", false, "open the window hidden and show it a second later")
 	flag.Parse()
 	uihost.Persist(&st)
-	log.Printf("hotreload: start greeting=%q count=%d name=%q", greeting, st.Count, st.Name)
+	log.Printf("hotreload: start greeting=%q count=%d name=%q", greeting, st.Count, st.Name.Peek())
 
 	quit := true
 	app = tango.New(tango.Options{Name: "UI Hot Reload", ID: "dev.tango.uihotreload", QuitOnLastClose: &quit})

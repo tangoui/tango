@@ -28,8 +28,8 @@ type CalendarW struct {
 	c          *Context
 	b          *Box
 	z          *lazy
-	val        *time.Time
-	mode       *string
+	val        *Signal[time.Time]
+	mode       *Signal[string]
 	full       bool
 	cellRender func(d time.Time)
 	monthCell  func(m time.Time)
@@ -51,10 +51,10 @@ type CalendarW struct {
 
 type calViewState struct {
 	view  time.Time // first day of the shown month
-	mode  string
+	mode  *Signal[string]
 	init  bool
-	yearS string
-	monS  string
+	yearS *Signal[string]
+	monS  *Signal[string]
 	// Keyboard: the active (roving) date of the month grid and whether
 	// focus must move to it once its cell is built.
 	kbd     time.Time
@@ -68,12 +68,12 @@ type calViewState struct {
 //
 //	ui.Calendar(c, &day).CellRender(func(d time.Time) { ... })
 //	ui.Calendar(c, &day).Card().DisabledDate(isWeekend)
-func Calendar(c *Context, val *time.Time) *CalendarW {
+func Calendar(c *Context, val *Signal[time.Time]) *CalendarW {
 	// ConfigProvider.Defaults("Calendar", ...) keys: "fullscreen" (bool;
 	// false is the Card form), "showWeek" (bool), "controllerType"
 	// ("button" | "select", the Element header).
 	if val == nil {
-		val = new(time.Time)
+		val = NewSignal[time.Time](*new(time.Time))
 	}
 	w := &CalendarW{c: c, val: val, full: Prop(c, "Calendar", "fullscreen", true), header: true,
 		showWeek: Prop(c, "Calendar", "showWeek", false), controller: Prop(c, "Calendar", "controllerType", "button")}
@@ -88,7 +88,7 @@ func Calendar(c *Context, val *time.Time) *CalendarW {
 func (w *CalendarW) Card() *CalendarW { w.full = false; return w }
 
 // Mode binds the view mode ("month" or "year").
-func (w *CalendarW) Mode(m *string) *CalendarW { w.mode = m; return w }
+func (w *CalendarW) Mode(m *Signal[string]) *CalendarW { w.mode = m; return w }
 
 // CellRender adds content below the date in month view.
 func (w *CalendarW) CellRender(fn func(d time.Time)) *CalendarW { w.cellRender = fn; return w }
@@ -198,26 +198,30 @@ func (w *CalendarW) build() {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	outer := w.b
-	st := State[calViewState](c, outer.n.id, nil)
+	st := State[calViewState](c, outer.n.id, func() calViewState {
+		return calViewState{mode: NewSignal[string](""), yearS: NewSignal[string](""), monS: NewSignal[string]("")}
+	})
 	if !st.init {
-		base := *w.val
+		base := w.val.Get(w.c)
 		if base.IsZero() {
 			base = c.now
 		}
-		st.view, st.mode, st.init = dtMonthUTC(base), "month", true
+		st.view = dtMonthUTC(base)
+		st.mode.Set("month")
+		st.init = true
 	}
-	mode := &st.mode
+	mode := st.mode
 	if w.mode != nil {
-		if *w.mode == "" {
-			*w.mode = "month"
+		if w.mode.Get(w.c) == "" {
+			w.mode.Set("month")
 		}
 		mode = w.mode
 	}
 	if w.ranged() {
 		// The range fixes the view: its first month, month mode only.
 		st.view = dtMonthUTC(w.rangeA)
-		rm := "month"
-		mode = &rm
+		rm := draftSignal[string]("month")
+		mode = rm
 	}
 	clampView := func(m time.Time) time.Time {
 		if !w.validA.IsZero() {
@@ -240,7 +244,7 @@ func (w *CalendarW) build() {
 		if (w.disabled != nil && w.disabled(d)) || !w.inRange(d) || !w.valid(d) {
 			return
 		}
-		*w.val = d
+		w.val.Set(d)
 		w.changed = true
 		if !w.ranged() && (d.Month() != st.view.Month() || d.Year() != st.view.Year()) {
 			st.view = dtMonthUTC(d)
@@ -263,14 +267,14 @@ func (w *CalendarW) build() {
 			w.antHeader(st, mode, nav)
 		}
 	}
-	if *mode == "year" {
+	if mode.Get(w.c) == "year" {
 		w.yearGrid(st, mode, nav)
 	} else {
 		w.monthGrid(st, pick)
 	}
 }
 
-func (w *CalendarW) antHeader(st *calViewState, mode *string, nav func(time.Time)) {
+func (w *CalendarW) antHeader(st *calViewState, mode *Signal[string], nav func(time.Time)) {
 	c, tk := w.c, w.tk
 	pad := layout.PadVH(12, 0)
 	if !w.full {
@@ -282,11 +286,11 @@ func (w *CalendarW) antHeader(st *calViewState, mode *string, nav func(time.Time
 	}
 	loc := c.Locale()
 	b := Row(c, func() {
-		w.ymSelects(st, nav, size, *mode == "month")
-		mv := *mode
-		g := RadioGroup(c, &mv, []Option{{Label: loc.Calendar.Month, Value: "month"}, {Label: loc.Calendar.Year, Value: "year"}}).Buttons().Size(size)
+		w.ymSelects(st, nav, size, mode.Get(w.c) == "month")
+		mv := draftSignal[string](mode.Get(w.c))
+		g := RadioGroup(c, mv, []Option{{Label: loc.Calendar.Month, Value: "month"}, {Label: loc.Calendar.Year, Value: "year"}}).Buttons().Size(size)
 		if g.Changed() {
-			*mode = mv
+			mode.Set(mv.Get(w.c))
 			w.panelCh = true
 			c.invalid = true
 		}
@@ -318,9 +322,9 @@ func (w *CalendarW) ymSelects(st *calViewState, nav func(time.Time), size Contro
 	for y := lo; y <= hi; y++ {
 		years = append(years, Option{Label: label(y, "year", loc.Year(y)), Value: strconv.Itoa(y)})
 	}
-	st.yearS = strconv.Itoa(y0)
-	if Select(c, &st.yearS, years).A11yLabel(loc.Calendar.Year).Size(size).Width(map[bool]float32{true: tk.YearControlWidth, false: tk.YearControlWidthSM}[w.full]).Changed() {
-		if y, err := strconv.Atoi(st.yearS); err == nil {
+	st.yearS.Set(strconv.Itoa(y0))
+	if Select(c, st.yearS, years).A11yLabel(loc.Calendar.Year).Size(size).Width(map[bool]float32{true: tk.YearControlWidth, false: tk.YearControlWidthSM}[w.full]).Changed() {
+		if y, err := strconv.Atoi(st.yearS.Get(w.c)); err == nil {
 			nav(time.Date(y, st.view.Month(), 1, 0, 0, 0, 0, time.UTC))
 		}
 	}
@@ -332,9 +336,9 @@ func (w *CalendarW) ymSelects(st *calViewState, nav func(time.Time), size Contro
 		first := time.Date(y0, time.Month(m), 1, 0, 0, 0, 0, time.UTC)
 		months = append(months, Option{Label: label(m, "month", loc.Month(m)), Value: strconv.Itoa(m), Disabled: !w.validMonth(first)})
 	}
-	st.monS = strconv.Itoa(int(st.view.Month()))
-	if Select(c, &st.monS, months).A11yLabel(loc.Calendar.Month).Size(size).Width(map[bool]float32{true: tk.MonthControlWidth, false: tk.MonthControlWidthSM}[w.full]).Changed() {
-		if m, err := strconv.Atoi(st.monS); err == nil {
+	st.monS.Set(strconv.Itoa(int(st.view.Month())))
+	if Select(c, st.monS, months).A11yLabel(loc.Calendar.Month).Size(size).Width(map[bool]float32{true: tk.MonthControlWidth, false: tk.MonthControlWidthSM}[w.full]).Changed() {
+		if m, err := strconv.Atoi(st.monS.Get(w.c)); err == nil {
 			nav(time.Date(st.view.Year(), time.Month(m), 1, 0, 0, 0, 0, time.UTC))
 		}
 	}
@@ -452,8 +456,8 @@ func (w *CalendarW) monthGrid(st *calViewState, pick func(time.Time)) {
 	switch {
 	case inView(st.kbd):
 		active = st.kbd
-	case inView(*w.val):
-		active = *w.val
+	case inView(w.val.Get(w.c)):
+		active = w.val.Get(w.c)
 	case inView(c.now):
 		active = c.now
 	}
@@ -571,7 +575,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 	if w.ranged() {
 		inMonth = !out
 	}
-	sel := dtSameDay(*w.val, day)
+	sel := dtSameDay(w.val.Get(w.c), day)
 	isToday := dtSameDay(day, c.now)
 	dis := (w.disabled != nil && w.disabled(day)) || out || !w.valid(day)
 	label := strconv.Itoa(day.Day())
@@ -761,7 +765,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 	_ = rows
 }
 
-func (w *CalendarW) yearGrid(st *calViewState, mode *string, nav func(time.Time)) {
+func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(time.Time)) {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	cellH := float32(116)
@@ -798,7 +802,7 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *string, nav func(time.Time)
 						cells[r*3+col] = cell.n.id
 						if ia.Clicked && !mdis {
 							nav(m)
-							*mode = "month"
+							mode.Set("month")
 						}
 						sel := m.Year() == st.view.Year() && m.Month() == st.view.Month()
 						now := m.Equal(thisMonth)

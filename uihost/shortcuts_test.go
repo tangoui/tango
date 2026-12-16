@@ -29,12 +29,12 @@ func press(cv *fake.Canvas, k input.Key, m input.Modifiers) {
 
 // keyPage records the key presses the UI receives.
 type keyPage struct {
-	text  string
+	text  *ui.Signal[string]
 	focus bool // focus the text input
 }
 
 func (p *keyPage) page(c *ui.Context) {
-	in := ui.Input(c, &p.text)
+	in := ui.Input(c, p.text)
 	switch {
 	case p.focus && !in.Focused():
 		in.Focus()
@@ -148,7 +148,7 @@ func TestShortcutErrors(t *testing.T) {
 
 func TestShortcutNotDuringComposition(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
-	p := &keyPage{focus: true}
+	p := &keyPage{focus: true, text: ui.NewSignal[string]("")}
 	_, s, cv := open(t, a, fb, 300, 100, p.page)
 	for cv.FlushFrame() {
 	}
@@ -170,7 +170,7 @@ func TestShortcutNotDuringComposition(t *testing.T) {
 
 func TestShortcutInTextInput(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
-	p := &keyPage{focus: true}
+	p := &keyPage{focus: true, text: ui.NewSignal[string]("")}
 	_, s, cv := open(t, a, fb, 300, 100, p.page)
 	for cv.FlushFrame() {
 	}

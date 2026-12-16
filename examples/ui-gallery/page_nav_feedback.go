@@ -14,19 +14,21 @@ import (
 var fb2 = struct {
 	modal, dialog, centered, full bool
 	drawer, child, top, left      bool
-	loading, region               bool
+	loading                       bool
+	region                        *ui.Signal[bool]
 	resize                        bool
 	resizeSize                    float32
-}{}
+}{region: ui.NewSignal[bool](false)}
 
 func resetFb2() {
 	fb2 = struct {
 		modal, dialog, centered, full bool
 		drawer, child, top, left      bool
-		loading, region               bool
+		loading                       bool
+		region                        *ui.Signal[bool]
 		resize                        bool
 		resizeSize                    float32
-	}{region: true, resizeSize: 420}
+	}{region: ui.NewSignal(true), resizeSize: 420}
 }
 
 func init() { resetFb2() }
@@ -214,9 +216,9 @@ func spinPage(c *ui.Context) {
 
 func loadingPage(c *ui.Context) {
 	navDemo(c, "区域加载", "Loading(c, on).Text(...).Body(fn) 用遮罩覆盖区域（Element v-loading）。", func() {
-		ui.Switch(c, &fb2.region).A11yLabel("区域加载")
+		ui.Switch(c, fb2.region).A11yLabel("区域加载")
 		ui.Gap(c, 12)
-		ui.Loading(c, fb2.region).Text("拼命加载中").Body(func() {
+		ui.Loading(c, fb2.region.Get(c)).Text("拼命加载中").Body(func() {
 			ui.Alert(c, "success", "区域加载").ShowIcon(true).Description("加载时遮罩挡住下层内容的交互。").Show()
 		})
 	})

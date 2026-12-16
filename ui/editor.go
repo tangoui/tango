@@ -469,6 +469,16 @@ func editHints(h input.TextHints, cfg editConfig) input.TextHints {
 	return h
 }
 
+// editSignal applies input to the bound value and publishes edits.
+func (c *Context) editSignal(id ID, e *editState, val *Signal[string], cfg editConfig, ia Interaction) editResult {
+	text := val.Get(c)
+	res := c.processEdit(id, e, &text, cfg, ia)
+	if res.changed {
+		val.Set(text)
+	}
+	return res
+}
+
 // processEdit applies this frame's keyboard, text and pointer input to *val.
 func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, ia Interaction) editResult {
 	var res editResult
@@ -744,9 +754,7 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	if res.changed {
 		*val = string(rs)
 		e.activity = c.now
-		if !c.hasChildScopes() || !c.dirtyOwners(id) {
-			c.invalid = true
-		}
+		c.touch()
 	}
 	return res
 }

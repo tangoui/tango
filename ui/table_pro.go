@@ -972,10 +972,9 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 				}
 			}
 			all := vis == len(order)
-			v := all
-			if Checkbox(c, loc.ProTable.ColumnDisplay, &v).Indeterminate(vis > 0 && !all).Changed() {
+			if cb := checkbox(c, loc.ProTable.ColumnDisplay, all).Indeterminate(vis > 0 && !all); cb.Changed() {
 				for _, k := range order {
-					p.colState().Hidden[k] = !v
+					p.colState().Hidden[k] = !cb.checked
 				}
 			}
 			Spacer(c)
@@ -1078,9 +1077,8 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 				l.Stroke(r.Expand(1), geom.Rad(th.RadiusSM), 2, th.Primary.Base)
 			}
 		}
-		v := !p.colHidden(col)
-		if Checkbox(c, col.Title, &v).Changed() {
-			p.colState().Hidden[k] = !v
+		if cb := checkbox(c, col.Title, !p.colHidden(col)); cb.Changed() {
+			p.colState().Hidden[k] = !cb.checked
 		}
 		Spacer(c)
 		hov := false

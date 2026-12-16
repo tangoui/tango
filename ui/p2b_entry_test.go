@@ -14,12 +14,12 @@ import (
 func TestP2BCascaderLazyLoad(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		roots := []CascaderOption{{Label: "Zhejiang", Value: "zj"}, {Label: "Tibet", Value: "xz", IsLeaf: true}}
-		var val []string
+		var val = NewSignal[[]string](nil)
 		var calls [][]string
 		var pending func([]CascaderOption)
 		var w *CascaderW
 		d := fillDriver(th, func(c *Context) {
-			w = Cascader(c, &val, roots).Placeholder("region").Width(220).
+			w = Cascader(c, val, roots).Placeholder("region").Width(220).
 				LoadData(func(path []string, done func([]CascaderOption)) {
 					calls = append(calls, path)
 					if len(path) == 1 {
@@ -53,8 +53,8 @@ func TestP2BCascaderLazyLoad(t *testing.T) {
 			t.Fatalf("second load %v", calls)
 		}
 		d.ClickLabel("Hangzhou")
-		if casKey(val) != casKey([]string{"zj", "hz"}) {
-			t.Fatalf("val %v", val)
+		if casKey(val.Peek()) != casKey([]string{"zj", "hz"}) {
+			t.Fatalf("val %v", val.Peek())
 		}
 		if w.box.single != "Zhejiang / Hangzhou" {
 			t.Fatalf("display %q", w.box.single)
@@ -62,8 +62,8 @@ func TestP2BCascaderLazyLoad(t *testing.T) {
 		// IsLeaf nodes never load.
 		d.ClickLabel("region")
 		d.ClickLabel("Tibet")
-		if len(calls) != 2 || casKey(val) != "xz" {
-			t.Fatalf("leaf: calls %v val %v", calls, val)
+		if len(calls) != 2 || casKey(val.Peek()) != "xz" {
+			t.Fatalf("leaf: calls %v val %v", calls, val.Peek())
 		}
 	})
 }
@@ -79,10 +79,10 @@ func TestP2BCascaderCheckedStrategy(t *testing.T) {
 			s    CheckedStrategy
 			tags int
 		}{{ShowParent, 2}, {ShowChild, 3}, {ShowAll, 4}} {
-			multi := [][]string{{"f", "a"}, {"f", "p"}, {"v", "l"}}
+			multi := NewSignal[[][]string]([][]string{{"f", "a"}, {"f", "p"}, {"v", "l"}})
 			var w *CascaderW
 			fillDriver(th, func(c *Context) {
-				w = Cascader(c, nil, p2bCasTree).Multiple(&multi).ShowCheckedStrategy(tc.s).Width(400)
+				w = Cascader(c, nil, p2bCasTree).Multiple(multi).ShowCheckedStrategy(tc.s).Width(400)
 			})
 			got := w.CheckedPaths()
 			if len(got) != tc.tags {
@@ -93,17 +93,17 @@ func TestP2BCascaderCheckedStrategy(t *testing.T) {
 			}
 		}
 		// Removing a parent tag unchecks its subtree.
-		multi := [][]string{{"f", "a"}, {"f", "p"}}
+		multi := NewSignal[[][]string]([][]string{{"f", "a"}, {"f", "p"}})
 		d := fillDriver(th, func(c *Context) {
-			Cascader(c, nil, p2bCasTree).Multiple(&multi).ShowCheckedStrategy(ShowAll).Width(400)
+			Cascader(c, nil, p2bCasTree).Multiple(multi).ShowCheckedStrategy(ShowAll).Width(400)
 		})
 		r, ok := d.Find("Fruit")
 		if !ok {
 			t.Fatal("parent tag missing")
 		}
 		d.Click(geom.Pt(r.Right()-10, r.Y+r.H/2))
-		if len(multi) != 0 {
-			t.Fatalf("after remove %v", multi)
+		if len(multi.Peek()) != 0 {
+			t.Fatalf("after remove %v", multi.Peek())
 		}
 	})
 }
@@ -125,10 +125,10 @@ func TestP2BTreeSelectVirtualLazyStrategy(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		// Virtual dropdown over 5000 expanded nodes.
 		nodes := p2bBigTree(5000)
-		v := ""
+		v := NewSignal[string]("")
 		var w *TreeSelectW
 		d := fillDriver(th, func(c *Context) {
-			w = TreeSelect(c, &v, nodes).DefaultExpandAll().Placeholder("tree").Width(260)
+			w = TreeSelect(c, v, nodes).DefaultExpandAll().Placeholder("tree").Width(260)
 		})
 		d.ClickLabel("tree")
 		if _, ok := d.Find("Node n0-1"); !ok {
@@ -143,15 +143,15 @@ func TestP2BTreeSelectVirtualLazyStrategy(t *testing.T) {
 			t.Fatal("End did not reveal the last row")
 		}
 		d.Key(input.KeyEnter, 0)
-		if v != "n9-499" || w.IsOpen() {
-			t.Fatalf("pick %q", v)
+		if v.Peek() != "n9-499" || w.IsOpen() {
+			t.Fatalf("pick %q", v.Peek())
 		}
 
 		// Lazy loading with Tree's polling contract.
 		lazy := []TreeSelectNode{{Label: "Remote", Value: "r"}, {Label: "Leaf", Value: "x", IsLeaf: true}}
 		polls := 0
 		d2 := fillDriver(th, func(c *Context) {
-			TreeSelect(c, &v, lazy).Placeholder("lazy").Width(260).LoadData(func(val string) bool {
+			TreeSelect(c, v, lazy).Placeholder("lazy").Width(260).LoadData(func(val string) bool {
 				polls++
 				if polls < 3 {
 					return true // still loading
@@ -180,18 +180,18 @@ func TestP2BTreeSelectVirtualLazyStrategy(t *testing.T) {
 
 		// Checked strategy: ShowParent folds a fully checked group.
 		small := []TreeSelectNode{{Label: "Fruits", Value: "f", Children: []TreeSelectNode{{Label: "Apple", Value: "a"}, {Label: "Pear", Value: "p"}}}, {Label: "Kale", Value: "k"}}
-		var vals = []string{"a", "p", "k"}
+		var vals = NewSignal[[]string]([]string{"a", "p", "k"})
 		var ts *TreeSelectW
 		d3 := fillDriver(th, func(c *Context) {
-			ts = TreeSelect(c, nil, small).Checkable().Multiple(&vals).ShowCheckedStrategy(ShowParent).Width(320)
+			ts = TreeSelect(c, nil, small).Checkable().Multiple(vals).ShowCheckedStrategy(ShowParent).Width(320)
 		})
 		if got := ts.Checked(); len(got) != 2 || got[0] != "f" || got[1] != "k" {
 			t.Fatalf("show parent %v", got)
 		}
 		tag := mustFind(t, d3, "Fruits")
 		d3.Click(geom.Pt(tag.Right()-10, tag.Y+tag.H/2))
-		if len(vals) != 1 || vals[0] != "k" {
-			t.Fatalf("remove parent tag: %v", vals)
+		if len(vals.Peek()) != 1 || vals.Peek()[0] != "k" {
+			t.Fatalf("remove parent tag: %v", vals.Peek())
 		}
 	})
 }
@@ -207,9 +207,9 @@ func p2bItems(n int) []TransferItem {
 func TestP2BTransferPaginationRenderOneWay(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := p2bItems(25)
-		var target []string
+		var target = NewSignal[[]string](nil)
 		d := fillDriver(th, func(c *Context) {
-			Transfer(c, items, &target).Operations("R", "L").Pagination(10).OneWay().Render(func(o Option) {
+			Transfer(c, items, target).Operations("R", "L").Pagination(10).OneWay().Render(func(o Option) {
 				Text(c, "#"+o.Label)
 			})
 		})
@@ -233,15 +233,15 @@ func TestP2BTransferPaginationRenderOneWay(t *testing.T) {
 		// One way: only the move-right button, right items are removable.
 		d.ClickLabel("Item 0012")
 		d.ClickLabel("R")
-		if len(target) != 1 || target[0] != "12" {
-			t.Fatalf("target %v", target)
+		if len(target.Peek()) != 1 || target.Peek()[0] != "12" {
+			t.Fatalf("target %v", target.Peek())
 		}
 		if _, ok := d.Find("L"); ok {
 			t.Fatal("one-way transfer has a move-left button")
 		}
 		d.ClickLabel(ZhCN.RemoveItem("Item 0012"))
-		if len(target) != 0 {
-			t.Fatalf("remove: %v", target)
+		if len(target.Peek()) != 0 {
+			t.Fatalf("remove: %v", target.Peek())
 		}
 	})
 }
@@ -252,18 +252,18 @@ func TestP2BTransferTreeSource(t *testing.T) {
 			{Key: "fe", Title: "Frontend", Children: []TreeNode{{Key: "vue", Title: "Vue"}, {Key: "react", Title: "React"}}},
 			{Key: "go", Title: "Go"},
 		}
-		target := []string{"go"}
+		target := NewSignal[[]string]([]string{"go"})
 		var w *TransferW
 		d := fillDriver(th, func(c *Context) {
-			w = Transfer(c, nil, &target).Operations("R", "L").TreeSource(tree)
+			w = Transfer(c, nil, target).Operations("R", "L").TreeSource(tree)
 		})
 		d.ClickLabel("Vue")
 		if got := w.Checked(0); len(got) != 1 || got[0] != "vue" {
 			t.Fatalf("checked %v", got)
 		}
 		d.ClickLabel("R")
-		if len(target) != 2 || target[0] != "vue" {
-			t.Fatalf("target %v", target)
+		if len(target.Peek()) != 2 || target.Peek()[0] != "vue" {
+			t.Fatalf("target %v", target.Peek())
 		}
 		// Moved leaves stay in the tree, checked and disabled; the right
 		// list holds them.
@@ -277,9 +277,9 @@ func TestP2BTransferTreeSource(t *testing.T) {
 func TestP2BTransferVirtual(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := p2bItems(5000)
-		var target []string
+		var target = NewSignal[[]string](nil)
 		var w *TransferW
-		d := fillDriver(th, func(c *Context) { w = Transfer(c, items, &target) })
+		d := fillDriver(th, func(c *Context) { w = Transfer(c, items, target) })
 		if _, ok := d.Find("Item 0001"); !ok {
 			t.Fatal("first rows missing")
 		}
@@ -301,9 +301,9 @@ func TestP2BTransferVirtual(t *testing.T) {
 }
 
 func TestP2BConfigDefaultsTreeCascaderTransfer(t *testing.T) {
-	v := ""
-	var cv []string
-	var target []string
+	v := NewSignal[string]("")
+	var cv = NewSignal[[]string](nil)
+	var target = NewSignal[[]string](nil)
 	var ts *TreeSelectW
 	var cs *CascaderW
 	var tf *TransferW
@@ -313,9 +313,9 @@ func TestP2BConfigDefaultsTreeCascaderTransfer(t *testing.T) {
 			Defaults("Cascader", Props{"expandTrigger": "hover", "showCheckedStrategy": ShowChild}).
 			Defaults("Transfer", Props{"pageSize": 5, "oneWay": true, "showSearch": true}).
 			Body(func() {
-				ts = TreeSelect(c, &v, nil)
-				cs = Cascader(c, &cv, nil)
-				tf = Transfer(c, p2bItems(3), &target)
+				ts = TreeSelect(c, v, nil)
+				cs = Cascader(c, cv, nil)
+				tf = Transfer(c, p2bItems(3), target)
 			})
 	})
 	if !ts.box.allowClear || ts.strategy != ShowParent {

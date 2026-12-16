@@ -132,7 +132,7 @@ func TestKeyboardCover(t *testing.T) {
 type formPage struct {
 	rows   int
 	fields []int
-	vals   []string
+	vals   []*Signal[string]
 	ids    []ID
 	scroll ID
 	sb     *ScrollBox
@@ -140,7 +140,10 @@ type formPage struct {
 
 func (p *formPage) build(c *Context) {
 	if p.vals == nil {
-		p.vals = make([]string, len(p.fields))
+		p.vals = make([]*Signal[string], len(p.fields))
+		for i := range p.vals {
+			p.vals[i] = NewSignal("")
+		}
 		p.ids = make([]ID, len(p.fields))
 	}
 	Column(c, func() {
@@ -150,7 +153,7 @@ func (p *formPage) build(c *Context) {
 			for i := 0; i < p.rows; i++ {
 				Div(c, layout.H(60))
 				if k < len(p.fields) && p.fields[k] == i {
-					p.ids[k] = Input(c, &p.vals[k]).Placeholder(fmt.Sprintf("field %d", k)).ID()
+					p.ids[k] = Input(c, p.vals[k]).Placeholder(fmt.Sprintf("field %d", k)).ID()
 					k++
 				}
 			}

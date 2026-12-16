@@ -32,17 +32,17 @@ func TestMiddlePressedUsesVisibleHit(t *testing.T) {
 }
 
 func TestInputNumberSubmittedWithoutChange(t *testing.T) {
-	n := float64(4)
+	n := NewSignal[float64](float64(4))
 	var submitted, changed bool
 	d := NewDriver(func(c *Context) {
-		w := InputNumber(c, &n).Controls(false)
+		w := InputNumber(c, n).Controls(false)
 		submitted = submitted || w.Submitted()
 		changed = changed || w.Changed()
 	}, DriverOptions{Width: 240, Height: 90})
 	d.Frame()
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyEnter, 0)
-	if !submitted || changed || n != 4 {
-		t.Fatalf("submit=%v changed=%v value=%v", submitted, changed, n)
+	if !submitted || changed || n.Peek() != 4 {
+		t.Fatalf("submit=%v changed=%v value=%v", submitted, changed, n.Peek())
 	}
 }

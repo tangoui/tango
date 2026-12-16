@@ -101,14 +101,14 @@ func (p *ProTableW[T]) shadFooter() {
 		size := max(1, st.pageSize)
 		pages := max(1, (st.total+size-1)/size)
 		Row(c, func() {
-			cur := strconv.Itoa(size)
+			cur := draftSignal[string](strconv.Itoa(size))
 			var opts []Option
 			for _, n := range proPageSizes(size) {
 				opts = append(opts, Option{Label: loc.PageSizeLabel(n), Value: strconv.Itoa(n)})
 			}
-			sw := Select(c, &cur, opts).Size(Small).Width(112).A11yLabel(loc.PageSizeLabel(size))
+			sw := Select(c, cur, opts).Size(Small).Width(112).A11yLabel(loc.PageSizeLabel(size))
 			if sw.Changed() {
-				if n, err := strconv.Atoi(cur); err == nil && n > 0 {
+				if n, err := strconv.Atoi(cur.Get(p.c)); err == nil && n > 0 {
 					st.pageSize, st.page = n, 1
 					c.invalid = true
 				}

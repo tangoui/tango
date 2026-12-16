@@ -19,19 +19,19 @@ func shortcutMod() input.Modifiers {
 }
 
 func TestMarkdownEditorItalicShortcut(t *testing.T) {
-	src := "abc"
-	d := NewDriver(func(c *Context) { MarkdownEditor(c, &src).Height(300) }, DriverOptions{Width: 900, Height: 400})
+	src := NewSignal[string]("abc")
+	d := NewDriver(func(c *Context) { MarkdownEditor(c, src).Height(300) }, DriverOptions{Width: 900, Height: 400})
 	d.Frame()
 	d.Click(geom.Pt(300, 250))
 	d.Key(input.KeyA, shortcutMod()) // select all
 	d.Key(input.KeyI, shortcutMod())
-	if src != "*abc*" {
-		t.Fatalf("Cmd/Ctrl+I: %q", src)
+	if src.Peek() != "*abc*" {
+		t.Fatalf("Cmd/Ctrl+I: %q", src.Peek())
 	}
 	d.Key(input.KeyA, shortcutMod())
 	d.Key(input.KeyB, shortcutMod())
-	if src != "***abc***" {
-		t.Fatalf("Cmd/Ctrl+B: %q", src)
+	if src.Peek() != "***abc***" {
+		t.Fatalf("Cmd/Ctrl+B: %q", src.Peek())
 	}
 }
 

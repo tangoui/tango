@@ -16,9 +16,10 @@ import (
 
 // The icon browser state.
 var icons = struct {
-	set, query string
-	page       int
-}{set: "lucide", page: 1}
+	set   *ui.Signal[string]
+	query *ui.Signal[string]
+	page  int
+}{set: ui.NewSignal[string]("lucide"), page: 1, query: ui.NewSignal[string]("")}
 
 const iconsPerPage = 180
 
@@ -67,7 +68,7 @@ func renderIconPage(c *ui.Context) {
 	gallery.Demo(c, "图标库", "Element Plus 293 个、Ant Design 848 个（线框 / 实底 / 双色）、Lucide 2052 个，全部可用；"+
 		"程序只链接实际引用到的图标。悬停查看名称，名称可用于 icon.ByName（先调用该库的 Register）。", func() {
 		var all []*icon.Icon
-		switch icons.set {
+		switch icons.set.Get(c) {
 		case "element":
 			all = element.All()
 		case "antd":
@@ -75,7 +76,7 @@ func renderIconPage(c *ui.Context) {
 		default:
 			all = lucide.All()
 		}
-		q := strings.ToLower(strings.TrimSpace(icons.query))
+		q := strings.ToLower(strings.TrimSpace(icons.query.Get(c)))
 		var hits []*icon.Icon
 		for _, ic := range all {
 			if q == "" || strings.Contains(ic.Name, q) {
@@ -83,12 +84,12 @@ func renderIconPage(c *ui.Context) {
 			}
 		}
 		ui.Row(c, func() {
-			if ui.Segmented(c, &icons.set, []ui.Option{
+			if ui.Segmented(c, icons.set, []ui.Option{
 				{Label: "Lucide (shadcn)", Value: "lucide"}, {Label: "Ant Design", Value: "antd"}, {Label: "Element Plus", Value: "element"},
 			}).Changed() {
 				icons.page = 1
 			}
-			ui.Input(c, &icons.query).Placeholder("搜索图标名").Prefix(icon.Search).AllowClear().Layout(layout.W(220))
+			ui.Input(c, icons.query).Placeholder("搜索图标名").Prefix(icon.Search).AllowClear().Layout(layout.W(220))
 			ui.Text(c, strconv.Itoa(len(hits))+" 个").Secondary()
 		}, layout.Gap(12), layout.Middle())
 		pages := max(1, (len(hits)+iconsPerPage-1)/iconsPerPage)

@@ -30,7 +30,7 @@ type CheckCardW struct {
 	isChecked  bool
 	content    func()
 	actions    []func()
-	checked    *bool
+	checked    *Signal[bool]
 	desc       string
 	avatar     string
 	avIcon     *icon.Icon
@@ -50,7 +50,7 @@ type CheckCardW struct {
 
 // CheckCard starts a checkable card bound to checked; chain options, then
 // Show.
-func CheckCard(c *Context, title string, checked *bool) *CheckCardW {
+func CheckCard(c *Context, title string, checked *Signal[bool]) *CheckCardW {
 	w := needShow(c, &CheckCardW{c: c, title: title, checked: checked, size: c.defaultSize(), bordered: true, role: a11y.RoleCheckbox})
 	// ConfigProvider.Defaults("CheckCard", ...) keys: "size", "bordered",
 	// "disabled", "loading", "defaultChecked".
@@ -158,7 +158,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 	}
 	var on bool
 	if w.checked != nil {
-		on = *w.checked
+		on = w.checked.Get(w.c)
 	}
 	b := pro2Box(c, "pro2-checkcard", w.title, layout.Column, nil)
 	w.id = b.n.id
@@ -200,7 +200,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 		case group != nil:
 			group.pending = &checkCardToggle{value: w.value, on: on}
 		case w.checked != nil:
-			*w.checked = on
+			w.checked.Set(on)
 		default:
 			state.checked = on
 		}
@@ -391,8 +391,8 @@ type CheckCardGroupW struct {
 	_         [0]func()
 	c         *Context
 	opts      []CheckCardOption
-	value     *string
-	values    *[]string
+	value     *Signal[string]
+	values    *Signal[[]string]
 	multiple  bool
 	defValue  string
 	defValues []string
@@ -428,10 +428,10 @@ func CheckCardGroup(c *Context, opts []CheckCardOption) *CheckCardGroupW {
 }
 
 // Value binds the single choice. Re-clicking a selected card clears it.
-func (g *CheckCardGroupW) Value(v *string) *CheckCardGroupW { g.value = v; return g }
+func (g *CheckCardGroupW) Value(v *Signal[string]) *CheckCardGroupW { g.value = v; return g }
 
 // Values binds multiple choices, maintained in option order.
-func (g *CheckCardGroupW) Values(v *[]string) *CheckCardGroupW {
+func (g *CheckCardGroupW) Values(v *Signal[[]string]) *CheckCardGroupW {
 	g.values = v
 	g.multiple = true
 	return g
@@ -452,7 +452,7 @@ func (g *CheckCardGroupW) DefaultValues(v ...string) *CheckCardGroupW {
 // Selected reports the single selection after Show / Body.
 func (g *CheckCardGroupW) Selected() string {
 	if g.value != nil {
-		return *g.value
+		return g.value.Get(g.c)
 	}
 	if g.st != nil {
 		return g.st.value
@@ -463,7 +463,7 @@ func (g *CheckCardGroupW) Selected() string {
 // SelectedValues reports a copy of the multiple selections after Show / Body.
 func (g *CheckCardGroupW) SelectedValues() []string {
 	if g.values != nil {
-		return append([]string(nil), (*g.values)...)
+		return append([]string(nil), (g.values.Get(g.c))...)
 	}
 	if g.st != nil {
 		return append([]string(nil), g.st.values...)
@@ -514,7 +514,7 @@ func (g *CheckCardGroupW) toggle(v string, on bool) {
 			next = v
 		}
 		if g.value != nil {
-			*g.value = next
+			g.value.Set(next)
 		} else {
 			g.st.value = next
 		}
@@ -538,7 +538,7 @@ func (g *CheckCardGroupW) toggle(v string, on bool) {
 		}
 	}
 	if g.values != nil {
-		*g.values = next
+		g.values.Set(next)
 	} else {
 		g.st.values = next
 	}

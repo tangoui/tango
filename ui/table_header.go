@@ -245,10 +245,9 @@ func (f *tblFrame) headCell(hd *tblHead) {
 		switch {
 		case hd.kind == tkSelect && !t.single && !t.hideAll:
 			all, some := f.pageSelState()
-			v := all
 			Row(c, func() {
-				if Checkbox(c, "", &v).Indeterminate(some).Disabled(f.n == 0).A11yLabel(c.Locale().SelectAll).Changed() {
-					f.selectPage(v)
+				if cb := checkbox(c, "", all).Indeterminate(some).Disabled(f.n == 0).A11yLabel(c.Locale().SelectAll); cb.Changed() {
+					f.selectPage(cb.checked)
 				}
 				if t.selMenu {
 					f.selectionMenu()
@@ -306,7 +305,7 @@ func (f *tblFrame) filterTrigger(col *TableColumn, cellW, cellH float32, active 
 		} else {
 			st.fOpen = col.Key
 			st.fDraft = append([]string(nil), f.filterOf[col.Key]...)
-			st.fQuery = ""
+			st.fQuery.Set("")
 			st.fAnchor = n.id
 			open = true
 		}
@@ -392,11 +391,11 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 		}
 		if col.FilterSearch {
 			Row(c, func() {
-				Input(c, &st.fQuery).Placeholder(c.Locale().Table.FilterSearch).Prefix(icon.Search).AllowClear().Layout(layout.Grow(1))
+				Input(c, st.fQuery).Placeholder(c.Locale().Table.FilterSearch).Prefix(icon.Search).AllowClear().Layout(layout.Grow(1))
 			}, layout.Pad(8), layout.MinW(200))
 			Div(c, layout.H(1)).Bg(th.Split)
 		}
-		q := strings.ToLower(st.fQuery)
+		q := strings.ToLower(st.fQuery.Get(f.c))
 		shown := 0
 		list := Column(c, func() {
 			for _, o := range col.Filters {
@@ -455,7 +454,7 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 		// antd FilterDropdown.onReset defaults to confirm:false and
 		// closeDropdown:false: only reset the draft and its search.
 		st.fDraft = f.filterResetValues(col)
-		st.fQuery = ""
+		st.fQuery.Set("")
 		c.invalid = true
 	case c.EscapeAt(st.fPanel):
 		st.fOpen = ""
@@ -481,11 +480,10 @@ func (f *tblFrame) filterItem(col *TableColumn, o Option) {
 					st.fDraft = []string{o.Value}
 				}
 			} else {
-				v := on
-				cb := Checkbox(c, o.Label, &v)
+				cb := checkbox(c, o.Label, on)
 				cb.n.aHidden = true
 				if cb.Changed() {
-					st.fDraft = tblToggle(st.fDraft, o.Value, v)
+					st.fDraft = tblToggle(st.fDraft, o.Value, cb.checked)
 				}
 			}
 		}, layout.PadVH(5, 12), layout.Middle(), layout.MinH(32))

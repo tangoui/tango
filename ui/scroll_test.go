@@ -257,13 +257,13 @@ func TestAffixDoesNotSwallowWheel(t *testing.T) {
 }
 
 func TestSelectLongListKeyboardFollows(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	opts := make([]Option, 40)
 	for i := range opts {
 		opts[i] = Option{Value: fmt.Sprint(i), Label: fmt.Sprintf("选项 %d", i)}
 	}
 	var w *SelectW
-	d := driver(func(c *Context) { w = Select(c, &v, opts) })
+	d := driver(func(c *Context) { w = Select(c, v, opts) })
 	d.Frame()
 	d.Click(d.r.c.rects[w.n.id].Center())
 	d.Settle()
@@ -280,8 +280,8 @@ func TestSelectLongListKeyboardFollows(t *testing.T) {
 		t.Fatalf("active row %v outside panel %v", r, panel)
 	}
 	d.Key(input.KeyEnter, 0)
-	if v != "15" {
-		t.Fatalf("picked %q", v)
+	if v.Peek() != "15" {
+		t.Fatalf("picked %q", v.Peek())
 	}
 	// Reopening reveals the selected value.
 	d.Click(d.r.c.rects[w.n.id].Center())
@@ -293,9 +293,9 @@ func TestSelectLongListKeyboardFollows(t *testing.T) {
 }
 
 func TestTextAreaClickBelowTextPutsCaretAtEnd(t *testing.T) {
-	v := "ab"
+	v := NewSignal[string]("ab")
 	var w *TextAreaW
-	d := driver(func(c *Context) { w = TextArea(c, &v).Rows(4) })
+	d := driver(func(c *Context) { w = TextArea(c, v).Rows(4) })
 	d.Frame()
 	r := d.r.c.rects[w.box.id]
 	d.Click(geom.Pt(r.X+40, r.Bottom()-8))
@@ -303,8 +303,8 @@ func TestTextAreaClickBelowTextPutsCaretAtEnd(t *testing.T) {
 		t.Fatal("not focused")
 	}
 	d.Type("c")
-	if v != "abc" {
-		t.Fatalf("typed into %q", v)
+	if v.Peek() != "abc" {
+		t.Fatalf("typed into %q", v.Peek())
 	}
 }
 

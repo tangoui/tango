@@ -33,16 +33,20 @@ var (
 	app    *tango.App
 	runner *ui.Runner
 
-	themeName = "跟随系统" // uihost follows the system's light/dark by default
-	darkMode  bool
+	themeName = ui.NewSignal[string]("跟随系统") // uihost follows the system's light/dark by default
+	darkMode  = ui.NewSignal[bool](false)
 	tab       = "form"
 
-	name, email, city, bio string
-	agree, notify          bool    = false, true
-	level                  float64 = 40
-	stars                  float64 = 4
-	clicks                 int
-	dialogOpen             bool
+	name       = ui.NewSignal[string]("")
+	email      = ui.NewSignal[string]("")
+	city       = ui.NewSignal[string]("")
+	bio        = ui.NewSignal[string]("")
+	agree      = ui.NewSignal[bool](false)
+	notify     = ui.NewSignal[bool](true)
+	level      = ui.NewSignal[float64](40)
+	stars      = ui.NewSignal[float64](4)
+	clicks     int
+	dialogOpen bool
 
 	people = []person{
 		{"张三", "北京", 28, 92.5}, {"李四", "上海", 34, 78}, {"王五", "杭州", 23, 88},
@@ -76,7 +80,7 @@ func themeFor(n string, dark bool) *theme.Theme {
 // design system with the dark switch. FollowSystemTheme runs on the main
 // thread (app.Post), Runner.SetTheme on the window's UI thread (Runner.Post).
 func applyTheme() {
-	name, dark := themeName, darkMode
+	name, dark := themeName.Peek(), darkMode.Peek()
 	app.Post(func() {
 		if name == "跟随系统" {
 			uihost.FollowSystemTheme(runner, true)
@@ -93,16 +97,16 @@ func page(c *ui.Context) {
 			ui.Row(c, func() {
 				ui.Title(c, "Tango 自绘 UI", 3)
 				ui.Spacer(c)
-				if ui.Segmented(c, &themeName, ui.Opts("跟随系统", "Ant Design", "Element Plus", "shadcn")).Changed() {
+				if ui.Segmented(c, themeName, ui.Opts("跟随系统", "Ant Design", "Element Plus", "shadcn")).Changed() {
 					applyTheme()
 				}
 				ui.Text(c, "暗色").Tertiary()
 				// While following the system the switch shows the system's
 				// choice; turning it picks a fixed Ant theme.
-				darkMode = c.Theme.Dark
-				if ui.Switch(c, &darkMode).A11yLabel("暗色").Changed() {
-					if themeName == "跟随系统" {
-						themeName = "Ant Design"
+				darkMode.Set(c.Theme.Dark)
+				if ui.Switch(c, darkMode).A11yLabel("暗色").Changed() {
+					if themeName.Get(c) == "跟随系统" {
+						themeName.Set("Ant Design")
 					}
 					applyTheme()
 				}
@@ -111,7 +115,7 @@ func page(c *ui.Context) {
 			ui.Row(c, func() {
 				stat(c, "按钮点击", float64(clicks))
 				stat(c, "已选人数", float64(len(selected)))
-				stat(c, "评分", stars)
+				stat(c, "评分", stars.Get(c))
 			}, layout.Gap(16))
 
 			ui.Tabs(c, &tab, []ui.TabItem{{Key: "form", Label: "表单"}, {Key: "table", Label: "表格"}, {Key: "misc", Label: "其他"}}).Show()
@@ -136,30 +140,33 @@ func stat(c *ui.Context, title string, v float64) {
 func formTab(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(90)
 	f.Body(func() {
-		f.Item("姓名").Rules(&name, ui.Required("请输入姓名")).Body(func() {
-			ui.Input(c, &name).Placeholder("可以试试拼音输入法").AllowClear()
+		f.Item("姓名").Rules(name, ui.Required("请输入姓名")).Body(func() {
+			ui.Input(c, name).Placeholder("可以试试拼音输入法").AllowClear()
 		})
-		f.Item("邮箱").Rules(&email, ui.Email("邮箱格式不正确")).Body(func() {
-			ui.Input(c, &email).Placeholder("name@example.com")
+		f.Item("邮箱").Rules(email, ui.Email("邮箱格式不正确")).Body(func() {
+			ui.Input(c, email).Placeholder("name@example.com")
 		})
 		f.Item("城市").Body(func() {
-			ui.Select(c, &city, ui.Opts("北京", "上海", "杭州", "深圳", "成都")).Placeholder("请选择").Searchable().AllowClear()
+			ui.Select(c, city, ui.Opts("北京", "上海", "杭州", "深圳", "成都")).Placeholder("请选择").Searchable().AllowClear()
 		})
-		f.Item("简介").Body(func() { ui.TextArea(c, &bio).Rows(3).ShowCount().MaxLength(200) })
-		f.Item("等级").Body(func() { ui.Slider(c, &level, 0, 100) })
-		f.Item("通知").Body(func() { ui.Switch(c, &notify) })
-		f.Item("").NoLabel().Body(func() { ui.Checkbox(c, "我已阅读并同意协议", &agree) })
+		f.Item("简介").Body(func() { ui.TextArea(c, bio).Rows(3).ShowCount().MaxLength(200) })
+		f.Item("等级").Body(func() { ui.Slider(c, level, 0, 100) })
+		f.Item("通知").Body(func() { ui.Switch(c, notify) })
+		f.Item("").NoLabel().Body(func() { ui.Checkbox(c, "我已阅读并同意协议", agree) })
 		f.Item("").NoLabel().Body(func() {
 			ui.Row(c, func() {
-				if ui.Button(c, "提交").Primary().Disabled(!agree).Clicked() {
+				if ui.Button(c, "提交").Primary().Disabled(!agree.Get(c)).Clicked() {
 					clicks++
 					if f.Validate() {
-						ui.Message(c, "success", "提交成功："+name)
+						ui.Message(c, "success", "提交成功："+name.Get(c))
 					}
 				}
 				if ui.Button(c, "重置").Clicked() {
 					clicks++
-					name, email, city, bio = "", "", "", ""
+					name.Set("")
+					email.Set("")
+					city.Set("")
+					bio.Set("")
 					f.ResetValidation()
 				}
 			}, layout.Gap(8))
@@ -185,7 +192,7 @@ func miscTab(c *ui.Context) {
 		ui.Alert(c, "info", "这一页的所有内容都是 Go 画出来的，没有用 WebView。")
 		ui.Row(c, func() {
 			ui.Text(c, "评分：")
-			ui.Rate(c, &stars)
+			ui.Rate(c, stars)
 		}, layout.Middle(), layout.Gap(8))
 		ui.Row(c, func() {
 			for _, t := range []string{"success", "processing", "warning", "error"} {

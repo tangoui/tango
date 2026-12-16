@@ -844,10 +844,10 @@ func TestRunnerInferredDamageFallsBack(t *testing.T) {
 // does not track: once another widget declares damage, the frame at the
 // blink must still be redrawn whole.
 func TestRunnerCaretBlinkFullFrame(t *testing.T) {
-	val := "hello"
+	val := NewSignal[string]("hello")
 	var inID ID
 	page := func(c *Context) {
-		inID = Input(c, &val).ID()
+		inID = Input(c, val).ID()
 		c.Damage(smallDamage) // some other widget declares damage every frame
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})

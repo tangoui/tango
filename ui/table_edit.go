@@ -20,9 +20,9 @@ type tblEdit struct {
 
 // tblDraft is an editor's working value.
 type tblDraft struct {
-	v    string
-	num  float64
-	date time.Time
+	v    *Signal[string]
+	num  *Signal[float64]
+	date *Signal[time.Time]
 	err  string
 	init bool
 }
@@ -49,9 +49,10 @@ func editValue(col *TableColumn, row int) string {
 }
 
 func (d *tblDraft) load(col *TableColumn, row int) {
-	d.v = editValue(col, row)
-	d.num, _ = strconv.ParseFloat(d.v, 64)
-	d.date, _ = dtParse(d.v, "2006-01-02", time.UTC) // zero time when empty / invalid
+	value := editValue(col, row)
+	num, _ := strconv.ParseFloat(value, 64)
+	date, _ := dtParse(value, "2006-01-02", time.UTC) // zero time when empty / invalid
+	d.v, d.num, d.date = NewSignal(value), NewSignal(num), NewSignal(date)
 	d.err = ""
 	d.init = true
 }
@@ -87,13 +88,13 @@ func (f *tblFrame) maybeStartEdit(r tblRow, li int) bool {
 func validateDraft(col *TableColumn, d *tblDraft) bool {
 	d.err = ""
 	if col.Editor.Kind == "number" {
-		d.v = strconv.FormatFloat(d.num, 'f', -1, 64)
+		d.v.Set(strconv.FormatFloat(d.num.Peek(), 'f', -1, 64))
 		if col.Editor.Precision > 0 {
-			d.v = strconv.FormatFloat(d.num, 'f', col.Editor.Precision, 64)
+			d.v.Set(strconv.FormatFloat(d.num.Peek(), 'f', col.Editor.Precision, 64))
 		}
 	}
 	if col.Editor.Validate != nil {
-		d.err = col.Editor.Validate(d.v)
+		d.err = col.Editor.Validate(d.v.Peek())
 	}
 	return d.err == ""
 }
@@ -105,8 +106,8 @@ func (f *tblFrame) commitCell(r tblRow, col *TableColumn) bool {
 		f.c.invalid = true
 		return false
 	}
-	if col.Editor.Set != nil && e.d.v != editValue(col, r.data) {
-		col.Editor.Set(r.data, e.d.v)
+	if col.Editor.Set != nil && e.d.v.Get(f.c) != editValue(col, r.data) {
+		col.Editor.Set(r.data, e.d.v.Get(f.c))
 		f.t.editedCh = true
 	}
 	e.on = false
@@ -169,13 +170,13 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 	kind := col.Editor.Kind
 	switch kind {
 	case "number":
-		in := InputNumber(c, &d.num).Size(size).Width(w).A11yLabel(col.Title)
+		in := InputNumber(c, d.num).Size(size).Width(w).A11yLabel(col.Title)
 		if col.Editor.Precision > 0 {
 			in.Precision(col.Editor.Precision)
 		}
 		edID = in.ed.id
 	case "select":
-		s := Select(c, &d.v, col.Editor.Options).Size(size).Status(status).A11yLabel(col.Title).Layout(layout.Grow(1), layout.MinW(0))
+		s := Select(c, d.v, col.Editor.Options).Size(size).Status(status).A11yLabel(col.Title).Layout(layout.Grow(1), layout.MinW(0))
 		if fresh {
 			s.Open()
 		}
@@ -184,25 +185,25 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 		}
 		edID = s.n.id
 	case "date":
-		dp := DatePicker(c, &d.date)
+		dp := DatePicker(c, d.date)
 		dp.A11yLabel(col.Title)
 		dp.n.ln.Width = w
 		if fresh {
 			dp.Open()
 		}
 		if dp.Changed() {
-			d.v = dtFormat(d.date, "2006-01-02")
+			d.v.Set(dtFormat(d.date.Get(f.c), "2006-01-02"))
 			if !rowMode {
 				submitted = true
 			}
 		}
 		edID = dp.n.id
 	default:
-		in := Input(c, &d.v).Size(size).Status(status).A11yLabel(col.Title).Layout(layout.Grow(1), layout.MinW(0))
+		in := Input(c, d.v).Size(size).Status(status).A11yLabel(col.Title).Layout(layout.Grow(1), layout.MinW(0))
 		edID = in.ID()
 		if fresh {
 			// Click-to-edit puts the caret at the end instead of selecting all.
-			n := len([]rune(d.v))
+			n := len([]rune(d.v.Get(f.c)))
 			in.e.cur, in.e.anc, in.e.wasFocused = n, n, true
 		}
 	}
@@ -296,8 +297,8 @@ func (t *TableW) Save(row int) bool {
 	}
 	for _, col := range cols {
 		d := st.rowDraft(k, col, row)
-		if col.Editor.Set != nil && d.v != editValue(col, row) {
-			col.Editor.Set(row, d.v)
+		if col.Editor.Set != nil && d.v.Get(t.c) != editValue(col, row) {
+			col.Editor.Set(row, d.v.Get(t.c))
 		}
 	}
 	delete(st.rowDrafts, k)

@@ -57,13 +57,13 @@ type CommandW struct {
 	noFilter   bool
 	noPointer  bool
 	filterFn   func(value, search string, keywords []string) float64
-	valuePtr   *string
-	searchPtr  *string
+	valuePtr   *Signal[string]
+	searchPtr  *Signal[string]
 	valChanged bool
 }
 
 type commandState struct {
-	query  string
+	query  *Signal[string]
 	active int
 	last   string
 	ptr    geom.Point
@@ -106,7 +106,7 @@ func Command(c *Context, items []CommandItem) *CommandW {
 	if tk.BorderColor.A > 0 {
 		w.box.Border(1, tk.BorderColor)
 	}
-	w.st = State[commandState](c, hashID(w.box.n.id, "cmd"), nil)
+	w.st = State[commandState](c, hashID(w.box.n.id, "cmd"), func() commandState { return commandState{query: NewSignal[string]("")} })
 	w.z = c.lazy(w.box.n, w.build)
 	return w
 }
@@ -148,14 +148,14 @@ func (w *CommandW) Filter(fn func(value, search string, keywords []string) float
 // the palette highlights the item whose Value (Label when empty) equals
 // *v and writes the active item's value back as it moves. A value that is
 // not listed leaves the first item active.
-func (w *CommandW) Value(v *string) *CommandW { w.valuePtr = v; return w }
+func (w *CommandW) Value(v *Signal[string]) *CommandW { w.valuePtr = v; return w }
 
 // ValueChanged reports that the active item changed this frame.
 func (w *CommandW) ValueChanged() bool { w.z.run(); return w.valChanged }
 
 // Search binds the search text (cmdk CommandInput value /
 // onValueChange).
-func (w *CommandW) Search(q *string) *CommandW { w.searchPtr = q; return w }
+func (w *CommandW) Search(q *Signal[string]) *CommandW { w.searchPtr = q; return w }
 
 // DisablePointerSelection stops hovering from moving the active item
 // (cmdk disablePointerSelection); clicks still pick.
@@ -185,7 +185,7 @@ func (w *CommandW) DataVersion(v int) *CommandW { w.version = v; return w }
 func (w *CommandW) Layout(opts ...layout.Option) *CommandW { w.box.Style(opts...); return w }
 
 // Query returns the current search text.
-func (w *CommandW) Query() string { return w.st.query }
+func (w *CommandW) Query() string { return w.st.query.Get(w.c) }
 
 // Selected returns the item picked this frame.
 func (w *CommandW) Selected() (CommandItem, bool) {
@@ -281,7 +281,7 @@ func (w *CommandW) filter() {
 		w.filterItems()
 		return
 	}
-	k := cmdFilterKey{items: &w.items[0], n: len(w.items), ver: w.version, query: w.st.query, noFilter: w.noFilter}
+	k := cmdFilterKey{items: &w.items[0], n: len(w.items), ver: w.version, query: w.st.query.Get(w.c), noFilter: w.noFilter}
 	if w.st.fok && w.st.fkey == k {
 		w.visible = w.st.vis
 		return
@@ -294,9 +294,9 @@ func (w *CommandW) filter() {
 }
 
 func (w *CommandW) filterItems() {
-	q := strings.ToLower(strings.TrimSpace(w.st.query))
+	q := strings.ToLower(strings.TrimSpace(w.st.query.Get(w.c)))
 	if w.filterFn != nil {
-		q = strings.TrimSpace(w.st.query)
+		q = strings.TrimSpace(w.st.query.Get(w.c))
 	}
 	w.visible = w.visible[:0]
 	// Keep groups together in order of first appearance; with a search,
@@ -383,13 +383,13 @@ func (w *CommandW) edge(last bool) {
 
 func (w *CommandW) build() {
 	c, tk := w.c, w.tk
-	if w.searchPtr != nil && *w.searchPtr != w.st.bound {
-		w.st.query = *w.searchPtr // changed by the app
+	if w.searchPtr != nil && w.searchPtr.Get(w.c) != w.st.bound {
+		w.st.query.Set(w.searchPtr.Get(w.c)) // changed by the app
 	}
 	// Search row: icon + borderless input, separated by a bottom border.
 	row := Row(c, func() {
 		Icon(c, icon.Search).Size(tk.InputIconSize).Color(tk.InputIconColor)
-		w.in = Input(c, &w.st.query).Borderless().Placeholder(w.place).Layout(layout.Grow(1))
+		w.in = Input(c, w.st.query).Borderless().Placeholder(w.place).Layout(layout.Grow(1))
 		// The search field is a combobox driving the always-open listbox:
 		// focus stays in it, the active option is its ActiveDescendant.
 		w.in.ed.setRole(a11y.RoleCombobox).setState(a11y.Editable | a11y.Expandable | a11y.HasPopup).fill(w)
@@ -408,20 +408,20 @@ func (w *CommandW) build() {
 		return vimKey(k)
 	})
 	if w.searchPtr != nil {
-		*w.searchPtr = w.st.query
-		w.st.bound = w.st.query
+		w.searchPtr.Set(w.st.query.Get(w.c))
+		w.st.bound = w.st.query.Get(w.c)
 	}
 	w.st.moved = c.pointerPos() != w.st.ptr
 	w.st.ptr = c.pointerPos()
-	queryChanged := w.st.query != w.st.last
+	queryChanged := w.st.query.Get(w.c) != w.st.last
 	if queryChanged {
-		w.st.last, w.st.active = w.st.query, 0
+		w.st.last, w.st.active = w.st.query.Get(w.c), 0
 	}
 	w.filter()
 	if w.valuePtr != nil && !queryChanged {
 		// The bound value picks the active item (unknown: keep it).
 		for vi, i := range w.visible {
-			if commandValue(w.items[i]) == *w.valuePtr {
+			if commandValue(w.items[i]) == w.valuePtr.Get(w.c) {
 				w.st.active = vi
 				break
 			}
@@ -758,11 +758,11 @@ func (w *CommandW) syncValue() {
 		cur = commandValue(w.items[w.visible[w.st.active]])
 	}
 	if cur != w.st.val {
-		w.valChanged = w.st.val != "" || w.valuePtr != nil && *w.valuePtr != cur
+		w.valChanged = w.st.val != "" || w.valuePtr != nil && w.valuePtr.Get(w.c) != cur
 		w.st.val = cur
 	}
 	if w.valuePtr != nil && cur != "" {
-		*w.valuePtr = cur
+		w.valuePtr.Set(cur)
 	}
 }
 

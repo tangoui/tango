@@ -63,7 +63,7 @@ func TestShortcutMatchUsesSnapshot(t *testing.T) {
 		t.Fatalf("with a text field focused: Cmd+A %d (want 1), Cmd+K %d (want 1)", e, k)
 	}
 	// A real text field: focus and composition come from the runner.
-	r2, s2, tc2, cv2 := openThreaded(t, a, fb, (&keyPage{focus: true}).page)
+	r2, s2, tc2, cv2 := openThreaded(t, a, fb, (&keyPage{focus: true, text: ui.NewSignal[string]("")}).page)
 	for tc2.flush(t) {
 	}
 	if st := snapshotOf(t, r2); !st.EditableFocus || st.Composing {

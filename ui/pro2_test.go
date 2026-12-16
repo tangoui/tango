@@ -465,36 +465,37 @@ func TestPro2StatisticCard(t *testing.T) {
 func TestPro2CheckCard(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
-			on, off := false, true
+			on := NewSignal[bool](false)
+			off := NewSignal[bool](true)
 			changes := 0
 			var cc *CheckCardW
 			d := pro2Driver(mk(), 900, 400, func(c *Context) {
 				Row(c, func() {
-					cc = CheckCard(c, "Plain", &on).Description("desc").Avatar("P").Show()
+					cc = CheckCard(c, "Plain", on).Description("desc").Avatar("P").Show()
 					if cc.Changed() {
 						changes++
 					}
-					CheckCard(c, "Locked", &off).Disabled(true).Show()
-					CheckCard(c, "SmallOne", new(bool)).Small().Show()
-					CheckCard(c, "LargeOne", new(bool)).Large().Show()
+					CheckCard(c, "Locked", off).Disabled(true).Show()
+					CheckCard(c, "SmallOne", NewSignal[bool](false)).Small().Show()
+					CheckCard(c, "LargeOne", NewSignal[bool](false)).Large().Show()
 				}, layout.Gap(8), layout.WrapItems())
 			})
 			if err := d.ClickLabel("Plain"); err != nil {
 				t.Fatal(err)
 			}
 			d.Settle()
-			if !on || changes != 1 {
-				t.Fatalf("on=%v changes=%d", on, changes)
+			if !on.Peek() || changes != 1 {
+				t.Fatalf("on=%v changes=%d", on.Peek(), changes)
 			}
 			// Keyboard: focused card toggles with Space.
 			d.Key(input.KeySpace, 0)
 			d.Settle()
-			if on {
+			if on.Peek() {
 				t.Fatal("Space did not toggle")
 			}
 			// Disabled does not toggle.
 			pro2ClickText(t, d, "Locked")
-			if !off {
+			if !off.Peek() {
 				t.Fatal("disabled card toggled")
 			}
 			// Sizes.
@@ -512,33 +513,33 @@ func TestPro2CheckCardGroup(t *testing.T) {
 	opts := []CheckCardOption{{Value: "a", Title: "Alpha"}, {Value: "b", Title: "Beta"}, {Value: "c", Title: "Gamma", Disabled: true}}
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
-			single := "a"
-			var multi []string
+			single := NewSignal[string]("a")
+			var multi = NewSignal[[]string](nil)
 			changed := 0
 			d := pro2Driver(mk(), 1100, 500, func(c *Context) {
-				if CheckCardGroup(c, opts).Value(&single).Show().Changed() {
+				if CheckCardGroup(c, opts).Value(single).Show().Changed() {
 					changed++
 				}
 				Key(c, "multi", func() {
-					CheckCardGroup(c, []CheckCardOption{{Value: "x", Title: "Xray"}, {Value: "y", Title: "Yank"}}).Values(&multi).Show()
+					CheckCardGroup(c, []CheckCardOption{{Value: "x", Title: "Xray"}, {Value: "y", Title: "Yank"}}).Values(multi).Show()
 				})
 			})
 			if err := d.ClickLabel("Beta"); err != nil {
 				t.Fatal(err)
 			}
 			d.Settle()
-			if single != "b" || changed != 1 {
-				t.Fatalf("single=%q changed=%d", single, changed)
+			if single.Peek() != "b" || changed != 1 {
+				t.Fatalf("single=%q changed=%d", single.Peek(), changed)
 			}
 			// Clicking the checked card again clears the choice.
 			d.ClickLabel("Beta")
 			d.Settle()
-			if single != "" {
-				t.Fatalf("single=%q, want cleared", single)
+			if single.Peek() != "" {
+				t.Fatalf("single=%q, want cleared", single.Peek())
 			}
 			d.ClickLabel("Gamma")
 			d.Settle()
-			if single != "" {
+			if single.Peek() != "" {
 				t.Fatal("disabled option selected")
 			}
 			// Multiple: values follow option order.
@@ -546,13 +547,13 @@ func TestPro2CheckCardGroup(t *testing.T) {
 			d.Settle()
 			d.ClickLabel("Xray")
 			d.Settle()
-			if len(multi) != 2 || multi[0] != "x" || multi[1] != "y" {
-				t.Fatalf("multi = %v", multi)
+			if len(multi.Peek()) != 2 || multi.Peek()[0] != "x" || multi.Peek()[1] != "y" {
+				t.Fatalf("multi = %v", multi.Peek())
 			}
 			d.ClickLabel("Xray")
 			d.Settle()
-			if len(multi) != 1 || multi[0] != "y" {
-				t.Fatalf("multi = %v", multi)
+			if len(multi.Peek()) != 1 || multi.Peek()[0] != "y" {
+				t.Fatalf("multi = %v", multi.Peek())
 			}
 		})
 	}
@@ -715,12 +716,12 @@ func TestProSkeletonListAndToolbar(t *testing.T) {
 // Accessibility
 
 func TestPro2Semantics(t *testing.T) {
-	on := true
+	on := NewSignal[bool](true)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			ProCard(c, "Region").Collapsible().Body(func() { Text(c, "x") })
-			CheckCard(c, "Choice", &on).Show()
-			CheckCardGroup(c, []CheckCardOption{{Value: "r", Title: "RadioCard"}}).Value(new(string)).Show()
+			CheckCard(c, "Choice", on).Show()
+			CheckCardGroup(c, []CheckCardOption{{Value: "r", Title: "RadioCard"}}).Value(NewSignal[string]("")).Show()
 			FooterToolbar(c).Body(func() { Button(c, "Ok") })
 			ProSkeleton(c, SkeletonResult).Show()
 			StatisticCard(c, "Stat").Value(1, 0).Trend("down").Show()

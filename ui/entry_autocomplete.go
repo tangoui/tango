@@ -31,7 +31,7 @@ type AutoCompleteW struct {
 
 	c         *Context
 	in        *InputW
-	val       *string
+	val       *Signal[string]
 	opts      []Option
 	source    func(q string) []Option
 	remote    func(query string)
@@ -57,7 +57,7 @@ type AutoCompleteW struct {
 
 // AutoComplete adds an input bound to *val that suggests opts (filtered by
 // the typed text). Picking a suggestion writes its Value.
-func AutoComplete(c *Context, val *string, opts []Option) *AutoCompleteW {
+func AutoComplete(c *Context, val *Signal[string], opts []Option) *AutoCompleteW {
 	w := &AutoCompleteW{c: c, val: val, opts: opts, debounce: remoteDebounce}
 	w.in = Input(c, val)
 	w.st = State[acState](c, hashID(w.in.box.id, "ac"), nil)
@@ -189,13 +189,13 @@ func (w *AutoCompleteW) Selected() (string, bool) { w.z.run(); return w.selected
 
 func (w *AutoCompleteW) options() msView {
 	if w.source != nil {
-		return msAll(w.source(*w.val))
+		return msAll(w.source(w.val.Peek()))
 	}
 	if w.remote != nil {
 		return msAll(w.opts) // already filtered by the server
 	}
-	q := strings.ToLower(*w.val)
-	return w.st.filt.get(w.opts, *w.val, w.version, w.virt, func(o *Option) bool {
+	q := strings.ToLower(w.val.Peek())
+	return w.st.filt.get(w.opts, w.val.Peek(), w.version, w.virt, func(o *Option) bool {
 		return strings.Contains(o.Label, q) || strings.Contains(strings.ToLower(o.Label), q)
 	})
 }
@@ -211,7 +211,7 @@ func (w *AutoCompleteW) keepOpen() bool { return w.remote != nil || w.loading ||
 
 func (w *AutoCompleteW) pick(o Option) {
 	c := w.c
-	*w.val = o.Value
+	w.val.Set(o.Value)
 	n := len([]rune(o.Value))
 	w.in.e.cur, w.in.e.anc = n, n
 	w.changed, w.picked, w.selected = true, true, o.Value
@@ -238,7 +238,7 @@ func (w *AutoCompleteW) finish() {
 	}
 	st.remote.tick(c, func() {
 		if w.remote != nil {
-			w.remote(*w.val)
+			w.remote(w.val.Get(w.c))
 		}
 	})
 	if (w.in.edIA.Clicked || w.in.boxIA.Clicked) && !st.pop.open && (opts.len() > 0 || w.loading || w.notFound != "") {
@@ -248,7 +248,7 @@ func (w *AutoCompleteW) finish() {
 	focused := c.focusID() == w.in.ed.id
 	if w.onFocus && focused && !st.hadFocus && !typed {
 		if w.remote != nil && !st.remote.pending {
-			w.remote(*w.val)
+			w.remote(w.val.Get(w.c))
 			c.invalid = true
 		}
 		if opts.len() > 0 || w.keepOpen() {
@@ -304,7 +304,7 @@ func (w *AutoCompleteW) finish() {
 
 func (w *AutoCompleteW) dropdown(opts msView, busy bool) {
 	c, st := w.c, w.st
-	q := *w.val
+	q := w.val.Get(w.c)
 	loc := c.Locale()
 	ov := selPanel(c, w.in.box.id, &st.pop, true, w.place, func() {
 		if busy {
@@ -318,7 +318,7 @@ func (w *AutoCompleteW) dropdown(opts msView, busy bool) {
 		msOptionList(c, opts.len(), func(i int) (string, string, bool) {
 			o := opts.at(i)
 			return o.Value, o.Label, o.Disabled
-		}, &st.active, func(i int) bool { return opts.at(i).Value == *w.val }, &w.optIDs, func(i int, l *paint.List, r geom.Rect) {
+		}, &st.active, func(i int) bool { return opts.at(i).Value == w.val.Get(w.c) }, &w.optIDs, func(i int, l *paint.List, r geom.Rect) {
 			o := opts.at(i)
 			s := entOptState{active: st.active == i, disabled: o.Disabled}
 			if !w.highlight || q == "" {
@@ -344,7 +344,7 @@ func (w *AutoCompleteW) dropdown(opts msView, busy bool) {
 func (w *AutoCompleteW) virtual(opts msView) msVirt {
 	v := msVirt{mode: w.virt}
 	if w.source == nil && w.remote == nil {
-		v.key = opts.key(*w.val, w.version)
+		v.key = opts.key(w.val.Get(w.c), w.version)
 		tw := w.st.textW.of(w.c, w.opts, w.version)
 		v.textEst = func(i int) float32 { return tw.est[opts.srcIndex(i)] }
 		v.textExact = func(i int) float32 { return tw.measure(w.opts, opts.srcIndex(i)) }

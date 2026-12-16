@@ -247,7 +247,7 @@ func (w *ColorPickerW) configDefaults() {
 	if !w.st.fmtInit { // the format is retained: default only on first build
 		w.st.fmtInit = true
 		if f, ok := p2bStr(c, "ColorPicker", "format"); ok && cpFormatOK(f) {
-			w.st.format = f
+			w.st.format.Set(f)
 		}
 	}
 }

@@ -40,14 +40,16 @@ func init() {
 		perfFixture{Name: "FooterToolbar", Build: func(c *Context) { FooterToolbar(c).Body(func() { Button(c, "保存") }) }},
 		perfFixture{Name: "DefaultFooter", Build: func(c *Context) { DefaultFooter(c).Show() }},
 		perfFixture{Name: "SettingDrawer", Overlay: true, Build: func(c *Context) {
-			s := &ProSettings{}
+			s := &ProSettings{Compact: NewSignal[bool](false), FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}
 			open := State(c, hashID("perf.pro.open"), func() bool { return true })
 			if Button(c, "打开页面设置").Clicked() {
 				*open = true
 			}
 			SettingDrawer(c, s).Open(open).NoTrigger().Show()
 		}},
-		perfFixture{Name: "ProSettingsProvider", Build: func(c *Context) { ProSettingsProvider(c, &ProSettings{}, func() { Button(c, "设置") }) }},
+		perfFixture{Name: "ProSettingsProvider", Build: func(c *Context) {
+			ProSettingsProvider(c, &ProSettings{Compact: NewSignal[bool](false), FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}, func() { Button(c, "设置") })
+		}},
 		perfFixture{Name: "RouteContext", Build: func(c *Context) { _ = RouteContext(c); Button(c, "路由") }},
 		perfFixture{Name: "ProTable", Build: func(c *Context) {
 			ProTable(c, perfProCols()).Request(func(req ProRequest, done func(ProResult[int])) {
@@ -120,7 +122,7 @@ func init() {
 		perfFixture{Name: "LoginForm", Build: func(c *Context) { LoginForm(c).Show() }},
 		perfFixture{Name: "LoginFormPage", Build: func(c *Context) { LoginFormPage(c).Show() }},
 		perfFixture{Name: "CheckCard", Build: func(c *Context) {
-			v := State(c, hashID("check"), func() bool { return false })
+			v := fixtureSignal(c, hashID("check"), func() bool { return false })
 			CheckCard(c, "选项", v).Show()
 		}},
 		perfFixture{Name: "CheckCardGroup", Build: func(c *Context) { CheckCardGroup(c, nil).Show() }},
@@ -176,7 +178,7 @@ func init() {
 			}
 		}, NA: map[string]string{"Large100k": perfNANonVirtual}},
 		perfFixture{Name: "Sender", Build: func(c *Context) {
-			v := State(c, hashID("sender"), func() string { return "" })
+			v := fixtureSignal(c, hashID("sender"), func() string { return "" })
 			Sender(c, v).Placeholder("输入")
 		}},
 		perfFixture{Name: "Prompts", Build: func(c *Context) { Prompts(c, []PromptItem{{Key: "a", Label: "建议"}}) }},
@@ -427,7 +429,7 @@ func init() {
 			Name: "ListToolBar",
 			Build: func(c *Context) {
 				active := State(c, hashID("perf.pro.listtoolbar.menu"), func() string { return "all" })
-				search := State(c, hashID("perf.pro.listtoolbar.search"), func() string { return "" })
+				search := fixtureSignal(c, hashID("perf.pro.listtoolbar.search"), func() string { return "" })
 				ListToolBar(c).Menu("tab", active, perfProListToolBarMenu()).Search(search).
 					Actions(func() { Button(c, "新建").Primary() }).Show()
 			},

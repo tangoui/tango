@@ -10,14 +10,15 @@ import (
 )
 
 func TestShad2aFormValidateFieldsClear(t *testing.T) {
-	a, b := "", ""
+	a := NewSignal[string]("")
+	b := NewSignal[string]("")
 	var f *FormW
 	var act func()
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			f.Item("甲").Rules(&a, Required("甲必填")).Body(func() { Input(c, &a) })
-			f.Item("乙").Name("b").Rules(&b, Required("乙必填")).Body(func() { Input(c, &b) })
+			f.Item("甲").Rules(a, Required("甲必填")).Body(func() { Input(c, a) })
+			f.Item("乙").Name("b").Rules(b, Required("乙必填")).Body(func() { Input(c, b) })
 		})
 		if act != nil {
 			act()
@@ -51,7 +52,7 @@ func TestShad2aFormValidateFieldsClear(t *testing.T) {
 }
 
 func TestShad2aFormDisabledAndOnReset(t *testing.T) {
-	v := "x"
+	v := NewSignal[string]("x")
 	n := 5
 	dis := true
 	var f *FormW
@@ -64,7 +65,7 @@ func TestShad2aFormDisabledAndOnReset(t *testing.T) {
 		}
 		f = Form(c).Disabled(dis).RequiredMark(false)
 		f.Body(func() {
-			f.Item("名称").Rules(&v, Required("必填")).Body(func() { in = Input(c, &v) })
+			f.Item("名称").Rules(v, Required("必填")).Body(func() { in = Input(c, v) })
 			f.Item("数字").RulesFunc(func() string { return itoaEnt(n) }, Required("必填")).
 				OnReset(func() { n = 5 }).Body(func() { Text(c, itoaEnt(n)) })
 		})
@@ -80,32 +81,34 @@ func TestShad2aFormDisabledAndOnReset(t *testing.T) {
 	if in.box.disabled {
 		t.Fatal("input still disabled")
 	}
-	n, v = 9, "y"
+	n = 9
+	v.Set("y")
 	d.Settle()
 	reset = true
 	d.Settle()
-	if n != 5 || v != "x" {
-		t.Fatalf("ResetFields: n %v v %q", n, v)
+	if n != 5 || v.Peek() != "x" {
+		t.Fatalf("ResetFields: n %v v %q", n, v.Peek())
 	}
 	// Reset only one field.
-	n, v = 7, "z"
+	n = 7
+	v.Set("z")
 	d.Settle()
 	f.ResetFields("数字")
 	d.Settle()
-	if n != 5 || v != "z" {
-		t.Fatalf("ResetFields(数字): n %v v %q", n, v)
+	if n != 5 || v.Peek() != "z" {
+		t.Fatalf("ResetFields(数字): n %v v %q", n, v.Peek())
 	}
 }
 
 func TestShad2aFormDefaults(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	var f *FormW
 	var in *InputW
 	p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Form", Props{"labelAlign": "left", "disabled": true, "requiredMark": false, "size": "small"}).Body(func() {
 			f = Form(c)
 			f.Body(func() {
-				f.Item("字段").Rules(&v, Required("必填")).Body(func() { in = Input(c, &v) })
+				f.Item("字段").Rules(v, Required("必填")).Body(func() { in = Input(c, v) })
 			})
 		})
 	})
@@ -120,15 +123,16 @@ func TestShad2aFormDefaults(t *testing.T) {
 // shadcn: the item keeps its gap (space-y-6) under a message, the message
 // sits gap-2 under the control, and the label turns destructive.
 func TestShad2aFormShadcnSpacing(t *testing.T) {
-	a, b := "", ""
+	a := NewSignal[string]("")
+	b := NewSignal[string]("")
 	var f *FormW
 	var ia, ib *InputW
 	first := true
 	d := p2dDriver(theme.Shadcn(), func(c *Context) {
 		f = Form(c).Vertical()
 		f.Body(func() {
-			f.Item("甲").Rules(&a, Required("甲必填")).Body(func() { ia = Input(c, &a) })
-			f.Item("乙").Body(func() { ib = Input(c, &b) })
+			f.Item("甲").Rules(a, Required("甲必填")).Body(func() { ia = Input(c, a) })
+			f.Item("乙").Body(func() { ib = Input(c, b) })
 			if first {
 				first = false
 				f.Validate()
@@ -155,17 +159,18 @@ func TestShad2aFormShadcnSpacing(t *testing.T) {
 }
 
 func TestShad2aSliderCrossEnd(t *testing.T) {
-	lo, hi := 20.0, 60.0
+	lo := NewSignal[float64](20.0)
+	hi := NewSignal[float64](60.0)
 	var w *SliderW
 	d := fillDriver(func() *theme.Theme { return theme.Shadcn() }, func(c *Context) {
-		Column(c, func() { w = SliderRange(c, &lo, &hi, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
+		Column(c, func() { w = SliderRange(c, lo, hi, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
 	})
 	tr := p2bRect(t, d, w.track)
 	h1 := p2bRect(t, d, w.thumbs[1])
 	x10 := tr.X + sliderPad + (tr.W-2*sliderPad)*0.1
 	d.Drag(h1.Center(), geom.Pt(x10, h1.Center().Y))
-	if lo != 10 || hi != 20 {
-		t.Fatalf("end crossing start: lo %v hi %v", lo, hi)
+	if lo.Peek() != 10 || hi.Peek() != 20 {
+		t.Fatalf("end crossing start: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 	if d.r.c.focus != w.thumbs[0].id {
 		t.Fatal("focus did not follow")
@@ -178,11 +183,11 @@ func TestShad2aSliderCrossEnd(t *testing.T) {
 func TestShad2aUploadCustomRequestAndCardRetry(t *testing.T) {
 	dir := t.TempDir()
 	p := p2dFile(t, dir, "pic.png", 10)
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	fail := true
 	calls := 0
 	d := p2dDriver(theme.Shadcn(), func(c *Context) {
-		Upload(c, &files).PictureCard().
+		Upload(c, files).PictureCard().
 			CustomRequest(func(ctx context.Context, f UploadFile, progress func(float64)) ([]byte, error) {
 				calls++
 				progress(50)
@@ -198,25 +203,25 @@ func TestShad2aUploadCustomRequestAndCardRetry(t *testing.T) {
 	if err := d.ClickLabel(ZhCN.Upload.Trigger); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "failed custom upload", func() bool { return len(files) == 1 && files[0].Status == "error" })
+	p2dWait(t, d, "failed custom upload", func() bool { return len(files.Peek()) == 1 && files.Peek()[0].Status == "error" })
 	if _, ok := d.Find(ZhCN.Retry); !ok {
 		t.Fatal("picture card has no retry button")
 	}
 	if err := d.ClickLabel(ZhCN.Retry); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "retried custom upload", func() bool { return files[0].Status == "done" })
-	if calls != 2 || string(files[0].Response) != "ok" {
-		t.Fatalf("calls %d resp %q", calls, files[0].Response)
+	p2dWait(t, d, "retried custom upload", func() bool { return files.Peek()[0].Status == "done" })
+	if calls != 2 || string(files.Peek()[0].Response) != "ok" {
+		t.Fatalf("calls %d resp %q", calls, files.Peek()[0].Response)
 	}
 }
 
 func TestShad2aUploadDefaults(t *testing.T) {
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	var w *UploadW
 	p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Upload", Props{"listType": "picture-card", "directory": true, "disabled": true}).Body(func() {
-			w = Upload(c, &files)
+			w = Upload(c, files)
 		})
 	})
 	if w.kind != upCard || !w.dir || !w.disabled {
@@ -229,10 +234,10 @@ func TestShad2aTransferPagination(t *testing.T) {
 	for i := 0; i < 13; i++ {
 		items = append(items, TransferItem{Key: itoaEnt(i), Title: "项" + itoaEnt(i)})
 	}
-	var target []string
+	var target = NewSignal[[]string](nil)
 	d := p2dDriver(theme.Shadcn(), func(c *Context) {
 		ConfigProvider(c).Defaults("Transfer", Props{"titles": []string{"左", "右"}}).Body(func() {
-			Transfer(c, items, &target).Pagination(5)
+			Transfer(c, items, target).Pagination(5)
 		})
 	})
 	if _, ok := d.FindText("左"); !ok {

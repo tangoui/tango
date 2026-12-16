@@ -20,7 +20,7 @@ type SegmentedW struct {
 	th       *theme.Theme          // Segmented theme (its Alias applied)
 	tk       *theme.SegmentedToken // &th.Components.Segmented
 	n        *node
-	val      *string
+	val      *Signal[string]
 	opts     []Option
 	icons    []*icon.Icon
 	block    bool
@@ -46,7 +46,7 @@ const (
 )
 
 // Segmented adds a segmented control bound to *val.
-func Segmented(c *Context, val *string, opts []Option) *SegmentedW {
+func Segmented(c *Context, val *Signal[string], opts []Option) *SegmentedW {
 	w := &SegmentedW{c: c, val: val, opts: opts, size: c.defaultSize()}
 	w.th = c.ThemeFor(theme.CompSegmented)
 	w.tk = &w.th.Components.Segmented
@@ -217,7 +217,7 @@ func (w *SegmentedW) iconAt(i int) *icon.Icon {
 
 func (w *SegmentedW) selected() int {
 	for i, o := range w.opts {
-		if o.Value == *w.val {
+		if o.Value == w.val.Get(w.c) {
 			return i
 		}
 	}
@@ -228,8 +228,8 @@ func (w *SegmentedW) pick(i int) {
 	if i < 0 || i >= len(w.opts) || w.opts[i].Disabled {
 		return
 	}
-	if *w.val != w.opts[i].Value {
-		*w.val = w.opts[i].Value
+	if w.val.Get(w.c) != w.opts[i].Value {
+		w.val.Set(w.opts[i].Value)
 		w.changed = true
 		w.c.invalid = true
 	}
@@ -245,7 +245,7 @@ func (w *SegmentedW) build() {
 	for i, o := range w.opts {
 		i, o := i, o
 		it := c.add("segmented-item", o.Label)
-		it.setRole(a11y.RoleRadio).setState(a11y.Checkable).stateIf(o.Value == *w.val, a11y.Checked)
+		it.setRole(a11y.RoleRadio).setState(a11y.Checkable).stateIf(o.Value == w.val.Get(w.c), a11y.Checked)
 		if o.Label == "" {
 			it.setName(o.Value) // icon-only segment
 		}
@@ -262,7 +262,7 @@ func (w *SegmentedW) build() {
 			it.ln.Justify = layout.JustifyCenter
 			it.ln.Gap = 6
 			it.ln.Padding = geom.Insets{Left: w.padX(), Right: w.padX()}
-			sel := o.Value == *w.val
+			sel := o.Value == w.val.Get(w.c)
 			c.body(it, func() { w.render(o, sel) })
 		} else {
 			it.ln.Measure = func(_, _ float32) geom.Size {
@@ -392,7 +392,7 @@ func (w *SegmentedW) paintItem(l *paint.List, r geom.Rect, i int, ia Interaction
 	_, _, fg, fgSel, hoverBg := w.colors()
 	_, inner := w.radii()
 	o := w.opts[i]
-	sel := o.Value == *w.val
+	sel := o.Value == w.val.Get(w.c)
 	col := fg
 	switch {
 	case w.items[i].disabled && th.Flavor == theme.StyleShadcn:

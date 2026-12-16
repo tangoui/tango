@@ -280,7 +280,7 @@ func (t *Label) Editable(val *string) *Label {
 		t.n.paint = nil
 		st.edited = false
 		c.body(t.n, func() {
-			in := Input(c, &st.draft).Width(max(240, text.Width(st.draft, t.st)+48)).A11yLabel(c.Locale().Edit)
+			in := draftInput(c, &st.draft).Width(max(240, text.Width(st.draft, t.st)+48)).A11yLabel(c.Locale().Edit)
 			if !st.started {
 				in.Focus()
 				st.started = true
@@ -309,7 +309,9 @@ func (t *Label) Editable(val *string) *Label {
 	st, ia := t.addSuffix("edit")
 	_, bia := t.typoButton(st, "edit", c.Locale().Edit, st.suffixRect("edit"))
 	if t.suffixClicked(st, ia, "edit") || bia.Clicked {
-		st.editing, st.started, st.draft = true, false, *val
+		st.editing = true
+		st.started = false
+		st.draft = *val
 		c.invalid = true
 	}
 	if r, ok := t.suffixHovered(st, ia, "edit"); ok {

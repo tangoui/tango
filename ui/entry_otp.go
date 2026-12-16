@@ -22,7 +22,7 @@ type OTPW struct {
 	n         *node
 	cells     []*node
 	ias       []Interaction
-	val       *string
+	val       *Signal[string]
 	st        *otpState
 	mask      string
 	numeric   bool
@@ -45,7 +45,7 @@ type otpState struct {
 }
 
 // OTP adds an n-character code input bound to *val.
-func OTP(c *Context, val *string, n int) *OTPW {
+func OTP(c *Context, val *Signal[string], n int) *OTPW {
 	n = max(1, n)
 	w := &OTPW{c: c, val: val, status: c.itemStatus, size: c.defaultSize()}
 	w.configDefaults()
@@ -109,10 +109,10 @@ func OTP(c *Context, val *string, n int) *OTPW {
 // sync resets the boxes when the bound value changed elsewhere.
 func (w *OTPW) sync() {
 	cells := w.st.cells
-	if strings.Join(cells, "") == *w.val {
+	if strings.Join(cells, "") == w.val.Get(w.c) {
 		return
 	}
-	rs := []rune(*w.val)
+	rs := []rune(w.val.Get(w.c))
 	for i := range cells {
 		cells[i] = ""
 		if i < len(rs) {
@@ -360,8 +360,8 @@ func (w *OTPW) finish() {
 	}
 	if edited {
 		v := strings.Join(cells, "")
-		if v != *w.val {
-			*w.val = v
+		if v != w.val.Get(w.c) {
+			w.val.Set(v)
 			w.changed = true
 			full := true
 			for _, s := range cells {

@@ -127,7 +127,7 @@ func perfCollTreeSelectNodes(n int) []TreeSelectNode {
 func perfCollTreeSelectPage(n int, versioned bool) func(*Context) {
 	nodes := perfCollTreeSelectNodes(n)
 	return func(c *Context) {
-		v := State(c, perfCollID("treeselect.large"), func() string { return "" })
+		v := fixtureSignal(c, perfCollID("treeselect.large"), func() string { return "" })
 		w := TreeSelect(c, v, nodes).Placeholder("请选择").DefaultExpandAll().Width(240).Open()
 		if versioned {
 			w.DataVersion(0)
@@ -181,7 +181,7 @@ func perfCollTransferLarge(n int) []TransferItem {
 func perfCollTransferPage(n int, versioned bool) func(*Context) {
 	items := perfCollTransferLarge(n)
 	return func(c *Context) {
-		target := State(c, perfCollID("transfer.large"), func() []string { return nil })
+		target := fixtureSignal(c, perfCollID("transfer.large"), func() []string { return nil })
 		w := Transfer(c, items, target).ListSize(320, 600)
 		if versioned {
 			w.DataVersion(0)
@@ -317,7 +317,7 @@ func init() {
 			// added); step 1 toggles it back, closes and blurs.
 			Name: "MultiSelect",
 			Build: func(c *Context) {
-				vals := State(c, perfCollID("multi"), func() []string { return []string{"杭州"} })
+				vals := fixtureSignal(c, perfCollID("multi"), func() []string { return []string{"杭州"} })
 				MultiSelect(c, vals, perfCollCities).Placeholder("请选择城市").Width(320)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -332,7 +332,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				opts := perfCollOpts(n)
 				return func(c *Context) {
-					vals := State(c, perfCollID("multi.large"), func() []string { return nil })
+					vals := fixtureSignal(c, perfCollID("multi.large"), func() []string { return nil })
 					MultiSelect(c, vals, opts).Placeholder("请选择").Width(320).Open()
 				}
 			},
@@ -340,7 +340,7 @@ func init() {
 		perfFixture{
 			Name: "VirtualSelect",
 			Build: func(c *Context) {
-				v := State(c, perfCollID("vselect"), func() string { return perfCollItem(0) })
+				v := fixtureSignal(c, perfCollID("vselect"), func() string { return perfCollItem(0) })
 				VirtualSelect(c, v, perfCollSelectOpts).Width(240)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -354,7 +354,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				opts := perfCollOpts(n)
 				return func(c *Context) {
-					v := State(c, perfCollID("vselect.large"), func() string { return "" })
+					v := fixtureSignal(c, perfCollID("vselect.large"), func() string { return "" })
 					VirtualSelect(c, v, opts).Placeholder("请选择").Width(240).Open()
 				}
 			},
@@ -362,7 +362,7 @@ func init() {
 		perfFixture{
 			Name: "TreeSelect",
 			Build: func(c *Context) {
-				v := State(c, perfCollID("treeselect"), func() string { return "xh" })
+				v := fixtureSignal(c, perfCollID("treeselect"), func() string { return "xh" })
 				TreeSelect(c, v, perfCollRegions).Width(240)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -379,7 +379,7 @@ func init() {
 		perfFixture{
 			Name: "Cascader",
 			Build: func(c *Context) {
-				v := State(c, perfCollID("cascader"), func() []string { return []string{"zj", "hz", "xh"} })
+				v := fixtureSignal(c, perfCollID("cascader"), func() []string { return []string{"zj", "hz", "xh"} })
 				Cascader(c, v, perfCollCascade).Width(240)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -393,7 +393,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				opts := perfCollCascadeOpts(n)
 				return func(c *Context) {
-					v := State(c, perfCollID("cascader.large"), func() []string { return nil })
+					v := fixtureSignal(c, perfCollID("cascader.large"), func() []string { return nil })
 					Cascader(c, v, opts).Placeholder("请选择").Width(240).Open()
 				}
 			},
@@ -401,7 +401,7 @@ func init() {
 		perfFixture{
 			Name: "CascaderPanel",
 			Build: func(c *Context) {
-				v := State(c, perfCollID("cascader.panel"), func() []string { return []string{"zj", "hz", "xh"} })
+				v := fixtureSignal(c, perfCollID("cascader.panel"), func() []string { return []string{"zj", "hz", "xh"} })
 				CascaderPanel(c, v, perfCollCascade)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -415,7 +415,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				opts := perfCollCascadeOpts(n)
 				return func(c *Context) {
-					v := State(c, perfCollID("cascader.panel.large"), func() []string { return nil })
+					v := fixtureSignal(c, perfCollID("cascader.panel.large"), func() []string { return nil })
 					CascaderPanel(c, v, opts)
 				}
 			},
@@ -424,7 +424,7 @@ func init() {
 			// Check an item and move it right; step 1 moves it back.
 			Name: "Transfer",
 			Build: func(c *Context) {
-				target := State(c, perfCollID("transfer"), func() []string { return []string{"k6"} })
+				target := fixtureSignal(c, perfCollID("transfer"), func() []string { return []string{"k6"} })
 				Transfer(c, perfCollTransferItems, target).Titles("候选", "已选")
 			},
 			Interact: func(r *perfRun, i int) {
@@ -686,7 +686,15 @@ func init() {
 }
 
 // perfCollState reads the fixture value key of the driver's Context.
-func perfCollState[T any](d *Driver, key string) T { return *State[T](d.r.c, perfCollID(key), nil) }
+func perfCollState[T any](d *Driver, key string) T {
+	c, id := d.r.c, perfCollID(key)
+	if entry := c.states[id]; entry != nil {
+		if value, ok := entry.v.(**Signal[T]); ok {
+			return (*value).Peek()
+		}
+	}
+	return *State[T](c, id, nil)
+}
 
 // perfCollScrolls are the driver's retained scroll states (read only).
 func perfCollScrolls(d *Driver) []*scrollState { return perfNavInternal[scrollState](d) }
@@ -869,7 +877,7 @@ func TestPerfCollInteractOutcome(t *testing.T) {
 			if strings.Contains(perfCollLogText(d), "processed job 200") {
 				last = "yes"
 			}
-			return "follow=" + strconv.FormatBool(st[0].follow) + "," + last
+			return "follow=" + strconv.FormatBool(st[0].follow.Peek()) + "," + last
 		}, [3]string{"follow=true,yes", "follow=false,no", "follow=true,yes"}},
 	}
 	for _, tc := range tests {

@@ -21,7 +21,7 @@ type DatePickerW struct {
 
 	c           *Context
 	n           *node
-	val         *time.Time
+	val         *Signal[time.Time]
 	st          *dpState
 	loc         *Locale // captured at build (paint runs outside ConfigProvider)
 	placeholder string
@@ -50,10 +50,10 @@ type DatePickerW struct {
 type dpState struct {
 	open   bool
 	panel  ID
-	fp     fillDPState // panel views (shared with DatePickerPanel)
-	clearR geom.Rect   // clear button of the last paint
-	ty     dtTyping    // typed text (committed only when it parses)
-	draft  time.Time   // NeedConfirm: the picked date until OK
+	fp     fillDPState        // panel views (shared with DatePickerPanel)
+	clearR geom.Rect          // clear button of the last paint
+	ty     dtTyping           // typed text (committed only when it parses)
+	draft  *Signal[time.Time] // NeedConfirm: the picked date until OK
 }
 
 // DatePicker adds a date input bound to *val. Picked values are UTC
@@ -67,10 +67,10 @@ type dpState struct {
 // ConfigProvider.Defaults("DatePicker", ...) keys: "format",
 // "placeholder", "picker" (PickerType), "allowClear", "width", "size",
 // "variant", "placement", "showNow", "showWeek", "needConfirm".
-func DatePicker(c *Context, val *time.Time) *DatePickerW {
+func DatePicker(c *Context, val *Signal[time.Time]) *DatePickerW {
 	w := &DatePickerW{c: c, val: val, loc: c.Locale(), placeholder: c.Locale().SelectDate, format: "2006-01-02", size: c.defaultSize(), allowClear: true, status: c.itemStatus, showNow: true}
 	w.n = c.add("datepicker", "")
-	w.st = State[dpState](c, w.n.id, nil)
+	w.st = State[dpState](c, w.n.id, func() dpState { return dpState{draft: NewSignal[time.Time](*new(time.Time))} })
 	def := p2aDefaults(c, "DatePicker")
 	w.formatSet = def.str("format", &w.format)
 	w.phSet = def.str("placeholder", &w.placeholder)
@@ -194,7 +194,7 @@ func (w *DatePickerW) Open() *DatePickerW {
 	if !w.st.open {
 		w.st.open = true
 		w.st.fp.has = false
-		w.st.draft = *w.val
+		w.st.draft.Set(w.val.Get(w.c))
 	}
 	return w
 }
@@ -235,9 +235,9 @@ func (w *DatePickerW) layout() string {
 // panel is open.
 func (w *DatePickerW) shown() time.Time {
 	if w.needConfirm && w.st.open {
-		return w.st.draft
+		return w.st.draft.Get(w.c)
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // display formats the value for the input.
@@ -249,7 +249,7 @@ func (w *DatePickerW) display() string {
 func (w *DatePickerW) core(pick func(time.Time)) *DatePickerPanelW {
 	val := w.val
 	if w.needConfirm {
-		val = &w.st.draft
+		val = w.st.draft
 	}
 	return &DatePickerPanelW{c: w.c, val: val, picker: w.picker, disabled: w.disabledFn, st: &w.st.fp, ids: &w.ids, onPick: pick, bounds: w.bounds, showWeek: w.showWeek}
 }
@@ -265,13 +265,13 @@ func (w *DatePickerW) finish() {
 	setOpen := func(on bool) {
 		if on && !st.open {
 			st.fp.has = false
-			st.draft = *w.val
+			st.draft.Set(w.val.Get(w.c))
 		}
 		st.open = on
 		c.invalid = true
 	}
-	if w.ia.Clicked && w.allowClear && !w.val.IsZero() && !(w.needConfirm && st.open) && st.clearR.Expand(3).Contains(c.pointerPos()) {
-		*w.val = time.Time{}
+	if w.ia.Clicked && w.allowClear && !w.val.Get(w.c).IsZero() && !(w.needConfirm && st.open) && st.clearR.Expand(3).Contains(c.pointerPos()) {
+		w.val.Set(time.Time{})
 		w.changed = true
 		st.open = false
 		c.invalid = true
@@ -288,8 +288,8 @@ func (w *DatePickerW) finish() {
 		if d.IsZero() || (w.disabledFn != nil && w.disabledFn(d)) {
 			return
 		}
-		if !d.Equal(*w.val) {
-			*w.val = d
+		if !d.Equal(w.val.Get(w.c)) {
+			w.val.Set(d)
 			w.changed = true
 		}
 		st.ty.on = false
@@ -302,7 +302,7 @@ func (w *DatePickerW) finish() {
 			if w.disabledFn != nil && w.disabledFn(d) {
 				return
 			}
-			st.draft = d
+			st.draft.Set(d)
 			st.ty.on = false
 			c.invalid = true
 		}
@@ -317,8 +317,8 @@ func (w *DatePickerW) finish() {
 	}
 	ev := dtTypeInput(c, w.n.id, &st.ty, w.display)
 	if ev.blurred {
-		if d, ok := parse(); ok && !w.needConfirm && !d.Equal(*w.val) {
-			*w.val = d
+		if d, ok := parse(); ok && !w.needConfirm && !d.Equal(w.val.Get(w.c)) {
+			w.val.Set(d)
 			w.changed = true
 		}
 		if !dtFocusIn(c, st.panel) {
@@ -358,12 +358,12 @@ func (w *DatePickerW) finish() {
 				setOpen(true)
 			}
 		case w.needConfirm && (k.Key == input.KeyEnter || k.Key == input.KeySpace) && st.fp.mode == fillViewLevel(w.picker) &&
-			(st.fp.cursor.IsZero() || st.fp.cursor.Equal(st.draft)):
+			(st.fp.cursor.IsZero() || st.fp.cursor.Equal(st.draft.Get(w.c))):
 			// Enter on the drafted cell (or without moving) confirms.
-			if st.draft.IsZero() {
+			if st.draft.Get(w.c).IsZero() {
 				setOpen(false)
 			} else {
-				commit(st.draft)
+				commit(st.draft.Get(w.c))
 			}
 		case (k.Key == input.KeyEnter || k.Key == input.KeySpace) && st.fp.cursor.IsZero() && st.fp.mode == fillViewLevel(w.picker):
 			// Enter without moving the cursor keeps the value.
@@ -418,12 +418,12 @@ func (w *DatePickerW) confirmFooter(pick, commit func(time.Time)) {
 			}
 		}
 		Spacer(c)
-		ok := Button(c, loc.OK).Small().Disabled(st.draft.IsZero())
+		ok := Button(c, loc.OK).Small().Disabled(st.draft.Get(w.c).IsZero())
 		if !el {
 			ok.Primary()
 		}
 		if ok.Clicked() {
-			commit(st.draft)
+			commit(st.draft.Get(w.c))
 		}
 	})
 }
@@ -483,7 +483,7 @@ func (w *DatePickerW) paint(l *paint.List, r geom.Rect) {
 	if dis {
 		iconCol = th.TextDisabled
 	}
-	showClear := w.allowClear && !dis && w.ia.Hovered && !w.val.IsZero() && !(w.needConfirm && w.st.open)
+	showClear := w.allowClear && !dis && w.ia.Hovered && !w.val.Get(w.c).IsZero() && !(w.needConfirm && w.st.open)
 	// Positions are computed in LTR terms and mirrored in RTL: the
 	// calendar icon / clear button sit at the logical ends of the field.
 	rtl := c.IsRTL()

@@ -15,9 +15,9 @@ import (
 type searchPanel struct {
 	open                    bool
 	replaceMode, focusQuery bool
-	query                   string
-	replacement             string
-	caseSensitive           bool
+	query                   *ui.Signal[string]
+	replacement             *ui.Signal[string]
+	caseSensitive           *ui.Signal[bool]
 	status                  string
 }
 
@@ -42,7 +42,7 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 				toggleIcon = icon.Down
 			}
 			shellIcon(c, toggleIcon, "Toggle replacement", func() { p.replaceMode = !p.replaceMode; ui.Invalidate(c.Window()) })
-			query := ui.Input(c, &p.query).Placeholder("Find").A11yLabel("Find text").Layout(layout.Grow(1), layout.MinW(0))
+			query := ui.Input(c, p.query).Placeholder("Find").A11yLabel("Find text").Layout(layout.Grow(1), layout.MinW(0))
 			if p.focusQuery {
 				query.Focus()
 				p.focusQuery = false
@@ -57,7 +57,7 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 		if p.replaceMode {
 			ui.Row(c, func() {
 				ui.Div(c, layout.W(th.ControlHeightSM))
-				replacement := ui.Input(c, &p.replacement).Placeholder("Replace with").A11yLabel("Replacement text").Layout(layout.Grow(1), layout.MinW(0))
+				replacement := ui.Input(c, p.replacement).Placeholder("Replace with").A11yLabel("Replacement text").Layout(layout.Grow(1), layout.MinW(0))
 				if replacement.Submitted() {
 					p.replace(target)
 				}
@@ -65,7 +65,7 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 					p.replace(target)
 				}
 				if ui.Button(c, "Replace all").Small().Clicked() {
-					count, err := replaceAll(target, p.query, p.replacement, p.caseSensitive)
+					count, err := replaceAll(target, p.query.Get(c), p.replacement.Get(c), p.caseSensitive.Get(c))
 					if err != nil {
 						p.status = err.Error()
 					} else {
@@ -76,7 +76,7 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 		}
 		ui.Row(c, func() {
 			ui.Div(c, layout.W(th.ControlHeightSM))
-			ui.Checkbox(c, "Match case", &p.caseSensitive)
+			ui.Checkbox(c, "Match case", p.caseSensitive)
 			ui.Spacer(c)
 			if p.status != "" {
 				ui.Text(c, p.status).Size(th.FontSizeSM).Secondary().NoWrap().Ellipsis().Layout(layout.MaxW(220))
@@ -114,7 +114,7 @@ func fmtInt(n int) string {
 }
 
 func (p *searchPanel) find(target *editor.State, forward bool) bool {
-	if p.query == "" {
+	if p.query.Peek() == "" {
 		p.status = errEmptySearch.Error()
 		return false
 	}
@@ -128,7 +128,7 @@ func (p *searchPanel) find(target *editor.State, forward bool) bool {
 	if start < 0 || start > len(text) {
 		start = 0
 	}
-	if a, b, ok := findMatch(text, p.query, p.caseSensitive, start, forward); ok {
+	if a, b, ok := findMatch(text, p.query.Peek(), p.caseSensitive.Peek(), start, forward); ok {
 		target.SetSelections([]editor.Selection{{Anchor: a, Head: b}})
 		target.RevealCaret()
 		p.status = "Match found"
@@ -139,7 +139,7 @@ func (p *searchPanel) find(target *editor.State, forward bool) bool {
 }
 
 func (p *searchPanel) replace(target *editor.State) {
-	if p.query == "" {
+	if p.query.Peek() == "" {
 		p.status = errEmptySearch.Error()
 		return
 	}
@@ -149,9 +149,9 @@ func (p *searchPanel) replace(target *editor.State) {
 		a, b = b, a
 	}
 	text := target.Snapshot().Slice(a, b)
-	matched := text == p.query
-	if !p.caseSensitive {
-		matched = strings.EqualFold(text, p.query)
+	matched := text == p.query.Peek()
+	if !p.caseSensitive.Peek() {
+		matched = strings.EqualFold(text, p.query.Peek())
 	}
 	if !matched {
 		if p.find(target, true) {
@@ -159,7 +159,7 @@ func (p *searchPanel) replace(target *editor.State) {
 		}
 		return
 	}
-	if err := target.Edit([]buffer.Edit{{Start: a, End: b, Text: p.replacement}}, editor.Selection{Anchor: a + len(p.replacement), Head: a + len(p.replacement)}); err != nil {
+	if err := target.Edit([]buffer.Edit{{Start: a, End: b, Text: p.replacement.Peek()}}, editor.Selection{Anchor: a + len(p.replacement.Peek()), Head: a + len(p.replacement.Peek())}); err != nil {
 		p.status = err.Error()
 		return
 	}

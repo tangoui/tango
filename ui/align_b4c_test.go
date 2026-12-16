@@ -552,7 +552,7 @@ func b4cHits(d *Driver, label string) int {
 
 func TestProLayoutV3Defaults(t *testing.T) {
 	s := DefaultProSettings()
-	if s.NavTheme != "light" || s.FixedHeader {
+	if s.NavTheme != "light" || s.FixedHeader.Peek() {
 		t.Fatalf("v3 defaults: %+v", s)
 	}
 	var ri RouteInfo
@@ -619,7 +619,7 @@ func TestTopNavHeaderOverflowNavigation(t *testing.T) {
 
 func TestProLayoutExplicitFixedHeader(t *testing.T) {
 	s := DefaultProSettings()
-	s.FixedHeader = true
+	s.FixedHeader.Set(true)
 	var got RouteInfo
 	b4cDriver(theme.AntDesign(), 800, 400, func(c *Context) {
 		cfg := ProLayoutConfig{Title: "Fixed"}

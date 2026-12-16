@@ -41,8 +41,8 @@ import (
 
 var (
 	presses atomic.Int32
-	agree   bool
-	volume  = 30.0
+	agree   = ui.NewSignal[bool](false)
+	volume  = ui.NewSignal[float64](30.0)
 )
 
 func page(c *ui.Context) {
@@ -54,8 +54,8 @@ func page(c *ui.Context) {
 			c.Announce("Pressed "+strconv.Itoa(int(presses.Load()))+" times", a11y.LivePolite)
 		}
 		ui.Text(c, "Presses: "+strconv.Itoa(int(presses.Load())))
-		ui.Checkbox(c, "I agree", &agree)
-		ui.Slider(c, &volume, 0, 100)
+		ui.Checkbox(c, "I agree", agree)
+		ui.Slider(c, volume, 0, 100)
 	})
 }
 

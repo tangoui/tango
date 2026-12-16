@@ -11,12 +11,12 @@ import (
 	"github.com/tangoui/tango/ui/theme"
 )
 
-func perfEntryString(c *Context, key, initial string) *string {
-	return State[string](c, hashID("perf.entry."+key), func() string { return initial })
+func perfEntryString(c *Context, key, initial string) *Signal[string] {
+	return fixtureSignal[string](c, hashID("perf.entry."+key), func() string { return initial })
 }
 
-func perfEntryDate(c *Context, key string, initial time.Time) *time.Time {
-	return State[time.Time](c, hashID("perf.entry."+key), func() time.Time { return initial })
+func perfEntryDate(c *Context, key string, initial time.Time) *Signal[time.Time] {
+	return fixtureSignal[time.Time](c, hashID("perf.entry."+key), func() time.Time { return initial })
 }
 
 func perfEntryClickLabel(r *perfRun, label string) {
@@ -220,7 +220,7 @@ func perfEntryText(r *perfRun, i int) {
 }
 
 func perfEntryMarkdownBuild(c *Context) {
-	value := State[string](c, hashID("perf.entry.markdown"), func() string { return "# Rules\n\nEdit me" })
+	value := fixtureSignal[string](c, hashID("perf.entry.markdown"), func() string { return "# Rules\n\nEdit me" })
 	MarkdownEditor(c, value).Mode("edit").Height(280).Layout(layout.W(1000))
 }
 
@@ -246,18 +246,18 @@ func perfEntryLargeOptions(n int) []Option {
 }
 
 func TestPerfEntryInteractionEvents(t *testing.T) {
-	var checked bool
-	d := newPerfDriver(func(c *Context) { Checkbox(c, "事件复选框", &checked) }, false)
+	var checked = NewSignal[bool](false)
+	d := newPerfDriver(func(c *Context) { Checkbox(c, "事件复选框", checked) }, false)
 	d.Settle()
 	if err := d.ClickLabel("事件复选框"); err != nil {
 		t.Fatal(err)
 	}
-	if !checked {
+	if !checked.Peek() {
 		t.Fatal("checkbox interaction did not update its bound value")
 	}
 
-	var query string
-	d2 := newPerfDriver(func(c *Context) { AutoComplete(c, &query, Opts("alpha", "beta")).Placeholder("搜索候选") }, false)
+	var query = NewSignal[string]("")
+	d2 := newPerfDriver(func(c *Context) { AutoComplete(c, query, Opts("alpha", "beta")).Placeholder("搜索候选") }, false)
 	d2.Settle()
 	d2.Click(perfTarget(d2).Center())
 	d2.Type("a")
@@ -267,28 +267,28 @@ func TestPerfEntryInteractionEvents(t *testing.T) {
 }
 
 func TestPerfHotkeyCapture(t *testing.T) {
-	value := "Ctrl+K"
-	d := newPerfDriver(func(c *Context) { HotkeyInput(c, &value).Literal() }, false)
+	value := NewSignal[string]("Ctrl+K")
+	d := newPerfDriver(func(c *Context) { HotkeyInput(c, value).Literal() }, false)
 	d.Settle()
 	d.Click(perfTarget(d).Center())
 	d.Key(input.KeyP, input.ModCtrl)
-	if value == "Ctrl+K" {
+	if value.Peek() == "Ctrl+K" {
 		t.Fatal("hotkey capture did not update its bound value")
 	}
 	d.Click(perfTarget(d).Center())
 	d.Key(input.KeyK, input.ModCtrl)
-	if value != "Ctrl+K" {
-		t.Fatalf("hotkey capture did not restore value: %q", value)
+	if value.Peek() != "Ctrl+K" {
+		t.Fatalf("hotkey capture did not restore value: %q", value.Peek())
 	}
 }
 func TestPerfEntrySliderDrag(t *testing.T) {
-	value := 30.0
-	d := newPerfDriver(func(c *Context) { Slider(c, &value, 0, 100) }, false)
+	value := NewSignal[float64](30.0)
+	d := newPerfDriver(func(c *Context) { Slider(c, value, 0, 100) }, false)
 	d.Settle()
 	r := &perfRun{D: d}
 	r.Target = perfTarget(d)
 	d.Drag(r.At(0.3, 0.5), r.At(0.6, 0.5))
-	if value == 30 {
+	if value.Peek() == 30 {
 		t.Fatal("slider drag did not change its bound value")
 	}
 }
@@ -300,24 +300,24 @@ func TestPerfEntryRetainedInputTag(t *testing.T) {
 	d.Click(perfTarget(d).Center())
 	d.Type("new")
 	d.Key(input.KeyEnter, 0)
-	values := State[[]string](d.r.c, hashID("perf.entry.tags"), nil)
-	if !contains(*values, "new") {
+	values := fixtureSignal[[]string](d.r.c, hashID("perf.entry.tags"), nil)
+	if !contains(values.Peek(), "new") {
 		t.Fatalf("fixture InputTag event produced %v", *values)
 	}
 	d.Frame()
-	if !contains(*values, "new") {
+	if !contains(values.Peek(), "new") {
 		t.Fatalf("fixture InputTag value was overwritten on rebuild: %v", *values)
 	}
 	d.Click(perfTarget(d).Center())
 	d.Key(input.KeyBackspace, 0)
-	if contains(*values, "new") {
+	if contains(values.Peek(), "new") {
 		t.Fatalf("fixture InputTag undo did not remove retained value: %v", *values)
 	}
 }
 
 func TestPerfEntryDateTimeOwnPopup(t *testing.T) {
-	value := t0()
-	d := newPerfDriver(func(c *Context) { DateTimePicker(c, &value).Placeholder("选择日期时间") }, false)
+	value := NewSignal[time.Time](t0())
+	d := newPerfDriver(func(c *Context) { DateTimePicker(c, value).Placeholder("选择日期时间") }, false)
 	d.Settle()
 	d.Click(perfTarget(d).Center())
 	if _, ok := d.Find("确定"); !ok {
@@ -334,31 +334,31 @@ func TestPerfEntryPopupOpenClose(t *testing.T) {
 		build                 func(*Context) func() bool
 	}{
 		{"DatePicker", "选择日期", "2026-01", func(c *Context) func() bool {
-			w := DatePicker(c, State[time.Time](c, hashID("popup.date"), func() time.Time { return time.Time{} })).Placeholder("选择日期")
+			w := DatePicker(c, fixtureSignal[time.Time](c, hashID("popup.date"), func() time.Time { return time.Time{} })).Placeholder("选择日期")
 			return w.IsOpen
 		}},
 		{"RangePicker", "开始日期", "2026-11-16", func(c *Context) func() bool {
-			w := RangePicker(c, State[[2]time.Time](c, hashID("popup.range"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })).Placeholder("开始日期", "结束日期")
+			w := RangePicker(c, fixtureSignal[[2]time.Time](c, hashID("popup.range"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })).Placeholder("开始日期", "结束日期")
 			return w.IsOpen
 		}},
 		{"MultiDatePicker", "选择多个日期", "2026-01", func(c *Context) func() bool {
-			w := MultiDatePicker(c, State[[]time.Time](c, hashID("popup.multi"), func() []time.Time { return nil })).Placeholder("选择多个日期")
+			w := MultiDatePicker(c, fixtureSignal[[]time.Time](c, hashID("popup.multi"), func() []time.Time { return nil })).Placeholder("选择多个日期")
 			return w.IsOpen
 		}},
 		{"DateTimePicker", "选择日期时间", "确定", func(c *Context) func() bool {
-			w := DateTimePicker(c, State[time.Time](c, hashID("popup.datetime"), func() time.Time { return t0() })).Placeholder("选择日期时间")
+			w := DateTimePicker(c, fixtureSignal[time.Time](c, hashID("popup.datetime"), func() time.Time { return t0() })).Placeholder("选择日期时间")
 			return w.IsOpen
 		}},
 		{"TimePicker", "选择时间", "h00", func(c *Context) func() bool {
-			w := TimePicker(c, State[time.Time](c, hashID("popup.time"), func() time.Time { return time.Time{} })).Placeholder("选择时间")
+			w := TimePicker(c, fixtureSignal[time.Time](c, hashID("popup.time"), func() time.Time { return time.Time{} })).Placeholder("选择时间")
 			return w.IsOpen
 		}},
 		{"TimeRangePicker", "开始时刻", "h09", func(c *Context) func() bool {
-			w := TimeRangePicker(c, State[[2]time.Time](c, hashID("popup.timerange"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })).Placeholder("开始时刻", "结束时刻")
+			w := TimeRangePicker(c, fixtureSignal[[2]time.Time](c, hashID("popup.timerange"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })).Placeholder("开始时刻", "结束时刻")
 			return w.IsOpen
 		}},
 		{"TimeSelect", "选择时刻", "09:30", func(c *Context) func() bool {
-			w := TimeSelect(c, State[string](c, hashID("popup.timeselect"), func() string { return "09:30" })).Placeholder("选择时刻")
+			w := TimeSelect(c, fixtureSignal[string](c, hashID("popup.timeselect"), func() string { return "09:30" })).Placeholder("选择时刻")
 			return w.IsOpen
 		}},
 	}
@@ -439,16 +439,16 @@ func TestPerfLargeEntryLists(t *testing.T) {
 func init() {
 	registerPerf(
 		perfFixture{Name: "InputNumber", Build: func(c *Context) {
-			v := State[float64](c, hashID("perf.entry.number"), func() float64 { return 42 })
+			v := fixtureSignal[float64](c, hashID("perf.entry.number"), func() float64 { return 42 })
 			InputNumber(c, v).A11yLabel("数量").Width(220)
 		}, Interact: perfEntryNumber},
 		perfFixture{Name: "InputTag", Build: func(c *Context) {
-			values := State[[]string](c, hashID("perf.entry.tags"), func() []string { return []string{"one", "two", "three"} })
+			values := fixtureSignal[[]string](c, hashID("perf.entry.tags"), func() []string { return []string{"one", "two", "three"} })
 			InputTag(c, values).Width(360)
 		}, Interact: perfEntryTagEdit,
 			Large: func(n int) func(*Context) {
 				return func(c *Context) {
-					values := State[[]string](c, hashID("perf.entry.tags.large"), func() []string { return perfEntryTags(n) })
+					values := fixtureSignal[[]string](c, hashID("perf.entry.tags.large"), func() []string { return perfEntryTags(n) })
 					InputTag(c, values).Width(520)
 				}
 			}, NA: map[string]string{"Large100k": "unrealistic: 输入框里放 10 万个标签不现实；已有 MaxTagCount(n) 折叠显示"}},
@@ -457,7 +457,7 @@ func init() {
 		}, Interact: perfEntryText},
 		perfFixture{Name: "Search", Build: func(c *Context) { Search(c, perfEntryString(c, "search", "搜索规则")) }, Interact: perfEntryText},
 		perfFixture{Name: "OTP", Build: func(c *Context) {
-			v := State[string](c, hashID("perf.entry.otp"), func() string { return "" })
+			v := fixtureSignal[string](c, hashID("perf.entry.otp"), func() string { return "" })
 			OTP(c, v, 6).A11yLabel("验证码")
 		}, Interact: perfEntryOTP},
 		perfFixture{Name: "AutoComplete", Build: func(c *Context) {
@@ -477,14 +477,14 @@ func init() {
 				}
 			}, LargeInteract: perfEntryLargeOpen},
 		perfFixture{Name: "Checkbox", Build: func(c *Context) {
-			v := State[bool](c, hashID("perf.entry.checkbox"), func() bool { return false })
+			v := fixtureSignal[bool](c, hashID("perf.entry.checkbox"), func() bool { return false })
 			Checkbox(c, "同意条款", v)
 		}, Interact: func(r *perfRun, _ int) {
 			perfEntryClickLabel(r, "同意条款")
 			r.D.Click(perfOutside)
 		}},
 		perfFixture{Name: "CheckboxGroup", Build: func(c *Context) {
-			selected := State[[]string](c, hashID("perf.entry.checkbox.group"), func() []string { return []string{"alpha"} })
+			selected := fixtureSignal[[]string](c, hashID("perf.entry.checkbox.group"), func() []string { return []string{"alpha"} })
 			CheckboxGroup(c, selected, perfEntryOptions()).Buttons()
 		}, Interact: func(r *perfRun, i int) {
 			if i%2 == 0 {
@@ -496,12 +496,12 @@ func init() {
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
 				opts := perfEntryLargeOptions(n)
-				selected := State[[]string](c, hashID("perf.entry.checkbox.group.large"), func() []string { return nil })
+				selected := fixtureSignal[[]string](c, hashID("perf.entry.checkbox.group.large"), func() []string { return nil })
 				CheckboxGroup(c, selected, opts)
 			}
 		}, NA: map[string]string{"Large100k": perfNAOptionGroup}},
 		perfFixture{Name: "CheckAll", Build: func(c *Context) {
-			selected := State[[]string](c, hashID("perf.entry.checkall"), func() []string { return nil })
+			selected := fixtureSignal[[]string](c, hashID("perf.entry.checkall"), func() []string { return nil })
 			CheckAll(c, selected, perfEntryOptions())
 		}, Interact: func(r *perfRun, _ int) {
 			perfEntryClickLabel(r, "全选")
@@ -509,7 +509,7 @@ func init() {
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
 				opts := perfEntryLargeOptions(n)
-				selected := State[[]string](c, hashID("perf.entry.checkall.large"), func() []string { return nil })
+				selected := fixtureSignal[[]string](c, hashID("perf.entry.checkall.large"), func() []string { return nil })
 				CheckAll(c, selected, opts)
 			}
 		}, NA: map[string]string{"Large100k": perfNAOptionGroup}}, perfFixture{Name: "Radio", Build: func(c *Context) {
@@ -532,7 +532,7 @@ func init() {
 			perfSettle(r)
 		}},
 		perfFixture{Name: "RadioGroup", Build: func(c *Context) {
-			value := State[string](c, hashID("perf.entry.radio"), func() string { return "alpha" })
+			value := fixtureSignal[string](c, hashID("perf.entry.radio"), func() string { return "alpha" })
 			RadioGroup(c, value, perfEntryOptions()).Buttons()
 		}, Interact: func(r *perfRun, i int) {
 			if i%2 == 0 {
@@ -544,27 +544,27 @@ func init() {
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
 				opts := perfEntryLargeOptions(n)
-				value := State[string](c, hashID("perf.entry.radio.large"), func() string { return opts[0].Value })
+				value := fixtureSignal[string](c, hashID("perf.entry.radio.large"), func() string { return opts[0].Value })
 				RadioGroup(c, value, opts)
 			}
 		}, NA: map[string]string{"Large100k": perfNAOptionGroup}},
 		perfFixture{Name: "Switch", Build: func(c *Context) {
-			v := State[bool](c, hashID("perf.entry.switch"), func() bool { return false })
+			v := fixtureSignal[bool](c, hashID("perf.entry.switch"), func() bool { return false })
 			Switch(c, v).OuterTexts("启用", "停用")
 		}, Interact: func(r *perfRun, _ int) { r.D.Click(r.Center()); r.D.Click(perfOutside) }},
 		perfFixture{Name: "SwitchValue", Build: func(c *Context) {
-			value := State[string](c, hashID("perf.entry.switch.value"), func() string { return "off" })
+			value := fixtureSignal[string](c, hashID("perf.entry.switch.value"), func() string { return "off" })
 			SwitchValue(c, value, "on", "off").OuterTexts("ON", "OFF")
 		}, Interact: func(r *perfRun, _ int) { r.D.Click(r.Center()); r.D.Click(perfOutside) }},
 		perfFixture{Name: "Toggle", Build: func(c *Context) {
-			v := State[bool](c, hashID("perf.entry.toggle"), func() bool { return false })
+			v := fixtureSignal[bool](c, hashID("perf.entry.toggle"), func() bool { return false })
 			Toggle(c, "重点", v)
 		}, Interact: func(r *perfRun, _ int) {
 			perfEntryClickLabel(r, "重点")
 			r.D.Click(perfOutside)
 		}},
 		perfFixture{Name: "ToggleGroup", Build: func(c *Context) {
-			selected := State[[]string](c, hashID("perf.entry.toggle.group"), func() []string { return []string{"alpha"} })
+			selected := fixtureSignal[[]string](c, hashID("perf.entry.toggle.group"), func() []string { return []string{"alpha"} })
 			ToggleGroup(c, selected, perfEntryOptions())
 		}, Interact: func(r *perfRun, _ int) {
 			perfEntryClickLabel(r, "beta")
@@ -572,31 +572,31 @@ func init() {
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
 				opts := perfEntryLargeOptions(n)
-				selected := State[[]string](c, hashID("perf.entry.toggle.group.large"), func() []string { return []string{opts[0].Value} })
+				selected := fixtureSignal[[]string](c, hashID("perf.entry.toggle.group.large"), func() []string { return []string{opts[0].Value} })
 				ToggleGroup(c, selected, opts)
 			}
 		}, NA: map[string]string{"Large100k": perfNAOptionGroup}},
 		perfFixture{Name: "Slider", Build: func(c *Context) {
-			v := State[float64](c, hashID("perf.entry.slider"), func() float64 { return 0 })
+			v := fixtureSignal[float64](c, hashID("perf.entry.slider"), func() float64 { return 0 })
 			Slider(c, v, 0, 100).Marks(map[float64]string{0: "0", 100: "100"})
 		}, Interact: perfEntrySliderDrag},
 		perfFixture{Name: "SliderRange", Build: func(c *Context) {
-			lo := State[float64](c, hashID("perf.entry.slider.range.lo"), func() float64 { return 0 })
-			hi := State[float64](c, hashID("perf.entry.slider.range.hi"), func() float64 { return 0 })
+			lo := fixtureSignal[float64](c, hashID("perf.entry.slider.range.lo"), func() float64 { return 0 })
+			hi := fixtureSignal[float64](c, hashID("perf.entry.slider.range.hi"), func() float64 { return 0 })
 			SliderRange(c, lo, hi, 0, 100)
 		}, Interact: perfEntryRangeDrag},
 		perfFixture{Name: "ColorPicker", Build: func(c *Context) {
-			col := State[theme.Color](c, hashID("perf.entry.color"), func() theme.Color { return theme.Hex("#1677ff") })
+			col := fixtureSignal[theme.Color](c, hashID("perf.entry.color"), func() theme.Color { return theme.Hex("#1677ff") })
 			ColorPicker(c, col).ShowText()
 		}, Interact: perfEntryColorOpenClose},
 		perfFixture{Name: "ColorPickerGradient", Build: func(c *Context) {
-			grad := State[theme.Gradient](c, hashID("perf.entry.gradient"), func() theme.Gradient {
+			grad := fixtureSignal[theme.Gradient](c, hashID("perf.entry.gradient"), func() theme.Gradient {
 				return theme.Gradient{Angle: 90, Stops: []theme.GradientStop{{Offset: 0, Color: theme.Hex("#1677ff")}, {Offset: 1, Color: theme.Hex("#722ed1")}}}
 			})
 			ColorPickerGradient(c, grad).ShowText()
 		}, Interact: perfEntryColorOpenClose},
 		perfFixture{Name: "ColorPickerPanel", Build: func(c *Context) {
-			col := State[theme.Color](c, hashID("perf.entry.panel.color"), func() theme.Color { return theme.Hex("#13c2c2") })
+			col := fixtureSignal[theme.Color](c, hashID("perf.entry.panel.color"), func() theme.Color { return theme.Hex("#13c2c2") })
 			ColorPickerPanel(c, col).Presets(theme.Hex("#1677ff"), theme.Hex("#13c2c2"))
 		}, Interact: func(r *perfRun, i int) {
 			if i%2 == 0 {
@@ -607,7 +607,7 @@ func init() {
 			r.D.Click(perfOutside)
 		}},
 		perfFixture{Name: "ColorPickerPanelGradient", Build: func(c *Context) {
-			grad := State[theme.Gradient](c, hashID("perf.entry.panel.gradient"), func() theme.Gradient {
+			grad := fixtureSignal[theme.Gradient](c, hashID("perf.entry.panel.gradient"), func() theme.Gradient {
 				return theme.Gradient{Angle: 45, Stops: []theme.GradientStop{{Offset: 0, Color: theme.Hex("#fa8c16")}, {Offset: 1, Color: theme.Hex("#f5222d")}}}
 			})
 			ColorPickerPanelGradient(c, grad).Presets(theme.Hex("#1677ff"), theme.Hex("#fa8c16"))
@@ -620,41 +620,41 @@ func init() {
 			r.D.Click(perfOutside)
 		}},
 		perfFixture{Name: "DatePicker", Build: func(c *Context) {
-			d := State[time.Time](c, hashID("perf.entry.date"), func() time.Time { return time.Time{} })
+			d := fixtureSignal[time.Time](c, hashID("perf.entry.date"), func() time.Time { return time.Time{} })
 			DatePicker(c, d).Placeholder("选择日期")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择日期") }},
 		perfFixture{Name: "DatePickerPanel", Build: func(c *Context) {
-			d := State[time.Time](c, hashID("perf.entry.date.panel"), func() time.Time { return t0() })
+			d := fixtureSignal[time.Time](c, hashID("perf.entry.date.panel"), func() time.Time { return t0() })
 			DatePickerPanel(c, d)
 		}, Interact: perfEntryHover}, perfFixture{Name: "RangePicker", Build: func(c *Context) {
-			r := State[[2]time.Time](c, hashID("perf.entry.range"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })
+			r := fixtureSignal[[2]time.Time](c, hashID("perf.entry.range"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })
 			RangePicker(c, r).Placeholder("开始日期", "结束日期")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "开始日期") }},
 		perfFixture{Name: "MultiDatePicker", Build: func(c *Context) {
-			values := State[[]time.Time](c, hashID("perf.entry.multi"), func() []time.Time { return nil })
+			values := fixtureSignal[[]time.Time](c, hashID("perf.entry.multi"), func() []time.Time { return nil })
 			MultiDatePicker(c, values).Placeholder("选择多个日期")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择多个日期") }},
 		perfFixture{Name: "DateTimePicker", Build: func(c *Context) {
-			d := State[time.Time](c, hashID("perf.entry.datetime"), func() time.Time { return t0() })
+			d := fixtureSignal[time.Time](c, hashID("perf.entry.datetime"), func() time.Time { return t0() })
 			DateTimePicker(c, d).Placeholder("选择日期时间")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择日期时间") }},
 		perfFixture{Name: "TimePicker", Build: func(c *Context) {
-			t := State[time.Time](c, hashID("perf.entry.time"), func() time.Time { return time.Time{} })
+			t := fixtureSignal[time.Time](c, hashID("perf.entry.time"), func() time.Time { return time.Time{} })
 			TimePicker(c, t).Placeholder("选择时间")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择时间") }},
 		perfFixture{Name: "TimePanel", Build: func(c *Context) {
-			t := State[time.Time](c, hashID("perf.entry.time.panel"), func() time.Time { return t0() })
+			t := fixtureSignal[time.Time](c, hashID("perf.entry.time.panel"), func() time.Time { return t0() })
 			TimePanel(c, t)
 		}, Interact: perfEntryHover},
 		perfFixture{Name: "TimeRangePicker", Build: func(c *Context) {
-			r := State[[2]time.Time](c, hashID("perf.entry.timerange"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })
+			r := fixtureSignal[[2]time.Time](c, hashID("perf.entry.timerange"), func() [2]time.Time { return [2]time.Time{t0(), t1()} })
 			TimeRangePicker(c, r).Placeholder("开始时刻", "结束时刻")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "开始时刻") }},
 		perfFixture{Name: "TimeSelect", Build: func(c *Context) {
-			ts := State[string](c, hashID("perf.entry.timeselect"), func() string { return "09:30" })
+			ts := fixtureSignal[string](c, hashID("perf.entry.timeselect"), func() string { return "09:30" })
 			TimeSelect(c, ts).Placeholder("选择时刻")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择时刻") }}, perfFixture{Name: "Upload", Build: func(c *Context) {
-			files := State[[]UploadFile](c, hashID("perf.entry.files"), func() []UploadFile { return []UploadFile{{Name: "rules.json", Size: 128, Status: "done"}} })
+			files := fixtureSignal[[]UploadFile](c, hashID("perf.entry.files"), func() []UploadFile { return []UploadFile{{Name: "rules.json", Size: 128, Status: "done"}} })
 			picked := State[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
 			Upload(c, files).Dragger().OnPick(func() { *picked = !*picked }).Width(520)
 			Text(c, map[bool]string{false: "等待上传", true: "已触发上传"}[*picked])
@@ -664,7 +664,7 @@ func init() {
 		}, Interact: perfEntryDrag},
 		perfFixture{Name: "Form", Build: func(c *Context) {
 			f := Form(c).Layout(layout.W(620))
-			value := State[string](c, hashID("perf.entry.form.value"), func() string { return "规则" })
+			value := fixtureSignal[string](c, hashID("perf.entry.form.value"), func() string { return "规则" })
 			f.Item("规则名称").Required().Body(func() { Input(c, value).A11yLabel("规则名称") })
 		}, Interact: func(r *perfRun, i int) { perfEntryFocusAt(r, i, 0.5, 0.5) }},
 		perfFixture{Name: "FieldSet", Build: func(c *Context) {
@@ -701,13 +701,13 @@ func init() {
 			perfSettle(r)
 		}},
 		perfFixture{Name: "Addon", Build: func(c *Context) {
-			label := State[string](c, hashID("perf.entry.addon"), func() string { return "tango" })
+			label := fixtureSignal[string](c, hashID("perf.entry.addon"), func() string { return "tango" })
 			a := Addon(c, "https://")
 			a.Clicked()
 			Row(c, func() { Input(c, label); Addon(c, ".com") })
 		}, Interact: func(r *perfRun, i int) { perfEntryHoverText(r, i, "https://") }},
 		perfFixture{Name: "HotkeyInput", Build: func(c *Context) {
-			v := State[string](c, hashID("perf.entry.hotkey"), func() string { return "Ctrl+K" })
+			v := fixtureSignal[string](c, hashID("perf.entry.hotkey"), func() string { return "Ctrl+K" })
 			HotkeyInput(c, v).Literal().Width(260)
 		}, Interact: perfEntryHotkey},
 		perfFixture{Name: "MarkdownEditor", Build: func(c *Context) {

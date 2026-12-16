@@ -18,7 +18,7 @@ func shellDriver(t *testing.T, width float32) *ui.Driver {
 	t.Helper()
 	prev := text.UseSystemEngine(false)
 	shellUI = shellState{sidebar: true, tab: "document"}
-	search = searchPanel{}
+	search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 	setupDocument("main.go", "package main\n\nfunc main() {\n    println(\"Hello, Tango\")\n}\n", theme.Base("vs-dark"), false, false)
 	d := ui.NewDriver(page, ui.DriverOptions{Width: width, Height: 640, Accessibility: true})
 	t.Cleanup(func() {
@@ -28,7 +28,7 @@ func shellDriver(t *testing.T, width float32) *ui.Driver {
 			second.Close()
 		}
 		shellUI = shellState{sidebar: true, tab: "document"}
-		search = searchPanel{}
+		search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 		text.UseSystemEngine(prev)
 	})
 	d.Frame()

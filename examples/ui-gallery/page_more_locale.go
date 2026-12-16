@@ -14,15 +14,15 @@ import (
 // data is ASCII so only the component texts change between languages.
 
 type localeDemoState struct {
-	date   time.Time
-	cal    time.Time
-	rng    [2]time.Time
+	date   *ui.Signal[time.Time]
+	cal    *ui.Signal[time.Time]
+	rng    *ui.Signal[[2]time.Time]
 	page   int
 	size   int
-	files  []ui.UploadFile
-	cards  []ui.UploadFile
-	target []string
-	color  theme.Color
+	files  *ui.Signal[[]ui.UploadFile]
+	cards  *ui.Signal[[]ui.UploadFile]
+	target *ui.Signal[[]string]
+	color  *ui.Signal[theme.Color]
 	modal  bool
 }
 
@@ -32,8 +32,8 @@ func localeState(code string) *localeDemoState {
 	s := localeDemo[code]
 	if s == nil {
 		d := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
-		s = &localeDemoState{date: d, cal: d, page: 2, size: 10, target: []string{"k3"}, color: theme.Hex("#1677ff"), modal: true,
-			files: []ui.UploadFile{{Name: "report.pdf", Status: "done"}}}
+		s = &localeDemoState{date: ui.NewSignal[time.Time](d), cal: ui.NewSignal[time.Time](d), page: 2, size: 10, target: ui.NewSignal[[]string]([]string{"k3"}), color: ui.NewSignal[theme.Color](theme.Hex("#1677ff")), modal: true,
+			files: ui.NewSignal[[]ui.UploadFile]([]ui.UploadFile{{Name: "report.pdf", Status: "done"}}), cards: ui.NewSignal[[]ui.UploadFile](nil), rng: ui.NewSignal[[2]time.Time](*new([2]time.Time))}
 		localeDemo[code] = s
 	}
 	return s
@@ -46,18 +46,18 @@ func localeDatePage(l *ui.Locale) func(c *ui.Context) {
 			ui.Row(c, func() {
 				ui.Column(c, func() {
 					ui.Text(c, l.Name+" · DatePicker").Strong()
-					ui.DatePicker(c, &s.date).Open()
+					ui.DatePicker(c, s.date).Open()
 				}, layout.Gap(8), layout.W(300))
 				ui.Column(c, func() {
 					ui.Text(c, "Calendar").Strong()
-					ui.Calendar(c, &s.cal).Card().Layout(layout.W(320))
+					ui.Calendar(c, s.cal).Card().Layout(layout.W(320))
 				}, layout.Gap(8))
 				ui.Column(c, func() {
 					ui.Text(c, "RangePicker / TimeSelect / ColorPicker").Strong()
-					ui.RangePicker(c, &s.rng)
-					var ts string
-					ui.TimeSelect(c, &ts)
-					ui.ColorPicker(c, &s.color).ShowText()
+					ui.RangePicker(c, s.rng)
+					var ts = ui.UseSignal[string](c, "")
+					ui.TimeSelect(c, ts)
+					ui.ColorPicker(c, s.color).ShowText()
 				}, layout.Gap(8))
 			}, layout.Gap(24), layout.Pad(24))
 		})
@@ -72,12 +72,12 @@ func localeDataPage(l *ui.Locale) func(c *ui.Context) {
 				ui.Text(c, l.Name+" · Pagination / Upload / Transfer / Table / Empty").Strong()
 				ui.Pagination(c, &s.page, 85, s.size).ShowTotal().SizeChanger(&s.size).Show()
 				ui.Row(c, func() {
-					ui.Upload(c, &s.files).Width(260)
-					ui.Upload(c, &s.cards).PictureCard()
-					ui.Upload(c, &s.cards).Dragger().Width(360)
+					ui.Upload(c, s.files).Width(260)
+					ui.Upload(c, s.cards).PictureCard()
+					ui.Upload(c, s.cards).Dragger().Width(360)
 				}, layout.Gap(24), layout.AlignItems(layout.AlignStart))
 				items := []ui.TransferItem{{Key: "k1", Title: "Alpha"}, {Key: "k2", Title: "Beta"}, {Key: "k3", Title: "Gamma"}}
-				ui.Transfer(c, items, &s.target).Searchable()
+				ui.Transfer(c, items, s.target).Searchable()
 				filters := map[string][]string{}
 				cols := []ui.TableColumn{
 					{Key: "name", Title: "Name", Sortable: true, Text: func(int) string { return "" }},

@@ -9,13 +9,21 @@ import (
 
 // a11yBenchPage is a form-like page with ~300 controls.
 func a11yBenchPage(vals []bool, texts []string) func(c *Context) {
+	checked := make([]*Signal[bool], len(vals))
+	values := make([]*Signal[string], len(texts))
+	for i, value := range vals {
+		checked[i] = NewSignal(value)
+	}
+	for i, text := range texts {
+		values[i] = NewSignal(text)
+	}
 	return func(c *Context) {
 		Column(c, func() {
 			for i := range vals {
 				Key(c, i, func() {
 					Row(c, func() {
-						Checkbox(c, "Option "+strconv.Itoa(i), &vals[i])
-						Input(c, &texts[i]).Placeholder("Value")
+						Checkbox(c, "Option "+strconv.Itoa(i), checked[i])
+						Input(c, values[i]).Placeholder("Value")
 						Button(c, "Apply")
 					})
 				})

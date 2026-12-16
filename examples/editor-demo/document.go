@@ -137,7 +137,10 @@ func (c *documentController) install(d *documentSession) {
 		second.Options.WordWrap = st.Options.WordWrap
 	}
 	active, focused, hlDone = st, false, false
-	paletteOpen, paletteCommand, pendingCommand, paletteTarget = false, "", "", nil
+	paletteOpen = false
+	paletteCommand.Set("")
+	pendingCommand = ""
+	paletteTarget = nil
 	attachHighlightNotify(background, d.model)
 }
 

@@ -47,7 +47,7 @@ var (
 	treeExp2     = []string{"0-0", "0-0-0", "0-0-2"}
 	treeSel2     = []string{"0-0-0-0"}
 	treeExp3     []string
-	treeSearchKw = "区"
+	treeSearchKw = ui.NewSignal[string]("区")
 	treeLazy     = []ui.TreeNode{
 		{Key: "l1", Title: "展开以加载"},
 		{Key: "l2", Title: "已加载", Children: []ui.TreeNode{{Key: "l21", Title: "子节点", IsLeaf: true}}},
@@ -68,8 +68,8 @@ func init() {
 		}, layout.Gap(16), layout.AlignItems(layout.AlignStart))
 		ui.Row(c, func() {
 			gallery.Demo(c, "搜索高亮", "关键字“区”：自动展开匹配节点的父节点并高亮。", func() {
-				ui.Input(c, &treeSearchKw).Placeholder("搜索").Layout(layout.Margin(geom.Insets{Bottom: 8}))
-				ui.Tree(c, treeSearchNodes()).Expanded(&treeExp3).Search(treeSearchKw).Draggable().BlockNode().Show()
+				ui.Input(c, treeSearchKw).Placeholder("搜索").Layout(layout.Margin(geom.Insets{Bottom: 8}))
+				ui.Tree(c, treeSearchNodes()).Expanded(&treeExp3).Search(treeSearchKw.Get(c)).Draggable().BlockNode().Show()
 			})
 			gallery.Demo(c, "异步加载", "展开没有子节点的节点时调用 LoadData，加载中显示转圈。", func() {
 				ui.Tree(c, treeLazy).Expanded(&treeLazyExp).LoadData(func(string) bool { return true }).Show()

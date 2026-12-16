@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/tangoui/tango/ui/a11y"
 	"math"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -130,7 +131,8 @@ type CheckboxW struct {
 	c             *Context
 	n             *node
 	label         string
-	val           *bool
+	val           *Signal[bool]
+	checked       bool
 	indeterminate bool
 	disabled      bool
 	changed       bool
@@ -155,8 +157,14 @@ const (
 )
 
 // Checkbox adds a checkbox bound to *val.
-func Checkbox(c *Context, label string, val *bool) *CheckboxW {
-	w := &CheckboxW{c: c, label: label, val: val, status: c.itemStatus, size: c.defaultSize(), first: true, last: true}
+func Checkbox(c *Context, label string, val *Signal[bool]) *CheckboxW {
+	w := checkbox(c, label, val != nil && val.Get(c))
+	w.val = val
+	return w
+}
+
+func checkbox(c *Context, label string, checked bool) *CheckboxW {
+	w := &CheckboxW{c: c, label: label, checked: checked, status: c.itemStatus, size: c.defaultSize(), first: true, last: true}
 	w.configDefaults() // Defaults("Checkbox", ...): size
 	w.n = c.add("checkbox", label)
 	w.n.setRole(a11y.RoleCheckbox).setState(a11y.Checkable).fill(w)
@@ -203,16 +211,18 @@ func (w *CheckboxW) semantics(s *a11y.Node) {
 	switch {
 	case w.indeterminate:
 		s.States |= a11y.Mixed
-	case w.val != nil && *w.val:
+	case w.checked:
 		s.States |= a11y.Checked
 	}
 }
 
 func (w *CheckboxW) finish() {
 	if w.ia.Clicked && !w.disabled && !w.n.disabled {
-		*w.val = !*w.val
+		w.checked = !w.checked
+		if w.val != nil {
+			w.val.Set(w.checked)
+		}
 		w.changed = true
-		w.c.invalid = true
 	}
 }
 
@@ -397,14 +407,14 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 		k := segColors{bg: tk.ButtonBg, checkedBg: tk.ButtonCheckedBg, fg: tk.ButtonColor, checkedFg: tk.ButtonCheckedColor,
 			solidBg: tk.ButtonCheckedBg, solidFg: tk.ButtonCheckedColor, filledChecked: th.Flavor == theme.Element}
 		drawSegButton(c, l, th, r, segRadii(c, th, w.size, w.first, w.last), w.label, c.style(controlFontOf(th, w.size), text.Regular), segLook{
-			selected: *w.val, disabled: dis, focused: w.ia.FocusVisible,
+			selected: w.checked, disabled: dis, focused: w.ia.FocusVisible,
 			hover: c.Anim(w.n.id, "hover", b2f(w.ia.Hovered && !dis), th.DurationMid),
 		}, k)
 		return
 	}
 	focusBox := w.ia.FocusVisible
 	if w.look == lookBorder {
-		drawChoiceFrame(l, th, r, w.size, *w.val, dis, w.ia.Hovered && !dis, w.ia.FocusVisible && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
+		drawChoiceFrame(l, th, r, w.size, w.checked, dis, w.ia.Hovered && !dis, w.ia.FocusVisible && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
 		focusBox = focusBox && th.UsesElementPlusControls()
 		r = c.inline(r).Rect(tk.BorderedPaddingStart, r.Y, r.W-tk.BorderedPaddingStart, r.H)
 	}
@@ -412,7 +422,7 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 	s := c.inline(r)
 	box := s.Rect(0, r.Y+(r.H-bs)/2, bs, bs)
 	drawCheckbox(c, l, box, checkLook{
-		checked:       *w.val,
+		checked:       w.checked,
 		indeterminate: w.indeterminate,
 		disabled:      dis,
 		hovered:       w.ia.Hovered && !dis,
@@ -427,7 +437,7 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 		col := th.Text
 		if th.Flavor == theme.Element {
 			col = th.TextSecondary
-			if *w.val {
+			if w.checked {
 				col = th.Primary.Base
 			}
 		}
@@ -439,7 +449,7 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 }
 
 func (w *CheckboxW) checkProgress(th *theme.Theme) float32 {
-	target := b2f(*w.val)
+	target := b2f(w.checked)
 	if th.UsesElementPlusControls() {
 		return w.c.anim(w.n.id, "check", target, target, 250*time.Millisecond, elementCheckEase)
 	}
@@ -557,7 +567,7 @@ type CheckboxGroupW struct {
 	_        [0]func()
 	c        *Context
 	n        *node
-	sel      *[]string
+	sel      *Signal[[]string]
 	opts     []Option
 	disabled bool
 	min, max int
@@ -570,7 +580,7 @@ type CheckboxGroupW struct {
 // CheckboxGroup renders one checkbox per option bound to the selected
 // values. Changed on the result reports a selection change; the builder
 // also takes Disabled, Min/Max, Border, Buttons and Size.
-func CheckboxGroup(c *Context, selected *[]string, opts []Option) *CheckboxGroupW {
+func CheckboxGroup(c *Context, selected *Signal[[]string], opts []Option) *CheckboxGroupW {
 	g := &CheckboxGroupW{c: c, sel: selected, opts: opts, size: c.defaultSize()}
 	g.configDefaults() // Defaults("Checkbox", ...): size
 	g.n = c.add("checkboxgroup", "")
@@ -629,7 +639,8 @@ func (g *CheckboxGroupW) build() {
 			g.n.ln.Gap = 30
 		}
 	}
-	in := newSelIndex(g.sel)
+	selected := g.sel.Get(c)
+	in := newSelIndex(&selected)
 	count := 0
 	for _, o := range g.opts {
 		if in.has(o.Value) {
@@ -640,7 +651,7 @@ func (g *CheckboxGroupW) build() {
 	for i, o := range g.opts {
 		on := in.has(o.Value)
 		dis := o.Disabled || (g.max > 0 && !on && count >= g.max) || (g.min > 0 && on && count <= g.min)
-		cb := Checkbox(c, o.Label, &on).Disabled(dis).Size(g.size)
+		cb := checkbox(c, o.Label, on).Disabled(dis).Size(g.size)
 		boxes[i] = cb
 		switch g.look {
 		case lookBorder:
@@ -654,14 +665,17 @@ func (g *CheckboxGroupW) build() {
 		}
 		if cb.Changed() {
 			g.changed = true
-			if on {
-				*g.sel = append(*g.sel, o.Value)
+			if cb.checked {
+				selected = append(slices.Clone(selected), o.Value)
 				in.add(o.Value)
 			} else {
-				*g.sel = remove(*g.sel, o.Value)
+				selected = remove(selected, o.Value)
 				in.del(o.Value)
 			}
 		}
+	}
+	if g.changed {
+		g.sel.Set(selected)
 	}
 	if g.look != lookButton {
 		return
@@ -674,7 +688,7 @@ func (g *CheckboxGroupW) build() {
 			return // shadcn marks the selection with a fill
 		}
 		for i, cb := range boxes {
-			if !*cb.val || cb.disabled || cb.n.disabled {
+			if !cb.checked || cb.disabled || cb.n.disabled {
 				continue
 			}
 			col := th.Components.Checkbox.ButtonCheckedBorder
@@ -752,7 +766,7 @@ func contains(s []string, v string) bool {
 }
 
 func remove(s []string, v string) []string {
-	out := s[:0]
+	out := make([]string, 0, len(s))
 	for _, x := range s {
 		if x != v {
 			out = append(out, x)
@@ -946,7 +960,7 @@ type RadioGroupW struct {
 
 	c       *Context
 	n       *node
-	val     *string
+	val     *Signal[string]
 	opts    []Option
 	buttons bool
 	solid   bool
@@ -962,7 +976,7 @@ type RadioGroupW struct {
 }
 
 // RadioGroup adds radio options bound to *val.
-func RadioGroup(c *Context, val *string, opts []Option) *RadioGroupW {
+func RadioGroup(c *Context, val *Signal[string], opts []Option) *RadioGroupW {
 	g := &RadioGroupW{c: c, val: val, opts: opts, size: c.defaultSize()}
 	g.configDefaults()
 	g.n = c.add("radiogroup", "")
@@ -1074,14 +1088,14 @@ func (g *RadioGroupW) keys(nodes []*node) {
 	sel := -1
 	for i, n := range nodes {
 		ids[i] = n.id
-		if g.opts[i].Value == *g.val {
+		if g.opts[i].Value == g.val.Get(g.c) {
 			sel = i
 		}
 	}
 	rovingTabStop(nodes, sel)
 	to := rovingStep(c, ids, func(i int) bool { return !g.opts[i].Disabled && !nodes[i].disabled }, rovingBoth)
-	if to >= 0 && g.opts[to].Value != *g.val {
-		*g.val = g.opts[to].Value
+	if to >= 0 && g.opts[to].Value != g.val.Get(g.c) {
+		g.val.Set(g.opts[to].Value)
 		g.changed = true
 	}
 	if to >= 0 {
@@ -1111,15 +1125,15 @@ func (g *RadioGroupW) build() {
 		g.n.ln.Wrap = !g.vertical
 		nodes := make([]*node, len(g.opts))
 		for i, o := range g.opts {
-			r := Radio(c, o.Label, *g.val == o.Value).Disabled(o.Disabled).Size(g.size)
+			r := Radio(c, o.Label, g.val.Get(g.c) == o.Value).Disabled(o.Disabled).Size(g.size)
 			if g.border {
 				r.Border()
 			}
 			g.blockItem(r.n)
 			r.center = g.block && !g.vertical
 			nodes[i] = r.n
-			if r.Clicked() && *g.val != o.Value {
-				*g.val = o.Value
+			if r.Clicked() && g.val.Get(g.c) != o.Value {
+				g.val.Set(o.Value)
 				g.changed = true
 				c.invalid = true
 			}
@@ -1142,7 +1156,7 @@ func (g *RadioGroupW) build() {
 		i, o := i, o
 		n := c.add("radiobtn", o.Label)
 		nodes = append(nodes, n)
-		n.setRole(a11y.RoleRadio).setState(a11y.Checkable).stateIf(*g.val == o.Value, a11y.Checked)
+		n.setRole(a11y.RoleRadio).setState(a11y.Checkable).stateIf(g.val.Get(g.c) == o.Value, a11y.Checked)
 		first, last := i == 0, i == len(g.opts)-1
 		n.ln.Measure = func(_, _ float32) geom.Size {
 			pad := tk.ButtonPaddingInline
@@ -1163,9 +1177,9 @@ func (g *RadioGroupW) build() {
 		if o.Disabled {
 			n.disabled = true
 		}
-		sel := *g.val == o.Value
+		sel := g.val.Get(g.c) == o.Value
 		if ia.Clicked && !n.disabled && !sel {
-			*g.val = o.Value
+			g.val.Set(o.Value)
 			g.changed = true
 			c.invalid = true
 			sel = true
@@ -1187,7 +1201,7 @@ func (g *RadioGroupW) build() {
 			return // shadcn marks the selection with a fill, not a border
 		}
 		for i, k := range g.n.kids {
-			if i >= len(g.opts) || g.opts[i].Value != *g.val || k.disabled {
+			if i >= len(g.opts) || g.opts[i].Value != g.val.Get(g.c) || k.disabled {
 				continue
 			}
 			radii := ends(i == 0, i == len(g.opts)-1)
@@ -1202,7 +1216,7 @@ func (g *RadioGroupW) build() {
 
 func (g *RadioGroupW) selectedLabel() string {
 	for _, o := range g.opts {
-		if o.Value == *g.val {
+		if o.Value == g.val.Get(g.c) {
 			return o.Label
 		}
 	}
@@ -1218,7 +1232,7 @@ type SwitchW struct {
 
 	c        *Context
 	n        *node
-	val      *bool
+	val      *Signal[bool]
 	disabled bool
 	loading  bool
 	small    bool
@@ -1255,7 +1269,8 @@ const (
 )
 
 // Switch adds a switch bound to *val.
-func Switch(c *Context, val *bool) *SwitchW {
+func Switch(c *Context, val *Signal[bool]) *SwitchW {
+	val.Get(c)
 	s := c.defaultSize()
 	w := &SwitchW{c: c, val: val, small: s == Small, large: s == Large}
 	w.configDefaults()
@@ -1273,15 +1288,14 @@ func Switch(c *Context, val *bool) *SwitchW {
 // SwitchValue adds a switch bound to an arbitrary value (Element
 // active-value / inactive-value): it is on while *val == on, and toggling
 // writes on or off into *val. Any other value shows the switch off.
-func SwitchValue[T comparable](c *Context, val *T, on, off T) *SwitchW {
-	b := new(bool)
-	*b = *val == on
+func SwitchValue[T comparable](c *Context, val *Signal[T], on, off T) *SwitchW {
+	b := draftSignal(val.Get(c) == on)
 	w := Switch(c, b)
 	w.set = func(v bool) {
 		if v {
-			*val = on
+			val.Set(on)
 		} else {
-			*val = off
+			val.Set(off)
 		}
 	}
 	return w
@@ -1346,12 +1360,11 @@ func (w *SwitchW) A11yLabel(s string) *SwitchW { w.n.setName(s); return w }
 func (w *SwitchW) busy() bool { return w.loading || w.pending }
 
 func (w *SwitchW) apply(next bool) {
-	*w.val = next
+	w.val.Set(next)
 	if w.set != nil {
 		w.set(next)
 	}
 	w.changed = true
-	w.c.invalid = true
 }
 
 func (w *SwitchW) finish() {
@@ -1372,7 +1385,7 @@ func (w *SwitchW) finish() {
 	if !w.ia.Clicked || w.disabled || w.busy() || w.n.disabled {
 		return
 	}
-	next := !*w.val
+	next := !w.val.Get(w.c)
 	if w.before != nil && !w.before(next) {
 		return
 	}
@@ -1382,7 +1395,7 @@ func (w *SwitchW) finish() {
 	}
 	st.next = next
 	st.res.Store(switchWaiting)
-	wake := c.Invalidator()
+	wake := c.wakeScope()
 	w.beforeAs(next, func(ok bool) {
 		v := switchRejected
 		if ok {
@@ -1405,7 +1418,7 @@ func (w *SwitchW) finish() {
 }
 
 func (w *SwitchW) semantics(s *a11y.Node) {
-	if *w.val {
+	if w.val.Get(w.c) {
 		s.States |= a11y.Checked
 		s.Value = w.onText
 		if s.Value == "" {
@@ -1503,7 +1516,7 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.c.ThemeFor(theme.CompSwitch)
 	tk := &th.Components.Switch
 	h, _, hs := w.dims()
-	target := b2f(*w.val)
+	target := b2f(w.val.Get(w.c))
 	var t float32
 	if th.UsesElementPlusControls() {
 		t = c.anim(w.n.id, "on", target, target, th.DurationSlow, elementEase)
@@ -1542,8 +1555,8 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 			}
 			l.Glyphs(geom.Pt(rs.X(off, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
 		}
-		label(w.outerOff, 0, !*w.val)
-		label(w.outerOn, before+track.W+tk.LabelGap, *w.val)
+		label(w.outerOff, 0, !w.val.Get(w.c))
+		label(w.outerOn, before+track.W+tk.LabelGap, w.val.Get(w.c))
 	}
 	if len(tk.TrackShadow) > 0 {
 		l.Shadows(track, geom.Rad(h/2), tk.TrackShadow)
@@ -1562,7 +1575,7 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 		drawIconRot(l, hr.Expand(-3), th.Primary.Base, spinAngle(c))
 	} else if act := w.offAct; act != nil || w.onAct != nil {
 		col := off
-		if *w.val {
+		if w.val.Get(w.c) {
 			act, col = w.onAct, on
 		}
 		if act != nil {
@@ -1573,12 +1586,12 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 		}
 	}
 	label, ic := w.offText, w.offIcon
-	if *w.val {
+	if w.val.Get(w.c) {
 		label, ic = w.onText, w.onIcon
 	}
 	fg := th.TextOn(bg, th.TextOnPrimary)
 	lo := hs + pad + 6
-	if *w.val {
+	if w.val.Get(w.c) {
 		lo = 9
 	}
 	if label != "" {

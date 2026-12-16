@@ -10,6 +10,8 @@
 ID
 Invalidate
 State
+Signal
+NewSignal
 Key
 Disabled
 PaintFunc

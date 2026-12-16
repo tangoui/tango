@@ -59,13 +59,13 @@ func g1FillsIn(d *Driver, col theme.Color, r geom.Rect) []geom.Rect {
 // end of the build pass, long after its ConfigProvider closed) still
 // builds them with the scope's theme and direction.
 func TestG1LazyKeepsScope(t *testing.T) {
-	val := "b"
+	val := NewSignal[string]("b")
 	var g *RadioGroupW
 	var sawDark, sawRTL bool
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			ConfigProvider(c).Dark(true).Direction(RTL).Body(func() {
-				g = RadioGroup(c, &val, Opts("a", "b", "c"))
+				g = RadioGroup(c, val, Opts("a", "b", "c"))
 				n := c.add("probe-parent", "")
 				c.lazy(n, func() { sawDark, sawRTL = c.Theme.Dark, c.IsRTL() })
 			})
@@ -129,12 +129,13 @@ func TestG1ButtonIconRTL(t *testing.T) {
 // suffix at the end; an empty field puts its placeholder at the start.
 func TestG1InputAffixesRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		val, empty := "hello", ""
+		val := NewSignal[string]("hello")
+		empty := NewSignal[string]("")
 		var w, e *InputW
 		d := NewDriver(func(c *Context) {
 			g1Dir(c, rtl, func() {
-				w = Input(c, &val).Prefix(icon.Search).AllowClear().Width(240)
-				e = Input(c, &empty).Placeholder("Type here").Width(240)
+				w = Input(c, val).Prefix(icon.Search).AllowClear().Width(240)
+				e = Input(c, empty).Placeholder("Type here").Width(240)
 			})
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
@@ -188,10 +189,10 @@ func TestG1InputAffixesRTL(t *testing.T) {
 // RTL) while digits stay left to right.
 func TestG1InputNumberRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := 42.0
+		v := NewSignal[float64](42.0)
 		var w *InputNumberW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = InputNumber(c, &v).Width(120) })
+			g1Dir(c, rtl, func() { w = InputNumber(c, v).Width(120) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		box, h := d.r.c.rects[w.box.id], d.r.c.rects[w.handles.id]
@@ -202,8 +203,8 @@ func TestG1InputNumberRTL(t *testing.T) {
 		d.Click(geom.Pt(box.X+box.W/2, box.Y+box.H/2))
 		d.Key(input.KeyUp, 0)
 		d.Settle()
-		if v != 43 {
-			t.Errorf("rtl=%v: Up gave %v", rtl, v)
+		if v.Peek() != 43 {
+			t.Errorf("rtl=%v: Up gave %v", rtl, v.Peek())
 		}
 	}
 }
@@ -211,10 +212,10 @@ func TestG1InputNumberRTL(t *testing.T) {
 // TestG1SelectArrowRTL: the dropdown arrow sits at the inline end.
 func TestG1SelectArrowRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := "Apple"
+		v := NewSignal[string]("Apple")
 		var w *SelectW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = Select(c, &v, Opts("Apple", "Banana")).Width(200) })
+			g1Dir(c, rtl, func() { w = Select(c, v, Opts("Apple", "Banana")).Width(200) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		r := d.r.c.rects[w.n.id]
@@ -238,10 +239,10 @@ func TestG1SelectArrowRTL(t *testing.T) {
 // TestG1SwitchThumbRTL: an on switch has its thumb at the inline end.
 func TestG1SwitchThumbRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		on := true
+		on := NewSignal[bool](true)
 		var w *SwitchW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = Switch(c, &on) })
+			g1Dir(c, rtl, func() { w = Switch(c, on) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		r := d.r.c.rects[w.n.id]
@@ -260,12 +261,12 @@ func TestG1SwitchThumbRTL(t *testing.T) {
 // label after it.
 func TestG1CheckboxRadioRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		on := false
+		on := NewSignal[bool](false)
 		var cb *CheckboxW
 		var rd *RadioW
 		d := NewDriver(func(c *Context) {
 			g1Dir(c, rtl, func() {
-				cb = Checkbox(c, "Remember", &on)
+				cb = Checkbox(c, "Remember", on)
 				rd = Radio(c, "Choice", false)
 			})
 		}, DriverOptions{Width: 400, Height: 200})
@@ -293,7 +294,7 @@ func TestG1CheckboxRadioRTL(t *testing.T) {
 		}
 		d.Click(geom.Pt(x, r.Y+r.H/2))
 		d.Settle()
-		if !on {
+		if !on.Peek() {
 			t.Errorf("rtl=%v: click on the box did not toggle", rtl)
 		}
 	}
@@ -303,10 +304,10 @@ func TestG1CheckboxRadioRTL(t *testing.T) {
 // end (Left in RTL) increases.
 func TestG1RateRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := 0.0
+		v := NewSignal[float64](0.0)
 		var w *RateW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = Rate(c, &v) })
+			g1Dir(c, rtl, func() { w = Rate(c, v) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		r := d.r.c.rects[w.n.id]
@@ -317,8 +318,8 @@ func TestG1RateRTL(t *testing.T) {
 		}
 		d.Click(geom.Pt(x, r.Y+r.H/2))
 		d.Settle()
-		if v != 1 {
-			t.Fatalf("rtl=%v: click on the start star gave %v", rtl, v)
+		if v.Peek() != 1 {
+			t.Fatalf("rtl=%v: click on the start star gave %v", rtl, v.Peek())
 		}
 		inc, dec := input.KeyRight, input.KeyLeft
 		if rtl {
@@ -326,14 +327,14 @@ func TestG1RateRTL(t *testing.T) {
 		}
 		d.Key(inc, 0)
 		d.Settle()
-		if v != 2 {
-			t.Errorf("rtl=%v: increase key gave %v", rtl, v)
+		if v.Peek() != 2 {
+			t.Errorf("rtl=%v: increase key gave %v", rtl, v.Peek())
 		}
 		d.Key(dec, 0)
 		d.Key(dec, 0)
 		d.Settle()
-		if v != 0 {
-			t.Errorf("rtl=%v: decrease key gave %v", rtl, v)
+		if v.Peek() != 0 {
+			t.Errorf("rtl=%v: decrease key gave %v", rtl, v.Peek())
 		}
 	}
 }
@@ -341,10 +342,10 @@ func TestG1RateRTL(t *testing.T) {
 // TestG1RateHalfRTL: a half star shows its start half filled.
 func TestG1RateHalfRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := 0.5
+		v := NewSignal[float64](0.5)
 		var w *RateW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = Rate(c, &v).AllowHalf().Count(1) })
+			g1Dir(c, rtl, func() { w = Rate(c, v).AllowHalf().Count(1) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		r := d.r.c.rects[w.n.id]
@@ -367,10 +368,10 @@ func TestG1RateHalfRTL(t *testing.T) {
 // and Left moves to the next item in RTL.
 func TestG1SegmentedRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := "A"
+		v := NewSignal[string]("A")
 		var w *SegmentedW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = Segmented(c, &v, Opts("A", "B", "C")) })
+			g1Dir(c, rtl, func() { w = Segmented(c, v, Opts("A", "B", "C")) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		a := d.r.c.rects[w.items[0].id]
@@ -386,8 +387,8 @@ func TestG1SegmentedRTL(t *testing.T) {
 		}
 		d.Key(next, 0)
 		d.Settle()
-		if v != "B" {
-			t.Errorf("rtl=%v: next key selected %q", rtl, v)
+		if v.Peek() != "B" {
+			t.Errorf("rtl=%v: next key selected %q", rtl, v.Peek())
 		}
 	}
 }
@@ -396,10 +397,10 @@ func TestG1SegmentedRTL(t *testing.T) {
 // at the inline end and the hit test follows.
 func TestG1SelectorTagCloseRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		vals := []string{"Apple", "Cherry"}
+		vals := NewSignal[[]string]([]string{"Apple", "Cherry"})
 		var w *MultiSelectW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { w = MultiSelect(c, &vals, Opts("Apple", "Banana", "Cherry")).Width(260) })
+			g1Dir(c, rtl, func() { w = MultiSelect(c, vals, Opts("Apple", "Banana", "Cherry")).Width(260) })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		tag, ok := d.Find("Apple")
@@ -412,8 +413,8 @@ func TestG1SelectorTagCloseRTL(t *testing.T) {
 		}
 		d.Click(geom.Pt(x, tag.Y+tag.H/2))
 		d.Settle()
-		if len(vals) != 1 || vals[0] != "Cherry" {
-			t.Errorf("rtl=%v: click on the close side left %v", rtl, vals)
+		if len(vals.Peek()) != 1 || vals.Peek()[0] != "Cherry" {
+			t.Errorf("rtl=%v: click on the close side left %v", rtl, vals.Peek())
 		}
 		_ = w
 	}
@@ -423,10 +424,10 @@ func TestG1SelectorTagCloseRTL(t *testing.T) {
 // the inline direction (the first option is rounded on its right in RTL).
 func TestG1RadioButtonsRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		v := "a"
+		v := NewSignal[string]("a")
 		var g *RadioGroupW
 		d := NewDriver(func(c *Context) {
-			g1Dir(c, rtl, func() { g = RadioGroup(c, &v, Opts("a", "b")).Buttons() })
+			g1Dir(c, rtl, func() { g = RadioGroup(c, v, Opts("a", "b")).Buttons() })
 		}, DriverOptions{Width: 400, Height: 200})
 		d.Settle()
 		first := d.r.c.rects[g.n.kids[0].id]

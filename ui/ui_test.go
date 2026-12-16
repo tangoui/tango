@@ -93,38 +93,39 @@ func TestAnimationRequestsFramesUntilDone(t *testing.T) {
 }
 
 func TestCheckboxSwitchRadio(t *testing.T) {
-	var ck, sw bool
-	radio := "a"
+	var ck = NewSignal[bool](false)
+	var sw = NewSignal[bool](false)
+	radio := NewSignal[string]("a")
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			Checkbox(c, "同意", &ck)
-			Switch(c, &sw)
-			RadioGroup(c, &radio, Opts("a", "b"))
+			Checkbox(c, "同意", ck)
+			Switch(c, sw)
+			RadioGroup(c, radio, Opts("a", "b"))
 		})
 	})
 	d.Frame()
 	d.Click(mustFind(t, d, "同意").Center())
-	if !ck {
+	if !ck.Peek() {
 		t.Fatal("checkbox not toggled")
 	}
 	d.Click(mustFind(t, d, "同意").Center())
-	if ck {
+	if ck.Peek() {
 		t.Fatal("checkbox not toggled back")
 	}
 	sr := d.r.c.hits
 	_ = sr
 	d.Click(mustFind(t, d, "b").Center())
-	if radio != "b" {
-		t.Fatalf("radio = %q", radio)
+	if radio.Peek() != "b" {
+		t.Fatalf("radio = %q", radio.Peek())
 	}
 }
 
 func TestInputEditingAndCaret(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	changed := 0
 	var id ID
 	d := driver(func(c *Context) {
-		in := Input(c, &val).Placeholder("名字")
+		in := Input(c, val).Placeholder("名字")
 		id = in.ID()
 		if in.Changed() {
 			changed++
@@ -140,23 +141,23 @@ func TestInputEditingAndCaret(t *testing.T) {
 		t.Fatal("IME not enabled for focused input")
 	}
 	d.Type("hello")
-	if val != "hello" || changed == 0 {
-		t.Fatalf("val=%q changed=%d", val, changed)
+	if val.Peek() != "hello" || changed == 0 {
+		t.Fatalf("val=%q changed=%d", val.Peek(), changed)
 	}
 	d.Key(input.KeyLeft, 0)
 	d.Key(input.KeyLeft, 0)
 	d.Type("X")
-	if val != "helXlo" {
-		t.Fatalf("insert at caret: %q", val)
+	if val.Peek() != "helXlo" {
+		t.Fatalf("insert at caret: %q", val.Peek())
 	}
 	d.Key(input.KeyBackspace, 0)
-	if val != "hello" {
-		t.Fatalf("backspace: %q", val)
+	if val.Peek() != "hello" {
+		t.Fatalf("backspace: %q", val.Peek())
 	}
 	d.Key(input.KeyHome, 0)
 	d.Key(input.KeyDelete, 0)
-	if val != "ello" {
-		t.Fatalf("delete: %q", val)
+	if val.Peek() != "ello" {
+		t.Fatalf("delete: %q", val.Peek())
 	}
 	short := input.ModCtrl
 	if input.Modifiers(input.ModMeta).Shortcut() {
@@ -164,33 +165,33 @@ func TestInputEditingAndCaret(t *testing.T) {
 	}
 	d.Key(input.KeyA, short)
 	d.Key(input.KeyX, short)
-	if val != "" || d.Clipboard() != "ello" {
-		t.Fatalf("cut: val=%q clip=%q", val, d.Clipboard())
+	if val.Peek() != "" || d.Clipboard() != "ello" {
+		t.Fatalf("cut: val=%q clip=%q", val.Peek(), d.Clipboard())
 	}
 	d.Key(input.KeyV, short)
 	d.Key(input.KeyV, short)
-	if val != "elloello" {
-		t.Fatalf("paste: %q", val)
+	if val.Peek() != "elloello" {
+		t.Fatalf("paste: %q", val.Peek())
 	}
 	d.Key(input.KeyEnd, 0)
 	d.Key(input.KeyLeft, input.ModShift)
 	d.Key(input.KeyLeft, input.ModShift)
 	d.Type("O")
-	if val != "elloelO" {
-		t.Fatalf("replace selection: %q", val)
+	if val.Peek() != "elloelO" {
+		t.Fatalf("replace selection: %q", val.Peek())
 	}
 }
 
 func TestIMECompositionCommit(t *testing.T) {
-	val := "ab"
+	val := NewSignal[string]("ab")
 	var id ID
-	d := driver(func(c *Context) { id = Input(c, &val).ID() })
+	d := driver(func(c *Context) { id = Input(c, val).ID() })
 	d.Frame()
 	d.Click(d.r.c.rects[id].Center())
 	d.Key(input.KeyEnd, 0)
 	d.Compose("ni", 2)
-	if val != "ab" {
-		t.Fatalf("composition must not edit the value: %q", val)
+	if val.Peek() != "ab" {
+		t.Fatalf("composition must not edit the value: %q", val.Peek())
 	}
 	if s, cur := d.r.c.CompositionFor(id); s != "ni" || cur != 2 {
 		t.Fatalf("composition = %q %d", s, cur)
@@ -200,8 +201,8 @@ func TestIMECompositionCommit(t *testing.T) {
 		t.Fatal("no caret rect for IME window")
 	}
 	d.Type("你")
-	if val != "ab你" {
-		t.Fatalf("commit: %q", val)
+	if val.Peek() != "ab你" {
+		t.Fatalf("commit: %q", val.Peek())
 	}
 	if s, _ := d.r.c.CompositionFor(id); s != "" {
 		t.Fatal("composition not cleared on commit")
@@ -209,13 +210,14 @@ func TestIMECompositionCommit(t *testing.T) {
 }
 
 func TestTabFocusOrder(t *testing.T) {
-	a, b := "", ""
+	a := NewSignal[string]("")
+	b := NewSignal[string]("")
 	var ia, ib ID
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			ia = Input(c, &a).ID()
+			ia = Input(c, a).ID()
 			Button(c, "中间")
-			ib = Input(c, &b).ID()
+			ib = Input(c, b).ID()
 		})
 	})
 	d.Frame()
@@ -253,10 +255,10 @@ func TestEnterActivatesFocusedButton(t *testing.T) {
 }
 
 func TestSelectOpenPickAndKeyboard(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	var sel *SelectW
 	d := driver(func(c *Context) {
-		sel = Select(c, &val, Opts("北京", "上海", "杭州")).Placeholder("城市").Width(160)
+		sel = Select(c, val, Opts("北京", "上海", "杭州")).Placeholder("城市").Width(160)
 	})
 	d.Frame()
 	d.Click(d.r.c.rects[sel.n.id].Center())
@@ -264,8 +266,8 @@ func TestSelectOpenPickAndKeyboard(t *testing.T) {
 		t.Fatal("select did not open")
 	}
 	d.Click(mustFind(t, d, "上海").Center())
-	if val != "上海" || sel.IsOpen() {
-		t.Fatalf("pick: val=%q open=%v", val, sel.IsOpen())
+	if val.Peek() != "上海" || sel.IsOpen() {
+		t.Fatalf("pick: val=%q open=%v", val.Peek(), sel.IsOpen())
 	}
 	// Keyboard: open with Down, move, Enter.
 	d.Move(geom.Pt(590, 390))
@@ -275,8 +277,8 @@ func TestSelectOpenPickAndKeyboard(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyEnter, 0)
-	if val != "杭州" {
-		t.Fatalf("keyboard pick: %q", val)
+	if val.Peek() != "杭州" {
+		t.Fatalf("keyboard pick: %q", val.Peek())
 	}
 	// Outside click closes.
 	d.Key(input.KeyDown, 0)
@@ -333,13 +335,13 @@ func TestScrollContainer(t *testing.T) {
 }
 
 func TestFormValidation(t *testing.T) {
-	name := ""
+	name := NewSignal[string]("")
 	var f *FormW
 	ok := true
 	d := driver(func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			f.Item("用户名").Rules(&name, Required("必填"), MinLen(3, "太短")).Body(func() { Input(c, &name) })
+			f.Item("用户名").Rules(name, Required("必填"), MinLen(3, "太短")).Body(func() { Input(c, name) })
 			if Button(c, "提交").Clicked() {
 				ok = f.Validate()
 			}
@@ -353,12 +355,12 @@ func TestFormValidation(t *testing.T) {
 	if _, found := d.Find("必填"); found {
 		// error text is not interactive; check via layout instead
 	}
-	name = "ab"
+	name.Set("ab")
 	d.Settle()
 	if f.Errors()["用户名"] != "太短" {
 		t.Fatalf("live validation: %v", f.Errors())
 	}
-	name = "abc"
+	name.Set("abc")
 	d.Settle()
 	d.ClickLabel("提交")
 	if !ok {
@@ -368,7 +370,7 @@ func TestFormValidation(t *testing.T) {
 
 func TestKeyScopeKeepsState(t *testing.T) {
 	items := []string{"a", "b"}
-	vals := map[string]*string{"a": new(string), "b": new(string)}
+	vals := map[string]*Signal[string]{"a": NewSignal(""), "b": NewSignal("")}
 	var ids map[string]ID
 	d := driver(func(c *Context) {
 		ids = map[string]ID{}
@@ -379,7 +381,7 @@ func TestKeyScopeKeepsState(t *testing.T) {
 	d.Frame()
 	before := ids["b"]
 	items = []string{"new", "a", "b"}
-	vals["new"] = new(string)
+	vals["new"] = NewSignal("")
 	d.Frame()
 	if ids["b"] != before {
 		t.Fatal("keyed ID changed when a sibling was inserted")

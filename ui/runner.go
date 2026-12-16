@@ -91,6 +91,7 @@ type Runner struct {
 	closed         atomic.Bool // read by Post from any goroutine
 	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
 	sigPending     atomic.Bool
+	buildingGraph  atomic.Bool
 	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
@@ -130,7 +131,7 @@ func NewRunner(page func(*Context), o RunnerOptions) *Runner {
 	}
 	r := &Runner{page: page, c: newContext(th), clock: o.Clock, renderer: o.Renderer}
 	c := r.c
-	c.graph = reactive.NewGraph(r.wakeSignals)
+	c.graph = reactive.NewGraph(r.wakeGraph)
 	registerGraphContext(c)
 	c.rootScope.ns = hashID("root")
 	c.rootScope.obs = c.graph.NewObserver(0, r.buildRoot)
@@ -357,6 +358,12 @@ func (r *Runner) closeGraph() {
 	c.effectQueue = nil
 }
 
+func (r *Runner) wakeGraph() {
+	if !r.buildingGraph.Load() {
+		r.wakeSignals()
+	}
+}
+
 func (r *Runner) wakeSignals() {
 	if r.closed.Load() {
 		return
@@ -443,6 +450,8 @@ func (r *Runner) Frame() error {
 	}
 	built := false
 	rounds := 0
+	r.buildingGraph.Store(true)
+	defer r.buildingGraph.Store(false)
 	for pass := 0; pass < 3; pass++ {
 		c.invalid = false
 		if !r.walkRound() {
@@ -464,11 +473,12 @@ func (r *Runner) Frame() error {
 		had = false
 		r.clearFrameInput()
 	}
+	r.buildingGraph.Store(false)
 	r.finishPurityFrame(rounds)
 	if r.measureBuild {
 		r.buildElapsed = time.Since(buildStart)
 	}
-	if c.graph.HasDirty() {
+	if c.graph.HasPendingWork() {
 		r.wakeSignals()
 	}
 	if !built {

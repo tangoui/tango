@@ -70,15 +70,17 @@ func TestV4SelIndexGroupsIdentical(t *testing.T) {
 	clicks := []string{"o2", "o5", "dupA", "dupB", "o3", "o0", "o11", "o1", "全选", "全选", "o4", "dupB", "o6"}
 	kinds := []struct {
 		name string
-		show func(c *Context, sel *[]string) bool
+		show func(c *Context, sel *Signal[[]string]) bool
 	}{
-		{"CheckboxGroup", func(c *Context, sel *[]string) bool { return CheckboxGroup(c, sel, opts).Changed() }},
-		{"Border", func(c *Context, sel *[]string) bool { return CheckboxGroup(c, sel, opts).Border().Changed() }},
-		{"Buttons", func(c *Context, sel *[]string) bool { return CheckboxGroup(c, sel, opts).Buttons().Changed() }},
-		{"MinMax", func(c *Context, sel *[]string) bool { return CheckboxGroup(c, sel, opts).Min(9).Max(11).Changed() }},
-		{"CheckAll", func(c *Context, sel *[]string) bool { return CheckAll(c, sel, opts).Changed() }},
-		{"ToggleGroup", func(c *Context, sel *[]string) bool { return ToggleGroup(c, sel, opts).Changed() }},
-		{"ToggleSingle", func(c *Context, sel *[]string) bool { return ToggleGroup(c, sel, opts).Single().Changed() }},
+		{"CheckboxGroup", func(c *Context, sel *Signal[[]string]) bool { return CheckboxGroup(c, sel, opts).Changed() }},
+		{"Border", func(c *Context, sel *Signal[[]string]) bool { return CheckboxGroup(c, sel, opts).Border().Changed() }},
+		{"Buttons", func(c *Context, sel *Signal[[]string]) bool { return CheckboxGroup(c, sel, opts).Buttons().Changed() }},
+		{"MinMax", func(c *Context, sel *Signal[[]string]) bool {
+			return CheckboxGroup(c, sel, opts).Min(9).Max(11).Changed()
+		}},
+		{"CheckAll", func(c *Context, sel *Signal[[]string]) bool { return CheckAll(c, sel, opts).Changed() }},
+		{"ToggleGroup", func(c *Context, sel *Signal[[]string]) bool { return ToggleGroup(c, sel, opts).Changed() }},
+		{"ToggleSingle", func(c *Context, sel *Signal[[]string]) bool { return ToggleGroup(c, sel, opts).Single().Changed() }},
 	}
 	type step struct {
 		sel     string
@@ -86,12 +88,12 @@ func TestV4SelIndexGroupsIdentical(t *testing.T) {
 		img     []byte
 		tree    string
 	}
-	run := func(min int, show func(*Context, *[]string) bool) []step {
+	run := func(min int, show func(*Context, *Signal[[]string]) bool) []step {
 		selIndexMin = min
-		sel := start()
+		sel := NewSignal(start())
 		changed := false
 		d := NewDriver(func(c *Context) {
-			if show(c, &sel) {
+			if show(c, sel) {
 				changed = true
 			}
 		}, DriverOptions{Width: 900, Height: 400})
@@ -99,7 +101,7 @@ func TestV4SelIndexGroupsIdentical(t *testing.T) {
 		var out []step
 		snap := func() {
 			img := d.Frame()
-			out = append(out, step{fmt.Sprint(sel), changed, bytes.Clone(img.Pix), d.AccessibilityTree().Dump()})
+			out = append(out, step{fmt.Sprint(sel.Peek()), changed, bytes.Clone(img.Pix), d.AccessibilityTree().Dump()})
 			changed = false
 		}
 		snap()
@@ -154,10 +156,10 @@ func TestV4SelIndexSameBuildDuplicates(t *testing.T) {
 	opts = append(opts, Option{Label: "dupA", Value: "dup"}, Option{Label: "dupB", Value: "dup"})
 	kinds := []struct {
 		name string
-		show func(c *Context, sel *[]string)
+		show func(c *Context, sel *Signal[[]string])
 	}{
-		{"CheckboxGroup", func(c *Context, sel *[]string) { CheckboxGroup(c, sel, opts) }},
-		{"ToggleGroup", func(c *Context, sel *[]string) { ToggleGroup(c, sel, opts) }},
+		{"CheckboxGroup", func(c *Context, sel *Signal[[]string]) { CheckboxGroup(c, sel, opts) }},
+		{"ToggleGroup", func(c *Context, sel *Signal[[]string]) { ToggleGroup(c, sel, opts) }},
 	}
 	for _, k := range kinds {
 		for _, tc := range []struct{ start, want []string }{
@@ -170,8 +172,8 @@ func TestV4SelIndexSameBuildDuplicates(t *testing.T) {
 			start := tc.start
 			run := func(min int) string {
 				selIndexMin = min
-				sel := append([]string(nil), start...)
-				d := NewDriver(func(c *Context) { k.show(c, &sel) }, DriverOptions{Width: 900, Height: 400})
+				sel := NewSignal(append([]string(nil), start...))
+				d := NewDriver(func(c *Context) { k.show(c, sel) }, DriverOptions{Width: 900, Height: 400})
 				d.Settle()
 				ra, okA := d.Find("dupA")
 				rb, okB := d.Find("dupB")
@@ -185,7 +187,7 @@ func TestV4SelIndexSameBuildDuplicates(t *testing.T) {
 				}
 				d.Frame()
 				d.Settle()
-				return fmt.Sprint(sel)
+				return fmt.Sprint(sel.Peek())
 			}
 			scan, set := run(1<<30), run(0)
 			if want := fmt.Sprint(tc.want); scan != want || set != want {

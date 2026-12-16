@@ -180,7 +180,7 @@ func (w *CascaderW) inheritCheck(key string) {
 		return
 	}
 	k := -1
-	for i, p := range *w.multi {
+	for i, p := range w.multi.Get(w.c) {
 		if casKey(p) == key {
 			k = i
 			break
@@ -189,7 +189,7 @@ func (w *CascaderW) inheritCheck(key string) {
 	if k < 0 {
 		return
 	}
-	path := append([]string(nil), (*w.multi)[k]...)
+	path := append([]string(nil), (w.multi.Get(w.c))[k]...)
 	o, ok := w.casFindPath(path)
 	if !ok {
 		return
@@ -198,7 +198,7 @@ func (w *CascaderW) inheritCheck(key string) {
 	if len(ls) == 1 && casKey(ls[0]) == key {
 		return // loaded no children: a leaf after all
 	}
-	out := append(append([][]string(nil), (*w.multi)[:k]...), (*w.multi)[k+1:]...)
+	out := append(append([][]string(nil), (w.multi.Get(w.c))[:k]...), (w.multi.Get(w.c))[k+1:]...)
 	set := map[string]bool{}
 	for _, p := range out {
 		set[casKey(p)] = true
@@ -208,7 +208,7 @@ func (w *CascaderW) inheritCheck(key string) {
 			out = append(out, l)
 		}
 	}
-	*w.multi = out
+	w.multi.Set(out)
 	w.changed = true
 }
 

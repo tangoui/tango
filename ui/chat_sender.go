@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -60,14 +61,14 @@ type SenderW struct {
 	st          *senderState
 	z           *lazy
 	loc         *Locale
-	val         *string
+	val         *Signal[string]
 	placeholder string
 	name        string
 	minR, maxR  int
 	maxLen      int
 	loading     bool
 	disabled    bool
-	files       *[]ChatAttachment
+	files       *Signal[[]ChatAttachment]
 	attach      bool
 	triggers    []senderTrigger
 	toolbar     func()
@@ -89,7 +90,7 @@ type SenderW struct {
 //	s := ui.Sender(c, &draft).Loading(busy).Commands(cmds)
 //	if s.Submitted() { send(draft); draft = "" }
 //	if s.Stopped() { cancel() }
-func Sender(c *Context, val *string) *SenderW {
+func Sender(c *Context, val *Signal[string]) *SenderW {
 	th := c.ThemeFor(theme.CompChat)
 	tk := &th.Components.Chat
 	w := &SenderW{c: c, val: val, minR: 1, maxR: 8, loc: c.Locale(), removed: -1}
@@ -136,7 +137,7 @@ func (w *SenderW) Disabled(on bool) *SenderW {
 
 // Attachments shows *files as removable chips above the editor; a click on
 // a chip's remove button deletes it from the slice (see Removed).
-func (w *SenderW) Attachments(files *[]ChatAttachment) *SenderW { w.files = files; return w }
+func (w *SenderW) Attachments(files *Signal[[]ChatAttachment]) *SenderW { w.files = files; return w }
 
 // AttachButton shows a paperclip button in the toolbar (see
 // AttachClicked; the application opens its file dialog).
@@ -199,7 +200,7 @@ func (w *SenderW) Picked() (prefix string, o Option, ok bool) {
 func (w *SenderW) ID() ID { return hashID(w.frame.id, "editor") }
 
 func (w *SenderW) semantics(s *a11y.Node) {
-	s.Value, s.Placeholder = *w.val, w.placeholder
+	s.Value, s.Placeholder = w.val.Get(w.c), w.placeholder
 	if s.Name == "" {
 		s.Name = w.placeholder
 	}
@@ -219,7 +220,7 @@ func (w *SenderW) measureText(maxW, _ float32) geom.Size {
 	if geom.IsInf(maxW) {
 		maxW = 200
 	}
-	h := text.Shape(*w.val, w.font(), text.Options{MaxWidth: maxW}).Height
+	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: maxW}).Height
 	return geom.Size{W: maxW, H: max(w.lineH(), h)}
 }
 
@@ -229,14 +230,14 @@ func (w *SenderW) rows() int {
 		wid = r.W
 	}
 	lh := w.lineH()
-	h := text.Shape(*w.val, w.font(), text.Options{MaxWidth: wid}).Height
+	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid}).Height
 	n := int((max(h, lh) + lh/2) / lh)
 	return max(w.minR, min(n, w.maxR))
 }
 
 // canSend reports whether there is something to send.
 func (w *SenderW) canSend() bool {
-	return !w.disabled && !w.loading && (strings.TrimSpace(*w.val) != "" || (w.files != nil && len(*w.files) > 0))
+	return !w.disabled && !w.loading && (strings.TrimSpace(w.val.Get(w.c)) != "" || (w.files != nil && len(w.files.Get(w.c)) > 0))
 }
 
 func (w *SenderW) build() {
@@ -246,7 +247,7 @@ func (w *SenderW) build() {
 	if w.header != nil {
 		Column(c, w.header, layout.Gap(6))
 	}
-	if w.files != nil && len(*w.files) > 0 {
+	if w.files != nil && len(w.files.Get(w.c)) > 0 {
 		w.buildFiles(th, tk)
 	}
 	view := float32(w.rows()) * w.lineH()
@@ -286,7 +287,7 @@ func (w *SenderW) edit() {
 	c, st := w.c, w.st
 	id := w.ed.id
 	if w.frameIA.PressedNow && !w.edIA.PressedNow {
-		n := utf8.RuneCountInString(*w.val)
+		n := utf8.RuneCountInString(w.val.Get(w.c))
 		st.edit.cur, st.edit.anc, st.edit.wasFocused = n, n, true
 		c.SetFocus(id)
 	}
@@ -321,7 +322,14 @@ func (w *SenderW) edit() {
 		w.stopped = true
 	}
 	st.edit.hints.Enter = input.EnterSend
-	res := c.processEdit(id, &st.edit, w.val, editConfig{multiline: true, maxLen: w.maxLen}, w.edIA)
+	value := w.val.Get(c)
+	if w.changed {
+		value = w.val.Peek()
+	}
+	res := c.processEdit(id, &st.edit, &value, editConfig{multiline: true, maxLen: w.maxLen}, w.edIA)
+	if res.changed {
+		w.val.Set(value)
+	}
 	if res.changed {
 		w.changed = true
 	}
@@ -357,7 +365,7 @@ func (w *SenderW) edit() {
 func (w *SenderW) reveal() {
 	c, st := w.c, w.st
 	e := &st.edit
-	n := len(*w.val)
+	n := len(w.val.Peek())
 	if c.focusID() != w.ed.id || (e.cur == st.lastCur && n == st.lastLen) {
 		st.lastCur, st.lastLen = e.cur, n
 		return
@@ -367,8 +375,8 @@ func (w *SenderW) reveal() {
 	if r, ok := c.rects[w.ed.id]; ok && r.W > 0 {
 		wid = r.W
 	}
-	lay := text.Shape(*w.val, w.font(), text.Options{MaxWidth: wid})
-	_, top, h := lay.Caret(clampIdx(e.cur, utf8.RuneCountInString(*w.val)))
+	lay := text.Shape(w.val.Peek(), w.font(), text.Options{MaxWidth: wid})
+	_, top, h := lay.Caret(clampIdx(e.cur, utf8.RuneCountInString(w.val.Peek())))
 	view := float64(w.sb.n.ln.Height)
 	s := w.sb.s
 	y := s.off.Y
@@ -390,7 +398,7 @@ func (w *SenderW) trigger() (pos int, tr *senderTrigger, query string) {
 	if len(w.triggers) == 0 {
 		return -1, nil, ""
 	}
-	rs := []rune(*w.val)
+	rs := []rune(w.val.Peek())
 	cur := clampIdx(w.st.edit.cur, len(rs))
 	if w.st.edit.hasSel() {
 		return -1, nil, ""
@@ -422,11 +430,11 @@ func (w *SenderW) insert(pos int, tr *senderTrigger, o Option) {
 	if pos < 0 || tr == nil || o.Disabled {
 		return
 	}
-	rs := []rune(*w.val)
+	rs := []rune(w.val.Peek())
 	cur := clampIdx(w.st.edit.cur, len(rs))
 	ins := []rune(tr.prefix + o.Value + " ")
 	nr := append(append(append([]rune(nil), rs[:pos]...), ins...), rs[cur:]...)
-	*w.val = string(nr)
+	w.val.Set(string(nr))
 	w.st.edit.cur = pos + len(ins)
 	w.st.edit.anc = w.st.edit.cur
 	w.st.pop.open = false
@@ -486,7 +494,7 @@ func (w *SenderW) paintOption(l *paint.List, r geom.Rect, prefix string, o Optio
 
 func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 	c := w.c
-	files := *w.files
+	files := w.files.Get(w.c)
 	ScrollH(c, func() {
 		for i := range files {
 			f := files[i]
@@ -552,7 +560,7 @@ func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 					}, layout.Gap(0), layout.MinW(0))
 					if !w.disabled && IconButton(c, icon.Close, w.loc.RemoveItem(f.Name)).Size(20, 12).Clicked() {
 						w.removed = i
-						*w.files = append(append([]ChatAttachment(nil), files[:i]...), files[i+1:]...)
+						w.files.Set(append(slices.Clone(append([]ChatAttachment(nil), files[:i]...)), files[i+1:]...))
 						c.invalid = true
 					}
 				})
@@ -634,7 +642,7 @@ func (w *SenderW) paintText(l *paint.List, r geom.Rect) {
 	if w.disabled {
 		col = th.TextDisabled
 	}
-	c.paintEditor(l, r, w.ed.id, &w.st.edit, *w.val, w.font(), col, w.placeholder, false, true)
+	c.paintEditor(l, r, w.ed.id, &w.st.edit, w.val.Peek(), w.font(), col, w.placeholder, false, true)
 }
 
 // filterOpts returns a case-insensitive substring filter over opts' values

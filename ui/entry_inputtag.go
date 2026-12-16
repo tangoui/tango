@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -19,7 +20,7 @@ type InputTagW struct {
 
 	c          *Context
 	box        *selector
-	val        *[]string
+	val        *Signal[[]string]
 	maxTags    int
 	changed    bool
 	added      string
@@ -46,7 +47,7 @@ type inputTagState struct {
 var defaultTagSeparators = []string{",", "，"} // i18n:ok separators typed by the user, not interface text
 
 // InputTag adds a tag input bound to *val.
-func InputTag(c *Context, val *[]string) *InputTagW {
+func InputTag(c *Context, val *Signal[[]string]) *InputTagW {
 	w := &InputTagW{c: c, val: val}
 	w.box = newSelector(c, "inputtag")
 	w.box.arrow = false
@@ -158,10 +159,11 @@ func (w *InputTagW) Added() string { w.z.run(); return w.added }
 
 func (w *InputTagW) add(s string) bool {
 	s = strings.TrimSpace(s)
-	if s == "" || contains(*w.val, s) || (w.maxTags > 0 && len(*w.val) >= w.maxTags) {
+	values := w.val.Peek()
+	if s == "" || contains(values, s) || (w.maxTags > 0 && len(values) >= w.maxTags) {
 		return false
 	}
-	*w.val = append(append([]string(nil), *w.val...), s)
+	w.val.Set(append(slices.Clone(values), s))
 	w.changed, w.added = true, s
 	w.c.invalid = true
 	return true
@@ -169,7 +171,7 @@ func (w *InputTagW) add(s string) bool {
 
 func (w *InputTagW) finish() {
 	c, b := w.c, w.box
-	b.build(*w.val)
+	b.build(w.val.Get(w.c))
 	b.ed.aHidden = false
 	b.ed.setRole(a11y.RoleTextbox).fill(w)
 	if w.name != "" {
@@ -183,11 +185,11 @@ func (w *InputTagW) finish() {
 	if w.draggable && w.dragTags(st) {
 		b.removed = -1 // a drop released on a tag's close icon is no click
 	}
-	if b.removed >= 0 && b.removed < len(*w.val) {
-		*w.val = msWithout(*w.val, (*w.val)[b.removed])
+	if b.removed >= 0 && b.removed < len(w.val.Get(w.c)) {
+		w.val.Set(msWithout(w.val.Get(w.c), (w.val.Get(w.c))[b.removed]))
 		w.changed = true
 	} else if b.clearClicked() {
-		*w.val = nil
+		w.val.Set(nil)
 		b.st.query = ""
 		w.changed = true
 	}
@@ -220,12 +222,12 @@ func (w *InputTagW) finish() {
 			if k.Key != addKey {
 				continue // Enter does nothing with the Space trigger
 			}
-			if w.add(b.st.query) || strings.TrimSpace(b.st.query) == "" || contains(*w.val, strings.TrimSpace(b.st.query)) {
+			if w.add(b.st.query) || strings.TrimSpace(b.st.query) == "" || contains(w.val.Get(w.c), strings.TrimSpace(b.st.query)) {
 				b.st.query = ""
 			}
 		case input.KeyBackspace:
-			if n := len(*w.val); n > 0 {
-				*w.val = append([]string(nil), (*w.val)[:n-1]...)
+			if n := len(w.val.Get(w.c)); n > 0 {
+				w.val.Set(append(slices.Clone([]string(nil)), (w.val.Get(w.c))[:n-1]...))
 				w.changed = true
 			}
 		}
@@ -254,7 +256,7 @@ func (w *InputTagW) finish() {
 // the pointer, and the release moves the tag. It reports a drop this frame.
 func (w *InputTagW) dragTags(st *inputTagState) bool {
 	c, b := w.c, w.box
-	shown := len(*w.val)
+	shown := len(w.val.Get(w.c))
 	if b.maxCount > 0 && shown > b.maxCount {
 		shown = b.maxCount
 	}
@@ -269,13 +271,13 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 	if st.drag {
 		if c.activeID() != st.src {
 			// Released (or cancelled).
-			if c.released[st.src] && st.from < len(*w.val) {
+			if c.released[st.src] && st.from < len(w.val.Get(w.c)) {
 				to := st.to
 				if to > st.from {
 					to--
 				}
 				if to != st.from {
-					*w.val = moveTag(*w.val, st.from, to)
+					w.val.Set(moveTag(w.val.Get(w.c), st.from, to))
 					w.changed = true
 					c.invalid = true
 				}

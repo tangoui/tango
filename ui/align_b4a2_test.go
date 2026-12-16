@@ -377,9 +377,9 @@ func a2Card(t *testing.T, d *Driver, label string) geom.Rect {
 func TestCheckCardContentPadding(t *testing.T) {
 	_, d := a2Ant(1200, 400, func(c *Context) {
 		Row(c, func() {
-			CheckCard(c, "Smol", new(bool)).Small().Show()
-			CheckCard(c, "Mid", new(bool)).Show()
-			CheckCard(c, "Big", new(bool)).Large().Show()
+			CheckCard(c, "Smol", NewSignal[bool](false)).Small().Show()
+			CheckCard(c, "Mid", NewSignal[bool](false)).Show()
+			CheckCard(c, "Big", NewSignal[bool](false)).Large().Show()
 		}, layout.AlignItems(layout.AlignStart), layout.Gap(16))
 	})
 	for _, s := range []string{"Smol", "Mid", "Big"} {
@@ -398,7 +398,7 @@ func TestCheckCardContentPadding(t *testing.T) {
 // colorTextHeading (pro/CheckCard/style.js `&-title`).
 func TestCheckCardTitleSize(t *testing.T) {
 	th, d := a2Ant(900, 300, func(c *Context) {
-		CheckCard(c, "Large", new(bool)).Large().Show()
+		CheckCard(c, "Large", NewSignal[bool](false)).Large().Show()
 	})
 	r := pro2MustFind(t, d, "Large")
 	if !a2Near(r.H, th.LineHeightFor(th.FontSize)) {
@@ -412,7 +412,7 @@ func TestCheckCardTitleSize(t *testing.T) {
 // TestCheckCardRadius: borderRadius (6), not borderRadiusLG.
 func TestCheckCardRadius(t *testing.T) {
 	th, d := a2Ant(600, 300, func(c *Context) {
-		CheckCard(c, "Round", new(bool)).Show()
+		CheckCard(c, "Round", NewSignal[bool](false)).Show()
 	})
 	card := a2Card(t, d, "Round")
 	for _, op := range d.r.List().Ops {
@@ -431,11 +431,12 @@ func TestCheckCardRadius(t *testing.T) {
 // colorPrimary; colorTextDisabled when disabled
 // (pro/CheckCard/style.js genCheckedAfterBase, `&-checked&-disabled`).
 func TestCheckCardCheckedCorner(t *testing.T) {
-	on, dis := true, true
+	on := NewSignal[bool](true)
+	dis := NewSignal[bool](true)
 	th, d := a2Ant(900, 300, func(c *Context) {
 		Row(c, func() {
-			CheckCard(c, "On", &on).Show()
-			CheckCard(c, "OnDisabled", &dis).Disabled(true).Show()
+			CheckCard(c, "On", on).Show()
+			CheckCard(c, "OnDisabled", dis).Disabled(true).Show()
 		}, layout.AlignItems(layout.AlignStart), layout.Gap(16))
 	})
 	check := func(label string, col theme.Color) {
@@ -460,9 +461,9 @@ func TestCheckCardCheckedCorner(t *testing.T) {
 // TestCheckCardDisabledLook: disabled background colorBgContainerDisabled,
 // border colorBorder also when checked (proCheckCardDisabled).
 func TestCheckCardDisabledLook(t *testing.T) {
-	on := true
+	on := NewSignal[bool](true)
 	th, d := a2Ant(600, 300, func(c *Context) {
-		CheckCard(c, "Dis", &on).Disabled(true).Show()
+		CheckCard(c, "Dis", on).Disabled(true).Show()
 	})
 	card := a2Card(t, d, "Dis")
 	bg, border := false, false
@@ -486,15 +487,15 @@ func TestCheckCardDisabledLook(t *testing.T) {
 // TestCheckCardLoading: loading shows a 4-row skeleton padded paddingMD
 // (20) and ignores clicks (`if (!cardLoading && !disabled)`).
 func TestCheckCardLoading(t *testing.T) {
-	on := false
+	on := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { CheckCard(c, "Busy", &on).Loading(true).Show() }, layout.Pad(10))
+		Column(c, func() { CheckCard(c, "Busy", on).Loading(true).Show() }, layout.Pad(10))
 	}, DriverOptions{Width: 600, Height: 400, Accessibility: true})
 	d.Settle()
 	card := a2Card(t, d, "Busy")
 	d.Click(card.Center())
 	d.Settle()
-	if on {
+	if on.Peek() {
 		t.Fatal("loading card toggled")
 	}
 	n, ok := d.A11yFind(a11y.RoleCheckbox, "Busy")
@@ -541,8 +542,8 @@ func TestCheckCardDefaultChecked(t *testing.T) {
 func TestCheckCardAvatar(t *testing.T) {
 	_, d := a2Ant(1200, 400, func(c *Context) {
 		Row(c, func() {
-			CheckCard(c, "SmallAv", new(bool)).Avatar("S").Small().Show()
-			CheckCard(c, "WithDesc", new(bool)).Avatar("W").Description("text").Show()
+			CheckCard(c, "SmallAv", NewSignal[bool](false)).Avatar("S").Small().Show()
+			CheckCard(c, "WithDesc", NewSignal[bool](false)).Avatar("W").Description("text").Show()
 		}, layout.AlignItems(layout.AlignStart), layout.Gap(16))
 	})
 	av := a2Node(d, "S")
@@ -566,7 +567,7 @@ func TestCheckCardAvatar(t *testing.T) {
 // (`-header-left gap`).
 func TestCheckCardSubTitle(t *testing.T) {
 	_, d := a2Ant(600, 300, func(c *Context) {
-		CheckCard(c, "Main", new(bool)).SubTitle("Sub").Show()
+		CheckCard(c, "Main", NewSignal[bool](false)).SubTitle("Sub").Show()
 	})
 	m, s := pro2MustFind(t, d, "Main"), pro2MustFind(t, d, "Sub")
 	if !a2Near(s.X-m.Right(), 12) || !a2Near(s.Y, m.Y) {
@@ -577,7 +578,7 @@ func TestCheckCardSubTitle(t *testing.T) {
 // TestCheckCardCover: cover mode pads paddingXXS (4).
 func TestCheckCardCover(t *testing.T) {
 	_, d := a2Ant(600, 300, func(c *Context) {
-		CheckCard(c, "Cov", new(bool)).Cover(func() {
+		CheckCard(c, "Cov", NewSignal[bool](false)).Cover(func() {
 			Custom(c, func(_, _ float32) geom.Size { return geom.Size{W: 100, H: 60} }, nil).Label("Pic").Semantics(a11y.RoleImage, "Pic")
 		}).Show()
 	})
@@ -591,7 +592,7 @@ func TestCheckCardCover(t *testing.T) {
 // below the meta; actions add the ProCard action bar.
 func TestCheckCardContentActions(t *testing.T) {
 	_, d := a2Ant(600, 400, func(c *Context) {
-		CheckCard(c, "Host", new(bool)).Content(func() { Text(c, "Inner") }).
+		CheckCard(c, "Host", NewSignal[bool](false)).Content(func() { Text(c, "Inner") }).
 			Actions(func() { Text(c, "Act1") }, func() { Text(c, "Act2") }).Show()
 	})
 	card, title, inner := a2Card(t, d, "Host"), pro2MustFind(t, d, "Host"), pro2MustFind(t, d, "Inner")
@@ -607,11 +608,12 @@ func TestCheckCardContentActions(t *testing.T) {
 // TestCheckCardKeyboardA11y: focusable, Enter toggles; disabled is
 // exposed and not reachable.
 func TestCheckCardKeyboardA11y(t *testing.T) {
-	on, off := false, false
+	on := NewSignal[bool](false)
+	off := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			CheckCard(c, "Kb", &on).Show()
-			CheckCard(c, "Off", &off).Disabled(true).Show()
+			CheckCard(c, "Kb", on).Show()
+			CheckCard(c, "Off", off).Disabled(true).Show()
 		}, layout.Pad(10))
 	}, DriverOptions{Width: 600, Height: 400, Accessibility: true})
 	d.Settle()
@@ -619,14 +621,14 @@ func TestCheckCardKeyboardA11y(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if !on {
+	if !on.Peek() {
 		t.Fatal("Enter did not toggle")
 	}
 	d.Key(input.KeyTab, 0)
 	d.Settle()
 	d.Key(input.KeySpace, 0)
 	d.Settle()
-	if off {
+	if off.Peek() {
 		t.Fatal("disabled card reached by keyboard")
 	}
 	if n, ok := d.A11yFind(a11y.RoleCheckbox, "Off"); !ok || n.States&a11y.Disabled == 0 {
@@ -691,9 +693,9 @@ func TestCheckCardGroupTitleFallback(t *testing.T) {
 // TestCheckCardGroupLoading: a loading group shows every card loading,
 // unchecked and not clickable.
 func TestCheckCardGroupLoading(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { CheckCardGroup(c, a2Opts).Value(&v).Loading(true).Show() }, layout.Pad(10))
+		Column(c, func() { CheckCardGroup(c, a2Opts).Value(v).Loading(true).Show() }, layout.Pad(10))
 	}, DriverOptions{Width: 1100, Height: 400, Accessibility: true})
 	d.Settle()
 	if n, ok := d.A11yFind(a11y.RoleRadio, "Alpha"); !ok || n.States&a11y.Checked != 0 {
@@ -701,8 +703,8 @@ func TestCheckCardGroupLoading(t *testing.T) {
 	}
 	d.Click(a2Card(t, d, "Beta").Center())
 	d.Settle()
-	if v != "a" {
-		t.Fatalf("loading group changed to %q", v)
+	if v.Peek() != "a" {
+		t.Fatalf("loading group changed to %q", v.Peek())
 	}
 }
 
@@ -723,10 +725,10 @@ func TestCheckCardGroupBorderless(t *testing.T) {
 // collapsible sub group (SubCheckCardGroup): title row, then the cards;
 // clicking the title folds them.
 func TestCheckCardGroupChildren(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	opts := []CheckCardOption{{Value: "g", Title: "Group", Children: []CheckCardOption{{Value: "k1", Title: "Kid1"}, {Value: "k2", Title: "Kid2"}}}}
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { CheckCardGroup(c, opts).Value(&v).Show() }, layout.Pad(10))
+		Column(c, func() { CheckCardGroup(c, opts).Value(v).Show() }, layout.Pad(10))
 	}, DriverOptions{Width: 1100, Height: 500, Accessibility: true})
 	d.Settle()
 	head := pro2MustFind(t, d, "Group")
@@ -739,8 +741,8 @@ func TestCheckCardGroupChildren(t *testing.T) {
 	}
 	d.ClickLabel("Kid2")
 	d.Settle()
-	if v != "k2" {
-		t.Fatalf("child selection %q", v)
+	if v.Peek() != "k2" {
+		t.Fatalf("child selection %q", v.Peek())
 	}
 	d.Click(head.Center())
 	d.Settle()
@@ -752,10 +754,10 @@ func TestCheckCardGroupChildren(t *testing.T) {
 // TestCheckCardGroupBody: CheckCards built inside Body follow the group
 // by Value (CheckCardGroupContext).
 func TestCheckCardGroupBody(t *testing.T) {
-	v := "p"
+	v := NewSignal[string]("p")
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			CheckCardGroup(c, nil).Value(&v).Body(func() {
+			CheckCardGroup(c, nil).Value(v).Body(func() {
 				CheckCard(c, "Pear", nil).Value("p").Description("fruit").Show()
 				CheckCard(c, "Quince", nil).Value("q").Extra(func() { Text(c, "x") }).Show()
 			})
@@ -767,8 +769,8 @@ func TestCheckCardGroupBody(t *testing.T) {
 	}
 	d.ClickLabel("Quince")
 	d.Settle()
-	if v != "q" {
-		t.Fatalf("group value %q", v)
+	if v.Peek() != "q" {
+		t.Fatalf("group value %q", v.Peek())
 	}
 	if _, ok := d.A11yFind(a11y.RoleRadioGroup, ""); !ok {
 		t.Fatal("no radio group")
@@ -781,7 +783,7 @@ func TestCheckCardGroupBody(t *testing.T) {
 // TestAlignB4A2Themes builds every new piece in the six built-in themes.
 func TestAlignB4A2Themes(t *testing.T) {
 	for _, th := range theme.BuiltinThemes() {
-		v := "a"
+		v := NewSignal[string]("a")
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
 				StatisticCardGroup(c).Body(func() {
@@ -791,7 +793,7 @@ func TestAlignB4A2Themes(t *testing.T) {
 				ProStatistic(c, "Three").ValueText("3").Show()
 				StatisticCardOperation(c, "+")
 				StatisticCardDivider(c, "horizontal")
-				CheckCardGroup(c, a2Opts).Value(&v).Show()
+				CheckCardGroup(c, a2Opts).Value(v).Show()
 				CheckCard(c, "Solo", nil).SubTitle("s").DefaultChecked(true).Show()
 			}, layout.Pad(10), layout.Gap(8))
 		}, DriverOptions{Width: 1100, Height: 900, Theme: th, Accessibility: true})

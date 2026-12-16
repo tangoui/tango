@@ -7,17 +7,17 @@ import (
 )
 
 var moreTagDemo struct {
-	basic [3]bool
-	hot   [4]bool
-	typed [5]bool
-	dis   [2]bool
+	basic [3]*ui.Signal[bool]
+	hot   [4]*ui.Signal[bool]
+	typed [5]*ui.Signal[bool]
+	dis   [2]*ui.Signal[bool]
 }
 
 func moreTagReset() {
-	moreTagDemo.basic = [3]bool{true, false, false}
-	moreTagDemo.hot = [4]bool{false, true, true, false}
-	moreTagDemo.typed = [5]bool{true, true, true, true, true}
-	moreTagDemo.dis = [2]bool{true, false}
+	moreTagDemo.basic = [3]*ui.Signal[bool]{ui.NewSignal(true), ui.NewSignal(false), ui.NewSignal(false)}
+	moreTagDemo.hot = [4]*ui.Signal[bool]{ui.NewSignal(false), ui.NewSignal(true), ui.NewSignal(true), ui.NewSignal(false)}
+	moreTagDemo.typed = [5]*ui.Signal[bool]{ui.NewSignal(true), ui.NewSignal(true), ui.NewSignal(true), ui.NewSignal(true), ui.NewSignal(true)}
+	moreTagDemo.dis = [2]*ui.Signal[bool]{ui.NewSignal(true), ui.NewSignal(false)}
 }
 
 func init() {
@@ -28,7 +28,7 @@ func init() {
 			gallery.Demo(c, "基本用法", "点击切换选中状态，类似 Checkbox。", func() {
 				moreRow(c, func() {
 					for i, l := range []string{"Tag1", "Tag2", "Tag3"} {
-						ui.CheckableTag(c, l, &s.basic[i])
+						ui.CheckableTag(c, l, s.basic[i])
 					}
 				})
 			})
@@ -36,22 +36,22 @@ func init() {
 				moreRow(c, func() {
 					ui.Text(c, "分类：").Secondary()
 					for i, l := range []string{"电影", "图书", "音乐", "体育"} {
-						ui.CheckableTag(c, l, &s.hot[i])
+						ui.CheckableTag(c, l, s.hot[i])
 					}
 				})
 			})
 			gallery.Demo(c, "类型与图标", "Type 指定选中态色板；Icon 在文字前放图标。", func() {
 				moreRow(c, func() {
 					for i, ty := range []string{"primary", "success", "info", "warning", "error"} {
-						ui.CheckableTag(c, ty, &s.typed[i]).Type(ty)
+						ui.CheckableTag(c, ty, s.typed[i]).Type(ty)
 					}
-					ui.CheckableTag(c, "收藏", &s.basic[2]).Icon(icon.Star)
+					ui.CheckableTag(c, "收藏", s.basic[2]).Icon(icon.Star)
 				})
 			})
 			gallery.Demo(c, "禁用", "", func() {
 				moreRow(c, func() {
-					ui.CheckableTag(c, "已选禁用", &s.dis[0]).Disabled(true)
-					ui.CheckableTag(c, "未选禁用", &s.dis[1]).Disabled(true)
+					ui.CheckableTag(c, "已选禁用", s.dis[0]).Disabled(true)
+					ui.CheckableTag(c, "未选禁用", s.dis[1]).Disabled(true)
 				})
 			})
 		},

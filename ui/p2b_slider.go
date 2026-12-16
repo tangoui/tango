@@ -46,8 +46,8 @@ type SliderW struct {
 	c        *Context
 	n        *node // the slider row / column
 	track    *node
-	val      *float64
-	hi       *float64 // range end (nil: single value)
+	val      *Signal[float64]
+	hi       *Signal[float64] // range end (nil: single value)
 	min, max float64
 	step     float64
 	disabled bool
@@ -91,7 +91,7 @@ const (
 //	ui.Slider(c, &v, 0, 100).Marks(map[float64]string{0: "0°C", 100: "100°C"}).Tooltip(nil)
 //	ui.Slider(c, &v, 0, 100).Vertical(200)
 //	ui.Slider(c, &v, 0, 10).Step(0.5).WithInput()
-func Slider(c *Context, val *float64, min, max float64) *SliderW {
+func Slider(c *Context, val *Signal[float64], min, max float64) *SliderW {
 	w := &SliderW{c: c, val: val, min: min, max: max, step: 1, loc: c.Locale()}
 	w.th = c.ThemeFor(theme.CompSlider)
 	w.tk = &w.th.Components.Slider
@@ -132,12 +132,12 @@ func Slider(c *Context, val *float64, min, max float64) *SliderW {
 
 // SliderRange adds a two-handle slider bound to *lo and *hi (Ant range,
 // Element range).
-func SliderRange(c *Context, lo, hi *float64, min, max float64) *SliderW {
+func SliderRange(c *Context, lo *Signal[float64], hi *Signal[float64], min, max float64) *SliderW {
 	return Slider(c, lo, min, max).Range(hi)
 }
 
 // Range turns the slider into a range: *val is the start, *hi the end.
-func (w *SliderW) Range(hi *float64) *SliderW { w.hi = hi; return w }
+func (w *SliderW) Range(hi *Signal[float64]) *SliderW { w.hi = hi; return w }
 
 // Step sets the value granularity (0: continuous).
 func (w *SliderW) Step(s float64) *SliderW { w.step = s; return w }
@@ -241,9 +241,9 @@ func (w *SliderW) off() bool { return w.disabled || w.n.disabled }
 // value returns handle i's value.
 func (w *SliderW) value(i int) float64 {
 	if i == 1 && w.hi != nil {
-		return *w.hi
+		return w.hi.Get(w.c)
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // limits returns the range handle i may move in.
@@ -260,9 +260,9 @@ func (w *SliderW) limits(i int) (lo, hi float64) {
 	}
 	if w.hi != nil {
 		if i == 0 {
-			hi = math.Min(hi, *w.hi)
+			hi = math.Min(hi, w.hi.Get(w.c))
 		} else {
-			lo = math.Max(lo, *w.val)
+			lo = math.Max(lo, w.val.Get(w.c))
 		}
 	}
 	return lo, hi
@@ -300,8 +300,8 @@ func (w *SliderW) set(i int, v float64) {
 	if i == 1 && w.hi != nil {
 		p = w.hi
 	}
-	if v != *p {
-		*p = v
+	if v != p.Get(w.c) {
+		p.Set(v)
 		w.changed = true
 		w.c.invalid = true
 	}
@@ -315,10 +315,10 @@ func (w *SliderW) pushOther(i int) {
 		return
 	}
 	switch {
-	case i == 0 && *w.hi-*w.val < w.push-1e-9:
-		*w.hi = math.Min(w.max, *w.val+w.push)
-	case i == 1 && *w.hi-*w.val < w.push-1e-9:
-		*w.val = math.Max(w.min, *w.hi-w.push)
+	case i == 0 && w.hi.Peek()-w.val.Peek() < w.push-1e-9:
+		w.hi.Set(math.Min(w.max, w.val.Peek()+w.push))
+	case i == 1 && w.hi.Peek()-w.val.Peek() < w.push-1e-9:
+		w.val.Set(math.Max(w.min, w.hi.Peek()-w.push))
 	default:
 		return
 	}
@@ -337,11 +337,13 @@ func (w *SliderW) drag(i int, v float64) int {
 	}
 	v = math.Max(w.min, math.Min(w.max, w.snap(v)))
 	switch {
-	case i == 0 && v > *w.hi:
-		*w.val, *w.hi = *w.hi, v
+	case i == 0 && v > w.hi.Get(w.c):
+		w.val.Set(w.hi.Get(w.c))
+		w.hi.Set(v)
 		i = 1
-	case i == 1 && v < *w.val:
-		*w.hi, *w.val = *w.val, v
+	case i == 1 && v < w.val.Get(w.c):
+		w.hi.Set(w.val.Get(w.c))
+		w.val.Set(v)
 		i = 0
 	default:
 		w.set(i, v)
@@ -481,7 +483,7 @@ func (w *SliderW) finish() {
 	if ok && w.ia.PressedNow && tr.Expand(6).Contains(c.pointerPos()) {
 		v := w.fromPoint(tr, c.pointerPos())
 		i := 0
-		if w.hi != nil && math.Abs(v-*w.hi) < math.Abs(v-*w.val) || (w.hi != nil && v > *w.hi) {
+		if w.hi != nil && math.Abs(v-w.hi.Get(w.c)) < math.Abs(v-w.val.Get(w.c)) || (w.hi != nil && v > w.hi.Get(w.c)) {
 			i = 1
 		}
 		w.st.drag = i
@@ -833,9 +835,9 @@ func (w *SliderW) inRange(v float64) bool {
 		}
 		return false
 	}
-	lo, hi := w.min, *w.val
+	lo, hi := w.min, w.val.Get(w.c)
 	if w.hi != nil {
-		lo, hi = *w.val, *w.hi
+		lo, hi = w.val.Get(w.c), w.hi.Get(w.c)
 	}
 	return v >= lo-1e-9 && v <= hi+1e-9
 }
@@ -874,9 +876,9 @@ func (w *SliderW) paint(l *paint.List, r geom.Rect) {
 	radii := geom.Rad(railH / 2)
 	l.Fill(rail, radii, railC)
 	if !w.notIncluded {
-		lo, hi := w.min, *w.val
+		lo, hi := w.min, w.val.Get(w.c)
 		if w.hi != nil {
-			lo, hi = *w.val, *w.hi
+			lo, hi = w.val.Get(w.c), w.hi.Get(w.c)
 		}
 		p0, p1 := w.pos(r, lo), w.pos(r, hi)
 		if w.vertical {

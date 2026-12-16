@@ -791,10 +791,10 @@ func TestCommandFuzzyRank(t *testing.T) {
 }
 
 func TestCommandValueControlled(t *testing.T) {
-	val := "prof"
+	val := NewSignal[string]("prof")
 	changed := false
 	d, _, picked := b3iCommand(t, func(w *CommandW) {
-		w.Value(&val)
+		w.Value(val)
 		changed = changed || w.ValueChanged()
 	})
 	d.Key(input.KeyEnter, 0)
@@ -804,8 +804,8 @@ func TestCommandValueControlled(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0)
 	d.Settle()
-	if val != "bill" || !changed {
-		t.Fatalf("value after Down %q (changed %v), want bill", val, changed)
+	if val.Peek() != "bill" || !changed {
+		t.Fatalf("value after Down %q (changed %v), want bill", val.Peek(), changed)
 	}
 	// Idle frames report no change.
 	for range 3 {
@@ -818,12 +818,12 @@ func TestCommandValueControlled(t *testing.T) {
 }
 
 func TestCommandValueOutOfRange(t *testing.T) {
-	val := "missing"
-	d, _, picked := b3iCommand(t, func(w *CommandW) { w.Value(&val) })
+	val := NewSignal[string]("missing")
+	d, _, picked := b3iCommand(t, func(w *CommandW) { w.Value(val) })
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if *picked != "cal" || val != "cal" {
-		t.Fatalf("unknown value: picked %q value %q, want the first item", *picked, val)
+	if *picked != "cal" || val.Peek() != "cal" {
+		t.Fatalf("unknown value: picked %q value %q, want the first item", *picked, val.Peek())
 	}
 }
 
@@ -855,15 +855,15 @@ func TestCommandShouldFilterAndFilter(t *testing.T) {
 }
 
 func TestCommandSearchBinding(t *testing.T) {
-	q := "bil"
-	d, w, _ := b3iCommand(t, func(w *CommandW) { w.Search(&q) })
+	q := NewSignal[string]("bil")
+	d, w, _ := b3iCommand(t, func(w *CommandW) { w.Search(q) })
 	if _, ok := d.Find("Calendar"); ok {
 		t.Fatal("bound search not applied")
 	}
 	d.Type("x")
 	d.Settle()
-	if q != "bilx" || w.Query() != "bilx" {
-		t.Fatalf("search binding %q / %q", q, w.Query())
+	if q.Peek() != "bilx" || w.Query() != "bilx" {
+		t.Fatalf("search binding %q / %q", q.Peek(), w.Query())
 	}
 }
 

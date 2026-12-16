@@ -320,9 +320,9 @@ func TestCarouselOutOfRangeNoAnim(t *testing.T) {
 // "Today" button after the year / month selects (select-controller.vue),
 // which selects today.
 func TestCalendarSelectToday(t *testing.T) {
-	val := time.Date(2020, 3, 5, 0, 0, 0, 0, time.UTC)
+	val := NewSignal[time.Time](time.Date(2020, 3, 5, 0, 0, 0, 0, time.UTC))
 	d := NewDriver(func(c *Context) {
-		Calendar(c, &val).ControllerType("select")
+		Calendar(c, val).ControllerType("select")
 	}, DriverOptions{Width: 900, Height: 900, Theme: theme.ElementPlus()})
 	d.Frame()
 	if err := d.ClickLabel(ZhCN.Today); err != nil {
@@ -330,8 +330,8 @@ func TestCalendarSelectToday(t *testing.T) {
 	}
 	d.Frame()
 	now := d.Now()
-	if val.Year() != now.Year() || val.YearDay() != now.YearDay() {
-		t.Fatalf("Today picked %v, want %v", val, now)
+	if val.Peek().Year() != now.Year() || val.Peek().YearDay() != now.YearDay() {
+		t.Fatalf("Today picked %v, want %v", val.Peek(), now)
 	}
 }
 

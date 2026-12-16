@@ -128,7 +128,7 @@ func (w *InputNumberW) paintHandlesShadcn(l *paint.List, r geom.Rect) {
 func (w *CheckableTagW) paintShadcn(l *paint.List, r geom.Rect, font text.Style, padX, is float32) {
 	th := w.c.Theme
 	rad := geom.Rad(th.Radius)
-	on := *w.val
+	on := w.checked
 	dis := w.isDisabled()
 	if dis {
 		l.Opacity(0.5)

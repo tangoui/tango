@@ -9,12 +9,12 @@ import (
 )
 
 func TestEntrySegmentedVerticalRound(t *testing.T) {
-	val := "a"
+	val := NewSignal[string]("a")
 	opts := []Option{{Label: "a", Value: "a"}, {Label: "bbbbbbbb", Value: "b"}, {Label: "c", Value: "c"}}
 	var w *SegmentedW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Segmented(c, &val, opts).Vertical().Shape(SegmentedShapeRound)
+			w = Segmented(c, val, opts).Vertical().Shape(SegmentedShapeRound)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -28,16 +28,16 @@ func TestEntrySegmentedVerticalRound(t *testing.T) {
 	// Up / down move the selection.
 	d.r.c.SetFocus(w.n.id)
 	d.Key(input.KeyDown, 0)
-	if val != "b" {
-		t.Fatalf("down: %q", val)
+	if val.Peek() != "b" {
+		t.Fatalf("down: %q", val.Peek())
 	}
 	d.Key(input.KeyUp, 0)
-	if val != "a" {
-		t.Fatalf("up: %q", val)
+	if val.Peek() != "a" {
+		t.Fatalf("up: %q", val.Peek())
 	}
 	d.Click(cc.Center())
-	if val != "c" {
-		t.Fatalf("click: %q", val)
+	if val.Peek() != "c" {
+		t.Fatalf("click: %q", val.Peek())
 	}
 	// Round: pill radii.
 	outer, inner := w.radii()
@@ -47,7 +47,7 @@ func TestEntrySegmentedVerticalRound(t *testing.T) {
 }
 
 func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
-	val := "日"
+	val := NewSignal[string]("日")
 	opts := []Option{{Label: "日", Value: "日"}, {Label: "周", Value: "周"}, {Label: "月", Value: "月", Disabled: true}, {Label: "年", Value: "年"}}
 	changed := 0
 	all := false
@@ -55,7 +55,7 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 	var w *SegmentedW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Segmented(c, &val, opts).Disabled(all)
+			w = Segmented(c, val, opts).Disabled(all)
 			if block {
 				w.Block()
 			}
@@ -66,27 +66,27 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 	})
 	d.Frame()
 	d.Click(mustFind(t, d, "周").Center())
-	if val != "周" || changed != 1 {
-		t.Fatalf("click: %q %d", val, changed)
+	if val.Peek() != "周" || changed != 1 {
+		t.Fatalf("click: %q %d", val.Peek(), changed)
 	}
 	// Disabled option ignores clicks.
 	d.Click(mustFind(t, d, "月").Center())
-	if val != "周" {
-		t.Fatalf("disabled option picked: %q", val)
+	if val.Peek() != "周" {
+		t.Fatalf("disabled option picked: %q", val.Peek())
 	}
 	// Arrow keys skip the disabled option and wrap.
 	d.r.c.SetFocus(w.n.id)
 	d.Key(input.KeyRight, 0)
-	if val != "年" {
-		t.Fatalf("right: %q", val)
+	if val.Peek() != "年" {
+		t.Fatalf("right: %q", val.Peek())
 	}
 	d.Key(input.KeyRight, 0)
-	if val != "日" {
-		t.Fatalf("wrap: %q", val)
+	if val.Peek() != "日" {
+		t.Fatalf("wrap: %q", val.Peek())
 	}
 	d.Key(input.KeyLeft, 0)
-	if val != "年" {
-		t.Fatalf("left: %q", val)
+	if val.Peek() != "年" {
+		t.Fatalf("left: %q", val.Peek())
 	}
 	// Block items share the width.
 	block = true
@@ -100,7 +100,7 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 	all = true
 	d.Frame()
 	d.Click(mustFind(t, d, "周").Center())
-	if val != "年" {
-		t.Fatalf("disabled control changed: %q", val)
+	if val.Peek() != "年" {
+		t.Fatalf("disabled control changed: %q", val.Peek())
 	}
 }

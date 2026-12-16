@@ -8,21 +8,23 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var pro2CheckDemo struct {
-	single bool
-	plain  bool
-	dis    bool
-	value  string
-	values []string
-	sizes  [3]bool
-}
+var pro2CheckDemo = struct {
+	single *ui.Signal[bool]
+	plain  *ui.Signal[bool]
+	dis    *ui.Signal[bool]
+	value  *ui.Signal[string]
+	values *ui.Signal[[]string]
+	sizes  [3]*ui.Signal[bool]
+}{single: ui.NewSignal[bool](false), plain: ui.NewSignal[bool](false), dis: ui.NewSignal[bool](false), value: ui.NewSignal[string](""), values: ui.NewSignal[[]string](nil)}
 
 func pro2CheckReset() {
 	s := &pro2CheckDemo
-	s.single, s.plain, s.dis = true, false, true
-	s.value = "react"
-	s.values = []string{"a", "c"}
-	s.sizes = [3]bool{false, true, false}
+	s.single.Set(true)
+	s.plain.Set(false)
+	s.dis.Set(true)
+	s.value.Set("react")
+	s.values.Set([]string{"a", "c"})
+	s.sizes = [3]*ui.Signal[bool]{ui.NewSignal(false), ui.NewSignal(true), ui.NewSignal(false)}
 }
 
 var pro2CheckOpts = []ui.CheckCardOption{
@@ -41,23 +43,23 @@ func pro2CheckCardPage(c *ui.Context) {
 	s := &pro2CheckDemo
 	gallery.Demo(c, "基础用法", "可勾选卡片：头像、标题、描述、右上角操作；选中后边框变主色并显示角标；禁用。", func() {
 		ui.Row(c, func() {
-			ui.CheckCard(c, "示例标题", &s.single).Avatar("蚂").Description("选择一个由流程编排提供的典型用户案例，可以从中学习到流程编排很多设计理念").
+			ui.CheckCard(c, "示例标题", s.single).Avatar("蚂").Description("选择一个由流程编排提供的典型用户案例，可以从中学习到流程编排很多设计理念").
 				Extra(func() { ui.Icon(c, icon.More).Size(16).Color(c.Theme.TextTertiary) }).Show()
-			ui.CheckCard(c, "未选中", &s.plain).Description("点击卡片切换选中状态").Show()
-			ui.CheckCard(c, "禁用并选中", &s.dis).Description("不可操作").Disabled(true).Show()
+			ui.CheckCard(c, "未选中", s.plain).Description("点击卡片切换选中状态").Show()
+			ui.CheckCard(c, "禁用并选中", s.dis).Description("不可操作").Disabled(true).Show()
 		}, layout.Gap(16), layout.WrapItems(), layout.AlignItems(layout.AlignStart))
 	})
-	gallery.Demo(c, "单选组", "CheckCardGroup Value：再次点击已选卡片可取消。当前值："+s.value, func() {
-		ui.CheckCardGroup(c, pro2CheckOpts).Value(&s.value).Show()
+	gallery.Demo(c, "单选组", "CheckCardGroup Value：再次点击已选卡片可取消。当前值："+s.value.Get(c), func() {
+		ui.CheckCardGroup(c, pro2CheckOpts).Value(s.value).Show()
 	})
 	gallery.Demo(c, "多选组", "CheckCardGroup Values，图标头像。", func() {
-		ui.CheckCardGroup(c, pro2CheckMulti).Values(&s.values).Show()
+		ui.CheckCardGroup(c, pro2CheckMulti).Values(s.values).Show()
 	})
 	gallery.Demo(c, "尺寸", "small 212px / default 320px / large 440px。", func() {
 		ui.Row(c, func() {
-			ui.CheckCard(c, "Small", &s.sizes[0]).Description("小尺寸").Small().Show()
-			ui.CheckCard(c, "Default", &s.sizes[1]).Description("默认尺寸").Show()
-			ui.CheckCard(c, "Large", &s.sizes[2]).Description("大尺寸").Large().Show()
+			ui.CheckCard(c, "Small", s.sizes[0]).Description("小尺寸").Small().Show()
+			ui.CheckCard(c, "Default", s.sizes[1]).Description("默认尺寸").Show()
+			ui.CheckCard(c, "Large", s.sizes[2]).Description("大尺寸").Large().Show()
 		}, layout.Gap(16), layout.WrapItems(), layout.AlignItems(layout.AlignStart))
 	})
 	gallery.Demo(c, "非受控与子标题", "nil 绑定由组件保存选择；defaultChecked / defaultValue 只在首次构建时生效。", func() {

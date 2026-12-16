@@ -26,7 +26,7 @@ type SearchW struct {
 
 	c           *Context
 	n           *node
-	val         *string
+	val         *Signal[string]
 	placeholder string
 	enter       string
 	loading     bool
@@ -43,7 +43,7 @@ type SearchW struct {
 }
 
 // Search adds a search box bound to *val.
-func Search(c *Context, val *string) *SearchW {
+func Search(c *Context, val *Signal[string]) *SearchW {
 	w := &SearchW{c: c, val: val, status: c.itemStatus, size: c.defaultSize()}
 	w.n = c.add("search", "")
 	w.n.ln.Dir = layout.Row
@@ -235,7 +235,7 @@ type TextAreaW struct {
 	c           *Context
 	n, box, ed  *node
 	sb          *ScrollBox
-	val         *string
+	val         *Signal[string]
 	st          *ixTAState
 	placeholder string
 	rows        int
@@ -266,7 +266,7 @@ type ixTAState struct {
 const ixLineH = 22
 
 // TextArea adds a multi-line input bound to *val.
-func TextArea(c *Context, val *string) *TextAreaW {
+func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 	w := &TextAreaW{c: c, val: val, rows: 2, status: c.itemStatus} // antd (native textarea) and Element: 2 rows
 	w.n = c.add("textarea-x", "")
 	w.n.ln.Dir = layout.Column
@@ -301,7 +301,7 @@ func (w *TextAreaW) Placeholder(s string) *TextAreaW { w.placeholder = s; return
 func (w *TextAreaW) A11yLabel(s string) *TextAreaW { w.ed.setName(s); return w }
 
 func (w *TextAreaW) semantics(s *a11y.Node) {
-	s.Value, s.Placeholder = *w.val, w.placeholder
+	s.Value, s.Placeholder = w.val.Get(w.c), w.placeholder
 	if s.Name == "" {
 		s.Name = w.placeholder
 	}
@@ -379,11 +379,11 @@ func (w *TextAreaW) measureText(maxW, _ float32) geom.Size {
 	if geom.IsInf(maxW) {
 		maxW = 200
 	}
-	h := text.Shape(*w.val, w.font(), text.Options{MaxWidth: maxW}).Height
+	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: maxW}).Height
 	return geom.Size{W: maxW, H: max(ixLineH, h)}
 }
 
-func (w *TextAreaW) count() int { return utf8.RuneCountInString(*w.val) }
+func (w *TextAreaW) count() int { return utf8.RuneCountInString(w.val.Get(w.c)) }
 
 func (w *TextAreaW) over() bool { return w.maxLen > 0 && w.count() > w.maxLen }
 
@@ -409,7 +409,7 @@ func (w *TextAreaW) visibleRows() int {
 	if r, ok := w.c.rects[w.ed.id]; ok && r.W > 0 {
 		wid = r.W
 	}
-	h := text.Shape(*w.val, w.font(), text.Options{MaxWidth: wid}).Height
+	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid}).Height
 	n := int((max(h, ixLineH) + ixLineH/2) / ixLineH)
 	n = max(n, w.minR)
 	if w.maxR > 0 {
@@ -465,8 +465,8 @@ func (w *TextAreaW) finish() {
 	if w.box.disabled {
 		return
 	}
-	if w.allowClear && w.boxIA.Clicked && *w.val != "" && w.st.clearRect.Expand(3).Contains(c.pointerPos()) {
-		*w.val = ""
+	if w.allowClear && w.boxIA.Clicked && w.val.Get(w.c) != "" && w.st.clearRect.Expand(3).Contains(c.pointerPos()) {
+		w.val.Set("")
 		w.st.edit.cur, w.st.edit.anc = 0, 0
 		w.cleared = true
 		c.SetFocus(w.ed.id)
@@ -477,7 +477,7 @@ func (w *TextAreaW) finish() {
 	sbPress := c.pressed[w.sb.n.id^scrollTag] && !w.sb.s.dragX && !w.sb.s.dragY
 	if (w.boxIA.PressedNow || sbPress) && !w.edIA.PressedNow {
 		// A press on the padding: caret at the end, not select-all.
-		n := utf8.RuneCountInString(*w.val)
+		n := utf8.RuneCountInString(w.val.Get(w.c))
 		w.st.edit.cur, w.st.edit.anc, w.st.edit.wasFocused = n, n, true
 		c.SetFocus(w.ed.id)
 	}
@@ -486,16 +486,16 @@ func (w *TextAreaW) finish() {
 		ml = 0
 	}
 	e := &w.st.edit
-	w.res = c.processEdit(w.ed.id, e, w.val, editConfig{multiline: true, maxLen: ml, readOnly: w.readOnly}, w.edIA)
+	w.res = c.editSignal(w.ed.id, e, w.val, editConfig{multiline: true, maxLen: ml, readOnly: w.readOnly}, w.edIA)
 	// Keep the caret visible inside the scroll view when it moved.
-	n := len(*w.val)
+	n := len(w.val.Get(w.c))
 	if c.focusID() == w.ed.id && (e.cur != w.st.lastCur || n != w.st.lastLen) {
 		wid := float32(200)
 		if r, ok := c.rects[w.ed.id]; ok && r.W > 0 {
 			wid = r.W
 		}
-		lay := text.Shape(*w.val, w.font(), text.Options{MaxWidth: wid})
-		_, top, h := lay.Caret(clampIdx(e.cur, utf8.RuneCountInString(*w.val)))
+		lay := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid})
+		_, top, h := lay.Caret(clampIdx(e.cur, utf8.RuneCountInString(w.val.Get(w.c))))
 		s := w.sb.s
 		y, old := s.off.Y, s.off.Y
 		if float64(top) < y {
@@ -544,7 +544,7 @@ func (w *TextAreaW) paintOver(l *paint.List, r geom.Rect) {
 		is := float32(12)
 		w.st.clearRect = c.inline(r).Rect(r.W-11-is, r.Y+4+(ixLineH-is)/2, is, is) // at the inline end
 		hover := w.boxIA.Hovered || w.edIA.Hovered
-		if *w.val != "" && (hover || c.focus == w.ed.id) && !w.box.disabled {
+		if w.val.Get(w.c) != "" && (hover || c.focus == w.ed.id) && !w.box.disabled {
 			entClearIcon(c, l, w.st.clearRect)
 		}
 	}
@@ -572,5 +572,5 @@ func (w *TextAreaW) paintText(l *paint.List, r geom.Rect) {
 	if w.box.disabled {
 		col = th.TextDisabled
 	}
-	w.c.paintEditor(l, r, w.ed.id, &w.st.edit, *w.val, w.font(), col, w.placeholder, false, true)
+	w.c.paintEditor(l, r, w.ed.id, &w.st.edit, w.val.Get(w.c), w.font(), col, w.placeholder, false, true)
 }

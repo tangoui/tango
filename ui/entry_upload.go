@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 
 	"github.com/tangoui/tango/ui/a11y"
 
@@ -62,7 +63,7 @@ type UploadW struct {
 
 	c         *Context
 	n         *node
-	files     *[]UploadFile
+	files     *Signal[[]UploadFile]
 	kind      int
 	onPick    func()
 	maxCount  int
@@ -95,7 +96,7 @@ type UploadW struct {
 }
 
 // Upload adds an upload area bound to *files.
-func Upload(c *Context, files *[]UploadFile) *UploadW {
+func Upload(c *Context, files *Signal[[]UploadFile]) *UploadW {
 	loc := c.Locale()
 	w := &UploadW{c: c, files: files, removed: -1, previewed: -1, loc: loc, btnText: loc.Upload.Button, title: loc.Upload.DragTitle}
 	w.th = c.ThemeFor(theme.CompUpload)
@@ -191,15 +192,15 @@ func (w *UploadW) isDisabled() bool { return w.disabled || w.n.disabled }
 
 // full reports a list at MaxCount (never with MaxCount(1), which
 // replaces).
-func (w *UploadW) full() bool { return w.maxCount > 1 && len(*w.files) >= w.maxCount }
+func (w *UploadW) full() bool { return w.maxCount > 1 && len(w.files.Get(w.c)) >= w.maxCount }
 
 // replaceAll empties the list before a MaxCount(1) upload replaces the
 // file, cancelling its request.
 func (w *UploadW) replaceAll() {
-	for _, old := range *w.files {
+	for _, old := range w.files.Get(w.c) {
 		w.cancelJob(old.UID)
 	}
-	*w.files = nil // a new array: the app may still hold the old slice
+	w.files.Set(nil) // a new array: the app may still hold the old slice
 	w.removed = -1
 }
 
@@ -218,17 +219,17 @@ func (w *UploadW) pick() {
 // remove schedules removal of file i; it is applied after the list was
 // built so indices stay valid while iterating.
 func (w *UploadW) remove(i int) {
-	if w.isDisabled() || i < 0 || i >= len(*w.files) {
+	if w.isDisabled() || i < 0 || i >= len(w.files.Get(w.c)) {
 		return
 	}
 	w.removed = i
-	w.cancelJob((*w.files)[i].UID)
+	w.cancelJob((w.files.Get(w.c))[i].UID)
 	w.c.invalid = true
 }
 
 func (w *UploadW) applyRemove() {
-	if i := w.removed; i >= 0 && i < len(*w.files) {
-		*w.files = append((*w.files)[:i:i], (*w.files)[i+1:]...)
+	if i := w.removed; i >= 0 && i < len(w.files.Get(w.c)) {
+		w.files.Set(append(slices.Clone((w.files.Get(w.c))[:i:i]), (w.files.Get(w.c))[i+1:]...))
 	}
 }
 
@@ -242,7 +243,7 @@ func (w *UploadW) build() {
 	case upCard:
 		w.n.ln.NoStretch = true
 		Row(c, func() {
-			for i := range *w.files {
+			for i := range w.files.Get(w.c) {
 				if w.noList {
 					break
 				}
@@ -271,9 +272,9 @@ func (w *UploadW) build() {
 		Text(c, w.tip).Size(12).LineHeight(20).Color(tk.TipColor).Layout(layout.Margin(geom.Insets{Top: 7}))
 	}
 	w.rejections()
-	if w.kind != upCard && len(*w.files) > 0 && !w.noList {
+	if w.kind != upCard && len(w.files.Get(w.c)) > 0 && !w.noList {
 		Column(c, func() {
-			for i := range *w.files {
+			for i := range w.files.Get(w.c) {
 				i := i
 				if w.kind == upPicture {
 					Key(c, i, func() { w.pictureItem(i) })
@@ -291,7 +292,7 @@ func (w *UploadW) build() {
 func (w *UploadW) listItem(i int) {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
-	f := (*w.files)[i]
+	f := (w.files.Get(w.c))[i]
 	n := c.add("up-item", f.Name)
 	shad := th.Flavor == theme.StyleShadcn
 	lineH := tk.ItemHeight
@@ -426,7 +427,7 @@ func (w *UploadW) listItem(i int) {
 func (w *UploadW) pictureItem(i int) {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
-	f := (*w.files)[i]
+	f := (w.files.Get(w.c))[i]
 	n := c.add("up-pic", f.Name)
 	h, ts, pad := tk.PictureItemHeight, tk.PictureThumbSize, tk.PictureItemPadding
 	n.ln.Height = h
@@ -617,7 +618,7 @@ func upCardIconRow(r geom.Rect, n int) []geom.Rect {
 func (w *UploadW) card(i int) {
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
-	f := (*w.files)[i]
+	f := (w.files.Get(w.c))[i]
 	n := c.add("up-card", f.Name)
 	s := w.cardSize()
 	n.ln.Width, n.ln.Height = s, s

@@ -20,7 +20,7 @@ func TestElementSelectPopupGeometry(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, bottom := range []bool{false, true} {
-				value := "First"
+				value := NewSignal[string]("First")
 				var sel *SelectW
 				y := float32(12)
 				if bottom {
@@ -28,7 +28,7 @@ func TestElementSelectPopupGeometry(t *testing.T) {
 				}
 				d := NewDriver(func(c *Context) {
 					Column(c, func() {
-						sel = Select(c, &value, Opts("First", "Second")).Layout(layout.W(120)).Open()
+						sel = Select(c, value, Opts("First", "Second")).Layout(layout.W(120)).Open()
 					}, layout.Margin(geom.Insets{Top: y, Left: 16}))
 				}, DriverOptions{Width: 240, Height: 150, Theme: tt.th})
 				d.Frame()

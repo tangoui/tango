@@ -39,11 +39,11 @@ func TestMoreMarkdownEdits(t *testing.T) {
 
 func TestMoreMarkdownEditorToolbarModes(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus()} {
-		src := "hello"
+		src := NewSignal[string]("hello")
 		changes := 0
 		var w *MarkdownEditorW
 		d := NewDriver(func(c *Context) {
-			w = MarkdownEditor(c, &src).Height(300)
+			w = MarkdownEditor(c, src).Height(300)
 			if w.Changed() {
 				changes++
 			}
@@ -53,17 +53,17 @@ func TestMoreMarkdownEditorToolbarModes(t *testing.T) {
 		d.Click(geom.Pt(300, 250)) // empty area below the source text: caret at end
 		ed := d.r.c.focus
 		d.Type(" world")
-		if src != "hello world" || changes == 0 {
-			t.Fatalf("%s: typing %q", th.Name, src)
+		if src.Peek() != "hello world" || changes == 0 {
+			t.Fatalf("%s: typing %q", th.Name, src.Peek())
 		}
 		// Bold with no selection inserts a placeholder; typing replaces it.
 		d.ClickLabel("粗体")
-		if src != "hello world**粗体文字**" || d.r.c.focus != ed {
-			t.Fatalf("%s: bold %q focus=%v", th.Name, src, d.r.c.focus == ed)
+		if src.Peek() != "hello world**粗体文字**" || d.r.c.focus != ed {
+			t.Fatalf("%s: bold %q focus=%v", th.Name, src.Peek(), d.r.c.focus == ed)
 		}
 		d.Type("重点")
-		if src != "hello world**重点**" {
-			t.Fatalf("%s: replace placeholder %q", th.Name, src)
+		if src.Peek() != "hello world**重点**" {
+			t.Fatalf("%s: replace placeholder %q", th.Name, src.Peek())
 		}
 		// Shortcut: Cmd/Ctrl+B at the caret inserts a bold placeholder.
 		short := input.ModCtrl
@@ -71,24 +71,24 @@ func TestMoreMarkdownEditorToolbarModes(t *testing.T) {
 			short = input.ModMeta
 		}
 		d.Key(input.KeyB, short)
-		if src != "hello world**重点**粗体文字****" {
-			t.Fatalf("%s: shortcut bold %q", th.Name, src)
+		if src.Peek() != "hello world**重点**粗体文字****" {
+			t.Fatalf("%s: shortcut bold %q", th.Name, src.Peek())
 		}
 		d.Key(input.KeyZ, short) // undo is not ours: must not insert text
-		src = "hello world**重点**"
+		src.Set("hello world**重点**")
 		d.Frame()
 		d.ClickLabel("引用")
-		if !strings.HasPrefix(src, "> hello") {
-			t.Fatalf("%s: quote %q", th.Name, src)
+		if !strings.HasPrefix(src.Peek(), "> hello") {
+			t.Fatalf("%s: quote %q", th.Name, src.Peek())
 		}
 		// Modes.
 		d.ClickLabel("预览")
 		if w.CurrentMode() != "preview" {
 			t.Fatal("preview mode")
 		}
-		before := src
+		before := src.Peek()
 		d.ClickLabel("粗体") // disabled in preview
-		if src != before {
+		if src.Peek() != before {
 			t.Fatal("toolbar active in preview")
 		}
 		d.ClickLabel("编辑")

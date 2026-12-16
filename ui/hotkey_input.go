@@ -23,7 +23,7 @@ type HotkeyInputW struct {
 	c           *Context
 	th          *theme.Theme
 	tk          *theme.HotkeyInputToken
-	val         *string
+	val         *Signal[string]
 	wrap        *Box
 	frame       *Box
 	placeholder string
@@ -74,7 +74,7 @@ type hotkeyState struct {
 // shortcuts and menu accelerators while recording, without enabling IME.
 // Capture ends on completion, cancel, blur, disable or removal. System
 // shortcuts and global OS hotkeys cannot be overridden by this widget.
-func HotkeyInput(c *Context, accel *string) *HotkeyInputW {
+func HotkeyInput(c *Context, accel *Signal[string]) *HotkeyInputW {
 	w := &HotkeyInputW{c: c, val: accel, status: c.itemStatus, size: c.defaultSize()}
 	w.th = c.ThemeFor(theme.CompHotkeyInput)
 	w.tk = &w.th.Components.HotkeyInput
@@ -145,8 +145,8 @@ func (w *HotkeyInputW) ConflictText() string { w.z.run(); return w.msg }
 func (w *HotkeyInputW) ID() ID { w.z.run(); return w.frame.n.id }
 
 func (w *HotkeyInputW) set(v string) {
-	if *w.val != v {
-		*w.val = v
+	if w.val.Get(w.c) != v {
+		w.val.Set(v)
 		w.changed = true
 	}
 	w.c.invalid = true
@@ -190,8 +190,8 @@ func (w *HotkeyInputW) build() {
 			}})
 		}
 	}
-	if w.conflict != nil && *w.val != "" {
-		w.msg = w.conflict(*w.val)
+	if w.conflict != nil && w.val.Get(w.c) != "" {
+		w.msg = w.conflict(w.val.Get(w.c))
 	}
 	status := w.status
 	if status == "" && w.msg != "" {
@@ -207,8 +207,8 @@ func (w *HotkeyInputW) build() {
 		caps = shortcutCaps(st.mods, "")
 	case st.recording:
 		prompt, promptCol = loc.HotkeyInput.Recording, tk.RecordingColor
-	case *w.val != "":
-		caps = ShortcutKeys(*w.val)
+	case w.val.Get(w.c) != "":
+		caps = ShortcutKeys(w.val.Get(w.c))
 	default:
 		prompt = w.placeholder
 		if prompt == "" {
@@ -236,7 +236,7 @@ func (w *HotkeyInputW) build() {
 			t.n.aHidden = true
 		}
 		Spacer(c)
-		if *w.val != "" && !disabled && !st.recording {
+		if w.val.Get(w.c) != "" && !disabled && !st.recording {
 			s := tk.ClearIconSize
 			if IconButton(c, icon.CloseFilled, loc.HotkeyInput.ClearLabel).Size(s+6, s).Color(tk.ClearColor).NoHoverBg().Clicked() {
 				w.set("")
@@ -252,7 +252,7 @@ func (w *HotkeyInputW) build() {
 	}
 	recording := st.recording
 	if c.a11yOn {
-		val, msg := ShortcutLabel(*w.val), w.msg
+		val, msg := ShortcutLabel(w.val.Get(w.c)), w.msg
 		ph, fallback := prompt, w.placeholder
 		if fallback == "" {
 			fallback = loc.HotkeyInput.Placeholder

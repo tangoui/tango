@@ -24,10 +24,12 @@ func TestShadcnPickerFieldsMatchDatePicker(t *testing.T) {
 	var dtp *DateTimePickerW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			var a, b, e time.Time
-			dp = DatePicker(c, &a).Width(240).A11yLabel("d")
-			tp = TimePicker(c, &b).Width(240).A11yLabel("t")
-			dtp = DateTimePicker(c, &e).Width(240)
+			var a = NewSignal[time.Time](*new(time.Time))
+			var b = NewSignal[time.Time](*new(time.Time))
+			var e = NewSignal[time.Time](*new(time.Time))
+			dp = DatePicker(c, a).Width(240).A11yLabel("d")
+			tp = TimePicker(c, b).Width(240).A11yLabel("t")
+			dtp = DateTimePicker(c, e).Width(240)
 		}, layout.Pad(20), layout.Gap(12))
 	}, DriverOptions{Width: 400, Height: 300, Theme: th})
 	d.Settle()
@@ -138,7 +140,7 @@ func TestShadcnSearchButtonOutline(t *testing.T) {
 	btk := th.Components.Button
 	var r geom.Rect
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { s := ""; Search(c, &s) }, layout.Pad(20), layout.W(300))
+		Column(c, func() { s := NewSignal[string](""); Search(c, s) }, layout.Pad(20), layout.W(300))
 	}, DriverOptions{Width: 400, Height: 120, Theme: th})
 	d.Settle()
 	r, ok := d.Find(d.r.c.Locale().Search)
@@ -174,9 +176,9 @@ func TestShadcnSearchButtonOutline(t *testing.T) {
 func TestShadcnTransferRowsInset(t *testing.T) {
 	th := theme.Shadcn()
 	items := []TransferItem{{Key: "a", Title: "Apple"}, {Key: "b", Title: "Banana"}}
-	target := []string{"b"}
+	target := NewSignal[[]string]([]string{"b"})
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { Transfer(c, items, &target).OneWay() }, layout.Pad(10))
+		Column(c, func() { Transfer(c, items, target).OneWay() }, layout.Pad(10))
 	}, DriverOptions{Width: 700, Height: 400, Theme: th})
 	d.Settle()
 	var pads []float32

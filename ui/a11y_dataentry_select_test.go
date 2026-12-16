@@ -18,9 +18,9 @@ func enDriver(body func(c *Context)) *Driver {
 }
 
 func TestA11yMultiSelect(t *testing.T) {
-	vals := []string{"a", "b"}
+	vals := NewSignal[[]string]([]string{"a", "b"})
 	opts := []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}, {Label: "Cherry", Value: "c"}}
-	d := enDriver(func(c *Context) { MultiSelect(c, &vals, opts).A11yLabel("Fruit") })
+	d := enDriver(func(c *Context) { MultiSelect(c, vals, opts).A11yLabel("Fruit") })
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, "Fruit")
 	if cb.Value != "Apple, Banana" || !cb.States.Has(a11y.Expandable|a11y.HasPopup) || cb.States.Has(a11y.Expanded) {
@@ -31,8 +31,8 @@ func TestA11yMultiSelect(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(vals) != 1 || vals[0] != "b" {
-		t.Fatalf("remove button: %v", vals)
+	if len(vals.Peek()) != 1 || vals.Peek()[0] != "b" {
+		t.Fatalf("remove button: %v", vals.Peek())
 	}
 	// Open with the keyboard: Tab focuses the editor (reported on the
 	// combobox), Down opens the multi-selectable listbox.
@@ -58,8 +58,8 @@ func TestA11yMultiSelect(t *testing.T) {
 	// Backspace removes the last tag.
 	d.Key(input.KeyBackspace, 0)
 	d.Settle()
-	if len(vals) != 0 {
-		t.Fatalf("backspace: %v", vals)
+	if len(vals.Peek()) != 0 {
+		t.Fatalf("backspace: %v", vals.Peek())
 	}
 	if rep := d.AuditNoContrast(); rep.MissingInteractiveNames() != 0 || rep.Count(AuditNoRole) != 0 || rep.Count(AuditNotKeyboard) != 0 {
 		t.Fatalf("audit:\n%s", rep)
@@ -67,9 +67,9 @@ func TestA11yMultiSelect(t *testing.T) {
 }
 
 func TestA11yAutoComplete(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	d := enDriver(func(c *Context) {
-		AutoComplete(c, &v, Opts("Downing Street", "Wall Street")).Placeholder("Address").Open()
+		AutoComplete(c, v, Opts("Downing Street", "Wall Street")).Placeholder("Address").Open()
 	})
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, "Address")
@@ -84,15 +84,15 @@ func TestA11yAutoComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if v != "Wall" {
-		t.Fatalf("set value %q", v)
+	if v.Peek() != "Wall" {
+		t.Fatalf("set value %q", v.Peek())
 	}
 }
 
 func TestA11yCascader(t *testing.T) {
-	var val []string
+	var val = NewSignal[[]string](nil)
 	d := enDriver(func(c *Context) {
-		Cascader(c, &val, casTestOpts).Placeholder("Region").Open().Expand("zj", "hz")
+		Cascader(c, val, casTestOpts).Placeholder("Region").Open().Expand("zj", "hz")
 	})
 	d.EnableAccessibility()
 	mustNode(t, d, a11y.RoleCombobox, "Region")
@@ -116,16 +116,16 @@ func TestA11yCascader(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(val) != 3 || val[2] != "xh" {
-		t.Fatalf("picked %v", val)
+	if len(val.Peek()) != 3 || val.Peek()[2] != "xh" {
+		t.Fatalf("picked %v", val.Peek())
 	}
 }
 
 func TestA11yCascaderMultipleMixed(t *testing.T) {
-	var val []string
-	multi := [][]string{{"zj", "hz", "xh"}}
+	var val = NewSignal[[]string](nil)
+	multi := NewSignal[[][]string]([][]string{{"zj", "hz", "xh"}})
 	d := enDriver(func(c *Context) {
-		Cascader(c, &val, casTestOpts).Placeholder("Region").Multiple(&multi).Open().Expand("zj", "hz")
+		Cascader(c, val, casTestOpts).Placeholder("Region").Multiple(multi).Open().Expand("zj", "hz")
 	})
 	d.EnableAccessibility()
 	if lb := mustNode(t, d, a11y.RoleListbox, "Region"); !lb.States.Has(a11y.Multiselectable) {
@@ -140,8 +140,8 @@ func TestA11yCascaderMultipleMixed(t *testing.T) {
 }
 
 func TestA11yTreeSelect(t *testing.T) {
-	v := "xh"
-	d := enDriver(func(c *Context) { TreeSelect(c, &v, tsTestTree).A11yLabel("Area").Open() })
+	v := NewSignal[string]("xh")
+	d := enDriver(func(c *Context) { TreeSelect(c, v, tsTestTree).A11yLabel("Area").Open() })
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, "Area")
 	tree := mustNode(t, d, a11y.RoleTree, "Area")
@@ -167,8 +167,8 @@ func TestA11yTreeSelect(t *testing.T) {
 	if _, ok := d.A11yFind(a11y.RoleTreeItem, "宁波市"); ok {
 		t.Fatal("collapse did not hide children")
 	}
-	if v != "xh" {
-		t.Fatalf("collapse changed the value to %q", v)
+	if v.Peek() != "xh" {
+		t.Fatalf("collapse changed the value to %q", v.Peek())
 	}
 	if s := mustNode(t, d, a11y.RoleTreeItem, "浙江省").States; s.Has(a11y.Expanded) || !s.Has(a11y.Expandable) {
 		t.Fatalf("collapsed item %s", s)
@@ -176,10 +176,10 @@ func TestA11yTreeSelect(t *testing.T) {
 }
 
 func TestA11yTreeSelectCheckable(t *testing.T) {
-	v := ""
-	vals := []string{"xh"}
+	v := NewSignal[string]("")
+	vals := NewSignal[[]string]([]string{"xh"})
 	d := enDriver(func(c *Context) {
-		TreeSelect(c, &v, tsTestTree).Multiple(&vals).Checkable().A11yLabel("Area").DefaultExpandAll().Open()
+		TreeSelect(c, v, tsTestTree).Multiple(vals).Checkable().A11yLabel("Area").DefaultExpandAll().Open()
 	})
 	d.EnableAccessibility()
 	if !mustNode(t, d, a11y.RoleTree, "Area").States.Has(a11y.Multiselectable) {
@@ -195,8 +195,8 @@ func TestA11yTreeSelectCheckable(t *testing.T) {
 }
 
 func TestA11yInputTag(t *testing.T) {
-	tags := []string{"go", "ui"}
-	d := enDriver(func(c *Context) { InputTag(c, &tags).A11yLabel("Tags").AllowClear() })
+	tags := NewSignal[[]string]([]string{"go", "ui"})
+	d := enDriver(func(c *Context) { InputTag(c, tags).A11yLabel("Tags").AllowClear() })
 	d.EnableAccessibility()
 	tb := mustNode(t, d, a11y.RoleTextbox, "Tags")
 	if !tb.Actions.Has(a11y.SetValue) {
@@ -209,8 +209,8 @@ func TestA11yInputTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(tags) != 1 || tags[0] != "go" {
-		t.Fatalf("tags %v", tags)
+	if len(tags.Peek()) != 1 || tags.Peek()[0] != "go" {
+		t.Fatalf("tags %v", tags.Peek())
 	}
 	d.Key(input.KeyTab, 0)
 	d.Settle()
@@ -220,15 +220,15 @@ func TestA11yInputTag(t *testing.T) {
 	d.Type("new")
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if len(tags) != 2 || tags[1] != "new" {
-		t.Fatalf("typed tag: %v", tags)
+	if len(tags.Peek()) != 2 || tags.Peek()[1] != "new" {
+		t.Fatalf("typed tag: %v", tags.Peek())
 	}
 }
 
 func TestA11yMentions(t *testing.T) {
-	v := "@"
+	v := NewSignal[string]("@")
 	users := Opts("alice", "bob")
-	d := enDriver(func(c *Context) { Mentions(c, &v, users).Placeholder("Comment").Open() })
+	d := enDriver(func(c *Context) { Mentions(c, v, users).Placeholder("Comment").Open() })
 	d.EnableAccessibility()
 	tb := mustNode(t, d, a11y.RoleTextbox, "Comment")
 	lb := mustNode(t, d, a11y.RoleListbox, "Comment")
@@ -242,8 +242,8 @@ func TestA11yMentions(t *testing.T) {
 
 func TestA11yTransfer(t *testing.T) {
 	items := []TransferItem{{Key: "1", Title: "One"}, {Key: "2", Title: "Two"}, {Key: "3", Title: "Three", Disabled: true}, {Key: "4", Title: "Four"}}
-	target := []string{"4"}
-	d := enDriver(func(c *Context) { Transfer(c, items, &target) })
+	target := NewSignal[[]string]([]string{"4"})
+	d := enDriver(func(c *Context) { Transfer(c, items, target) })
 	d.EnableAccessibility()
 	src := mustNode(t, d, a11y.RoleListbox, "Source")
 	mustNode(t, d, a11y.RoleListbox, "Target")
@@ -280,8 +280,8 @@ func TestA11yTransfer(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(target) != 2 || target[0] != "2" {
-		t.Fatalf("target %v", target)
+	if len(target.Peek()) != 2 || target.Peek()[0] != "2" {
+		t.Fatalf("target %v", target.Peek())
 	}
 	if rep := d.AuditNoContrast(); rep.MissingInteractiveNames() != 0 || rep.Count(AuditNotKeyboard) != 0 || rep.Count(AuditNoRole) != 0 {
 		t.Fatalf("audit:\n%s", rep)
@@ -289,8 +289,8 @@ func TestA11yTransfer(t *testing.T) {
 }
 
 func TestA11yCheckAllMixed(t *testing.T) {
-	sel := []string{"a"}
-	d := enDriver(func(c *Context) { CheckAll(c, &sel, Opts("a", "b")) })
+	sel := NewSignal[[]string]([]string{"a"})
+	d := enDriver(func(c *Context) { CheckAll(c, sel, Opts("a", "b")) })
 	d.EnableAccessibility()
 	if s := mustNode(t, d, a11y.RoleCheckbox, "Select all").States; !s.Has(a11y.Mixed) || s.Has(a11y.Checked) {
 		t.Fatalf("check all %s", s)
@@ -305,10 +305,12 @@ func TestA11yCheckAllMixed(t *testing.T) {
 }
 func TestA11ySelectSetValue(t *testing.T) {
 	for _, grouped := range []bool{false, true} {
-		value, disabled, changes := "a", false, 0
+		value := NewSignal[string]("a")
+		disabled := NewSignal(false)
+		changes := 0
 		options := []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}, {Label: "Cherry", Value: "c", Disabled: true}}
 		d := NewDriver(func(c *Context) {
-			w := Select(c, &value, options).A11yLabel("Fruit").Disabled(disabled)
+			w := Select(c, value, options).A11yLabel("Fruit").Disabled(disabled.Get(c))
 			if grouped {
 				w.Groups([]OptionGroup{{Label: "Fruit", Options: options}})
 			}
@@ -318,16 +320,16 @@ func TestA11ySelectSetValue(t *testing.T) {
 		}, DriverOptions{Accessibility: true})
 		d.Settle()
 		set := func(next string) error { return d.A11yPerform(a11y.RoleCombobox, "Fruit", a11y.SetValue, next) }
-		if err := set("b"); err != nil || value != "b" || changes != 1 {
-			t.Fatalf("grouped=%v: set value=%q, changes=%d, error=%v", grouped, value, changes, err)
+		if err := set("b"); err != nil || value.Peek() != "b" || changes != 1 {
+			t.Fatalf("grouped=%v: set value=%q, changes=%d, error=%v", grouped, value.Peek(), changes, err)
 		}
 		n := mustNode(t, d, a11y.RoleCombobox, "Fruit")
 		if n.Value != "Banana" || n.States.Has(a11y.Editable) {
 			t.Fatalf("unexpected semantics: %+v", n)
 		}
 		for _, invalid := range []string{"unknown", "Banana", "c", ""} {
-			if err := set(invalid); err == nil || value != "b" || changes != 1 {
-				t.Fatalf("accepted %q: value=%q, changes=%d, error=%v", invalid, value, changes, err)
+			if err := set(invalid); err == nil || value.Peek() != "b" || changes != 1 {
+				t.Fatalf("accepted %q: value=%q, changes=%d, error=%v", invalid, value.Peek(), changes, err)
 			}
 		}
 		if err := d.PerformAction(n.ID, a11y.Expand, ""); err != nil {
@@ -337,13 +339,13 @@ func TestA11ySelectSetValue(t *testing.T) {
 		if !option.States.Has(a11y.Selectable) {
 			t.Fatal("option does not support selection")
 		}
-		if err := d.PerformAction(option.ID, a11y.Press, ""); err != nil || value != "a" || changes != 2 {
-			t.Fatalf("select option: value=%q, changes=%d, error=%v", value, changes, err)
+		if err := d.PerformAction(option.ID, a11y.Press, ""); err != nil || value.Peek() != "a" || changes != 2 {
+			t.Fatalf("select option: value=%q, changes=%d, error=%v", value.Peek(), changes, err)
 		}
-		disabled = true
+		disabled.Set(true)
 		d.Frame()
-		if err := set("b"); err == nil || value != "a" {
-			t.Fatalf("disabled select accepted value: value=%q, error=%v", value, err)
+		if err := set("b"); err == nil || value.Peek() != "a" {
+			t.Fatalf("disabled select accepted value: value=%q, error=%v", value.Peek(), err)
 		}
 	}
 }

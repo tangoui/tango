@@ -65,15 +65,17 @@ type LoginFormW struct {
 }
 
 type pro3LoginState struct {
-	tab                string
-	username, password string
-	mobile, captcha    string
-	remember           bool
-	remInit            bool
-	code               proCaptcha // the "get code" button (shared with ProField captcha)
-	submitting         bool
-	err                error
-	subRes             pro3Async[error]
+	tab        string
+	username   *Signal[string]
+	password   *Signal[string]
+	mobile     *Signal[string]
+	captcha    *Signal[string]
+	remember   *Signal[bool]
+	remInit    bool
+	code       proCaptcha // the "get code" button (shared with ProField captcha)
+	submitting bool
+	err        error
+	subRes     pro3Async[error]
 }
 
 // LoginForm starts a login form; chain options, then Show.
@@ -231,8 +233,8 @@ func (w *LoginFormW) Values() ProValues {
 	if st == nil {
 		return ProValues{}
 	}
-	return ProValues{"loginType": st.tab, "username": st.username, "password": st.password,
-		"mobile": st.mobile, "captcha": st.captcha, "autoLogin": st.remember}
+	return ProValues{"loginType": st.tab, "username": st.username.Get(w.c), "password": st.password.Get(w.c),
+		"mobile": st.mobile.Get(w.c), "captcha": st.captcha.Get(w.c), "autoLogin": st.remember.Get(w.c)}
 }
 
 // Show builds the form (or the page).
@@ -272,7 +274,9 @@ func (w *LoginFormW) build() {
 	loc := c.Locale()
 	root := c.box("login-form", layout.Column, []layout.Option{layout.W(w.width), layout.Grow(0)})
 	w.id = root.n.id
-	st := State[pro3LoginState](c, w.id, func() pro3LoginState { return pro3LoginState{remember: true} })
+	st := State[pro3LoginState](c, w.id, func() pro3LoginState {
+		return pro3LoginState{remember: NewSignal[bool](true), captcha: NewSignal[string](""), username: NewSignal[string](""), password: NewSignal[string](""), mobile: NewSignal[string]("")}
+	})
 	w.st = st
 	switch {
 	case w.noMobile:
@@ -373,16 +377,16 @@ func (w *LoginFormW) fields() {
 	}
 	f.Body(func() {
 		if st.tab == LoginAccount {
-			item(loc.LoginForm.Username, "username").Rules(&st.username,
+			item(loc.LoginForm.Username, "username").Rules(st.username,
 				Required(loc.LoginForm.UsernameRequired)).Body(func() {
-				if prefix(Input(c, &st.username).Size(size), icon.User).AllowClear().
+				if prefix(Input(c, st.username).Size(size), icon.User).AllowClear().
 					Placeholder(loc.LoginForm.Username).Layout(grow...).Submitted() {
 					f.Submit()
 				}
 			})
-			item(loc.LoginForm.Password, "password").Rules(&st.password,
+			item(loc.LoginForm.Password, "password").Rules(st.password,
 				Required(loc.LoginForm.PasswordRequired)).Body(func() {
-				if prefix(Input(c, &st.password).Size(size), icon.Lock).Password().
+				if prefix(Input(c, st.password).Size(size), icon.Lock).Password().
 					Placeholder(loc.LoginForm.Password).Layout(grow...).Submitted() {
 					f.Submit()
 				}
@@ -392,14 +396,14 @@ func (w *LoginFormW) fields() {
 				Required(loc.LoginForm.MobileRequired),
 				Pattern(w.mobileRe, loc.LoginForm.MobileInvalid),
 			}
-			item(loc.LoginForm.Mobile, "mobile").Rules(&st.mobile, mobileRules...).Body(func() {
-				prefix(Input(c, &st.mobile).Size(size), icon.Message).AllowClear().
+			item(loc.LoginForm.Mobile, "mobile").Rules(st.mobile, mobileRules...).Body(func() {
+				prefix(Input(c, st.mobile).Size(size), icon.Message).AllowClear().
 					Placeholder(loc.LoginForm.Mobile).Layout(grow...)
 			})
-			item(loc.LoginForm.Captcha, "captcha").Rules(&st.captcha,
+			item(loc.LoginForm.Captcha, "captcha").Rules(st.captcha,
 				Required(loc.LoginForm.CaptchaRequired)).Body(func() {
 				Row(c, func() {
-					if prefix(Input(c, &st.captcha).Size(size), icon.Mail).
+					if prefix(Input(c, st.captcha).Size(size), icon.Mail).
 						Placeholder(loc.LoginForm.Captcha).Layout(grow...).Submitted() {
 						f.Submit()
 					}
@@ -408,7 +412,7 @@ func (w *LoginFormW) fields() {
 			})
 		}
 		Row(c, func() {
-			Checkbox(c, loc.LoginForm.Remember, &st.remember)
+			Checkbox(c, loc.LoginForm.Remember, st.remember)
 			Spacer(c)
 			if w.onForgot != nil && Link(c, loc.LoginForm.Forgot).Clicked() {
 				w.forgot = true
@@ -441,7 +445,7 @@ func (w *LoginFormW) codeButton(f *FormW, rules []Rule, size ControlSize) {
 	if !st.code.button(c, w.interval, size, nil, nil) {
 		return
 	}
-	if msg := pro3Check(rules, st.mobile); msg != "" {
+	if msg := pro3Check(rules, st.mobile.Get(w.c)); msg != "" {
 		f.st.touched["mobile"] = true
 		c.invalid = true
 		return
@@ -452,7 +456,7 @@ func (w *LoginFormW) codeButton(f *FormW, rules []Rule, size ControlSize) {
 		return
 	}
 	st.err = nil
-	mobile := st.mobile
+	mobile := st.mobile.Get(w.c)
 	st.code.send(c, func(done func(error)) { w.onSendCode(mobile, done) })
 	w.poll()
 }

@@ -49,7 +49,7 @@ type MultiSelectW struct {
 
 	c       *Context
 	box     *selector
-	val     *[]string
+	val     *Signal[[]string]
 	opts    []Option
 	st      *msState
 	changed bool
@@ -67,7 +67,7 @@ type MultiSelectW struct {
 }
 
 // MultiSelect adds a multiple-choice select bound to *val (selected values).
-func MultiSelect(c *Context, val *[]string, opts []Option) *MultiSelectW {
+func MultiSelect(c *Context, val *Signal[[]string], opts []Option) *MultiSelectW {
 	w := &MultiSelectW{c: c, val: val, opts: opts}
 	w.box = newSelector(c, "multiselect")
 	w.st = State[msState](c, hashID(w.box.n.id, "ms"), nil)
@@ -174,10 +174,10 @@ func (w *MultiSelectW) filtered() []Option {
 }
 
 func (w *MultiSelectW) toggle(v string) {
-	if contains(*w.val, v) {
-		*w.val = msWithout(*w.val, v)
+	if contains(w.val.Get(w.c), v) {
+		w.val.Set(msWithout(w.val.Get(w.c), v))
 	} else {
-		*w.val = append(append([]string(nil), *w.val...), v)
+		w.val.Set(append(slices.Clone(append([]string(nil), w.val.Get(w.c)...)), v))
 	}
 	w.changed = true
 	w.c.invalid = true
@@ -202,8 +202,8 @@ func (w *MultiSelectW) finish() {
 		return
 	}
 	c, b, st := w.c, w.box, w.st
-	labels := make([]string, len(*w.val))
-	for i, v := range *w.val {
+	labels := make([]string, len(w.val.Get(w.c)))
+	for i, v := range w.val.Get(w.c) {
 		labels[i] = w.labelOf(v)
 	}
 	b.open = st.pop.open
@@ -213,11 +213,11 @@ func (w *MultiSelectW) finish() {
 		b.open = false
 		return
 	}
-	if b.removed >= 0 && b.removed < len(*w.val) {
-		*w.val = msWithout(*w.val, (*w.val)[b.removed])
+	if b.removed >= 0 && b.removed < len(w.val.Get(w.c)) {
+		w.val.Set(msWithout(w.val.Get(w.c), (w.val.Get(w.c))[b.removed]))
 		w.changed = true
 	} else if b.clearClicked() {
-		*w.val = nil
+		w.val.Set(nil)
 		b.st.query = ""
 		w.changed = true
 		st.pop.open = false
@@ -265,8 +265,8 @@ func (w *MultiSelectW) finish() {
 				b.st.query = ""
 			}
 		case input.KeyBackspace:
-			if n := len(*w.val); n > 0 {
-				*w.val = append([]string(nil), (*w.val)[:n-1]...)
+			if n := len(w.val.Get(w.c)); n > 0 {
+				w.val.Set(append(slices.Clone([]string(nil)), (w.val.Get(w.c))[:n-1]...))
 				w.changed = true
 			}
 		}
@@ -589,9 +589,9 @@ func (w *MultiSelectW) dropdown(opts []Option) {
 		}
 		msOptionList(c, len(opts), func(i int) (string, string, bool) {
 			return opts[i].Value, opts[i].Label, opts[i].Disabled
-		}, &st.active, func(i int) bool { return contains(*w.val, opts[i].Value) }, &w.optIDs, func(i int, l *paint.List, r geom.Rect) {
+		}, &st.active, func(i int) bool { return contains(w.val.Get(w.c), opts[i].Value) }, &w.optIDs, func(i int, l *paint.List, r geom.Rect) {
 			o := opts[i]
-			entPaintOption(c, l, r, o.Label, entOptState{selected: contains(*w.val, o.Value), active: st.active == i, disabled: o.Disabled, check: true})
+			entPaintOption(c, l, r, o.Label, entOptState{selected: contains(w.val.Get(w.c), o.Value), active: st.active == i, disabled: o.Disabled, check: true})
 		}, func(i int) {
 			w.toggle(opts[i].Value)
 			w.box.st.query = ""

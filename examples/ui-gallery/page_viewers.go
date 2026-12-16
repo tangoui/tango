@@ -53,15 +53,15 @@ const viewerJSONSample = `{
   "items": [` + "%s" + `]
 }`
 
-var viewerDemo struct {
+var viewerDemo = struct {
 	logs      *ui.LogBuffer
 	bigLogs   *ui.LogBuffer
-	logQuery  string
-	logWrap   bool
+	logQuery  *ui.Signal[string]
+	logWrap   *ui.Signal[bool]
 	json      []byte
 	bigCode   string
-	jsonQuery string
-}
+	jsonQuery *ui.Signal[string]
+}{logQuery: ui.NewSignal[string](""), logWrap: ui.NewSignal[bool](false), jsonQuery: ui.NewSignal[string]("")}
 
 type viewerUser struct {
 	ID      int               `json:"id"`
@@ -102,7 +102,7 @@ func init() {
 	ui.SetCodeHighlighter(codehl.New())
 	viewerDemo.logs = ui.NewLogBuffer(0)
 	viewerLogLines(viewerDemo.logs)
-	viewerDemo.logQuery = "conn"
+	viewerDemo.logQuery.Set("conn")
 	var items []string
 	for i := 0; i < 250; i++ {
 		items = append(items, fmt.Sprintf(`{"id": %d, "ok": %t}`, i, i%3 != 0))
@@ -139,7 +139,7 @@ func init() {
 	gallery.Register(gallery.Page{Name: "LogView", Title: "LogView 日志查看器", Group: gallery.Display, Order: 74, Width: 1000,
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "ANSI 颜色、级别与搜索", "LogBuffer 解析 SGR（16/256/真彩色、粗体、下划线、反显）；警告/错误行按级别着色；工具栏搜索、级别过滤、自动换行、跟随底部、清空。", func() {
-				ui.LogView(c, viewerDemo.logs).Height(320).LineNumbers(true).Query(&viewerDemo.logQuery).Wrap(&viewerDemo.logWrap)
+				ui.LogView(c, viewerDemo.logs).Height(320).LineNumbers(true).Query(viewerDemo.logQuery).Wrap(viewerDemo.logWrap)
 			})
 		},
 	})
@@ -162,7 +162,7 @@ func init() {
 	gallery.Register(gallery.Page{Name: "JSONView", Title: "JSONView 值树查看器", Group: gallery.Display, Order: 76, Width: 1000,
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "JSON 文档", "按类型着色、显示条目数；大数组每 100 项一组；右键或 Cmd/Ctrl+C、Cmd/Ctrl+Shift+C 复制值或路径（$.a.b[0]）；搜索键和值。", func() {
-				ui.JSONView(c, viewerDemo.json).Height(360).ExpandDepth(2).Query(&viewerDemo.jsonQuery)
+				ui.JSONView(c, viewerDemo.json).Height(360).ExpandDepth(2).Query(viewerDemo.jsonQuery)
 			})
 			gallery.Demo(c, "Go 值", "JSONViewValue 反射展开结构体（json 标签命名）、map（键排序）、切片与指针；ShowTypes 显示类型。", func() {
 				ui.JSONViewValue(c, &viewerUsers).Height(240).ExpandDepth(3).NoToolbar().ShowTypes()

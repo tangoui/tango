@@ -16,18 +16,19 @@ import (
 // ---------------------------------------------------------------------------
 // IconButton, Radio, TimePanel
 
-var fillMiscDemo struct {
-	likes   int
-	radioA  bool
-	plan    string
-	at, at2 time.Time
-}
+var fillMiscDemo = struct {
+	likes  int
+	radioA bool
+	plan   string
+	at     *ui.Signal[time.Time]
+	at2    *ui.Signal[time.Time]
+}{at: ui.NewSignal[time.Time](*new(time.Time)), at2: ui.NewSignal[time.Time](*new(time.Time))}
 
 func fillMiscReset() {
 	d := &fillMiscDemo
 	d.likes, d.radioA, d.plan = 3, true, "pro"
-	d.at = time.Date(2026, 11, 12, 9, 30, 15, 0, time.UTC)
-	d.at2 = time.Date(2026, 11, 12, 18, 45, 0, 0, time.UTC)
+	d.at.Set(time.Date(2026, 11, 12, 9, 30, 15, 0, time.UTC))
+	d.at2.Set(time.Date(2026, 11, 12, 18, 45, 0, 0, time.UTC))
 }
 
 func init() {
@@ -103,12 +104,12 @@ func init() {
 			gallery.Demo(c, "内嵌的时间滚动列", "TimePicker 的下拉面板单独使用；可聚焦，上下键改值、左右键切列。", func() {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
-						ui.TimePanel(c, &d.at)
-						ui.Text(c, d.at.Format("15:04:05")).Tertiary()
+						ui.TimePanel(c, d.at)
+						ui.Text(c, d.at.Get(c).Format("15:04:05")).Tertiary()
 					}, layout.Gap(8))
 					ui.Column(c, func() {
-						ui.TimePanel(c, &d.at2).Format("15:04").Steps(1, 15, 0).Height(200)
-						ui.Text(c, d.at2.Format("15:04")+"（分钟步长 15）").Tertiary()
+						ui.TimePanel(c, d.at2).Format("15:04").Steps(1, 15, 0).Height(200)
+						ui.Text(c, d.at2.Get(c).Format("15:04")+"（分钟步长 15）").Tertiary()
 					}, layout.Gap(8))
 				}, layout.Gap(32))
 			})

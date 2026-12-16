@@ -1409,8 +1409,7 @@ func (m *MarkdownW) list(b *mdBlock, base Span, depth int, mb float32) {
 				Row(c, func() {
 					switch {
 					case it.task >= 0:
-						on := it.task == 1
-						cb := Checkbox(c, "", &on)
+						cb := checkbox(c, "", it.task == 1)
 						if m.readOnly {
 							cb.Disabled(true)
 							cb.n.setState(a11y.ReadOnly | a11y.Disabled)

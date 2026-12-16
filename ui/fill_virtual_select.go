@@ -8,6 +8,7 @@ package ui
 
 import (
 	"github.com/tangoui/tango/ui/a11y"
+	"slices"
 	"strings"
 	"time"
 	"unsafe"
@@ -104,8 +105,8 @@ type VirtualSelectW struct {
 
 	c        *Context
 	box      *selector
-	val      *string
-	vals     *[]string
+	val      *Signal[string]
+	vals     *Signal[[]string]
 	multiple bool
 	opts     []Option
 	groups   []VirtualOptionGroup
@@ -145,7 +146,7 @@ type VirtualSelectW struct {
 //
 //	ui.VirtualSelect(c, &city, cities).Filterable().AllowClear()
 //	ui.VirtualSelect(c, nil, opts).Multiple(&tags).MaxCount(3)
-func VirtualSelect(c *Context, val *string, opts []Option) *VirtualSelectW {
+func VirtualSelect(c *Context, val *Signal[string], opts []Option) *VirtualSelectW {
 	w := &VirtualSelectW{c: c, val: val, opts: opts, debounce: remoteDebounce}
 	w.box = newSelector(c, "virtualselect")
 	w.box.placeholder = c.Locale().SelectPlaceholder
@@ -186,8 +187,9 @@ func (w *VirtualSelectW) searchOn() bool {
 
 // Multiple switches to multiple selection bound to *vals (selected values
 // shown as closable tags).
-func (w *VirtualSelectW) Multiple(vals *[]string) *VirtualSelectW {
-	w.multiple, w.vals = true, vals
+func (w *VirtualSelectW) Multiple(vals *Signal[[]string]) *VirtualSelectW {
+	w.multiple = true
+	w.vals = vals
 	return w
 }
 
@@ -504,18 +506,18 @@ func (w *VirtualSelectW) selectedSet() map[string]bool {
 	m := map[string]bool{}
 	if w.multiple {
 		if w.vals != nil {
-			for _, v := range *w.vals {
+			for _, v := range w.vals.Get(w.c) {
 				m[v] = true
 			}
 		}
-	} else if w.val != nil && *w.val != "" {
-		m[*w.val] = true
+	} else if w.val != nil && w.val.Get(w.c) != "" {
+		m[w.val.Get(w.c)] = true
 	}
 	return m
 }
 
 func (w *VirtualSelectW) atLimit() bool {
-	return w.multiple && w.maxCount > 0 && w.vals != nil && len(*w.vals) >= w.maxCount
+	return w.multiple && w.maxCount > 0 && w.vals != nil && len(w.vals.Get(w.c)) >= w.maxCount
 }
 
 // rowOption returns the option of row r (the create row yields the query).
@@ -555,10 +557,10 @@ func (w *VirtualSelectW) pick(r fillVSRow) {
 		if w.vals == nil {
 			return
 		}
-		if contains(*w.vals, o.Value) {
-			*w.vals = msWithout(*w.vals, o.Value)
+		if contains(w.vals.Get(w.c), o.Value) {
+			w.vals.Set(msWithout(w.vals.Get(w.c), o.Value))
 		} else if !w.atLimit() {
-			*w.vals = append(append([]string(nil), *w.vals...), o.Value)
+			w.vals.Set(append(slices.Clone(append([]string(nil), w.vals.Get(w.c)...)), o.Value))
 		} else {
 			return
 		}
@@ -567,8 +569,8 @@ func (w *VirtualSelectW) pick(r fillVSRow) {
 			c.SetFocus(w.focusID)
 		}
 	} else {
-		if w.val != nil && *w.val != o.Value {
-			*w.val = o.Value
+		if w.val != nil && w.val.Get(w.c) != o.Value {
+			w.val.Set(o.Value)
 		}
 		st.pop.open = false
 		w.setQuery("")
@@ -608,11 +610,11 @@ func (w *VirtualSelectW) openAt(rows []fillVSRow) {
 	st.active = fillVSFirst(rows, 0)
 	cur := ""
 	if w.multiple {
-		if w.vals != nil && len(*w.vals) > 0 {
-			cur = (*w.vals)[0]
+		if w.vals != nil && len(w.vals.Get(w.c)) > 0 {
+			cur = (w.vals.Get(w.c))[0]
 		}
 	} else if w.val != nil {
-		cur = *w.val
+		cur = w.val.Get(w.c)
 	}
 	if cur == "" {
 		return
@@ -634,13 +636,13 @@ func (w *VirtualSelectW) finish() {
 	var labels []string
 	if w.multiple {
 		if w.vals != nil {
-			labels = make([]string, len(*w.vals))
-			for i, v := range *w.vals {
+			labels = make([]string, len(w.vals.Get(w.c)))
+			for i, v := range w.vals.Get(w.c) {
 				labels[i] = w.labelOf(v)
 			}
 		}
-	} else if w.val != nil && *w.val != "" {
-		b.single = w.labelOf(*w.val)
+	} else if w.val != nil && w.val.Get(w.c) != "" {
+		b.single = w.labelOf(w.val.Get(w.c))
 	}
 	b.open = st.pop.open
 	b.build(labels)
@@ -651,14 +653,14 @@ func (w *VirtualSelectW) finish() {
 	}
 	rows := w.rows()
 	switch {
-	case w.multiple && b.removed >= 0 && w.vals != nil && b.removed < len(*w.vals):
-		*w.vals = msWithout(*w.vals, (*w.vals)[b.removed])
+	case w.multiple && b.removed >= 0 && w.vals != nil && b.removed < len(w.vals.Get(w.c)):
+		w.vals.Set(msWithout(w.vals.Get(w.c), (w.vals.Get(w.c))[b.removed]))
 		w.changed = true
 	case b.clearClicked():
 		if w.multiple && w.vals != nil {
-			*w.vals = nil
+			w.vals.Set(nil)
 		} else if w.val != nil {
-			*w.val = ""
+			w.val.Set("")
 		}
 		b.st.query = ""
 		w.changed = true
@@ -745,8 +747,8 @@ func (w *VirtualSelectW) keys(keys []input.KeyEvent, rows []fillVSRow) {
 				sel = w.selectedSet()
 			}
 		case input.KeyBackspace:
-			if w.vals != nil && len(*w.vals) > 0 {
-				*w.vals = append([]string(nil), (*w.vals)[:len(*w.vals)-1]...)
+			if w.vals != nil && len(w.vals.Get(w.c)) > 0 {
+				w.vals.Set(append(slices.Clone([]string(nil)), (w.vals.Get(w.c))[:len(w.vals.Get(w.c))-1]...))
 				w.changed = true
 			}
 		}

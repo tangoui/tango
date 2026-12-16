@@ -262,11 +262,11 @@ func TestA11yToast(t *testing.T) {
 }
 
 func TestA11yPickerWheels(t *testing.T) {
-	val := []string{"b"}
-	when := time.Date(2026, 3, 10, 9, 30, 0, 0, time.UTC)
+	val := ui.NewSignal[[]string]([]string{"b"})
+	when := ui.NewSignal[time.Time](time.Date(2026, 3, 10, 9, 30, 0, 0, time.UTC))
 	d := phone(func(c *ui.Context) {
-		PickerView(c, [][]ui.Option{ui.Opts("a", "b", "c", "d")}, &val).A11yLabel("Letter").Show()
-		DatePickerView(c, &when, PrecisionDay).Show()
+		PickerView(c, [][]ui.Option{ui.Opts("a", "b", "c", "d")}, val).A11yLabel("Letter").Show()
+		DatePickerView(c, when, PrecisionDay).Show()
 	}, false)
 	d.EnableAccessibility()
 	w := mustNode(t, d, a11y.RoleSlider, "Letter")
@@ -274,24 +274,24 @@ func TestA11yPickerWheels(t *testing.T) {
 		t.Fatalf("wheel: %v %v", w, w.Actions)
 	}
 	perform(t, d, a11y.RoleSlider, "Letter", a11y.Increment, "")
-	if val[0] != "c" {
-		t.Fatalf("increment: %v", val)
+	if val.Peek()[0] != "c" {
+		t.Fatalf("increment: %v", val.Peek())
 	}
 	perform(t, d, a11y.RoleSlider, "Letter", a11y.Decrement, "")
 	perform(t, d, a11y.RoleSlider, "Letter", a11y.Decrement, "")
-	if val[0] != "a" {
-		t.Fatalf("decrement: %v", val)
+	if val.Peek()[0] != "a" {
+		t.Fatalf("decrement: %v", val.Peek())
 	}
 	perform(t, d, a11y.RoleSlider, "Letter", a11y.SetValue, "d")
-	if val[0] != "d" {
-		t.Fatalf("set value: %v", val)
+	if val.Peek()[0] != "d" {
+		t.Fatalf("set value: %v", val.Peek())
 	}
 	// Keyboard: the wheel is a Tab stop, Up / Down step.
 	tabTo(t, d, a11y.RoleSlider, "Letter")
 	d.Key(input.KeyUp, 0)
 	d.Settle()
-	if val[0] != "c" {
-		t.Fatalf("key up: %v", val)
+	if val.Peek()[0] != "c" {
+		t.Fatalf("key up: %v", val.Peek())
 	}
 	// Date columns are named by their unit.
 	loc := ui.ZhCN
@@ -299,17 +299,17 @@ func TestA11yPickerWheels(t *testing.T) {
 		t.Fatalf("month: %v", n)
 	}
 	perform(t, d, a11y.RoleSlider, loc.A11y.Day, a11y.Increment, "")
-	if when.Day() != 11 {
-		t.Fatalf("day: %v", when)
+	if when.Peek().Day() != 11 {
+		t.Fatalf("day: %v", when.Peek())
 	}
 }
 
 func TestA11yPickerPopup(t *testing.T) {
 	open := true
-	val := []string{"x"}
+	val := ui.NewSignal[[]string]([]string{"x"})
 	confirmed := false
 	d := phone(func(c *ui.Context) {
-		if Picker(c, &open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, &val).Confirmed() {
+		if Picker(c, &open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, val).Confirmed() {
 			confirmed = true
 		}
 	}, false)
@@ -318,20 +318,21 @@ func TestA11yPickerPopup(t *testing.T) {
 	mustNode(t, d, a11y.RoleHeading, "Pick")
 	perform(t, d, a11y.RoleSlider, "Pick", a11y.Increment, "")
 	perform(t, d, a11y.RoleButton, ui.ZhCN.Confirm, a11y.Press, "")
-	if !confirmed || val[0] != "y" || open {
-		t.Fatalf("picker: %v %v %v", confirmed, val, open)
+	if !confirmed || val.Peek()[0] != "y" || open {
+		t.Fatalf("picker: %v %v %v", confirmed, val.Peek(), open)
 	}
 }
 
 func TestA11yFormAndStepper(t *testing.T) {
-	name, q := "", ""
-	qty := 2.0
+	name := ui.NewSignal[string]("")
+	q := ui.NewSignal[string]("")
+	qty := ui.NewSignal[float64](2.0)
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
-			SearchBar(c, &q, "Find", "")
+			SearchBar(c, q, "Find", "")
 			Form(c).Header("Profile").Body(func() {
-				FormItem(c, "Name").Required().Error("Too short").Body(func() { Field(c, &name) })
-				FormItem(c, "Qty").Body(func() { Stepper(c, &qty).Min(1).Max(3) })
+				FormItem(c, "Name").Required().Error("Too short").Body(func() { Field(c, name) })
+				FormItem(c, "Qty").Body(func() { Stepper(c, qty).Min(1).Max(3) })
 				FormItem(c, "Birthday").Arrow().Body(func() { ui.Text(c, "1990") })
 			})
 		})
@@ -354,25 +355,25 @@ func TestA11yFormAndStepper(t *testing.T) {
 		t.Fatalf("stepper: %v", sp)
 	}
 	perform(t, d, a11y.RoleSpinButton, "Qty", a11y.Increment, "")
-	if qty != 3 {
-		t.Fatalf("increment: %v", qty)
+	if qty.Peek() != 3 {
+		t.Fatalf("increment: %v", qty.Peek())
 	}
 	perform(t, d, a11y.RoleSpinButton, "Qty", a11y.Increment, "") // clamped
 	perform(t, d, a11y.RoleButton, ui.ZhCN.A11y.Decrease, a11y.Press, "")
-	if qty != 2 {
-		t.Fatalf("decrease button: %v", qty)
+	if qty.Peek() != 2 {
+		t.Fatalf("decrease button: %v", qty.Peek())
 	}
 	perform(t, d, a11y.RoleSpinButton, "Qty", a11y.SetValue, "1")
-	if qty != 1 {
-		t.Fatalf("set value: %v", qty)
+	if qty.Peek() != 1 {
+		t.Fatalf("set value: %v", qty.Peek())
 	}
 	tabTo(t, d, a11y.RoleSpinButton, "Qty")
 	d.Key(input.KeyUp, 0)
 	d.Settle()
 	d.Key(input.KeyEnd, 0)
 	d.Settle()
-	if qty != 3 {
-		t.Fatalf("keys: %v", qty)
+	if qty.Peek() != 3 {
+		t.Fatalf("keys: %v", qty.Peek())
 	}
 }
 
@@ -581,17 +582,17 @@ func TestA11yTabsHeaderSize(t *testing.T) {
 }
 
 func TestA11yMobileAudit(t *testing.T) {
-	q := ""
+	q := ui.NewSignal[string]("")
 	tab, active := "home", 0
-	v := 2.0
+	v := ui.NewSignal[float64](2.0)
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
 			NavBar(c, "Title").Back("").RightIcon(icon.More).RightLabel("More")
-			SearchBar(c, &q, "", "Cancel")
+			SearchBar(c, q, "", "Cancel")
 			Tabs(c, []string{"A", "B"}, &active).Header()
 			NoticeBar(c, "notice").Closeable()
 			Grid(c, 2, []GridItem{{Text: "g1"}, {Text: "g2"}})
-			Stepper(c, &v).A11yLabel("Count")
+			Stepper(c, v).A11yLabel("Count")
 			Cell(c, "row").Arrow()
 			Button(c, "OK")
 			ui.Spacer(c)
@@ -606,13 +607,16 @@ func TestA11yMobileAudit(t *testing.T) {
 // Tabbing to a field below the fold scrolls the touch scroll view.
 func TestA11yScrollViewFollowsFocus(t *testing.T) {
 	var sv *ScrollViewW
-	vals := make([]string, 12)
+	vals := make([]*ui.Signal[string], 12)
+	for i := range vals {
+		vals[i] = ui.NewSignal("")
+	}
 	d := phone(func(c *ui.Context) {
 		sv = ScrollView(c).Layout(layout.H(400)).Body(func() {
 			Form(c).Body(func() {
 				for i := range vals {
 					ui.Key(c, i, func() {
-						FormItem(c, "F"+string(rune('A'+i))).Body(func() { Field(c, &vals[i]) })
+						FormItem(c, "F"+string(rune('A'+i))).Body(func() { Field(c, vals[i]) })
 					})
 				}
 			})

@@ -30,16 +30,16 @@ func fillVTNodes() []ui.TreeNode {
 
 var (
 	fillVTData []ui.TreeNode
-	fillVTDemo struct {
+	fillVTDemo = struct {
 		exp, chk []string
 		cur      string
-		query    string
+		query    *ui.Signal[string]
 		lazy     []ui.TreeNode
 		lazyExp  []string
 		strict   []string
 		strictE  []string
 		loadAt   map[string]int
-	}
+	}{query: ui.NewSignal[string]("")}
 )
 
 func fillVTReset() {
@@ -50,7 +50,7 @@ func fillVTReset() {
 	d.exp = []string{"1", "1-1", "1-2"}
 	d.chk = []string{"1-1-2", "1-1-3", "1-2"}
 	d.cur = "1-1-1"
-	d.query = ""
+	d.query.Set("")
 	d.lazy = []ui.TreeNode{{Key: "r1", Title: "展开以加载"}, {Key: "r2", Title: "另一个目录"}, {Key: "r3", Title: "叶子", IsLeaf: true}}
 	d.lazyExp = nil
 	d.strict = []string{"s1"}
@@ -64,8 +64,8 @@ func init() {
 		Render: func(c *ui.Context) {
 			d := &fillVTDemo
 			gallery.Demo(c, "十万节点", "只构建视口内的行；勾选含半选联动，键盘上下左右导航，过滤时显示匹配路径。", func() {
-				ui.Search(c, &d.query).Placeholder("过滤节点，如 3-40-7").Layout(layout.W(280), layout.Margin(geomBottom(12)))
-				t := ui.VirtualTree(c, fillVTData).Expanded(&d.exp).Checkable(&d.chk).Current(&d.cur).Filter(d.query).Height(320).Show()
+				ui.Search(c, d.query).Placeholder("过滤节点，如 3-40-7").Layout(layout.W(280), layout.Margin(geomBottom(12)))
+				t := ui.VirtualTree(c, fillVTData).Expanded(&d.exp).Checkable(&d.chk).Current(&d.cur).Filter(d.query.Get(c)).Height(320).Show()
 				ui.Text(c, fmt.Sprintf("可见 %d 行，本帧构建 %d 行；已勾选 %d 个，半选 %d 个", t.VisibleCount(), rangeLen(t.Range()), len(d.chk), len(t.HalfChecked()))).Tertiary()
 			})
 			ui.Row(c, func() {

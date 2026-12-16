@@ -38,15 +38,17 @@ func TestOverlayInSkippedScopeStaysLive(t *testing.T) {
 func TestFocusTrapInSkippedScope(t *testing.T) {
 	tick := NewSignal(0)
 	open := true
-	var a, b, outside string
+	var a = NewSignal[string]("")
+	var b = NewSignal[string]("")
+	var outside = NewSignal[string]("")
 	var first, second ID
 	d := NewDriver(func(c *Context) {
-		Input(c, &outside)
+		Input(c, outside)
 		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
 		Scope(c, "dialog", func() {
 			Modal(c, &open, "T").NoFooter().Closable(false).Body(func() {
-				first = Input(c, &a).ID()
-				second = Input(c, &b).ID()
+				first = Input(c, a).ID()
+				second = Input(c, b).ID()
 			})
 		})
 	}, DriverOptions{})
@@ -79,7 +81,7 @@ func TestRegistriesMatchFullRebuild(t *testing.T) {
 	run := func(full bool) registries {
 		t.Helper()
 		tick := NewSignal(0)
-		var shortcut string
+		var shortcut = NewSignal[string]("")
 		var terminal ID
 		r := NewRunner(func(c *Context) {
 			Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
@@ -98,7 +100,7 @@ func TestRegistriesMatchFullRebuild(t *testing.T) {
 				c.ClaimBack()
 				NativeView(c, "native", layout.Size(80, 50))
 				panel := Overlay(c, OverlayOptions{}, func() {
-					recorder := HotkeyInput(c, &shortcut)
+					recorder := HotkeyInput(c, shortcut)
 					id := recorder.frame.n.id
 					c.SetFocus(id)
 					recorder.ID()

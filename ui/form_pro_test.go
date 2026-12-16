@@ -31,19 +31,19 @@ func formDriver(page func(c *Context)) *Driver {
 // ---------------------------------------------------------------------------
 // Form.List
 
-type flRow struct{ name string }
+type flRow struct{ name *Signal[string] }
 
 func TestFormListAddRemoveMoveValidate(t *testing.T) {
-	rows := []flRow{{"a"}, {""}}
+	rows := []flRow{{NewSignal[string]("a")}, {NewSignal[string]("")}}
 	var f *FormW
 	var fl *FormListW[flRow]
 	d := formDriver(func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			fl = FormList(f, "成员", &rows).Min(1).Max(3).Creator(func() flRow { return flRow{"new"} }).
+			fl = FormList(f, "成员", &rows).Min(1).Max(3).Creator(func() flRow { return flRow{NewSignal[string]("new")} }).
 				Body(func(row *FormListRow[flRow]) {
-					f.Item("姓名").Name(row.Name("name")).Rules(&row.Value.name, Required("必填")).Body(func() {
-						Input(c, &row.Value.name).Width(120)
+					f.Item("姓名").Name(row.Name("name")).Rules(row.Value.name, Required("必填")).Body(func() {
+						Input(c, row.Value.name).Width(120)
 					})
 				})
 		})
@@ -69,7 +69,7 @@ func TestFormListAddRemoveMoveValidate(t *testing.T) {
 	if err := d.ClickLabel(loc.AddRow); err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 3 || rows[2].name != "new" {
+	if len(rows) != 3 || rows[2].name.Peek() != "new" {
 		t.Fatalf("add: %v", rows)
 	}
 	d.ClickLabel(loc.AddRow) // at Max: disabled
@@ -78,11 +78,11 @@ func TestFormListAddRemoveMoveValidate(t *testing.T) {
 	}
 	// Move the new row up (the last "上移" button belongs to it).
 	clickNth(t, d, loc.MoveUp, 2)
-	if fmt.Sprint(rows) != "[{a} {new} {}]" {
+	if rows[0].name.Peek() != "a" || rows[1].name.Peek() != "new" || rows[2].name.Peek() != "" {
 		t.Fatalf("move up: %v", rows)
 	}
 	clickNth(t, d, loc.MoveDown, 0)
-	if fmt.Sprint(rows) != "[{new} {a} {}]" {
+	if rows[0].name.Peek() != "new" || rows[1].name.Peek() != "a" || rows[2].name.Peek() != "" {
 		t.Fatalf("move down: %v", rows)
 	}
 	// Errors follow their row through moves: the empty row still fails.
@@ -92,7 +92,7 @@ func TestFormListAddRemoveMoveValidate(t *testing.T) {
 	}
 	clickNth(t, d, ZhCN.Delete, 2)
 	clickNth(t, d, ZhCN.Delete, 1)
-	if fmt.Sprint(rows) != "[{new}]" {
+	if len(rows) != 1 || rows[0].name.Peek() != "new" {
 		t.Fatalf("delete: %v", rows)
 	}
 	clickNth(t, d, ZhCN.Delete, 0) // at Min
@@ -148,7 +148,12 @@ func TestFormListRule(t *testing.T) {
 // Linkage and validation.
 
 func TestFormDependenciesHiddenDisabled(t *testing.T) {
-	kind, company, province, city, pwd, confirm := "person", "", "zj", "hz", "abc", "abc"
+	kind := "person"
+	company := NewSignal[string]("")
+	province := "zj"
+	city := NewSignal[string]("hz")
+	pwd := NewSignal[string]("abc")
+	confirm := NewSignal[string]("abc")
 	resets := 0
 	var f *FormW
 	var cityDisabled bool
@@ -156,16 +161,16 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 		f = Form(c)
 		f.Body(func() {
 			f.Item("类型").Name("kind").RulesFunc(func() string { return kind }).Body(func() { Text(c, kind) })
-			f.Item("企业").Name("company").Hidden(f.Value("kind") != "company").Rules(&company, Required("请输入企业")).
-				Body(func() { Input(c, &company) })
+			f.Item("企业").Name("company").Hidden(f.Value("kind") != "company").Rules(company, Required("请输入企业")).
+				Body(func() { Input(c, company) })
 			f.Item("省").Name("province").RulesFunc(func() string { return province }).Body(func() { Text(c, province) })
-			f.Item("市").Name("city").Dependencies("province").OnDepsChange(func() { city = ""; resets++ }).
-				Disabled(province == "").Rules(&city, Required("请选择城市")).Body(func() {
-				in := Input(c, &city)
+			f.Item("市").Name("city").Dependencies("province").OnDepsChange(func() { city.Set(""); resets++ }).
+				Disabled(province == "").Rules(city, Required("请选择城市")).Body(func() {
+				in := Input(c, city)
 				cityDisabled = in.box.disabled
 			})
-			f.Item("密码").Name("pwd").Rules(&pwd).Body(func() { Input(c, &pwd) })
-			f.Item("确认").Name("confirm").Dependencies("pwd").Rules(&confirm, Match(&pwd, "不一致")).Body(func() { Input(c, &confirm) })
+			f.Item("密码").Name("pwd").Rules(pwd).Body(func() { Input(c, pwd) })
+			f.Item("确认").Name("confirm").Dependencies("pwd").Rules(confirm, Match(pwd, "不一致")).Body(func() { Input(c, confirm) })
 		})
 	})
 	if !f.Validate() {
@@ -187,8 +192,8 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 	// re-validation shows the city error.
 	province = "js"
 	d.Settle()
-	if city != "" || resets != 1 {
-		t.Fatalf("city not reset: %q (%d)", city, resets)
+	if city.Peek() != "" || resets != 1 {
+		t.Fatalf("city not reset: %q (%d)", city.Peek(), resets)
 	}
 	if f.Errors()["city"] == "" {
 		t.Fatalf("dependent field not re-validated: %v", f.Errors())
@@ -199,7 +204,7 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 		t.Fatal("city not disabled")
 	}
 	// Changing the password re-checks the confirmation (cross-field).
-	pwd = "abcd"
+	pwd.Set("abcd")
 	d.Settle()
 	if f.Errors()["confirm"] != "不一致" {
 		t.Fatalf("confirm not re-validated: %v", f.Errors())
@@ -207,16 +212,16 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 }
 
 func TestFormAsyncValidationAndSubmit(t *testing.T) {
-	user := "admin"
+	user := NewSignal[string]("admin")
 	var pending []func(string)
 	var f *FormW
 	finished := 0
 	d := formDriver(func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			f.Item("用户名").Name("user").Rules(&user, Required("必填"), AsyncCheck(func(v string, done func(string)) {
+			f.Item("用户名").Name("user").Rules(user, Required("必填"), AsyncCheck(func(v string, done func(string)) {
 				pending = append(pending, func(msg string) { done(msg) })
-			})).Body(func() { Input(c, &user) })
+			})).Body(func() { Input(c, user) })
 			if Button(c, "提交").Clicked() {
 				f.Submit()
 			}
@@ -242,7 +247,7 @@ func TestFormAsyncValidationAndSubmit(t *testing.T) {
 	if len(pending) != 1 {
 		t.Fatalf("re-validated the same value: %d", len(pending))
 	}
-	user = "tango"
+	user.Set("tango")
 	d.Settle()
 	d.ClickLabel("提交")
 	if len(pending) != 2 {
@@ -254,10 +259,10 @@ func TestFormAsyncValidationAndSubmit(t *testing.T) {
 		t.Fatalf("submit after async pass: finished %d errs %v", finished, f.Errors())
 	}
 	// A stale result (value changed meanwhile) is ignored.
-	user = "x"
+	user.Set("x")
 	d.Settle()
 	d.ClickLabel("提交")
-	user = "y"
+	user.Set("y")
 	d.Settle()
 	pending[2]("旧结果")
 	d.Settle()
@@ -267,7 +272,10 @@ func TestFormAsyncValidationAndSubmit(t *testing.T) {
 }
 
 func TestFormSubmitScrollsToFirstError(t *testing.T) {
-	vals := make([]string, 12)
+	vals := make([]*Signal[string], 12)
+	for i := range vals {
+		vals[i] = NewSignal("")
+	}
 	var box *ScrollBox
 	var f *FormW
 	d := formDriver(func(c *Context) {
@@ -277,9 +285,9 @@ func TestFormSubmitScrollsToFirstError(t *testing.T) {
 				for i := range vals {
 					it := f.Item(fmt.Sprintf("字段%d", i))
 					if i == 9 {
-						it.Rules(&vals[i], Required("第 9 项必填"))
+						it.Rules(vals[i], Required("第 9 项必填"))
 					}
-					it.Body(func() { Input(c, &vals[i]) })
+					it.Body(func() { Input(c, vals[i]) })
 				}
 			})
 			if Button(c, "提交").Clicked() {
@@ -300,17 +308,17 @@ func TestFormSubmitScrollsToFirstError(t *testing.T) {
 }
 
 func TestFormTypingValidatesLive(t *testing.T) {
-	name := ""
+	name := NewSignal[string]("")
 	var f *FormW
 	d := formDriver(func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			f.Item("名称").Rules(&name, Required("必填"), MinLen(3, "至少 3 个字符")).Body(func() { Input(c, &name) })
+			f.Item("名称").Rules(name, Required("必填"), MinLen(3, "至少 3 个字符")).Body(func() { Input(c, name) })
 		})
 	})
 	typeAfterLabel(t, d, "名称", "ab")
-	if name != "ab" || f.Errors()["名称"] != "至少 3 个字符" {
-		t.Fatalf("live: %q %v", name, f.Errors())
+	if name.Peek() != "ab" || f.Errors()["名称"] != "至少 3 个字符" {
+		t.Fatalf("live: %q %v", name.Peek(), f.Errors())
 	}
 }
 

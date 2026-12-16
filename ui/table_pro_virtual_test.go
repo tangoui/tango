@@ -319,7 +319,7 @@ func TestTableScrollYDropsEditedCell(t *testing.T) {
 	}
 	// Pre-V3 result: nothing is committed while the row is away; the
 	// draft stays in the table's cell-edit state.
-	if e := tw.st.edit; names[1] != "n1" || !e.on || e.key != "1" || e.d.v != "n1Z" {
+	if e := tw.st.edit; names[1] != "n1" || !e.on || e.key != "1" || e.d.v.Peek() != "n1Z" {
 		t.Fatalf("scrolled away: name %q edit %+v", names[1], e)
 	}
 	// Scrolling back rebuilds the editor without the focus: the blur

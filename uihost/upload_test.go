@@ -47,9 +47,9 @@ func TestAcceptDropsToUpload(t *testing.T) {
 	if err := os.WriteFile(p, []byte("png"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var files []ui.UploadFile
+	var files = ui.NewSignal[[]ui.UploadFile](nil)
 	r, s, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
-		ui.Upload(c, &files).Dragger()
+		ui.Upload(c, files).Dragger()
 	})
 	tango.Await(a, func() struct{} { uihost.AcceptDrops(r, s); return struct{}{} })
 	for cv.FlushFrame() {
@@ -59,11 +59,11 @@ func TestAcceptDropsToUpload(t *testing.T) {
 	}
 	for cv.FlushFrame() {
 	}
-	n := tango.Await(a, func() int { return len(files) })
+	n := tango.Await(a, func() int { return len(files.Peek()) })
 	if n != 1 {
 		t.Fatalf("files after drop: %d", n)
 	}
-	name := tango.Await(a, func() string { return files[0].Name })
+	name := tango.Await(a, func() string { return files.Peek()[0].Name })
 	if name != "drop.png" {
 		t.Fatalf("name %q", name)
 	}

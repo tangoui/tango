@@ -356,7 +356,7 @@ pkg github.com/tangoui/tango/ui, func Approval(*Context, string) *ApprovalW
 pkg github.com/tangoui/tango/ui, func AspectRatio(*Context, float32, func(), ...ui/layout.Option) *AspectRatioW
 pkg github.com/tangoui/tango/ui, func AsyncCheck(func(string, func(string))) Rule
 pkg github.com/tangoui/tango/ui, func AuditTheme(*ui/theme.Theme) []AuditIssue
-pkg github.com/tangoui/tango/ui, func AutoComplete(*Context, *string, []Option) *AutoCompleteW
+pkg github.com/tangoui/tango/ui, func AutoComplete(*Context, *Signal[string], []Option) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, func Avatar(*Context, string) *AvatarW
 pkg github.com/tangoui/tango/ui, func AvatarGroup(*Context) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, func BackTop(*Context, ID) *BackTopW
@@ -370,32 +370,32 @@ pkg github.com/tangoui/tango/ui, func Bubble(*Context, ChatRole, string) *Bubble
 pkg github.com/tangoui/tango/ui, func BubbleList(*Context, int, func(int) string, func(int), ...ui/layout.Option) *BubbleListW
 pkg github.com/tangoui/tango/ui, func Button(*Context, string) *ButtonW
 pkg github.com/tangoui/tango/ui, func ButtonGroup(*Context) *ButtonGroupW
-pkg github.com/tangoui/tango/ui, func Calendar(*Context, *time.Time) *CalendarW
+pkg github.com/tangoui/tango/ui, func Calendar(*Context, *Signal[time.Time]) *CalendarW
 pkg github.com/tangoui/tango/ui, func Card(*Context, string) *CardW
 pkg github.com/tangoui/tango/ui, func CardAction(*Context, *ui/icon.Icon, string) *CardActionW
 pkg github.com/tangoui/tango/ui, func CardMeta(*Context, func(), string, string) *CardMetaW
 pkg github.com/tangoui/tango/ui, func Carousel(*Context, int, func(int)) *CarouselW
-pkg github.com/tangoui/tango/ui, func Cascader(*Context, *[]string, []CascaderOption) *CascaderW
-pkg github.com/tangoui/tango/ui, func CascaderPanel(*Context, *[]string, []CascaderOption) *CascaderPanelW
+pkg github.com/tangoui/tango/ui, func Cascader(*Context, *Signal[[]string], []CascaderOption) *CascaderW
+pkg github.com/tangoui/tango/ui, func CascaderPanel(*Context, *Signal[[]string], []CascaderOption) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, func CellEditorTable[T any](*Context, []ProColumn[T], *[]T) *CellEditorTableW[T]
 pkg github.com/tangoui/tango/ui, func Check(func(string) string) Rule
-pkg github.com/tangoui/tango/ui, func CheckAll(*Context, *[]string, []Option) *CheckAllW
-pkg github.com/tangoui/tango/ui, func CheckCard(*Context, string, *bool) *CheckCardW
+pkg github.com/tangoui/tango/ui, func CheckAll(*Context, *Signal[[]string], []Option) *CheckAllW
+pkg github.com/tangoui/tango/ui, func CheckCard(*Context, string, *Signal[bool]) *CheckCardW
 pkg github.com/tangoui/tango/ui, func CheckCardGroup(*Context, []CheckCardOption) *CheckCardGroupW
 pkg github.com/tangoui/tango/ui, func CheckValue[T any](func(T) string) RuleOf[T]
-pkg github.com/tangoui/tango/ui, func CheckableTag(*Context, string, *bool) *CheckableTagW
-pkg github.com/tangoui/tango/ui, func CheckableTagGroup(*Context, *[]string, []Option) *CheckableTagGroupW
-pkg github.com/tangoui/tango/ui, func Checkbox(*Context, string, *bool) *CheckboxW
-pkg github.com/tangoui/tango/ui, func CheckboxGroup(*Context, *[]string, []Option) *CheckboxGroupW
+pkg github.com/tangoui/tango/ui, func CheckableTag(*Context, string, *Signal[bool]) *CheckableTagW
+pkg github.com/tangoui/tango/ui, func CheckableTagGroup(*Context, *Signal[[]string], []Option) *CheckableTagGroupW
+pkg github.com/tangoui/tango/ui, func Checkbox(*Context, string, *Signal[bool]) *CheckboxW
+pkg github.com/tangoui/tango/ui, func CheckboxGroup(*Context, *Signal[[]string], []Option) *CheckboxGroupW
 pkg github.com/tangoui/tango/ui, func CloseContextMenu(*Context, ID)
 pkg github.com/tangoui/tango/ui, func CodeBlock(*Context, string, ...ui/layout.Option) *CodeBlockW
 pkg github.com/tangoui/tango/ui, func Col(*Context, int) *GridColW
 pkg github.com/tangoui/tango/ui, func Collapse(*Context, *[]string, []CollapseItem) *CollapseW
 pkg github.com/tangoui/tango/ui, func CollapsibleSider(*Context, float32, *bool) *SiderW
-pkg github.com/tangoui/tango/ui, func ColorPicker(*Context, *ui/theme.Color) *ColorPickerW
-pkg github.com/tangoui/tango/ui, func ColorPickerGradient(*Context, *ui/theme.Gradient) *ColorPickerW
-pkg github.com/tangoui/tango/ui, func ColorPickerPanel(*Context, *ui/theme.Color) *ColorPickerPanelW
-pkg github.com/tangoui/tango/ui, func ColorPickerPanelGradient(*Context, *ui/theme.Gradient) *ColorPickerPanelW
+pkg github.com/tangoui/tango/ui, func ColorPicker(*Context, *Signal[ui/theme.Color]) *ColorPickerW
+pkg github.com/tangoui/tango/ui, func ColorPickerGradient(*Context, *Signal[ui/theme.Gradient]) *ColorPickerW
+pkg github.com/tangoui/tango/ui, func ColorPickerPanel(*Context, *Signal[ui/theme.Color]) *ColorPickerPanelW
+pkg github.com/tangoui/tango/ui, func ColorPickerPanelGradient(*Context, *Signal[ui/theme.Gradient]) *ColorPickerPanelW
 pkg github.com/tangoui/tango/ui, func Column(*Context, func(), ...ui/layout.Option) *Box
 pkg github.com/tangoui/tango/ui, func Command(*Context, []CommandItem) *CommandW
 pkg github.com/tangoui/tango/ui, func Comp[P comparable](*Context, func(*Context, P), P)
@@ -409,9 +409,9 @@ pkg github.com/tangoui/tango/ui, func ContextMenuOpen(*Context, ID) bool
 pkg github.com/tangoui/tango/ui, func Conversations(*Context, []Conversation, *string) *ConversationsW
 pkg github.com/tangoui/tango/ui, func Countdown(*Context, string, time.Time) *CountdownW
 pkg github.com/tangoui/tango/ui, func Custom(*Context, func(float32, float32) ui/geom.Size, PaintFunc, ...ui/layout.Option) *Box
-pkg github.com/tangoui/tango/ui, func DatePicker(*Context, *time.Time) *DatePickerW
-pkg github.com/tangoui/tango/ui, func DatePickerPanel(*Context, *time.Time) *DatePickerPanelW
-pkg github.com/tangoui/tango/ui, func DateTimePicker(*Context, *time.Time) *DateTimePickerW
+pkg github.com/tangoui/tango/ui, func DatePicker(*Context, *Signal[time.Time]) *DatePickerW
+pkg github.com/tangoui/tango/ui, func DatePickerPanel(*Context, *Signal[time.Time]) *DatePickerPanelW
+pkg github.com/tangoui/tango/ui, func DateTimePicker(*Context, *Signal[time.Time]) *DateTimePickerW
 pkg github.com/tangoui/tango/ui, func DefaultCodeHighlighter() CodeHighlighter
 pkg github.com/tangoui/tango/ui, func DefaultDirection() Direction
 pkg github.com/tangoui/tango/ui, func DefaultFooter(*Context) *DefaultFooterW
@@ -448,15 +448,15 @@ pkg github.com/tangoui/tango/ui, func GoValueSource(any) ValueSource
 pkg github.com/tangoui/tango/ui, func GridContent(*Context) *GridContentW
 pkg github.com/tangoui/tango/ui, func GridRow(*Context) *GridRowW
 pkg github.com/tangoui/tango/ui, func Header(*Context, func(), ...ui/layout.Option) *Box
-pkg github.com/tangoui/tango/ui, func HotkeyInput(*Context, *string) *HotkeyInputW
+pkg github.com/tangoui/tango/ui, func HotkeyInput(*Context, *Signal[string]) *HotkeyInputW
 pkg github.com/tangoui/tango/ui, func HoverDelay(*Context, ID, bool, time.Duration, time.Duration) bool
 pkg github.com/tangoui/tango/ui, func Icon(*Context, *ui/icon.Icon) *IconW
 pkg github.com/tangoui/tango/ui, func IconButton(*Context, *ui/icon.Icon, string) *IconButtonW
 pkg github.com/tangoui/tango/ui, func Image(*Context, image.Image) *ImageW
 pkg github.com/tangoui/tango/ui, func InfiniteScroll(*Context, func(), ...ui/layout.Option) *InfiniteScrollW
-pkg github.com/tangoui/tango/ui, func Input(*Context, *string) *InputW
-pkg github.com/tangoui/tango/ui, func InputNumber(*Context, *float64) *InputNumberW
-pkg github.com/tangoui/tango/ui, func InputTag(*Context, *[]string) *InputTagW
+pkg github.com/tangoui/tango/ui, func Input(*Context, *Signal[string]) *InputW
+pkg github.com/tangoui/tango/ui, func InputNumber(*Context, *Signal[float64]) *InputNumberW
+pkg github.com/tangoui/tango/ui, func InputTag(*Context, *Signal[[]string]) *InputTagW
 pkg github.com/tangoui/tango/ui, func Invalidate(Window)
 pkg github.com/tangoui/tango/ui, func Item(*Context, string) *ItemW
 pkg github.com/tangoui/tango/ui, func ItemGroup(*Context) *ItemGroupW
@@ -481,16 +481,16 @@ pkg github.com/tangoui/tango/ui, func LogView(*Context, *LogBuffer, ...ui/layout
 pkg github.com/tangoui/tango/ui, func LoginForm(*Context) *LoginFormW
 pkg github.com/tangoui/tango/ui, func LoginFormPage(*Context) *LoginFormW
 pkg github.com/tangoui/tango/ui, func Markdown(*Context, string, ...ui/layout.Option) *MarkdownW
-pkg github.com/tangoui/tango/ui, func MarkdownEditor(*Context, *string) *MarkdownEditorW
+pkg github.com/tangoui/tango/ui, func MarkdownEditor(*Context, *Signal[string]) *MarkdownEditorW
 pkg github.com/tangoui/tango/ui, func MarkdownInsertBlock(string, int, string) (string, int, int)
 pkg github.com/tangoui/tango/ui, func MarkdownLinePrefix(string, int, int, string) (string, int, int)
 pkg github.com/tangoui/tango/ui, func MarkdownWrap(string, int, int, string, string, string) (string, int, int)
 pkg github.com/tangoui/tango/ui, func Masonry(*Context, int, func(int)) *MasonryW
-pkg github.com/tangoui/tango/ui, func Match(*string, string) Rule
+pkg github.com/tangoui/tango/ui, func Match(*Signal[string], string) Rule
 pkg github.com/tangoui/tango/ui, func MaxItems[E any](int, string) RuleOf[[]E]
 pkg github.com/tangoui/tango/ui, func MaxLen(int, string) Rule
 pkg github.com/tangoui/tango/ui, func MaxValue[T cmp.Ordered](T, string) RuleOf[T]
-pkg github.com/tangoui/tango/ui, func Mentions(*Context, *string, []Option) *MentionsW
+pkg github.com/tangoui/tango/ui, func Mentions(*Context, *Signal[string], []Option) *MentionsW
 pkg github.com/tangoui/tango/ui, func Menu(*Context, []MenuItem, *string) *MenuW
 pkg github.com/tangoui/tango/ui, func MenuPath([]MenuItem, string) []MenuItem
 pkg github.com/tangoui/tango/ui, func Menubar(*Context, []MenubarMenu) *MenubarW
@@ -502,8 +502,8 @@ pkg github.com/tangoui/tango/ui, func MinLen(int, string) Rule
 pkg github.com/tangoui/tango/ui, func MinValue[T cmp.Ordered](T, string) RuleOf[T]
 pkg github.com/tangoui/tango/ui, func Modal(*Context, *bool, string) *ModalW
 pkg github.com/tangoui/tango/ui, func ModalForm(*Context, *bool, string, []ProField) *ModalFormW
-pkg github.com/tangoui/tango/ui, func MultiDatePicker(*Context, *[]time.Time) *MultiDatePickerW
-pkg github.com/tangoui/tango/ui, func MultiSelect(*Context, *[]string, []Option) *MultiSelectW
+pkg github.com/tangoui/tango/ui, func MultiDatePicker(*Context, *Signal[[]time.Time]) *MultiDatePickerW
+pkg github.com/tangoui/tango/ui, func MultiSelect(*Context, *Signal[[]string], []Option) *MultiSelectW
 pkg github.com/tangoui/tango/ui, func MustBeTrue(string) RuleOf[bool]
 pkg github.com/tangoui/tango/ui, func NativeView(*Context, string, ...ui/layout.Option) *NativeViewW
 pkg github.com/tangoui/tango/ui, func NewComputed[T any](func(*Context) T) *Computed[T]
@@ -515,7 +515,7 @@ pkg github.com/tangoui/tango/ui, func NewSignal[T any](T) *Signal[T]
 pkg github.com/tangoui/tango/ui, func Notification(*Context, string, string) *NotificationRef
 pkg github.com/tangoui/tango/ui, func NotificationCenter(*Context, *[]NotificationItem) *NotificationCenterW
 pkg github.com/tangoui/tango/ui, func NotificationDestroy(*Context, string)
-pkg github.com/tangoui/tango/ui, func OTP(*Context, *string, int) *OTPW
+pkg github.com/tangoui/tango/ui, func OTP(*Context, *Signal[string], int) *OTPW
 pkg github.com/tangoui/tango/ui, func Open(Host, WindowOptions, func(*Context), RunnerOptions) (*Runner, error)
 pkg github.com/tangoui/tango/ui, func OpenDialogs(*Context) int
 pkg github.com/tangoui/tango/ui, func Opts(...string) []Option
@@ -559,10 +559,10 @@ pkg github.com/tangoui/tango/ui, func QRFormatBits(QRLevel, int) uint32
 pkg github.com/tangoui/tango/ui, func QRVersionBits(int) uint32
 pkg github.com/tangoui/tango/ui, func QueryFilter(*Context, []ProField) *QueryFilterW
 pkg github.com/tangoui/tango/ui, func Radio(*Context, string, bool) *RadioW
-pkg github.com/tangoui/tango/ui, func RadioGroup(*Context, *string, []Option) *RadioGroupW
-pkg github.com/tangoui/tango/ui, func RangePicker(*Context, *[2]time.Time) *RangePickerW
+pkg github.com/tangoui/tango/ui, func RadioGroup(*Context, *Signal[string], []Option) *RadioGroupW
+pkg github.com/tangoui/tango/ui, func RangePicker(*Context, *Signal[[2]time.Time]) *RangePickerW
 pkg github.com/tangoui/tango/ui, func RangeValue[T cmp.Ordered](T, T, string) RuleOf[T]
-pkg github.com/tangoui/tango/ui, func Rate(*Context, *float64) *RateW
+pkg github.com/tangoui/tango/ui, func Rate(*Context, *Signal[float64]) *RateW
 pkg github.com/tangoui/tango/ui, func RegisterLocale(*Locale)
 pkg github.com/tangoui/tango/ui, func Required(string) Rule
 pkg github.com/tangoui/tango/ui, func RequiredItems[E any](string) RuleOf[[]E]
@@ -572,16 +572,16 @@ pkg github.com/tangoui/tango/ui, func RichText(*Context, ...Span) *RichTextW
 pkg github.com/tangoui/tango/ui, func RouteContext(*Context) RouteInfo
 pkg github.com/tangoui/tango/ui, func Row(*Context, func(), ...ui/layout.Option) *Box
 pkg github.com/tangoui/tango/ui, func RowEditorTable[T any](*Context, []ProColumn[T], *[]T) *RowEditorTableW[T]
-pkg github.com/tangoui/tango/ui, func RulesOf[T any](*FormItemW, *T, ...RuleOf[T]) *FormItemW
+pkg github.com/tangoui/tango/ui, func RulesOf[T any](*FormItemW, *Signal[T], ...RuleOf[T]) *FormItemW
 pkg github.com/tangoui/tango/ui, func SchemaForm(*Context, []ProField) *SchemaFormW
 pkg github.com/tangoui/tango/ui, func Scope(*Context, any, func())
 pkg github.com/tangoui/tango/ui, func ScreenBreakpoint(*Context) Breakpoint
 pkg github.com/tangoui/tango/ui, func Scroll(*Context, func(), ...ui/layout.Option) *ScrollBox
 pkg github.com/tangoui/tango/ui, func ScrollH(*Context, func(), ...ui/layout.Option) *ScrollBox
-pkg github.com/tangoui/tango/ui, func Search(*Context, *string) *SearchW
-pkg github.com/tangoui/tango/ui, func Segmented(*Context, *string, []Option) *SegmentedW
-pkg github.com/tangoui/tango/ui, func Select(*Context, *string, []Option) *SelectW
-pkg github.com/tangoui/tango/ui, func Sender(*Context, *string) *SenderW
+pkg github.com/tangoui/tango/ui, func Search(*Context, *Signal[string]) *SearchW
+pkg github.com/tangoui/tango/ui, func Segmented(*Context, *Signal[string], []Option) *SegmentedW
+pkg github.com/tangoui/tango/ui, func Select(*Context, *Signal[string], []Option) *SelectW
+pkg github.com/tangoui/tango/ui, func Sender(*Context, *Signal[string]) *SenderW
 pkg github.com/tangoui/tango/ui, func SetCodeHighlighter(CodeHighlighter)
 pkg github.com/tangoui/tango/ui, func SetDefaultDirection(Direction)
 pkg github.com/tangoui/tango/ui, func SetDefaultLocale(*Locale)
@@ -595,8 +595,8 @@ pkg github.com/tangoui/tango/ui, func SkeletonAvatar(*Context, float32, bool, bo
 pkg github.com/tangoui/tango/ui, func SkeletonButton(*Context, ControlSize, string, bool)
 pkg github.com/tangoui/tango/ui, func SkeletonImage(*Context, float32, float32, bool)
 pkg github.com/tangoui/tango/ui, func SkeletonInput(*Context, ControlSize, bool)
-pkg github.com/tangoui/tango/ui, func Slider(*Context, *float64, float64, float64) *SliderW
-pkg github.com/tangoui/tango/ui, func SliderRange(*Context, *float64, *float64, float64, float64) *SliderW
+pkg github.com/tangoui/tango/ui, func Slider(*Context, *Signal[float64], float64, float64) *SliderW
+pkg github.com/tangoui/tango/ui, func SliderRange(*Context, *Signal[float64], *Signal[float64], float64, float64) *SliderW
 pkg github.com/tangoui/tango/ui, func Space(*Context) *SpaceW
 pkg github.com/tangoui/tango/ui, func Spacer(*Context)
 pkg github.com/tangoui/tango/ui, func Spin(*Context) *SpinW
@@ -614,34 +614,34 @@ pkg github.com/tangoui/tango/ui, func StatusBar(*Context) *StatusBarW
 pkg github.com/tangoui/tango/ui, func StatusBarItem(*Context, string) *StatusBarItemW
 pkg github.com/tangoui/tango/ui, func Steps(*Context, []StepItem) *StepsW
 pkg github.com/tangoui/tango/ui, func StepsForm(*Context, []StepsFormStep) *StepsFormW
-pkg github.com/tangoui/tango/ui, func Switch(*Context, *bool) *SwitchW
-pkg github.com/tangoui/tango/ui, func SwitchValue[T comparable](*Context, *T, T, T) *SwitchW
+pkg github.com/tangoui/tango/ui, func Switch(*Context, *Signal[bool]) *SwitchW
+pkg github.com/tangoui/tango/ui, func SwitchValue[T comparable](*Context, *Signal[T], T, T) *SwitchW
 pkg github.com/tangoui/tango/ui, func Table(*Context, []TableColumn, int) *TableW
 pkg github.com/tangoui/tango/ui, func TableDropdown(*Context, []MenuItem) *TableDropdownW
 pkg github.com/tangoui/tango/ui, func Tabs(*Context, *string, []TabItem) *TabsW
 pkg github.com/tangoui/tango/ui, func Tag(*Context, string) *TagW
 pkg github.com/tangoui/tango/ui, func Text(*Context, string) *Label
-pkg github.com/tangoui/tango/ui, func TextArea(*Context, *string) *TextAreaW
+pkg github.com/tangoui/tango/ui, func TextArea(*Context, *Signal[string]) *TextAreaW
 pkg github.com/tangoui/tango/ui, func ThoughtChain(*Context, []ChainItem) *ThoughtChainW
-pkg github.com/tangoui/tango/ui, func TimePanel(*Context, *time.Time) *TimePanelW
-pkg github.com/tangoui/tango/ui, func TimePicker(*Context, *time.Time) *TimePickerW
-pkg github.com/tangoui/tango/ui, func TimeRangePicker(*Context, *[2]time.Time) *TimeRangePickerW
-pkg github.com/tangoui/tango/ui, func TimeSelect(*Context, *string) *TimeSelectW
+pkg github.com/tangoui/tango/ui, func TimePanel(*Context, *Signal[time.Time]) *TimePanelW
+pkg github.com/tangoui/tango/ui, func TimePicker(*Context, *Signal[time.Time]) *TimePickerW
+pkg github.com/tangoui/tango/ui, func TimeRangePicker(*Context, *Signal[[2]time.Time]) *TimeRangePickerW
+pkg github.com/tangoui/tango/ui, func TimeSelect(*Context, *Signal[string]) *TimeSelectW
 pkg github.com/tangoui/tango/ui, func Timeline(*Context, []TimelineItem) *TimelineW
 pkg github.com/tangoui/tango/ui, func Title(*Context, string, int) *Label
 pkg github.com/tangoui/tango/ui, func TitleBar(*Context) *TitleBarW
-pkg github.com/tangoui/tango/ui, func Toggle(*Context, string, *bool) *ToggleW
-pkg github.com/tangoui/tango/ui, func ToggleGroup(*Context, *[]string, []Option) *ToggleGroupW
+pkg github.com/tangoui/tango/ui, func Toggle(*Context, string, *Signal[bool]) *ToggleW
+pkg github.com/tangoui/tango/ui, func ToggleGroup(*Context, *Signal[[]string], []Option) *ToggleGroupW
 pkg github.com/tangoui/tango/ui, func ToggleMarkdownTask(string, int) string
 pkg github.com/tangoui/tango/ui, func ToolCall(*Context, string) *ToolCallW
 pkg github.com/tangoui/tango/ui, func Tooltip(*Context, string, func()) *TooltipW
 pkg github.com/tangoui/tango/ui, func TopNavHeader(*Context, []MenuItem, *string) *TopNavHeaderW
 pkg github.com/tangoui/tango/ui, func Tour(*Context, *bool, *int, []TourStep) *TourW
-pkg github.com/tangoui/tango/ui, func Transfer(*Context, []TransferItem, *[]string) *TransferW
+pkg github.com/tangoui/tango/ui, func Transfer(*Context, []TransferItem, *Signal[[]string]) *TransferW
 pkg github.com/tangoui/tango/ui, func Tree(*Context, []TreeNode) *TreeW
 pkg github.com/tangoui/tango/ui, func TreeMove([]TreeNode, string, string, int) []TreeNode
-pkg github.com/tangoui/tango/ui, func TreeSelect(*Context, *string, []TreeSelectNode) *TreeSelectW
-pkg github.com/tangoui/tango/ui, func Upload(*Context, *[]UploadFile) *UploadW
+pkg github.com/tangoui/tango/ui, func TreeSelect(*Context, *Signal[string], []TreeSelectNode) *TreeSelectW
+pkg github.com/tangoui/tango/ui, func Upload(*Context, *Signal[[]UploadFile]) *UploadW
 pkg github.com/tangoui/tango/ui, func UseApp(*Context) AppAPI
 pkg github.com/tangoui/tango/ui, func UseComputed[T any](*Context, func(*Context) T) *Computed[T]
 pkg github.com/tangoui/tango/ui, func UseEffect(*Context, func(*Context) func())
@@ -649,7 +649,7 @@ pkg github.com/tangoui/tango/ui, func UseSignal[T any](*Context, T) *Signal[T]
 pkg github.com/tangoui/tango/ui, func VDivider(*Context)
 pkg github.com/tangoui/tango/ui, func Video(*Context, *video.Player, ...ui/layout.Option) *VideoW
 pkg github.com/tangoui/tango/ui, func VirtualList(*Context, int, float32, func(int), ...ui/layout.Option) *VirtualListW
-pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *string, []Option) *VirtualSelectW
+pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *Signal[string], []Option) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, func VirtualTree(*Context, []TreeNode) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, func Watermark(*Context, ...string) *WatermarkW
 pkg github.com/tangoui/tango/ui, func WindowControls(*Context) *WindowControlsW
@@ -704,7 +704,7 @@ pkg github.com/tangoui/tango/ui, method (*ApprovalW) Command(string, string) *Ap
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Decided() (ApprovalChoice, bool)
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Decision(ApprovalChoice) *ApprovalW
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Description(string) *ApprovalW
-pkg github.com/tangoui/tango/ui, method (*ApprovalW) Feedback(*string) *ApprovalW
+pkg github.com/tangoui/tango/ui, method (*ApprovalW) Feedback(*Signal[string]) *ApprovalW
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Field(string, string) *ApprovalW
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Layout(...ui/layout.Option) *ApprovalW
 pkg github.com/tangoui/tango/ui, method (*ApprovalW) Risk(string) *ApprovalW
@@ -911,7 +911,7 @@ pkg github.com/tangoui/tango/ui, method (*CalendarW) ControllerType(string) *Cal
 pkg github.com/tangoui/tango/ui, method (*CalendarW) DisabledDate(func(time.Time) bool) *CalendarW
 pkg github.com/tangoui/tango/ui, method (*CalendarW) Formatter(func(int, string) string) *CalendarW
 pkg github.com/tangoui/tango/ui, method (*CalendarW) Layout(...ui/layout.Option) *CalendarW
-pkg github.com/tangoui/tango/ui, method (*CalendarW) Mode(*string) *CalendarW
+pkg github.com/tangoui/tango/ui, method (*CalendarW) Mode(*Signal[string]) *CalendarW
 pkg github.com/tangoui/tango/ui, method (*CalendarW) MonthCellRender(func(time.Time)) *CalendarW
 pkg github.com/tangoui/tango/ui, method (*CalendarW) NoHeader() *CalendarW
 pkg github.com/tangoui/tango/ui, method (*CalendarW) PanelChanged() bool
@@ -969,7 +969,7 @@ pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) ExpandOnHover() *Casca
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Height(float32) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) ID() ID
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) LoadData(func([]string, func([]CascaderOption))) *CascaderPanelW
-pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Multiple(*[][]string) *CascaderPanelW
+pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Multiple(*Signal[[][]string]) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) ShowCheckedStrategy(CheckedStrategy) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) StrategyValue(bool) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Virtual(bool) *CascaderPanelW
@@ -989,7 +989,7 @@ pkg github.com/tangoui/tango/ui, method (*CascaderW) Layout(...ui/layout.Option)
 pkg github.com/tangoui/tango/ui, method (*CascaderW) LoadData(func([]string, func([]CascaderOption))) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) MaxTagCount(int) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) MaxTagPlaceholder(func([]string) string) *CascaderW
-pkg github.com/tangoui/tango/ui, method (*CascaderW) Multiple(*[][]string) *CascaderW
+pkg github.com/tangoui/tango/ui, method (*CascaderW) Multiple(*Signal[[][]string]) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) NotFoundContent(string) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) Open() *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) Placeholder(string) *CascaderW
@@ -1039,8 +1039,8 @@ pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Selected() string
 pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) SelectedValues() []string
 pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Show() *CheckCardGroupW
 pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Size(ControlSize) *CheckCardGroupW
-pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Value(*string) *CheckCardGroupW
-pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Values(*[]string) *CheckCardGroupW
+pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Value(*Signal[string]) *CheckCardGroupW
+pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Values(*Signal[[]string]) *CheckCardGroupW
 pkg github.com/tangoui/tango/ui, method (*CheckCardGroupW) Width(float32) *CheckCardGroupW
 pkg github.com/tangoui/tango/ui, method (*CheckCardW) Actions(...func()) *CheckCardW
 pkg github.com/tangoui/tango/ui, method (*CheckCardW) Avatar(string) *CheckCardW
@@ -1167,11 +1167,11 @@ pkg github.com/tangoui/tango/ui, method (*CommandW) Loop(bool) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) MaxHeight(float32) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Placeholder(string) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Query() string
-pkg github.com/tangoui/tango/ui, method (*CommandW) Search(*string) *CommandW
+pkg github.com/tangoui/tango/ui, method (*CommandW) Search(*Signal[string]) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Selected() (CommandItem, bool)
 pkg github.com/tangoui/tango/ui, method (*CommandW) Shadow() *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) ShouldFilter(bool) *CommandW
-pkg github.com/tangoui/tango/ui, method (*CommandW) Value(*string) *CommandW
+pkg github.com/tangoui/tango/ui, method (*CommandW) Value(*Signal[string]) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) ValueChanged() bool
 pkg github.com/tangoui/tango/ui, method (*CommandW) VimBindings(bool) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Virtual(bool) *CommandW
@@ -1305,7 +1305,7 @@ pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) DisabledDate(func(ti
 pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) MaxDate(time.Time) *DatePickerPanelW
 pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) MinDate(time.Time) *DatePickerPanelW
 pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) Picker(PickerType) *DatePickerPanelW
-pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) Range(*time.Time) *DatePickerPanelW
+pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) Range(*Signal[time.Time]) *DatePickerPanelW
 pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) ShowWeek(bool) *DatePickerPanelW
 pkg github.com/tangoui/tango/ui, method (*DatePickerPanelW) View() PickerType
 pkg github.com/tangoui/tango/ui, method (*DatePickerW) A11yLabel(string) *DatePickerW
@@ -1593,7 +1593,7 @@ pkg github.com/tangoui/tango/ui, method (*FormItemW) NoLabel() *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) OnDepsChange(func()) *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) OnReset(func()) *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) Required() *FormItemW
-pkg github.com/tangoui/tango/ui, method (*FormItemW) Rules(*string, ...Rule) *FormItemW
+pkg github.com/tangoui/tango/ui, method (*FormItemW) Rules(*Signal[string], ...Rule) *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) RulesFunc(func() string, ...Rule) *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) Tooltip(string) *FormItemW
 pkg github.com/tangoui/tango/ui, method (*FormItemW) ValidateStatus(string) *FormItemW
@@ -1731,7 +1731,7 @@ pkg github.com/tangoui/tango/ui, method (*InputNumberW) Controls(bool) *InputNum
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) ControlsPosition(string) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Disabled(bool) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) DownDisabled() bool
-pkg github.com/tangoui/tango/ui, method (*InputNumberW) Empty(*bool) *InputNumberW
+pkg github.com/tangoui/tango/ui, method (*InputNumberW) Empty(*Signal[bool]) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Formatter(func(string) string) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Keyboard(bool) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Max(float64) *InputNumberW
@@ -1747,7 +1747,7 @@ pkg github.com/tangoui/tango/ui, method (*InputNumberW) Size(ControlSize) *Input
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Status(string) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Step(float64) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) StepStrictly() *InputNumberW
-pkg github.com/tangoui/tango/ui, method (*InputNumberW) StringMode(*string) *InputNumberW
+pkg github.com/tangoui/tango/ui, method (*InputNumberW) StringMode(*Signal[string]) *InputNumberW
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Submitted() bool
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) UpDisabled() bool
 pkg github.com/tangoui/tango/ui, method (*InputNumberW) Variant(string) *InputNumberW
@@ -1834,7 +1834,7 @@ pkg github.com/tangoui/tango/ui, method (*JSONViewW) ID() ID
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Layout(...ui/layout.Option) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Matches() int
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) NoToolbar() *JSONViewW
-pkg github.com/tangoui/tango/ui, method (*JSONViewW) Query(*string) *JSONViewW
+pkg github.com/tangoui/tango/ui, method (*JSONViewW) Query(*Signal[string]) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Rows() int
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) ShowTypes() *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*Label) Align(TextAlign) *Label
@@ -1890,7 +1890,7 @@ pkg github.com/tangoui/tango/ui, method (*ListToolBarW) ID() ID
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) Menu(string, *string, []TabItem) *ListToolBarW
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) MultipleLine(bool) *ListToolBarW
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) OnSearch(func(string)) *ListToolBarW
-pkg github.com/tangoui/tango/ui, method (*ListToolBarW) Search(*string) *ListToolBarW
+pkg github.com/tangoui/tango/ui, method (*ListToolBarW) Search(*Signal[string]) *ListToolBarW
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) Settings(func()) *ListToolBarW
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) Show() *ListToolBarW
 pkg github.com/tangoui/tango/ui, method (*ListToolBarW) SubTitle(string) *ListToolBarW
@@ -1981,7 +1981,7 @@ pkg github.com/tangoui/tango/ui, method (*LogBuffer) Write([]byte) (int, error)
 pkg github.com/tangoui/tango/ui, method (*LogViewLocale) Lines(int) string
 pkg github.com/tangoui/tango/ui, method (*LogViewLocale) Match(int, int) string
 pkg github.com/tangoui/tango/ui, method (*LogViewW) A11yLabel(string) *LogViewW
-pkg github.com/tangoui/tango/ui, method (*LogViewW) Follow(*bool) *LogViewW
+pkg github.com/tangoui/tango/ui, method (*LogViewW) Follow(*Signal[bool]) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Height(float32) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) ID() ID
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Layout(...ui/layout.Option) *LogViewW
@@ -1990,9 +1990,9 @@ pkg github.com/tangoui/tango/ui, method (*LogViewW) Matches() int
 pkg github.com/tangoui/tango/ui, method (*LogViewW) MinLevel(*LogLevel) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) NoLevelColors() *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) NoToolbar() *LogViewW
-pkg github.com/tangoui/tango/ui, method (*LogViewW) Query(*string) *LogViewW
+pkg github.com/tangoui/tango/ui, method (*LogViewW) Query(*Signal[string]) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Selection() string
-pkg github.com/tangoui/tango/ui, method (*LogViewW) Wrap(*bool) *LogViewW
+pkg github.com/tangoui/tango/ui, method (*LogViewW) Wrap(*Signal[bool]) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LoginFormW) AccountOnly() *LoginFormW
 pkg github.com/tangoui/tango/ui, method (*LoginFormW) Actions(func()) *LoginFormW
 pkg github.com/tangoui/tango/ui, method (*LoginFormW) Background(ui/theme.Color) *LoginFormW
@@ -2813,7 +2813,7 @@ pkg github.com/tangoui/tango/ui, method (*SelectW) Width(float32) *SelectW
 pkg github.com/tangoui/tango/ui, method (*SenderW) A11yLabel(string) *SenderW
 pkg github.com/tangoui/tango/ui, method (*SenderW) AttachButton() *SenderW
 pkg github.com/tangoui/tango/ui, method (*SenderW) AttachClicked() bool
-pkg github.com/tangoui/tango/ui, method (*SenderW) Attachments(*[]ChatAttachment) *SenderW
+pkg github.com/tangoui/tango/ui, method (*SenderW) Attachments(*Signal[[]ChatAttachment]) *SenderW
 pkg github.com/tangoui/tango/ui, method (*SenderW) AutoSize(int, int) *SenderW
 pkg github.com/tangoui/tango/ui, method (*SenderW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*SenderW) Commands([]Option) *SenderW
@@ -2873,7 +2873,7 @@ pkg github.com/tangoui/tango/ui, method (*SliderW) Keyboard(bool) *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Layout(...ui/layout.Option) *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Marks(map[float64]string) *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Pushable(float64) *SliderW
-pkg github.com/tangoui/tango/ui, method (*SliderW) Range(*float64) *SliderW
+pkg github.com/tangoui/tango/ui, method (*SliderW) Range(*Signal[float64]) *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Reverse() *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Step(float64) *SliderW
 pkg github.com/tangoui/tango/ui, method (*SliderW) Tooltip(func(float64) string) *SliderW
@@ -3401,7 +3401,7 @@ pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DataVersion(int) *TreeSel
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DefaultExpandAll() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Disabled(bool) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ExpandChanged() bool
-pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ExpandedKeys(*[]string) *TreeSelectW
+pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ExpandedKeys(*Signal[[]string]) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) FilterTreeNode(func(string, TreeSelectNode) bool) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) IsOpen() bool
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Layout(...ui/layout.Option) *TreeSelectW
@@ -3409,7 +3409,7 @@ pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ListHeight(float32) *Tree
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) LoadData(func(string) bool) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) MaxTagCount(int) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) MaxTagPlaceholder(func([]string) string) *TreeSelectW
-pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Multiple(*[]string) *TreeSelectW
+pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Multiple(*Signal[[]string]) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) NotFoundContent(string) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Open() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Placeholder(string) *TreeSelectW
@@ -3523,7 +3523,7 @@ pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) ListHeight(float32) *V
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Loading(bool) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) MaxCount(int) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) MaxTagCount(int) *VirtualSelectW
-pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Multiple(*[]string) *VirtualSelectW
+pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Multiple(*Signal[[]string]) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) NotFoundContent(string) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Open() *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) OptionRender(func(Option, VirtualOptionState)) *VirtualSelectW
@@ -5394,11 +5394,11 @@ pkg github.com/tangoui/tango/ui, type ProResult struct, Total int
 pkg github.com/tangoui/tango/ui, type ProResult struct, noncomparable
 pkg github.com/tangoui/tango/ui, type ProResult[T any] struct
 pkg github.com/tangoui/tango/ui, type ProSettings struct
-pkg github.com/tangoui/tango/ui, type ProSettings struct, ColorWeak bool
-pkg github.com/tangoui/tango/ui, type ProSettings struct, Compact bool
+pkg github.com/tangoui/tango/ui, type ProSettings struct, ColorWeak *Signal[bool]
+pkg github.com/tangoui/tango/ui, type ProSettings struct, Compact *Signal[bool]
 pkg github.com/tangoui/tango/ui, type ProSettings struct, ContentWidth string
-pkg github.com/tangoui/tango/ui, type ProSettings struct, FixSiderbar bool
-pkg github.com/tangoui/tango/ui, type ProSettings struct, FixedHeader bool
+pkg github.com/tangoui/tango/ui, type ProSettings struct, FixSiderbar *Signal[bool]
+pkg github.com/tangoui/tango/ui, type ProSettings struct, FixedHeader *Signal[bool]
 pkg github.com/tangoui/tango/ui, type ProSettings struct, Layout string
 pkg github.com/tangoui/tango/ui, type ProSettings struct, NavTheme string
 pkg github.com/tangoui/tango/ui, type ProSettings struct, PrimaryColor ui/theme.Color

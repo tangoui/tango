@@ -10,7 +10,7 @@ import (
 )
 
 func TestSliderRailStyle(t *testing.T) {
-	value := 50.0
+	value := NewSignal[float64](50.0)
 	border := color.NRGBA{R: 230, A: 255}
 	th := theme.AntDesign().Override(theme.Components{Slider: theme.SliderToken{
 		RailSize: 8, RailOverhang: 5, RailBorderWidth: 1, RailBorderColor: border,
@@ -18,7 +18,7 @@ func TestSliderRailStyle(t *testing.T) {
 	var slider *SliderW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			slider = Slider(c, &value, 0, 100).Layout(layout.W(140))
+			slider = Slider(c, value, 0, 100).Layout(layout.W(140))
 		}, layout.Pad(12))
 	}, DriverOptions{Theme: th, Width: 180, Height: 46, Scale: 2})
 	img := d.Frame()
@@ -28,7 +28,7 @@ func TestSliderRailStyle(t *testing.T) {
 		t.Fatalf("rail end lacks the stroke color: %v", pixel)
 	}
 	d.Click(geom.Pt(track.X+6+(track.W-12)*.25, track.Y+11))
-	if value != 25 {
-		t.Fatalf("rail styling changed pointer mapping: value %v", value)
+	if value.Peek() != 25 {
+		t.Fatalf("rail styling changed pointer mapping: value %v", value.Peek())
 	}
 }

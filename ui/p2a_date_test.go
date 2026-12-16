@@ -70,13 +70,16 @@ func p2aOpen(d *Driver, id ID) {
 
 func TestP2ADatePickerGranularity(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var week, mon, q, yr time.Time
+		var week = NewSignal[time.Time](*new(time.Time))
+		var mon = NewSignal[time.Time](*new(time.Time))
+		var q = NewSignal[time.Time](*new(time.Time))
+		var yr = NewSignal[time.Time](*new(time.Time))
 		var ws, ms, qs, ys *DatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			ws = DatePicker(c, &week).Picker(PickerWeek)
-			ms = DatePicker(c, &mon).Picker(PickerMonth)
-			qs = DatePicker(c, &q).Picker(PickerQuarter)
-			ys = DatePicker(c, &yr).Picker(PickerYear)
+			ws = DatePicker(c, week).Picker(PickerWeek)
+			ms = DatePicker(c, mon).Picker(PickerMonth)
+			qs = DatePicker(c, q).Picker(PickerQuarter)
+			ys = DatePicker(c, yr).Picker(PickerYear)
 		})
 		loc := ZhCN
 		if ws.ph() != loc.DatePicker.SelectWeek || qs.ph() != loc.DatePicker.SelectQuarter {
@@ -85,8 +88,8 @@ func TestP2ADatePickerGranularity(t *testing.T) {
 		// Week: any day picks its week (Sunday start), shown as year-week.
 		p2aOpen(d, ws.n.id)
 		p2aClick(t, d, "2026-01-14")
-		if !week.Equal(p2aDay(2026, 1, 11)) || ws.IsOpen() {
-			t.Fatalf("week = %v open=%v", week, ws.IsOpen())
+		if !week.Peek().Equal(p2aDay(2026, 1, 11)) || ws.IsOpen() {
+			t.Fatalf("week = %v open=%v", week.Peek(), ws.IsOpen())
 		}
 		if got := ws.display(); got != locFmt(ZhCN.DatePicker.WeekFmt, 2026, 3, "rd") {
 			t.Fatalf("week display %q", got)
@@ -94,20 +97,20 @@ func TestP2ADatePickerGranularity(t *testing.T) {
 		// Month.
 		p2aOpen(d, ms.n.id)
 		p2aClick(t, d, loc.Months[4])
-		if !mon.Equal(p2aDay(2026, 5, 1)) || ms.display() != "2026-05" {
-			t.Fatalf("month = %v %q", mon, ms.display())
+		if !mon.Peek().Equal(p2aDay(2026, 5, 1)) || ms.display() != "2026-05" {
+			t.Fatalf("month = %v %q", mon.Peek(), ms.display())
 		}
 		// Quarter.
 		p2aOpen(d, qs.n.id)
 		p2aClick(t, d, "Q3")
-		if !q.Equal(p2aDay(2026, 7, 1)) || qs.display() != "2026-Q3" {
-			t.Fatalf("quarter = %v %q", q, qs.display())
+		if !q.Peek().Equal(p2aDay(2026, 7, 1)) || qs.display() != "2026-Q3" {
+			t.Fatalf("quarter = %v %q", q.Peek(), qs.display())
 		}
 		// Year.
 		p2aOpen(d, ys.n.id)
 		p2aClick(t, d, "2024")
-		if !yr.Equal(p2aDay(2024, 1, 1)) || ys.display() != "2024" {
-			t.Fatalf("year = %v %q", yr, ys.display())
+		if !yr.Peek().Equal(p2aDay(2024, 1, 1)) || ys.display() != "2024" {
+			t.Fatalf("year = %v %q", yr.Peek(), ys.display())
 		}
 		// Week labels follow the locale formats.
 		ja := *EnUS
@@ -123,9 +126,9 @@ func TestP2ADatePickerGranularity(t *testing.T) {
 
 func TestP2ADatePickerTitleViews(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := p2aDay(2026, 1, 15)
+		v := NewSignal[time.Time](p2aDay(2026, 1, 15))
 		var w *DatePickerW
-		d := p2aDriver(th, func(c *Context) { w = DatePicker(c, &v) })
+		d := p2aDriver(th, func(c *Context) { w = DatePicker(c, v) })
 		p2aOpen(d, w.n.id)
 		// Day view: year title -> decade, year -> months, month -> days.
 		p2aClick(t, d, ZhCN.Year(2026))
@@ -141,8 +144,8 @@ func TestP2ADatePickerTitleViews(t *testing.T) {
 			t.Fatalf("mode after month %v open %v", w.st.fp.mode, w.IsOpen())
 		}
 		p2aClick(t, d, "2027-03-09")
-		if !v.Equal(p2aDay(2027, 3, 9)) || w.IsOpen() {
-			t.Fatalf("picked %v open %v", v, w.IsOpen())
+		if !v.Peek().Equal(p2aDay(2027, 3, 9)) || w.IsOpen() {
+			t.Fatalf("picked %v open %v", v.Peek(), w.IsOpen())
 		}
 		// Month title -> month grid; reopening starts at the day view again.
 		p2aOpen(d, w.n.id)
@@ -171,19 +174,19 @@ func TestP2ADatePickerTitleViews(t *testing.T) {
 		d.Key(input.KeyRight, 0)
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if !v.Equal(p2aDay(2027, 4, 2)) {
-			t.Fatalf("keyboard pick %v", v)
+		if !v.Peek().Equal(p2aDay(2027, 4, 2)) {
+			t.Fatalf("keyboard pick %v", v.Peek())
 		}
 	})
 }
 
 func TestP2ADatePickerPresetsClearStatusWidth(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := p2aDay(2026, 1, 15)
+		v := NewSignal[time.Time](p2aDay(2026, 1, 15))
 		changed := 0
 		var w *DatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = DatePicker(c, &v).Status("error").Width(240).
+			w = DatePicker(c, v).Status("error").Width(240).
 				Presets(DatePreset{Label: "P-yesterday", Value: p2aDay(2025, 12, 31)}, DatePreset{Label: "P-week", Value: p2aDay(2026, 1, 8)})
 			if w.Changed() {
 				changed++
@@ -197,8 +200,8 @@ func TestP2ADatePickerPresetsClearStatusWidth(t *testing.T) {
 		}
 		p2aOpen(d, w.n.id)
 		p2aClick(t, d, "P-week")
-		if !v.Equal(p2aDay(2026, 1, 8)) || w.IsOpen() || changed != 1 {
-			t.Fatalf("preset %v open %v changed %d", v, w.IsOpen(), changed)
+		if !v.Peek().Equal(p2aDay(2026, 1, 8)) || w.IsOpen() || changed != 1 {
+			t.Fatalf("preset %v open %v changed %d", v.Peek(), w.IsOpen(), changed)
 		}
 		// Hover shows the clear button; clicking it empties the value.
 		r := d.r.c.rects[w.n.id]
@@ -206,30 +209,30 @@ func TestP2ADatePickerPresetsClearStatusWidth(t *testing.T) {
 		d.Settle()
 		d.Click(w.st.clearR.Center())
 		d.Settle()
-		if !v.IsZero() || w.IsOpen() || changed != 2 {
-			t.Fatalf("clear: %v open %v changed %d", v, w.IsOpen(), changed)
+		if !v.Peek().IsZero() || w.IsOpen() || changed != 2 {
+			t.Fatalf("clear: %v open %v changed %d", v.Peek(), w.IsOpen(), changed)
 		}
 	})
 	// AllowClear(false): the icon area opens the panel instead.
-	v := p2aDay(2026, 1, 15)
+	v := NewSignal[time.Time](p2aDay(2026, 1, 15))
 	var w *DatePickerW
-	d := p2aDriver(theme.AntDesign(), func(c *Context) { w = DatePicker(c, &v).AllowClear(false) })
+	d := p2aDriver(theme.AntDesign(), func(c *Context) { w = DatePicker(c, v).AllowClear(false) })
 	d.Move(d.r.c.rects[w.n.id].Center())
 	d.Settle()
 	d.Click(w.st.clearR.Center())
 	d.Settle()
-	if v.IsZero() || !w.IsOpen() {
-		t.Fatalf("AllowClear(false) cleared: %v open %v", v, w.IsOpen())
+	if v.Peek().IsZero() || !w.IsOpen() {
+		t.Fatalf("AllowClear(false) cleared: %v open %v", v.Peek(), w.IsOpen())
 	}
 }
 
 func TestP2ARangePickerShowTime(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var v [2]time.Time
+		var v = NewSignal[[2]time.Time](*new([2]time.Time))
 		changed := 0
 		var w *RangePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = RangePicker(c, &v).ShowTime()
+			w = RangePicker(c, v).ShowTime()
 			if w.Changed() {
 				changed++
 			}
@@ -253,8 +256,8 @@ func TestP2ARangePickerShowTime(t *testing.T) {
 		d.Settle()
 		p2aClick(t, d, ZhCN.OK)
 		want := [2]time.Time{time.Date(2026, 1, 5, 2, 0, 0, 0, time.UTC), time.Date(2026, 1, 12, 4, 3, 0, 0, time.UTC)}
-		if v != want || changed != 1 || w.IsOpen() {
-			t.Fatalf("committed %v changed %d open %v", v, changed, w.IsOpen())
+		if v.Peek() != want || changed != 1 || w.IsOpen() {
+			t.Fatalf("committed %v changed %d open %v", v.Peek(), changed, w.IsOpen())
 		}
 		if s := w.layout(); s != "2006-01-02 15:04:05" {
 			t.Fatalf("layout %q", s)
@@ -267,19 +270,19 @@ func TestP2ARangePickerShowTime(t *testing.T) {
 		d.Key(input.KeyEnter, 0) // end Jan 13
 		d.Key(input.KeyEnter, 0) // confirm
 		d.Settle()
-		if w.IsOpen() || !v[0].Equal(time.Date(2026, 1, 6, 2, 0, 0, 0, time.UTC)) || !v[1].Equal(time.Date(2026, 1, 13, 4, 3, 0, 0, time.UTC)) {
-			t.Fatalf("keyboard %v open %v", v, w.IsOpen())
+		if w.IsOpen() || !v.Peek()[0].Equal(time.Date(2026, 1, 6, 2, 0, 0, 0, time.UTC)) || !v.Peek()[1].Equal(time.Date(2026, 1, 13, 4, 3, 0, 0, time.UTC)) {
+			t.Fatalf("keyboard %v open %v", v.Peek(), w.IsOpen())
 		}
 	})
 }
 
 func TestP2ATimeRangePicker(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var v [2]time.Time
+		var v = NewSignal[[2]time.Time](*new([2]time.Time))
 		changed := 0
 		var w *TimeRangePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = TimeRangePicker(c, &v).Format("15:04").MinuteStep(15).DisabledHours(func(h int) bool { return h < 2 })
+			w = TimeRangePicker(c, v).Format("15:04").MinuteStep(15).DisabledHours(func(h int) bool { return h < 2 })
 			if w.Changed() {
 				changed++
 			}
@@ -301,8 +304,8 @@ func TestP2ATimeRangePicker(t *testing.T) {
 		d.Click(p2aFindAll(d, "m45")[1].Center())
 		d.Settle()
 		p2aClick(t, d, ZhCN.OK)
-		if changed != 1 || w.IsOpen() || v[0].Hour() != 3 || v[0].Minute() != 45 || v[1].Hour() != 4 {
-			t.Fatalf("range %v changed %d (ordered by clock)", v, changed)
+		if changed != 1 || w.IsOpen() || v.Peek()[0].Hour() != 3 || v.Peek()[0].Minute() != 45 || v.Peek()[1].Hour() != 4 {
+			t.Fatalf("range %v changed %d (ordered by clock)", v.Peek(), changed)
 		}
 		// Keyboard: Right crosses from the start minutes to the end hours.
 		p2aOpen(d, w.n.id)
@@ -314,10 +317,10 @@ func TestP2ATimeRangePicker(t *testing.T) {
 		d.Key(input.KeyDown, 0) // 4 -> 5
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if v[1].Hour() != 5 || w.IsOpen() || changed != 2 {
-			t.Fatalf("keyboard range %v", v)
+		if v.Peek()[1].Hour() != 5 || w.IsOpen() || changed != 2 {
+			t.Fatalf("keyboard range %v", v.Peek())
 		}
-		if got := w.text(v[0]); got != "03:45" {
+		if got := w.text(v.Peek()[0]); got != "03:45" {
 			t.Fatalf("text %q", got)
 		}
 	})
@@ -325,13 +328,13 @@ func TestP2ATimeRangePicker(t *testing.T) {
 
 func TestP2ATimePickerDisabled12HoursSteps(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC)
+		v := NewSignal[time.Time](time.Date(2026, 1, 1, 9, 30, 0, 0, time.UTC))
 		var w *TimePickerW
 		loc := *EnUS
 		loc.TimePicker.AM, loc.TimePicker.PM = "a.m.", "p.m."
 		d := p2aDriver(th, func(c *Context) {
 			ConfigProvider(c).Locale(&loc).Body(func() {
-				w = TimePicker(c, &v).Use12Hours().MinuteStep(10).
+				w = TimePicker(c, v).Use12Hours().MinuteStep(10).
 					DisabledHours(func(h int) bool { return h == 22 }).
 					DisabledMinutes(func(h, m int) bool { return h == 21 && m == 40 })
 			})
@@ -372,8 +375,8 @@ func TestP2ATimePickerDisabled12HoursSteps(t *testing.T) {
 		}
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if v.Hour() != 23 || w.f.display() != "11:30:00 p.m." {
-			t.Fatalf("commit %v %q", v, w.f.display())
+		if v.Peek().Hour() != 23 || w.f.display() != "11:30:00 p.m." {
+			t.Fatalf("commit %v %q", v.Peek(), w.f.display())
 		}
 		// Typing a disabled time does not commit; the locale words parse.
 		p2aOpen(d, w.f.n.id)
@@ -381,23 +384,26 @@ func TestP2ATimePickerDisabled12HoursSteps(t *testing.T) {
 		d.Type("10:00:00 p.m.")
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if v.Hour() != 23 {
-			t.Fatalf("disabled typed time committed: %v", v)
+		if v.Peek().Hour() != 23 {
+			t.Fatalf("disabled typed time committed: %v", v.Peek())
 		}
 		d.Key(input.KeyA, input.ModCtrl|input.ModMeta)
 		d.Type("08:10:00 p.m.")
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if v.Hour() != 20 || v.Minute() != 10 {
-			t.Fatalf("typed 12h time: %v", v)
+		if v.Peek().Hour() != 20 || v.Peek().Minute() != 10 {
+			t.Fatalf("typed 12h time: %v", v.Peek())
 		}
 	})
 }
 
 func TestP2AConfigDefaults(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var dv, tv, dtv time.Time
-		var rv, trv [2]time.Time
+		var dv = NewSignal[time.Time](*new(time.Time))
+		var tv = NewSignal[time.Time](*new(time.Time))
+		var dtv = NewSignal[time.Time](*new(time.Time))
+		var rv = NewSignal[[2]time.Time](*new([2]time.Time))
+		var trv = NewSignal[[2]time.Time](*new([2]time.Time))
 		var dp *DatePickerW
 		var tp *TimePickerW
 		var rp *RangePickerW
@@ -412,12 +418,12 @@ func TestP2AConfigDefaults(t *testing.T) {
 				Defaults("TimeRangePicker", Props{"format": "15:04", "width": float32(280)}).
 				Defaults("DateTimePicker", Props{"format": "2006/01/02 15:04", "placeholder": "When"}).
 				Body(func() {
-					dp = DatePicker(c, &dv)
-					explicit = DatePicker(c, &dv).Picker(PickerYear).Width(200)
-					tp = TimePicker(c, &tv)
-					rp = RangePicker(c, &rv)
-					trp = TimeRangePicker(c, &trv)
-					dtp = DateTimePicker(c, &dtv)
+					dp = DatePicker(c, dv)
+					explicit = DatePicker(c, dv).Picker(PickerYear).Width(200)
+					tp = TimePicker(c, tv)
+					rp = RangePicker(c, rv)
+					trp = TimeRangePicker(c, trv)
+					dtp = DateTimePicker(c, dtv)
 				})
 		})
 		if dp.picker != PickerMonth || dp.n.ln.Width != 240 || dp.allowClear || dp.size != Small {
@@ -443,17 +449,19 @@ func TestP2AConfigDefaults(t *testing.T) {
 
 func TestP2AAccessibility(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var mon, tv time.Time
-		var rv, trv [2]time.Time
+		var mon = NewSignal[time.Time](*new(time.Time))
+		var tv = NewSignal[time.Time](*new(time.Time))
+		var rv = NewSignal[[2]time.Time](*new([2]time.Time))
+		var trv = NewSignal[[2]time.Time](*new([2]time.Time))
 		var mp *DatePickerW
 		var tp *TimePickerW
 		var rp *RangePickerW
 		var trp *TimeRangePickerW
 		d := p2aDriver(th, func(c *Context) {
-			mp = DatePicker(c, &mon).Picker(PickerMonth).A11yLabel("Month")
-			tp = TimePicker(c, &tv).Use12Hours().DisabledHours(func(h int) bool { return h == 3 }).A11yLabel("Clock")
-			rp = RangePicker(c, &rv).ShowTime().A11yLabel("Span")
-			trp = TimeRangePicker(c, &trv).A11yLabel("Hours")
+			mp = DatePicker(c, mon).Picker(PickerMonth).A11yLabel("Month")
+			tp = TimePicker(c, tv).Use12Hours().DisabledHours(func(h int) bool { return h == 3 }).A11yLabel("Clock")
+			rp = RangePicker(c, rv).ShowTime().A11yLabel("Span")
+			trp = TimeRangePicker(c, trv).A11yLabel("Hours")
 		})
 		d.EnableAccessibility()
 		// Month picker: the combobox controls the month grid of the year.
@@ -523,19 +531,19 @@ func TestP2AAccessibility(t *testing.T) {
 // Placeholder and the "placeholder" default win. The accessible name
 // follows the shown placeholders.
 func TestP2ARangePlaceholdersByPicker(t *testing.T) {
-	var r [2]time.Time
+	var r = NewSignal[[2]time.Time](*new([2]time.Time))
 	var month, year, def, exp, cfg *RangePickerW
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
 			Column(c, func() {
-				month = RangePicker(c, &r).Picker(PickerMonth)
-				def = RangePicker(c, &r)
-				exp = RangePicker(c, &r).Picker(PickerQuarter).Placeholder("From", "To")
+				month = RangePicker(c, r).Picker(PickerMonth)
+				def = RangePicker(c, r)
+				exp = RangePicker(c, r).Picker(PickerQuarter).Placeholder("From", "To")
 				ConfigProvider(c).Defaults("RangePicker", Props{"picker": PickerYear}).Body(func() {
-					year = RangePicker(c, &r)
+					year = RangePicker(c, r)
 				})
 				ConfigProvider(c).Defaults("RangePicker", Props{"picker": PickerWeek, "placeholder": [2]string{"W0", "W1"}}).Body(func() {
-					cfg = RangePicker(c, &r)
+					cfg = RangePicker(c, r)
 				})
 			})
 		})

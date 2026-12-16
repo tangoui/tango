@@ -209,12 +209,12 @@ func TestShadcnSegmentedTabs(t *testing.T) {
 
 func TestShadcnSwitchAndStepper(t *testing.T) {
 	on := false
-	v := 1.0
+	v := ui.NewSignal[float64](1.0)
 	var cell, st ui.ID
 	var cr, sr geom.Rect
 	d := shadPhone(func(c *ui.Context) {
 		cell = Cell(c, "Wi-Fi").Switch(&on).ID()
-		ui.Row(c, func() { st = Stepper(c, &v).Max(2).A11yLabel("qty").b.ID() })
+		ui.Row(c, func() { st = Stepper(c, v).Max(2).A11yLabel("qty").b.ID() })
 		cr, _ = c.RectOf(cell)
 		sr, _ = c.RectOf(st)
 	}, false, false)
@@ -244,14 +244,14 @@ func TestShadcnSwitchAndStepper(t *testing.T) {
 	}
 	d.Tap(geom.Pt(sr.Right()-th.StepperHeight/2, sr.Y+sr.H/2))
 	d.Frame()
-	if v != 2 {
-		t.Fatalf("stepper +: %v", v)
+	if v.Peek() != 2 {
+		t.Fatalf("stepper +: %v", v.Peek())
 	}
 }
 
 func TestMobileConfigDefaults(t *testing.T) {
 	var big, small, plain geom.Rect
-	var stepV = 5.0
+	var stepV = ui.NewSignal[float64](5.0)
 	var step *StepperW
 	var nav *NavBarW
 	var dlg *DialogW
@@ -267,7 +267,7 @@ func TestMobileConfigDefaults(t *testing.T) {
 				b2 := Button(c, "B").Size(Small) // explicit wins
 				big, _ = c.RectOf(b1.ID())
 				small, _ = c.RectOf(b2.ID())
-				step = Stepper(c, &stepV)
+				step = Stepper(c, stepV)
 				nav = NavBar(c, "T")
 				dlg = Dialog(c, &open, "标题").Show()
 			})

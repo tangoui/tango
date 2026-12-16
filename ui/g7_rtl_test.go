@@ -17,7 +17,7 @@ const g7Arabic = "مرحبا"
 
 // g7Input renders one 300px Input in the given direction (DirAuto: no
 // provider) and returns the driver and a getter for the editor rect.
-func g7Input(dir Direction, val *string) (*Driver, func() geom.Rect) {
+func g7Input(dir Direction, val *Signal[string]) (*Driver, func() geom.Rect) {
 	var id ID
 	page := func(c *Context) {
 		body := func() {
@@ -47,8 +47,8 @@ func g7Caret(t *testing.T, d *Driver) geom.Rect {
 
 func TestG7EditorEmptyRTLCaretAtRight(t *testing.T) {
 	for _, dir := range []Direction{LTR, RTL} {
-		val := ""
-		d, rect := g7Input(dir, &val)
+		val := NewSignal[string]("")
+		d, rect := g7Input(dir, val)
 		r := rect()
 		d.Click(r.Center())
 		c := g7Caret(t, d)
@@ -64,8 +64,8 @@ func TestG7EditorEmptyRTLCaretAtRight(t *testing.T) {
 func TestG7EditorRTLLineRightAligned(t *testing.T) {
 	// Arabic content in an LTR scope (DirAuto) is right-aligned: Home puts
 	// the caret at the right edge, End at the left end of the text.
-	val := g7Arabic
-	d, rect := g7Input(DirAuto, &val)
+	val := NewSignal[string](g7Arabic)
+	d, rect := g7Input(DirAuto, val)
 	r := rect()
 	d.Click(geom.Pt(r.Right()-2, r.Center().Y))
 	d.Key(input.KeyHome, 0)
@@ -91,30 +91,30 @@ func TestG7EditorRTLLineRightAligned(t *testing.T) {
 func TestG7EditorRTLHitTest(t *testing.T) {
 	// Clicking the empty middle of the box (left of right-aligned RTL text)
 	// puts the caret at the logical end, so typing appends.
-	val := g7Arabic
-	d, rect := g7Input(DirAuto, &val)
+	val := NewSignal[string](g7Arabic)
+	d, rect := g7Input(DirAuto, val)
 	r := rect()
 	d.Click(geom.Pt(r.X+r.W/2, r.Center().Y))
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if val != g7Arabic+"X" {
-		t.Fatalf("click left of RTL text then type: %q", val)
+	if val.Peek() != g7Arabic+"X" {
+		t.Fatalf("click left of RTL text then type: %q", val.Peek())
 	}
 	// A click at the right edge is the logical start.
 	d.Click(geom.Pt(r.Right()-1, r.Center().Y))
 	d.Frame()
 	d.Type("Y")
 	d.Frame()
-	if !strings.HasPrefix(val, "Y") {
-		t.Fatalf("click at the right edge then type: %q", val)
+	if !strings.HasPrefix(val.Peek(), "Y") {
+		t.Fatalf("click at the right edge then type: %q", val.Peek())
 	}
 }
 
 func TestG7EditorRTLArrowKeysLogical(t *testing.T) {
 	// In an RTL paragraph Left is the logical next character.
-	val := g7Arabic
-	d, rect := g7Input(DirAuto, &val)
+	val := NewSignal[string](g7Arabic)
+	d, rect := g7Input(DirAuto, val)
 	d.Click(rect().Center())
 	d.Key(input.KeyHome, 0)
 	d.Key(input.KeyLeft, 0)
@@ -122,8 +122,8 @@ func TestG7EditorRTLArrowKeysLogical(t *testing.T) {
 	d.Type("X")
 	d.Frame()
 	rs := []rune(g7Arabic)
-	if want := string(rs[:1]) + "X" + string(rs[1:]); val != want {
-		t.Fatalf("Home, Left, X in RTL: %q want %q", val, want)
+	if want := string(rs[:1]) + "X" + string(rs[1:]); val.Peek() != want {
+		t.Fatalf("Home, Left, X in RTL: %q want %q", val.Peek(), want)
 	}
 	// Right is the previous character: twice from after X reaches 0.
 	d.Key(input.KeyRight, 0)
@@ -131,20 +131,20 @@ func TestG7EditorRTLArrowKeysLogical(t *testing.T) {
 	d.Frame()
 	d.Type("Y")
 	d.Frame()
-	if !strings.HasPrefix(val, "Y") {
-		t.Fatalf("Right twice then Y: %q", val)
+	if !strings.HasPrefix(val.Peek(), "Y") {
+		t.Fatalf("Right twice then Y: %q", val.Peek())
 	}
 	// LTR text keeps the physical mapping.
-	lv := "abc"
-	d2, r2 := g7Input(RTL, &lv)
+	lv := NewSignal[string]("abc")
+	d2, r2 := g7Input(RTL, lv)
 	d2.Click(r2().Center())
 	d2.Key(input.KeyHome, 0)
 	d2.Key(input.KeyRight, 0)
 	d2.Frame()
 	d2.Type("X")
 	d2.Frame()
-	if lv != "aXbc" {
-		t.Fatalf("LTR text in RTL scope: %q", lv)
+	if lv.Peek() != "aXbc" {
+		t.Fatalf("LTR text in RTL scope: %q", lv.Peek())
 	}
 }
 
@@ -152,14 +152,14 @@ func TestG7EditorRTLArrowKeysLogical(t *testing.T) {
 // the label's star / text / colon Text ops and the label and control rects.
 func g7FormOps(t *testing.T, dir Direction) (star, label, colon paint.Text, lr, cr geom.Rect) {
 	t.Helper()
-	val := ""
+	val := NewSignal[string]("")
 	var lid, cid ID
 	page := func(c *Context) {
 		ConfigProvider(c).Direction(dir).Body(func() {
 			f := Form(c)
 			f.Body(func() {
 				it := f.Item("Name").Required()
-				it.Body(func() { cid = Input(c, &val).ID() })
+				it.Body(func() { cid = Input(c, val).ID() })
 				lid = it.labelID
 			})
 		})

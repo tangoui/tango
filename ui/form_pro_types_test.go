@@ -486,7 +486,7 @@ func TestProLayoutNoFixSiderbar(t *testing.T) {
 	}
 	var cfg ProLayoutConfig
 	s := DefaultProSettings()
-	s.FixSiderbar = false
+	s.FixSiderbar.Set(false)
 	s.Apply(&cfg)
 	if !cfg.NoFixSiderbar {
 		t.Fatal("Apply FixSiderbar")

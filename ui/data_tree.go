@@ -1081,15 +1081,15 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 		sn.paint = func(l *paint.List, r geom.Rect) { w.paintSwitcher(l, r, expandable, loading, t) }
 		// Checkbox.
 		if w.checkable {
-			v := w.full[key]
-			cb := Checkbox(c, "", &v).Indeterminate(w.half[key] && !v).Disabled(disabled || nd.DisableCheckbox)
+			on := w.full[key]
+			cb := checkbox(c, "", on).Indeterminate(w.half[key] && !on).Disabled(disabled || nd.DisableCheckbox)
 			cb.n.ln.Margin = geom.Insets{Right: 8}
 			cb.n.aHidden = true // the tree item is Checkable
 			if !el {
 				cb.n.ln.Margin.Left = 0
 			}
 			if cb.Changed() {
-				*w.checked = treeToggleCheck(w.nodes, *w.checked, key, v, w.strict)
+				*w.checked = treeToggleCheck(w.nodes, *w.checked, key, cb.checked, w.strict)
 				w.checkCh = true
 			}
 		}

@@ -11,7 +11,7 @@ import (
 // and a dropdown inside the Modal closes before the Modal.
 func TestEscapeRoutesToTopLayer(t *testing.T) {
 	open := true
-	val := ""
+	val := NewSignal[string]("")
 	var sel *SelectW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
@@ -20,7 +20,7 @@ func TestEscapeRoutesToTopLayer(t *testing.T) {
 			}
 		}, layout.Pad(20))
 		Modal(c, &open, "对话框").Body(func() {
-			sel = Select(c, &val, Opts("甲", "乙")).Width(200)
+			sel = Select(c, val, Opts("甲", "乙")).Width(200)
 			if Button(c, "再确认").Clicked() {
 				Confirm(c, ConfirmOptions{Title: "二次确认"})
 			}

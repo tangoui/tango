@@ -28,11 +28,11 @@ func TestClickInScopeRerunsOnlyThatScope(t *testing.T) {
 }
 
 func TestTypingInScopeRerunsOnlyThatScope(t *testing.T) {
-	var txt string
+	var txt = NewSignal[string]("")
 	var field ID
 	var rb int
 	d := NewDriver(func(c *Context) {
-		Scope(c, "a", func() { field = Input(c, &txt).Placeholder("type").ID() })
+		Scope(c, "a", func() { field = Input(c, txt).Placeholder("type").ID() })
 		Scope(c, "b", func() { rb++; Text(c, "b") })
 	}, DriverOptions{})
 	defer d.Runner().Close()
@@ -43,8 +43,8 @@ func TestTypingInScopeRerunsOnlyThatScope(t *testing.T) {
 	}
 	d.Click(rect.Center())
 	d.Type("hi")
-	if txt != "hi" || rb != 1 {
-		t.Fatalf("txt=%q, builds b=%d", txt, rb)
+	if txt.Peek() != "hi" || rb != 1 {
+		t.Fatalf("txt=%q, builds b=%d", txt.Peek(), rb)
 	}
 }
 
@@ -68,10 +68,10 @@ func TestHoverRerunsOwnerNotSibling(t *testing.T) {
 
 func TestRootShortcutStillFiresWhenFocusInScope(t *testing.T) {
 	var field ID
-	var txt string
+	var txt = NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
 		Menubar(c, []MenubarMenu{{Label: "File", Items: []MenubarItem{{Label: "Save"}}}})
-		Scope(c, "field", func() { field = Input(c, &txt).ID() })
+		Scope(c, "field", func() { field = Input(c, txt).ID() })
 	}, DriverOptions{})
 	defer d.Runner().Close()
 	d.Frame()

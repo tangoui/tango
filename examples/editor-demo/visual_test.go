@@ -39,7 +39,7 @@ func TestShellVisualQA(t *testing.T) {
 			old := text.UseSystemEngine(true)
 			defer text.UseSystemEngine(old)
 			shellUI = shellState{sidebar: true, tab: "document"}
-			search = searchPanel{}
+			search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 			setupDocument("welcome.ts", welcomeSample, theme.Base(tt.theme), tt.split, false)
 			documents.session.path = ""
 			if err := shellUI.explorer.openFolder("."); err != nil {
@@ -52,7 +52,7 @@ func TestShellVisualQA(t *testing.T) {
 					second.Close()
 				}
 				shellUI = shellState{sidebar: true, tab: "document"}
-				search = searchPanel{}
+				search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 			}()
 			if tt.name == "narrow-sidebar" {
 				shellUI.sidebarOverlay = true
@@ -62,8 +62,8 @@ func TestShellVisualQA(t *testing.T) {
 			}
 			if tt.search {
 				showSearch(true)
-				search.query = "Task"
-				search.replacement = "Item"
+				search.query.Set("Task")
+				search.replacement.Set("Item")
 			}
 			d := ui.NewDriver(page, ui.DriverOptions{Width: tt.width, Height: 800, Accessibility: true})
 			d.Frame()

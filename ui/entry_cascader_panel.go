@@ -39,9 +39,9 @@ type CascaderPanelW struct {
 // Enter / Space on a leaf selects it.
 //
 //	ui.CascaderPanel(c, &path, options).ChangeOnSelect()
-func CascaderPanel(c *Context, val *[]string, opts []CascaderOption) *CascaderPanelW {
+func CascaderPanel(c *Context, val *Signal[[]string], opts []CascaderOption) *CascaderPanelW {
 	if val == nil {
-		val = new([]string) // Multiple-only panels need no single value
+		val = draftSignal[[]string](nil) // Multiple-only panels need no single value
 	}
 	w := &CascaderW{c: c, val: val, opts: opts, strategy: ShowParent}
 	w.th = c.ThemeFor(theme.CompCascader)
@@ -71,7 +71,10 @@ func (p *CascaderPanelW) ExpandOnHover() *CascaderPanelW { p.cas.hoverExpand = t
 
 // Multiple switches to checkboxes bound to *vals (the checked leaf paths;
 // see ShowCheckedStrategy and StrategyValue).
-func (p *CascaderPanelW) Multiple(vals *[][]string) *CascaderPanelW { p.cas.multi = vals; return p }
+func (p *CascaderPanelW) Multiple(vals *Signal[[][]string]) *CascaderPanelW {
+	p.cas.multi = vals
+	return p
+}
 
 // LoadData loads children lazily (see CascaderW.LoadData).
 func (p *CascaderPanelW) LoadData(fn func(path []string, done func([]CascaderOption))) *CascaderPanelW {
@@ -95,7 +98,7 @@ func (p *CascaderPanelW) Expand(path ...string) *CascaderPanelW {
 	p.cas.Expand(path...)
 	p.ps.init = true
 	if p.cas.val != nil {
-		p.ps.synced = casKey(*p.cas.val)
+		p.ps.synced = casKey(p.cas.val.Get(p.c))
 	}
 	return p
 }
@@ -140,18 +143,18 @@ func (p *CascaderPanelW) ID() ID { return p.box.n.id }
 
 func (p *CascaderPanelW) build() {
 	w := p.cas
-	var user *[][]string
+	var user *Signal[[][]string]
 	if w.stratVal && w.multi != nil {
 		// Work on the checked leaf paths; write the strategy paths back.
 		user = w.multi
-		leaves := w.casExpandPaths(*user)
-		w.multi = &leaves
+		leaves := draftSignal(w.casExpandPaths(user.Get(p.c)))
+		w.multi = leaves
 	}
 	p.buildPanel()
 	if user != nil {
 		if w.changed {
 			_, paths := w.chips()
-			*user = paths
+			user.Set(paths)
 		}
 		w.multi = user
 	}
@@ -167,8 +170,8 @@ func (p *CascaderPanelW) buildPanel() {
 	// The expanded path follows the single value (first build and when the
 	// application changes it).
 	if w.multi == nil && w.val != nil {
-		if k := casKey(*w.val); !p.ps.init || k != p.ps.synced {
-			st.path = append([]string(nil), *w.val...)
+		if k := casKey(w.val.Get(p.c)); !p.ps.init || k != p.ps.synced {
+			st.path = append([]string(nil), w.val.Get(p.c)...)
 			st.kcol = max(0, len(st.path)-1)
 			p.ps.synced = k
 		}
@@ -207,7 +210,7 @@ func (p *CascaderPanelW) buildPanel() {
 		Disabled(c, off, func() { w.columnsView(name) })
 	})
 	if w.multi == nil && w.val != nil {
-		p.ps.synced = casKey(*w.val) // picks made by the keys or the columns
+		p.ps.synced = casKey(w.val.Get(p.c)) // picks made by the keys or the columns
 	}
 	if c.a11yOn {
 		act := w.activeID

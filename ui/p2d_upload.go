@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -151,8 +152,9 @@ func (w *UploadW) Submit() int {
 		return 0
 	}
 	n := 0
-	for i := range *w.files {
-		f := &(*w.files)[i]
+	files := slices.Clone(w.files.Peek())
+	for i := range files {
+		f := &files[i]
 		if f.Status != "ready" {
 			continue
 		}
@@ -164,7 +166,7 @@ func (w *UploadW) Submit() int {
 		n++
 	}
 	if n > 0 {
-		w.c.invalid = true
+		w.files.Set(files)
 	}
 	return n
 }
@@ -260,8 +262,10 @@ func (w *UploadW) sync() {
 	if len(st.jobs) == 0 {
 		return
 	}
-	for i := range *w.files {
-		f := &(*w.files)[i]
+	files := slices.Clone(w.files.Peek())
+	changed := false
+	for i := range files {
+		f := &files[i]
 		j := st.jobs[f.UID]
 		if f.UID == 0 || j == nil {
 			continue
@@ -269,20 +273,27 @@ func (w *UploadW) sync() {
 		j.mu.Lock()
 		switch {
 		case j.done:
+			changed = true
 			f.Status, f.Percent, f.Response, f.Err = "done", 100, j.resp, ""
 			delete(st.jobs, f.UID)
 			w.c.Announce(fmt.Sprintf(w.loc.Upload.DoneFmt, f.Name), a11y.LivePolite)
 		case j.failed:
+			changed = true
 			f.Status, f.Err = "error", j.err
 			delete(st.jobs, f.UID)
 			w.c.Announce(fmt.Sprintf(w.loc.Upload.FailedFmt, f.Name), a11y.LiveAssertive)
 		default:
+			previousStatus, previousPercent := f.Status, f.Percent
 			f.Status = "uploading"
 			if j.total > 0 {
 				f.Percent = min(99, float64(j.sent)*100/float64(j.total))
 			}
+			changed = changed || f.Status != previousStatus || f.Percent != previousPercent
 		}
 		j.mu.Unlock()
+	}
+	if changed {
+		w.files.Set(files)
 	}
 }
 
@@ -339,7 +350,7 @@ func (w *UploadW) addPaths(paths []string) {
 				continue
 			}
 		}
-		if w.maxCount == 1 && len(*w.files) > 0 {
+		if w.maxCount == 1 && len(w.files.Get(w.c)) > 0 {
 			w.replaceAll() // antd maxCount 1: the newest file wins
 		}
 		f.UID = upUID.Add(1)
@@ -350,7 +361,7 @@ func (w *UploadW) addPaths(paths []string) {
 		case w.req.active():
 			f.Status = "ready" // waits for Submit
 		}
-		*w.files = append(*w.files, f)
+		w.files.Update(func(files []UploadFile) []UploadFile { return append(slices.Clone(files), f) })
 		w.added = append(w.added, f)
 		if upload {
 			w.startJob(f)
@@ -405,16 +416,18 @@ func (w *UploadW) canRetry(f UploadFile) bool {
 
 // retry uploads file i again.
 func (w *UploadW) retry(i int) {
-	if w.isDisabled() || i < 0 || i >= len(*w.files) {
+	files := w.files.Peek()
+	if w.isDisabled() || i < 0 || i >= len(files) {
 		return
 	}
-	f := &(*w.files)[i]
-	if !w.canRetry(*f) {
+	if !w.canRetry(files[i]) {
 		return
 	}
+	files = slices.Clone(files)
+	f := &files[i]
 	f.Status, f.Percent, f.Err = "uploading", 0, ""
+	w.files.Set(files)
 	w.startJob(*f)
-	w.c.invalid = true
 }
 
 func (w *UploadW) cancelJob(uid int64) {

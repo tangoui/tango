@@ -69,7 +69,7 @@ type chatMsg struct {
 
 var chatDemo = struct {
 	msgs    []chatMsg
-	draft   string
+	draft   *ui.Signal[string]
 	busy    bool
 	reply   string // full text of the reply being streamed
 	started time.Time
@@ -86,7 +86,7 @@ var chatDemo = struct {
 		out = append(out, chatMsg{fmt.Sprintf("q%d", i), ui.ChatUser, qs[i]}, chatMsg{fmt.Sprintf("a%d", i), ui.ChatAssistant, as[i]})
 	}
 	return out
-}()}
+}(), draft: ui.NewSignal[string]("")}
 
 // chatStream advances the simulated reply (40 characters per second).
 func chatStream(c *ui.Context) {
@@ -125,15 +125,15 @@ func chatPanel(c *ui.Context) {
 				d.msgs[i].text = s
 			}
 		}, layout.Grow(1))
-		s := ui.Sender(c, &d.draft).Loading(d.busy).AttachButton().
+		s := ui.Sender(c, d.draft).Loading(d.busy).AttachButton().
 			Commands([]ui.Option{{Label: "清空对话", Value: "clear"}, {Label: "解释选中代码", Value: "explain"}, {Label: "生成单元测试", Value: "test"}}).
 			Mentions(ui.Opts("main.go", "README.md", "go.mod")).
 			Layout(layout.Margin(geom.Insets{Left: 16, Right: 16, Bottom: 16}))
 		if s.Submitted() {
 			d.seq++
-			d.msgs = append(d.msgs, chatMsg{fmt.Sprintf("u%d", d.seq), ui.ChatUser, strings.TrimSpace(d.draft)},
+			d.msgs = append(d.msgs, chatMsg{fmt.Sprintf("u%d", d.seq), ui.ChatUser, strings.TrimSpace(d.draft.Get(c))},
 				chatMsg{fmt.Sprintf("r%d", d.seq), ui.ChatAssistant, ""})
-			d.draft = ""
+			d.draft.Set("")
 			d.reply, d.started, d.busy = chatAnswer, c.Now(), true
 		}
 		if s.Stopped() {
@@ -152,26 +152,30 @@ func bubbleListPage(c *ui.Context) {
 // Sender
 
 var senderDemo = struct {
-	a, b, c, d string
-	files      []ui.ChatAttachment
-	sent       string
+	a     *ui.Signal[string]
+	b     *ui.Signal[string]
+	c     *ui.Signal[string]
+	d     *ui.Signal[string]
+	files *ui.Signal[[]ui.ChatAttachment]
+	sent  string
 }{
-	b: "第一行\n第二行：Shift+Enter 换行，内容变多时输入框自动增高",
-	files: []ui.ChatAttachment{
+	b: ui.NewSignal[string]("第一行\n第二行：Shift+Enter 换行，内容变多时输入框自动增高"),
+	files: ui.NewSignal[[]ui.ChatAttachment]([]ui.ChatAttachment{
 		{Name: "design-spec.pdf", Size: 1_482_000},
 		{Name: "screenshot.png", Size: 220_000, Status: "uploading", Percent: 62},
 		{Name: "huge-log.txt", Status: "error"},
-	},
-}
+	}),
+	d: ui.NewSignal[string](""), a: ui.NewSignal[string](""), c: ui.NewSignal[string]("")}
 
 func senderPage(c *ui.Context) {
 	d := &senderDemo
 	gallery.Demo(c, "基础", "Enter 发送、Shift+Enter 换行；输入法组字时不发送。", func() {
 		ui.Column(c, func() {
-			if ui.Sender(c, &d.a).Submitted() {
-				d.sent, d.a = d.a, ""
+			if ui.Sender(c, d.a).Submitted() {
+				d.sent = d.a.Get(c)
+				d.a.Set("")
 			}
-			ui.Sender(c, &d.b)
+			ui.Sender(c, d.b)
 			if d.sent != "" {
 				ui.Text(c, "已发送："+d.sent).Tertiary()
 			}
@@ -179,12 +183,12 @@ func senderPage(c *ui.Context) {
 	})
 	gallery.Demo(c, "附件、工具栏与加载", "附件条可移除；Toolbar 放模型选择等；Loading 时显示停止按钮。", func() {
 		ui.Column(c, func() {
-			ui.Sender(c, &d.c).Attachments(&d.files).AttachButton().Toolbar(func() {
+			ui.Sender(c, d.c).Attachments(d.files).AttachButton().Toolbar(func() {
 				ui.Tag(c, "GPT-5")
 				ui.Tag(c, "Agent")
 			})
-			ui.Sender(c, &d.d).Loading(true).Placeholder("正在生成回答…")
-			ui.Sender(c, new(string)).Disabled(true).Placeholder("已禁用")
+			ui.Sender(c, d.d).Loading(true).Placeholder("正在生成回答…")
+			ui.Sender(c, ui.NewSignal[string]("")).Disabled(true).Placeholder("已禁用")
 		}, layout.Gap(12), layout.W(640))
 	})
 }
@@ -237,9 +241,9 @@ func toolCallPage(c *ui.Context) {
 // Approval
 
 var approvalDemo = struct {
-	note     string
+	note     *ui.Signal[string]
 	decision ui.ApprovalChoice
-}{}
+}{note: ui.NewSignal[string]("")}
 
 func approvalPage(c *ui.Context) {
 	d := &approvalDemo
@@ -247,7 +251,7 @@ func approvalPage(c *ui.Context) {
 		ui.Column(c, func() {
 			a := ui.Approval(c, "").Description("助手想要运行一条 shell 命令。").
 				Field("工具", "run_shell").Field("目录", "~/work/tango").
-				Command("go test ./ui/... -run Chat", "sh").Feedback(&d.note).Decision(d.decision)
+				Command("go test ./ui/... -run Chat", "sh").Feedback(d.note).Decision(d.decision)
 			if ch, ok := a.Decided(); ok {
 				d.decision = ch
 			}

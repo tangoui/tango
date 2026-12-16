@@ -28,14 +28,14 @@ type ColorPickerPanelW struct {
 // immediately in every design system (there is no confirm step).
 //
 //	ui.ColorPickerPanel(c, &col).Presets(theme.Hex("#409eff"), theme.Hex("#67c23a"))
-func ColorPickerPanel(c *Context, val *theme.Color) *ColorPickerPanelW {
+func ColorPickerPanel(c *Context, val *Signal[theme.Color]) *ColorPickerPanelW {
 	w := &ColorPickerPanelW{c: c, border: true}
 	w.box = c.box("fill-colorpanel", layout.Column, nil)
 	w.box.n.ln.NoStretch = true
-	cp := &ColorPickerW{c: c, val: val, status: c.itemStatus, loc: c.Locale(), size: c.defaultSize(), n: w.box.n}
+	cp := &ColorPickerW{c: c, val: val, status: c.itemStatus, loc: c.Locale(), size: c.defaultSize(), n: w.box.n, gcol: draftSignal(theme.Color{})}
 	cp.cpTheme(c)
 	cp.presetName = cp.loc.ColorPicker.Presets
-	cp.st = State(c, hashID(w.box.n.id, "fill-cp"), func() cpState { return cpState{format: "hex"} })
+	cp.st = State(c, hashID(w.box.n.id, "fill-cp"), func() cpState { return cpState{format: NewSignal[string]("hex")} })
 	cp.configDefaults() // Defaults("ColorPicker", ...): size, allowClear, disabledAlpha, format
 	w.cp = cp
 	w.z = c.lazy(w.box.n, w.build)
@@ -48,9 +48,10 @@ func ColorPickerPanel(c *Context, val *theme.Color) *ColorPickerPanelW {
 // is unchanged.
 //
 //	ui.ColorPickerPanelGradient(c, &g).NoAlpha()
-func ColorPickerPanelGradient(c *Context, val *theme.Gradient) *ColorPickerPanelW {
-	w := ColorPickerPanel(c, new(theme.Color))
+func ColorPickerPanelGradient(c *Context, val *Signal[theme.Gradient]) *ColorPickerPanelW {
+	w := ColorPickerPanel(c, draftSignal(theme.Color{}))
 	w.cp.grad = val
+	w.cp.gradient = val.Get(c)
 	w.cp.gradLoad()
 	return w
 }
@@ -134,11 +135,11 @@ func (w *ColorPickerPanelW) build() {
 	}
 	// Element's builders keep a draft; the panel commits it at once.
 	if el && cp.st.hsva != h0 {
-		if col := theme.FromHSVA(cp.st.hsva); col != *cp.val {
-			*cp.val = col
+		if col := theme.FromHSVA(cp.st.hsva); col != cp.val.Get(w.c) {
+			cp.val.Set(col)
 			cp.changed = true
 		}
-		cp.st.synced = *cp.val
+		cp.st.synced = cp.val.Get(w.c)
 	}
 	if cp.grad != nil {
 		cp.gradStore()
@@ -162,7 +163,7 @@ func (w *ColorPickerPanelW) element() {
 		st.bufs[0] = cp.formatHSVA(st.hsva)
 	}
 	Row(c, func() {
-		in := Input(c, &st.bufs[0]).Size(Small).Layout(layout.Grow(1))
+		in := draftInput(c, &st.bufs[0]).Size(Small).Layout(layout.Grow(1))
 		st.ids[0] = in.ID()
 		fillSem(c, in.ed, a11y.RoleTextbox, c.Locale().ColorPicker.Value)
 		if in.Submitted() || in.Changed() {

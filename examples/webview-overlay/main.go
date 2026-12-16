@@ -48,7 +48,7 @@ var (
 	pageClicks int
 	sent       int
 	showCard   = true
-	showFab    = true
+	showFab    = ui.NewSignal[bool](true)
 
 	fab               = geom.Pt(40, 0) // top-left of the floating button; Y set from the window height
 	fabGrab           geom.Point
@@ -76,7 +76,7 @@ func page(c *ui.Context) {
 	if showCard {
 		toolCard(c)
 	}
-	if showFab {
+	if showFab.Get(c) {
 		floatingButton(c)
 	}
 }
@@ -95,7 +95,7 @@ func toolCard(c *ui.Context) {
 				ui.Row(c, func() {
 					ui.Text(c, "显示悬浮按钮")
 					ui.Spacer(c)
-					ui.Switch(c, &showFab)
+					ui.Switch(c, showFab)
 				}, layout.Middle())
 				if ui.Button(c, "把自绘层移到网页下方").Block().Clicked() {
 					app.Post(toggle) // after this frame

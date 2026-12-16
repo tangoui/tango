@@ -144,7 +144,7 @@ func pro3ValueView(c *Context, valueType string, enum []ProEnum, v any) {
 		return
 	case ValueRate:
 		f, _ := proNumber(v)
-		Rate(c, &f).Disabled(true)
+		Rate(c, draftSignal(f)).Disabled(true)
 		return
 	case ValueColor:
 		p2eColorView(c, v)

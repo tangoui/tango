@@ -22,13 +22,13 @@ func TestInputNumberControlsDefaultByFlavor(t *testing.T) {
 		{theme.AntDesign(), ""},
 		{theme.Shadcn(), ""},
 	} {
-		v := 1.0
+		v := NewSignal[float64](1.0)
 		var def, right, cfg *InputNumberW
 		d := p2dDriver(c.th, func(cx *Context) {
-			def = InputNumber(cx, &v).A11yLabel("a")
-			right = InputNumber(cx, &v).ControlsPosition("right").A11yLabel("b")
+			def = InputNumber(cx, v).A11yLabel("a")
+			right = InputNumber(cx, v).ControlsPosition("right").A11yLabel("b")
 			ConfigProvider(cx).Defaults("InputNumber", Props{"controlsPosition": "right"}).Body(func() {
-				cfg = InputNumber(cx, &v).A11yLabel("c")
+				cfg = InputNumber(cx, v).A11yLabel("c")
 			})
 		})
 		if def.ctrlPos != c.want {
@@ -54,8 +54,8 @@ func TestInputNumberElementRightHandlesShown(t *testing.T) {
 		th    *theme.Theme
 		shown bool
 	}{{theme.ElementPlus(), true}, {theme.AntDesign(), false}} {
-		v := 1.0
-		d := p2dDriver(c.th, func(cx *Context) { InputNumber(cx, &v).ControlsPosition("right").A11yLabel("n") })
+		v := NewSignal[float64](1.0)
+		d := p2dDriver(c.th, func(cx *Context) { InputNumber(cx, v).ControlsPosition("right").A11yLabel("n") })
 		d.Move(geom.Pt(800, 600)) // away from the control
 		d.Settle()
 		tk := c.th.Components.InputNumber

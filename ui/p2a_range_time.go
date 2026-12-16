@@ -123,8 +123,12 @@ func (w *RangePickerW) timeArea() {
 						t.Color(th.TextSecondary)
 					}
 					dt := w.disabledTimes(st.draft[i], i)
-					timePanel(c, &st.draft[i]).Format(tf).Height(colH).A11yLabel(labels[i]).
+					value := draftSignal(st.draft[i])
+					panel := timePanel(c, value).Format(tf).Height(colH).A11yLabel(labels[i]).
 						DisabledHours(dt.Hours).DisabledMinutes(dt.Minutes).DisabledSeconds(dt.Seconds)
+					if panel.Changed() {
+						st.draft[i] = value.Peek()
+					}
 				}, layout.W(dtPanelWidth(th)), layout.PadVH(8, 12), layout.Gap(4), layout.Middle())
 				if i == 0 {
 					col.Paint(func(l *paint.List, r geom.Rect) { dtEndDivider(c, l, r, th) })

@@ -45,16 +45,16 @@ func TestTransferDataVersion(t *testing.T) {
 		d       *Driver
 		w       *TransferW
 		items   []TransferItem
-		target  []string
+		target  *Signal[[]string]
 		order   string
 		version int
 	}
 	makeFixture := func(versioned bool) *fixture {
-		f := &fixture{items: perfCollTransferLarge(150), target: []string{"k150", "k150", "unknown"}, order: "push"}
+		f := &fixture{items: perfCollTransferLarge(150), target: NewSignal[[]string]([]string{"k150", "k150", "unknown"}), order: "push"}
 		f.items[1].Disabled = true
 		f.items[147] = TransferItem{Key: "k1", Title: "duplicate key"}
 		f.d = NewDriver(func(c *Context) {
-			f.w = Transfer(c, f.items, &f.target).Actions("right", "left").Searchable().ListSize(250, 300).TargetOrder(f.order)
+			f.w = Transfer(c, f.items, f.target).Actions("right", "left").Searchable().ListSize(250, 300).TargetOrder(f.order)
 			if versioned {
 				f.w.DataVersion(f.version)
 			}
@@ -64,7 +64,7 @@ func TestTransferDataVersion(t *testing.T) {
 	}
 	plain, cached := makeFixture(false), makeFixture(true)
 	snap := func(f *fixture) string {
-		return componentFrame(f.d, f.target, f.w.Checked(0), f.w.Checked(1), f.w.Changed())
+		return componentFrame(f.d, f.target.Peek(), f.w.Checked(0), f.w.Checked(1), f.w.Changed())
 	}
 	step := func(name string, act func(*fixture)) {
 		t.Helper()
@@ -80,7 +80,7 @@ func TestTransferDataVersion(t *testing.T) {
 	step("move checked key", func(f *fixture) { f.d.ClickLabel("right") })
 	step("search target", func(f *fixture) { f.w.st.query[1] = "duplicate"; f.d.Settle() })
 	step("target order", func(f *fixture) { f.order = "original"; f.d.Settle() })
-	step("target keys edited in place", func(f *fixture) { f.target[0] = "k3"; f.d.Settle() })
+	step("target keys edited in place", func(f *fixture) { f.target.Peek()[0] = "k3"; f.d.Settle() })
 	step("replace same-length slice", func(f *fixture) {
 		f.items = append([]TransferItem(nil), f.items...)
 		f.items[147].Title = "duplicate replacement"
@@ -112,16 +112,16 @@ func TestTransferFrameSequence(t *testing.T) {
 	items[1].Disabled = true
 	items[147].Key = items[0].Key // all matching source rows move to the right
 	items[147].Title = "duplicate key"
-	target := []string{"k150", "unknown", "k150"}
+	target := NewSignal[[]string]([]string{"k150", "unknown", "k150"})
 	var w *TransferW
 	d := NewDriver(func(c *Context) {
-		w = Transfer(c, items, &target).Titles("source", "target").Actions("move right", "move left").
+		w = Transfer(c, items, target).Titles("source", "target").Actions("move right", "move left").
 			Searchable().ListSize(250, 300)
 		w.Changed()
 	}, DriverOptions{Width: 580, Height: 320})
 	d.EnableAccessibility()
 	snap := func(name string) {
-		perfDebtFrame(t, d, name, target, w.Checked(0), w.Checked(1), w.Changed())
+		perfDebtFrame(t, d, name, target.Peek(), w.Checked(0), w.Checked(1), w.Changed())
 	}
 	d.Settle()
 	snap("initial")
@@ -139,8 +139,8 @@ func TestTransferFrameSequence(t *testing.T) {
 	}
 	d.Click(mustFind(t, d, "move right").Center())
 	snap("move")
-	if len(target) < 4 || target[0] != "k1" {
-		t.Fatalf("unexpected target after move: %v", target)
+	if len(target.Peek()) < 4 || target.Peek()[0] != "k1" {
+		t.Fatalf("unexpected target after move: %v", target.Peek())
 	}
 	w.st.query[1] = "DUPLICATE"
 	d.Settle()
@@ -163,18 +163,18 @@ func TestTransferLiveSingleTarget(t *testing.T) {
 		{Key: "a", Title: "second duplicate"},
 		{Key: "c", Title: "last item"},
 	}
-	target := []string{"a"}
+	target := NewSignal[[]string]([]string{"a"})
 	order := "unshift"
 	var w *TransferW
 	d := NewDriver(func(c *Context) {
-		w = Transfer(c, items, &target).DefaultChecked("a").TargetOrder(order).Actions("move right", "move left")
+		w = Transfer(c, items, target).DefaultChecked("a").TargetOrder(order).Actions("move right", "move left")
 	}, DriverOptions{Width: 640, Height: 440})
 	d.Settle()
 	if _, ok := d.Find("second duplicate"); ok {
 		t.Fatal("target order should show only the first matching row")
 	}
 	d.Click(mustFind(t, d, "move left").Center())
-	if len(target) != 1 {
+	if len(target.Peek()) != 1 {
 		t.Fatal("a later enabled duplicate made the disabled first row movable")
 	}
 	order = "original"
@@ -183,24 +183,24 @@ func TestTransferLiveSingleTarget(t *testing.T) {
 	items[2].Disabled = true
 	d.Settle()
 	d.Click(mustFind(t, d, "move left").Center())
-	if len(target) != 1 {
+	if len(target.Peek()) != 1 {
 		t.Fatal("move remained enabled after disabling the duplicate in place")
 	}
 	items[2].Disabled = false
 	d.Settle()
 	d.Click(mustFind(t, d, "move left").Center())
-	if len(target) != 0 || len(w.Checked(1)) != 0 {
-		t.Fatalf("moving the enabled duplicate left: target %v, checked %v", target, w.Checked(1))
+	if len(target.Peek()) != 0 || len(w.Checked(1)) != 0 {
+		t.Fatalf("moving the enabled duplicate left: target %v, checked %v", target.Peek(), w.Checked(1))
 	}
 }
 
 func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 	items := []TransferItem{{Key: "a", Title: "甲"}, {Key: "b", Title: "乙"}, {Key: "c", Title: "丙", Disabled: true}, {Key: "d", Title: "丁"}}
-	var target []string
+	var target = NewSignal[[]string](nil)
 	moved := 0
 	var w *TransferW
 	d := NewDriver(func(c *Context) {
-		w = Transfer(c, items, &target).Operations("右移", "左移")
+		w = Transfer(c, items, target).Operations("右移", "左移")
 		if w.Changed() {
 			moved++
 		}
@@ -208,7 +208,7 @@ func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 	d.Frame()
 	// Buttons are disabled while nothing is checked.
 	d.ClickLabel("右移")
-	if len(target) != 0 || moved != 0 {
+	if len(target.Peek()) != 0 || moved != 0 {
 		t.Fatal("disabled move button acted")
 	}
 	d.ClickLabel("甲")
@@ -217,8 +217,8 @@ func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 		t.Fatalf("checked = %v", got)
 	}
 	d.ClickLabel("右移")
-	if len(target) != 1 || target[0] != "a" || moved != 1 {
-		t.Fatalf("target = %v moved=%d", target, moved)
+	if len(target.Peek()) != 1 || target.Peek()[0] != "a" || moved != 1 {
+		t.Fatalf("target = %v moved=%d", target.Peek(), moved)
 	}
 	if len(w.Checked(0)) != 0 {
 		t.Fatal("check survived the move")
@@ -236,18 +236,18 @@ func TestEntryTransferCheckMoveAndButtons(t *testing.T) {
 	// Move back.
 	d.ClickLabel("甲")
 	d.ClickLabel("左移")
-	if len(target) != 0 {
-		t.Fatalf("target = %v", target)
+	if len(target.Peek()) != 0 {
+		t.Fatalf("target = %v", target.Peek())
 	}
 }
 
 func TestEntryTransferSearchAndDisabled(t *testing.T) {
 	items := []TransferItem{{Key: "a", Title: "苹果"}, {Key: "b", Title: "香蕉"}}
-	var target []string
+	var target = NewSignal[[]string](nil)
 	var w *TransferW
 	dis := false
 	d := NewDriver(func(c *Context) {
-		w = Transfer(c, items, &target).Searchable().Disabled(dis)
+		w = Transfer(c, items, target).Searchable().Disabled(dis)
 	}, DriverOptions{Width: 800, Height: 500})
 	d.Frame()
 	w.st.query[0] = "香"

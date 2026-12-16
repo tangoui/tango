@@ -61,7 +61,7 @@ type bubbleState struct {
 	started  bool
 	copiedAt time.Time
 	editing  bool
-	draft    string
+	draft    *Signal[string]
 	bodyID   ID
 }
 
@@ -103,7 +103,7 @@ func Bubble(c *Context, role ChatRole, content string) *BubbleW {
 	w := &BubbleW{c: c, role: role, content: content, cps: 60, loc: c.Locale()}
 	w.b = c.box("bubble", layout.Row, nil)
 	w.b.n.ln.Align = layout.AlignStart
-	w.st = State[bubbleState](c, w.b.n.id, nil)
+	w.st = State[bubbleState](c, w.b.n.id, func() bubbleState { return bubbleState{draft: NewSignal[string]("")} })
 	w.b.n.setRole(a11y.RoleGroup).fill(w)
 	w.z = c.lazy(w.b.n, w.build)
 	return w
@@ -415,7 +415,7 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 	c, st := w.c, w.st
 	loc := w.loc
 	Column(c, func() {
-		ta := TextArea(c, &st.draft).AutoSize(1, 10).A11yLabel(loc.Chat.EditPlaceholder).Placeholder(loc.Chat.EditPlaceholder)
+		ta := TextArea(c, st.draft).AutoSize(1, 10).A11yLabel(loc.Chat.EditPlaceholder).Placeholder(loc.Chat.EditPlaceholder)
 		id := ta.ID()
 		save := false
 		for range msTakeKeys(c, id, func(k input.KeyEvent) bool {
@@ -428,13 +428,13 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 			if Button(c, loc.Cancel).Small().Clicked() {
 				cancel = true
 			}
-			if Button(c, loc.Save).Small().Primary().Disabled(strings.TrimSpace(st.draft) == "").Clicked() {
+			if Button(c, loc.Save).Small().Primary().Disabled(strings.TrimSpace(st.draft.Get(w.c)) == "").Clicked() {
 				save = true
 			}
 		}, layout.Gap(8), layout.End())
 		switch {
-		case save && strings.TrimSpace(st.draft) != "":
-			w.edited, w.editText = true, st.draft
+		case save && strings.TrimSpace(st.draft.Get(w.c)) != "":
+			w.edited, w.editText = true, st.draft.Get(w.c)
 			st.editing = false
 			c.invalid = true
 		case cancel:
@@ -479,7 +479,8 @@ func (w *BubbleW) buildActions(th *theme.Theme, tk *theme.ChatToken, user bool) 
 			w.retried = true
 		}
 		if w.actions&BubbleEdit != 0 && act(icon.Edit, loc.Edit) {
-			st.editing, st.draft = true, w.content
+			st.editing = true
+			st.draft.Set(w.content)
 			c.invalid = true
 		}
 		if w.meta != "" {

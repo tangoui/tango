@@ -16,7 +16,7 @@ var (
 	b3iOpenKeys = []string{"team"}
 	b3iBold     = true
 	b3iAlign    = "left"
-	b3iCmdVal   = ""
+	b3iCmdVal   = ui.NewSignal[string]("")
 	b3iMenuSel  = "docs"
 )
 
@@ -91,7 +91,7 @@ func init() {
 					{Value: "calc", Label: "Calculator", Group: "Suggestions", Disabled: true},
 					{Value: "prof", Label: "Profile", Group: "Settings", Icon: icon.User, Shortcut: "⌘P"},
 					{Value: "bill", Label: "Billing", Group: "Settings", Shortcut: "⌘B"},
-				}).Loop(true).Value(&b3iCmdVal).Layout(layout.W(420))
+				}).Loop(true).Value(b3iCmdVal).Layout(layout.W(420))
 			})
 		}})
 }

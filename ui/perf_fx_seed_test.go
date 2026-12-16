@@ -70,7 +70,7 @@ func init() {
 		perfFixture{
 			Name: "Input",
 			Build: func(c *Context) {
-				v := State(c, perfInputID, func() string { return perfInputText })
+				v := fixtureSignal(c, perfInputID, func() string { return perfInputText })
 				Input(c, v).Placeholder("请输入规则名称").Layout(layout.W(360))
 			},
 			Interact: func(r *perfRun, i int) {
@@ -86,7 +86,7 @@ func init() {
 		perfFixture{
 			Name: "Select",
 			Build: func(c *Context) {
-				v := State(c, perfSelectID, func() string { return "" })
+				v := fixtureSignal(c, perfSelectID, func() string { return "" })
 				Select(c, v, perfSelectOpts).Placeholder("请选择规则类型").Width(240)
 			},
 			Interact: func(r *perfRun, i int) {
@@ -104,7 +104,7 @@ func init() {
 					opts[i] = Option{Label: s, Value: s}
 				}
 				return func(c *Context) {
-					v := State(c, perfSelectID, func() string { return "" })
+					v := fixtureSignal(c, perfSelectID, func() string { return "" })
 					Select(c, v, opts).Placeholder("请选择").Width(240).Open()
 				}
 			},

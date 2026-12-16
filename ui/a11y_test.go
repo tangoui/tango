@@ -34,20 +34,21 @@ func TestA11yOffByDefault(t *testing.T) {
 }
 
 func TestA11yTreeRolesAndStates(t *testing.T) {
-	on, sw := true, false
-	name := ""
-	vol := 30.0
+	on := NewSignal[bool](true)
+	sw := NewSignal[bool](false)
+	name := NewSignal[string]("")
+	vol := NewSignal[float64](30.0)
 	page := func(c *Context) {
 		Title(c, "Settings", 2)
 		Text(c, "Plain text")
 		Button(c, "Save").Primary()
 		Button(c, "Busy").Loading(true)
 		Button(c, "Off").Disabled(true)
-		Checkbox(c, "Agree", &on)
-		Switch(c, &sw).A11yLabel("Wi-Fi")
-		Slider(c, &vol, 0, 100).A11yLabel("Volume")
+		Checkbox(c, "Agree", on)
+		Switch(c, sw).A11yLabel("Wi-Fi")
+		Slider(c, vol, 0, 100).A11yLabel("Volume")
 		f := Form(c)
-		f.Item("Name").Required().Error("Name is required").Body(func() { Input(c, &name).Placeholder("type") })
+		f.Item("Name").Required().Error("Name is required").Body(func() { Input(c, name).Placeholder("type") })
 	}
 	d := NewDriver(page, DriverOptions{})
 	tr := d.EnableAccessibility()
@@ -110,10 +111,10 @@ func TestA11yPerformActionRejectsClosedRunner(t *testing.T) {
 }
 
 func TestA11yIncrementalUpdates(t *testing.T) {
-	on := false
+	on := NewSignal[bool](false)
 	page := func(c *Context) {
 		Button(c, "A")
-		Checkbox(c, "Check", &on)
+		Checkbox(c, "Check", on)
 		Text(c, "static")
 	}
 	d := NewDriver(page, DriverOptions{})
@@ -130,7 +131,7 @@ func TestA11yIncrementalUpdates(t *testing.T) {
 	if err := d.PerformAction(cb.ID, a11y.Press, ""); err != nil {
 		t.Fatal(err)
 	}
-	if !on {
+	if !on.Peek() {
 		t.Fatal("press did not toggle the checkbox")
 	}
 	_, changed = d.A11yUpdates()
@@ -167,29 +168,29 @@ func TestA11yIncrementalUpdates(t *testing.T) {
 }
 
 func TestA11yActions(t *testing.T) {
-	vol := 10.0
-	num := 3.0
-	text := "old"
-	sel := "a"
+	vol := NewSignal[float64](10.0)
+	num := NewSignal[float64](3.0)
+	text := NewSignal[string]("old")
+	sel := NewSignal[string]("a")
 	page := func(c *Context) {
-		Slider(c, &vol, 0, 100).A11yLabel("Volume")
-		InputNumber(c, &num).A11yLabel("Count")
-		Input(c, &text).A11yLabel("Note")
-		Select(c, &sel, []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}}).A11yLabel("Fruit")
+		Slider(c, vol, 0, 100).A11yLabel("Volume")
+		InputNumber(c, num).A11yLabel("Count")
+		Input(c, text).A11yLabel("Note")
+		Select(c, sel, []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}}).A11yLabel("Fruit")
 	}
 	d := NewDriver(page, DriverOptions{})
 	d.EnableAccessibility()
-	if err := d.A11yPerform(a11y.RoleSlider, "Volume", a11y.Increment, ""); err != nil || vol != 11 {
-		t.Fatalf("increment: %v vol=%v", err, vol)
+	if err := d.A11yPerform(a11y.RoleSlider, "Volume", a11y.Increment, ""); err != nil || vol.Peek() != 11 {
+		t.Fatalf("increment: %v vol=%v", err, vol.Peek())
 	}
-	if err := d.A11yPerform(a11y.RoleSlider, "Volume", a11y.SetValue, "42"); err != nil || vol != 42 {
-		t.Fatalf("set slider: %v vol=%v", err, vol)
+	if err := d.A11yPerform(a11y.RoleSlider, "Volume", a11y.SetValue, "42"); err != nil || vol.Peek() != 42 {
+		t.Fatalf("set slider: %v vol=%v", err, vol.Peek())
 	}
-	if err := d.A11yPerform(a11y.RoleSpinButton, "Count", a11y.Decrement, ""); err != nil || num != 2 {
-		t.Fatalf("decrement: %v num=%v", err, num)
+	if err := d.A11yPerform(a11y.RoleSpinButton, "Count", a11y.Decrement, ""); err != nil || num.Peek() != 2 {
+		t.Fatalf("decrement: %v num=%v", err, num.Peek())
 	}
-	if err := d.A11yPerform(a11y.RoleTextbox, "Note", a11y.SetValue, "new text"); err != nil || text != "new text" {
-		t.Fatalf("set text: %v %q", err, text)
+	if err := d.A11yPerform(a11y.RoleTextbox, "Note", a11y.SetValue, "new text"); err != nil || text.Peek() != "new text" {
+		t.Fatalf("set text: %v %q", err, text.Peek())
 	}
 	if n := mustNode(t, d, a11y.RoleTextbox, "Note"); n.Value != "new text" {
 		t.Errorf("value %q", n.Value)
@@ -213,8 +214,8 @@ func TestA11yActions(t *testing.T) {
 	if opt.SetSize != 2 || opt.PosInSet != 2 {
 		t.Errorf("option position %d/%d", opt.PosInSet, opt.SetSize)
 	}
-	if err := d.PerformAction(opt.ID, a11y.Press, ""); err != nil || sel != "b" {
-		t.Fatalf("pick option: %v sel=%q", err, sel)
+	if err := d.PerformAction(opt.ID, a11y.Press, ""); err != nil || sel.Peek() != "b" {
+		t.Fatalf("pick option: %v sel=%q", err, sel.Peek())
 	}
 	if err := d.A11yPerform(a11y.RoleButton, "nope", a11y.Press, ""); err == nil {
 		t.Error("missing node accepted")
@@ -294,10 +295,10 @@ func TestA11yModalTrapAndReturn(t *testing.T) {
 
 func TestA11yRadioGroupArrows(t *testing.T) {
 	for _, buttons := range []bool{false, true} {
-		v := "b"
+		v := NewSignal[string]("b")
 		page := func(c *Context) {
 			Button(c, "First")
-			g := RadioGroup(c, &v, []Option{{Label: "A", Value: "a"}, {Label: "B", Value: "b"}, {Label: "C", Value: "c", Disabled: true}, {Label: "D", Value: "d"}})
+			g := RadioGroup(c, v, []Option{{Label: "A", Value: "a"}, {Label: "B", Value: "b"}, {Label: "C", Value: "c", Disabled: true}, {Label: "D", Value: "d"}})
 			if buttons {
 				g.Buttons()
 			}
@@ -312,12 +313,12 @@ func TestA11yRadioGroupArrows(t *testing.T) {
 			t.Fatalf("buttons=%v: Tab should land on the checked radio, got %v", buttons, f)
 		}
 		d.Key(input.KeyDown, 0)
-		if v != "d" { // C is disabled
-			t.Fatalf("buttons=%v: ArrowDown selected %q", buttons, v)
+		if v.Peek() != "d" { // C is disabled
+			t.Fatalf("buttons=%v: ArrowDown selected %q", buttons, v.Peek())
 		}
 		d.Key(input.KeyRight, 0)
-		if v != "a" {
-			t.Fatalf("buttons=%v: wrap selected %q", buttons, v)
+		if v.Peek() != "a" {
+			t.Fatalf("buttons=%v: wrap selected %q", buttons, v.Peek())
 		}
 		if f := d.A11yFocused(); f == nil || f.Name != "A" || !f.States.Has(a11y.Checked) {
 			t.Fatalf("buttons=%v: focus %v", buttons, f)
@@ -451,9 +452,9 @@ func TestReduceMotion(t *testing.T) {
 
 func TestA11yAuditFindsProblems(t *testing.T) {
 	page := func(c *Context) {
-		Button(c, "").Icon(nil)              // icon-only button without a name
-		Div(c).Clicked()                     // clickable box without role or keyboard access
-		Switch(c, new(bool)).A11yLabel("ok") // fine
+		Button(c, "").Icon(nil)                           // icon-only button without a name
+		Div(c).Clicked()                                  // clickable box without role or keyboard access
+		Switch(c, NewSignal[bool](false)).A11yLabel("ok") // fine
 	}
 	d := NewDriver(page, DriverOptions{})
 	rep := d.Audit()
@@ -512,9 +513,9 @@ func TestA11yFocusReturnsToAnchor(t *testing.T) {
 }
 
 func TestA11ySelectKeyboard(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	page := func(c *Context) {
-		Select(c, &v, []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}}).A11yLabel("Fruit")
+		Select(c, v, []Option{{Label: "Apple", Value: "a"}, {Label: "Banana", Value: "b"}}).A11yLabel("Fruit")
 	}
 	d := NewDriver(page, DriverOptions{})
 	d.EnableAccessibility()
@@ -530,8 +531,8 @@ func TestA11ySelectKeyboard(t *testing.T) {
 		t.Fatalf("active option after Down: %d", cb.ActiveDescendant)
 	}
 	d.Key(input.KeyEnter, 0)
-	if v != "b" {
-		t.Fatalf("Enter picked %q", v)
+	if v.Peek() != "b" {
+		t.Fatalf("Enter picked %q", v.Peek())
 	}
 	if f := d.A11yFocused(); f == nil || f.Role != a11y.RoleCombobox || f.States.Has(a11y.Expanded) {
 		t.Fatalf("focus after picking: %v", f)

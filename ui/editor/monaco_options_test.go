@@ -56,14 +56,14 @@ func TestMountFindFollowsEditorAndRestoresFocus(t *testing.T) {
 	st.Options.Minimap.Enabled = false
 	var w *ViewW
 	var panel *ui.Box
-	var query string
+	var query = ui.NewSignal[string]("")
 	open := true
 	d := ui.NewDriver(func(c *ui.Context) {
 		ui.Row(c, func() {
 			ui.Div(c, layout.W(100))
 			w = View(c, st)
 			if open {
-				panel = w.MountFind(func() { ui.Input(c, &query).Placeholder("Find") }, layout.H(34))
+				panel = w.MountFind(func() { ui.Input(c, query).Placeholder("Find") }, layout.H(34))
 			}
 		}, layout.Grow(1))
 	}, ui.DriverOptions{Width: 640, Height: 240, Accessibility: true})
@@ -74,8 +74,8 @@ func TestMountFindFollowsEditorAndRestoresFocus(t *testing.T) {
 	}
 	d.Click(panel.Rect().Center())
 	d.Type("test")
-	if query != "test" {
-		t.Fatalf("query = %q", query)
+	if query.Peek() != "test" {
+		t.Fatalf("query = %q", query.Peek())
 	}
 	open = false
 	d.Frame()

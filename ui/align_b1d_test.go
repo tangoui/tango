@@ -26,19 +26,19 @@ func b1dOpen(d *Driver, id ID) {
 // picked and the month arrows stop at the bound months (rc-picker
 // useDisabledBoundary, PanelHeader disabledOffsetPrev / Next).
 func TestDatePickerMinMaxDate(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).MinDate(dtJan(10)).MaxDate(b1dDay(2, 5))
+			w = DatePicker(c, v).MinDate(dtJan(10)).MaxDate(b1dDay(2, 5))
 		}, layout.Pad(20))
 	})
 	d.Frame()
 	b1dOpen(d, w.n.id)
 	d.Click(mustFind(t, d, "2026-01-09").Center())
 	d.Settle()
-	if !v.Equal(dtJan(15)) || !w.IsOpen() {
-		t.Fatalf("day before MinDate picked: %v open=%v", v, w.IsOpen())
+	if !v.Peek().Equal(dtJan(15)) || !w.IsOpen() {
+		t.Fatalf("day before MinDate picked: %v open=%v", v.Peek(), w.IsOpen())
 	}
 	// The previous-month arrow is disabled at the MinDate month.
 	p2aClick(t, d, ZhCN.PrevMonth)
@@ -55,46 +55,46 @@ func TestDatePickerMinMaxDate(t *testing.T) {
 	}
 	d.Click(mustFind(t, d, "2026-02-06").Center())
 	d.Settle()
-	if !v.Equal(dtJan(15)) {
-		t.Fatalf("day after MaxDate picked: %v", v)
+	if !v.Peek().Equal(dtJan(15)) {
+		t.Fatalf("day after MaxDate picked: %v", v.Peek())
 	}
 	d.Click(mustFind(t, d, "2026-02-05").Center())
 	d.Settle()
-	if !v.Equal(b1dDay(2, 5)) || w.IsOpen() {
-		t.Fatalf("MaxDate day not picked: %v", v)
+	if !v.Peek().Equal(b1dDay(2, 5)) || w.IsOpen() {
+		t.Fatalf("MaxDate day not picked: %v", v.Peek())
 	}
 }
 
 // TestDatePickerMinDateMonthPicker: with Picker(PickerMonth) the bound
 // compares months: the MinDate month itself stays pickable.
 func TestDatePickerMinDateMonthPicker(t *testing.T) {
-	var v time.Time
+	var v = NewSignal[time.Time](*new(time.Time))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).Picker(PickerMonth).MinDate(time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC))
+			w = DatePicker(c, v).Picker(PickerMonth).MinDate(time.Date(2026, 3, 20, 0, 0, 0, 0, time.UTC))
 		}, layout.Pad(20))
 	})
 	d.Frame()
 	b1dOpen(d, w.n.id)
 	p2aClick(t, d, ZhCN.Months[1]) // February: before the MinDate month
-	if !v.IsZero() {
-		t.Fatalf("month before MinDate picked: %v", v)
+	if !v.Peek().IsZero() {
+		t.Fatalf("month before MinDate picked: %v", v.Peek())
 	}
 	p2aClick(t, d, ZhCN.Months[2]) // March holds MinDate
-	if !v.Equal(b1dDay(3, 1)) {
-		t.Fatalf("MinDate month not picked: %v", v)
+	if !v.Peek().Equal(b1dDay(3, 1)) {
+		t.Fatalf("MinDate month not picked: %v", v.Peek())
 	}
 }
 
 // TestDatePickerMinDateOutOfRangeValue: a value outside the bounds is
 // still shown (Ant keeps the controlled value) and the panel opens.
 func TestDatePickerMinDateOutOfRangeValue(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).MinDate(b1dDay(3, 1))
+			w = DatePicker(c, v).MinDate(b1dDay(3, 1))
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -109,19 +109,19 @@ func TestDatePickerMinDateOutOfRangeValue(t *testing.T) {
 	d.Key(input.KeyRight, 0)
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if !v.Equal(dtJan(15)) {
-		t.Fatalf("out-of-range day picked by keyboard: %v", v)
+	if !v.Peek().Equal(dtJan(15)) {
+		t.Fatalf("out-of-range day picked by keyboard: %v", v.Peek())
 	}
 }
 
 // TestDatePickerNavOffA11y: the arrow stopped by MinDate is disabled in
 // the accessibility tree too.
 func TestDatePickerNavOffA11y(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).MinDate(dtJan(1))
+			w = DatePicker(c, v).MinDate(dtJan(1))
 		}, layout.Pad(20))
 	})
 	d.EnableAccessibility()
@@ -140,12 +140,12 @@ func TestDatePickerNavOffA11y(t *testing.T) {
 // TestDatePickerShowNowShowWeek: ShowNow(false) drops the Today link,
 // ShowWeek adds the ISO week numbers.
 func TestDatePickerShowNowShowWeek(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var a, b *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			a = DatePicker(c, &v)
-			b = DatePicker(c, &v).ShowNow(false).ShowWeek(true)
+			a = DatePicker(c, v)
+			b = DatePicker(c, v).ShowNow(false).ShowWeek(true)
 		}, layout.Pad(20), layout.Gap(400))
 	})
 	d.Frame()
@@ -171,12 +171,12 @@ func TestDatePickerShowNowShowWeek(t *testing.T) {
 
 // TestDatePickerPlacementTop: TopStart opens the panel above the field.
 func TestDatePickerPlacementTop(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
 			Gap(c, 420)
-			w = DatePicker(c, &v).Placement(TopStart)
+			w = DatePicker(c, v).Placement(TopStart)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -190,11 +190,11 @@ func TestDatePickerPlacementTop(t *testing.T) {
 // TestDatePickerDisabledNewOptions: a disabled picker with the new
 // options neither opens nor changes.
 func TestDatePickerDisabledNewOptions(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).MinDate(dtJan(1)).ShowWeek(true).Placement(TopEnd).Disabled(true)
+			w = DatePicker(c, v).MinDate(dtJan(1)).ShowWeek(true).Placement(TopEnd).Disabled(true)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -207,47 +207,47 @@ func TestDatePickerDisabledNewOptions(t *testing.T) {
 // TestDatePickerPanelMinMax: the inline panel greys out cells outside the
 // bounds and keeps them unpickable.
 func TestDatePickerPanelMinMax(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	d := dtDriver(func(c *Context) {
-		DatePickerPanel(c, &v).MaxDate(dtJan(20))
+		DatePickerPanel(c, v).MaxDate(dtJan(20))
 	})
 	d.Settle()
 	d.Click(mustFind(t, d, "2026-01-21").Center())
 	d.Settle()
-	if !v.Equal(dtJan(15)) {
-		t.Fatalf("panel picked a day after MaxDate: %v", v)
+	if !v.Peek().Equal(dtJan(15)) {
+		t.Fatalf("panel picked a day after MaxDate: %v", v.Peek())
 	}
 	d.Click(mustFind(t, d, "2026-01-20").Center())
 	d.Settle()
-	if !v.Equal(dtJan(20)) {
-		t.Fatalf("panel did not pick MaxDate: %v", v)
+	if !v.Peek().Equal(dtJan(20)) {
+		t.Fatalf("panel did not pick MaxDate: %v", v.Peek())
 	}
 }
 
 // TestRangePickerOrderFalse: Order(false) keeps the picked order.
 func TestRangePickerOrderFalse(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *RangePickerW
 	d := dtDriver(func(c *Context) {
-		Column(c, func() { w = RangePicker(c, &v).Order(false) }, layout.Pad(20))
+		Column(c, func() { w = RangePicker(c, v).Order(false) }, layout.Pad(20))
 	})
 	d.Frame()
 	b1dOpen(d, w.n.id)
 	d.Click(mustFind(t, d, "2026-01-20").Center())
 	d.Click(mustFind(t, d, "2026-01-10").Center())
 	d.Settle()
-	if !v[0].Equal(dtJan(20)) || !v[1].Equal(dtJan(10)) {
-		t.Fatalf("Order(false) range %v", v)
+	if !v.Peek()[0].Equal(dtJan(20)) || !v.Peek()[1].Equal(dtJan(10)) {
+		t.Fatalf("Order(false) range %v", v.Peek())
 	}
 }
 
 // TestRangePickerMinMaxSeparator: days outside the bounds do not start a
 // range; Separator replaces the separator text.
 func TestRangePickerMinMaxSeparator(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *RangePickerW
 	d := dtDriver(func(c *Context) {
-		Column(c, func() { w = RangePicker(c, &v).MinDate(dtJan(10)).Separator("~") }, layout.Pad(20))
+		Column(c, func() { w = RangePicker(c, v).MinDate(dtJan(10)).Separator("~") }, layout.Pad(20))
 	})
 	d.EnableAccessibility()
 	d.Frame()
@@ -260,8 +260,8 @@ func TestRangePickerMinMaxSeparator(t *testing.T) {
 	d.Click(mustFind(t, d, "2026-01-12").Center())
 	d.Click(mustFind(t, d, "2026-01-14").Center())
 	d.Settle()
-	if !v[0].Equal(dtJan(12)) || !v[1].Equal(dtJan(14)) {
-		t.Fatalf("range %v", v)
+	if !v.Peek()[0].Equal(dtJan(12)) || !v.Peek()[1].Equal(dtJan(14)) {
+		t.Fatalf("range %v", v.Peek())
 	}
 	n, ok := d.A11yFind(a11y.RoleCombobox, ZhCN.StartDate+" ~ "+ZhCN.EndDate)
 	if !ok || n.Value == "" {
@@ -272,12 +272,12 @@ func TestRangePickerMinMaxSeparator(t *testing.T) {
 // TestTimePickerNeedConfirmFalse: column picks set the value at once, the
 // panel stays open and there is no OK button.
 func TestTimePickerNeedConfirmFalse(t *testing.T) {
-	var v time.Time
+	var v = NewSignal[time.Time](*new(time.Time))
 	changed := 0
 	var w *TimePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = TimePicker(c, &v).NeedConfirm(false)
+			w = TimePicker(c, v).NeedConfirm(false)
 			if w.Changed() {
 				changed++
 			}
@@ -290,25 +290,26 @@ func TestTimePickerNeedConfirmFalse(t *testing.T) {
 	}
 	d.Click(mustFind(t, d, "h05").Center())
 	d.Settle()
-	if v.Hour() != 5 || changed != 1 || !w.IsOpen() {
-		t.Fatalf("v=%v changed=%d open=%v", v, changed, w.IsOpen())
+	if v.Peek().Hour() != 5 || changed != 1 || !w.IsOpen() {
+		t.Fatalf("v=%v changed=%d open=%v", v.Peek(), changed, w.IsOpen())
 	}
 	d.Key(input.KeyDown, 0) // keyboard steps apply too
 	d.Settle()
-	if v.Hour() != 6 {
-		t.Fatalf("keyboard step not applied: %v", v)
+	if v.Peek().Hour() != 6 {
+		t.Fatalf("keyboard step not applied: %v", v.Peek())
 	}
 }
 
 // TestTimePickerShowNowFalseDisabled: ShowNow(false) drops the Now link;
 // a disabled picker does not open.
 func TestTimePickerShowNowFalseDisabled(t *testing.T) {
-	var v, u time.Time
+	var v = NewSignal[time.Time](*new(time.Time))
+	var u = NewSignal[time.Time](*new(time.Time))
 	var w, x *TimePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = TimePicker(c, &v).ShowNow(false)
-			x = TimePicker(c, &u).NeedConfirm(false).Disabled(true)
+			w = TimePicker(c, v).ShowNow(false)
+			x = TimePicker(c, u).NeedConfirm(false).Disabled(true)
 		}, layout.Pad(20), layout.Gap(300))
 	})
 	d.Frame()
@@ -321,17 +322,17 @@ func TestTimePickerShowNowFalseDisabled(t *testing.T) {
 	}
 	d.Key(input.KeyEscape, 0)
 	b1dOpen(d, x.f.n.id)
-	if x.IsOpen() || !u.IsZero() {
+	if x.IsOpen() || !u.Peek().IsZero() {
 		t.Fatal("disabled time picker opened")
 	}
 }
 
 // TestTimeRangePickerOrderFalse: Order(false) keeps an overnight range.
 func TestTimeRangePickerOrderFalse(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *TimeRangePickerW
 	d := p2aDriver(theme.AntDesign(), func(c *Context) {
-		w = TimeRangePicker(c, &v).Format("15:04").Order(false).Separator("-")
+		w = TimeRangePicker(c, v).Format("15:04").Order(false).Separator("-")
 	})
 	d.EnableAccessibility()
 	p2aOpen(d, w.n.id)
@@ -340,8 +341,8 @@ func TestTimeRangePickerOrderFalse(t *testing.T) {
 	d.Type("06:00")
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if v[0].Hour() != 22 || v[1].Hour() != 6 {
-		t.Fatalf("Order(false) range %v", v)
+	if v.Peek()[0].Hour() != 22 || v.Peek()[1].Hour() != 6 {
+		t.Fatalf("Order(false) range %v", v.Peek())
 	}
 	d.Frame()
 	if n, ok := d.A11yFind(a11y.RoleCombobox, ZhCN.TimePicker.StartTime+" - "+ZhCN.TimePicker.EndTime); !ok || n.Value != "22:00 - 06:00" {
@@ -352,11 +353,11 @@ func TestTimeRangePickerOrderFalse(t *testing.T) {
 // TestDateTimePickerDefaultTimeMinDate: a day picked without a time gets
 // DefaultTime; days before MinDate are not pickable.
 func TestDateTimePickerDefaultTimeMinDate(t *testing.T) {
-	var v time.Time
+	var v = NewSignal[time.Time](*new(time.Time))
 	var w *DateTimePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DateTimePicker(c, &v).DefaultTime(time.Date(0, 1, 1, 10, 30, 0, 0, time.UTC)).MinDate(dtJan(10)).ShowNow(false)
+			w = DateTimePicker(c, v).DefaultTime(time.Date(0, 1, 1, 10, 30, 0, 0, time.UTC)).MinDate(dtJan(10)).ShowNow(false)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -372,18 +373,18 @@ func TestDateTimePickerDefaultTimeMinDate(t *testing.T) {
 	d.Click(mustFind(t, d, "2026-01-12").Center())
 	d.Settle()
 	p2aClick(t, d, ZhCN.OK)
-	if v.Day() != 12 || v.Hour() != 10 || v.Minute() != 30 {
-		t.Fatalf("value %v", v)
+	if v.Peek().Day() != 12 || v.Peek().Hour() != 10 || v.Peek().Minute() != 30 {
+		t.Fatalf("value %v", v.Peek())
 	}
 }
 
 // TestTimeSelectIncludeEndTime: End is appended when the steps skip it.
 func TestTimeSelectIncludeEndTime(t *testing.T) {
-	var v string
+	var v = NewSignal[string]("")
 	var a, b *TimeSelectW
 	d := dtDriver(func(c *Context) {
-		a = TimeSelect(c, &v).Start("09:00").End("17:45").Step("00:30")
-		b = TimeSelect(c, &v).Start("09:00").End("17:45").Step("00:30").IncludeEndTime(true).MaxTime("17:40")
+		a = TimeSelect(c, v).Start("09:00").End("17:45").Step("00:30")
+		b = TimeSelect(c, v).Start("09:00").End("17:45").Step("00:30").IncludeEndTime(true).MaxTime("17:40")
 	})
 	d.Frame()
 	oa, ob := a.Options(), b.Options()
@@ -400,10 +401,10 @@ func TestTimeSelectIncludeEndTime(t *testing.T) {
 
 // TestColorPickerDisabledFormat: the format select is left out.
 func TestColorPickerDisabledFormat(t *testing.T) {
-	col := theme.Hex("#1677ff")
+	col := NewSignal[theme.Color](theme.Hex("#1677ff"))
 	var w *ColorPickerW
 	d := dtDriver(func(c *Context) {
-		Column(c, func() { w = ColorPicker(c, &col).DisabledFormat(true).Open() }, layout.Pad(20))
+		Column(c, func() { w = ColorPicker(c, col).DisabledFormat(true).Open() }, layout.Pad(20))
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -420,12 +421,12 @@ func TestColorPickerDisabledFormat(t *testing.T) {
 
 // TestColorPickerPlacementTop: TopStart opens the panel above.
 func TestColorPickerPlacementTop(t *testing.T) {
-	col := theme.Hex("#1677ff")
+	col := NewSignal[theme.Color](theme.Hex("#1677ff"))
 	var w *ColorPickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
 			Gap(c, 500)
-			w = ColorPicker(c, &col).Placement(TopStart)
+			w = ColorPicker(c, col).Placement(TopStart)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -440,19 +441,19 @@ func TestColorPickerPlacementTop(t *testing.T) {
 // ("topRight": above, end edges aligned), "showWeek" adds week numbers and
 // TimePicker "needConfirm": false drops the OK button.
 func TestB1DPlacementDefaults(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	var w *DatePickerW
 	var tp *TimePickerW
-	var tv time.Time
+	var tv = NewSignal[time.Time](*new(time.Time))
 	d := dtDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("DatePicker", Props{"placement": "topRight", "showWeek": true}).
 			Defaults("TimePicker", Props{"needConfirm": false}).Body(func() {
 			Column(c, func() {
-				tp = TimePicker(c, &tv)
+				tp = TimePicker(c, tv)
 				Gap(c, 380)
 				Row(c, func() {
 					Gap(c, 300)
-					w = DatePicker(c, &v)
+					w = DatePicker(c, v)
 				})
 			}, layout.Pad(20))
 		})
@@ -481,35 +482,35 @@ func TestB1DPlacementDefaults(t *testing.T) {
 // ConfigProvider.ComponentDisabled a NeedConfirm(false) picker neither
 // opens nor changes.
 func TestTimePickerNeedConfirmFalseComponentDisabled(t *testing.T) {
-	var v time.Time
+	var v = NewSignal[time.Time](*new(time.Time))
 	var w *TimePickerW
 	d := dtDriver(func(c *Context) {
 		ConfigProvider(c).ComponentDisabled(true).Body(func() {
-			Column(c, func() { w = TimePicker(c, &v).NeedConfirm(false) }, layout.Pad(20))
+			Column(c, func() { w = TimePicker(c, v).NeedConfirm(false) }, layout.Pad(20))
 		})
 	})
 	d.Frame()
 	b1dOpen(d, w.f.n.id)
 	d.Key(input.KeyDown, 0)
 	d.Settle()
-	if w.IsOpen() || !v.IsZero() || w.Changed() {
-		t.Fatalf("component-disabled picker reacted: open=%v v=%v", w.IsOpen(), v)
+	if w.IsOpen() || !v.Peek().IsZero() || w.Changed() {
+		t.Fatalf("component-disabled picker reacted: open=%v v=%v", w.IsOpen(), v.Peek())
 	}
 }
 
 // TestRangePickerOrderFalseShowTime: with ShowTime the OK commit keeps
 // the picked order too (antd order applies to showTime ranges).
 func TestRangePickerOrderFalseShowTime(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *RangePickerW
 	d := p2aDriver(theme.AntDesign(), func(c *Context) {
-		w = RangePicker(c, &v).ShowTime().Order(false)
+		w = RangePicker(c, v).ShowTime().Order(false)
 	})
 	p2aOpen(d, w.n.id)
 	p2aClick(t, d, "2026-01-20")
 	p2aClick(t, d, "2026-01-10")
 	p2aClick(t, d, ZhCN.OK)
-	if !v[0].Equal(dtJan(20)) || !v[1].Equal(dtJan(10)) {
-		t.Fatalf("ShowTime Order(false) range %v", v)
+	if !v.Peek()[0].Equal(dtJan(20)) || !v.Peek()[1].Equal(dtJan(10)) {
+		t.Fatalf("ShowTime Order(false) range %v", v.Peek())
 	}
 }

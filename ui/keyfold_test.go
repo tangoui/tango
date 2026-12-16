@@ -11,10 +11,10 @@ import (
 // folds keypad duplicates onto the main key and keeps the physical key in
 // KeyEvent.Code.
 func TestKeypadEnterSubmitsInput(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	submitted := 0
 	d := NewDriver(func(c *Context) {
-		if Input(c, &val).Placeholder("name").Submitted() {
+		if Input(c, val).Placeholder("name").Submitted() {
 			submitted++
 		}
 	}, DriverOptions{Width: 400, Height: 200})
@@ -26,6 +26,6 @@ func TestKeypadEnterSubmitsInput(t *testing.T) {
 	d.Key(input.KeyNumpadEnter, 0)
 	d.Frame()
 	if submitted != 1 {
-		t.Fatalf("keypad Enter submitted %d times, want 1 (value %q)", submitted, val)
+		t.Fatalf("keypad Enter submitted %d times, want 1 (value %q)", submitted, val.Peek())
 	}
 }

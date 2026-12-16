@@ -366,7 +366,7 @@ func (r RuleOf[T]) Warning() RuleOf[T] { r.warning = true; return r }
 // Value (FormW.Value, Dependencies) is the value formatted with fmt.
 //
 //	ui.RulesOf(form.Item("年龄"), &age, ui.RangeValue(18.0, 60.0, "18–60"))
-func RulesOf[T any](it *FormItemW, val *T, rules ...RuleOf[T]) *FormItemW {
+func RulesOf[T any](it *FormItemW, val *Signal[T], rules ...RuleOf[T]) *FormItemW {
 	rs := make([]Rule, len(rules))
 	for i, r := range rules {
 		chk := r.check
@@ -374,12 +374,12 @@ func RulesOf[T any](it *FormItemW, val *T, rules ...RuleOf[T]) *FormItemW {
 			if chk == nil {
 				return ""
 			}
-			return chk(*val)
+			return chk(val.Peek())
 		}}
 	}
-	it.RulesFunc(func() string { return fmt.Sprint(*val) }, rs...)
-	it.snap = func() any { return cloneValue(*val) }
-	it.restore = func(v any) { *val = cloneValue(v.(T)) }
+	it.RulesFunc(func() string { return fmt.Sprint(val.Peek()) }, rs...)
+	it.snap = func() any { return cloneValue(val.Peek()) }
+	it.restore = func(v any) { val.Set(cloneValue(v.(T))) }
 	return it
 }
 

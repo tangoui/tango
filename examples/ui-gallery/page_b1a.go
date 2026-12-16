@@ -15,12 +15,12 @@ import (
 )
 
 var (
-	b1aSeg     = "list"
-	b1aSegDir  = "a"
-	b1aToggle  = []string{"bold"}
-	b1aToggle2 = []string{"left"}
-	b1aRate    = 3.0
-	b1aRate2   = 4.5
+	b1aSeg     = ui.NewSignal[string]("list")
+	b1aSegDir  = ui.NewSignal[string]("a")
+	b1aToggle  = ui.NewSignal[[]string]([]string{"bold"})
+	b1aToggle2 = ui.NewSignal[[]string]([]string{"left"})
+	b1aRate    = ui.NewSignal[float64](3.0)
+	b1aRate2   = ui.NewSignal[float64](4.5)
 )
 
 func init() {
@@ -112,7 +112,7 @@ func init() {
 			opts := []ui.Option{{Label: "列表", Value: "list"}, {Label: "看板", Value: "kanban"}, {Label: "日历", Value: "calendar"}}
 			icons := map[string]*icon.Icon{"list": icon.Table, "kanban": icon.Appstore, "calendar": icon.Calendar}
 			gallery.Demo(c, "自定义内容 ItemRender", "每个选项内容由回调构建（Element 默认插槽）；选项 Label 仍是无障碍名称。", func() {
-				ui.Segmented(c, &b1aSeg, opts).ItemRender(func(o ui.Option, sel bool) {
+				ui.Segmented(c, b1aSeg, opts).ItemRender(func(o ui.Option, sel bool) {
 					ic := ui.Icon(c, icons[o.Value])
 					t := ui.Text(c, o.Label).Strong()
 					if !sel {
@@ -122,7 +122,7 @@ func init() {
 				})
 			})
 			gallery.Demo(c, "方向 orientation", "Orientation(\"vertical\")。", func() {
-				ui.Segmented(c, &b1aSegDir, ui.Opts("a", "b", "c")).Orientation("vertical")
+				ui.Segmented(c, b1aSegDir, ui.Opts("a", "b", "c")).Orientation("vertical")
 			})
 		}})
 
@@ -131,16 +131,16 @@ func init() {
 			opts := []ui.Option{{Label: "加粗", Value: "bold"}, {Label: "斜体", Value: "italic"}, {Label: "下划线", Value: "underline"}}
 			gallery.Demo(c, "间距 spacing", "默认 0：按钮相连只圆外角；Spacing(n) 间隔 n×4px。", func() {
 				ui.Column(c, func() {
-					ui.ToggleGroup(c, &b1aToggle, opts).Outline()
-					ui.ToggleGroup(c, &b1aToggle, opts).Spacing(2)
+					ui.ToggleGroup(c, b1aToggle, opts).Outline()
+					ui.ToggleGroup(c, b1aToggle, opts).Spacing(2)
 				}, layout.Gap(12))
 			})
 			gallery.Demo(c, "尺寸", "sm / default / lg：内边距 6 / 8 / 10px；组内 12px。", func() {
 				row(c, func() {
 					o := []ui.Option{{Label: "左", Value: "left"}, {Label: "中", Value: "center"}, {Label: "右", Value: "right"}}
-					ui.ToggleGroup(c, &b1aToggle2, o).Single().Size(ui.Small).Variant("outline")
-					ui.ToggleGroup(c, &b1aToggle2, o).Single().Variant("outline")
-					ui.ToggleGroup(c, &b1aToggle2, o).Single().Size(ui.Large).Variant("outline")
+					ui.ToggleGroup(c, b1aToggle2, o).Single().Size(ui.Small).Variant("outline")
+					ui.ToggleGroup(c, b1aToggle2, o).Single().Variant("outline")
+					ui.ToggleGroup(c, b1aToggle2, o).Single().Size(ui.Large).Variant("outline")
 				})
 			})
 		}})
@@ -149,13 +149,13 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "尺寸 size", "Small / 默认 / Large（Ant 15 / 20 / 25px）。", func() {
 				ui.Column(c, func() {
-					ui.Rate(c, &b1aRate).Small()
-					ui.Rate(c, &b1aRate)
-					ui.Rate(c, &b1aRate).Large()
+					ui.Rate(c, b1aRate).Small()
+					ui.Rate(c, b1aRate)
+					ui.Rate(c, b1aRate).Large()
 				}, layout.Gap(8))
 			})
 			gallery.Demo(c, "分段颜色与分数", "Colors 按 Thresholds（默认 2、4）切换颜色；ScoreFormat 格式化分数。", func() {
-				ui.Rate(c, &b1aRate2).AllowHalf().ShowScore().
+				ui.Rate(c, b1aRate2).AllowHalf().ShowScore().
 					Colors(theme.Hex("#99a9bf"), theme.Hex("#f7ba2a"), theme.Hex("#ff9900")).
 					ScoreFormat(func(v float64) string { return fmt.Sprintf("%.1f 分", v) })
 			})

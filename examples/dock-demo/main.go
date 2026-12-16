@@ -89,11 +89,11 @@ func content(c *ui.Context, key string) {
 		ui.Text(c, tabs[key].Label).Strong()
 		ui.Text(c, "拖动标签页到其它组的边缘拆分、中间合并，或拖出窗口撕出成独立窗口。").Tertiary()
 		notesMu.Lock()
-		v := notes[key]
+		v := ui.UseSignal[string](c, notes[key])
 		notesMu.Unlock()
-		if ui.TextArea(c, &v).Rows(8).Changed() {
+		if ui.TextArea(c, v).Rows(8).Changed() {
 			notesMu.Lock()
-			notes[key] = v
+			notes[key] = v.Get(c)
 			notesMu.Unlock()
 		}
 	}, layout.Pad(12), layout.Gap(8), layout.Grow(1))

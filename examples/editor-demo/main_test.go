@@ -152,7 +152,7 @@ func TestDemoDiff(t *testing.T) {
 	if len(diffState.Modified.HiddenAreas("diff")) == 0 {
 		t.Fatal("-fold: no folded region")
 	}
-	diffMode = "inline"
+	diffMode.Set("inline")
 	d.Frame()
 	d.Frame()
 	if !diffState.Next() {

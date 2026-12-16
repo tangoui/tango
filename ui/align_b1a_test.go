@@ -432,11 +432,11 @@ func TestLayoutFooterStart(t *testing.T) {
 // TestSegmentedItemRender: custom content per option; a click on it
 // selects the option; the option label names the radio.
 func TestSegmentedItemRender(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	var sels []bool
 	d := NewDriver(func(c *Context) {
 		sels = sels[:0]
-		Segmented(c, &v, []Option{{Label: "Alpha", Value: "a"}, {Label: "Beta", Value: "b"}}).
+		Segmented(c, v, []Option{{Label: "Alpha", Value: "a"}, {Label: "Beta", Value: "b"}}).
 			ItemRender(func(o Option, sel bool) {
 				sels = append(sels, sel)
 				Icon(c, icon.Star)
@@ -450,8 +450,8 @@ func TestSegmentedItemRender(t *testing.T) {
 		t.Fatal("custom content not built")
 	}
 	d.Click(center(r))
-	if v != "b" {
-		t.Fatalf("value %q after clicking the custom content, want b", v)
+	if v.Peek() != "b" {
+		t.Fatalf("value %q after clicking the custom content, want b", v.Peek())
 	}
 	if len(sels) != 2 || sels[0] || !sels[1] {
 		t.Errorf("selected flags %v, want [false true]", sels)
@@ -464,15 +464,15 @@ func TestSegmentedItemRender(t *testing.T) {
 // TestSegmentedItemRenderDisabled: a disabled control ignores clicks on
 // custom content.
 func TestSegmentedItemRenderDisabled(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Segmented(c, &v, Opts("a", "b")).Disabled(true).ItemRender(func(o Option, _ bool) { Text(c, "x-"+o.Value) })
+		Segmented(c, v, Opts("a", "b")).Disabled(true).ItemRender(func(o Option, _ bool) { Text(c, "x-"+o.Value) })
 	}, DriverOptions{})
 	d.Frame()
 	r, _ := d.FindText("x-b")
 	d.Click(center(r))
-	if v != "a" {
-		t.Errorf("disabled segmented changed to %q", v)
+	if v.Peek() != "a" {
+		t.Errorf("disabled segmented changed to %q", v.Peek())
 	}
 }
 
@@ -480,10 +480,10 @@ func TestSegmentedItemRenderDisabled(t *testing.T) {
 // without panicking; the arrow keys then pick an option; Orientation
 // "vertical" stacks the items.
 func TestSegmentedUnknownValue(t *testing.T) {
-	v := "zzz"
+	v := NewSignal[string]("zzz")
 	var w *SegmentedW
 	d := NewDriver(func(c *Context) {
-		w = Segmented(c, &v, Opts("a", "b")).Orientation("vertical")
+		w = Segmented(c, v, Opts("a", "b")).Orientation("vertical")
 	}, DriverOptions{})
 	d.EnableAccessibility()
 	d.Frame()
@@ -495,8 +495,8 @@ func TestSegmentedUnknownValue(t *testing.T) {
 	}
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyDown, 0)
-	if v != "a" {
-		t.Errorf("value %q after Down, want a", v)
+	if v.Peek() != "a" {
+		t.Errorf("value %q after Down, want a", v.Peek())
 	}
 }
 
@@ -507,12 +507,12 @@ func TestSegmentedUnknownValue(t *testing.T) {
 // spacing=0; outlined ones share borders); Spacing(n) separates them by
 // n×4px with full borders.
 func TestToggleGroupSpacing(t *testing.T) {
-	sel := []string{}
+	sel := NewSignal[[]string]([]string{})
 	var joined, spaced *ToggleGroupW
 	NewDriver(func(c *Context) {
-		joined = ToggleGroup(c, &sel, Opts("a", "b", "c")).Outline()
+		joined = ToggleGroup(c, sel, Opts("a", "b", "c")).Outline()
 		joined.Changed()
-		spaced = ToggleGroup(c, &sel, Opts("d", "e")).Outline().Spacing(2)
+		spaced = ToggleGroup(c, sel, Opts("d", "e")).Outline().Spacing(2)
 		spaced.Changed()
 	}, DriverOptions{Theme: theme.Shadcn()}).Frame()
 	if joined.n.ln.Gap != 0 || spaced.n.ln.Gap != 8 {
@@ -527,33 +527,33 @@ func TestToggleGroupSpacing(t *testing.T) {
 // px-3 inside a group; disabled toggles do not flip.
 func TestToggleSizePadding(t *testing.T) {
 	var sm, md, lg *ToggleW
-	off := false
-	on := false
+	off := NewSignal[bool](false)
+	on := NewSignal[bool](false)
 	NewDriver(func(c *Context) {
-		sm = Toggle(c, "B", &on).Size(Small)
-		md = Toggle(c, "B", &on)
-		lg = Toggle(c, "B", &on).Size(Large)
+		sm = Toggle(c, "B", on).Size(Small)
+		md = Toggle(c, "B", on)
+		lg = Toggle(c, "B", on).Size(Large)
 	}, DriverOptions{Theme: theme.Shadcn()}).Frame()
 	if sm.padX() != 6 || md.padX() != 8 || lg.padX() != 10 {
 		t.Errorf("padding %v %v %v, want 6 8 10", sm.padX(), md.padX(), lg.padX())
 	}
 	// A ToggleGroup item is px-3: 8px wider than the lone px-2 toggle.
-	sel := []string{}
+	sel := NewSignal[[]string]([]string{})
 	var lone *ToggleW
 	var grp *ToggleGroupW
 	NewDriver(func(c *Context) {
-		lone = Toggle(c, "Bold text", &on)
-		grp = ToggleGroup(c, &sel, Opts("Bold text"))
+		lone = Toggle(c, "Bold text", on)
+		grp = ToggleGroup(c, sel, Opts("Bold text"))
 		grp.Changed()
 	}, DriverOptions{Theme: theme.Shadcn()}).Frame()
 	if dw := grp.nodes[0].ln.Rect.W - lone.n.ln.Rect.W; dw < 7.5 || dw > 8.5 {
 		t.Errorf("group item %v vs lone %v, want +8", grp.nodes[0].ln.Rect.W, lone.n.ln.Rect.W)
 	}
-	d := NewDriver(func(c *Context) { Toggle(c, "Bold", &off).Disabled(true).Changed() }, DriverOptions{})
+	d := NewDriver(func(c *Context) { Toggle(c, "Bold", off).Disabled(true).Changed() }, DriverOptions{})
 	d.Frame()
 	r, _ := d.Find("Bold")
 	d.Click(center(r))
-	if off {
+	if off.Peek() {
 		t.Error("disabled toggle flipped")
 	}
 }
@@ -561,9 +561,9 @@ func TestToggleSizePadding(t *testing.T) {
 // TestToggleGroupA11yDisabled: the group is one toolbar; a disabled option
 // does not toggle.
 func TestToggleGroupA11yDisabled(t *testing.T) {
-	sel := []string{}
+	sel := NewSignal[[]string]([]string{})
 	d := NewDriver(func(c *Context) {
-		ToggleGroup(c, &sel, []Option{{Label: "Bold", Value: "b"}, {Label: "Italic", Value: "i", Disabled: true}}).A11yLabel("Format").Changed()
+		ToggleGroup(c, sel, []Option{{Label: "Bold", Value: "b"}, {Label: "Italic", Value: "i", Disabled: true}}).A11yLabel("Format").Changed()
 	}, DriverOptions{})
 	d.EnableAccessibility()
 	d.Frame()
@@ -572,13 +572,13 @@ func TestToggleGroupA11yDisabled(t *testing.T) {
 	}
 	r, _ := d.Find("Italic")
 	d.Click(center(r))
-	if len(sel) != 0 {
-		t.Errorf("disabled option toggled: %v", sel)
+	if len(sel.Peek()) != 0 {
+		t.Errorf("disabled option toggled: %v", sel.Peek())
 	}
 	r, _ = d.Find("Bold")
 	d.Click(center(r))
-	if len(sel) != 1 || sel[0] != "b" {
-		t.Errorf("selection %v, want [b]", sel)
+	if len(sel.Peek()) != 1 || sel.Peek()[0] != "b" {
+		t.Errorf("selection %v, want [b]", sel.Peek())
 	}
 }
 
@@ -596,13 +596,13 @@ func TestRateSizes(t *testing.T) {
 		{theme.ElementPlus(), 14, 18, 18, 40},
 	} {
 		var sm, md, lg, px, def *RateW
-		v := 3.0
+		v := NewSignal[float64](3.0)
 		NewDriver(func(c *Context) {
-			sm = Rate(c, &v).Small()
-			md = Rate(c, &v)
-			lg = Rate(c, &v).Large()
-			px = Rate(c, &v).Large().Size(30)
-			ConfigProvider(c).Defaults("Rate", Props{"size": Small}).Body(func() { def = Rate(c, &v) })
+			sm = Rate(c, v).Small()
+			md = Rate(c, v)
+			lg = Rate(c, v).Large()
+			px = Rate(c, v).Large().Size(30)
+			ConfigProvider(c).Defaults("Rate", Props{"size": Small}).Body(func() { def = Rate(c, v) })
 		}, DriverOptions{Theme: tc.th}).Frame()
 		if sm.starSize() != tc.sm || md.starSize() != tc.md || lg.starSize() != tc.lg || px.starSize() != 30 || def.starSize() != tc.sm {
 			t.Errorf("%v: sizes %v %v %v %v %v", tc.th.Flavor, sm.starSize(), md.starSize(), lg.starSize(), px.starSize(), def.starSize())
@@ -616,16 +616,17 @@ func TestRateSizes(t *testing.T) {
 // TestRateKeyboardOff: Keyboard(false) ignores the arrow keys; disabled
 // rates ignore them too.
 func TestRateKeyboardOff(t *testing.T) {
-	a, b := 2.0, 2.0
+	a := NewSignal[float64](2.0)
+	b := NewSignal[float64](2.0)
 	d := NewDriver(func(c *Context) {
-		Rate(c, &a).Keyboard(false).A11yLabel("A")
-		Rate(c, &b).Disabled(true).A11yLabel("B")
+		Rate(c, a).Keyboard(false).A11yLabel("A")
+		Rate(c, b).Disabled(true).A11yLabel("B")
 	}, DriverOptions{})
 	d.Frame()
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyRight, 0)
-	if a != 2 || b != 2 {
-		t.Errorf("values %v %v, want unchanged", a, b)
+	if a.Peek() != 2 || b.Peek() != 2 {
+		t.Errorf("values %v %v, want unchanged", a.Peek(), b.Peek())
 	}
 }
 
@@ -633,12 +634,12 @@ func TestRateKeyboardOff(t *testing.T) {
 // color applies to every value; Color wins; VoidColor paints the voids.
 func TestRateColorsThresholds(t *testing.T) {
 	lo, mid, hi := theme.Hex("#99a9bf"), theme.Hex("#f7ba2a"), theme.Hex("#ff9900")
-	v := 0.0
+	v := NewSignal[float64](0.0)
 	var w, one, fixed *RateW
 	NewDriver(func(c *Context) {
-		w = Rate(c, &v).Colors(lo, mid, hi).VoidColor(lo)
-		one = Rate(c, &v).Colors(mid)
-		fixed = Rate(c, &v).Colors(lo, mid, hi).Color(hi)
+		w = Rate(c, v).Colors(lo, mid, hi).VoidColor(lo)
+		one = Rate(c, v).Colors(mid)
+		fixed = Rate(c, v).Colors(lo, mid, hi).Color(hi)
 	}, DriverOptions{}).Frame()
 	for _, tc := range []struct {
 		v    float64
@@ -662,10 +663,10 @@ func TestRateColorsThresholds(t *testing.T) {
 // TestRateScoreFormatOutOfRange: ScoreFormat formats the score; a value
 // above the count draws without panicking and the keys clamp it.
 func TestRateScoreFormatOutOfRange(t *testing.T) {
-	v := 9.0
+	v := NewSignal[float64](9.0)
 	var w *RateW
 	d := NewDriver(func(c *Context) {
-		w = Rate(c, &v).ShowScore().ScoreFormat(func(x float64) string { return formatRateScore(x) + " pts" })
+		w = Rate(c, v).ShowScore().ScoreFormat(func(x float64) string { return formatRateScore(x) + " pts" })
 	}, DriverOptions{})
 	d.EnableAccessibility()
 	d.Frame()
@@ -674,8 +675,8 @@ func TestRateScoreFormatOutOfRange(t *testing.T) {
 	}
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyRight, 0)
-	if v != 5 {
-		t.Errorf("value %v after Right from 9, want clamped 5", v)
+	if v.Peek() != 5 {
+		t.Errorf("value %v after Right from 9, want clamped 5", v.Peek())
 	}
 	if n, ok := d.A11yFind(a11y.RoleSlider, ""); !ok || n.ValueMax != 5 {
 		t.Errorf("a11y slider found=%v", ok)
@@ -727,9 +728,9 @@ func TestVDividerShadcnFullHeight(t *testing.T) {
 // TestSegmentedTooltips: hovering an option shows its tooltip; clicking
 // still selects it.
 func TestSegmentedTooltips(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Segmented(c, &v, Opts("a", "b")).Tooltips("", "tip-b")
+		Segmented(c, v, Opts("a", "b")).Tooltips("", "tip-b")
 	}, DriverOptions{})
 	d.Frame()
 	r, _ := d.Find("b")
@@ -745,18 +746,18 @@ func TestSegmentedTooltips(t *testing.T) {
 		t.Error("tooltip stays on another option")
 	}
 	d.Click(center(r))
-	if v != "b" {
-		t.Errorf("value %q, want b", v)
+	if v.Peek() != "b" {
+		t.Errorf("value %q, want b", v.Peek())
 	}
 }
 
 // TestRateTooltipsCharacterFunc: the tooltip of the star under the
 // pointer shows; CharacterFunc and Icons are kept per star.
 func TestRateTooltipsCharacterFunc(t *testing.T) {
-	v := 0.0
+	v := NewSignal[float64](0.0)
 	var w *RateW
 	d := NewDriver(func(c *Context) {
-		w = Rate(c, &v).Tooltips("terrible", "bad", "normal", "good", "wonderful").
+		w = Rate(c, v).Tooltips("terrible", "bad", "normal", "good", "wonderful").
 			CharacterFunc(func(i int) string { return string(rune('1' + i)) }).Icons(icon.Heart, nil)
 	}, DriverOptions{})
 	d.Frame()
@@ -837,10 +838,10 @@ func TestDividerDefaultsVerticalSizeString(t *testing.T) {
 // TestSegmentedOrientationHorizontalResets: a later "horizontal" undoes
 // "vertical" (Defaults or chain).
 func TestSegmentedOrientationHorizontalResets(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	var w *SegmentedW
 	d := NewDriver(func(c *Context) {
-		w = Segmented(c, &v, Opts("a", "b")).Orientation("vertical").Orientation("horizontal")
+		w = Segmented(c, v, Opts("a", "b")).Orientation("vertical").Orientation("horizontal")
 	}, DriverOptions{})
 	d.Frame()
 	if w.vertical || w.n.ln.Dir != layout.Row || w.n.aState&a11y.Vertical != 0 {

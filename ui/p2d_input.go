@@ -40,7 +40,7 @@ func (w *InputW) configDefaults() {
 }
 
 func (w *InputW) countText() string {
-	n := utf8.RuneCountInString(*w.val)
+	n := utf8.RuneCountInString(w.val.Get(w.c))
 	if w.maxLen > 0 {
 		return itoaEnt(n) + " / " + itoaEnt(w.maxLen)
 	}

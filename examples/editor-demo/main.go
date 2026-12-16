@@ -69,17 +69,17 @@ var (
 	active          *editor.State
 	paletteOpen     bool
 	paletteTarget   *editor.State
-	paletteCommand  string
+	paletteCommand  = ui.NewSignal[string]("")
 	pendingCommand  string
 	languageOptions []ui.Option
-	search          searchPanel
+	search          = searchPanel{query: ui.NewSignal[string](""), replacement: ui.NewSignal[string](""), caseSensitive: ui.NewSignal[bool](false)}
 	background      *modelHighlight
 	documents       *documentController
 	surface         *tango.Surface
 	surfaceTitle    string
 	diffState       *diffview.State
 	diffOrigHL      *modelHighlight
-	diffMode        = "sideBySide"
+	diffMode        = ui.NewSignal[string]("sideBySide")
 )
 
 func init() {
@@ -294,7 +294,7 @@ func setupDiff(a, b string, th *theme.Theme, wrap, inline, fold bool) error {
 		diffState.Options.DiffWordWrap = editor.WrapOn
 	}
 	if inline {
-		diffMode = "inline"
+		diffMode.Set("inline")
 	}
 	diffState.Options.HideUnchangedRegions.Enabled = fold
 	st, active, focused = diffState.Modified, diffState.Modified, false
@@ -306,10 +306,10 @@ func diffPage(c *ui.Context) {
 	d := diffState
 	ui.Column(c, func() {
 		ui.Row(c, func() {
-			ui.Segmented(c, &diffMode, []ui.Option{{Label: "Side by side", Value: "sideBySide"}, {Label: "Inline", Value: "inline"}})
-			fold := d.Options.HideUnchangedRegions.Enabled
-			if ui.Checkbox(c, "Fold unchanged regions", &fold).Changed() {
-				d.Options.HideUnchangedRegions.Enabled = fold
+			ui.Segmented(c, diffMode, []ui.Option{{Label: "Side by side", Value: "sideBySide"}, {Label: "Inline", Value: "inline"}})
+			fold := ui.UseSignal[bool](c, d.Options.HideUnchangedRegions.Enabled)
+			if ui.Checkbox(c, "Fold unchanged regions", fold).Changed() {
+				d.Options.HideUnchangedRegions.Enabled = fold.Get(c)
 			}
 			if ui.Button(c, "Previous change").Clicked() {
 				d.Prev()
@@ -319,7 +319,7 @@ func diffPage(c *ui.Context) {
 			}
 		}, layout.PadVH(4, 12), layout.Gap(12), layout.Middle())
 		d.Options.Mode = diffview.SideBySide
-		if diffMode == "inline" {
+		if diffMode.Get(c) == "inline" {
 			d.Options.Mode = diffview.Inline
 		}
 		ui.Row(c, func() {
@@ -363,9 +363,9 @@ func page(c *ui.Context) {
 		renderShell(c)
 		paletteWasOpen := paletteOpen
 		ui.Modal(c, &paletteOpen, "Editor commands").Width(min(720, c.Size().W-32)).NoFooter().Body(func() {
-			ui.Select(c, &paletteCommand, commandOptions()).Searchable().Width(min(650, c.Size().W-80)).A11yLabel("Registered editor commands")
-			if ui.Button(c, "Execute").Disabled(paletteCommand == "").Clicked() {
-				pendingCommand, paletteOpen = paletteCommand, false
+			ui.Select(c, paletteCommand, commandOptions()).Searchable().Width(min(650, c.Size().W-80)).A11yLabel("Registered editor commands")
+			if ui.Button(c, "Execute").Disabled(paletteCommand.Get(c) == "").Clicked() {
+				pendingCommand, paletteOpen = paletteCommand.Get(c), false
 			}
 			ui.Text(c, "Commands without arguments only; preconditions/read-only rules still apply.")
 		})

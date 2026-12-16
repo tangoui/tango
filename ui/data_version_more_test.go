@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -411,17 +412,17 @@ func TestLiveTreeRootExpansion(t *testing.T) {
 		tree = append(tree, TreeNode{Key: key})
 		selectTree = append(selectTree, TreeSelectNode{Value: key})
 	}
-	value := ""
-	var selectExp []string
+	value := NewSignal[string]("")
+	var selectExp = NewSignal[[]string](nil)
 	var w *TreeW
 	var s *TreeSelectW
 	d := newPerfDriver(perfPage(func(c *Context) {
 		w = Tree(c, tree).Expanded(&exp).Height(240).Show()
-		s = TreeSelect(c, &value, selectTree).ExpandedKeys(&selectExp).Virtual(true).Open()
+		s = TreeSelect(c, value, selectTree).ExpandedKeys(selectExp).Virtual(true).Open()
 	}), false)
 	check := func(want int) {
 		t.Helper()
-		selectExp = append(selectExp[:0], exp...)
+		selectExp.Set(append(slices.Clone(selectExp.Peek()[:0]), exp...))
 		d.r.Invalidate()
 		d.Frame()
 		sb := State[scrollState](s.c, scrollStateKey(s.box.listID), nil)

@@ -29,13 +29,13 @@ func TestMoreTimeSelectItems(t *testing.T) {
 }
 
 func TestMoreTimeSelectPickKeysClear(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	changes := 0
 	disabled := false
 	var w *TimeSelectW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = TimeSelect(c, &val).Start("08:30").End("18:30").Step("00:15").MinTime("09:00").Disabled(disabled)
+			w = TimeSelect(c, val).Start("08:30").End("18:30").Step("00:15").MinTime("09:00").Disabled(disabled)
 			if w.Changed() {
 				changes++
 			}
@@ -53,12 +53,12 @@ func TestMoreTimeSelectPickKeysClear(t *testing.T) {
 	}
 	// Disabled times ignore clicks.
 	d.ClickLabel("08:45")
-	if val != "" || !w.IsOpen() {
-		t.Fatalf("disabled option picked: %q", val)
+	if val.Peek() != "" || !w.IsOpen() {
+		t.Fatalf("disabled option picked: %q", val.Peek())
 	}
 	d.ClickLabel("10:00")
-	if val != "10:00" || changes != 1 || w.IsOpen() {
-		t.Fatalf("pick: %q %d open=%v", val, changes, w.IsOpen())
+	if val.Peek() != "10:00" || changes != 1 || w.IsOpen() {
+		t.Fatalf("pick: %q %d open=%v", val.Peek(), changes, w.IsOpen())
 	}
 	// Keyboard: focused after picking; Down opens at the value, Down moves,
 	// Enter picks.
@@ -68,8 +68,8 @@ func TestMoreTimeSelectPickKeysClear(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyEnter, 0)
-	if val != "10:15" || w.IsOpen() {
-		t.Fatalf("keys: %q", val)
+	if val.Peek() != "10:15" || w.IsOpen() {
+		t.Fatalf("keys: %q", val.Peek())
 	}
 	// Space opens, Escape closes.
 	d.Key(input.KeySpace, 0)
@@ -84,7 +84,7 @@ func TestMoreTimeSelectPickKeysClear(t *testing.T) {
 		t.Fatal("tab away")
 	}
 	// Opening on a late value scrolls it into the panel.
-	val = "18:15"
+	val.Set("18:15")
 	d.Frame()
 	d.Click(box.Center())
 	pr := d.r.c.rects[w.st.panel]
@@ -111,8 +111,8 @@ func TestMoreTimeSelectPickKeysClear(t *testing.T) {
 	// Clear icon on hover.
 	d.Move(box.Center())
 	d.Click(geom.Pt(box.Right()-18, box.Center().Y))
-	if val != "" || w.IsOpen() {
-		t.Fatalf("clear: %q open=%v", val, w.IsOpen())
+	if val.Peek() != "" || w.IsOpen() {
+		t.Fatalf("clear: %q open=%v", val.Peek(), w.IsOpen())
 	}
 	// Disabled control does not open.
 	disabled = true
@@ -124,10 +124,10 @@ func TestMoreTimeSelectPickKeysClear(t *testing.T) {
 }
 
 func TestMoreTimeSelectElement(t *testing.T) {
-	val := "09:30"
+	val := NewSignal[string]("09:30")
 	var w *TimeSelectW
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { w = TimeSelect(c, &val).Step("00:30") }, layout.Pad(20))
+		Column(c, func() { w = TimeSelect(c, val).Step("00:30") }, layout.Pad(20))
 	}, DriverOptions{Width: 600, Height: 500, Theme: theme.ElementPlus()})
 	d.Frame()
 	box := d.r.c.rects[w.n.id]
@@ -140,7 +140,7 @@ func TestMoreTimeSelectElement(t *testing.T) {
 		t.Fatalf("element option %v", opt)
 	}
 	d.ClickLabel("09:00")
-	if val != "09:00" {
-		t.Fatalf("pick %q", val)
+	if val.Peek() != "09:00" {
+		t.Fatalf("pick %q", val.Peek())
 	}
 }

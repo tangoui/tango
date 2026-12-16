@@ -498,8 +498,7 @@ func (p *ProListW[T]) item(i int) {
 			Column(c, func() {
 				Row(c, func() {
 					if p.sel != nil {
-						on := p.selected(k)
-						if Checkbox(c, "", &on).A11yLabel(p.selectName(i, row)).Changed() {
+						if checkbox(c, "", p.selected(k)).A11yLabel(p.selectName(i, row)).Changed() {
 							p.toggle(k)
 						}
 					}
@@ -600,8 +599,7 @@ func (p *ProListW[T]) card(i int) {
 				Row(c, func() { m.Actions(c, row) }, layout.Gap(12), layout.Middle())
 			}
 			if p.sel != nil {
-				v := on
-				if Checkbox(c, "", &v).A11yLabel(p.selectName(i, row)).Changed() {
+				if checkbox(c, "", on).A11yLabel(p.selectName(i, row)).Changed() {
 					p.toggle(k)
 				}
 			}

@@ -22,17 +22,17 @@ func dtA11yNode(t *testing.T, d *Driver, id a11y.NodeID) *a11y.Node {
 
 func TestA11yDatePickerGrid(t *testing.T) {
 	loc := ZhCN
-	var val time.Time
-	d := NewDriver(func(c *Context) { DatePicker(c, &val) }, DriverOptions{Height: 600})
+	var val = NewSignal[time.Time](*new(time.Time))
+	d := NewDriver(func(c *Context) { DatePicker(c, val) }, DriverOptions{Height: 600})
 	d.EnableAccessibility()
 	now := d.Now()
-	val = time.Date(now.Year(), now.Month(), 10, 0, 0, 0, 0, time.UTC)
+	val.Set(time.Date(now.Year(), now.Month(), 10, 0, 0, 0, 0, time.UTC))
 	d.Settle()
 	cb := mustNode(t, d, a11y.RoleCombobox, loc.SelectDate)
 	if !cb.States.Has(a11y.Expandable|a11y.HasPopup|a11y.Focusable) || cb.States.Has(a11y.Expanded) {
 		t.Fatalf("closed trigger states %s", cb.States)
 	}
-	if cb.Value != val.Format("2006-01-02") {
+	if cb.Value != val.Peek().Format("2006-01-02") {
 		t.Fatalf("value %q", cb.Value)
 	}
 	d.Key(input.KeyTab, 0)
@@ -76,8 +76,8 @@ func TestA11yDatePickerGrid(t *testing.T) {
 	}
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if !val.Equal(next) {
-		t.Fatalf("picked %v, want %v", val, next)
+	if !val.Peek().Equal(next) {
+		t.Fatalf("picked %v, want %v", val.Peek(), next)
 	}
 	cb = mustNode(t, d, a11y.RoleCombobox, loc.SelectDate)
 	if cb.States.Has(a11y.Expanded) || !cb.States.Has(a11y.Focused) {
@@ -99,10 +99,10 @@ func TestA11yDatePickerGrid(t *testing.T) {
 
 func TestA11yDatePickerNavButtonsAndDisabled(t *testing.T) {
 	loc := EnUS
-	var val time.Time
+	var val = NewSignal[time.Time](*new(time.Time))
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
-			DatePicker(c, &val).DisabledDate(func(t time.Time) bool { return t.Day() == 1 }).Open()
+			DatePicker(c, val).DisabledDate(func(t time.Time) bool { return t.Day() == 1 }).Open()
 		})
 	}, DriverOptions{Height: 600})
 	d.EnableAccessibility()
@@ -127,9 +127,9 @@ func TestA11yDatePickerNavButtonsAndDisabled(t *testing.T) {
 
 func TestA11yRangePicker(t *testing.T) {
 	loc := ZhCN
-	var val [2]time.Time
+	var val = NewSignal[[2]time.Time](*new([2]time.Time))
 	d := NewDriver(func(c *Context) {
-		RangePicker(c, &val).Presets(DatePreset{Label: "P7", Range: [2]time.Time{time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 7, 0, 0, 0, 0, time.UTC)}})
+		RangePicker(c, val).Presets(DatePreset{Label: "P7", Range: [2]time.Time{time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 7, 0, 0, 0, 0, time.UTC)}})
 	}, DriverOptions{Width: 1000, Height: 600})
 	d.EnableAccessibility()
 	name := loc.StartDate + " " + loc.RangeSeparator + " " + loc.EndDate
@@ -154,11 +154,11 @@ func TestA11yRangePicker(t *testing.T) {
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
 	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	if !dtSameDay(val[0], day) || !dtSameDay(val[1], day.AddDate(0, 0, 1)) {
-		t.Fatalf("range %v", val)
+	if !dtSameDay(val.Peek()[0], day) || !dtSameDay(val.Peek()[1], day.AddDate(0, 0, 1)) {
+		t.Fatalf("range %v", val.Peek())
 	}
 	cb = mustNode(t, d, a11y.RoleCombobox, name)
-	if cb.Value != dtFormat(val[0], "2006-01-02")+" "+loc.RangeSeparator+" "+dtFormat(val[1], "2006-01-02") {
+	if cb.Value != dtFormat(val.Peek()[0], "2006-01-02")+" "+loc.RangeSeparator+" "+dtFormat(val.Peek()[1], "2006-01-02") {
 		t.Fatalf("value %q", cb.Value)
 	}
 	// Presets are buttons.
@@ -168,15 +168,15 @@ func TestA11yRangePicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if val[0].Day() != 1 || val[1].Day() != 7 {
-		t.Fatalf("preset range %v", val)
+	if val.Peek()[0].Day() != 1 || val.Peek()[1].Day() != 7 {
+		t.Fatalf("preset range %v", val.Peek())
 	}
 }
 
 func TestA11yTimePickerColumns(t *testing.T) {
 	loc := ZhCN
-	val := time.Date(2026, 11, 12, 9, 30, 15, 0, time.UTC)
-	d := NewDriver(func(c *Context) { TimePicker(c, &val) }, DriverOptions{Height: 600})
+	val := NewSignal[time.Time](time.Date(2026, 11, 12, 9, 30, 15, 0, time.UTC))
+	d := NewDriver(func(c *Context) { TimePicker(c, val) }, DriverOptions{Height: 600})
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, loc.SelectTime)
 	if !cb.States.Has(a11y.Editable|a11y.Expandable|a11y.Focusable) || cb.Value != "09:30:15" {
@@ -231,11 +231,11 @@ func TestA11yTimePickerColumns(t *testing.T) {
 
 func TestA11yDateTimePickerAndTimePanel(t *testing.T) {
 	loc := ZhCN
-	val := time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC)
-	tp := time.Date(2026, 1, 1, 7, 5, 0, 0, time.UTC)
+	val := NewSignal[time.Time](time.Date(2026, 11, 12, 8, 0, 0, 0, time.UTC))
+	tp := NewSignal[time.Time](time.Date(2026, 1, 1, 7, 5, 0, 0, time.UTC))
 	d := NewDriver(func(c *Context) {
-		DateTimePicker(c, &val).A11yLabel("Start").Open()
-		TimePanel(c, &tp).Format("15:04")
+		DateTimePicker(c, val).A11yLabel("Start").Open()
+		TimePanel(c, tp).Format("15:04")
 	}, DriverOptions{Width: 1000, Height: 700})
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, "Start")
@@ -257,8 +257,8 @@ func TestA11yDateTimePickerAndTimePanel(t *testing.T) {
 
 func TestA11yTimeSelect(t *testing.T) {
 	loc := ZhCN
-	val := "10:00"
-	d := NewDriver(func(c *Context) { TimeSelect(c, &val) }, DriverOptions{Height: 600})
+	val := NewSignal[string]("10:00")
+	d := NewDriver(func(c *Context) { TimeSelect(c, val) }, DriverOptions{Height: 600})
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, loc.SelectTime)
 	if cb.Value != "10:00" {
@@ -280,16 +280,16 @@ func TestA11yTimeSelect(t *testing.T) {
 	}
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if val != "10:30" {
-		t.Fatalf("picked %q", val)
+	if val.Peek() != "10:30" {
+		t.Fatalf("picked %q", val.Peek())
 	}
 }
 
 func TestA11yColorPicker(t *testing.T) {
 	loc := ZhCN
-	val := theme.Hex("#1677ff")
+	val := NewSignal[theme.Color](theme.Hex("#1677ff"))
 	presets := []theme.Color{theme.Hex("#ff0000"), theme.Hex("#00ff00"), theme.Hex("#0000ff")}
-	d := NewDriver(func(c *Context) { ColorPicker(c, &val).Presets(presets...).AllowClear() }, DriverOptions{Height: 700})
+	d := NewDriver(func(c *Context) { ColorPicker(c, val).Presets(presets...).AllowClear() }, DriverOptions{Height: 700})
 	d.EnableAccessibility()
 	cb := mustNode(t, d, a11y.RoleCombobox, loc.A11y.Color)
 	if cb.Value != "#1677FF" {
@@ -325,8 +325,8 @@ func TestA11yColorPicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if val.A < 126 || val.A > 129 {
-		t.Fatalf("alpha after SetValue %d", val.A)
+	if val.Peek().A < 126 || val.Peek().A > 129 {
+		t.Fatalf("alpha after SetValue %d", val.Peek().A)
 	}
 	// Presets: a radio group, arrow keys move and pick.
 	g := mustNode(t, d, a11y.RoleRadioGroup, loc.ColorPicker.Presets)
@@ -346,8 +346,8 @@ func TestA11yColorPicker(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if val != presets[1] {
-		t.Fatalf("Right picked %v", val)
+	if val.Peek() != presets[1] {
+		t.Fatalf("Right picked %v", val.Peek())
 	}
 	if f := d.A11yFocused(); f == nil || f.Name != "#00FF00" {
 		t.Fatalf("focus %v", f)

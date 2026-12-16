@@ -16,8 +16,8 @@ import (
 
 type diffViewDemo struct {
 	d      *diffview.State
-	mode   string
-	folded bool
+	mode   *ui.Signal[string]
+	folded *ui.Signal[bool]
 }
 
 var diffDemo *diffViewDemo
@@ -26,7 +26,7 @@ func (g *diffViewDemo) state() *diffview.State {
 	if g.d == nil {
 		reg := editor.DefaultRegistry()
 		g.d = diffview.New(editor.NewModel("main.go", diffOriginal, reg), editor.NewModel("main.go", diffModified, reg), editortheme.Base("vs"))
-		g.mode = "sideBySide"
+		g.mode.Set("sideBySide")
 	}
 	return g.d
 }
@@ -35,8 +35,8 @@ func (g *diffViewDemo) render(c *ui.Context) {
 	d := g.state()
 	ui.Column(c, func() {
 		ui.Row(c, func() {
-			ui.Segmented(c, &g.mode, []ui.Option{{Label: "并排", Value: "sideBySide"}, {Label: "内联", Value: "inline"}})
-			ui.Checkbox(c, "折叠未改动区域", &g.folded)
+			ui.Segmented(c, g.mode, []ui.Option{{Label: "并排", Value: "sideBySide"}, {Label: "内联", Value: "inline"}})
+			ui.Checkbox(c, "折叠未改动区域", g.folded)
 			if ui.Button(c, "上一处").Clicked() {
 				d.Prev()
 			}
@@ -45,11 +45,11 @@ func (g *diffViewDemo) render(c *ui.Context) {
 			}
 		}, layout.Gap(12), layout.Middle(), layout.WrapItems())
 		d.Options.Mode = diffview.SideBySide
-		if g.mode == "inline" {
+		if g.mode.Get(c) == "inline" {
 			d.Options.Mode = diffview.Inline
 		}
 		d.Options.UseInlineWhenSpaceIsLimited = false
-		d.Options.HideUnchangedRegions.Enabled = g.folded
+		d.Options.HideUnchangedRegions.Enabled = g.folded.Get(c)
 		th := editortheme.Base("vs")
 		if c.Theme.Dark {
 			th = editortheme.Base("vs-dark")
@@ -98,16 +98,17 @@ func init() {
 		gallery.Register(gallery.Page{Name: p.name, Title: p.title, Group: gallery.Form, Order: p.order, Parent: parent, Width: 1200,
 			Render: func(c *ui.Context) {
 				if diffDemo == nil {
-					diffDemo = &diffViewDemo{}
+					diffDemo = &diffViewDemo{folded: ui.NewSignal[bool](false), mode: ui.NewSignal[string]("")}
 				}
 				diffDemo.render(c)
 			},
 			Setup: func(dr *ui.Driver) {
 				if diffDemo == nil {
-					diffDemo = &diffViewDemo{}
+					diffDemo = &diffViewDemo{folded: ui.NewSignal[bool](false), mode: ui.NewSignal[string]("")}
 				}
 				diffDemo.state()
-				diffDemo.mode, diffDemo.folded = p.mode, p.folded
+				diffDemo.mode.Set(p.mode)
+				diffDemo.folded.Set(p.folded)
 				waitDiff(dr, diffDemo)
 				if p.folded {
 					// Scroll the placeholder of the folded functions into view.

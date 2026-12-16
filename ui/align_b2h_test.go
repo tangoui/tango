@@ -565,21 +565,21 @@ func TestImagePreviewDisabled(t *testing.T) {
 // TestCalendarValidRange: days outside ValidRange cannot be picked and the
 // year select lists only the range's years (Ant validRange).
 func TestCalendarValidRange(t *testing.T) {
-	val := time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
+	val := NewSignal[time.Time](time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC))
 	lo, hi := time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC), time.Date(2026, 4, 20, 0, 0, 0, 0, time.UTC)
 	var w *CalendarW
 	d := NewDriver(func(c *Context) {
-		w = Calendar(c, &val).Card().ValidRange(lo, hi)
+		w = Calendar(c, val).Card().ValidRange(lo, hi)
 		w.Changed()
 	}, DriverOptions{Width: 500, Height: 600})
 	d.Frame()
 	_ = d.ClickLabel("2026-03-05")
-	if val.Day() != 15 {
-		t.Fatalf("picked outside the range: %v", val)
+	if val.Peek().Day() != 15 {
+		t.Fatalf("picked outside the range: %v", val.Peek())
 	}
 	_ = d.ClickLabel("2026-03-12")
-	if val.Day() != 12 {
-		t.Fatalf("inside the range: %v", val)
+	if val.Peek().Day() != 12 {
+		t.Fatalf("inside the range: %v", val.Peek())
 	}
 	if !w.validMonth(time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)) || w.validMonth(time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatal("validMonth")
@@ -590,9 +590,9 @@ func TestCalendarValidRange(t *testing.T) {
 // Element ControllerType("select") shows year / month selects; a nil
 // value does not panic.
 func TestCalendarShowWeekSelect(t *testing.T) {
-	val := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	val := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
 	d := NewDriver(func(c *Context) {
-		Calendar(c, &val).Card().ShowWeek(true)
+		Calendar(c, val).Card().ShowWeek(true)
 		Calendar(c, nil).ControllerType("select").Formatter(func(v int, kind string) string { return "" })
 	}, DriverOptions{Width: 900, Height: 1400})
 	d.EnableAccessibility()

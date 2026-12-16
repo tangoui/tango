@@ -15,13 +15,13 @@ type recordingWindow struct {
 func (w *recordingWindow) SetShortcutCapture(on bool) { w.capture = on }
 
 func TestHotkeyCaptureLifecycle(t *testing.T) {
-	value := "Ctrl+S"
+	value := NewSignal[string]("Ctrl+S")
 	show, disabled := true, false
 	var hk *HotkeyInputW
 	var next ID
 	d := NewDriver(func(c *Context) {
 		if show {
-			hk = HotkeyInput(c, &value).Disabled(disabled)
+			hk = HotkeyInput(c, value).Disabled(disabled)
 		}
 		next = Button(c, "next").n.id
 	}, DriverOptions{Width: 500, Height: 180})
@@ -41,12 +41,12 @@ func TestHotkeyCaptureLifecycle(t *testing.T) {
 	}
 	start()
 	d.Key(input.KeyF5, 0)
-	if w.capture || value != "F5" {
-		t.Fatalf("completion: capture=%v value=%s", w.capture, value)
+	if w.capture || value.Peek() != "F5" {
+		t.Fatalf("completion: capture=%v value=%s", w.capture, value.Peek())
 	}
 	start()
 	d.Key(input.KeyEscape, 0)
-	if w.capture || hk.Recording() || value != "F5" {
+	if w.capture || hk.Recording() || value.Peek() != "F5" {
 		t.Fatal("Escape did not release capture and preserve value")
 	}
 	start()
@@ -84,7 +84,7 @@ func TestHotkeyCaptureLifecycle(t *testing.T) {
 func TestHotkeyRecordingPreemptsMenubar(t *testing.T) {
 	for _, before := range []bool{false, true} {
 		t.Run(map[bool]string{true: "bar-first", false: "recorder-first"}[before], func(t *testing.T) {
-			value := ""
+			value := NewSignal[string]("")
 			var hk *HotkeyInputW
 			var bar *MenubarW
 			d := NewDriver(func(c *Context) {
@@ -94,7 +94,7 @@ func TestHotkeyRecordingPreemptsMenubar(t *testing.T) {
 				if before {
 					menu()
 				}
-				hk = HotkeyInput(c, &value)
+				hk = HotkeyInput(c, value)
 				if !before {
 					menu()
 				}
@@ -103,18 +103,19 @@ func TestHotkeyRecordingPreemptsMenubar(t *testing.T) {
 			rect := d.r.Context().rects[hk.ID()]
 			d.Click(geom.Pt(rect.X+10, rect.Y+rect.H/2))
 			d.Key(input.KeyF10, 0)
-			if value != "F10" || hk.Recording() || bar.OpenMenu() != "" || d.r.Context().Focused() != hk.ID() {
-				t.Fatalf("F10 stolen: value=%q recording=%v menu=%q", value, hk.Recording(), bar.OpenMenu())
+			if value.Peek() != "F10" || hk.Recording() || bar.OpenMenu() != "" || d.r.Context().Focused() != hk.ID() {
+				t.Fatalf("F10 stolen: value=%q recording=%v menu=%q", value.Peek(), hk.Recording(), bar.OpenMenu())
 			}
 		})
 	}
 }
 
 func TestHotkeyCaptureCancelsBatchedBlur(t *testing.T) {
-	value, focus := "Ctrl+S", false
+	value := NewSignal[string]("Ctrl+S")
+	focus := false
 	var hk *HotkeyInputW
 	d := NewDriver(func(c *Context) {
-		hk = HotkeyInput(c, &value)
+		hk = HotkeyInput(c, value)
 		if !focus {
 			c.SetFocus(hk.ID())
 			focus = true
@@ -134,7 +135,7 @@ func TestHotkeyCaptureCancelsBatchedBlur(t *testing.T) {
 		t.Fatal("batched blur/focus kept recording active")
 	}
 	d.Key(input.KeyF5, 0)
-	if value != "Ctrl+S" {
+	if value.Peek() != "Ctrl+S" {
 		t.Fatal("cancelled recorder changed value")
 	}
 }

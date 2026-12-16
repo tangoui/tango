@@ -413,19 +413,19 @@ func proFieldControl(c *Context, fd *ProField, vals ProValues) {
 	}
 	switch fd.ValueType {
 	case ValuePassword:
-		s := vals.String(k)
-		if Input(c, &s).Placeholder(inp()).Password().Layout(grow...).Changed() {
-			vals[k] = s
+		s := draftSignal(vals.String(k))
+		if Input(c, s).Placeholder(inp()).Password().Layout(grow...).Changed() {
+			vals[k] = s.Peek()
 		}
 	case ValueTextArea:
-		s := vals.String(k)
-		if TextArea(c, &s).Placeholder(inp()).Rows(3).Layout(grow...).Changed() {
-			vals[k] = s
+		s := draftSignal(vals.String(k))
+		if TextArea(c, s).Placeholder(inp()).Rows(3).Layout(grow...).Changed() {
+			vals[k] = s.Peek()
 		}
 	case ValueMoney, ValueDigit, ValuePercent, ValueProgress, ValueSecond, ValueIndex:
-		v, ok := proNumber(vals[k])
-		empty := !ok
-		w := InputNumber(c, &v).Placeholder(inp()).Empty(&empty)
+		number, ok := proNumber(vals[k])
+		v, empty := draftSignal(number), draftSignal(!ok)
+		w := InputNumber(c, v).Placeholder(inp()).Empty(empty)
 		if fd.Min != 0 || fd.Max != 0 {
 			w.Min(fd.Min).Max(fd.Max)
 		}
@@ -441,63 +441,63 @@ func proFieldControl(c *Context, fd *ProField, vals ProValues) {
 			w.box.ln.Grow, w.box.ln.MinW, w.box.ln.Width = 1, 0, 0
 		}
 		if w.Changed() {
-			if empty {
+			if empty.Peek() {
 				delete(vals, k)
 			} else {
-				vals[k] = v
+				vals[k] = v.Peek()
 			}
 		}
 	case ValueDate:
-		t := vals.Time(k)
-		dp := DatePicker(c, &t).Placeholder(sel())
+		t := draftSignal(vals.Time(k))
+		dp := DatePicker(c, t).Placeholder(sel())
 		dp.n.ln.Grow, dp.n.ln.MinW = 1, 0
 		if fd.Width > 0 {
 			dp.n.ln.Grow, dp.n.ln.Width = 0, fd.Width
 		}
 		if dp.Changed() {
-			vals[k] = t
+			vals[k] = t.Peek()
 		}
 	case ValueDateTime:
-		t := vals.Time(k)
-		if DateTimePicker(c, &t).Placeholder(sel()).Layout(grow...).Changed() {
-			vals[k] = t
+		t := draftSignal(vals.Time(k))
+		if DateTimePicker(c, t).Placeholder(sel()).Layout(grow...).Changed() {
+			vals[k] = t.Peek()
 		}
 	case ValueDateRange:
-		r := vals.Range(k)
-		if RangePicker(c, &r).Layout(grow...).Changed() {
-			vals[k] = r
+		r := draftSignal(vals.Range(k))
+		if RangePicker(c, r).Layout(grow...).Changed() {
+			vals[k] = r.Peek()
 		}
 	case ValueSelect, ValueStatus, ValueTag:
-		s := vals.String(k)
-		if Select(c, &s, proEnumOptions(proOptions(fd, vals))).Placeholder(sel()).AllowClear().Layout(grow...).Changed() {
-			vals[k] = s
+		s := draftSignal(vals.String(k))
+		if Select(c, s, proEnumOptions(proOptions(fd, vals))).Placeholder(sel()).AllowClear().Layout(grow...).Changed() {
+			vals[k] = s.Peek()
 		}
 	case ValueMultiSelect:
-		s := append([]string(nil), vals.Strings(k)...)
-		if MultiSelect(c, &s, proEnumOptions(proOptions(fd, vals))).Placeholder(sel()).AllowClear().Layout(grow...).Changed() {
-			vals[k] = s
+		s := draftSignal(append([]string(nil), vals.Strings(k)...))
+		if MultiSelect(c, s, proEnumOptions(proOptions(fd, vals))).Placeholder(sel()).AllowClear().Layout(grow...).Changed() {
+			vals[k] = s.Peek()
 		}
 	case ValueCheckbox:
-		s := append([]string(nil), vals.Strings(k)...)
+		s := draftSignal(append([]string(nil), vals.Strings(k)...))
 		Row(c, func() {
-			if CheckboxGroup(c, &s, proEnumOptions(proOptions(fd, vals))).Changed() {
-				vals[k] = s
+			if CheckboxGroup(c, s, proEnumOptions(proOptions(fd, vals))).Changed() {
+				vals[k] = s.Peek()
 			}
 		}, layout.MinH(c.Theme.ControlHeight), layout.Middle())
 	case ValueRadio, ValueRadioButton:
-		s := vals.String(k)
+		s := draftSignal(vals.String(k))
 		Row(c, func() {
-			g := RadioGroup(c, &s, proEnumOptions(proOptions(fd, vals)))
+			g := RadioGroup(c, s, proEnumOptions(proOptions(fd, vals)))
 			if fd.ValueType == ValueRadioButton {
 				g.Buttons()
 			}
 			if g.Changed() {
-				vals[k] = s
+				vals[k] = s.Peek()
 			}
 		}, layout.MinH(c.Theme.ControlHeight), layout.Middle())
 	case ValueSegmented:
-		s := vals.String(k)
-		w := Segmented(c, &s, proEnumOptions(proOptions(fd, vals)))
+		s := draftSignal(vals.String(k))
+		w := Segmented(c, s, proEnumOptions(proOptions(fd, vals)))
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
@@ -505,30 +505,30 @@ func proFieldControl(c *Context, fd *ProField, vals ProValues) {
 			fd.Segmented(w)
 		}
 		if w.Changed() {
-			vals[k] = s
+			vals[k] = s.Peek()
 		}
 	case ValueSwitch:
-		b := vals.Bool(k)
+		b := draftSignal(vals.Bool(k))
 		Row(c, func() {
-			if Switch(c, &b).Changed() {
-				vals[k] = b
+			if Switch(c, b).Changed() {
+				vals[k] = b.Peek()
 			}
 		}, layout.MinH(c.Theme.ControlHeight), layout.Middle())
 	case ValueRate:
-		v := vals.Float(k)
+		v := draftSignal(vals.Float(k))
 		Row(c, func() {
-			if Rate(c, &v).Changed() {
-				vals[k] = v
+			if Rate(c, v).Changed() {
+				vals[k] = v.Peek()
 			}
 		}, layout.MinH(c.Theme.ControlHeight), layout.Middle())
 	case ValueSlider:
-		v := vals.Float(k)
+		v := draftSignal(vals.Float(k))
 		lo, hi := fd.Min, fd.Max
 		if hi <= lo {
 			lo, hi = 0, 100
 		}
-		if Slider(c, &v, lo, hi).Layout(grow...).Changed() {
-			vals[k] = v
+		if Slider(c, v, lo, hi).Layout(grow...).Changed() {
+			vals[k] = v.Peek()
 		}
 	case ValueCascader, ValueTreeSelect, ValueUpload, ValueTime, ValueTimeRange, ValueColor, ValueDigitRange:
 		p2eFieldControl(c, fd, vals, sel(), grow)
@@ -536,9 +536,9 @@ func proFieldControl(c *Context, fd *ProField, vals ProValues) {
 		ValueImage, ValueAvatar, ValueCode, ValueJSONCode, ValueFromNow, ValueCaptcha:
 		proTypesControl(c, fd, vals, sel(), inp(), grow)
 	default:
-		s := vals.String(k)
-		if Input(c, &s).Placeholder(inp()).AllowClear().Layout(grow...).Changed() {
-			vals[k] = s
+		s := draftSignal(vals.String(k))
+		if Input(c, s).Placeholder(inp()).AllowClear().Layout(grow...).Changed() {
+			vals[k] = s.Peek()
 		}
 	}
 }

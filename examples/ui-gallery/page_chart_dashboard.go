@@ -14,7 +14,7 @@ import (
 
 var (
 	dashTrendView chart.View
-	dashRange     = "本月"
+	dashRange     = ui.NewSignal[string]("本月")
 )
 
 var dashVisits = []float64{7, 5, 4, 2, 4, 7, 5, 6, 5, 9, 6, 3, 1, 5, 3, 6, 5, 8, 6, 7, 9, 11, 10, 8}
@@ -89,7 +89,7 @@ func analysisDashboard(c *ui.Context) {
 		}, layout.Gap(16))
 		// Main trend.
 		ui.Card(c, "销售趋势").Extra(func() {
-			ui.Segmented(c, &dashRange, ui.Opts("今日", "本周", "本月", "全年")).Size(ui.Small)
+			ui.Segmented(c, dashRange, ui.Opts("今日", "本周", "本月", "全年")).Size(ui.Small)
 		}).Body(func() {
 			dashTrendView = chart.Area(c, dashTrend).X("day").Y("value").Series("type").Smooth().Format(chart.Thousands(0)).Height(300).Show()
 		})

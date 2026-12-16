@@ -93,11 +93,11 @@ func TestT1aTreeSelectTokenOverride(t *testing.T) {
 	}
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Tree: theme.TreeToken{NodeSelectedBg: t1aCol, DropdownNodeHeight: 44}}).Body(func() {
-			v := "l"
-			TreeSelect(c, &v, nodes("Scoped")).Width(200).DefaultExpandAll().Open()
+			v := NewSignal[string]("l")
+			TreeSelect(c, v, nodes("Scoped")).Width(200).DefaultExpandAll().Open()
 		})
-		v := "l"
-		Row(c, func() { TreeSelect(c, &v, nodes("Plain")).Width(200).DefaultExpandAll().Open() }, layout.Margin(geom.Insets{Left: 400}))
+		v := NewSignal[string]("l")
+		Row(c, func() { TreeSelect(c, v, nodes("Plain")).Width(200).DefaultExpandAll().Open() }, layout.Margin(geom.Insets{Left: 400}))
 	})
 	t1aScoped(t, d, t1aCol, "Scoped leaf", "Plain leaf")
 	if h := t1aRect(t, d, "Scoped leaf").H; !near(h, 44) {
@@ -114,11 +114,11 @@ func TestT1aCascaderTokenOverride(t *testing.T) {
 	}
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Cascader: theme.CascaderToken{OptionSelectedBg: t1aCol, OptionHeight: 44}}).Body(func() {
-			v := []string{"a", "b"}
-			Cascader(c, &v, opts("Scoped")).Width(200).Open().Expand("a")
+			v := NewSignal[[]string]([]string{"a", "b"})
+			Cascader(c, v, opts("Scoped")).Width(200).Open().Expand("a")
 		})
-		v := []string{"a", "b"}
-		Row(c, func() { Cascader(c, &v, opts("Plain")).Width(200).Open().Expand("a") }, layout.Margin(geom.Insets{Left: 400}))
+		v := NewSignal[[]string]([]string{"a", "b"})
+		Row(c, func() { Cascader(c, v, opts("Plain")).Width(200).Open().Expand("a") }, layout.Margin(geom.Insets{Left: 400}))
 	})
 	t1aScoped(t, d, t1aCol, "Scoped A", "Plain A")
 	if h := t1aRect(t, d, "Scoped A").H; !near(h, 44) {
@@ -133,11 +133,11 @@ func TestT1aTransferTokenOverride(t *testing.T) {
 	items := func(p string) []TransferItem { return []TransferItem{{Key: "1", Title: p + " one"}} }
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Transfer: theme.TransferToken{ItemSelectedBg: t1aCol, ItemHeight: 44}}).Body(func() {
-			var target []string
-			Transfer(c, items("Scoped"), &target).DefaultChecked("1")
+			var target = NewSignal[[]string](nil)
+			Transfer(c, items("Scoped"), target).DefaultChecked("1")
 		})
-		var target []string
-		Transfer(c, items("Plain"), &target).DefaultChecked("1")
+		var target = NewSignal[[]string](nil)
+		Transfer(c, items("Plain"), target).DefaultChecked("1")
 	})
 	t1aScoped(t, d, t1aCol, "Scoped one", "Plain one")
 	if h := t1aRect(t, d, "Scoped one").H; !near(h, 44) {
@@ -177,11 +177,11 @@ func TestT1aSelectPanelToken(t *testing.T) {
 	opts := func(p string) []CascaderOption { return []CascaderOption{{Label: p + " A", Value: "a"}} }
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Select: theme.SelectToken{PopupBg: t1aCol}}).Body(func() {
-			var v []string
-			Cascader(c, &v, opts("Scoped")).Width(200).Open()
+			var v = NewSignal[[]string](nil)
+			Cascader(c, v, opts("Scoped")).Width(200).Open()
 		})
-		var v []string
-		Row(c, func() { Cascader(c, &v, opts("Plain")).Width(200).Open() }, layout.Margin(geom.Insets{Left: 400}))
+		var v = NewSignal[[]string](nil)
+		Row(c, func() { Cascader(c, v, opts("Plain")).Width(200).Open() }, layout.Margin(geom.Insets{Left: 400}))
 	})
 	t1aScoped(t, d, t1aCol, "Scoped A", "Plain A")
 }

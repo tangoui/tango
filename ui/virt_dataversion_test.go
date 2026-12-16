@@ -19,10 +19,11 @@ import (
 // change; a long label renamed in place widens the list only then.
 func TestDataVersionAutoComplete(t *testing.T) {
 	opts := v1Opts(500)
-	val, ver := "", 0
+	val := NewSignal[string]("")
+	ver := 0
 	var w *AutoCompleteW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = AutoComplete(c, &val, opts).Width(160).DataVersion(ver) }, layout.Pad(20))
+		Column(c, func() { w = AutoComplete(c, val, opts).Width(160).DataVersion(ver) }, layout.Pad(20))
 	})
 	d.Frame()
 	d.Click(v1Center(d, w.in.ed.id))
@@ -66,9 +67,10 @@ func TestDataVersionAutoComplete(t *testing.T) {
 
 func TestDataVersionMentions(t *testing.T) {
 	opts := v1Opts(500)
-	val, ver := "@option-4", 0
+	val := NewSignal[string]("@option-4")
+	ver := 0
 	d := driver(func(c *Context) {
-		Column(c, func() { Mentions(c, &val, opts).Width(240).Open().DataVersion(ver) }, layout.Pad(20))
+		Column(c, func() { Mentions(c, val, opts).Width(240).Open().DataVersion(ver) }, layout.Pad(20))
 	})
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got == 0 || got > v1Window {
@@ -146,16 +148,16 @@ func TestDataVersionCommand(t *testing.T) {
 func TestDataVersionCascader(t *testing.T) {
 	for _, panel := range []bool{false, true} {
 		opts := v1CasOpts(400)
-		val := []string(nil)
+		val := NewSignal[[]string]([]string(nil))
 		ver := 0
 		var pw *CascaderPanelW
 		d := driver(func(c *Context) {
 			Column(c, func() {
 				if panel {
-					pw = CascaderPanel(c, &val, opts).DataVersion(ver)
+					pw = CascaderPanel(c, val, opts).DataVersion(ver)
 					return
 				}
-				Cascader(c, &val, opts).Width(240).Open().DataVersion(ver)
+				Cascader(c, val, opts).Width(240).Open().DataVersion(ver)
 			}, layout.Pad(10))
 		})
 		boxW := func() float32 {

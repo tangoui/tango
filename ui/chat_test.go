@@ -28,8 +28,8 @@ func chatFind(t *testing.T, d *Driver, role a11y.Role, name string) *a11y.Node {
 // Sender
 
 type senderHarness struct {
-	val       string
-	files     []ChatAttachment
+	val       *Signal[string]
+	files     *Signal[[]ChatAttachment]
 	loading   bool
 	submitted int
 	stopped   int
@@ -43,7 +43,7 @@ func newSenderDriver(h *senderHarness) *Driver {
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
 			Column(c, func() {
-				s := Sender(c, &h.val).Loading(h.loading).Attachments(&h.files).Commands(cmds).Mentions(Opts("main.go", "go.mod"))
+				s := Sender(c, h.val).Loading(h.loading).Attachments(h.files).Commands(cmds).Mentions(Opts("main.go", "go.mod"))
 				if s.Submitted() {
 					h.submitted++
 				}
@@ -70,7 +70,7 @@ func senderFocus(d *Driver, h *senderHarness) {
 }
 
 func TestSenderEnterSendsShiftEnterBreaks(t *testing.T) {
-	h := &senderHarness{}
+	h := &senderHarness{files: NewSignal[[]ChatAttachment](nil), val: NewSignal[string]("")}
 	d := newSenderDriver(h)
 	senderFocus(d, h)
 	d.Key(input.KeyEnter, 0)
@@ -80,8 +80,8 @@ func TestSenderEnterSendsShiftEnterBreaks(t *testing.T) {
 	d.Type("hello")
 	d.Key(input.KeyEnter, input.ModShift)
 	d.Type("world")
-	if h.val != "hello\nworld" {
-		t.Fatalf("Shift+Enter: %q", h.val)
+	if h.val.Peek() != "hello\nworld" {
+		t.Fatalf("Shift+Enter: %q", h.val.Peek())
 	}
 	if h.submitted != 0 {
 		t.Fatal("Shift+Enter sent")
@@ -90,13 +90,13 @@ func TestSenderEnterSendsShiftEnterBreaks(t *testing.T) {
 	if h.submitted != 1 {
 		t.Fatalf("Enter did not send (%d)", h.submitted)
 	}
-	if h.val != "hello\nworld" {
-		t.Fatalf("Enter changed the text: %q", h.val)
+	if h.val.Peek() != "hello\nworld" {
+		t.Fatalf("Enter changed the text: %q", h.val.Peek())
 	}
 }
 
 func TestSenderIMEEnterDoesNotSend(t *testing.T) {
-	h := &senderHarness{val: "x"}
+	h := &senderHarness{val: NewSignal[string]("x"), files: NewSignal[[]ChatAttachment](nil)}
 	d := newSenderDriver(h)
 	senderFocus(d, h)
 	d.Compose("ni", 2)
@@ -114,8 +114,8 @@ func TestSenderIMEEnterDoesNotSend(t *testing.T) {
 	if h.submitted != 0 {
 		t.Fatal("Enter that ended the composition sent the message")
 	}
-	if strings.Contains(h.val, "\n") {
-		t.Fatalf("composition Enter inserted a line break: %q", h.val)
+	if strings.Contains(h.val.Peek(), "\n") {
+		t.Fatalf("composition Enter inserted a line break: %q", h.val.Peek())
 	}
 	d.Key(input.KeyEnter, 0)
 	if h.submitted != 1 {
@@ -124,7 +124,7 @@ func TestSenderIMEEnterDoesNotSend(t *testing.T) {
 }
 
 func TestSenderLoadingStops(t *testing.T) {
-	h := &senderHarness{val: "next", loading: true}
+	h := &senderHarness{val: NewSignal[string]("next"), loading: true, files: NewSignal[[]ChatAttachment](nil)}
 	d := newSenderDriver(h)
 	senderFocus(d, h)
 	d.Key(input.KeyEnter, 0)
@@ -146,14 +146,14 @@ func TestSenderLoadingStops(t *testing.T) {
 }
 
 func TestSenderSendButton(t *testing.T) {
-	h := &senderHarness{}
+	h := &senderHarness{files: NewSignal[[]ChatAttachment](nil), val: NewSignal[string]("")}
 	d := newSenderDriver(h)
 	d.EnableAccessibility()
 	send := chatFind(t, d, a11y.RoleButton, EnUS.Chat.Send)
 	if send.States&a11y.Disabled == 0 {
 		t.Fatal("send button enabled with nothing to send")
 	}
-	h.val = "hi"
+	h.val.Set("hi")
 	d.Settle()
 	d.Click(chatCenter(send.Bounds))
 	if h.submitted != 1 {
@@ -162,7 +162,7 @@ func TestSenderSendButton(t *testing.T) {
 }
 
 func TestSenderCommandSuggestions(t *testing.T) {
-	h := &senderHarness{}
+	h := &senderHarness{files: NewSignal[[]ChatAttachment](nil), val: NewSignal[string]("")}
 	d := newSenderDriver(h)
 	senderFocus(d, h)
 	d.Type("/")
@@ -171,8 +171,8 @@ func TestSenderCommandSuggestions(t *testing.T) {
 	}
 	d.Type("ex")
 	d.Key(input.KeyEnter, 0)
-	if h.val != "/explain " || h.picked != "/explain" {
-		t.Fatalf("picked %q, text %q", h.picked, h.val)
+	if h.val.Peek() != "/explain " || h.picked != "/explain" {
+		t.Fatalf("picked %q, text %q", h.picked, h.val.Peek())
 	}
 	if h.submitted != 0 {
 		t.Fatal("Enter in the popup sent the message")
@@ -184,8 +184,8 @@ func TestSenderCommandSuggestions(t *testing.T) {
 	d.Type("see @")
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyTab, 0)
-	if h.val != "/explain see @go.mod " {
-		t.Fatalf("mention: %q", h.val)
+	if h.val.Peek() != "/explain see @go.mod " {
+		t.Fatalf("mention: %q", h.val.Peek())
 	}
 	// Escape closes the list without sending; Enter then sends.
 	d.Type("@")
@@ -200,7 +200,7 @@ func TestSenderCommandSuggestions(t *testing.T) {
 }
 
 func TestSenderAttachments(t *testing.T) {
-	h := &senderHarness{files: []ChatAttachment{{Name: "a.txt", Size: 2048}, {Name: "b.png", Status: "uploading", Percent: 40}}}
+	h := &senderHarness{files: NewSignal[[]ChatAttachment]([]ChatAttachment{{Name: "a.txt", Size: 2048}, {Name: "b.png", Status: "uploading", Percent: 40}}), val: NewSignal[string]("")}
 	d := newSenderDriver(h)
 	d.EnableAccessibility()
 	if _, ok := d.FindText("2.0 KB"); !ok {
@@ -208,8 +208,8 @@ func TestSenderAttachments(t *testing.T) {
 	}
 	rm := chatFind(t, d, a11y.RoleButton, EnUS.RemoveItem("a.txt"))
 	d.Click(chatCenter(rm.Bounds))
-	if len(h.files) != 1 || h.files[0].Name != "b.png" || h.removed != 0 {
-		t.Fatalf("remove: %+v removed=%d", h.files, h.removed)
+	if len(h.files.Peek()) != 1 || h.files.Peek()[0].Name != "b.png" || h.removed != 0 {
+		t.Fatalf("remove: %+v removed=%d", h.files.Peek(), h.removed)
 	}
 	// Attachments alone can be sent.
 	send := chatFind(t, d, a11y.RoleButton, EnUS.Chat.Send)
@@ -219,18 +219,18 @@ func TestSenderAttachments(t *testing.T) {
 }
 
 func TestSenderAutoSize(t *testing.T) {
-	h := &senderHarness{}
+	h := &senderHarness{files: NewSignal[[]ChatAttachment](nil), val: NewSignal[string]("")}
 	d := newSenderDriver(h)
 	d.EnableAccessibility()
 	sendY := func() float32 { return chatFind(t, d, a11y.RoleButton, EnUS.Chat.Send).Bounds.Y }
 	lh := d.r.c.Theme.LineHeightFor(d.r.c.Theme.FontSize)
 	y1 := sendY()
-	h.val = "1\n2\n3"
+	h.val.Set("1\n2\n3")
 	d.Settle()
 	if got := sendY() - y1; got < 2*lh-1 {
 		t.Fatalf("3 lines grew by %v", got)
 	}
-	h.val = strings.Repeat("x\n", 30)
+	h.val.Set(strings.Repeat("x\n", 30))
 	d.Settle()
 	if got := sendY() - y1; got > 7*lh+1 {
 		t.Fatalf("grew past 8 rows: %v", got)
@@ -563,11 +563,11 @@ func TestChatFence(t *testing.T) {
 
 func TestApprovalDecide(t *testing.T) {
 	var got ApprovalChoice
-	note := ""
+	note := NewSignal[string]("")
 	decided := ApproveNone
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
-			a := Approval(c, "").Description("Run a command").Command("ls", "sh").Feedback(&note).Decision(decided)
+			a := Approval(c, "").Description("Run a command").Command("ls", "sh").Feedback(note).Decision(decided)
 			if ch, ok := a.Decided(); ok {
 				got = ch
 			}
@@ -707,8 +707,8 @@ func TestPromptsClick(t *testing.T) {
 func chatAllPage(c *Context) {
 	now := time.Date(2026, 11, 14, 15, 0, 0, 0, time.UTC)
 	msgs := []string{"hello", "world"}
-	draft := "hi"
-	files := []ChatAttachment{{Name: "a.txt"}}
+	draft := NewSignal[string]("hi")
+	files := NewSignal[[]ChatAttachment]([]ChatAttachment{{Name: "a.txt"}})
 	active := "a"
 	Row(c, func() {
 		Conversations(c, []Conversation{{Key: "a", Title: "Alpha", Time: now}, {Key: "b", Title: "Beta", Time: now}}, &active).Layout(layout.W(200))
@@ -719,9 +719,9 @@ func chatAllPage(c *Context) {
 				})
 			}, layout.H(300))
 			ThoughtChain(c, []ChainItem{{Title: "Plan", Detail: "x"}, {Title: "Run", Status: ChainRunning}}).Title("T")
-			Approval(c, "").Feedback(new(string))
+			Approval(c, "").Feedback(NewSignal[string](""))
 			Prompts(c, []PromptItem{{Label: "Explain", Description: "d"}})
-			Sender(c, &draft).Attachments(&files).AttachButton()
+			Sender(c, draft).Attachments(files).AttachButton()
 		}, layout.Grow(1), layout.Gap(8))
 	}, layout.Gap(8))
 }
@@ -827,7 +827,7 @@ func TestChatI18n(t *testing.T) {
 	for _, l := range i18nLocales {
 		var s *SenderW
 		d := NewDriver(func(c *Context) {
-			ConfigProvider(c).Locale(l).Body(func() { s = Sender(c, new(string)) })
+			ConfigProvider(c).Locale(l).Body(func() { s = Sender(c, NewSignal[string]("")) })
 		}, DriverOptions{Width: 600, Height: 200})
 		d.Frame()
 		if s.placeholder != l.Chat.Placeholder {

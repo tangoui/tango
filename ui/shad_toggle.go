@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
+	"slices"
 )
 
 // ToggleW is a two-state button (shadcn/ui Toggle): transparent when off,
@@ -20,7 +21,7 @@ type ToggleW struct {
 	n        *node
 	label    string
 	ic       *icon.Icon
-	val      *bool
+	val      *Signal[bool]
 	outline  bool
 	size     ControlSize
 	disabled bool
@@ -37,7 +38,7 @@ type ToggleW struct {
 
 // Toggle adds a toggle button bound to *on. label may be "" for an
 // icon-only toggle (it still names the control for tests).
-func Toggle(c *Context, label string, on *bool) *ToggleW {
+func Toggle(c *Context, label string, on *Signal[bool]) *ToggleW {
 	w := &ToggleW{c: c, label: label, val: on, size: c.defaultSize(), outline: Prop(c, "Toggle", "variant", "") == "outline"}
 	if sz, ok := s2cSize(c, "Toggle"); ok { // ConfigProvider.Defaults("Toggle", ...): size, variant
 		w.size = sz
@@ -50,7 +51,7 @@ func Toggle(c *Context, label string, on *bool) *ToggleW {
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.z = c.lazy(w.n, func() {
 		if w.ia.Clicked && !w.disabled && !w.n.disabled {
-			*w.val = !*w.val
+			w.val.Set(!w.val.Get(c))
 			w.changed = true
 			c.invalid = true
 		}
@@ -63,13 +64,13 @@ func Toggle(c *Context, label string, on *bool) *ToggleW {
 func (w *ToggleW) semantics(s *a11y.Node) {
 	if w.radio {
 		s.States |= a11y.Checkable
-		if *w.val {
+		if w.val.Get(w.c) {
 			s.States |= a11y.Checked
 		}
 		return
 	}
 	s.States |= a11y.Toggleable
-	if *w.val {
+	if w.val.Get(w.c) {
 		s.States |= a11y.Pressed
 	}
 }
@@ -165,7 +166,7 @@ func (w *ToggleW) paint(l *paint.List, r geom.Rect) {
 		rad = *w.radii
 	}
 	hov := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered && !dis), th.DurationFast)
-	on := c.Anim(w.n.id, "on", b2f(*w.val), th.DurationFast)
+	on := c.Anim(w.n.id, "on", b2f(w.val.Get(w.c)), th.DurationFast)
 	if dis {
 		l.Opacity(0.5)
 		defer l.Pop()
@@ -220,7 +221,7 @@ type ToggleGroupW struct {
 
 	c       *Context
 	n       *node
-	sel     *[]string
+	sel     *Signal[[]string]
 	opts    []Option
 	icons   map[string]*icon.Icon
 	single  bool
@@ -238,7 +239,7 @@ type ToggleGroupW struct {
 //
 // ConfigProvider.Defaults("ToggleGroup", ...) keys: "size", "variant"
 // ("default" | "outline"), "spacing" (int).
-func ToggleGroup(c *Context, selected *[]string, opts []Option) *ToggleGroupW {
+func ToggleGroup(c *Context, selected *Signal[[]string], opts []Option) *ToggleGroupW {
 	g := &ToggleGroupW{c: c, sel: selected, opts: opts, size: c.defaultSize(), outline: Prop(c, "ToggleGroup", "variant", "") == "outline",
 		spacing: Prop(c, "ToggleGroup", "spacing", 0)}
 	if sz, ok := s2cSize(c, "ToggleGroup"); ok { // ConfigProvider.Defaults("ToggleGroup", ...): size, variant
@@ -305,13 +306,14 @@ func (g *ToggleGroupW) build() {
 	g.n.setState(a11y.Horizontal)
 	g.nodes = g.nodes[:0]
 	cur := -1
-	in := newSelIndex(g.sel)
+	selected := g.sel.Get(c)
+	in := newSelIndex(&selected)
 	for i, o := range g.opts {
-		on := in.has(o.Value)
-		t := Toggle(c, o.Label, &on).Size(g.size).Disabled(o.Disabled)
+		on := draftSignal(in.has(o.Value))
+		t := Toggle(c, o.Label, on).Size(g.size).Disabled(o.Disabled)
 		t.grouped = true
 		g.nodes = append(g.nodes, t.n)
-		if on && cur < 0 {
+		if on.Get(g.c) && cur < 0 {
 			cur = i
 		}
 		if g.single {
@@ -348,17 +350,20 @@ func (g *ToggleGroupW) build() {
 		if t.Changed() {
 			g.changed = true
 			switch {
-			case on && g.single:
-				*g.sel = []string{o.Value}
+			case on.Peek() && g.single:
+				selected = []string{o.Value}
 				in.reset(o.Value)
-			case on:
-				*g.sel = append(*g.sel, o.Value)
+			case on.Peek():
+				selected = append(slices.Clone(selected), o.Value)
 				in.add(o.Value)
 			default:
-				*g.sel = remove(*g.sel, o.Value)
+				selected = remove(selected, o.Value)
 				in.del(o.Value)
 			}
 		}
+	}
+	if g.changed {
+		g.sel.Set(selected)
 	}
 	g.keys(cur)
 }

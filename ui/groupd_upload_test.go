@@ -14,13 +14,13 @@ func TestUploadManualSubmit(t *testing.T) {
 	dir := t.TempDir()
 	a := p2dFile(t, dir, "a.txt", 10)
 	b := p2dFile(t, dir, "b.txt", 20)
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	var calls []string
 	var mu sync.Mutex
 	submit := false
 	started := -1
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w := Upload(c, &files).AutoUpload(false).Multiple().
+		w := Upload(c, files).AutoUpload(false).Multiple().
 			Picker(func(string, bool, bool) ([]string, error) { return []string{a, b}, nil }).
 			CustomRequest(func(ctx context.Context, f UploadFile, progress func(float64)) ([]byte, error) {
 				mu.Lock()
@@ -37,8 +37,8 @@ func TestUploadManualSubmit(t *testing.T) {
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "queued files", func() bool { return len(files) == 2 })
-	for _, f := range files {
+	p2dWait(t, d, "queued files", func() bool { return len(files.Peek()) == 2 })
+	for _, f := range files.Peek() {
 		if f.Status != "ready" {
 			t.Fatalf("queued file status %q", f.Status)
 		}
@@ -51,7 +51,7 @@ func TestUploadManualSubmit(t *testing.T) {
 	if started != 2 {
 		t.Fatalf("Submit started %d", started)
 	}
-	p2dWait(t, d, "uploads done", func() bool { return files[0].Status == "done" && files[1].Status == "done" })
+	p2dWait(t, d, "uploads done", func() bool { return files.Peek()[0].Status == "done" && files.Peek()[1].Status == "done" })
 	mu.Lock()
 	defer mu.Unlock()
 	if len(calls) != 2 {
@@ -71,15 +71,15 @@ func TestUploadPictureList(t *testing.T) {
 		img.Pix[i] = 200
 	}
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
-		files := []UploadFile{
+		files := NewSignal[[]UploadFile]([]UploadFile{
 			{Name: "photo.png", Status: "done", Thumb: img},
 			{Name: "doc.pdf", Status: "uploading", Percent: 40},
 			{Name: "bad.png", Status: "error"},
-		}
+		})
 		previewed := -1
 		removed := -1
 		d := p2dDriver(th, func(c *Context) {
-			w := Upload(c, &files).ListType(UploadListPicture)
+			w := Upload(c, files).ListType(UploadListPicture)
 			if i := w.Previewed(); i >= 0 {
 				previewed = i
 			}
@@ -113,16 +113,16 @@ func TestUploadPictureList(t *testing.T) {
 		if err := d.ClickLabel(ZhCN.RemoveItem("photo.png")); err != nil {
 			t.Fatal(err)
 		}
-		if removed != 0 || len(files) != 2 {
-			t.Fatalf("%s: remove %d, %d files", th.Name, removed, len(files))
+		if removed != 0 || len(files.Peek()) != 2 {
+			t.Fatalf("%s: remove %d, %d files", th.Name, removed, len(files.Peek()))
 		}
 	}
 	// ConfigProvider default listType "picture".
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	var w *UploadW
 	d := driver(func(c *Context) {
 		ConfigProvider(c).Defaults("Upload", map[string]any{"listType": "picture", "autoUpload": false}).Body(func() {
-			w = Upload(c, &files)
+			w = Upload(c, files)
 		})
 	})
 	d.Settle()

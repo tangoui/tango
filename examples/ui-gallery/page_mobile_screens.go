@@ -51,12 +51,12 @@ func pageCol(c *ui.Context, fn func()) {
 }
 
 func mobileNavScreen(bool) func(c *ui.Context) {
-	q := ""
+	q := ui.NewSignal[string]("")
 	tab, active := "home", 0
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "发现").Back("").RightIcon(icon.More).RightLabel("更多")
-			mobile.SearchBar(c, &q, "搜索商品、店铺", "")
+			mobile.SearchBar(c, q, "搜索商品、店铺", "")
 			mobile.Tabs(c, []string{"推荐", "关注", "热门", "附近"}, &active).Header()
 			mobile.NoticeBar(c, "系统将于今晚 23:00 至次日 01:00 进行升级维护，期间部分功能不可用。").Closeable()
 			ui.Div(c, layout.H(12))
@@ -119,21 +119,23 @@ func mobileListScreen(bool) func(c *ui.Context) {
 }
 
 func mobileFormScreen(bool) func(c *ui.Context) {
-	name, phone, note := "张三", "", ""
-	qty := 2.0
+	name := ui.NewSignal[string]("张三")
+	phone := ui.NewSignal[string]("")
+	note := ui.NewSignal[string]("")
+	qty := ui.NewSignal[float64](2.0)
 	agree := true
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "填写资料").Back("")
 			mobile.ScrollView(c).Layout(layout.Grow(1)).Body(func() {
 				mobile.Form(c).Header("标签在左").Body(func() {
-					mobile.FormItem(c, "姓名").Required().Body(func() { mobile.Field(c, &name).Placeholder("请输入姓名") })
-					mobile.FormItem(c, "手机号").Required().Error("请输入正确的手机号").Body(func() { mobile.Field(c, &phone).Placeholder("请输入手机号") })
+					mobile.FormItem(c, "姓名").Required().Body(func() { mobile.Field(c, name).Placeholder("请输入姓名") })
+					mobile.FormItem(c, "手机号").Required().Error("请输入正确的手机号").Body(func() { mobile.Field(c, phone).Placeholder("请输入手机号") })
 					mobile.FormItem(c, "生日").Arrow().Body(func() { ui.Text(c, "1990-06-01").Color(mobile.ThemeOf(c).Text) })
-					mobile.FormItem(c, "数量").Body(func() { mobile.Stepper(c, &qty).Min(1).Max(10) })
+					mobile.FormItem(c, "数量").Body(func() { mobile.Stepper(c, qty).Min(1).Max(10) })
 				})
 				mobile.Form(c).Vertical().Header("标签在上").Body(func() {
-					mobile.FormItem(c, "备注").Help("最多 100 字").Body(func() { mobile.Field(c, &note).Placeholder("选填") })
+					mobile.FormItem(c, "备注").Help("最多 100 字").Body(func() { mobile.Field(c, note).Placeholder("选填") })
 				})
 				mobile.List(c, "").Body(func() { mobile.Cell(c, "同意用户协议").Switch(&agree) })
 				ui.Column(c, func() {
@@ -221,17 +223,17 @@ var pickerDate = time.Date(2026, 11, 12, 9, 30, 0, 0, time.UTC)
 
 func mobilePickerScreen(overlays bool) func(c *ui.Context) {
 	open := overlays
-	t := pickerDate
+	t := ui.NewSignal[time.Time](pickerDate)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "选择器").Back("")
 			mobile.List(c, "").Body(func() {
-				if mobile.Cell(c, "预约时间").Extra(t.Format("2006-01-02 15:04")).Arrow().Clicked() {
+				if mobile.Cell(c, "预约时间").Extra(t.Get(c).Format("2006-01-02 15:04")).Arrow().Clicked() {
 					open = true
 				}
 			})
 		})
-		mobile.Picker(c, &open, "预约时间").Date(&t, mobile.PrecisionMinute).Show()
+		mobile.Picker(c, &open, "预约时间").Date(t, mobile.PrecisionMinute).Show()
 	}
 }
 
@@ -251,17 +253,17 @@ var cascadeOpts = []ui.CascaderOption{
 }
 
 func mobileCascadeScreen(bool) func(c *ui.Context) {
-	area := []string{"zj", "hz", "bj"}
-	week := []string{"周三", "下午"}
-	d := pickerDate
+	area := ui.NewSignal[[]string]([]string{"zj", "hz", "bj"})
+	week := ui.NewSignal[[]string]([]string{"周三", "下午"})
+	d := ui.NewSignal[time.Time](pickerDate)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "滚轮选择").Back("")
-			mobile.List(c, "级联（省 / 市 / 区）").Body(func() { mobile.CascadePickerView(c, cascadeOpts, &area).Show() })
+			mobile.List(c, "级联（省 / 市 / 区）").Body(func() { mobile.CascadePickerView(c, cascadeOpts, area).Show() })
 			mobile.List(c, "多列").Body(func() {
-				mobile.PickerView(c, [][]ui.Option{ui.Opts("周一", "周二", "周三", "周四", "周五"), ui.Opts("上午", "下午", "晚上")}, &week).Visible(5).Show()
+				mobile.PickerView(c, [][]ui.Option{ui.Opts("周一", "周二", "周三", "周四", "周五"), ui.Opts("上午", "下午", "晚上")}, week).Visible(5).Show()
 			})
-			mobile.List(c, "日期").Body(func() { mobile.DatePickerView(c, &d, mobile.PrecisionDay).Visible(5).Show() })
+			mobile.List(c, "日期").Body(func() { mobile.DatePickerView(c, d, mobile.PrecisionDay).Visible(5).Show() })
 		})
 	}
 }

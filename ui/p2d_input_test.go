@@ -30,14 +30,14 @@ func p2dRGBA(c theme.Color) color.RGBA { return color.RGBA{c.R, c.G, c.B, 255} }
 
 func TestP2DInputShowCount(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := ""
+		v := NewSignal[string]("")
 		var w *InputW
-		d := p2dDriver(th, func(c *Context) { w = Input(c, &v).ShowCount().MaxLength(5).A11yLabel("名称").Width(240) })
+		d := p2dDriver(th, func(c *Context) { w = Input(c, v).ShowCount().MaxLength(5).A11yLabel("名称").Width(240) })
 		d.EnableAccessibility()
 		d.Click(d.r.c.rects[w.box.id].Center())
 		d.Type("abcdefg")
-		if v != "abcde" {
-			t.Fatalf("max length: %q", v)
+		if v.Peek() != "abcde" {
+			t.Fatalf("max length: %q", v.Peek())
 		}
 		cr, ok := d.FindText("5 / 5")
 		if !ok {
@@ -65,13 +65,13 @@ func TestP2DInputShowCount(t *testing.T) {
 func TestP2DInputVariantsBg(t *testing.T) {
 	red := theme.Hex("#ff0000")
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := ""
+		v := NewSignal[string]("")
 		var filled, under, custom, plain *InputW
 		d := p2dDriver(th, func(c *Context) {
-			filled = Input(c, &v).Variant("filled").A11yLabel("a").Width(200)
-			under = Input(c, &v).Variant("underlined").A11yLabel("b").Width(200)
-			custom = Input(c, &v).Bg(red).NoBorder().A11yLabel("c").Width(200)
-			plain = Input(c, &v).Variant("borderless").A11yLabel("d").Width(200)
+			filled = Input(c, v).Variant("filled").A11yLabel("a").Width(200)
+			under = Input(c, v).Variant("underlined").A11yLabel("b").Width(200)
+			custom = Input(c, v).Bg(red).NoBorder().A11yLabel("c").Width(200)
+			plain = Input(c, v).Variant("borderless").A11yLabel("d").Width(200)
 		})
 		page := p2dRGBA(th.BgLayout)
 		_ = page
@@ -108,11 +108,11 @@ func TestP2DInputVariantsBg(t *testing.T) {
 }
 
 func TestP2DInputConfigDefaults(t *testing.T) {
-	v := "abc"
+	v := NewSignal[string]("abc")
 	var w *InputW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Input", Props{"variant": "filled", "showCount": true, "maxLength": 10}).Body(func() {
-			w = Input(c, &v).A11yLabel("x")
+			w = Input(c, v).A11yLabel("x")
 		})
 	})
 	if w.variant != "filled" || !w.showCount || w.maxLen != 10 {
@@ -149,7 +149,7 @@ func TestP2DCustomBgAndLabel(t *testing.T) {
 
 func TestP2DInputNumberFormatterPrefix(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := 1000.0
+		v := NewSignal[float64](1000.0)
 		var w *InputNumberW
 		money := func(s string) string {
 			neg := strings.HasPrefix(s, "-")
@@ -173,7 +173,7 @@ func TestP2DInputNumberFormatterPrefix(t *testing.T) {
 		}
 		parse := func(s string) string { return strings.NewReplacer("$", "", ",", "", " ", "").Replace(s) }
 		d := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, &v).Formatter(money).Parser(parse).Prefix(nil).PrefixText("¥").Width(200).A11yLabel("金额")
+			w = InputNumber(c, v).Formatter(money).Parser(parse).Prefix(nil).PrefixText("¥").Width(200).A11yLabel("金额")
 		})
 		if _, ok := d.FindText("$ 1,000"); ok {
 			// FindText sees labels only; check the display directly.
@@ -189,8 +189,8 @@ func TestP2DInputNumberFormatterPrefix(t *testing.T) {
 		d.Click(er.Center())
 		d.Key(input.KeyEnd, 0)
 		d.Type("5")
-		if v != 10005 {
-			t.Fatalf("parsed %v", v)
+		if v.Peek() != 10005 {
+			t.Fatalf("parsed %v", v.Peek())
 		}
 		d.Click(geom.Pt(850, 650))
 		if s := w.display(); s != "$ 10,005" {
@@ -201,10 +201,10 @@ func TestP2DInputNumberFormatterPrefix(t *testing.T) {
 
 func TestP2DInputNumberSidesWheel(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := 5.0
+		v := NewSignal[float64](5.0)
 		var w *InputNumberW
 		d := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, &v).ControlsPosition("sides").Min(0).Max(6).Wheel().A11yLabel("数量")
+			w = InputNumber(c, v).ControlsPosition("sides").Min(0).Max(6).Wheel().A11yLabel("数量")
 		})
 		d.EnableAccessibility()
 		d.Settle()
@@ -213,16 +213,16 @@ func TestP2DInputNumberSidesWheel(t *testing.T) {
 			t.Fatalf("sides layout: box %v up %v down %v", br, up, dn)
 		}
 		d.Click(up.Center())
-		if v != 6 {
-			t.Fatalf("plus: %v", v)
+		if v.Peek() != 6 {
+			t.Fatalf("plus: %v", v.Peek())
 		}
 		d.Click(up.Center()) // at Max
-		if v != 6 {
-			t.Fatalf("clamped plus: %v", v)
+		if v.Peek() != 6 {
+			t.Fatalf("clamped plus: %v", v.Peek())
 		}
 		d.Click(dn.Center())
-		if v != 5 {
-			t.Fatalf("minus: %v", v)
+		if v.Peek() != 5 {
+			t.Fatalf("minus: %v", v.Peek())
 		}
 		sb, ok := d.A11yFind(a11y.RoleSpinButton, "数量")
 		if !ok || !sb.HasRange || sb.ValueNow != 5 || sb.ValueMin != 0 || sb.ValueMax != 6 {
@@ -230,68 +230,68 @@ func TestP2DInputNumberSidesWheel(t *testing.T) {
 		}
 		// Wheel only steps with focus.
 		d.Scroll(br.Center(), -40)
-		if v != 5 {
-			t.Fatalf("wheel without focus changed %v", v)
+		if v.Peek() != 5 {
+			t.Fatalf("wheel without focus changed %v", v.Peek())
 		}
 		d.Click(d.r.c.rects[w.ed.id].Center())
 		d.Scroll(br.Center(), -40)
 		d.Scroll(br.Center(), -40)
-		if v != 6 {
-			t.Fatalf("wheel up: %v", v)
+		if v.Peek() != 6 {
+			t.Fatalf("wheel up: %v", v.Peek())
 		}
 		d.Scroll(br.Center(), 40)
-		if v != 5 {
-			t.Fatalf("wheel down: %v", v)
+		if v.Peek() != 5 {
+			t.Fatalf("wheel down: %v", v.Peek())
 		}
 	})
 }
 
 func TestP2DInputNumberStringMode(t *testing.T) {
 	p2dThemes(t, func(t *testing.T, th *theme.Theme) {
-		s := "0.1"
-		big := "12345678901234567890.1"
+		s := NewSignal[string]("0.1")
+		big := NewSignal[string]("12345678901234567890.1")
 		var w, wb *InputNumberW
 		d := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, nil).StringMode(&s).Step(0.2).A11yLabel("小数")
-			wb = InputNumber(c, nil).StringMode(&big).Width(260).A11yLabel("大数")
+			w = InputNumber(c, nil).StringMode(s).Step(0.2).A11yLabel("小数")
+			wb = InputNumber(c, nil).StringMode(big).Width(260).A11yLabel("大数")
 		})
 		d.EnableAccessibility()
 		d.Click(d.r.c.rects[w.ed.id].Center())
 		d.Key(input.KeyUp, 0)
-		if s != "0.3" {
-			t.Fatalf("0.1 + 0.2 = %q", s)
+		if s.Peek() != "0.3" {
+			t.Fatalf("0.1 + 0.2 = %q", s.Peek())
 		}
 		d.Click(d.r.c.rects[wb.ed.id].Center())
 		d.Key(input.KeyUp, 0)
-		if big != "12345678901234567891.1" {
-			t.Fatalf("big + 1 = %q", big)
+		if big.Peek() != "12345678901234567891.1" {
+			t.Fatalf("big + 1 = %q", big.Peek())
 		}
 		// Typing keeps every digit.
 		d.Key(input.KeyA, input.ModCtrl|input.ModMeta)
 		d.Type("0.30000000000000000001")
 		d.Key(input.KeyEnter, 0)
-		if big != "0.30000000000000000001" {
-			t.Fatalf("typed %q", big)
+		if big.Peek() != "0.30000000000000000001" {
+			t.Fatalf("typed %q", big.Peek())
 		}
-		if sb, ok := d.A11yFind(a11y.RoleSpinButton, "大数"); !ok || sb.Value != big {
+		if sb, ok := d.A11yFind(a11y.RoleSpinButton, "大数"); !ok || sb.Value != big.Peek() {
 			t.Fatalf("a11y value %+v", sb)
 		}
 		// Precision rounds the decimal (half away from zero).
 		d2 := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, nil).StringMode(&s).Precision(2).Step(0.005).A11yLabel("p")
+			w = InputNumber(c, nil).StringMode(s).Precision(2).Step(0.005).A11yLabel("p")
 		})
-		s = "1.00"
+		s.Set("1.00")
 		d2.Settle()
 		d2.Click(d2.r.c.rects[w.ed.id].Center())
 		d2.Key(input.KeyUp, 0)
-		if s != "1.01" {
-			t.Fatalf("precision: %q", s)
+		if s.Peek() != "1.01" {
+			t.Fatalf("precision: %q", s.Peek())
 		}
 		// Clearing the text empties the value.
 		d2.Key(input.KeyA, input.ModCtrl|input.ModMeta)
 		d2.Key(input.KeyBackspace, 0)
-		if s != "" {
-			t.Fatalf("cleared: %q", s)
+		if s.Peek() != "" {
+			t.Fatalf("cleared: %q", s.Peek())
 		}
 	})
 }
@@ -332,11 +332,11 @@ func TestP2DDecimal(t *testing.T) {
 }
 
 func TestP2DInputNumberConfigDefaults(t *testing.T) {
-	v := 1.0
+	v := NewSignal[float64](1.0)
 	var w *InputNumberW
 	p2dDriver(theme.ElementPlus(), func(c *Context) {
 		ConfigProvider(c).Defaults("InputNumber", Props{"controlsPosition": "sides", "wheel": true}).Body(func() {
-			w = InputNumber(c, &v).A11yLabel("n")
+			w = InputNumber(c, v).A11yLabel("n")
 		})
 	})
 	if w.ctrlPos != "sides" || !w.wheel {

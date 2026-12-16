@@ -57,7 +57,7 @@ func TestFocusReaderInOtherScopeReruns(t *testing.T) {
 	var field ID
 	d := NewDriver(func(c *Context) {
 		Scope(c, "status", func() { runs++; focused = c.focusID() })
-		Scope(c, "fields", func() { field = Input(c, new(string)).Placeholder("f").ID() })
+		Scope(c, "fields", func() { field = Input(c, NewSignal[string]("")).Placeholder("f").ID() })
 	}, DriverOptions{})
 	defer d.Runner().Close()
 	d.Frame()

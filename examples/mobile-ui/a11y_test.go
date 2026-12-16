@@ -78,8 +78,11 @@ func TestSettingsAdjustable(t *testing.T) {
 	var out bytes.Buffer
 	log.SetOutput(&out)
 	defer log.SetOutput(os.Stderr)
-	qty0, vol0 := qty, volume
-	defer func() { qty, volume = qty0, vol0 }()
+	qty0, vol0 := qty.Peek(), volume.Peek()
+	defer func() {
+		qty.Set(qty0)
+		volume.Set(vol0)
+	}()
 	d := phone(t, "settings")
 	// The group starts below the fold. Its controls are in the tree all
 	// the same (Offscreen), so a screen reader reaches them by swiping;
@@ -108,17 +111,17 @@ func TestSettingsAdjustable(t *testing.T) {
 	if err := d.A11yPerform(a11y.RoleSpinButton, "数量", a11y.Decrement, ""); err != nil {
 		t.Fatal(err)
 	}
-	if qty != qty0+1 || !strings.Contains(out.String(), "mobile-ui: stepper 3") {
-		t.Fatalf("stepper %v, log:\n%s", qty, out.String())
+	if qty.Peek() != qty0+1 || !strings.Contains(out.String(), "mobile-ui: stepper 3") {
+		t.Fatalf("stepper %v, log:\n%s", qty.Peek(), out.String())
 	}
-	if n := node(t, d, a11y.RoleSpinButton, "数量"); n.ValueNow != qty || !n.Actions.Has(a11y.Increment|a11y.Decrement) {
+	if n := node(t, d, a11y.RoleSpinButton, "数量"); n.ValueNow != qty.Peek() || !n.Actions.Has(a11y.Increment|a11y.Decrement) {
 		t.Fatalf("stepper node %s value %v actions %s", n, n.ValueNow, n.Actions)
 	}
 	if err := d.A11yPerform(a11y.RoleSlider, "音量", a11y.Increment, ""); err != nil {
 		t.Fatal(err)
 	}
-	if volume <= vol0 || !strings.Contains(out.String(), "mobile-ui: slider") {
-		t.Fatalf("slider %v, log:\n%s", volume, out.String())
+	if volume.Peek() <= vol0 || !strings.Contains(out.String(), "mobile-ui: slider") {
+		t.Fatalf("slider %v, log:\n%s", volume.Peek(), out.String())
 	}
 	if p := os.Getenv("MOBILEUI_SETTINGS_PNG"); p != "" {
 		if err := d.SavePNG(p); err != nil {

@@ -829,12 +829,11 @@ func (f *tblFrame) selectCell(r tblRow, pos int) {
 		}
 		return
 	}
-	v := on
 	half := f.linked && !on && f.half[r.data]
-	cb := Checkbox(c, "", &v).Indeterminate(half).Disabled(dis)
+	cb := checkbox(c, "", on).Indeterminate(half).Disabled(dis)
 	f.rowControl(cb.n, pos)
 	if cb.Changed() {
-		f.setSelected(r, v)
+		f.setSelected(r, cb.checked)
 	}
 }
 

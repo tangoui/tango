@@ -11,13 +11,13 @@ import (
 // TestShadcnStyleSwitch renders the same page under the three design
 // systems and checks the per-style geometry and colors come from tokens.
 func TestShadcnStyleSwitch(t *testing.T) {
-	name := "x"
-	on := true
+	name := NewSignal[string]("x")
+	on := NewSignal[bool](true)
 	page := func(c *Context) {
 		Column(c, func() {
 			Button(c, "OK").Primary()
-			Input(c, &name)
-			Checkbox(c, "Agree", &on)
+			Input(c, name)
+			Checkbox(c, "Agree", on)
 		})
 	}
 	d := NewDriver(page, DriverOptions{Width: 400, Height: 300})
@@ -145,13 +145,13 @@ func TestCommandFilterAndPick(t *testing.T) {
 }
 
 func TestToggleGroup(t *testing.T) {
-	bold := false
-	multi := []string{}
-	single := []string{"l"}
+	bold := NewSignal[bool](false)
+	multi := NewSignal[[]string]([]string{})
+	single := NewSignal[[]string]([]string{"l"})
 	page := func(c *Context) {
-		Toggle(c, "B", &bold)
-		ToggleGroup(c, &multi, Opts("x", "y"))
-		ToggleGroup(c, &single, []Option{{Label: "L", Value: "l"}, {Label: "R", Value: "r"}}).Single().Outline()
+		Toggle(c, "B", bold)
+		ToggleGroup(c, multi, Opts("x", "y"))
+		ToggleGroup(c, single, []Option{{Label: "L", Value: "l"}, {Label: "R", Value: "r"}}).Single().Outline()
 		Kbd(c, "⌘K")
 	}
 	d := NewDriver(page, DriverOptions{Width: 400, Height: 300, Theme: theme.Shadcn()})
@@ -161,14 +161,14 @@ func TestToggleGroup(t *testing.T) {
 	d.ClickLabel("y")
 	d.ClickLabel("R")
 	d.Settle()
-	if !bold || len(multi) != 2 || len(single) != 1 || single[0] != "r" {
-		t.Fatalf("bold=%v multi=%v single=%v", bold, multi, single)
+	if !bold.Peek() || len(multi.Peek()) != 2 || len(single.Peek()) != 1 || single.Peek()[0] != "r" {
+		t.Fatalf("bold=%v multi=%v single=%v", bold.Peek(), multi.Peek(), single.Peek())
 	}
 	d.ClickLabel("x")
 	d.ClickLabel("R")
 	d.Settle()
-	if len(multi) != 1 || multi[0] != "y" || len(single) != 0 {
-		t.Errorf("untoggle: multi=%v single=%v", multi, single)
+	if len(multi.Peek()) != 1 || multi.Peek()[0] != "y" || len(single.Peek()) != 0 {
+		t.Errorf("untoggle: multi=%v single=%v", multi.Peek(), single.Peek())
 	}
 	if _, ok := d.FindText("⌘K"); !ok {
 		t.Error("kbd label")

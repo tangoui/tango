@@ -140,7 +140,7 @@ func init() {
 	})
 
 	p2ePage("DropZone", "DropZone 拖入文件高亮", gallery.Form, "Upload", 51, 960, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		var files []ui.UploadFile
+		var files = ui.NewSignal[[]ui.UploadFile](nil)
 		var last []string
 		return func(c *ui.Context) {
 				tbDemo(c, "悬停高亮 · 落下", "宿主（uihost）把系统拖放的悬停位置交给 Runner；DropZone 判断文件是否悬停在自身上并高亮，Upload 拖拽区在内部套用它。", func() {
@@ -161,7 +161,7 @@ func init() {
 							last = p
 						}
 						ui.Column(c, func() {
-							ui.Upload(c, &files).Dragger()
+							ui.Upload(c, files).Dragger()
 						}, layout.Grow(1))
 					}, layout.Gap(24))
 				})

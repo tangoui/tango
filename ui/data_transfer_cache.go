@@ -92,7 +92,7 @@ func (w *TransferW) syncData() *tfDataCache {
 
 func (w *TransferW) syncGroups() *tfDataCache {
 	d := w.syncData()
-	target := *w.target
+	target := w.target.Get(w.c)
 	if d.grouped && d.order == w.order && slices.Equal(d.target, target) {
 		return d
 	}

@@ -31,7 +31,7 @@ type Conversation struct {
 
 type convState struct {
 	renaming string // key being renamed
-	draft    string
+	draft    *Signal[string]
 	focusIn  bool        // focus the rename input next frame
 	refocus  string      // give focus back to this row after a rename
 	lay      *convLayout // row table of the Height form (nil before)
@@ -72,7 +72,7 @@ func Conversations(c *Context, items []Conversation, active *string) *Conversati
 	w.b = c.box("conversations", layout.Column, nil)
 	w.b.n.ln.Gap = 2
 	w.b.n.setRole(a11y.RoleListbox).setName(w.loc.Chat.Conversations)
-	w.st = State[convState](c, w.b.n.id, nil)
+	w.st = State[convState](c, w.b.n.id, func() convState { return convState{draft: NewSignal[string]("")} })
 	w.z = c.lazy(w.b.n, w.build)
 	return w
 }
@@ -322,13 +322,15 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 }
 
 func (w *ConversationsW) startRename(key, title string) {
-	w.st.renaming, w.st.draft, w.st.focusIn = key, title, true
+	w.st.renaming = key
+	w.st.draft.Set(title)
+	w.st.focusIn = true
 	w.c.invalid = true
 }
 
 func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conversation) {
 	c, st := w.c, w.st
-	in := Input(c, &st.draft).Size(Small).A11yLabel(w.loc.Chat.Rename).
+	in := Input(c, st.draft).Size(Small).A11yLabel(w.loc.Chat.Rename).
 		Layout(layout.H(tk.ConvItemHeight-4), layout.Margin(geom.Insets{Top: 2, Bottom: 2}))
 	id := in.ID()
 	if st.focusIn {
@@ -343,7 +345,7 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 		return
 	}
 	if commit {
-		t := strings.TrimSpace(st.draft)
+		t := strings.TrimSpace(st.draft.Get(w.c))
 		if t != "" && t != it.Title {
 			w.renamedKey, w.renamedTitle = it.Key, t
 		}

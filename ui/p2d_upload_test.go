@@ -51,7 +51,7 @@ func TestP2DUploadPickerChecks(t *testing.T) {
 		big := p2dFile(t, dir, "big.jpg", 5000)
 		txt := p2dFile(t, dir, "notes.txt", 10)
 		bad := p2dFile(t, dir, "virus.png", 10)
-		var files []UploadFile
+		var files = NewSignal[[]UploadFile](nil)
 		var gotAccept string
 		var gotMulti bool
 		picker := func(accept string, multiple, dir bool) ([]string, error) {
@@ -59,7 +59,7 @@ func TestP2DUploadPickerChecks(t *testing.T) {
 			return []string{png, big, txt, bad}, nil
 		}
 		d := p2dDriver(th, func(c *Context) {
-			Upload(c, &files).Accept(".png,image/*").MaxSize(1000).Multiple().Picker(picker).
+			Upload(c, files).Accept(".png,image/*").MaxSize(1000).Multiple().Picker(picker).
 				BeforeUpload(func(f UploadFile) error {
 					if strings.HasPrefix(f.Name, "virus") {
 						return errors.New("virus.png 未通过检查")
@@ -71,12 +71,12 @@ func TestP2DUploadPickerChecks(t *testing.T) {
 		if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 			t.Fatal(err)
 		}
-		p2dWait(t, d, "picked files", func() bool { return len(files) > 0 })
+		p2dWait(t, d, "picked files", func() bool { return len(files.Peek()) > 0 })
 		if gotAccept != ".png,image/*" || !gotMulti {
 			t.Fatalf("picker args %q %v", gotAccept, gotMulti)
 		}
-		if len(files) != 1 || files[0].Name != "a.png" || files[0].Size != 100 || files[0].Path != png || files[0].Status != "done" {
-			t.Fatalf("files %+v", files)
+		if len(files.Peek()) != 1 || files.Peek()[0].Name != "a.png" || files.Peek()[0].Size != 100 || files.Peek()[0].Path != png || files.Peek()[0].Status != "done" {
+			t.Fatalf("files %+v", files.Peek())
 		}
 		for _, msg := range []string{locFmt(ZhCN.Upload.TooLargeFmt, "big.jpg", "1000 B"), locFmt(ZhCN.Upload.BadTypeFmt, "notes.txt"), "virus.png 未通过检查"} {
 			if _, ok := d.FindText(msg); !ok {
@@ -96,10 +96,10 @@ func TestP2DUploadDirectory(t *testing.T) {
 	dir := t.TempDir()
 	p2dFile(t, dir, "photos/a.png", 3)
 	p2dFile(t, dir, "photos/sub/b.png", 4)
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	var gotDir bool
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		Upload(c, &files).Directory().Picker(func(_ string, _, dir2 bool) ([]string, error) {
+		Upload(c, files).Directory().Picker(func(_ string, _, dir2 bool) ([]string, error) {
 			gotDir = dir2
 			return []string{filepath.Join(dir, "photos")}, nil
 		})
@@ -107,9 +107,9 @@ func TestP2DUploadDirectory(t *testing.T) {
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "folder", func() bool { return len(files) == 2 })
-	if !gotDir || files[0].Name != "photos/a.png" || files[1].Name != "photos/sub/b.png" {
-		t.Fatalf("dir %v files %+v", gotDir, files)
+	p2dWait(t, d, "folder", func() bool { return len(files.Peek()) == 2 })
+	if !gotDir || files.Peek()[0].Name != "photos/a.png" || files.Peek()[1].Name != "photos/sub/b.png" {
+		t.Fatalf("dir %v files %+v", gotDir, files.Peek())
 	}
 }
 
@@ -118,20 +118,20 @@ func TestP2DUploadDrop(t *testing.T) {
 		dir := t.TempDir()
 		a := p2dFile(t, dir, "drop.png", 7)
 		txt := p2dFile(t, dir, "drop.txt", 7)
-		var files []UploadFile
+		var files = NewSignal[[]UploadFile](nil)
 		var w *UploadW
-		d := p2dDriver(th, func(c *Context) { w = Upload(c, &files).Dragger().Accept("image/*") })
+		d := p2dDriver(th, func(c *Context) { w = Upload(c, files).Dragger().Accept("image/*") })
 		zr := d.r.c.rects[w.n.id]
 		// Outside the dragger: ignored.
 		d.DropFiles(geom.Pt(zr.X+zr.W/2, zr.Bottom()+40), a)
 		d.Settle()
-		if len(files) != 0 {
-			t.Fatalf("drop outside added %+v", files)
+		if len(files.Peek()) != 0 {
+			t.Fatalf("drop outside added %+v", files.Peek())
 		}
 		d.DropFiles(zr.Center(), a, txt)
 		d.Settle()
-		if len(files) != 1 || files[0].Name != "drop.png" {
-			t.Fatalf("dropped %+v", files)
+		if len(files.Peek()) != 1 || files.Peek()[0].Name != "drop.png" {
+			t.Fatalf("dropped %+v", files.Peek())
 		}
 		if _, ok := d.FindText(locFmt(ZhCN.Upload.BadTypeFmt, "drop.txt")); !ok {
 			t.Fatal("rejected drop not reported")
@@ -184,9 +184,9 @@ func TestP2DUploadActionProgress(t *testing.T) {
 		srv := &p2dServer{gate: make(chan struct{})}
 		ts := httptest.NewServer(srv)
 		defer ts.Close()
-		var files []UploadFile
+		var files = NewSignal[[]UploadFile](nil)
 		d := p2dDriver(th, func(c *Context) {
-			Upload(c, &files).Action(ts.URL).FieldName("upfile").Headers(map[string]string{"X-Token": "t1"}).
+			Upload(c, files).Action(ts.URL).FieldName("upfile").Headers(map[string]string{"X-Token": "t1"}).
 				Data(map[string]string{"biz": "avatar"}).
 				Picker(func(string, bool, bool) ([]string, error) { return []string{p}, nil })
 		})
@@ -194,24 +194,24 @@ func TestP2DUploadActionProgress(t *testing.T) {
 		if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 			t.Fatal(err)
 		}
-		p2dWait(t, d, "uploading entry", func() bool { return len(files) == 1 })
-		if files[0].Status != "uploading" {
-			t.Fatalf("status %q", files[0].Status)
+		p2dWait(t, d, "uploading entry", func() bool { return len(files.Peek()) == 1 })
+		if files.Peek()[0].Status != "uploading" {
+			t.Fatalf("status %q", files.Peek()[0].Status)
 		}
 		// The server holds the request: the client has sent part of the
 		// file (socket buffers) but not all of it.
-		p2dWait(t, d, "partial progress", func() bool { return files[0].Percent > 0 })
-		if files[0].Percent >= 90 {
-			t.Fatalf("progress %v before the server read", files[0].Percent)
+		p2dWait(t, d, "partial progress", func() bool { return files.Peek()[0].Percent > 0 })
+		if files.Peek()[0].Percent >= 90 {
+			t.Fatalf("progress %v before the server read", files.Peek()[0].Percent)
 		}
 		item, ok := d.A11yFind(a11y.RoleListItem, "large.bin")
 		if !ok || item.States&a11y.Busy == 0 || !item.HasRange {
 			t.Fatalf("uploading item semantics %+v", item)
 		}
 		close(srv.gate)
-		p2dWait(t, d, "upload done", func() bool { return files[0].Status == "done" })
-		if files[0].Percent != 100 || string(files[0].Response) != `{"url":"/files/1"}` {
-			t.Fatalf("done: %+v", files[0].Percent)
+		p2dWait(t, d, "upload done", func() bool { return files.Peek()[0].Status == "done" })
+		if files.Peek()[0].Percent != 100 || string(files.Peek()[0].Response) != `{"url":"/files/1"}` {
+			t.Fatalf("done: %+v", files.Peek()[0].Percent)
 		}
 		srv.mu.Lock()
 		got, n := srv.got, srv.gotLen
@@ -230,15 +230,15 @@ func TestP2DUploadRetry(t *testing.T) {
 		srv := &p2dServer{fail: 2}
 		ts := httptest.NewServer(srv)
 		defer ts.Close()
-		var files []UploadFile
+		var files = NewSignal[[]UploadFile](nil)
 		d := p2dDriver(th, func(c *Context) {
-			Upload(c, &files).Action(ts.URL).FieldName("upfile").Retries(2).
+			Upload(c, files).Action(ts.URL).FieldName("upfile").Retries(2).
 				Picker(func(string, bool, bool) ([]string, error) { return []string{p}, nil })
 		})
 		if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 			t.Fatal(err)
 		}
-		p2dWait(t, d, "retried upload", func() bool { return len(files) == 1 && files[0].Status == "done" })
+		p2dWait(t, d, "retried upload", func() bool { return len(files.Peek()) == 1 && files.Peek()[0].Status == "done" })
 		if srv.calls.Load() != 3 {
 			t.Fatalf("calls %d", srv.calls.Load())
 		}
@@ -247,18 +247,18 @@ func TestP2DUploadRetry(t *testing.T) {
 		srv2 := &p2dServer{fail: 1}
 		ts2 := httptest.NewServer(srv2)
 		defer ts2.Close()
-		var files2 []UploadFile
+		var files2 = NewSignal[[]UploadFile](nil)
 		d2 := p2dDriver(th, func(c *Context) {
-			Upload(c, &files2).Action(ts2.URL).FieldName("upfile").
+			Upload(c, files2).Action(ts2.URL).FieldName("upfile").
 				Picker(func(string, bool, bool) ([]string, error) { return []string{p}, nil })
 		})
 		d2.EnableAccessibility()
 		if err := d2.ClickLabel(ZhCN.Upload.Button); err != nil {
 			t.Fatal(err)
 		}
-		p2dWait(t, d2, "failed upload", func() bool { return len(files2) == 1 && files2[0].Status == "error" })
-		if files2[0].Err != "HTTP 500" {
-			t.Fatalf("err %q", files2[0].Err)
+		p2dWait(t, d2, "failed upload", func() bool { return len(files2.Peek()) == 1 && files2.Peek()[0].Status == "error" })
+		if files2.Peek()[0].Err != "HTTP 500" {
+			t.Fatalf("err %q", files2.Peek()[0].Err)
 		}
 		item, ok := d2.A11yFind(a11y.RoleListItem, "doc.pdf")
 		if !ok || !strings.Contains(item.Description, "HTTP 500") {
@@ -267,7 +267,7 @@ func TestP2DUploadRetry(t *testing.T) {
 		if err := d2.A11yPerform(a11y.RoleButton, ZhCN.Retry, a11y.Press, ""); err != nil {
 			t.Fatal(err)
 		}
-		p2dWait(t, d2, "manual retry", func() bool { return files2[0].Status == "done" })
+		p2dWait(t, d2, "manual retry", func() bool { return files2.Peek()[0].Status == "done" })
 		if srv2.calls.Load() != 2 {
 			t.Fatalf("calls %d", srv2.calls.Load())
 		}
@@ -277,12 +277,12 @@ func TestP2DUploadRetry(t *testing.T) {
 func TestP2DUploadConfigDefaults(t *testing.T) {
 	dir := t.TempDir()
 	txt := p2dFile(t, dir, "a.txt", 1)
-	var files []UploadFile
+	var files = NewSignal[[]UploadFile](nil)
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Upload", Props{
 			"accept": ".png",
 			"picker": func(string, bool, bool) ([]string, error) { return []string{txt}, nil },
-		}).Body(func() { Upload(c, &files) })
+		}).Body(func() { Upload(c, files) })
 	})
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
@@ -291,8 +291,8 @@ func TestP2DUploadConfigDefaults(t *testing.T) {
 		_, ok := d.FindText(locFmt(ZhCN.Upload.BadTypeFmt, "a.txt"))
 		return ok
 	})
-	if len(files) != 0 {
-		t.Fatalf("files %+v", files)
+	if len(files.Peek()) != 0 {
+		t.Fatalf("files %+v", files.Peek())
 	}
 }
 

@@ -16,13 +16,14 @@ import (
 func TestG2SliderTokenScoped(t *testing.T) {
 	mark := theme.Hex("#12ab34")
 	handle := theme.Hex("#ab1234")
-	a, b := 30.0, 30.0
+	a := NewSignal[float64](30.0)
+	b := NewSignal[float64](30.0)
 	var outer, inner *SliderW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			outer = Slider(c, &a, 0, 100).Layout(layout.W(300))
+			outer = Slider(c, a, 0, 100).Layout(layout.W(300))
 			ConfigProvider(c).Components(theme.Components{Slider: theme.SliderToken{TrackBg: mark, HandleColor: handle, RailSize: 10}}).Body(func() {
-				inner = Slider(c, &b, 0, 100).Layout(layout.W(300))
+				inner = Slider(c, b, 0, 100).Layout(layout.W(300))
 			})
 		}, layout.Gap(20), layout.Pad(20))
 	}, DriverOptions{Width: 400, Height: 300, Theme: theme.AntDesign()})

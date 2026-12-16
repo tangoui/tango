@@ -15,15 +15,17 @@ import (
 // retry.
 
 type shadFormDemo struct {
-	name, email, phone string
-	agree              bool
-	dis                bool
-	files              []ui.UploadFile
+	name  *ui.Signal[string]
+	email *ui.Signal[string]
+	phone *ui.Signal[string]
+	agree *ui.Signal[bool]
+	dis   bool
+	files *ui.Signal[[]ui.UploadFile]
 }
 
-var sfd = &shadFormDemo{name: "tango", dis: true, files: []ui.UploadFile{
+var sfd = &shadFormDemo{name: ui.NewSignal[string]("tango"), dis: true, files: ui.NewSignal[[]ui.UploadFile]([]ui.UploadFile{
 	{Name: "photo.png", Status: "error", Err: "HTTP 500", Path: "photo.png", UID: 1 << 40},
-}}
+}), agree: ui.NewSignal[bool](false), email: ui.NewSignal[string](""), phone: ui.NewSignal[string]("")}
 
 func init() {
 	// Form (page_form.go) has no Element / dark copies: register them from
@@ -59,13 +61,13 @@ func init() {
 					ui.Text(c, "按字段校验（只校验邮箱）").Tertiary()
 					f := ui.Form(c).Vertical()
 					f.Body(func() {
-						f.Item("用户名").Rules(&sfd.name, ui.Required("请输入用户名")).Body(func() {
-							ui.Input(c, &sfd.name).Placeholder("请输入用户名")
+						f.Item("用户名").Rules(sfd.name, ui.Required("请输入用户名")).Body(func() {
+							ui.Input(c, sfd.name).Placeholder("请输入用户名")
 						})
-						f.Item("邮箱").Rules(&sfd.email, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
-							ui.Input(c, &sfd.email).Placeholder("name@example.com")
+						f.Item("邮箱").Rules(sfd.email, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
+							ui.Input(c, sfd.email).Placeholder("name@example.com")
 						})
-						f.Item("手机").Help("用于接收验证码").Body(func() { ui.Input(c, &sfd.phone).Placeholder("请输入手机号") })
+						f.Item("手机").Help("用于接收验证码").Body(func() { ui.Input(c, sfd.phone).Placeholder("请输入手机号") })
 						f.Item("").NoLabel().Body(func() {
 							ui.Row(c, func() {
 								if ui.Button(c, "校验邮箱").Primary().Clicked() {
@@ -82,12 +84,12 @@ func init() {
 					ui.Text(c, "表单级禁用 + RequiredMark(false)").Tertiary()
 					f := ui.Form(c).Vertical().Disabled(sfd.dis).RequiredMark(false)
 					f.Body(func() {
-						f.Item("用户名").Rules(&sfd.name, ui.Required("请输入用户名")).Body(func() { ui.Input(c, &sfd.name) })
-						f.Item("").NoLabel().Body(func() { ui.Checkbox(c, "同意用户协议", &sfd.agree) })
+						f.Item("用户名").Rules(sfd.name, ui.Required("请输入用户名")).Body(func() { ui.Input(c, sfd.name) })
+						f.Item("").NoLabel().Body(func() { ui.Checkbox(c, "同意用户协议", sfd.agree) })
 						f.Item("").NoLabel().Body(func() { ui.Button(c, "提交").Primary() })
 					})
 					ui.Text(c, "照片墙：失败的文件悬停可重试").Tertiary()
-					ui.Upload(c, &sfd.files).PictureCard().
+					ui.Upload(c, sfd.files).PictureCard().
 						CustomRequest(func(ctx context.Context, f ui.UploadFile, progress func(float64)) ([]byte, error) {
 							return nil, errors.New("demo")
 						})

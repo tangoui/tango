@@ -21,16 +21,16 @@ func shad2aDateThemes(t *testing.T, fn func(t *testing.T, th *theme.Theme)) {
 
 func TestShad2aDatePickerTyping(t *testing.T) {
 	shad2aDateThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := p2aDay(2026, 1, 15)
-		var m time.Time
+		v := NewSignal[time.Time](p2aDay(2026, 1, 15))
+		var m = NewSignal[time.Time](*new(time.Time))
 		changed := 0
 		var w, mw *DatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = DatePicker(c, &v).DisabledDate(func(t time.Time) bool { return t.Weekday() == time.Sunday })
+			w = DatePicker(c, v).DisabledDate(func(t time.Time) bool { return t.Weekday() == time.Sunday })
 			if w.Changed() {
 				changed++
 			}
-			mw = DatePicker(c, &m).Picker(PickerMonth)
+			mw = DatePicker(c, m).Picker(PickerMonth)
 		})
 		p2aOpen(d, w.n.id)
 		d.Type("2026-03-09")
@@ -40,12 +40,12 @@ func TestShad2aDatePickerTyping(t *testing.T) {
 		if w.st.fp.view.Month() != time.March || !w.st.fp.cursor.Equal(p2aDay(2026, 3, 9)) {
 			t.Fatalf("panel did not follow: view %v cursor %v", w.st.fp.view, w.st.fp.cursor)
 		}
-		if changed != 0 || !v.Equal(p2aDay(2026, 1, 15)) {
+		if changed != 0 || !v.Peek().Equal(p2aDay(2026, 1, 15)) {
 			t.Fatal("typing must not commit before Enter")
 		}
 		d.Key(input.KeyEnter, 0)
-		if !v.Equal(p2aDay(2026, 3, 9)) || changed != 1 || w.IsOpen() || w.st.ty.on {
-			t.Fatalf("Enter: %v changed %d open %v", v, changed, w.IsOpen())
+		if !v.Peek().Equal(p2aDay(2026, 3, 9)) || changed != 1 || w.IsOpen() || w.st.ty.on {
+			t.Fatalf("Enter: %v changed %d open %v", v.Peek(), changed, w.IsOpen())
 		}
 		// Invalid and disabled text is not committed.
 		d.Key(input.KeyBackspace, 0) // starts editing from the end: "2026-03-0"
@@ -53,25 +53,25 @@ func TestShad2aDatePickerTyping(t *testing.T) {
 			t.Fatalf("backspace %q", w.st.ty.buf)
 		}
 		d.Key(input.KeyEnter, 0)
-		if !v.Equal(p2aDay(2026, 3, 9)) || !w.st.ty.on {
+		if !v.Peek().Equal(p2aDay(2026, 3, 9)) || !w.st.ty.on {
 			t.Fatal("invalid text committed")
 		}
 		d.Type("8") // 2026-03-08 is a Sunday
 		d.Key(input.KeyEnter, 0)
-		if !v.Equal(p2aDay(2026, 3, 9)) || changed != 1 {
-			t.Fatalf("disabled date committed: %v", v)
+		if !v.Peek().Equal(p2aDay(2026, 3, 9)) || changed != 1 {
+			t.Fatalf("disabled date committed: %v", v.Peek())
 		}
 		// Escape drops invalid text and keeps the value.
 		d.Key(input.KeyEscape, 0)
-		if w.st.ty.on || w.IsOpen() || !v.Equal(p2aDay(2026, 3, 9)) {
+		if w.st.ty.on || w.IsOpen() || !v.Peek().Equal(p2aDay(2026, 3, 9)) {
 			t.Fatal("escape kept the editor")
 		}
 		// Month picker: typed with its layout, committed on blur.
 		p2aOpen(d, mw.n.id)
 		d.Type("2026-05")
 		d.Key(input.KeyTab, input.ModShift)
-		if !m.Equal(p2aDay(2026, 5, 1)) {
-			t.Fatalf("month picker typed %v", m)
+		if !m.Peek().Equal(p2aDay(2026, 5, 1)) {
+			t.Fatalf("month picker typed %v", m.Peek())
 		}
 	})
 }
@@ -101,15 +101,16 @@ func TestShad2aParsePeriod(t *testing.T) {
 
 func TestShad2aRangePickerPicker(t *testing.T) {
 	shad2aDateThemes(t, func(t *testing.T, th *theme.Theme) {
-		var v, q [2]time.Time
+		var v = NewSignal[[2]time.Time](*new([2]time.Time))
+		var q = NewSignal[[2]time.Time](*new([2]time.Time))
 		changed := 0
 		var w, qw *RangePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = RangePicker(c, &v).Picker(PickerMonth)
+			w = RangePicker(c, v).Picker(PickerMonth)
 			if w.Changed() {
 				changed++
 			}
-			qw = RangePicker(c, &q).Picker(PickerQuarter)
+			qw = RangePicker(c, q).Picker(PickerQuarter)
 		})
 		now := d.Now()
 		p2aOpen(d, w.n.id)
@@ -124,10 +125,10 @@ func TestShad2aRangePickerPicker(t *testing.T) {
 		d.Key(input.KeyRight, 0)
 		d.Key(input.KeyEnter, 0)
 		a := fillPeriodStart(now, PickerMonth, time.Monday)
-		if changed != 1 || w.IsOpen() || !v[0].Equal(a) || !v[1].Equal(a.AddDate(0, 2, 0)) {
-			t.Fatalf("month range %v changed %d open %v", v, changed, w.IsOpen())
+		if changed != 1 || w.IsOpen() || !v.Peek()[0].Equal(a) || !v.Peek()[1].Equal(a.AddDate(0, 2, 0)) {
+			t.Fatalf("month range %v changed %d open %v", v.Peek(), changed, w.IsOpen())
 		}
-		if s := w.show(v[0]); s != a.Format("2006-01") {
+		if s := w.show(v.Peek()[0]); s != a.Format("2006-01") {
 			t.Fatalf("trigger text %q", s)
 		}
 		// Typed ends.
@@ -139,17 +140,17 @@ func TestShad2aRangePickerPicker(t *testing.T) {
 		}
 		d.Type("2026-Q1")
 		d.Key(input.KeyEnter, 0)
-		if q != [2]time.Time{p2aDay(2026, 1, 1), p2aDay(2026, 7, 1)} || qw.IsOpen() {
-			t.Fatalf("typed quarters %v", q)
+		if q.Peek() != [2]time.Time{p2aDay(2026, 1, 1), p2aDay(2026, 7, 1)} || qw.IsOpen() {
+			t.Fatalf("typed quarters %v", q.Peek())
 		}
 	})
 }
 
 func TestShad2aRangePickerTyping(t *testing.T) {
 	shad2aDateThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := [2]time.Time{p2aDay(2026, 1, 5), p2aDay(2026, 1, 20)}
+		v := NewSignal[[2]time.Time]([2]time.Time{p2aDay(2026, 1, 5), p2aDay(2026, 1, 20)})
 		var w *RangePickerW
-		d := p2aDriver(th, func(c *Context) { w = RangePicker(c, &v) })
+		d := p2aDriver(th, func(c *Context) { w = RangePicker(c, v) })
 		r := d.r.c.rects[w.n.id]
 		d.Click(r.Center().Add(geom.Pt(r.W/4, 0))) // end segment
 		d.Settle()
@@ -161,19 +162,19 @@ func TestShad2aRangePickerTyping(t *testing.T) {
 			t.Fatalf("view %v", w.st.view)
 		}
 		d.Key(input.KeyEnter, 0)
-		if v[1].Format("2006-01-02") != "2026-02-10" || !v[0].Equal(p2aDay(2026, 1, 5)) || w.IsOpen() {
-			t.Fatalf("typed end %v", v)
+		if v.Peek()[1].Format("2006-01-02") != "2026-02-10" || !v.Peek()[0].Equal(p2aDay(2026, 1, 5)) || w.IsOpen() {
+			t.Fatalf("typed end %v", v.Peek())
 		}
 	})
 }
 
 func TestShad2aTimeRangePickerTyping(t *testing.T) {
 	shad2aDateThemes(t, func(t *testing.T, th *theme.Theme) {
-		var v [2]time.Time
+		var v = NewSignal[[2]time.Time](*new([2]time.Time))
 		changed := 0
 		var w *TimeRangePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = TimeRangePicker(c, &v).Format("15:04").DisabledHours(func(h int) bool { return h < 6 })
+			w = TimeRangePicker(c, v).Format("15:04").DisabledHours(func(h int) bool { return h < 6 })
 			if w.Changed() {
 				changed++
 			}
@@ -192,25 +193,25 @@ func TestShad2aTimeRangePickerTyping(t *testing.T) {
 		}
 		d.Type("08:30")
 		d.Key(input.KeyEnter, 0)
-		if changed != 1 || w.IsOpen() || v[0].Format("15:04") != "08:30" || v[1].Format("15:04") != "17:45" {
-			t.Fatalf("typed range %v changed %d", v, changed)
+		if changed != 1 || w.IsOpen() || v.Peek()[0].Format("15:04") != "08:30" || v.Peek()[1].Format("15:04") != "17:45" {
+			t.Fatalf("typed range %v changed %d", v.Peek(), changed)
 		}
 	})
 }
 
 func TestShad2aHideDisabledOptions(t *testing.T) {
 	shad2aDateThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := time.Date(2026, 1, 15, 9, 0, 0, 0, time.UTC)
-		var tr [2]time.Time
+		v := NewSignal[time.Time](time.Date(2026, 1, 15, 9, 0, 0, 0, time.UTC))
+		var tr = NewSignal[[2]time.Time](*new([2]time.Time))
 		d := p2aDriver(th, func(c *Context) {
-			TimePicker(c, &v).DisabledHours(func(h int) bool { return h < 8 }).HideDisabledOptions(true).Open()
+			TimePicker(c, v).DisabledHours(func(h int) bool { return h < 8 }).HideDisabledOptions(true).Open()
 		})
 		if len(p2aFindAll(d, "h07")) != 0 || len(p2aFindAll(d, "h08")) == 0 {
 			t.Fatal("disabled hours should be hidden")
 		}
 		d = p2aDriver(th, func(c *Context) {
-			TimePicker(c, &v).DisabledHours(func(h int) bool { return h < 8 }).Open()
-			TimeRangePicker(c, &tr).Open()
+			TimePicker(c, v).DisabledHours(func(h int) bool { return h < 8 }).Open()
+			TimeRangePicker(c, tr).Open()
 		})
 		if len(p2aFindAll(d, "h07")) == 0 {
 			t.Fatal("disabled hours are shown greyed by default")
@@ -219,9 +220,11 @@ func TestShad2aHideDisabledOptions(t *testing.T) {
 }
 
 func TestShad2aDateDefaults(t *testing.T) {
-	var dv, tv time.Time
-	var rv, trv [2]time.Time
-	ts := ""
+	var dv = NewSignal[time.Time](*new(time.Time))
+	var tv = NewSignal[time.Time](*new(time.Time))
+	var rv = NewSignal[[2]time.Time](*new([2]time.Time))
+	var trv = NewSignal[[2]time.Time](*new([2]time.Time))
+	ts := NewSignal[string]("")
 	var dw *DatePickerW
 	var rw *RangePickerW
 	var tw *TimePickerW
@@ -237,12 +240,12 @@ func TestShad2aDateDefaults(t *testing.T) {
 			Defaults("DateTimePicker", Props{"variant": "filled"}).
 			Defaults("TimeSelect", Props{"step": "00:15", "allowClear": false, "variant": "filled"}).
 			Body(func() {
-				dw = DatePicker(c, &dv)
-				rw = RangePicker(c, &rv).Variant("outlined") // explicit wins
-				tw = TimePicker(c, &tv)
-				trw = TimeRangePicker(c, &trv)
-				dtw = DateTimePicker(c, &dv)
-				sw = TimeSelect(c, &ts)
+				dw = DatePicker(c, dv)
+				rw = RangePicker(c, rv).Variant("outlined") // explicit wins
+				tw = TimePicker(c, tv)
+				trw = TimeRangePicker(c, trv)
+				dtw = DateTimePicker(c, dv)
+				sw = TimeSelect(c, ts)
 			})
 	})
 	if dw.variant != "filled" || rw.picker != PickerYear || rw.variant != "outlined" || rw.ph != [2]string{"a", "b"} {
@@ -257,12 +260,12 @@ func TestShad2aDateDefaults(t *testing.T) {
 }
 
 func TestShad2aShadcnCalendar(t *testing.T) {
-	v := p2aDay(2026, 1, 15)
-	rv := [2]time.Time{p2aDay(2026, 1, 5), p2aDay(2026, 1, 20)}
+	v := NewSignal[time.Time](p2aDay(2026, 1, 15))
+	rv := NewSignal[[2]time.Time]([2]time.Time{p2aDay(2026, 1, 5), p2aDay(2026, 1, 20)})
 	for _, th := range []*theme.Theme{theme.Shadcn(), theme.Shadcn(theme.Dark()), theme.AntDesign()} {
 		shad := th.Flavor == theme.StyleShadcn
 		d := p2aDriver(th, func(c *Context) {
-			DatePicker(c, &v).Open()
+			DatePicker(c, v).Open()
 		})
 		cells := p2aFindAll(d, "2026-01-15")
 		if len(cells) == 0 {
@@ -289,9 +292,9 @@ func TestShad2aShadcnCalendar(t *testing.T) {
 		}
 		// Range band: ends rounded on their outer side, middle square.
 		var lo, mid, hi dayLook
-		d = p2aDriver(th, func(c *Context) { RangePicker(c, &rv).Open() })
+		d = p2aDriver(th, func(c *Context) { RangePicker(c, rv).Open() })
 		_ = d
-		m := dtMonth{selA: rv[0], selB: rv[1], hideOut: true}
+		m := dtMonth{selA: rv.Peek()[0], selB: rv.Peek()[1], hideOut: true}
 		look := func(day time.Time, col int) dayLook {
 			l := dayLook{}
 			lo, hi := m.selA, m.selB
@@ -300,7 +303,7 @@ func TestShad2aShadcnCalendar(t *testing.T) {
 			l.rowFirst, l.rowLast = col == 0, col == 6
 			return l
 		}
-		lo, mid, hi = look(rv[0], 1), look(p2aDay(2026, 1, 12), 1), look(rv[1], 3)
+		lo, mid, hi = look(rv.Peek()[0], 1), look(p2aDay(2026, 1, 12), 1), look(rv.Peek()[1], 3)
 		if !lo.rangeLo || lo.rangeHi || !mid.rangeMid || mid.rangeLo || !hi.rangeHi {
 			t.Fatal("range looks")
 		}
@@ -310,10 +313,10 @@ func TestShad2aShadcnCalendar(t *testing.T) {
 func TestShad2aShadcnRangeBandPaint(t *testing.T) {
 	// The band of a range end covers the whole cell under the primary
 	// button: sample the pixel right of the start day's button corner.
-	rv := [2]time.Time{p2aDay(2026, 1, 6), p2aDay(2026, 1, 21)}
+	rv := NewSignal[[2]time.Time]([2]time.Time{p2aDay(2026, 1, 6), p2aDay(2026, 1, 21)})
 	th := theme.Shadcn()
 	var w *RangePickerW
-	d := p2aDriver(th, func(c *Context) { w = RangePicker(c, &rv).Open() })
+	d := p2aDriver(th, func(c *Context) { w = RangePicker(c, rv).Open() })
 	_ = w
 	img := d.Image()
 	r := p2aFindAll(d, "2026-01-07") // a middle day

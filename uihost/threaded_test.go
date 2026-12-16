@@ -598,9 +598,9 @@ func TestThreadedDropRunsAfterDragOver(t *testing.T) {
 	if err := os.WriteFile(p, []byte("png"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	var files []ui.UploadFile
+	var files = ui.NewSignal[[]ui.UploadFile](nil)
 	r, s, tc, _ := openThreaded(t, a, fb, func(c *ui.Context) {
-		ui.Upload(c, &files).Dragger()
+		ui.Upload(c, files).Dragger()
 	})
 	tango.Await(a, func() struct{} { uihost.AcceptDrops(r, s); return struct{}{} })
 	for tc.flush(t) {
@@ -616,9 +616,9 @@ func TestThreadedDropRunsAfterDragOver(t *testing.T) {
 	var n int
 	var name string
 	tc.th.Do(func() {
-		n = len(files)
+		n = len(files.Peek())
 		if n > 0 {
-			name = files[0].Name
+			name = files.Peek()[0].Name
 		}
 	})
 	if n != 1 || name != "drop.png" {

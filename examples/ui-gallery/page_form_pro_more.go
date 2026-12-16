@@ -47,23 +47,23 @@ func fpMoreValues(now time.Time) ui.ProValues {
 
 func init() {
 	fpPage("ProFormReadonly", "ProForm 只读模式", 31, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		readonly := true
+		readonly := ui.NewSignal[bool](true)
 		vals := ui.ProValues{"name": "TradeCode 99", "owner": "qll", "amount": 12800.0, "province": "zj", "city": "hz",
 			"deadline": time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), "tags": []string{"core", "beta"}, "status": "online",
 			"budgetMax": 20000.0, "notify": true, "desc": "灰度期间每日巡检。"}
 		return func(c *ui.Context) {
 			tbDemo(c, "Readonly 整表只读 · ProField.Readonly 单字段只读", "只读时每个字段按 valueType 显示格式化后的值（金额、日期、选项标签、开关文字…），不做校验、不显示提交按钮；取消勾选回到编辑态，其中“规则名称”设了 Readonly 仍保持只读。", func() {
-				ui.Checkbox(c, "只读", &readonly)
+				ui.Checkbox(c, "只读", readonly)
 				ui.Gap(c, 12)
 				fields := fpRuleFields()
 				fields[0].Readonly = true
-				ui.ProForm(c, fields).Columns(2).Values(&vals).Readonly(readonly).Show()
+				ui.ProForm(c, fields).Columns(2).Values(&vals).Readonly(readonly.Get(c)).Show()
 			})
 		}, nil
 	})
 
 	fpPage("SchemaForm", "SchemaForm 统一入口（layoutType、formList）", 37, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		lt := string(ui.SchemaLayoutForm)
+		lt := ui.NewSignal[string](string(ui.SchemaLayoutForm))
 		open := false
 		vals := ui.ProValues{"members": []ui.ProValues{{"name": "曲丽丽", "role": "owner"}}}
 		schema := []ui.ProField{
@@ -86,13 +86,13 @@ func init() {
 		return func(c *ui.Context) {
 			tbDemo(c, "LayoutType 切换外壳", "同一份 schema 渲染为 Form / ModalForm / DrawerForm / StepsForm / QueryFilter / LightFilter；StepsForm 里每组 Group 成为一步；valueType 为 formList 的字段用 Form.List 编辑多行（ProField.List 给出每行字段）。", func() {
 				ui.Row(c, func() {
-					ui.Segmented(c, &lt, opts)
-					t := ui.SchemaLayoutType(lt)
+					ui.Segmented(c, lt, opts)
+					t := ui.SchemaLayoutType(lt.Get(c))
 					if (t == ui.SchemaLayoutModalForm || t == ui.SchemaLayoutDrawerForm) && ui.Button(c, "打开表单").Primary().Clicked() {
 						open = true
 					}
 				}, layout.Gap(12), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16}))
-				ui.SchemaForm(c, schema).LayoutType(ui.SchemaLayoutType(lt)).Columns(2).Values(&vals).
+				ui.SchemaForm(c, schema).LayoutType(ui.SchemaLayoutType(lt.Get(c))).Columns(2).Values(&vals).
 					Open(&open).Title("编辑规则").Width(720).Show()
 			})
 		}, nil
@@ -100,7 +100,7 @@ func init() {
 
 	p2ePage("ProFieldMore", "ProField 更多值类型与单独渲染", gallery.Form, "ProForm", 36, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		var vals, view ui.ProValues
-		mode := string(ui.ProFieldRead)
+		mode := ui.NewSignal[string](string(ui.ProFieldRead))
 		var price, quarter, seen any = 12800.5, time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), nil
 		type job struct {
 			name string
@@ -122,9 +122,9 @@ func init() {
 				ui.ProDescriptions(c, items).Column(2).Bordered().DataSource(&view).Show()
 			})
 			tbDemo(c, "ProFieldOf 单独渲染", "不放进表单也能按 valueType 渲染一个值；Mode 在 read / edit 之间切换。", func() {
-				ui.Segmented(c, &mode, []ui.Option{{Label: "只读 read", Value: string(ui.ProFieldRead)}, {Label: "编辑 edit", Value: string(ui.ProFieldEdit)}})
+				ui.Segmented(c, mode, []ui.Option{{Label: "只读 read", Value: string(ui.ProFieldRead)}, {Label: "编辑 edit", Value: string(ui.ProFieldEdit)}})
 				ui.Gap(c, 12)
-				m := ui.ProFieldMode(mode)
+				m := ui.ProFieldMode(mode.Get(c))
 				ui.Row(c, func() {
 					for _, f := range []struct {
 						fd ui.ProField

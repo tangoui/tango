@@ -52,34 +52,37 @@ func t1bCases() []t1bCase {
 	return []t1bCase{
 		{"DatePickerPanel", theme.Components{DatePicker: theme.DatePickerToken{CellActiveBg: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.DatePicker.CellActiveBg },
-			func(c *Context) { v := day; DatePickerPanel(c, &v) }},
+			func(c *Context) { v := NewSignal[time.Time](day); DatePickerPanel(c, v) }},
 		{"DatePicker popup", theme.Components{DatePicker: theme.DatePickerToken{PanelBg: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.DatePicker.PanelBg },
-			func(c *Context) { v := day; DatePicker(c, &v).Open() }},
+			func(c *Context) { v := NewSignal[time.Time](day); DatePicker(c, v).Open() }},
 		{"TimePanel", theme.Components{DatePicker: theme.DatePickerToken{TimeCellActiveColor: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.DatePicker.TimeCellActiveColor },
-			func(c *Context) { v := day.Add(10 * time.Hour); TimePanel(c, &v) }},
+			func(c *Context) { v := NewSignal[time.Time](day.Add(10 * time.Hour)); TimePanel(c, v) }},
 		{"Calendar", theme.Components{Calendar: theme.CalendarToken{DayActiveBg: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.Calendar.DayActiveBg },
-			func(c *Context) { v := day; Calendar(c, &v).Card().Layout(layout.W(300)) }},
+			func(c *Context) { v := NewSignal[time.Time](day); Calendar(c, v).Card().Layout(layout.W(300)) }},
 		{"ColorPicker", theme.Components{ColorPicker: theme.ColorPickerToken{TriggerSwatchBorder: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.ColorPicker.TriggerSwatchBorder },
-			func(c *Context) { v := theme.Hex("#1677ff"); ColorPicker(c, &v) }},
+			func(c *Context) { v := NewSignal[theme.Color](theme.Hex("#1677ff")); ColorPicker(c, v) }},
 		{"Upload", theme.Components{Upload: theme.UploadToken{PictureCardBg: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.Upload.PictureCardBg },
-			func(c *Context) { f := []UploadFile{{Name: "a.png", Status: "done"}}; Upload(c, &f).PictureCard() }},
+			func(c *Context) {
+				f := NewSignal[[]UploadFile]([]UploadFile{{Name: "a.png", Status: "done"}})
+				Upload(c, f).PictureCard()
+			}},
 		{"Rate", theme.Components{Rate: theme.RateToken{StarColor: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.Rate.StarColor },
-			func(c *Context) { v := 3.0; Rate(c, &v) }},
+			func(c *Context) { v := NewSignal[float64](3.0); Rate(c, v) }},
 		{"InputNumber", theme.Components{InputNumber: theme.InputNumberToken{SideHandleColor: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.InputNumber.SideHandleColor },
-			func(c *Context) { v := 1.0; InputNumber(c, &v).ControlsPosition("sides") }},
+			func(c *Context) { v := NewSignal[float64](1.0); InputNumber(c, v).ControlsPosition("sides") }},
 		{"Form", theme.Components{Form: theme.FormToken{LabelRequiredMarkColor: t1bMark}},
 			func(th *theme.Theme) theme.Color { return th.Components.Form.LabelRequiredMarkColor },
 			func(c *Context) {
-				var s string
+				var s = NewSignal[string]("")
 				f := Form(c)
-				f.Body(func() { f.Item("Name").Required().Body(func() { Input(c, &s) }) })
+				f.Body(func() { f.Item("Name").Required().Body(func() { Input(c, s) }) })
 			}},
 	}
 }
@@ -171,8 +174,8 @@ func TestT1bAliasRecolorsPanel(t *testing.T) {
 	want := th.Override(cs).For(theme.CompDatePicker).Primary.Base
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Components(cs).Body(func() {
-			v := day
-			DatePickerPanel(c, &v)
+			v := NewSignal[time.Time](day)
+			DatePickerPanel(c, v)
 		})
 	}, DriverOptions{Width: 600, Height: 600, Theme: th})
 	d.Settle()

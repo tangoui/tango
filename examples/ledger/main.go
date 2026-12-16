@@ -56,9 +56,9 @@ type Ledger struct {
 	quitting bool
 	store    *Store
 
-	month  string // allMonths or YYYY-MM
-	kind   string // "全部" | "支出" | "收入"
-	search string
+	month  *ui.Signal[string] // allMonths or YYYY-MM
+	kind   *ui.Signal[string] // "全部" | "支出" | "收入"
+	search *ui.Signal[string]
 	page   int
 	size   int
 	rev    uint64 // bumped on every data change so the table re-sorts
@@ -70,33 +70,33 @@ type Ledger struct {
 	// editor
 	editing  bool
 	edit     Entry // ID 0 = new
-	editDate time.Time
-	editKind string  // "支出" | "收入"
-	editAmt  float64 // yuan
-	amtEmpty bool    // the amount field is empty
-	editCat  string
-	editNote string
+	editDate *ui.Signal[time.Time]
+	editKind *ui.Signal[string]  // "支出" | "收入"
+	editAmt  *ui.Signal[float64] // yuan
+	amtEmpty *ui.Signal[bool]    // the amount field is empty
+	editCat  *ui.Signal[string]
+	editNote *ui.Signal[string]
 
 	notice func(c *ui.Context) // a message to show on the next frame
 }
 
 func newLedger(s *Store) *Ledger {
-	l := &Ledger{store: s, kind: "全部", page: 1, size: 10, month: allMonths}
+	l := &Ledger{store: s, kind: ui.NewSignal[string]("全部"), page: 1, size: 10, month: ui.NewSignal[string](allMonths), editNote: ui.NewSignal[string](""), search: ui.NewSignal[string](""), editDate: ui.NewSignal[time.Time](*new(time.Time)), editKind: ui.NewSignal[string](""), editAmt: ui.NewSignal[float64](0), amtEmpty: ui.NewSignal[bool](false), editCat: ui.NewSignal[string]("")}
 	if ms := s.Months(); len(ms) > 0 {
-		l.month = ms[0]
+		l.month.Set(ms[0])
 	}
 	return l
 }
 
 // view returns the indexes of the entries that pass the filters, newest first.
 func (l *Ledger) view() []int {
-	q := strings.ToLower(strings.TrimSpace(l.search))
+	q := strings.ToLower(strings.TrimSpace(l.search.Peek()))
 	var out []int
 	for i, e := range l.store.Entries {
-		if l.month != allMonths && e.Month() != l.month {
+		if l.month.Peek() != allMonths && e.Month() != l.month.Peek() {
 			continue
 		}
-		if l.kind == "支出" && e.Kind != Expense || l.kind == "收入" && e.Kind != Income {
+		if l.kind.Peek() == "支出" && e.Kind != Expense || l.kind.Peek() == "收入" && e.Kind != Income {
 			continue
 		}
 		if q != "" && !strings.Contains(strings.ToLower(e.Note+" "+e.Category), q) {
@@ -119,7 +119,7 @@ func (l *Ledger) view() []int {
 func (l *Ledger) totals() (in, out int64, n int, byCat map[string]int64) {
 	byCat = map[string]int64{}
 	for _, e := range l.store.Entries {
-		if l.month != allMonths && e.Month() != l.month {
+		if l.month.Peek() != allMonths && e.Month() != l.month.Peek() {
 			continue
 		}
 		n++
@@ -169,7 +169,7 @@ func (l *Ledger) header(c *ui.Context) {
 		}, layout.Gap(2))
 		ui.Spacer(c)
 		months := append([]string{allMonths}, l.store.Months()...)
-		if ui.Select(c, &l.month, ui.Opts(months...)).Width(140).Changed() {
+		if ui.Select(c, l.month, ui.Opts(months...)).Width(140).Changed() {
 			l.page = 1
 		}
 		if ui.Button(c, "导出 CSV").Icon(icon.Download).Clicked() {
@@ -217,10 +217,10 @@ func (l *Ledger) records(c *ui.Context) {
 
 	ui.Card(c, "明细").Layout(layout.Grow(1)).Extra(func() {
 		ui.Row(c, func() {
-			if ui.Segmented(c, &l.kind, ui.Opts("全部", "支出", "收入")).Changed() {
+			if ui.Segmented(c, l.kind, ui.Opts("全部", "支出", "收入")).Changed() {
 				l.page = 1
 			}
-			sw := ui.Search(c, &l.search).Placeholder("搜索备注或分类").AllowClear().Width(200)
+			sw := ui.Search(c, l.search).Placeholder("搜索备注或分类").AllowClear().Width(200)
 			if sw.Changed() {
 				l.page = 1
 			}
@@ -352,16 +352,22 @@ func (l *Ledger) findEntries() {
 
 func (l *Ledger) openEditor(e Entry) {
 	l.edit, l.editing = e, true
-	l.editKind, l.editCat, l.editNote, l.editAmt, l.amtEmpty = "支出", "", "", 0, true
-	l.editDate = time.Now()
+	l.editKind.Set("支出")
+	l.editCat.Set("")
+	l.editNote.Set("")
+	l.editAmt.Set(0)
+	l.amtEmpty.Set(true)
+	l.editDate.Set(time.Now())
 	if e.ID != 0 {
 		if e.Kind == Income {
-			l.editKind = "收入"
+			l.editKind.Set("收入")
 		}
-		l.editCat, l.editNote = e.Category, e.Note
-		l.editAmt, l.amtEmpty = float64(e.Cents)/100, false
+		l.editCat.Set(e.Category)
+		l.editNote.Set(e.Note)
+		l.editAmt.Set(float64(e.Cents) / 100)
+		l.amtEmpty.Set(false)
 		if t, err := time.ParseInLocation(dateLayout, e.Date, time.Local); err == nil {
-			l.editDate = t
+			l.editDate.Set(t)
 		}
 	}
 }
@@ -372,7 +378,7 @@ func (l *Ledger) editor(c *ui.Context) {
 		title = "编辑记录"
 	}
 	kind := Expense
-	if l.editKind == "收入" {
+	if l.editKind.Get(c) == "收入" {
 		kind = Income
 	}
 	var form *ui.FormW
@@ -380,22 +386,22 @@ func (l *Ledger) editor(c *ui.Context) {
 		form = ui.Form(c).LabelWidth(64)
 		form.Body(func() {
 			form.Item("类型").Body(func() {
-				if ui.Segmented(c, &l.editKind, ui.Opts("支出", "收入")).Changed() {
-					l.editCat = "" // categories differ per kind
+				if ui.Segmented(c, l.editKind, ui.Opts("支出", "收入")).Changed() {
+					l.editCat.Set("") // categories differ per kind
 				}
 			})
 			form.Item("日期").Body(func() {
-				ui.DatePicker(c, &l.editDate).DisabledDate(func(t time.Time) bool { return t.After(time.Now()) })
+				ui.DatePicker(c, l.editDate).DisabledDate(func(t time.Time) bool { return t.After(time.Now()) })
 			})
 			form.Item("金额").RulesFunc(l.amountText, ui.Required("请输入金额"), ui.Check(checkAmount)).Body(func() {
-				ui.InputNumber(c, &l.editAmt).Empty(&l.amtEmpty).Placeholder("0.00").
+				ui.InputNumber(c, l.editAmt).Empty(l.amtEmpty).Placeholder("0.00").
 					Min(0).Max(1e9).Precision(2).Step(10).Width(200)
 			})
-			form.Item("分类").Rules(&l.editCat, ui.Required("请选择分类")).Body(func() {
-				ui.Select(c, &l.editCat, ui.Opts(categories[kind]...)).Placeholder("请选择").Width(200)
+			form.Item("分类").Rules(l.editCat, ui.Required("请选择分类")).Body(func() {
+				ui.Select(c, l.editCat, ui.Opts(categories[kind]...)).Placeholder("请选择").Width(200)
 			})
 			form.Item("备注").Body(func() {
-				ui.Input(c, &l.editNote).Placeholder("可选").MaxLength(60).AllowClear()
+				ui.Input(c, l.editNote).Placeholder("可选").MaxLength(60).AllowClear()
 			})
 		})
 	})
@@ -406,17 +412,17 @@ func (l *Ledger) editor(c *ui.Context) {
 		return
 	}
 	e := l.edit
-	e.Kind, e.Category, e.Note = kind, l.editCat, strings.TrimSpace(l.editNote)
-	e.Cents = toCents(l.editAmt)
-	e.Date = l.editDate.Format(dateLayout)
+	e.Kind, e.Category, e.Note = kind, l.editCat.Get(c), strings.TrimSpace(l.editNote.Get(c))
+	e.Cents = toCents(l.editAmt.Get(c))
+	e.Date = l.editDate.Get(c).Format(dateLayout)
 	msg := "已记录"
 	if e.ID != 0 {
 		msg = "已更新"
 	}
 	l.changed(l.store.Put(e), c, msg)
 	l.editing = false
-	if l.month != allMonths && e.Month() != l.month {
-		l.month = e.Month() // jump to where the new record is
+	if l.month.Get(c) != allMonths && e.Month() != l.month.Get(c) {
+		l.month.Set(e.Month()) // jump to where the new record is
 	}
 	form.ResetValidation()
 }
@@ -437,8 +443,8 @@ func (l *Ledger) export(c *ui.Context) {
 		entries[i] = l.store.Entries[r]
 	}
 	name := "账本.csv"
-	if l.month != allMonths {
-		name = "账本-" + l.month + ".csv"
+	if l.month.Get(c) != allMonths {
+		name = "账本-" + l.month.Get(c) + ".csv"
 	}
 	go func() {
 		path, err := dialog.Save(l.app, dialog.FileOptions{
@@ -477,10 +483,10 @@ func writeCSVFile(path string, entries []Entry) error {
 
 // amountText is the amount as the form validates it ("" when empty).
 func (l *Ledger) amountText() string {
-	if l.amtEmpty {
+	if l.amtEmpty.Peek() {
 		return ""
 	}
-	return centsString(toCents(l.editAmt))
+	return centsString(toCents(l.editAmt.Peek()))
 }
 
 // checkAmount rejects amounts that round to zero cents.

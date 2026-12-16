@@ -44,7 +44,7 @@ type DateTimePickerW struct {
 
 	c       *Context
 	f       *dtField
-	val     *time.Time
+	val     *Signal[time.Time]
 	st      *dtDateTimeState
 	format  string
 	steps   [3]int
@@ -62,13 +62,13 @@ type DateTimePickerW struct {
 }
 
 // DateTimePicker adds a date-time input bound to *val (zero = empty).
-func DateTimePicker(c *Context, val *time.Time) *DateTimePickerW {
+func DateTimePicker(c *Context, val *Signal[time.Time]) *DateTimePickerW {
 	w := &DateTimePickerW{c: c, val: val, format: "2006-01-02 15:04:05", showNow: true}
 	w.f = dtNewField(c, "datetimepicker", icon.Calendar)
 	w.st = State[dtDateTimeState](c, w.f.n.id, nil)
 	w.f.st = &w.st.field
 	w.f.ph = c.Locale().SelectDateTime
-	w.f.display = func() string { return dtFormat(*w.val, w.format) }
+	w.f.display = func() string { return dtFormat(w.val.Get(c), w.format) }
 	// ConfigProvider.Defaults("DateTimePicker", ...): "format",
 	// "placeholder", "allowClear", "width", "size", "variant",
 	// "placement", "showNow".
@@ -171,8 +171,8 @@ func (w *DateTimePickerW) IsOpen() bool { return w.st.field.pop.open }
 func (w *DateTimePickerW) Changed() bool { w.z.run(); return w.changed }
 
 func (w *DateTimePickerW) loc() *time.Location {
-	if !w.val.IsZero() {
-		return w.val.Location()
+	if !w.val.Get(w.c).IsZero() {
+		return w.val.Get(w.c).Location()
 	}
 	return w.c.now.Location()
 }
@@ -200,8 +200,8 @@ func (w *DateTimePickerW) commit(t time.Time) {
 	if w.blocked(t) {
 		return
 	}
-	if !t.IsZero() && !t.Equal(*w.val) {
-		*w.val = t
+	if !t.IsZero() && !t.Equal(w.val.Get(w.c)) {
+		w.val.Set(t)
 		w.changed = true
 	}
 	w.st.field.pop.open = false
@@ -220,22 +220,22 @@ func (w *DateTimePickerW) finish() {
 			f.n.ln.Width = 220
 		}
 	}
-	nav, edited, submitted, cleared := f.process(!w.val.IsZero())
+	nav, edited, submitted, cleared := f.process(!w.val.Get(w.c).IsZero())
 	if w.forced && !f.disabled && !f.n.disabled {
 		st.field.pop.open = true
 	}
 	if cleared {
-		if !w.val.IsZero() {
-			*w.val = time.Time{}
+		if !w.val.Get(w.c).IsZero() {
+			w.val.Set(time.Time{})
 			w.changed = true
 		}
 		return
 	}
 	if st.field.pop.open && !st.lastOpen {
-		st.draft = *w.val
+		st.draft = w.val.Get(w.c)
 		st.date = time.Time{}
-		if !w.val.IsZero() {
-			st.date = dtDayUTC(*w.val)
+		if !w.val.Get(w.c).IsZero() {
+			st.date = dtDayUTC(w.val.Get(w.c))
 		}
 		st.ts.syncAll()
 		st.ts.col = 0

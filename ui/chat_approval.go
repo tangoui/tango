@@ -57,7 +57,7 @@ type ApprovalW struct {
 	lang     string
 	risk     string
 	choices  []ApprovalChoice
-	feedback *string
+	feedback *Signal[string]
 	decision ApprovalChoice
 	body     func()
 	decided  ApprovalChoice
@@ -102,7 +102,7 @@ func (w *ApprovalW) Choices(ch ...ApprovalChoice) *ApprovalW { w.choices = ch; r
 
 // Feedback adds an optional note input bound to *note, sent with the
 // decision.
-func (w *ApprovalW) Feedback(note *string) *ApprovalW { w.feedback = note; return w }
+func (w *ApprovalW) Feedback(note *Signal[string]) *ApprovalW { w.feedback = note; return w }
 
 // Decision shows a decided card: the buttons give way to the outcome.
 func (w *ApprovalW) Decision(d ApprovalChoice) *ApprovalW { w.decision = d; return w }

@@ -43,10 +43,10 @@ var (
 	wifi, bt, dark = true, false, false
 	taps           int
 	logged         bool
-	firstFrame     = make(chan struct{}) // closed with the first frame's log line
-	qty            = 1.0                 // settings page stepper
-	volume         = 50.0                // settings page slider
-	memWarnings    int                   // EventMemoryWarning count
+	firstFrame     = make(chan struct{})         // closed with the first frame's log line
+	qty            = ui.NewSignal[float64](1.0)  // settings page stepper
+	volume         = ui.NewSignal[float64](50.0) // settings page slider
+	memWarnings    int                           // EventMemoryWarning count
 )
 
 func main() {
@@ -187,13 +187,13 @@ func settingsPage(c *ui.Context) {
 		// step them.
 		mobile.Form(c).Header("调节 Adjust").Body(func() {
 			mobile.FormItem(c, "数量").Body(func() {
-				if mobile.Stepper(c, &qty).Min(0).Max(10).Changed() {
-					log.Printf("mobile-ui: stepper %g", qty)
+				if mobile.Stepper(c, qty).Min(0).Max(10).Changed() {
+					log.Printf("mobile-ui: stepper %g", qty.Get(c))
 				}
 			})
 			mobile.FormItem(c, "音量").Body(func() {
-				if ui.Slider(c, &volume, 0, 100).A11yLabel("音量").Changed() {
-					log.Printf("mobile-ui: slider %g", volume)
+				if ui.Slider(c, volume, 0, 100).A11yLabel("音量").Changed() {
+					log.Printf("mobile-ui: slider %g", volume.Get(c))
 				}
 			})
 		})
@@ -205,8 +205,16 @@ func settingsPage(c *ui.Context) {
 // keyboard.
 var (
 	form = struct {
-		name, email, phone, age, amount, site, search, password, note string
-	}{}
+		name     *ui.Signal[string]
+		email    *ui.Signal[string]
+		phone    *ui.Signal[string]
+		age      *ui.Signal[string]
+		amount   *ui.Signal[string]
+		site     *ui.Signal[string]
+		search   *ui.Signal[string]
+		password *ui.Signal[string]
+		note     *ui.Signal[string]
+	}{name: ui.NewSignal(""), email: ui.NewSignal(""), phone: ui.NewSignal(""), age: ui.NewSignal(""), amount: ui.NewSignal(""), site: ui.NewSignal(""), search: ui.NewSignal(""), password: ui.NewSignal(""), note: ui.NewSignal("")}
 	editing  = map[ui.ID]string{} // focused field -> its value on focus
 	kbLogged float32
 )
@@ -219,28 +227,28 @@ func formPage(c *ui.Context) {
 	}
 	mobile.ScrollView(c).Layout(layout.Grow(1)).Body(func() {
 		mobile.Form(c).Header("账号 Account").Body(func() {
-			field(c, "用户名", "name", &form.name, input.TextPlain, input.EnterNext, "请输入用户名")
-			field(c, "邮箱", "email", &form.email, input.TextEmail, input.EnterNext, "name@example.com")
-			field(c, "手机号", "phone", &form.phone, input.TextPhone, input.EnterNext, "138 0000 0000")
-			field(c, "密码", "password", &form.password, input.TextPassword, input.EnterDone, "至少 8 位")
+			field(c, "用户名", "name", form.name, input.TextPlain, input.EnterNext, "请输入用户名")
+			field(c, "邮箱", "email", form.email, input.TextEmail, input.EnterNext, "name@example.com")
+			field(c, "手机号", "phone", form.phone, input.TextPhone, input.EnterNext, "138 0000 0000")
+			field(c, "密码", "password", form.password, input.TextPassword, input.EnterDone, "至少 8 位")
 		})
 		mobile.Form(c).Header("资料 Profile").Body(func() {
-			field(c, "年龄", "age", &form.age, input.TextNumber, input.EnterNext, "数字")
-			field(c, "金额", "amount", &form.amount, input.TextDecimal, input.EnterNext, "0.00")
-			field(c, "网址", "url", &form.site, input.TextURL, input.EnterGo, "https://")
-			field(c, "搜索", "search", &form.search, input.TextSearch, input.EnterSearch, "关键词")
+			field(c, "年龄", "age", form.age, input.TextNumber, input.EnterNext, "数字")
+			field(c, "金额", "amount", form.amount, input.TextDecimal, input.EnterNext, "0.00")
+			field(c, "网址", "url", form.site, input.TextURL, input.EnterGo, "https://")
+			field(c, "搜索", "search", form.search, input.TextSearch, input.EnterSearch, "关键词")
 		})
 		mobile.Form(c).Header("备注 Note（多行）").Vertical().Body(func() {
 			mobile.FormItem(c, "留言").Body(func() {
-				ta := ui.TextArea(c, &form.note).Rows(3).Placeholder("多行文本，回车换行")
+				ta := ui.TextArea(c, form.note).Rows(3).Placeholder("多行文本，回车换行")
 				ta.A11yLabel("留言")
-				watch(c, "note", ta.ID(), &form.note, false)
+				watch(c, "note", ta.ID(), form.note, false)
 			})
 		})
 		ui.Column(c, func() {
 			if mobile.Button(c, "提交 Submit").Primary().Block().Clicked() {
 				log.Printf("mobile-ui: form submit name=%q email=%q phone=%q age=%q amount=%q url=%q search=%q password=%d runes note=%q",
-					form.name, form.email, form.phone, form.age, form.amount, form.site, form.search, len([]rune(form.password)), form.note)
+					form.name.Peek(), form.email.Peek(), form.phone.Peek(), form.age.Peek(), form.amount.Peek(), form.site.Peek(), form.search.Peek(), len([]rune(form.password.Peek())), form.note.Get(c))
 			}
 		}, layout.PadVH(16, 16))
 	})
@@ -248,29 +256,29 @@ func formPage(c *ui.Context) {
 
 // field adds one labelled text field of kind k and logs its value when it
 // is committed (Enter, or leaving the field after an edit).
-func field(c *ui.Context, label, name string, val *string, k input.TextKind, enter input.EnterKey, ph string) {
+func field(c *ui.Context, label, name string, val *ui.Signal[string], k input.TextKind, enter input.EnterKey, ph string) {
 	mobile.FormItem(c, label).Body(func() {
 		f := mobile.Field(c, val).Type(k).EnterKey(enter).Placeholder(ph)
 		if k != input.TextPassword {
 			f.Input().AllowClear()
 		}
 		if f.Submitted() {
-			log.Printf("mobile-ui: form %s submitted %s", name, shown(*val, k == input.TextPassword))
+			log.Printf("mobile-ui: form %s submitted %s", name, shown(val.Peek(), k == input.TextPassword))
 		}
 		watch(c, name, f.Input().ID(), val, k == input.TextPassword)
 	})
 }
 
 // watch logs the value of field id when focus leaves it after a change.
-func watch(c *ui.Context, name string, id ui.ID, val *string, secret bool) {
+func watch(c *ui.Context, name string, id ui.ID, val *ui.Signal[string], secret bool) {
 	before, was := editing[id]
 	switch f := c.Focused(); {
 	case f == id && !was:
-		editing[id] = *val
+		editing[id] = val.Peek()
 	case f != id && was:
 		delete(editing, id)
-		if *val != before {
-			log.Printf("mobile-ui: form %s = %s", name, shown(*val, secret))
+		if val.Peek() != before {
+			log.Printf("mobile-ui: form %s = %s", name, shown(val.Peek(), secret))
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"image"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -73,8 +74,8 @@ func proTypesControl(c *Context, fd *ProField, vals ProValues, sel, inp string, 
 	switch fd.ValueType {
 	case ValueDateWeek, ValueDateMonth, ValueDateQuarter, ValueDateYear:
 		p, _ := proPicker(fd.ValueType)
-		t := vals.Time(k)
-		dp := DatePicker(c, &t).Picker(p).Layout(grow...)
+		t := draftSignal[time.Time](vals.Time(k))
+		dp := DatePicker(c, t).Picker(p).Layout(grow...)
 		if fd.Placeholder != "" {
 			dp.Placeholder(fd.Placeholder) // otherwise the picker's own ("请选择周")
 		}
@@ -82,49 +83,50 @@ func proTypesControl(c *Context, fd *ProField, vals ProValues, sel, inp string, 
 			dp.A11yLabel(fd.Label)
 		}
 		if dp.Changed() {
-			proSetOrDelete(vals, k, t, t.IsZero())
+			proSetOrDelete(vals, k, t.Peek(), t.Peek().IsZero())
 		}
 	case ValueDateTimeRange:
-		r := vals.Range(k)
-		w := RangePicker(c, &r).ShowTime().Layout(grow...)
+		r := draftSignal(vals.Range(k))
+		w := RangePicker(c, r).ShowTime().Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			proSetOrDelete(vals, k, r, r[0].IsZero() && r[1].IsZero())
+			proSetOrDelete(vals, k, r.Peek(), r.Peek()[0].IsZero() && r.Peek()[1].IsZero())
 		}
 	case ValueFromNow:
-		t := vals.Time(k)
-		w := DateTimePicker(c, &t).Placeholder(sel).Layout(grow...)
+		t := draftSignal[time.Time](vals.Time(k))
+		w := DateTimePicker(c, t).Placeholder(sel).Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			proSetOrDelete(vals, k, t, t.IsZero())
+			proSetOrDelete(vals, k, t.Peek(), t.Peek().IsZero())
 		}
 	case ValueCode, ValueJSONCode:
-		s := vals.String(k)
+		s := draftSignal[string](vals.String(k))
 		if fd.ValueType == ValueJSONCode {
 			if txt, ok := proJSONText(vals[k]); ok {
-				s = txt
+				s.Set(txt)
 			}
 		}
-		w := TextArea(c, &s).Placeholder(inp).AutoSize(4, 12).Layout(grow...)
+		w := TextArea(c, s).Placeholder(inp).AutoSize(4, 12).Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			proSetOrDelete(vals, k, s, s == "")
+			proSetOrDelete(vals, k, s.Peek(), s.Peek() == "")
 		}
 	case ValueImage, ValueAvatar:
-		if s, ok := vals[k].(string); ok && fd.ValueType == ValueAvatar {
+		if name, ok := vals[k].(string); ok && fd.ValueType == ValueAvatar {
+			s := draftSignal(name)
 			// A name avatar is edited as text (its first letter is shown).
-			w := Input(c, &s).Placeholder(inp).AllowClear().Layout(grow...)
+			w := Input(c, s).Placeholder(inp).AllowClear().Layout(grow...)
 			if fd.Label != "" {
 				w.A11yLabel(fd.Label)
 			}
 			if w.Changed() {
-				proSetOrDelete(vals, k, s, s == "")
+				proSetOrDelete(vals, k, s.Peek(), s.Peek() == "")
 			}
 			return
 		}
@@ -147,28 +149,28 @@ func proSetOrDelete(vals ProValues, k string, v any, empty bool) {
 // Upload card; a picked file's Thumb becomes the value.
 func proImageControl(c *Context, fd *ProField, vals ProValues, grow []layout.Option) {
 	k := fd.Key
-	var files []UploadFile
+	var files = draftSignal[[]UploadFile](nil)
 	switch x := vals[k].(type) {
 	case UploadFile:
-		files = []UploadFile{x}
+		files.Set([]UploadFile{x})
 	case []UploadFile:
-		files = append(files, x...)
+		files.Set(append(slices.Clone(files.Peek()), x...))
 	default:
 		for _, img := range proImages(x) {
-			files = append(files, UploadFile{Name: fd.Label, Status: "done", Thumb: img})
+			files.Set(append(slices.Clone(files.Peek()), UploadFile{Name: fd.Label, Status: "done", Thumb: img}))
 		}
 	}
-	before := len(files)
+	before := len(files.Peek())
 	Column(c, func() {
 		changed := false
-		up := Upload(c, &files).PictureCard().MaxCount(1)
+		up := Upload(c, files).PictureCard().MaxCount(1)
 		st := State[p2eUploadState](c, hashID(up.n.id, "pro-image"), nil)
 		for {
 			got, ok := st.res.poll()
 			if !ok {
 				break
 			}
-			files = append(files[:0], got...)
+			files.Set(append(slices.Clone(files.Peek()[:0]), got...))
 			changed = true
 			c.invalid = true
 		}
@@ -176,14 +178,14 @@ func proImageControl(c *Context, fd *ProField, vals ProValues, grow []layout.Opt
 			pick, ch, inv := fd.Pick, st.res.chInit(), c.Invalidator()
 			up.OnPick(func() { pick(func(fs []UploadFile) { ch <- fs; inv() }) })
 		}
-		if up.Changed() || changed || len(files) != before {
+		if up.Changed() || changed || len(files.Peek()) != before {
 			switch {
-			case len(files) == 0:
+			case len(files.Peek()) == 0:
 				delete(vals, k)
-			case files[0].Thumb != nil:
-				vals[k] = files[0].Thumb
+			case files.Peek()[0].Thumb != nil:
+				vals[k] = files.Peek()[0].Thumb
 			default:
-				vals[k] = files[0]
+				vals[k] = files.Peek()[0]
 			}
 		}
 	}, grow...)
@@ -233,7 +235,7 @@ func proImages(v any) []image.Image {
 // ProField.CaptchaSeconds (default 60); a failed send leaves it ready.
 func proCaptchaControl(c *Context, fd *ProField, vals ProValues, ph string, grow []layout.Option) {
 	k := fd.Key
-	s := vals.String(k)
+	s := draftSignal[string](vals.String(k))
 	secs := fd.CaptchaSeconds
 	if secs <= 0 {
 		secs = Prop(c, "ProFormCaptcha", "countDown", 60)
@@ -245,12 +247,12 @@ func proCaptchaControl(c *Context, fd *ProField, vals ProValues, ph string, grow
 		text, onTiming = fd.Captcha.Text, fd.Captcha.OnTiming
 	}
 	Row(c, func() {
-		in := Input(c, &s).Placeholder(ph).AllowClear().Layout(layout.Grow(1), layout.MinW(0))
+		in := Input(c, s).Placeholder(ph).AllowClear().Layout(layout.Grow(1), layout.MinW(0))
 		if fd.Label != "" {
 			in.A11yLabel(fd.Label)
 		}
 		if in.Changed() {
-			proSetOrDelete(vals, k, s, s == "")
+			proSetOrDelete(vals, k, s.Peek(), s.Peek() == "")
 		}
 		st := State[proCaptcha](c, hashID(in.ID(), "pro-captcha"), nil)
 		st.poll(c, secs)

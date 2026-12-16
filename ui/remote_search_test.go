@@ -11,14 +11,14 @@ import (
 
 func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		var queries []string
 		var opts []Option
 		loading := false
 		picked := ""
 		var w *AutoCompleteW
 		d := fillDriver(th, func(c *Context) {
-			w = AutoComplete(c, &val, opts).Placeholder("city").Width(240).Loading(loading).
+			w = AutoComplete(c, val, opts).Placeholder("city").Width(240).Loading(loading).
 				Remote(func(q string) { queries = append(queries, q); loading = true }).
 				Debounce(200 * time.Millisecond)
 			if v, ok := w.Selected(); ok {
@@ -50,8 +50,8 @@ func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 			t.Fatalf("loading row missing (open %v)", w.IsOpen())
 		}
 		d.Key(input.KeyEnter, 0) // nothing to pick behind the loading row
-		if val != "pari" {
-			t.Fatalf("enter while loading picked %q", val)
+		if val.Peek() != "pari" {
+			t.Fatalf("enter while loading picked %q", val.Peek())
 		}
 		// Server results are shown unfiltered (no label contains "pari").
 		opts, loading = Opts("Paris, FR", "Paris, TX", "Parikia"), false
@@ -64,8 +64,8 @@ func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 		}
 		d.Key(input.KeyDown, 0)
 		d.Key(input.KeyEnter, 0)
-		if val != "Paris, TX" || picked != "Paris, TX" || w.IsOpen() {
-			t.Fatalf("pick: val %q picked %q open %v", val, picked, w.IsOpen())
+		if val.Peek() != "Paris, TX" || picked != "Paris, TX" || w.IsOpen() {
+			t.Fatalf("pick: val %q picked %q open %v", val.Peek(), picked, w.IsOpen())
 		}
 		d.Advance(time.Second)
 		d.Settle()
@@ -76,10 +76,10 @@ func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 }
 
 func TestAutoCompleteSourceKeepsLocalBehaviour(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	var w *AutoCompleteW
 	d := fillDriver(func() *theme.Theme { return theme.AntDesign() }, func(c *Context) {
-		w = AutoComplete(c, &val, nil).Width(240).Source(func(q string) []Option {
+		w = AutoComplete(c, val, nil).Width(240).Source(func(q string) []Option {
 			if q == "" {
 				return nil
 			}
@@ -103,14 +103,14 @@ func TestAutoCompleteSourceKeepsLocalBehaviour(t *testing.T) {
 
 func TestMentionsRemoteDebounceLoading(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		type call struct{ prefix, query string }
 		var calls []call
 		var opts []Option
 		loading := false
 		var w *MentionsW
 		d := fillDriver(th, func(c *Context) {
-			w = Mentions(c, &val, opts).Prefix("@", "#").Width(300).Loading(loading).
+			w = Mentions(c, val, opts).Prefix("@", "#").Width(300).Loading(loading).
 				Remote(func(p, q string) { calls = append(calls, call{p, q}); loading = true }).
 				Debounce(150 * time.Millisecond)
 		})
@@ -144,8 +144,8 @@ func TestMentionsRemoteDebounceLoading(t *testing.T) {
 			t.Fatal("remote results not shown unfiltered")
 		}
 		d.ClickLabel("gopher")
-		if val != "hello #gopher " || w.IsOpen() {
-			t.Fatalf("insert %q open %v", val, w.IsOpen())
+		if val.Peek() != "hello #gopher " || w.IsOpen() {
+			t.Fatalf("insert %q open %v", val.Peek(), w.IsOpen())
 		}
 		if _, _, ok := w.Query(); ok {
 			t.Fatal("Query() active after the insert")
@@ -172,10 +172,10 @@ func TestSelectFilterMethod(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-				val := ""
+				val := NewSignal[string]("")
 				var w *SelectW
 				d := fillDriver(th, func(c *Context) {
-					w = Select(c, &val, opts).Placeholder("city").Width(240).FilterMethod(byValue)
+					w = Select(c, val, opts).Placeholder("city").Width(240).FilterMethod(byValue)
 					if rich {
 						w.Virtual(true)
 					}
@@ -196,8 +196,8 @@ func TestSelectFilterMethod(t *testing.T) {
 					t.Fatal("Shanghai shown for sz")
 				}
 				d.ClickLabel("Shenzhen")
-				if val != "sz" {
-					t.Fatalf("val %q", val)
+				if val.Peek() != "sz" {
+					t.Fatalf("val %q", val.Peek())
 				}
 			})
 		})
@@ -209,10 +209,10 @@ func TestMultiSelectFilterMethod(t *testing.T) {
 	opts := []Option{{Label: "Beijing", Value: "bj"}, {Label: "Shanghai", Value: "sh"}, {Label: "Shenzhen", Value: "sz"}}
 	for _, rich := range []bool{false, true} {
 		fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-			var vals []string
+			var vals = NewSignal[[]string](nil)
 			var w *MultiSelectW
 			d := fillDriver(th, func(c *Context) {
-				w = MultiSelect(c, &vals, opts).Placeholder("city").Width(300).FilterMethod(byValue)
+				w = MultiSelect(c, vals, opts).Placeholder("city").Width(300).FilterMethod(byValue)
 				if rich {
 					w.Virtual(true)
 				}
@@ -223,8 +223,8 @@ func TestMultiSelectFilterMethod(t *testing.T) {
 				t.Fatalf("rich=%v: custom filter ignored", rich)
 			}
 			d.ClickLabel("Beijing")
-			if len(vals) != 1 || vals[0] != "bj" {
-				t.Fatalf("rich=%v: vals %v", rich, vals)
+			if len(vals.Peek()) != 1 || vals.Peek()[0] != "bj" {
+				t.Fatalf("rich=%v: vals %v", rich, vals.Peek())
 			}
 		})
 	}

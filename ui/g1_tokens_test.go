@@ -63,80 +63,87 @@ func g1Page(c *Context, which int, focus *ID) {
 			}, layout.Gap(6))
 		}, layout.Gap(8), layout.Pad(10))
 	case 1: // inputs
-		var s1, s2, s3, s4, s5 = "hello", "", "secret", "value", "x"
-		var n1 = 42.0
+		var s1 = NewSignal[string]("hello")
+		var s2 = NewSignal[string]("")
+		var s3 = NewSignal[string]("secret")
+		var s4 = NewSignal[string]("value")
+		var s5 = NewSignal[string]("x")
+		var n1 = NewSignal[float64](42.0)
 		Column(c, func() {
-			Input(c, &s1).Prefix(icon.Search).Suffix(icon.Info).AllowClear().Width(240)
-			Input(c, &s2).Placeholder("Placeholder").PrefixText("$").SuffixText("kg").Width(240)
-			Input(c, &s3).Password().Width(240)
-			Input(c, &s4).Status("error").Width(240)
-			Input(c, &s4).Status("warning").Size(Small).Width(240)
-			Input(c, &s4).Disabled(true).Size(Large).Width(240)
-			Input(c, &s5).Variant("filled").Width(240)
-			Input(c, &s5).Variant("underlined").Width(240)
-			Input(c, &s5).ShowCount().MaxLength(10).Width(240)
-			f := Input(c, &s1).Width(240)
+			Input(c, s1).Prefix(icon.Search).Suffix(icon.Info).AllowClear().Width(240)
+			Input(c, s2).Placeholder("Placeholder").PrefixText("$").SuffixText("kg").Width(240)
+			Input(c, s3).Password().Width(240)
+			Input(c, s4).Status("error").Width(240)
+			Input(c, s4).Status("warning").Size(Small).Width(240)
+			Input(c, s4).Disabled(true).Size(Large).Width(240)
+			Input(c, s5).Variant("filled").Width(240)
+			Input(c, s5).Variant("underlined").Width(240)
+			Input(c, s5).ShowCount().MaxLength(10).Width(240)
+			f := Input(c, s1).Width(240)
 			*focus = f.ID()
-			InputNumber(c, &n1).Min(0).Max(42)
-			InputNumber(c, &n1).ControlsPosition("sides").Width(140)
-			InputNumber(c, &n1).PrefixText("¥").Disabled(true)
-			Search(c, &s5).EnterButton("Go").Width(240)
-			TextArea(c, &s1).ShowCount().AllowClear().Width(240)
+			InputNumber(c, n1).Min(0).Max(42)
+			InputNumber(c, n1).ControlsPosition("sides").Width(140)
+			InputNumber(c, n1).PrefixText("¥").Disabled(true)
+			Search(c, s5).EnterButton("Go").Width(240)
+			TextArea(c, s1).ShowCount().AllowClear().Width(240)
 		}, layout.Gap(6), layout.Pad(10))
 	case 2: // selects
-		var v1, v2, v3 = "Banana", "", "Apple"
-		var ms = []string{"Apple", "Cherry"}
+		var v1 = NewSignal[string]("Banana")
+		var v2 = NewSignal[string]("")
+		var v3 = NewSignal[string]("Apple")
+		var ms = NewSignal[[]string]([]string{"Apple", "Cherry"})
 		Column(c, func() {
-			Select(c, &v1, opts).Width(200)
-			Select(c, &v2, opts).Placeholder("Pick").Status("error").Width(200)
-			Select(c, &v1, opts).Disabled(true).Width(200)
-			Select(c, &v1, opts).AllowClear().Size(Large).Width(200)
-			MultiSelect(c, &ms, opts).Width(260)
-			MultiSelect(c, &ms, opts).Size(Small).AllowClear().Width(260)
-			VirtualSelect(c, &v3, opts).Width(200)
-			AutoComplete(c, &v2, opts)
-			Select(c, &v3, opts).Width(200).Open()
+			Select(c, v1, opts).Width(200)
+			Select(c, v2, opts).Placeholder("Pick").Status("error").Width(200)
+			Select(c, v1, opts).Disabled(true).Width(200)
+			Select(c, v1, opts).AllowClear().Size(Large).Width(200)
+			MultiSelect(c, ms, opts).Width(260)
+			MultiSelect(c, ms, opts).Size(Small).AllowClear().Width(260)
+			VirtualSelect(c, v3, opts).Width(200)
+			AutoComplete(c, v2, opts)
+			Select(c, v3, opts).Width(200).Open()
 		}, layout.Gap(6), layout.Pad(10))
 	case 3: // choices
-		var t, f = true, false
-		var rv = "Banana"
-		var sv = "Banana"
-		var rate = 2.5
-		var sel = []string{"Apple"}
+		var t = NewSignal[bool](true)
+		var f = NewSignal[bool](false)
+		var rv = NewSignal[string]("Banana")
+		var sv = NewSignal[string]("Banana")
+		var rate = NewSignal[float64](2.5)
+		var sel = NewSignal[[]string]([]string{"Apple"})
 		Column(c, func() {
 			Row(c, func() {
-				Checkbox(c, "On", &t)
-				Checkbox(c, "Off", &f)
-				Checkbox(c, "Half", &f).Indeterminate(true)
-				Checkbox(c, "Dis", &t).Disabled(true)
-				Checkbox(c, "Err", &f).Status("error")
+				Checkbox(c, "On", t)
+				Checkbox(c, "Off", f)
+				Checkbox(c, "Half", f).Indeterminate(true)
+				Checkbox(c, "Dis", t).Disabled(true)
+				Checkbox(c, "Err", f).Status("error")
 			}, layout.Gap(8))
-			RadioGroup(c, &rv, opts)
-			RadioGroup(c, &rv, opts).Buttons()
-			RadioGroup(c, &rv, opts).Solid().Size(Small)
+			RadioGroup(c, rv, opts)
+			RadioGroup(c, rv, opts).Buttons()
+			RadioGroup(c, rv, opts).Solid().Size(Small)
 			Row(c, func() {
-				Switch(c, &t)
-				Switch(c, &f)
-				Switch(c, &t).Small()
-				Switch(c, &f).Texts("ON", "OFF")
-				Switch(c, &t).Texts("ON", "OFF")
-				Switch(c, &t).Disabled(true)
+				Switch(c, t)
+				Switch(c, f)
+				Switch(c, t).Small()
+				Switch(c, f).Texts("ON", "OFF")
+				Switch(c, t).Texts("ON", "OFF")
+				Switch(c, t).Disabled(true)
 			}, layout.Gap(8))
-			Segmented(c, &sv, opts)
-			Segmented(c, &sv, opts).Size(Small)
-			Rate(c, &rate).AllowHalf()
-			Rate(c, &rate).ShowScore().Texts("a", "b", "c", "d", "e")
-			CheckAll(c, &sel, opts)
+			Segmented(c, sv, opts)
+			Segmented(c, sv, opts).Size(Small)
+			Rate(c, rate).AllowHalf()
+			Rate(c, rate).ShowScore().Texts("a", "b", "c", "d", "e")
+			CheckAll(c, sel, opts)
 			Row(c, func() {
-				CheckableTag(c, "Tag", &t)
-				CheckableTag(c, "Tag2", &f)
-				Toggle(c, "Bold", &t)
-				Toggle(c, "Ital", &f)
+				CheckableTag(c, "Tag", t)
+				CheckableTag(c, "Tag2", f)
+				Toggle(c, "Bold", t)
+				Toggle(c, "Ital", f)
 			}, layout.Gap(8))
-			ToggleGroup(c, &sel, opts)
-			s := "12"
-			OTP(c, &s, 4)
-			cb := Checkbox(c, "Focus", &t)
+			ToggleGroup(c, sel, opts)
+			s := NewSignal[string]("12")
+			OTP(c, s, 4)
+			cb := Checkbox(c, "Focus", t)
 			*focus = cb.n.id
 		}, layout.Gap(6), layout.Pad(10))
 	}
@@ -246,29 +253,29 @@ func TestG1TokenOverridesAreScoped(t *testing.T) {
 	}{
 		{"Button", theme.Components{Button: theme.ButtonToken{DefaultBg: mark}}, func(c *Context) ID { return Button(c, "B").ID() }},
 		{"Input", theme.Components{Input: theme.InputToken{Bg: mark}}, func(c *Context) ID {
-			s := "x"
-			return Input(c, &s).Width(120).box.id
+			s := NewSignal[string]("x")
+			return Input(c, s).Width(120).box.id
 		}},
 		{"Select", theme.Components{Select: theme.SelectToken{SelectorBg: mark}}, func(c *Context) ID {
-			v := "a"
-			return Select(c, &v, Opts("a", "b")).Width(120).n.id
+			v := NewSignal[string]("a")
+			return Select(c, v, Opts("a", "b")).Width(120).n.id
 		}},
 		{"MultiSelect", theme.Components{Select: theme.SelectToken{MultipleItemBg: mark}}, func(c *Context) ID {
-			v := []string{"a"}
-			return MultiSelect(c, &v, Opts("a", "b")).Width(160).box.n.id
+			v := NewSignal[[]string]([]string{"a"})
+			return MultiSelect(c, v, Opts("a", "b")).Width(160).box.n.id
 		}},
 		{"Checkbox", theme.Components{Checkbox: theme.CheckboxToken{CheckedBg: mark}}, func(c *Context) ID {
-			on := true
-			return Checkbox(c, "C", &on).n.id
+			on := NewSignal[bool](true)
+			return Checkbox(c, "C", on).n.id
 		}},
 		{"Radio", theme.Components{Radio: theme.RadioToken{DotColor: mark}}, func(c *Context) ID { return Radio(c, "R", true).n.id }},
 		{"Switch", theme.Components{Switch: theme.SwitchToken{OnBg: mark}}, func(c *Context) ID {
-			on := true
-			return Switch(c, &on).n.id
+			on := NewSignal[bool](true)
+			return Switch(c, on).n.id
 		}},
 		{"Segmented", theme.Components{Segmented: theme.SegmentedToken{TrackBg: mark}}, func(c *Context) ID {
-			v := "a"
-			return Segmented(c, &v, Opts("a", "b")).n.id
+			v := NewSignal[string]("a")
+			return Segmented(c, v, Opts("a", "b")).n.id
 		}},
 	}
 	for _, tc := range cases {
@@ -299,8 +306,8 @@ func TestG1ButtonAliasRadius(t *testing.T) {
 		ConfigProvider(c).Components(theme.Components{Button: theme.ButtonToken{Alias: theme.Alias{BorderRadius: 13}}}).Body(func() {
 			Column(c, func() {
 				b = Button(c, "B").ID()
-				s := ""
-				in = Input(c, &s).Width(100).box.id
+				s := NewSignal[string]("")
+				in = Input(c, s).Width(100).box.id
 			})
 		})
 	}, DriverOptions{Width: 400, Height: 300})

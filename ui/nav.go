@@ -1878,10 +1878,10 @@ const (
 )
 
 type pagerState struct {
-	jump    string // quick jumper / simple pager input
-	focused bool   // the input had focus last frame (jump on blur)
-	dirty   bool   // edited since the last jump
-	shown   int    // page shown in the simple pager input
+	jump    *Signal[string] // quick jumper / simple pager input
+	focused bool            // the input had focus last frame (jump on blur)
+	dirty   bool            // edited since the last jump
+	shown   int             // page shown in the simple pager input
 }
 
 // Pagination adds a pager bound to *page (1-based).
@@ -2299,7 +2299,7 @@ func (p *PaginationW) Show() *PaginationW {
 		if p.ps == nil || p.simple {
 			return
 		}
-		v := strconv.Itoa(*p.ps)
+		v := draftSignal[string](strconv.Itoa(*p.ps))
 		var opts []Option
 		selW := float32(110)
 		list := p.sizeList
@@ -2311,12 +2311,12 @@ func (p *PaginationW) Show() *PaginationW {
 			opts = append(opts, Option{Label: lb, Value: strconv.Itoa(n)})
 			selW = max(selW, entTextW(c, lb, c.Theme.FontSize, text.Regular)+48) // longer translations
 		}
-		sel := Select(c, &v, opts).Width(selW).Size(p.ctlSize()).A11yLabel(loc.A11y.PageSize)
+		sel := Select(c, v, opts).Width(selW).Size(p.ctlSize()).A11yLabel(loc.A11y.PageSize)
 		if allOff {
 			sel.Disabled(true)
 		}
 		if sel.Changed() {
-			n, _ := strconv.Atoi(v)
+			n, _ := strconv.Atoi(v.Get(p.c))
 			*p.ps = n
 			*p.page = 1
 			p.changed = true
@@ -2406,7 +2406,7 @@ func (p *PaginationW) ctlSize() ControlSize {
 // pager: Enter (or leaving it) jumps to the typed page.
 func (p *PaginationW) pagerInput(st *pagerState, pages int, width float32, name string) bool {
 	c := p.c
-	in := Input(c, &st.jump).Width(width).A11yLabel(name).Size(p.ctlSize())
+	in := Input(c, st.jump).Width(width).A11yLabel(name).Size(p.ctlSize())
 	m := float32(8)
 	if p.small {
 		m = 4
@@ -2426,7 +2426,7 @@ func (p *PaginationW) pagerInput(st *pagerState, pages int, width float32, name 
 		return false
 	}
 	st.dirty = false
-	if n, err := strconv.Atoi(strings.TrimSpace(st.jump)); err == nil {
+	if n, err := strconv.Atoi(strings.TrimSpace(st.jump.Get(p.c))); err == nil {
 		p.goTo(n, pages)
 	}
 	return true
@@ -2437,7 +2437,7 @@ func (p *PaginationW) quickJumper(pages int) {
 	c, th := p.c, p.th
 	loc := c.Locale()
 	Row(c, func() {
-		st := State[pagerState](c, hashID(c.cur.id, "pager-jump"), nil)
+		st := State[pagerState](c, hashID(c.cur.id, "pager-jump"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
 		col := th.Text
 		if p.disabled {
 			col = th.TextDisabled
@@ -2449,7 +2449,7 @@ func (p *PaginationW) quickJumper(pages int) {
 			w = tk.QuickJumperInputWidthSM
 		}
 		if p.pagerInput(st, pages, w, c.Locale().Pagination.Jump) {
-			st.jump = "" // the box clears after jumping
+			st.jump.Set("") // the box clears after jumping
 		}
 		Text(c, loc.PageSuffix).NoWrap().Color(col)
 		if p.goButton {
@@ -2463,10 +2463,11 @@ func (p *PaginationW) quickJumper(pages int) {
 				b.Disabled(true)
 			}
 			if b.Clicked() {
-				if n, err := strconv.Atoi(strings.TrimSpace(st.jump)); err == nil {
+				if n, err := strconv.Atoi(strings.TrimSpace(st.jump.Get(p.c))); err == nil {
 					p.goTo(n, pages)
 				}
-				st.jump, st.dirty = "", false
+				st.jump.Set("")
+				st.dirty = false
 			}
 		}
 	}, layout.Middle(), layout.Margin(geom.Insets{Left: 8}))
@@ -2487,9 +2488,10 @@ func (p *PaginationW) simplePager(pages int) {
 				Layout(layout.Margin(geom.Insets{Left: m, Right: m}))
 			return
 		}
-		st := State[pagerState](c, hashID(c.cur.id, "pager-simple"), nil)
-		if !st.focused && (st.shown != *p.page || st.jump == "") {
-			st.jump, st.shown = strconv.Itoa(*p.page), *p.page
+		st := State[pagerState](c, hashID(c.cur.id, "pager-simple"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
+		if !st.focused && (st.shown != *p.page || st.jump.Get(p.c) == "") {
+			st.jump.Set(strconv.Itoa(*p.page))
+			st.shown = *p.page
 		}
 		tk := &th.Components.Pagination
 		w := tk.QuickJumperInputWidth // antd simple-pager input: quickJumperInputWidth
@@ -2497,7 +2499,8 @@ func (p *PaginationW) simplePager(pages int) {
 			w = tk.QuickJumperInputWidthSM
 		}
 		if p.pagerInput(st, pages, w, c.Locale().Pagination.Current) || !st.focused {
-			st.jump, st.shown = strconv.Itoa(*p.page), *p.page
+			st.jump.Set(strconv.Itoa(*p.page))
+			st.shown = *p.page
 		}
 		Text(c, "/").NoWrap().Color(col).Layout(layout.Margin(geom.Insets{Right: map[bool]float32{true: 4, false: 8}[p.small]})).n.aHidden = true
 		Text(c, strconv.Itoa(pages)).NoWrap().Color(col)

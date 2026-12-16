@@ -125,7 +125,7 @@ func TestAddThroughUI(t *testing.T) {
 
 	if l.editing {
 		_ = d.SavePNG(filepath.Join(t.TempDir(), "fail.png"))
-		t.Fatalf("editor still open: amt=%v cat=%q note=%q", l.editAmt, l.editCat, l.editNote)
+		t.Fatalf("editor still open: amt=%v cat=%q note=%q", l.editAmt.Peek(), l.editCat.Peek(), l.editNote.Peek())
 	}
 	if len(s.Entries) != before+1 {
 		t.Fatalf("entries %d, want %d", len(s.Entries), before+1)
@@ -173,8 +173,8 @@ func TestShortcutActions(t *testing.T) {
 	d.Settle()
 	d.Type("午饭")
 	d.Settle()
-	if l.search != "午饭" {
-		t.Fatalf("search %q after CmdOrCtrl+F and typing", l.search)
+	if l.search.Peek() != "午饭" {
+		t.Fatalf("search %q after CmdOrCtrl+F and typing", l.search.Peek())
 	}
 
 	l.newEntry() // CmdOrCtrl+N
@@ -185,10 +185,10 @@ func TestShortcutActions(t *testing.T) {
 	if _, ok := d.FindText("记一笔"); !ok {
 		t.Error("no editor title")
 	}
-	l.editNote = "draft"
+	l.editNote.Set("draft")
 	l.newEntry() // again while open: keeps the draft
 	l.findEntries()
-	if l.editNote != "draft" || l.focusSearch {
+	if l.editNote.Peek() != "draft" || l.focusSearch {
 		t.Fatal("shortcuts acted behind the open editor")
 	}
 }

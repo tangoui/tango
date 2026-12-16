@@ -170,10 +170,10 @@ func TestG5VirtualTreeRTLKeys(t *testing.T) {
 }
 
 func TestG5TreeSelectRTL(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	var w *TreeSelectW
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { w = TreeSelect(c, &v, tsTestTree).Width(240) })
+		g5Dir(c, true, func() { w = TreeSelect(c, v, tsTestTree).Width(240) })
 	}, DriverOptions{Width: 600, Height: 500})
 	d.Frame()
 	d.Click(d.r.c.rects[w.n.id].Center())
@@ -197,8 +197,8 @@ func TestG5TreeSelectRTL(t *testing.T) {
 	}
 	// A press at the right edge hits the switcher (collapses, no pick).
 	d.Click(geom.Pt(row.Right()-10, row.Y+row.H/2))
-	if _, ok := d.Find("杭州市"); ok || v != "" {
-		t.Fatalf("switcher press at the start edge should collapse (v=%q)", v)
+	if _, ok := d.Find("杭州市"); ok || v.Peek() != "" {
+		t.Fatalf("switcher press at the start edge should collapse (v=%q)", v.Peek())
 	}
 	d.Key(input.KeyLeft, 0)  // expand again
 	d.Key(input.KeyLeft, 0)  // to 杭州市
@@ -210,10 +210,10 @@ func TestG5TreeSelectRTL(t *testing.T) {
 }
 
 func TestG5CascaderRTL(t *testing.T) {
-	var val []string
+	var val = NewSignal[[]string](nil)
 	var w *CascaderW
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { w = Cascader(c, &val, casTestOpts).Placeholder("地区").Width(200) })
+		g5Dir(c, true, func() { w = Cascader(c, val, casTestOpts).Placeholder("地区").Width(200) })
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Frame()
 	d.ClickLabel("地区")
@@ -240,9 +240,9 @@ func TestG5CascaderRTL(t *testing.T) {
 
 func TestG5TransferRTL(t *testing.T) {
 	items := []TransferItem{{Key: "a", Title: "alpha"}, {Key: "b", Title: "beta"}}
-	target := []string{"b"}
+	target := NewSignal[[]string]([]string{"b"})
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { Transfer(c, items, &target) })
+		g5Dir(c, true, func() { Transfer(c, items, target) })
 	}, DriverOptions{Width: 800, Height: 400})
 	d.Frame()
 	src, dst := mustFind(t, d, "alpha"), mustFind(t, d, "beta")
@@ -263,10 +263,10 @@ func TestG5TransferRTL(t *testing.T) {
 // TestG5ShadItemRTL: the shadcn tree / cascader item mirrors its chevron,
 // checkbox and text.
 func TestG5ShadItemRTL(t *testing.T) {
-	var val []string
-	var multi [][]string
+	var val = NewSignal[[]string](nil)
+	var multi = NewSignal[[][]string](nil)
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { Cascader(c, &val, casTestOpts).Multiple(&multi).Placeholder("地区").Width(200) })
+		g5Dir(c, true, func() { Cascader(c, val, casTestOpts).Multiple(multi).Placeholder("地区").Width(200) })
 	}, DriverOptions{Width: 600, Height: 400, Theme: theme.Shadcn()})
 	d.Frame()
 	d.ClickLabel("地区")

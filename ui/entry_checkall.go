@@ -18,15 +18,16 @@ func (w *CheckAllW) Changed() bool { return w.changed }
 // options is selected) above a checkbox group bound to *selected. Disabled
 // options keep their state. Changed on the result reports a selection
 // change.
-func CheckAll(c *Context, selected *[]string, opts []Option) *CheckAllW {
+func CheckAll(c *Context, selected *Signal[[]string], opts []Option) *CheckAllW {
 	return &CheckAllW{changed: checkAll(c, c.Locale().SelectAll, selected, opts)}
 }
 
-func checkAll(c *Context, label string, selected *[]string, opts []Option) bool {
+func checkAll(c *Context, label string, selected *Signal[[]string], opts []Option) bool {
 	changed := false
 	Column(c, func() {
 		enabled, on := 0, 0
-		in := newSelIndex(selected)
+		values := selected.Get(c)
+		in := newSelIndex(&values)
 		for _, o := range opts {
 			if o.Disabled {
 				continue
@@ -37,10 +38,9 @@ func checkAll(c *Context, label string, selected *[]string, opts []Option) bool 
 			}
 		}
 		all := enabled > 0 && on == enabled
-		v := all
-		if Checkbox(c, label, &v).Indeterminate(on > 0 && !all).Disabled(enabled == 0).Changed() {
+		if checkbox(c, label, all).Indeterminate(on > 0 && !all).Disabled(enabled == 0).Changed() {
 			changed = true
-			*selected = caSetAll(*selected, opts, !all)
+			selected.Set(caSetAll(selected.Get(c), opts, !all))
 		}
 		if CheckboxGroup(c, selected, opts).Changed() {
 			changed = true

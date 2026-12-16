@@ -29,10 +29,10 @@ func g2Near(a, b float32) bool { return a-b < 0.75 && b-a < 0.75 }
 // TestG2SliderRTL: min at the right, pointer ↔ value mirrored, the filled
 // part from the right, arrow keys toward the max side (Left) increase.
 func TestG2SliderRTL(t *testing.T) {
-	v := 20.0
+	v := NewSignal[float64](20.0)
 	var w *SliderW
 	d := g2Driver(func(c *Context) {
-		Column(c, func() { w = Slider(c, &v, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
+		Column(c, func() { w = Slider(c, v, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
 	})
 	tr := p2bRect(t, d, w.track)
 	h := p2bRect(t, d, w.thumbs[0])
@@ -52,8 +52,8 @@ func TestG2SliderRTL(t *testing.T) {
 	}
 	// A rail press at 70% from the right edge.
 	d.Click(geom.Pt(tr.Right()-sliderPad-(tr.W-2*sliderPad)*0.7, tr.Y+11))
-	if v != 70 {
-		t.Fatalf("rail press: v = %v, want 70", v)
+	if v.Peek() != 70 {
+		t.Fatalf("rail press: v = %v, want 70", v.Peek())
 	}
 	keys := []struct {
 		k    input.Key
@@ -62,18 +62,18 @@ func TestG2SliderRTL(t *testing.T) {
 	for _, k := range keys {
 		d.Key(k.k, 0)
 		d.Settle()
-		if v != k.want {
-			t.Fatalf("key %v: v = %v, want %v", k.k, v, k.want)
+		if v.Peek() != k.want {
+			t.Fatalf("key %v: v = %v, want %v", k.k, v.Peek(), k.want)
 		}
 	}
 }
 
 // TestG2SliderLTRKeys keeps LTR: Right increases.
 func TestG2SliderLTRKeys(t *testing.T) {
-	v := 50.0
+	v := NewSignal[float64](50.0)
 	var w *SliderW
 	d := NewDriver(func(c *Context) {
-		w = Slider(c, &v, 0, 100).Layout(layout.W(300))
+		w = Slider(c, v, 0, 100).Layout(layout.W(300))
 	}, DriverOptions{Width: 400, Height: 200})
 	d.Settle()
 	d.Click(p2bRect(t, d, w.thumbs[0]).Center())
@@ -83,18 +83,19 @@ func TestG2SliderLTRKeys(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if v != 51 {
-		t.Fatalf("LTR keys: v = %v, want 51", v)
+	if v.Peek() != 51 {
+		t.Fatalf("LTR keys: v = %v, want 51", v.Peek())
 	}
 }
 
 // TestG2SliderRangeRTLDrag: dragging the end handle toward the left
 // increases it.
 func TestG2SliderRangeRTLDrag(t *testing.T) {
-	lo, hi := 20.0, 60.0
+	lo := NewSignal[float64](20.0)
+	hi := NewSignal[float64](60.0)
 	var w *SliderW
 	d := g2Driver(func(c *Context) {
-		Column(c, func() { w = SliderRange(c, &lo, &hi, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
+		Column(c, func() { w = SliderRange(c, lo, hi, 0, 100).Layout(layout.W(412)) }, layout.Pad(20))
 	})
 	tr := p2bRect(t, d, w.track)
 	h1 := p2bRect(t, d, w.thumbs[1])
@@ -103,8 +104,8 @@ func TestG2SliderRangeRTLDrag(t *testing.T) {
 	}
 	x80 := tr.Right() - sliderPad - (tr.W-2*sliderPad)*0.8
 	d.Drag(h1.Center(), geom.Pt(x80, h1.Center().Y))
-	if hi != 80 || lo != 20 {
-		t.Fatalf("drag: lo %v hi %v", lo, hi)
+	if hi.Peek() != 80 || lo.Peek() != 20 {
+		t.Fatalf("drag: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 }
 
@@ -115,9 +116,9 @@ func TestG2DateGridRTL(t *testing.T) {
 	if !dtMoveCursorOK() {
 		t.Fatal("dtMoveCursor")
 	}
-	val := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	val := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
 	var w *DatePickerPanelW
-	d := g2Driver(func(c *Context) { w = DatePickerPanel(c, &val) })
+	d := g2Driver(func(c *Context) { w = DatePickerPanel(c, val) })
 	sun, ok1 := d.Find("2026-01-04")
 	mon, ok2 := d.Find("2026-01-05")
 	if !ok1 || !ok2 {
@@ -133,8 +134,8 @@ func TestG2DateGridRTL(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if want := time.Date(2026, 1, 16, 0, 0, 0, 0, time.UTC); !val.Equal(want) {
-		t.Fatalf("Left+Enter picked %v, want %v", val, want)
+	if want := time.Date(2026, 1, 16, 0, 0, 0, 0, time.UTC); !val.Peek().Equal(want) {
+		t.Fatalf("Left+Enter picked %v, want %v", val.Peek(), want)
 	}
 }
 
@@ -152,7 +153,7 @@ func dtMoveCursorOK() bool {
 func TestG2DateRangeStripRTL(t *testing.T) {
 	a := time.Date(2026, 1, 13, 0, 0, 0, 0, time.UTC)
 	b := time.Date(2026, 1, 16, 0, 0, 0, 0, time.UTC)
-	d := g2Driver(func(c *Context) { RangePicker(c, &[2]time.Time{a, b}).Open() })
+	d := g2Driver(func(c *Context) { RangePicker(c, NewSignal[[2]time.Time]([2]time.Time{a, b})).Open() })
 	cell, ok := d.Find("2026-01-13")
 	if !ok {
 		t.Fatal("start day not found")
@@ -176,9 +177,9 @@ func TestG2DateRangeStripRTL(t *testing.T) {
 // TestG2RangePickerRTLField: the start end is at the right (press on the
 // right half opens the start), the calendar icon at the left.
 func TestG2RangePickerRTLField(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *RangePickerW
-	d := g2Driver(func(c *Context) { w = RangePicker(c, &v) })
+	d := g2Driver(func(c *Context) { w = RangePicker(c, v) })
 	r := d.r.c.rects[w.n.id]
 	d.Click(geom.Pt(r.Right()-30, r.Y+r.H/2))
 	if !w.IsOpen() || w.st.active != 0 {
@@ -195,9 +196,9 @@ func TestG2RangePickerRTLField(t *testing.T) {
 
 // TestG2DatePickerRTLField: icon / clear rect at the left in RTL.
 func TestG2DatePickerRTLField(t *testing.T) {
-	v := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
+	v := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
 	var w *DatePickerW
-	d := g2Driver(func(c *Context) { w = DatePicker(c, &v) })
+	d := g2Driver(func(c *Context) { w = DatePicker(c, v) })
 	r := d.r.c.rects[w.n.id]
 	if cr := w.st.clearR; !g2Near(cr.X, r.X+11) {
 		t.Fatalf("clear rect %v, want x %v", cr, r.X+11)
@@ -206,8 +207,8 @@ func TestG2DatePickerRTLField(t *testing.T) {
 
 // TestG2TimeColumnsStayLTR: hh / mm / ss read left to right in RTL (Q5).
 func TestG2TimeColumnsStayLTR(t *testing.T) {
-	v := time.Date(2026, 1, 15, 10, 20, 30, 0, time.UTC)
-	d := g2Driver(func(c *Context) { TimePanel(c, &v) })
+	v := NewSignal[time.Time](time.Date(2026, 1, 15, 10, 20, 30, 0, time.UTC))
+	d := g2Driver(func(c *Context) { TimePanel(c, v) })
 	h, ok1 := d.Find("h10")
 	m, ok2 := d.Find("m20")
 	s, ok3 := d.Find("s30")
@@ -222,8 +223,8 @@ func TestG2TimeColumnsStayLTR(t *testing.T) {
 // TestG2CalendarRTL: first weekday at the right; Left moves to the next
 // day.
 func TestG2CalendarRTL(t *testing.T) {
-	val := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	d := g2Driver(func(c *Context) { Calendar(c, &val).Card() })
+	val := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
+	d := g2Driver(func(c *Context) { Calendar(c, val).Card() })
 	sun, ok1 := d.Find("2026-01-04")
 	mon, ok2 := d.Find("2026-01-05")
 	if !ok1 || !ok2 || !(sun.X > mon.X) {
@@ -234,29 +235,29 @@ func TestG2CalendarRTL(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if val.Day() != 16 {
-		t.Fatalf("Left+Enter in RTL picked %v, want the 16th", val)
+	if val.Peek().Day() != 16 {
+		t.Fatalf("Left+Enter in RTL picked %v, want the 16th", val.Peek())
 	}
 }
 
 // TestG2ColorHueRTL: the hue bar starts at the right; Left increases.
 func TestG2ColorHueRTL(t *testing.T) {
-	col := theme.FromHSV(theme.HSV{H: 180, S: 1, V: 1})
-	d := g2Driver(func(c *Context) { ColorPickerPanel(c, &col) })
+	col := NewSignal[theme.Color](theme.FromHSV(theme.HSV{H: 180, S: 1, V: 1}))
+	d := g2Driver(func(c *Context) { ColorPickerPanel(c, col) })
 	bar := mustFind(t, d, d.r.c.Locale().ColorPicker.Hue)
 	// Press near the right end: hue near 0.
 	d.Click(geom.Pt(bar.Right()-9, bar.Y+bar.H/2))
 	d.Settle()
-	h0 := theme.ToHSVA(col).H
+	h0 := theme.ToHSVA(col.Peek()).H
 	if h0 > 20 && h0 < 340 {
 		t.Fatalf("press at the right end: hue %v, want ≈0", h0)
 	}
 	d.Click(geom.Pt(bar.X+bar.W/2, bar.Y+bar.H/2))
 	d.Settle()
-	h1 := theme.ToHSVA(col).H
+	h1 := theme.ToHSVA(col.Peek()).H
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if h2 := theme.ToHSVA(col).H; !(h2 > h1) {
+	if h2 := theme.ToHSVA(col.Peek()).H; !(h2 > h1) {
 		t.Fatalf("Left in RTL: hue %v -> %v, want an increase", h1, h2)
 	}
 }
@@ -264,9 +265,9 @@ func TestG2ColorHueRTL(t *testing.T) {
 // TestG2UploadListRTL: the remove button sits at the inline end (left) of
 // the file row and the progress bar fills from the right.
 func TestG2UploadListRTL(t *testing.T) {
-	files := []UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "uploading", Percent: 50}}
+	files := NewSignal[[]UploadFile]([]UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "uploading", Percent: 50}})
 	d := g2Driver(func(c *Context) {
-		Column(c, func() { Upload(c, &files) }, layout.W(400))
+		Column(c, func() { Upload(c, files) }, layout.W(400))
 	})
 	rr := mustFind(t, d, d.r.c.Locale().RemoveItem("a.txt"))
 	row := mustFind(t, d, "a.txt")
@@ -292,25 +293,27 @@ func TestG2UploadListRTL(t *testing.T) {
 // TestG2MirrorCheck: the node layout of the G2 components mirrors in RTL
 // (time columns are an LTR scope and skipped).
 func TestG2MirrorCheck(t *testing.T) {
-	val := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	rv := [2]time.Time{val, val.AddDate(0, 0, 5)}
-	v, lo, hi := 30.0, 20.0, 60.0
-	col := theme.Hex("#1677ff")
-	files := []UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "error"}}
+	val := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
+	rv := NewSignal[[2]time.Time]([2]time.Time{val.Peek(), val.Peek().AddDate(0, 0, 5)})
+	v := NewSignal[float64](30.0)
+	lo := NewSignal[float64](20.0)
+	hi := NewSignal[float64](60.0)
+	col := NewSignal[theme.Color](theme.Hex("#1677ff"))
+	files := NewSignal[[]UploadFile]([]UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "error"}})
 	pages := map[string]func(c *Context){
-		"panel":    func(c *Context) { DatePickerPanel(c, &val) },
-		"calendar": func(c *Context) { Calendar(c, &val).Card() },
-		"calfull":  func(c *Context) { Calendar(c, &val) },
+		"panel":    func(c *Context) { DatePickerPanel(c, val) },
+		"calendar": func(c *Context) { Calendar(c, val).Card() },
+		"calfull":  func(c *Context) { Calendar(c, val) },
 		"slider": func(c *Context) {
 			Column(c, func() {
-				Slider(c, &v, 0, 100)
-				SliderRange(c, &lo, &hi, 0, 100).Marks(map[float64]string{0: "0", 50: "50"})
+				Slider(c, v, 0, 100)
+				SliderRange(c, lo, hi, 0, 100).Marks(map[float64]string{0: "0", 50: "50"})
 			}, layout.W(400))
 		},
-		"color":  func(c *Context) { ColorPickerPanel(c, &col) },
-		"upload": func(c *Context) { Column(c, func() { Upload(c, &files) }, layout.W(400)) },
-		"range":  func(c *Context) { RangePicker(c, &rv).Open() },
-		"time":   func(c *Context) { TimePanel(c, &val) },
+		"color":  func(c *Context) { ColorPickerPanel(c, col) },
+		"upload": func(c *Context) { Column(c, func() { Upload(c, files) }, layout.W(400)) },
+		"range":  func(c *Context) { RangePicker(c, rv).Open() },
+		"time":   func(c *Context) { TimePanel(c, val) },
 	}
 	for name, p := range pages {
 		for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {

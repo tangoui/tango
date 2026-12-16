@@ -34,7 +34,7 @@ type TimeRangePickerW struct {
 
 	c          *Context
 	n          *node
-	val        *[2]time.Time
+	val        *Signal[[2]time.Time]
 	st         *dtTimeRangeState
 	loc        *Locale
 	ph         [2]string
@@ -70,7 +70,7 @@ type TimeRangePickerW struct {
 // "separator", "use12Hours", "hourStep", "minuteStep", "secondStep",
 // "allowClear", "width", "size", "variant", "hideDisabledOptions",
 // "placeholder" ([2]string), "placement", "order".
-func TimeRangePicker(c *Context, val *[2]time.Time) *TimeRangePickerW {
+func TimeRangePicker(c *Context, val *Signal[[2]time.Time]) *TimeRangePickerW {
 	loc := c.Locale()
 	w := &TimeRangePickerW{c: c, val: val, loc: loc, format: "15:04:05", sep: loc.RangeSeparator,
 		ph:     [2]string{loc.TimePicker.StartTime, loc.TimePicker.EndTime},
@@ -120,7 +120,7 @@ func (w *TimeRangePickerW) semantics(s *a11y.Node) {
 		s.Name = w.ph[0] + " " + w.sep + " " + w.ph[1]
 	}
 	if w.hasValue() {
-		s.Value = w.text(w.val[0]) + " " + w.sep + " " + w.text(w.val[1])
+		s.Value = w.text(w.val.Get(w.c)[0]) + " " + w.sep + " " + w.text(w.val.Get(w.c)[1])
 	}
 	if w.status == "error" {
 		s.States |= a11y.Invalid
@@ -227,7 +227,7 @@ func (w *TimeRangePickerW) shown() [2]time.Time {
 	if w.st.pop.open {
 		return w.st.draft
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // parse reads typed text of end i; disabled clocks are rejected.
@@ -260,7 +260,9 @@ func (w *TimeRangePickerW) typed(t time.Time) {
 }
 
 func (w *TimeRangePickerW) isDisabled() bool { return w.disabled || w.n.disabled }
-func (w *TimeRangePickerW) hasValue() bool   { return !w.val[0].IsZero() || !w.val[1].IsZero() }
+func (w *TimeRangePickerW) hasValue() bool {
+	return !w.val.Get(w.c)[0].IsZero() || !w.val.Get(w.c)[1].IsZero()
+}
 
 func (w *TimeRangePickerW) layout() string {
 	if w.clock.use12 && !w.formatSet {
@@ -291,7 +293,7 @@ func (w *TimeRangePickerW) open(seg int) {
 	st := w.st
 	st.pop.open = true
 	st.active = seg
-	st.draft = *w.val
+	st.draft = w.val.Get(w.c)
 	for i := range st.ts {
 		st.ts[i].syncAll()
 		st.ts[i].col = 0
@@ -310,8 +312,8 @@ func (w *TimeRangePickerW) commit() {
 	if dtClockOf(b) < dtClockOf(a) && !w.noOrder {
 		a, b = b, a
 	}
-	if !a.Equal(w.val[0]) || !b.Equal(w.val[1]) {
-		*w.val = [2]time.Time{a, b}
+	if !a.Equal(w.val.Get(w.c)[0]) || !b.Equal(w.val.Get(w.c)[1]) {
+		w.val.Set([2]time.Time{a, b})
 		w.changed = true
 	}
 	st.pop.open = false
@@ -364,7 +366,7 @@ func (w *TimeRangePickerW) finish() {
 		return
 	}
 	if w.ia.Clicked && w.allowClear && w.hasValue() && st.clearR.Expand(3).Contains(c.pointerPos()) {
-		*w.val = [2]time.Time{}
+		w.val.Set([2]time.Time{})
 		w.changed = true
 		st.pop.open = false
 		c.invalid = true

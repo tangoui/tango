@@ -55,11 +55,11 @@ func dmEqual(a, b []time.Time) bool {
 
 func TestDateMultiplePicksSortedAndToggles(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var vals []time.Time
+		var vals = NewSignal[[]time.Time](nil)
 		changed := 0
 		var w *MultiDatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = MultiDatePicker(c, &vals).DisabledDate(dtWeekendDay)
+			w = MultiDatePicker(c, vals).DisabledDate(dtWeekendDay)
 			if w.Changed() {
 				changed++
 			}
@@ -71,8 +71,8 @@ func TestDateMultiplePicksSortedAndToggles(t *testing.T) {
 		p2aClick(t, d, "2026-01-20")
 		p2aClick(t, d, "2026-01-07")
 		p2aClick(t, d, "2026-01-15")
-		if !dmEqual(vals, dmDays(7, 15, 20)) || changed != 3 {
-			t.Fatalf("vals = %v changed %d", vals, changed)
+		if !dmEqual(vals.Peek(), dmDays(7, 15, 20)) || changed != 3 {
+			t.Fatalf("vals = %v changed %d", vals.Peek(), changed)
 		}
 		if !w.IsOpen() {
 			t.Fatal("multiple closed after a pick")
@@ -83,8 +83,8 @@ func TestDateMultiplePicksSortedAndToggles(t *testing.T) {
 		}
 		// Clicking a selected day removes it.
 		p2aClick(t, d, "2026-01-15")
-		if !dmEqual(vals, dmDays(7, 20)) {
-			t.Fatalf("toggle off: %v", vals)
+		if !dmEqual(vals.Peek(), dmDays(7, 20)) {
+			t.Fatalf("toggle off: %v", vals.Peek())
 		}
 		// Tags: one per date, in the trigger.
 		if len(w.box.labels) != 2 || w.box.labels[0] != "2026-01-07" || w.box.labels[1] != "2026-01-20" {
@@ -95,13 +95,13 @@ func TestDateMultiplePicksSortedAndToggles(t *testing.T) {
 		d.Key(input.KeyRight, 0)
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if !dmEqual(vals, dmDays(7, 16, 20)) {
-			t.Fatalf("keyboard toggle: %v", vals)
+		if !dmEqual(vals.Peek(), dmDays(7, 16, 20)) {
+			t.Fatalf("keyboard toggle: %v", vals.Peek())
 		}
 		d.Key(input.KeyBackspace, 0)
 		d.Settle()
-		if !dmEqual(vals, dmDays(7, 16)) {
-			t.Fatalf("backspace: %v", vals)
+		if !dmEqual(vals.Peek(), dmDays(7, 16)) {
+			t.Fatalf("backspace: %v", vals.Peek())
 		}
 		// Escape closes the panel.
 		d.Key(input.KeyEscape, 0)
@@ -119,11 +119,12 @@ func dtWeekendDay(d time.Time) bool {
 
 func TestDateMultipleMonthsYears(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var months, years []time.Time
+		var months = NewSignal[[]time.Time](nil)
+		var years = NewSignal[[]time.Time](nil)
 		var mw, yw *MultiDatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			mw = MultiDatePicker(c, &months).Picker(PickerMonth)
-			yw = MultiDatePicker(c, &years).Picker(PickerYear)
+			mw = MultiDatePicker(c, months).Picker(PickerMonth)
+			yw = MultiDatePicker(c, years).Picker(PickerYear)
 		})
 		loc := ZhCN
 		if mw.box.placeholder != loc.DatePicker.SelectMonth {
@@ -132,8 +133,8 @@ func TestDateMultipleMonthsYears(t *testing.T) {
 		p2aOpen(d, mw.box.n.id)
 		p2aClick(t, d, loc.Months[4])
 		p2aClick(t, d, loc.Months[1])
-		if !dmEqual(months, []time.Time{p2aDay(2026, 2, 1), p2aDay(2026, 5, 1)}) {
-			t.Fatalf("months = %v", months)
+		if !dmEqual(months.Peek(), []time.Time{p2aDay(2026, 2, 1), p2aDay(2026, 5, 1)}) {
+			t.Fatalf("months = %v", months.Peek())
 		}
 		if len(mw.box.labels) != 2 || mw.box.labels[0] != "2026-02" {
 			t.Fatalf("month tags %v", mw.box.labels)
@@ -143,24 +144,24 @@ func TestDateMultipleMonthsYears(t *testing.T) {
 		p2aOpen(d, yw.box.n.id)
 		p2aClick(t, d, "2024")
 		p2aClick(t, d, "2027")
-		if !dmEqual(years, []time.Time{p2aDay(2024, 1, 1), p2aDay(2027, 1, 1)}) {
-			t.Fatalf("years = %v", years)
+		if !dmEqual(years.Peek(), []time.Time{p2aDay(2024, 1, 1), p2aDay(2027, 1, 1)}) {
+			t.Fatalf("years = %v", years.Peek())
 		}
 	})
 }
 
 func TestDateMultipleNeedConfirm(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		vals := dmDays(5)
+		vals := NewSignal[[]time.Time](dmDays(5))
 		var w *MultiDatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = MultiDatePicker(c, &vals).NeedConfirm(true)
+			w = MultiDatePicker(c, vals).NeedConfirm(true)
 		})
 		p2aOpen(d, w.box.n.id)
 		p2aClick(t, d, "2026-01-12")
 		p2aClick(t, d, "2026-01-05")
-		if !dmEqual(vals, dmDays(5)) {
-			t.Fatalf("committed before OK: %v", vals)
+		if !dmEqual(vals.Peek(), dmDays(5)) {
+			t.Fatalf("committed before OK: %v", vals.Peek())
 		}
 		if !dmEqual(w.shown(), dmDays(12)) {
 			t.Fatalf("draft %v", w.shown())
@@ -168,33 +169,33 @@ func TestDateMultipleNeedConfirm(t *testing.T) {
 		// Escape drops the draft.
 		d.Key(input.KeyEscape, 0)
 		d.Settle()
-		if w.IsOpen() || !dmEqual(vals, dmDays(5)) {
-			t.Fatalf("escape: open=%v %v", w.IsOpen(), vals)
+		if w.IsOpen() || !dmEqual(vals.Peek(), dmDays(5)) {
+			t.Fatalf("escape: open=%v %v", w.IsOpen(), vals.Peek())
 		}
 		p2aOpen(d, w.box.n.id)
 		p2aClick(t, d, "2026-01-12")
 		p2aClick(t, d, ZhCN.OK)
-		if w.IsOpen() || !dmEqual(vals, dmDays(5, 12)) {
-			t.Fatalf("OK: open=%v %v", w.IsOpen(), vals)
+		if w.IsOpen() || !dmEqual(vals.Peek(), dmDays(5, 12)) {
+			t.Fatalf("OK: open=%v %v", w.IsOpen(), vals.Peek())
 		}
 	})
 }
 
 func TestDatePickerNeedConfirm(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := p2aDay(2026, 1, 5)
+		v := NewSignal[time.Time](p2aDay(2026, 1, 5))
 		changed := 0
 		var w *DatePickerW
 		d := p2aDriver(th, func(c *Context) {
-			w = DatePicker(c, &v).NeedConfirm(true)
+			w = DatePicker(c, v).NeedConfirm(true)
 			if w.Changed() {
 				changed++
 			}
 		})
 		p2aOpen(d, w.n.id)
 		p2aClick(t, d, "2026-01-14")
-		if !v.Equal(p2aDay(2026, 1, 5)) || !w.IsOpen() {
-			t.Fatalf("pick committed: %v open=%v", v, w.IsOpen())
+		if !v.Peek().Equal(p2aDay(2026, 1, 5)) || !w.IsOpen() {
+			t.Fatalf("pick committed: %v open=%v", v.Peek(), w.IsOpen())
 		}
 		if w.display() != "2026-01-14" {
 			t.Fatalf("draft display %q", w.display())
@@ -202,39 +203,39 @@ func TestDatePickerNeedConfirm(t *testing.T) {
 		// Closing drops the draft.
 		d.Key(input.KeyEscape, 0)
 		d.Settle()
-		if w.IsOpen() || !v.Equal(p2aDay(2026, 1, 5)) || w.display() != "2026-01-05" {
-			t.Fatalf("escape: open=%v v=%v %q", w.IsOpen(), v, w.display())
+		if w.IsOpen() || !v.Peek().Equal(p2aDay(2026, 1, 5)) || w.display() != "2026-01-05" {
+			t.Fatalf("escape: open=%v v=%v %q", w.IsOpen(), v.Peek(), w.display())
 		}
 		// OK commits.
 		p2aOpen(d, w.n.id)
 		p2aClick(t, d, "2026-01-14")
 		p2aClick(t, d, ZhCN.OK)
-		if !v.Equal(p2aDay(2026, 1, 14)) || w.IsOpen() || changed != 1 {
-			t.Fatalf("OK: v=%v open=%v changed=%d", v, w.IsOpen(), changed)
+		if !v.Peek().Equal(p2aDay(2026, 1, 14)) || w.IsOpen() || changed != 1 {
+			t.Fatalf("OK: v=%v open=%v changed=%d", v.Peek(), w.IsOpen(), changed)
 		}
 		// Keyboard: Enter drafts the cursor day, Enter again confirms.
 		p2aOpen(d, w.n.id)
 		d.Key(input.KeyRight, 0)
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if !v.Equal(p2aDay(2026, 1, 14)) || !w.IsOpen() {
-			t.Fatalf("first Enter committed: %v", v)
+		if !v.Peek().Equal(p2aDay(2026, 1, 14)) || !w.IsOpen() {
+			t.Fatalf("first Enter committed: %v", v.Peek())
 		}
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if !v.Equal(p2aDay(2026, 1, 15)) || w.IsOpen() {
-			t.Fatalf("second Enter: v=%v open=%v", v, w.IsOpen())
+		if !v.Peek().Equal(p2aDay(2026, 1, 15)) || w.IsOpen() {
+			t.Fatalf("second Enter: v=%v open=%v", v.Peek(), w.IsOpen())
 		}
 	})
 }
 
 func TestDateTimePickerDisabledDateAndPresets(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var v time.Time
+		var v = NewSignal[time.Time](*new(time.Time))
 		var w *DateTimePickerW
 		preset := time.Date(2026, 1, 9, 8, 30, 0, 0, time.UTC)
 		d := p2aDriver(th, func(c *Context) {
-			w = DateTimePicker(c, &v).DisabledDate(dtWeekendDay).
+			w = DateTimePicker(c, v).DisabledDate(dtWeekendDay).
 				Presets(DatePreset{Label: "周五上午", Value: preset})
 		})
 		p2aOpen(d, w.f.n.id)
@@ -245,23 +246,23 @@ func TestDateTimePickerDisabledDateAndPresets(t *testing.T) {
 		d.Type("2026-01-11 10:00:00")
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
-		if !v.IsZero() {
-			t.Fatalf("disabled day committed: %v", v)
+		if !v.Peek().IsZero() {
+			t.Fatalf("disabled day committed: %v", v.Peek())
 		}
 		p2aClick(t, d, "周五上午")
-		if !v.Equal(preset) || w.IsOpen() {
-			t.Fatalf("preset: %v open=%v", v, w.IsOpen())
+		if !v.Peek().Equal(preset) || w.IsOpen() {
+			t.Fatalf("preset: %v open=%v", v.Peek(), w.IsOpen())
 		}
 	})
 }
 
 func TestDateTimePickerDisabledTime(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := time.Date(2026, 1, 14, 10, 0, 0, 0, time.UTC)
+		v := NewSignal[time.Time](time.Date(2026, 1, 14, 10, 0, 0, 0, time.UTC))
 		var w *DateTimePickerW
 		var days []time.Time
 		d := p2aDriver(th, func(c *Context) {
-			w = DateTimePicker(c, &v).DisabledTime(func(day time.Time) DisabledTimes {
+			w = DateTimePicker(c, v).DisabledTime(func(day time.Time) DisabledTimes {
 				days = append(days, day)
 				if day.Day() == 15 {
 					// The 15th: nothing before 12:00, no odd minutes at noon.
@@ -284,27 +285,27 @@ func TestDateTimePickerDisabledTime(t *testing.T) {
 			t.Fatal("hour not disabled on the 15th")
 		}
 		p2aClick(t, d, ZhCN.OK)
-		if !v.Equal(time.Date(2026, 1, 14, 10, 0, 0, 0, time.UTC)) {
-			t.Fatalf("disabled clock committed: %v", v)
+		if !v.Peek().Equal(time.Date(2026, 1, 14, 10, 0, 0, 0, time.UTC)) {
+			t.Fatalf("disabled clock committed: %v", v.Peek())
 		}
 		p2aClick(t, d, "h12")
 		if n := dmNode(d, "m01"); n == nil || !n.disabled {
 			t.Fatal("odd minute at noon not disabled")
 		}
 		p2aClick(t, d, ZhCN.OK)
-		if !v.Equal(time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)) {
-			t.Fatalf("v = %v", v)
+		if !v.Peek().Equal(time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC)) {
+			t.Fatalf("v = %v", v.Peek())
 		}
 	})
 }
 
 func TestRangePickerDisabledTime(t *testing.T) {
 	p2aThemes(t, func(t *testing.T, th *theme.Theme) {
-		var r [2]time.Time
+		var r = NewSignal[[2]time.Time](*new([2]time.Time))
 		var w *RangePickerW
 		var ends []bool
 		d := p2aDriver(th, func(c *Context) {
-			w = RangePicker(c, &r).ShowTime().DisabledTime(func(day time.Time, end bool) DisabledTimes {
+			w = RangePicker(c, r).ShowTime().DisabledTime(func(day time.Time, end bool) DisabledTimes {
 				ends = append(ends, end)
 				if end {
 					return DisabledTimes{Hours: func(h int) bool { return h >= 18 }}
@@ -345,14 +346,14 @@ func TestRangePickerDisabledTime(t *testing.T) {
 			t.Fatal("OK enabled for a blocked range")
 		}
 		w.commitDraft()
-		if !r[0].IsZero() {
-			t.Fatalf("blocked range committed: %v", r)
+		if !r.Peek()[0].IsZero() {
+			t.Fatalf("blocked range committed: %v", r.Peek())
 		}
 		w.st.draft[0] = time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)
 		d.Settle()
 		p2aClick(t, d, ZhCN.OK)
-		if !r[0].Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) || !r[1].Equal(p2aDay(2026, 1, 8)) {
-			t.Fatalf("range = %v", r)
+		if !r.Peek()[0].Equal(time.Date(2026, 1, 5, 9, 0, 0, 0, time.UTC)) || !r.Peek()[1].Equal(p2aDay(2026, 1, 8)) {
+			t.Fatalf("range = %v", r.Peek())
 		}
 		seen := map[bool]bool{}
 		for _, e := range ends {
@@ -370,11 +371,11 @@ func TestCalendarRange(t *testing.T) {
 		th   *theme.Theme
 	}{{"ant", theme.AntDesign()}, {"element", theme.ElementPlus()}, {"shadcn", theme.Shadcn()}} {
 		t.Run(tc.name, func(t *testing.T) {
-			v := time.Time{}
+			v := NewSignal[time.Time](time.Time{})
 			changed := 0
 			d := p2aDriver(tc.th, func(c *Context) {
 				// Sunday-first weeks: Mar 1 (Sun) to Apr 11 (Sat), six weeks.
-				if Calendar(c, &v).Range(p2aDay(2026, 4, 11), p2aDay(2026, 3, 1)).Changed() {
+				if Calendar(c, v).Range(p2aDay(2026, 4, 11), p2aDay(2026, 3, 1)).Changed() {
 					changed++
 				}
 			})
@@ -385,15 +386,15 @@ func TestCalendarRange(t *testing.T) {
 				t.Fatal("range ends missing")
 			}
 			p2aClick(t, d, "2026-04-02")
-			if !v.Equal(p2aDay(2026, 4, 2)) || changed != 1 {
-				t.Fatalf("pick %v changed %d", v, changed)
+			if !v.Peek().Equal(p2aDay(2026, 4, 2)) || changed != 1 {
+				t.Fatalf("pick %v changed %d", v.Peek(), changed)
 			}
 		})
 	}
 	// Ranges not on week bounds: padded days are blocked.
-	v := time.Time{}
+	v := NewSignal[time.Time](time.Time{})
 	d := p2aDriver(theme.ElementPlus(), func(c *Context) {
-		Calendar(c, &v).Range(p2aDay(2026, 3, 4), p2aDay(2026, 3, 20))
+		Calendar(c, v).Range(p2aDay(2026, 3, 4), p2aDay(2026, 3, 20))
 	})
 	if dmNode(d, "2026-03-01") == nil {
 		t.Fatal("grid does not start with the range's week")
@@ -402,7 +403,7 @@ func TestCalendarRange(t *testing.T) {
 		t.Fatal("grid does not end with the range's week")
 	}
 	p2aClick(t, d, "2026-03-03")
-	if !v.IsZero() {
-		t.Fatalf("padding day picked: %v", v)
+	if !v.Peek().IsZero() {
+		t.Fatalf("padding day picked: %v", v.Peek())
 	}
 }

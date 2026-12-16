@@ -36,10 +36,10 @@ func fillOpts(n int) []Option {
 func TestVirtualSelectSingleFilterKeyboard(t *testing.T) {
 	opts := fillOpts(100000)
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		var w *VirtualSelectW
 		d := fillDriver(th, func(c *Context) {
-			w = VirtualSelect(c, &val, opts).Placeholder("pick").Filterable().Width(240)
+			w = VirtualSelect(c, val, opts).Placeholder("pick").Filterable().Width(240)
 			w.Changed()
 		})
 		if err := d.ClickLabel("pick"); err != nil {
@@ -63,8 +63,8 @@ func TestVirtualSelectSingleFilterKeyboard(t *testing.T) {
 		}
 		d.Key(input.KeyUp, 0)
 		d.Key(input.KeyEnter, 0)
-		if val != "99998" || w.IsOpen() {
-			t.Fatalf("Enter picked %q open=%v", val, w.IsOpen())
+		if val.Peek() != "99998" || w.IsOpen() {
+			t.Fatalf("Enter picked %q open=%v", val.Peek(), w.IsOpen())
 		}
 		// Filtering.
 		d.ClickLabel("pick")
@@ -76,22 +76,22 @@ func TestVirtualSelectSingleFilterKeyboard(t *testing.T) {
 			t.Fatal("non-matching option still shown")
 		}
 		d.ClickLabel("Item 012345")
-		if val != "12345" {
-			t.Fatalf("click picked %q", val)
+		if val.Peek() != "12345" {
+			t.Fatalf("click picked %q", val.Peek())
 		}
 	})
 }
 
 func TestVirtualSelectMultipleLimitCreateGroups(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		var vals []string
+		var vals = NewSignal[[]string](nil)
 		created := ""
 		groups := []VirtualOptionGroup{
 			{Label: "Fruits", Options: Opts("Apple", "Banana")},
 			{Label: "Veggies", Options: Opts("Carrot", "Daikon")},
 		}
 		d := fillDriver(th, func(c *Context) {
-			w := VirtualSelect(c, nil, nil).Groups(groups).Multiple(&vals).MaxCount(2).AllowCreate().Placeholder("multi").Width(300)
+			w := VirtualSelect(c, nil, nil).Groups(groups).Multiple(vals).MaxCount(2).AllowCreate().Placeholder("multi").Width(300)
 			if v, ok := w.Created(); ok {
 				created = v
 			}
@@ -102,21 +102,21 @@ func TestVirtualSelectMultipleLimitCreateGroups(t *testing.T) {
 		}
 		d.ClickLabel("Apple")
 		d.ClickLabel("Carrot")
-		if len(vals) != 2 {
-			t.Fatalf("vals = %v", vals)
+		if len(vals.Peek()) != 2 {
+			t.Fatalf("vals = %v", vals.Peek())
 		}
 		d.ClickLabel("Banana") // over the limit: ignored
-		if len(vals) != 2 {
-			t.Fatalf("limit not enforced: %v", vals)
+		if len(vals.Peek()) != 2 {
+			t.Fatalf("limit not enforced: %v", vals.Peek())
 		}
 		d.ClickLabel("Apple") // toggle off
-		if len(vals) != 1 || vals[0] != "Carrot" {
-			t.Fatalf("toggle off: %v", vals)
+		if len(vals.Peek()) != 1 || vals.Peek()[0] != "Carrot" {
+			t.Fatalf("toggle off: %v", vals.Peek())
 		}
 		d.Type("Elder")
 		d.Key(input.KeyEnter, 0)
-		if created != "Elder" || len(vals) != 2 || vals[1] != "Elder" {
-			t.Fatalf("create: created=%q vals=%v", created, vals)
+		if created != "Elder" || len(vals.Peek()) != 2 || vals.Peek()[1] != "Elder" {
+			t.Fatalf("create: created=%q vals=%v", created, vals.Peek())
 		}
 		// The created entry keeps its label as a tag.
 		if _, ok := d.Find("Elder"); !ok {
@@ -127,12 +127,12 @@ func TestVirtualSelectMultipleLimitCreateGroups(t *testing.T) {
 
 func TestVirtualSelectRemoteDebounce(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		var queries []string
 		var opts []Option
 		loading := false
 		d := fillDriver(th, func(c *Context) {
-			VirtualSelect(c, &val, opts).Placeholder("remote").Remote(func(q string) {
+			VirtualSelect(c, val, opts).Placeholder("remote").Remote(func(q string) {
 				queries = append(queries, q)
 				opts = Opts(q + " result")
 			}).Loading(loading).Width(240)
@@ -150,17 +150,17 @@ func TestVirtualSelectRemoteDebounce(t *testing.T) {
 		}
 		d.Settle()
 		d.ClickLabel("ab result")
-		if val != "ab result" {
-			t.Fatalf("val = %q", val)
+		if val.Peek() != "ab result" {
+			t.Fatalf("val = %q", val.Peek())
 		}
 	})
 }
 
 func TestVirtualSelectCustomRender(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		d := fillDriver(th, func(c *Context) {
-			VirtualSelect(c, &val, Opts("One", "Two")).Placeholder("custom").OptionRender(func(o Option, s VirtualOptionState) {
+			VirtualSelect(c, val, Opts("One", "Two")).Placeholder("custom").OptionRender(func(o Option, s VirtualOptionState) {
 				Text(c, "custom:"+o.Label)
 			}).Width(240)
 		})
@@ -169,8 +169,8 @@ func TestVirtualSelectCustomRender(t *testing.T) {
 			t.Fatal("custom content missing")
 		}
 		d.ClickLabel("Two")
-		if val != "Two" {
-			t.Fatalf("val = %q", val)
+		if val.Peek() != "Two" {
+			t.Fatalf("val = %q", val.Peek())
 		}
 	})
 }
@@ -179,9 +179,9 @@ func TestVirtualSelectCustomRender(t *testing.T) {
 // dropdown open and the list scrolled.
 func BenchmarkVirtualSelect100k(b *testing.B) {
 	opts := fillOpts(100000)
-	val := ""
+	val := NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
-		VirtualSelect(c, &val, opts).Placeholder("pick").Filterable().Width(240)
+		VirtualSelect(c, val, opts).Placeholder("pick").Filterable().Width(240)
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
 	d.ClickLabel("pick")

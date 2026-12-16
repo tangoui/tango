@@ -3,6 +3,7 @@ package mobile
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -53,23 +54,23 @@ func newPickerView(c *ui.Context, b binding) *PickerViewW {
 // ConfigProvider defaults ("mobile.PickerView", also read by the views of
 // Picker, CascadePickerView and DatePickerView): "visibleItemCount" (int,
 // at least 3).
-func PickerView(c *ui.Context, cols [][]ui.Option, value *[]string) *PickerViewW {
+func PickerView(c *ui.Context, cols [][]ui.Option, value *ui.Signal[[]string]) *PickerViewW {
 	return newPickerView(c, columnsBinding(cols, value))
 }
 
-func columnsBinding(cols [][]ui.Option, value *[]string) binding {
+func columnsBinding(cols [][]ui.Option, value *ui.Signal[[]string]) binding {
 	return binding{
 		cols: func([]int) [][]ui.Option { return cols },
 		read: func() []int {
 			sel := make([]int, len(cols))
 			for i, col := range cols {
-				if i < len(*value) {
-					sel[i] = indexOf(col, (*value)[i])
+				if i < len(value.Peek()) {
+					sel[i] = indexOf(col, (value.Peek())[i])
 				}
 			}
 			return sel
 		},
-		write: func(sel []int, cols [][]ui.Option) { *value = valuesOf(sel, cols) },
+		write: func(sel []int, cols [][]ui.Option) { value.Set(valuesOf(sel, cols)) },
 	}
 }
 
@@ -94,11 +95,11 @@ func valuesOf(sel []int, cols [][]ui.Option) []string {
 
 // CascadePickerView shows linked wheels for a tree of options (province /
 // city / district); value holds the Value path.
-func CascadePickerView(c *ui.Context, opts []ui.CascaderOption, value *[]string) *PickerViewW {
+func CascadePickerView(c *ui.Context, opts []ui.CascaderOption, value *ui.Signal[[]string]) *PickerViewW {
 	return newPickerView(c, cascadeBinding(opts, value))
 }
 
-func cascadeBinding(opts []ui.CascaderOption, value *[]string) binding {
+func cascadeBinding(opts []ui.CascaderOption, value *ui.Signal[[]string]) binding {
 	cols := func(sel []int) [][]ui.Option {
 		var out [][]ui.Option
 		level := opts
@@ -123,9 +124,9 @@ func cascadeBinding(opts []ui.CascaderOption, value *[]string) binding {
 			level := opts
 			for i := 0; len(level) > 0; i++ {
 				k := 0
-				if i < len(*value) {
+				if i < len(value.Peek()) {
 					for j, o := range level {
-						if o.Value == (*value)[i] {
+						if o.Value == (value.Peek())[i] {
 							k = j
 						}
 					}
@@ -135,7 +136,7 @@ func cascadeBinding(opts []ui.CascaderOption, value *[]string) binding {
 			}
 			return sel
 		},
-		write: func(sel []int, cols [][]ui.Option) { *value = valuesOf(sel, cols) },
+		write: func(sel []int, cols [][]ui.Option) { value.Set(valuesOf(sel, cols)) },
 	}
 }
 
@@ -153,7 +154,7 @@ const (
 // DatePickerView shows year / month / day (… hour / minute) wheels bound
 // to *value. Optional bounds are the earliest and latest selectable time
 // (default: ten years either side of the value).
-func DatePickerView(c *ui.Context, value *time.Time, p DatePrecision, bounds ...time.Time) *PickerViewW {
+func DatePickerView(c *ui.Context, value *ui.Signal[time.Time], p DatePrecision, bounds ...time.Time) *PickerViewW {
 	var lo, hi time.Time
 	if len(bounds) > 0 {
 		lo = bounds[0]
@@ -164,15 +165,17 @@ func DatePickerView(c *ui.Context, value *time.Time, p DatePrecision, bounds ...
 	return newPickerView(c, dateBinding(c, value, p, lo, hi))
 }
 
-func dateBinding(c *ui.Context, value *time.Time, p DatePrecision, lo, hi time.Time) binding {
-	if value.IsZero() {
-		*value = c.Now()
+func dateBinding(c *ui.Context, value *ui.Signal[time.Time], p DatePrecision, lo, hi time.Time) binding {
+	current := value.Get(c)
+	if current.IsZero() {
+		current = c.Now()
+		value.Set(current)
 	}
 	if lo.IsZero() {
-		lo = time.Date(value.Year()-10, 1, 1, 0, 0, 0, 0, value.Location())
+		lo = time.Date(current.Year()-10, 1, 1, 0, 0, 0, 0, current.Location())
 	}
 	if hi.IsZero() {
-		hi = time.Date(value.Year()+10, 12, 31, 23, 59, 0, 0, value.Location())
+		hi = time.Date(current.Year()+10, 12, 31, 23, 59, 0, 0, current.Location())
 	}
 	loc := c.Locale()
 	n := int(p) + 1
@@ -192,12 +195,12 @@ func dateBinding(c *ui.Context, value *time.Time, p DatePrecision, lo, hi time.T
 		names: names,
 		cols:  cols,
 		read: func() []int {
-			t := *value
+			t := value.Get(c)
 			sel := []int{t.Year() - lo.Year(), int(t.Month()) - 1, t.Day() - 1, t.Hour(), t.Minute()}
 			return sel[:n]
 		},
 		write: func(sel []int, _ [][]ui.Option) {
-			t := *value
+			t := value.Get(c)
 			y, m, d, h, mi := t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute()
 			y = lo.Year() + idx(sel, 0)
 			if n > 1 {
@@ -222,7 +225,7 @@ func dateBinding(c *ui.Context, value *time.Time, p DatePrecision, lo, hi time.T
 			if nt.After(hi) {
 				nt = hi
 			}
-			*value = nt
+			value.Set(nt)
 		},
 	}
 }
@@ -625,8 +628,8 @@ func sign(v float32) int {
 
 type pickerState struct {
 	wasOpen bool
-	strs    []string
-	t       time.Time
+	strs    *ui.Signal[[]string]
+	t       *ui.Signal[time.Time]
 }
 
 // PickerW is a bottom popup with a toolbar (cancel / title / confirm) and
@@ -653,39 +656,41 @@ type PickerW struct {
 // the wheels read "mobile.PickerView".
 func Picker(c *ui.Context, open *bool, title string) *PickerW {
 	w := &PickerW{c: c, th: ThemeOf(c), open: open, title: title, a: anchor(c)}
-	w.st = ui.State[pickerState](c, w.a.ID(), nil)
+	w.st = ui.State(c, w.a.ID(), func() pickerState {
+		return pickerState{strs: ui.NewSignal([]string(nil)), t: ui.NewSignal(time.Time{})}
+	})
 	return w
 }
 
-func (w *PickerW) syncStrings(value *[]string) {
+func (w *PickerW) syncStrings(value *ui.Signal[[]string]) {
 	if *w.open && !w.st.wasOpen {
-		w.st.strs = append([]string(nil), (*value)...)
+		w.st.strs.Set(slices.Clone(value.Get(w.c)))
 	}
-	w.commit = func(st *pickerState) { *value = append([]string(nil), st.strs...) }
+	w.commit = func(st *pickerState) { value.Set(slices.Clone(st.strs.Peek())) }
 }
 
 // Columns shows independent wheels; value receives the Values on confirm.
-func (w *PickerW) Columns(cols [][]ui.Option, value *[]string) *PickerW {
+func (w *PickerW) Columns(cols [][]ui.Option, value *ui.Signal[[]string]) *PickerW {
 	w.syncStrings(value)
-	w.view = func(st *pickerState) *PickerViewW { return PickerView(w.c, cols, &st.strs) }
+	w.view = func(st *pickerState) *PickerViewW { return PickerView(w.c, cols, st.strs) }
 	return w
 }
 
 // Cascade shows linked wheels for a tree of options.
-func (w *PickerW) Cascade(opts []ui.CascaderOption, value *[]string) *PickerW {
+func (w *PickerW) Cascade(opts []ui.CascaderOption, value *ui.Signal[[]string]) *PickerW {
 	w.syncStrings(value)
-	w.view = func(st *pickerState) *PickerViewW { return CascadePickerView(w.c, opts, &st.strs) }
+	w.view = func(st *pickerState) *PickerViewW { return CascadePickerView(w.c, opts, st.strs) }
 	return w
 }
 
 // Date shows date / time wheels down to precision p (optional bounds as
 // in DatePickerView).
-func (w *PickerW) Date(value *time.Time, p DatePrecision, bounds ...time.Time) *PickerW {
+func (w *PickerW) Date(value *ui.Signal[time.Time], p DatePrecision, bounds ...time.Time) *PickerW {
 	if *w.open && !w.st.wasOpen {
-		w.st.t = *value
+		w.st.t.Set(value.Get(w.c))
 	}
-	w.commit = func(st *pickerState) { *value = st.t }
-	w.view = func(st *pickerState) *PickerViewW { return DatePickerView(w.c, &st.t, p, bounds...) }
+	w.commit = func(st *pickerState) { value.Set(st.t.Peek()) }
+	w.view = func(st *pickerState) *PickerViewW { return DatePickerView(w.c, st.t, p, bounds...) }
 	return w
 }
 

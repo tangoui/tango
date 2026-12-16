@@ -48,7 +48,7 @@ type TransferW struct {
 	tk       *theme.TransferToken // &th.Components.Transfer
 	n        *node
 	items    []TransferItem
-	target   *[]string
+	target   *Signal[[]string]
 	st       *tfState
 	titles   [2]string
 	ops      [2]string
@@ -73,7 +73,7 @@ type TransferW struct {
 }
 
 // Transfer adds a transfer bound to the keys of the right-hand list.
-func Transfer(c *Context, items []TransferItem, target *[]string) *TransferW {
+func Transfer(c *Context, items []TransferItem, target *Signal[[]string]) *TransferW {
 	w := &TransferW{c: c, items: items, target: target, status: c.itemStatus, titles: [2]string{c.Locale().Transfer.Source, c.Locale().Transfer.Target}}
 	w.th = c.ThemeFor(theme.CompTransfer)
 	w.tk = &w.th.Components.Transfer
@@ -143,7 +143,7 @@ func (w *TransferW) DefaultChecked(keys ...string) *TransferW {
 	if !w.st.inited {
 		for _, k := range keys {
 			side := 0
-			if contains(*w.target, k) {
+			if contains(w.target.Get(w.c), k) {
 				side = 1
 			}
 			w.st.checked[side][k] = true
@@ -171,7 +171,7 @@ func (w *TransferW) Checked(side int) []string {
 }
 
 func (w *TransferW) side(it TransferItem) int {
-	if contains(*w.target, it.Key) {
+	if contains(w.target.Get(w.c), it.Key) {
 		return 1
 	}
 	return 0
@@ -215,7 +215,7 @@ func (l *tfLiveList) finish(checked map[string]bool) {
 func (w *TransferW) liveLists() ([2]tfLiveList, bool) {
 	var lists [2]tfLiveList
 	left, right := &lists[0], &lists[1]
-	target := *w.target
+	target := w.target.Get(w.c)
 	checks := w.st.checked
 	if w.cached() || w.render != nil || w.tree != nil || len(target) > 1 ||
 		len(checks[0]) > 1 || len(checks[1]) > 1 ||
@@ -319,7 +319,7 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 	keep := func(it TransferItem) bool {
 		return q == "" || strings.Contains(strings.ToLower(it.Title), q)
 	}
-	target := *w.target
+	target := w.target.Get(w.c)
 	if len(target) == 0 && side == 1 {
 		return nil
 	}
@@ -391,7 +391,7 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 		}
 		return append(out, items[run:end]...)
 	}
-	members := newSelIndex(w.target)
+	members := func() selIndex { v := w.target.Get(w.c); return newSelIndex(&v) }()
 	for _, it := range w.items {
 		if members.has(it.Key) != (side == 1) || !keep(it) {
 			continue
@@ -423,9 +423,9 @@ func (w *TransferW) moveItems(from int, items []TransferItem) {
 	if from == 0 {
 		switch w.order {
 		case "push":
-			*w.target = append(append([]string(nil), *w.target...), keys...)
+			w.target.Set(append(slices.Clone(append([]string(nil), w.target.Get(w.c)...)), keys...))
 		case "original":
-			t := append(append([]string(nil), *w.target...), keys...)
+			t := append(append([]string(nil), w.target.Get(w.c)...), keys...)
 			out := make([]string, 0, len(t))
 			items := w.items
 			if w.cached() {
@@ -436,13 +436,13 @@ func (w *TransferW) moveItems(from int, items []TransferItem) {
 					out = append(out, it.Key)
 				}
 			}
-			*w.target = out
+			w.target.Set(out)
 		default: // "unshift": Ant newMoveKeys.concat(targetKeys)
-			*w.target = append(append([]string(nil), keys...), *w.target...)
+			w.target.Set(append(slices.Clone(append([]string(nil), keys...)), w.target.Get(w.c)...))
 		}
 	} else {
 		for _, k := range keys {
-			*w.target = remove(*w.target, k)
+			w.target.Set(remove(w.target.Get(w.c), k))
 		}
 	}
 	w.changed = true
@@ -473,7 +473,7 @@ func (w *TransferW) build() {
 		// Drop checks of items that moved or vanished.
 		for side := 0; side < 2; side++ {
 			for k := range w.st.checked[side] {
-				if contains(*w.target, k) != (side == 1) {
+				if contains(w.target.Get(w.c), k) != (side == 1) {
 					delete(w.st.checked[side], k)
 					continue
 				}
@@ -685,14 +685,14 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 			}
 		}
 		hdr := Row(c, func() {
-			v := enabled && allChecked
+			on := enabled && allChecked
 			if (w.oneWay && side == 1) || w.noSelectAll {
 				// One-way target: no checks, items have remove buttons;
 				// ShowSelectAll(false): items are checked one by one.
-			} else if Checkbox(c, "", &v).Indeterminate(nChecked > 0 && !v).Disabled(dis || !enabled).A11yLabel(c.Locale().SelectAll).Changed() {
+			} else if cb := checkbox(c, "", on).Indeterminate(nChecked > 0 && !on).Disabled(dis || !enabled).A11yLabel(c.Locale().SelectAll); cb.Changed() {
 				for _, it := range shown {
 					if !it.Disabled {
-						if v {
+						if cb.checked {
 							checked[it.Key] = true
 						} else {
 							delete(checked, it.Key)
@@ -731,7 +731,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		})
 		if w.search {
 			Div(c, layout.Padding(geom.All(12))).Body(func() {
-				in := Input(c, &w.st.query[side]).Placeholder(c.Locale().Transfer.SearchPlaceholder).Prefix(icon.Search).AllowClear()
+				in := draftInput(c, &w.st.query[side]).Placeholder(c.Locale().Transfer.SearchPlaceholder).Prefix(icon.Search).AllowClear()
 				if el {
 					in.Size(Small)
 				}

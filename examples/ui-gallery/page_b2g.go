@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	b2gTagGroup  = []string{"Books"}
-	b2gTagGroupM = []string{"Movies", "Music"}
+	b2gTagGroup  = ui.NewSignal[[]string]([]string{"Books"})
+	b2gTagGroupM = ui.NewSignal[[]string]([]string{"Movies", "Music"})
 	b2gTipOpen   = true
 )
 
@@ -54,9 +54,9 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "单选与多选", "antd 6 Tag.CheckableTagGroup：默认单选（再点取消），Multiple(true) 多选；间距 8。", func() {
 				ui.Column(c, func() {
-					ui.CheckableTagGroup(c, &b2gTagGroup, ui.Opts("Movies", "Books", "Music", "Sports"))
-					ui.CheckableTagGroup(c, &b2gTagGroupM, ui.Opts("Movies", "Books", "Music", "Sports")).Multiple(true)
-					ui.CheckableTagGroup(c, &b2gTagGroupM, ui.Opts("Movies", "Books")).Multiple(true).Disabled(true)
+					ui.CheckableTagGroup(c, b2gTagGroup, ui.Opts("Movies", "Books", "Music", "Sports"))
+					ui.CheckableTagGroup(c, b2gTagGroupM, ui.Opts("Movies", "Books", "Music", "Sports")).Multiple(true)
+					ui.CheckableTagGroup(c, b2gTagGroupM, ui.Opts("Movies", "Books")).Multiple(true).Disabled(true)
 				}, layout.Gap(12))
 			})
 		}})

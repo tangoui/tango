@@ -9,42 +9,43 @@ import (
 )
 
 func TestMoreCheckableTagToggleKeysDisabled(t *testing.T) {
-	a, b := false, true
+	a := NewSignal[bool](false)
+	b := NewSignal[bool](true)
 	disabled := false
 	changes := 0
 	d := driver(func(c *Context) {
 		Row(c, func() {
-			if CheckableTag(c, "电影", &a).Changed() {
+			if CheckableTag(c, "电影", a).Changed() {
 				changes++
 			}
-			CheckableTag(c, "音乐", &b).Disabled(disabled)
+			CheckableTag(c, "音乐", b).Disabled(disabled)
 		}, layout.Pad(20), layout.Gap(8))
 	})
 	d.Frame()
 	d.Click(mustFind(t, d, "电影").Center())
-	if !a || changes != 1 {
-		t.Fatalf("click: a=%v changes=%d", a, changes)
+	if !a.Peek() || changes != 1 {
+		t.Fatalf("click: a=%v changes=%d", a.Peek(), changes)
 	}
 	d.Click(mustFind(t, d, "电影").Center())
-	if a || changes != 2 {
-		t.Fatalf("second click: a=%v changes=%d", a, changes)
+	if a.Peek() || changes != 2 {
+		t.Fatalf("second click: a=%v changes=%d", a.Peek(), changes)
 	}
 	// Keyboard: Tab focuses the first tag, Space and Enter toggle it.
 	d.r.c.SetFocus(0)
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeySpace, 0)
-	if !a {
+	if !a.Peek() {
 		t.Fatal("space did not toggle")
 	}
 	d.Key(input.KeyEnter, 0)
-	if a {
+	if a.Peek() {
 		t.Fatal("enter did not toggle")
 	}
 	// Disabled tag ignores clicks and leaves the tab order.
 	disabled = true
 	d.Frame()
 	d.Click(mustFind(t, d, "音乐").Center())
-	if !b {
+	if !b.Peek() {
 		t.Fatal("disabled tag toggled")
 	}
 	d.Key(input.KeyTab, 0)
@@ -57,10 +58,10 @@ func TestMoreCheckableTagToggleKeysDisabled(t *testing.T) {
 }
 
 func TestMoreCheckableTagThemes(t *testing.T) {
-	on := true
+	on := NewSignal[bool](true)
 	var w *CheckableTagW
 	d := driver(func(c *Context) {
-		Row(c, func() { w = CheckableTag(c, "标签", &on) }, layout.Pad(20))
+		Row(c, func() { w = CheckableTag(c, "标签", on) }, layout.Pad(20))
 	})
 	d.Frame()
 	ant := mustFind(t, d, "标签")

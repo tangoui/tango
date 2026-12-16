@@ -23,12 +23,12 @@ import (
 
 var (
 	cmdPicked   string
-	toggleBold  = true
-	toggleItal  bool
-	toggleUnder bool
-	toggleMulti = []string{"bold"}
-	toggleAlign = []string{"left"}
-	toggleOut   = []string{"b"}
+	toggleBold  = ui.NewSignal[bool](true)
+	toggleItal  = ui.NewSignal[bool](false)
+	toggleUnder = ui.NewSignal[bool](false)
+	toggleMulti = ui.NewSignal[[]string]([]string{"bold"})
+	toggleAlign = ui.NewSignal[[]string]([]string{"left"})
+	toggleOut   = ui.NewSignal[[]string]([]string{"b"})
 )
 
 var cmdItems = []ui.CommandItem{
@@ -71,18 +71,18 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "Toggle", "按下保持开启；outline 变体带边框。", func() {
 				ui.Row(c, func() {
-					ui.Toggle(c, "加粗", &toggleBold).IconOnly(icon.Edit)
-					ui.Toggle(c, "斜体", &toggleItal).Icon(icon.Edit)
-					ui.Toggle(c, "下划线", &toggleUnder).Outline()
-					off := false
-					ui.Toggle(c, "禁用", &off).Disabled(true)
+					ui.Toggle(c, "加粗", toggleBold).IconOnly(icon.Edit)
+					ui.Toggle(c, "斜体", toggleItal).Icon(icon.Edit)
+					ui.Toggle(c, "下划线", toggleUnder).Outline()
+					off := ui.UseSignal[bool](c, false)
+					ui.Toggle(c, "禁用", off).Disabled(true)
 				}, layout.Gap(8), layout.Middle())
 			})
 			gallery.Demo(c, "ToggleGroup", "多选、单选与 outline 拼接样式。", func() {
 				ui.Column(c, func() {
-					ui.ToggleGroup(c, &toggleMulti, []ui.Option{{Label: "加粗", Value: "bold"}, {Label: "斜体", Value: "italic"}, {Label: "下划线", Value: "under"}})
-					ui.ToggleGroup(c, &toggleAlign, []ui.Option{{Label: "左对齐", Value: "left"}, {Label: "居中", Value: "center"}, {Label: "右对齐", Value: "right"}}).Single().Outline()
-					ui.ToggleGroup(c, &toggleOut, ui.Opts("a", "b", "c", "d")).Outline().Size(ui.Small).Icons(map[string]*icon.Icon{"a": icon.Home, "b": icon.Star, "c": icon.Bell, "d": icon.Setting})
+					ui.ToggleGroup(c, toggleMulti, []ui.Option{{Label: "加粗", Value: "bold"}, {Label: "斜体", Value: "italic"}, {Label: "下划线", Value: "under"}})
+					ui.ToggleGroup(c, toggleAlign, []ui.Option{{Label: "左对齐", Value: "left"}, {Label: "居中", Value: "center"}, {Label: "右对齐", Value: "right"}}).Single().Outline()
+					ui.ToggleGroup(c, toggleOut, ui.Opts("a", "b", "c", "d")).Outline().Size(ui.Small).Icons(map[string]*icon.Icon{"a": icon.Home, "b": icon.Star, "c": icon.Bell, "d": icon.Setting})
 				}, layout.Gap(12))
 			})
 			gallery.Demo(c, "Kbd", "键盘按键与快捷键。", func() {
@@ -104,7 +104,7 @@ func init() {
 
 var (
 	sdNav          = "dashboard"
-	sdRange        = []string{"90d"}
+	sdRange        = ui.NewSignal[[]string]([]string{"90d"})
 	sdVisitorsView chart.View
 )
 
@@ -170,7 +170,7 @@ func shadcnDashboard(c *ui.Context) {
 					sdStat(c, "增长率", "4.5%", "+4.5%", true, "稳定提升", "符合增长预期")
 				}, layout.Gap(16))
 				ui.Card(c, "访客总数").Extra(func() {
-					ui.ToggleGroup(c, &sdRange, []ui.Option{{Label: "近 3 个月", Value: "90d"}, {Label: "近 30 天", Value: "30d"}, {Label: "近 7 天", Value: "7d"}}).Single().Outline().Size(ui.Small)
+					ui.ToggleGroup(c, sdRange, []ui.Option{{Label: "近 3 个月", Value: "90d"}, {Label: "近 30 天", Value: "30d"}, {Label: "近 7 天", Value: "7d"}}).Single().Outline().Size(ui.Small)
 				}).Body(func() {
 					ui.Text(c, "近 3 个月访客合计").Tertiary().Layout(layout.Margin(geom.Insets{Bottom: 8}))
 					sdVisitorsView = chart.Area(c, sdVisitors).X("date").Y("visitors").Series("type").Smooth().Stack().Height(250).Show()

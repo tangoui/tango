@@ -223,10 +223,10 @@ func TestGoldenSliderRailGPU(t *testing.T) {
 	th := theme.AntDesign().Override(theme.Components{Slider: theme.SliderToken{
 		RailSize: 8, RailOverhang: 5, RailBorderWidth: 1, RailBorderColor: border,
 	}})
-	value := 50.0
+	value := ui.NewSignal[float64](50.0)
 	driver := ui.NewDriver(func(c *ui.Context) {
 		ui.Column(c, func() {
-			ui.Slider(c, &value, 0, 100).Layout(layout.W(140))
+			ui.Slider(c, value, 0, 100).Layout(layout.W(140))
 		}, layout.Pad(12))
 	}, ui.DriverOptions{Theme: th, Width: size.W, Height: size.H, Scale: 2})
 	driver.Frame()

@@ -15,11 +15,11 @@ import (
 )
 
 func TestRunnerCPUReplaysDamagePixelForPixel(t *testing.T) {
-	value := "hello"
+	value := NewSignal[string]("hello")
 	var id ID
 	open := false
 	page := func(c *Context) {
-		id = Input(c, &value).ID()
+		id = Input(c, value).ID()
 		c.Damage(smallDamage)
 		if open {
 			Overlay(c, OverlayOptions{AnchorRect: geom.R(140, 130, 90, 49)}, func() {

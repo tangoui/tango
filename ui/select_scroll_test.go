@@ -17,10 +17,10 @@ func TestSelectLongListScrolls(t *testing.T) {
 		opts = append(opts, Option{Label: s, Value: s})
 	}
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus()} {
-		val := "选项 30"
+		val := NewSignal[string]("选项 30")
 		var w *SelectW
 		d := NewDriver(func(c *Context) {
-			Column(c, func() { w = Select(c, &val, opts).Width(200) }, layout.Pad(20))
+			Column(c, func() { w = Select(c, val, opts).Width(200) }, layout.Pad(20))
 		}, DriverOptions{Width: 600, Height: 700, Theme: th})
 		d.Frame()
 		d.Click(d.r.c.rects[w.n.id].Center())
@@ -42,8 +42,8 @@ func TestSelectLongListScrolls(t *testing.T) {
 			t.Fatalf("%s: active %d at %v panel %v", th.Name, w.st.active, hl, pr)
 		}
 		d.Key(input.KeyEnter, 0)
-		if val != "选项 38" {
-			t.Fatalf("%s: picked %q", th.Name, val)
+		if val.Peek() != "选项 38" {
+			t.Fatalf("%s: picked %q", th.Name, val.Peek())
 		}
 	}
 }
@@ -67,16 +67,16 @@ func TestSelectAndTreeSelectListHeight(t *testing.T) {
 				{"short-list", 1, 80, 0}, // natural height of one row
 			} {
 				t.Run(name+"/virtual="+strconv.FormatBool(virtual)+"/"+tc.name, func(t *testing.T) {
-					var value string
+					var value = NewSignal[string]("")
 					want := tc.want
 					d := newPerfDriver(func(c *Context) {
 						if name == "Select" {
-							w := Select(c, &value, options[:tc.n]).Virtual(virtual).ListHeight(tc.limit).Open()
+							w := Select(c, value, options[:tc.n]).Virtual(virtual).ListHeight(tc.limit).Open()
 							if tc.n == 1 {
 								want = w.th.Components.Select.OptionHeight
 							}
 						} else {
-							w := TreeSelect(c, &value, nodes[:tc.n]).Virtual(virtual).ListHeight(tc.limit).Open()
+							w := TreeSelect(c, value, nodes[:tc.n]).Virtual(virtual).ListHeight(tc.limit).Open()
 							if tc.n == 1 {
 								want = w.rowH()
 							}

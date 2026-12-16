@@ -279,8 +279,8 @@ func TestContextMenuOpensDropdown(t *testing.T) {
 }
 
 func TestComponentSizeFollowsConfigProvider(t *testing.T) {
-	var s string
-	var f float64
+	var s = NewSignal[string]("")
+	var f = NewSignal[float64](0)
 	rows := map[string]ID{}
 	row := func(c *Context, name string, fn func()) {
 		rows[name] = Row(c, fn).ID()
@@ -290,9 +290,9 @@ func TestComponentSizeFollowsConfigProvider(t *testing.T) {
 			Column(c, func() {
 				row(c, "button", func() { Button(c, "大") })
 				row(c, "small", func() { Button(c, "小").Small() })
-				row(c, "input", func() { Input(c, &s) })
-				row(c, "select", func() { Select(c, &s, Opts("a", "b")) })
-				row(c, "number", func() { InputNumber(c, &f) })
+				row(c, "input", func() { Input(c, s) })
+				row(c, "select", func() { Select(c, s, Opts("a", "b")) })
+				row(c, "number", func() { InputNumber(c, f) })
 			})
 		})
 		row(c, "outside", func() { Button(c, "默认") })

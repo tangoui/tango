@@ -18,11 +18,11 @@ var casTestOpts = []CascaderOption{
 }
 
 func TestEntryCascaderClickPath(t *testing.T) {
-	var val []string
+	var val = NewSignal[[]string](nil)
 	var w *CascaderW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Cascader(c, &val, casTestOpts).Placeholder("地区").Width(200)
+			w = Cascader(c, val, casTestOpts).Placeholder("地区").Width(200)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -32,12 +32,12 @@ func TestEntryCascaderClickPath(t *testing.T) {
 	}
 	d.ClickLabel("浙江")
 	d.ClickLabel("杭州")
-	if len(val) != 0 {
+	if len(val.Peek()) != 0 {
 		t.Fatal("non-leaf selected without ChangeOnSelect")
 	}
 	d.ClickLabel("滨江")
-	if casKey(val) != casKey([]string{"zj", "hz", "bj"}) || w.IsOpen() {
-		t.Fatalf("val=%v open=%v", val, w.IsOpen())
+	if casKey(val.Peek()) != casKey([]string{"zj", "hz", "bj"}) || w.IsOpen() {
+		t.Fatalf("val=%v open=%v", val.Peek(), w.IsOpen())
 	}
 	if w.box.single != "浙江 / 杭州 / 滨江" {
 		t.Fatalf("display %q", w.box.single)
@@ -54,10 +54,10 @@ func TestEntryCascaderClickPath(t *testing.T) {
 }
 
 func TestEntryCascaderKeyboard(t *testing.T) {
-	var val []string
+	var val = NewSignal[[]string](nil)
 	var w *CascaderW
 	d := driver(func(c *Context) {
-		w = Cascader(c, &val, casTestOpts).Placeholder("地区").Width(200)
+		w = Cascader(c, val, casTestOpts).Placeholder("地区").Width(200)
 	})
 	d.Frame()
 	d.ClickLabel("地区")
@@ -73,8 +73,8 @@ func TestEntryCascaderKeyboard(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0) // 宁波 (leaf)
 	d.Key(input.KeyEnter, 0)
-	if casKey(val) != casKey([]string{"zj", "nb"}) {
-		t.Fatalf("enter: %v", val)
+	if casKey(val.Peek()) != casKey([]string{"zj", "nb"}) {
+		t.Fatalf("enter: %v", val.Peek())
 	}
 	d.Key(input.KeyDown, 0) // reopen
 	d.Key(input.KeyLeft, 0)
@@ -84,21 +84,21 @@ func TestEntryCascaderKeyboard(t *testing.T) {
 }
 
 func TestEntryCascaderMultipleHalfCheck(t *testing.T) {
-	var val []string
-	var multi [][]string
+	var val = NewSignal[[]string](nil)
+	var multi = NewSignal[[][]string](nil)
 	var w *CascaderW
 	d := driver(func(c *Context) {
-		w = Cascader(c, &val, casTestOpts).Multiple(&multi).Placeholder("多选").Width(300)
+		w = Cascader(c, val, casTestOpts).Multiple(multi).Placeholder("多选").Width(300)
 	})
 	d.Frame()
 	d.ClickLabel("多选")
 	d.ClickLabel("浙江") // label click on non-leaf expands
-	if len(multi) != 0 {
+	if len(multi.Peek()) != 0 {
 		t.Fatal("expanding should not check")
 	}
 	d.ClickLabel("宁波") // leaf toggles
-	if len(multi) != 1 {
-		t.Fatalf("leaf: %v", multi)
+	if len(multi.Peek()) != 1 {
+		t.Fatalf("leaf: %v", multi.Peek())
 	}
 	all, some := casCheckState(casTestOpts[0], []string{"zj"}, w.checked())
 	if all || !some {
@@ -106,8 +106,8 @@ func TestEntryCascaderMultipleHalfCheck(t *testing.T) {
 	}
 	r := mustFind(t, d, "杭州")
 	d.Click(geom.Pt(r.X+14, r.Y+r.H/2)) // checkbox
-	if len(multi) != 3 {
-		t.Fatalf("subtree check: %v", multi)
+	if len(multi.Peek()) != 3 {
+		t.Fatalf("subtree check: %v", multi.Peek())
 	}
 	all, _ = casCheckState(casTestOpts[0], []string{"zj"}, w.checked())
 	if !all {
@@ -123,9 +123,9 @@ func TestEntryCascaderMultipleHalfCheck(t *testing.T) {
 }
 
 func TestEntryCascaderSearch(t *testing.T) {
-	var val []string
+	var val = NewSignal[[]string](nil)
 	d := driver(func(c *Context) {
-		Cascader(c, &val, casTestOpts).Placeholder("搜索").Searchable().Width(300)
+		Cascader(c, val, casTestOpts).Placeholder("搜索").Searchable().Width(300)
 	})
 	d.Frame()
 	d.ClickLabel("搜索")
@@ -137,8 +137,8 @@ func TestEntryCascaderSearch(t *testing.T) {
 		t.Fatal("search did not filter")
 	}
 	d.Key(input.KeyEnter, 0)
-	if casKey(val) != casKey([]string{"js", "nj"}) {
-		t.Fatalf("search pick: %v", val)
+	if casKey(val.Peek()) != casKey([]string{"js", "nj"}) {
+		t.Fatalf("search pick: %v", val.Peek())
 	}
 }
 
@@ -149,14 +149,14 @@ func TestCascaderEmptyColumnsIgnoreArrowKeys(t *testing.T) {
 			key  input.Key
 		}{{"Up", input.KeyUp}, {"Down", input.KeyDown}} {
 			t.Run(component+"/"+arrow.name, func(t *testing.T) {
-				var value []string
+				var value = NewSignal[[]string](nil)
 				var dropdown *CascaderW
 				var focus ID
 				d := newPerfDriver(func(c *Context) {
 					if component == "Cascader" {
-						dropdown = Cascader(c, &value, nil).Open()
+						dropdown = Cascader(c, value, nil).Open()
 					} else {
-						focus = CascaderPanel(c, &value, nil).ID()
+						focus = CascaderPanel(c, value, nil).ID()
 					}
 				}, false)
 				d.Frame()

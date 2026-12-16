@@ -14,7 +14,7 @@ func init() {
 		var sort1 ui.SortState // controlled single sort
 		var multi []ui.SortState
 		filters := map[string][]string{}
-		minAge := ""
+		minAge := ui.NewSignal[string]("")
 		return func(c *ui.Context) {
 				cityOpts := []ui.Option{}
 				for _, ct := range tbCities {
@@ -29,14 +29,14 @@ func init() {
 							c := p.Context()
 							ui.Column(c, func() {
 								ui.Text(c, "最小年龄")
-								ui.Input(c, &minAge).Placeholder("如 30").Width(160)
+								ui.Input(c, minAge).Placeholder("如 30").Width(160)
 								ui.Row(c, func() {
 									if ui.Button(c, "重置").Small().Clicked() {
-										minAge = ""
+										minAge.Set("")
 										p.Reset()
 									}
 									if ui.Button(c, "筛选").Primary().Small().Clicked() {
-										*p.Values = []string{minAge}
+										*p.Values = []string{minAge.Get(c)}
 										p.Confirm()
 									}
 								}, layout.Gap(8), layout.End())

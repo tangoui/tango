@@ -113,12 +113,12 @@ func TestShad2aFocusRing(t *testing.T) {
 
 func TestShad2aCheckboxInvalid(t *testing.T) {
 	th := theme.Shadcn()
-	v := false
+	v := NewSignal[bool](false)
 	var plain, bad ID
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			plain = Checkbox(c, "a", &v).n.id
-			bad = Checkbox(c, "b", &v).Status("error").n.id
+			plain = Checkbox(c, "a", v).n.id
+			bad = Checkbox(c, "b", v).Status("error").n.id
 		})
 	}, DriverOptions{Theme: th})
 	d.Settle()
@@ -138,12 +138,12 @@ func TestShad2aCheckboxInvalid(t *testing.T) {
 
 func TestShad2aCheckboxInvalidAntUnchanged(t *testing.T) {
 	th := theme.AntDesign()
-	v := false
+	v := NewSignal[bool](false)
 	var plain, bad ID
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			plain = Checkbox(c, "a", &v).n.id
-			bad = Checkbox(c, "b", &v).Status("error").n.id
+			plain = Checkbox(c, "a", v).n.id
+			bad = Checkbox(c, "b", v).Status("error").n.id
 		})
 	}, DriverOptions{Theme: th})
 	d.Settle()
@@ -157,12 +157,12 @@ func TestShad2aCheckboxInvalidAntUnchanged(t *testing.T) {
 }
 
 func TestShad2aSwitchGeometry(t *testing.T) {
-	on := true
+	on := NewSignal[bool](true)
 	var md, sm ID
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			md = Switch(c, &on).A11yLabel("m").n.id
-			sm = Switch(c, &on).Small().A11yLabel("s").n.id
+			md = Switch(c, on).A11yLabel("m").n.id
+			sm = Switch(c, on).Small().A11yLabel("s").n.id
 		})
 	}, DriverOptions{Theme: theme.Shadcn()})
 	d.Settle()
@@ -187,13 +187,15 @@ func TestShad2aSwitchDarkThumb(t *testing.T) {
 func TestShad2aInputInvalidAndDisabled(t *testing.T) {
 	th := theme.Shadcn()
 	th.BgLayout = th.BgContainer // page = card color, as in the gallery
-	a, b, cc := "x", "y", "z"
+	a := NewSignal[string]("x")
+	b := NewSignal[string]("y")
+	cc := NewSignal[string]("z")
 	var ok, bad, dis ID
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			ok = Input(c, &a).Width(160).box.id
-			bad = Input(c, &b).Width(160).Status("error").box.id
-			dis = Input(c, &cc).Width(160).Disabled(true).box.id
+			ok = Input(c, a).Width(160).box.id
+			bad = Input(c, b).Width(160).Status("error").box.id
+			dis = Input(c, cc).Width(160).Disabled(true).box.id
 		}, layout.Pad(20))
 	}, DriverOptions{Theme: th})
 	d.Settle()
@@ -230,9 +232,11 @@ func TestShad2aDefaults(t *testing.T) {
 	var num *InputNumberW
 	var ta *TextAreaW
 	var cp *ColorPickerW
-	s, v, n := "", 0.0, 1.0
-	on := false
-	col := theme.Hex("#ff0000")
+	s := NewSignal[string]("")
+	v := NewSignal[float64](0.0)
+	n := NewSignal[float64](1.0)
+	on := NewSignal[bool](false)
+	col := NewSignal[theme.Color](theme.Hex("#ff0000"))
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).
 			Defaults("Button", Props{"size": "small", "shape": "round", "type": "primary"}).
@@ -252,14 +256,14 @@ func TestShad2aDefaults(t *testing.T) {
 						t.Errorf("Button shape/type defaults not applied")
 					}
 					explicit = Button(c, "b").Large().ID()
-					sel = Select(c, &s, Opts("x")).n.id
-					sw = Switch(c, &on).A11yLabel("s")
-					rate = Rate(c, &v)
-					rg = RadioGroup(c, &s, Opts("x", "y"))
-					num = InputNumber(c, &n)
-					ta = TextArea(c, &s)
-					cp = ColorPicker(c, &col)
-					otp = OTP(c, &s, 4).n.id
+					sel = Select(c, s, Opts("x")).n.id
+					sw = Switch(c, on).A11yLabel("s")
+					rate = Rate(c, v)
+					rg = RadioGroup(c, s, Opts("x", "y"))
+					num = InputNumber(c, n)
+					ta = TextArea(c, s)
+					cp = ColorPicker(c, col)
+					otp = OTP(c, s, 4).n.id
 				})
 			})
 	}, DriverOptions{Theme: theme.AntDesign()})

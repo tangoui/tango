@@ -358,11 +358,11 @@ func keyDown(d *Driver, k input.Key, m input.Modifiers) {
 
 func TestHotkeyInputRecord(t *testing.T) {
 	withPlatform(t, false)
-	v := "CmdOrCtrl+S"
+	v := NewSignal[string]("CmdOrCtrl+S")
 	changed := 0
 	var hk *HotkeyInputW
 	page := func(c *Context) {
-		hk = HotkeyInput(c, &v)
+		hk = HotkeyInput(c, v)
 		if hk.Changed() {
 			changed++
 		}
@@ -382,8 +382,8 @@ func TestHotkeyInputRecord(t *testing.T) {
 		t.Fatal("held Ctrl not shown")
 	}
 	keyDown(d, input.KeyK, input.ModCtrl|input.ModShift)
-	if v != "CmdOrCtrl+Shift+K" || changed != 1 || hk.Recording() {
-		t.Fatalf("recorded %q changed %d recording %v", v, changed, hk.Recording())
+	if v.Peek() != "CmdOrCtrl+Shift+K" || changed != 1 || hk.Recording() {
+		t.Fatalf("recorded %q changed %d recording %v", v.Peek(), changed, hk.Recording())
 	}
 	// Enter records again; a bare letter is not a shortcut, F5 is.
 	d.Key(input.KeyEnter, 0)
@@ -391,24 +391,24 @@ func TestHotkeyInputRecord(t *testing.T) {
 		t.Fatal("Enter did not start recording")
 	}
 	keyDown(d, input.KeyA, 0)
-	if v != "CmdOrCtrl+Shift+K" || !hk.Recording() {
-		t.Fatalf("bare letter recorded: %q", v)
+	if v.Peek() != "CmdOrCtrl+Shift+K" || !hk.Recording() {
+		t.Fatalf("bare letter recorded: %q", v.Peek())
 	}
 	keyDown(d, input.KeyF5, 0)
-	if v != "F5" {
-		t.Fatalf("F5: %q", v)
+	if v.Peek() != "F5" {
+		t.Fatalf("F5: %q", v.Peek())
 	}
 	// Alt+Numpad1 keeps the keypad key.
 	d.Key(input.KeyEnter, 0)
 	d.Inject(input.KeyEvent{Key: input.KeyNumpad1, Down: true, Mods: input.ModAlt})
 	d.Settle()
-	if v != "Alt+num1" {
-		t.Fatalf("numpad: %q", v)
+	if v.Peek() != "Alt+num1" {
+		t.Fatalf("numpad: %q", v.Peek())
 	}
 	// Backspace clears.
 	d.Key(input.KeyBackspace, 0)
-	if v != "" {
-		t.Fatalf("backspace: %q", v)
+	if v.Peek() != "" {
+		t.Fatalf("backspace: %q", v.Peek())
 	}
 	// Tab moves focus and stops recording.
 	d.Key(input.KeyEnter, 0)
@@ -420,11 +420,12 @@ func TestHotkeyInputRecord(t *testing.T) {
 
 func TestHotkeyInputEscape(t *testing.T) {
 	withPlatform(t, true)
-	v, open := "CmdOrCtrl+P", true
+	v := NewSignal[string]("CmdOrCtrl+P")
+	open := true
 	var hk *HotkeyInputW
 	page := func(c *Context) {
 		Modal(c, &open, "快捷键").NoFooter().Body(func() {
-			hk = HotkeyInput(c, &v).Literal()
+			hk = HotkeyInput(c, v).Literal()
 		})
 	}
 	d := NewDriver(page, DriverOptions{Width: 800, Height: 600})
@@ -433,8 +434,8 @@ func TestHotkeyInputEscape(t *testing.T) {
 	d.Click(geom.Pt(field.X+20, field.Y+field.H/2))
 	keyDown(d, input.KeyMetaLeft, input.ModMeta)
 	d.Key(input.KeyEscape, 0)
-	if !open || hk.Recording() || v != "CmdOrCtrl+P" {
-		t.Fatalf("Esc while recording: open %v recording %v value %q", open, hk.Recording(), v)
+	if !open || hk.Recording() || v.Peek() != "CmdOrCtrl+P" {
+		t.Fatalf("Esc while recording: open %v recording %v value %q", open, hk.Recording(), v.Peek())
 	}
 	d.Key(input.KeyEscape, 0)
 	if open {
@@ -445,17 +446,17 @@ func TestHotkeyInputEscape(t *testing.T) {
 	d.Frame()
 	d.Click(geom.Pt(field.X+20, field.Y+field.H/2))
 	keyDown(d, input.KeyK, input.ModMeta|input.ModAlt)
-	if v != "Alt+Cmd+K" {
-		t.Fatalf("literal: %q", v)
+	if v.Peek() != "Alt+Cmd+K" {
+		t.Fatalf("literal: %q", v.Peek())
 	}
 }
 
 func TestHotkeyInputConflictAndClear(t *testing.T) {
 	withPlatform(t, false)
-	v := "CmdOrCtrl+S"
+	v := NewSignal[string]("CmdOrCtrl+S")
 	page := func(c *Context) {
 		Column(c, func() {
-			HotkeyInput(c, &v).A11yLabel("保存").Conflict(func(a string) string {
+			HotkeyInput(c, v).A11yLabel("保存").Conflict(func(a string) string {
 				if a == "CmdOrCtrl+S" {
 					return "已被占用"
 				}
@@ -475,8 +476,8 @@ func TestHotkeyInputConflictAndClear(t *testing.T) {
 	}
 	shellAudit(t, d)
 	d.Click(mustFind(t, d, ZhCN.HotkeyInput.ClearLabel).Center())
-	if v != "" {
-		t.Fatalf("clear: %q", v)
+	if v.Peek() != "" {
+		t.Fatalf("clear: %q", v.Peek())
 	}
 	if _, ok := d.FindText("已被占用"); ok {
 		t.Fatal("conflict message stayed after clearing")
@@ -507,12 +508,12 @@ func TestShortcutLabels(t *testing.T) {
 func TestShellI18n(t *testing.T) {
 	withPlatform(t, false)
 	var empty []NotificationItem
-	hk := ""
+	hk := NewSignal[string]("")
 	tc := i18nCase{name: "Shell",
 		page: func(c *Context, ids i18nIDs) {
 			TitleBar(c).Title("App").Frame(&testFrame{})
 			ids["nc"] = NotificationCenter(c, &empty).Placement("bottomLeft").z.n.id
-			HotkeyInput(c, &hk)
+			HotkeyInput(c, hk)
 		},
 		setup: func(d *Driver, ids i18nIDs) { i18nClick(d, ids, "nc") },
 		texts: func(l *Locale) []string {

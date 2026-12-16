@@ -18,19 +18,20 @@ type b2hDemo struct {
 	tabSize, tabStart, tabStretch, tabGuard, tabLine string
 	guardMsg                                         string
 	carDot, carStart                                 int
-	day, week                                        time.Time
+	day                                              *ui.Signal[time.Time]
+	week                                             *ui.Signal[time.Time]
 	masonryCols                                      int
 	masonryChanges                                   int
 	imgs                                             []image.Image
 }
 
-var b2h = &b2hDemo{}
+var b2h = &b2hDemo{week: ui.NewSignal[time.Time](*new(time.Time)), day: ui.NewSignal[time.Time](*new(time.Time))}
 
 func b2hReset() {
 	*b2h = b2hDemo{
 		tabSize: "a", tabStart: "b", tabStretch: "a", tabGuard: "a", tabLine: "a",
-		day:         time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC),
-		week:        time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC),
+		day:         ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
+		week:        ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
 		masonryCols: 3,
 	}
 	b2h.imgs = []image.Image{dataImgScene(480, 320, 0), dataImgScene(480, 320, 1), dataImgScene(480, 320, 2)}
@@ -153,12 +154,12 @@ func init() {
 	dataPage(gallery.Page{Name: "CalendarAlign", Parent: "Calendar", Title: "Calendar 可选范围、周数与下拉切换", Order: 71, Width: 1000, Height: 1100, Render: func(c *ui.Context) {
 		ui.Column(c, func() {
 			gallery.Demo(c, "ValidRange 与 ShowWeek", "只能选 3 月 10 日到 4 月 20 日；左侧是 ISO 周数（antd validRange / showWeek）。", func() {
-				ui.Calendar(c, &b2h.week).Card().ShowWeek(true).
+				ui.Calendar(c, b2h.week).Card().ShowWeek(true).
 					ValidRange(time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC), time.Date(2026, 4, 20, 0, 0, 0, 0, time.UTC)).
 					Layout(layout.W(380))
 			})
 			gallery.Demo(c, "ControllerType(\"select\")", "Element 日历头部用年 / 月下拉切换（controller-type）；Formatter 改写下拉文字。", func() {
-				ui.Calendar(c, &b2h.day).ControllerType("select").Formatter(func(v int, kind string) string {
+				ui.Calendar(c, b2h.day).ControllerType("select").Formatter(func(v int, kind string) string {
 					if kind == "month" {
 						return fmt.Sprintf("%02d 月", v)
 					}

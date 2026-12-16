@@ -18,10 +18,10 @@ var p2bGrouped = []Option{
 
 func TestP2BSelectOptionGroups(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		var w *SelectW
 		d := fillDriver(th, func(c *Context) {
-			w = Select(c, &val, p2bGrouped).Placeholder("food").Width(240)
+			w = Select(c, val, p2bGrouped).Placeholder("food").Width(240)
 		})
 		d.EnableAccessibility()
 		d.Click(d.r.c.rects[w.n.id].Center())
@@ -49,8 +49,8 @@ func TestP2BSelectOptionGroups(t *testing.T) {
 		d.Key(input.KeyDown, 0) // Banana
 		d.Key(input.KeyDown, 0) // Carrot
 		d.Key(input.KeyEnter, 0)
-		if val != "carrot" {
-			t.Fatalf("val = %q", val)
+		if val.Peek() != "carrot" {
+			t.Fatalf("val = %q", val.Peek())
 		}
 		if w.label() != "Carrot" {
 			t.Fatalf("label %q", w.label())
@@ -60,10 +60,10 @@ func TestP2BSelectOptionGroups(t *testing.T) {
 
 func TestP2BMultiSelectGroupsLimitRender(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		var vals []string
+		var vals = NewSignal[[]string](nil)
 		groups := []OptionGroup{{Label: "Hot", Options: Opts("Go", "Rust")}, {Label: "Old", Options: Opts("Perl", "Tcl")}}
 		d := fillDriver(th, func(c *Context) {
-			MultiSelect(c, &vals, nil).Groups(groups).MaxCount(2).Placeholder("langs").Width(320).
+			MultiSelect(c, vals, nil).Groups(groups).MaxCount(2).Placeholder("langs").Width(320).
 				OptionRender(func(o Option, s OptionState) {
 					Text(c, "★ "+o.Label)
 				})
@@ -78,27 +78,27 @@ func TestP2BMultiSelectGroupsLimitRender(t *testing.T) {
 		d.ClickLabel("Go")
 		d.ClickLabel("Perl")
 		d.ClickLabel("Tcl") // over the limit
-		if len(vals) != 2 || vals[0] != "Go" || vals[1] != "Perl" {
-			t.Fatalf("vals = %v", vals)
+		if len(vals.Peek()) != 2 || vals.Peek()[0] != "Go" || vals.Peek()[1] != "Perl" {
+			t.Fatalf("vals = %v", vals.Peek())
 		}
 		d.ClickLabel("Go") // deselect frees a slot
 		d.ClickLabel("Tcl")
-		if len(vals) != 2 || vals[1] != "Tcl" {
-			t.Fatalf("after swap vals = %v", vals)
+		if len(vals.Peek()) != 2 || vals.Peek()[1] != "Tcl" {
+			t.Fatalf("after swap vals = %v", vals.Peek())
 		}
 	})
 }
 
 func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		var queries []string
 		var opts []Option
 		loading := false
 		created := ""
 		var w *SelectW
 		d := fillDriver(th, func(c *Context) {
-			w = Select(c, &val, opts).Placeholder("user").Width(240).Loading(loading).
+			w = Select(c, val, opts).Placeholder("user").Width(240).Loading(loading).
 				Remote(func(q string) { queries = append(queries, q); loading = true }).Debounce(200 * time.Millisecond)
 			if v, ok := w.Created(); ok {
 				created = v
@@ -121,17 +121,17 @@ func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 		opts, loading = Opts("lily", "lisa"), false
 		d.Settle()
 		d.ClickLabel("lisa")
-		if val != "lisa" || w.IsOpen() {
-			t.Fatalf("val %q open %v", val, w.IsOpen())
+		if val.Peek() != "lisa" || w.IsOpen() {
+			t.Fatalf("val %q open %v", val.Peek(), w.IsOpen())
 		}
 		_ = created
 	})
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := ""
+		val := NewSignal[string]("")
 		created := ""
 		var w *SelectW
 		d := fillDriver(th, func(c *Context) {
-			w = Select(c, &val, Opts("red", "green")).AllowCreate().Placeholder("color").Width(240)
+			w = Select(c, val, Opts("red", "green")).AllowCreate().Placeholder("color").Width(240)
 			if v, ok := w.Created(); ok {
 				created = v
 			}
@@ -139,8 +139,8 @@ func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 		d.Click(d.r.c.rects[w.n.id].Center())
 		d.Type("teal")
 		d.Key(input.KeyEnter, 0)
-		if val != "teal" || created != "teal" {
-			t.Fatalf("create: val %q created %q", val, created)
+		if val.Peek() != "teal" || created != "teal" {
+			t.Fatalf("create: val %q created %q", val.Peek(), created)
 		}
 		if w.label() != "teal" {
 			t.Fatalf("created label %q", w.label())
@@ -150,11 +150,11 @@ func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 
 func TestP2BMultiSelectCreateRemote(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		var vals []string
+		var vals = NewSignal[[]string](nil)
 		var got []string
 		var opts []Option
 		d := fillDriver(th, func(c *Context) {
-			MultiSelect(c, &vals, opts).Placeholder("tags").AllowCreate().Width(320).
+			MultiSelect(c, vals, opts).Placeholder("tags").AllowCreate().Width(320).
 				Remote(func(q string) { got = append(got, q); opts = Opts(q + "-1") })
 		})
 		d.ClickLabel("tags")
@@ -169,8 +169,8 @@ func TestP2BMultiSelectCreateRemote(t *testing.T) {
 			t.Fatal("remote result missing")
 		}
 		d.Key(input.KeyEnter, 0) // the create row comes first
-		if len(vals) != 1 || vals[0] != "ab" {
-			t.Fatalf("vals %v", vals)
+		if len(vals.Peek()) != 1 || vals.Peek()[0] != "ab" {
+			t.Fatalf("vals %v", vals.Peek())
 		}
 	})
 }
@@ -178,10 +178,10 @@ func TestP2BMultiSelectCreateRemote(t *testing.T) {
 func TestP2BSelectVirtual100k(t *testing.T) {
 	opts := fillOpts(100000)
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := "500"
+		val := NewSignal[string]("500")
 		var w *SelectW
 		d := fillDriver(th, func(c *Context) {
-			w = Select(c, &val, opts).Searchable().Width(240)
+			w = Select(c, val, opts).Searchable().Width(240)
 		})
 		d.Click(d.r.c.rects[w.n.id].Center())
 		d.Settle()
@@ -198,34 +198,34 @@ func TestP2BSelectVirtual100k(t *testing.T) {
 		}
 		d.Key(input.KeyPageUp, 0)
 		d.Key(input.KeyEnter, 0)
-		if val == "500" || val == "99999" || w.IsOpen() {
-			t.Fatalf("PageUp+Enter picked %q open=%v", val, w.IsOpen())
+		if val.Peek() == "500" || val.Peek() == "99999" || w.IsOpen() {
+			t.Fatalf("PageUp+Enter picked %q open=%v", val.Peek(), w.IsOpen())
 		}
-		var vals []string
+		var vals = NewSignal[[]string](nil)
 		d2 := fillDriver(th, func(c *Context) {
-			MultiSelect(c, &vals, opts).Placeholder("many").Width(300)
+			MultiSelect(c, vals, opts).Placeholder("many").Width(300)
 		})
 		d2.ClickLabel("many")
 		if _, ok := d2.Find("Item 000040"); ok {
 			t.Fatal("multi: rows below the window are built")
 		}
 		d2.ClickLabel("Item 000002")
-		if len(vals) != 1 || vals[0] != "2" {
-			t.Fatalf("multi vals %v", vals)
+		if len(vals.Peek()) != 1 || vals.Peek()[0] != "2" {
+			t.Fatalf("multi vals %v", vals.Peek())
 		}
 	})
 }
 
 func TestP2BSelectConfigDefaults(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		val := "a"
+		val := NewSignal[string]("a")
 		var w *SelectW
 		var m *MultiSelectW
-		vals := []string{"a"}
+		vals := NewSignal[[]string]([]string{"a"})
 		fillDriver(th, func(c *Context) {
 			ConfigProvider(c).Defaults("Select", Props{"allowClear": true, "showSearch": true, "placeholder": "pick", "maxTagCount": 1}).Body(func() {
-				w = Select(c, &val, Opts("a", "b"))
-				m = MultiSelect(c, &vals, Opts("a", "b"))
+				w = Select(c, val, Opts("a", "b"))
+				m = MultiSelect(c, vals, Opts("a", "b"))
 			})
 		})
 		if !w.allowClear || !w.search || w.placeholder != "pick" {
@@ -241,9 +241,9 @@ func TestP2BSelectConfigDefaults(t *testing.T) {
 // 100k options while it scrolls.
 func BenchmarkSelect100k(b *testing.B) {
 	opts := fillOpts(100000)
-	val := ""
+	val := NewSignal[string]("")
 	var w *SelectW
-	d := NewDriver(func(c *Context) { w = Select(c, &val, opts).Width(240) }, DriverOptions{Width: 900, Height: 700})
+	d := NewDriver(func(c *Context) { w = Select(c, val, opts).Width(240) }, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
 	d.Click(d.r.c.rects[w.n.id].Center())
 	d.Settle()
@@ -262,8 +262,8 @@ func BenchmarkSelect100k(b *testing.B) {
 // BenchmarkMultiSelect100k is BenchmarkSelect100k for MultiSelect.
 func BenchmarkMultiSelect100k(b *testing.B) {
 	opts := fillOpts(100000)
-	var vals []string
-	d := NewDriver(func(c *Context) { MultiSelect(c, &vals, opts).Placeholder("pick").Width(240) }, DriverOptions{Width: 900, Height: 700})
+	var vals = NewSignal[[]string](nil)
+	d := NewDriver(func(c *Context) { MultiSelect(c, vals, opts).Placeholder("pick").Width(240) }, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
 	d.ClickLabel("pick")
 	r, _ := d.Find("Item 000000")
@@ -291,9 +291,9 @@ func TestSelectVirtualFalseBuildsAllOptions(t *testing.T) {
 		{"custom-row", "fill-vs-option", func(c *Context, w *SelectW) { w.OptionRender(func(o Option, _ OptionState) { Text(c, o.Label) }) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var value string
+			var value = NewSignal[string]("")
 			d := newPerfDriver(func(c *Context) {
-				w := Select(c, &value, options).Virtual(false).Open()
+				w := Select(c, value, options).Virtual(false).Open()
 				tc.configure(c, w)
 			}, false)
 			d.Settle()

@@ -143,7 +143,8 @@ type InputW struct {
 	th          *theme.Theme      // Input theme (its Alias applied)
 	tk          *theme.InputToken // &th.Components.Input
 	box, ed     *node
-	val         *string
+	val         *Signal[string]
+	draft       *string
 	e           *editState
 	st          *inputState
 	placeholder string
@@ -182,9 +183,19 @@ type inputState struct {
 	eyeRect   geom.Rect
 }
 
-// Input adds a text input bound to *val.
-func Input(c *Context, val *string) *InputW {
-	w := &InputW{c: c, val: val, status: c.itemStatus, size: c.defaultSize()}
+// Input adds a text input bound to val. After Changed reports an edit,
+// val.Peek returns the new value and val.Get(c) keeps the current round
+// snapshot.
+func Input(c *Context, val *Signal[string]) *InputW {
+	return inputWidget(c, val, nil)
+}
+
+func draftInput(c *Context, draft *string) *InputW {
+	return inputWidget(c, nil, draft)
+}
+
+func inputWidget(c *Context, val *Signal[string], draft *string) *InputW {
+	w := &InputW{c: c, val: val, draft: draft, status: c.itemStatus, size: c.defaultSize()}
 	w.th = c.ThemeFor(theme.CompInput)
 	w.tk = &w.th.Components.Input
 	w.box = c.add("input", "")
@@ -209,6 +220,22 @@ func Input(c *Context, val *string) *InputW {
 	w.sizeDefaults("Input")
 	c.deferScope(w.finish)
 	return w
+}
+
+func (w *InputW) value() string {
+	if w.draft != nil {
+		return *w.draft
+	}
+	return w.val.Get(w.c)
+}
+
+func (w *InputW) setValue(value string) {
+	if w.draft != nil {
+		*w.draft = value
+		w.c.touch()
+	} else {
+		w.val.Set(value)
+	}
 }
 
 func (w *InputW) Placeholder(s string) *InputW { w.placeholder = s; return w }
@@ -297,7 +324,7 @@ func (w *InputW) Focus() *InputW { w.c.SetFocus(w.ed.id); return w }
 func (w *InputW) SelectAll() *InputW {
 	w.finish()
 	if !w.box.disabled {
-		w.e.anc, w.e.cur = 0, utf8.RuneCountInString(*w.val)
+		w.e.anc, w.e.cur = 0, utf8.RuneCountInString(w.value())
 		w.e.lead, w.e.dragging = false, false
 		w.e.activity = w.c.now
 	}
@@ -312,7 +339,7 @@ func (w *InputW) ID() ID { return w.ed.id }
 func (w *InputW) A11yLabel(s string) *InputW { w.ed.setName(s); return w }
 
 func (w *InputW) semantics(s *a11y.Node) {
-	s.Value, s.Placeholder = *w.val, w.placeholder
+	s.Value, s.Placeholder = w.value(), w.placeholder
 	if s.Name == "" {
 		s.Name = w.placeholder
 	}
@@ -402,7 +429,7 @@ func (w *InputW) finish() {
 	if w.box.disabled {
 		return
 	}
-	if w.eye() || w.allowClear && *w.val != "" {
+	if w.eye() || w.allowClear && w.value() != "" {
 		w.parts()
 	}
 	if w.boxIA.PressedNow && !w.edIA.PressedNow {
@@ -412,7 +439,12 @@ func (w *InputW) finish() {
 	if w.password {
 		w.e.hints.Kind = input.TextPassword
 	}
-	w.res = c.processEdit(w.ed.id, w.e, w.val, editConfig{maxLen: w.maxLen, readOnly: w.readOnly}, w.edIA)
+	cfg := editConfig{maxLen: w.maxLen, readOnly: w.readOnly}
+	if w.draft != nil {
+		w.res = c.processEdit(w.ed.id, w.e, w.draft, cfg, w.edIA)
+	} else {
+		w.res = c.editSignal(w.ed.id, w.e, w.val, cfg, w.edIA)
+	}
 }
 
 // parts adds the password eye and the clear button as nodes over the
@@ -463,13 +495,13 @@ func (w *InputW) parts() {
 		}
 		right += is + 4
 	}
-	if w.allowClear && *w.val != "" {
+	if w.allowClear && w.value() != "" {
 		// Not a Tab stop (as in Ant / Element): select-all + Delete is
 		// the keyboard equivalent.
 		ia, n := part("clear", loc.Clear, false)
 		n.aKbd = true
 		if ia.Clicked {
-			*w.val = ""
+			w.setValue("")
 			w.e.cur, w.e.anc = 0, 0
 			w.cleared = true
 			c.SetFocus(w.ed.id)
@@ -532,9 +564,9 @@ func (w *InputW) paintBox(l *paint.List, r geom.Rect) {
 	if w.allowClear {
 		off -= is
 		w.st.clearRect = s.Rect(off, iy, is, is)
-		if *w.val != "" && (hover || w.Focused()) && !w.box.disabled && th.Flavor == theme.StyleShadcn {
+		if w.value() != "" && (hover || w.Focused()) && !w.box.disabled && th.Flavor == theme.StyleShadcn {
 			entClearIcon(c, l, w.st.clearRect)
-		} else if *w.val != "" && (hover || w.Focused()) && !w.box.disabled {
+		} else if w.value() != "" && (hover || w.Focused()) && !w.box.disabled {
 			cr := w.st.clearRect.Expand(-1)
 			l.Path(paint.NewPath().Circle(cr.X+cr.W/2, cr.Y+cr.H/2, cr.W/2), th.TextQuaternary)
 			s := cr.W / 24
@@ -551,7 +583,7 @@ func (w *InputW) paintText(l *paint.List, r geom.Rect) {
 		col = th.TextDisabled
 	}
 	l.Clip(r.Expand(1), geom.Radii{})
-	w.c.entPaintEdit(l, r, w.ed.id, w.e, *w.val, w.font(), col, w.tk.PlaceholderColor, w.placeholder, w.password && !w.st.showPwd)
+	w.c.entPaintEdit(l, r, w.ed.id, w.e, w.value(), w.font(), col, w.tk.PlaceholderColor, w.placeholder, w.password && !w.st.showPwd)
 	l.Pop()
 }
 
@@ -575,7 +607,7 @@ type InputNumberW struct {
 	box, ed    *node
 	up, down   *node
 	handles    *node
-	val        *float64
+	val        *Signal[float64]
 	st         *numState
 	min, max   float64
 	step       float64
@@ -590,7 +622,7 @@ type InputNumberW struct {
 	prefixTxt  string
 	prefix     *icon.Icon
 
-	empty       *bool // Empty: the field may hold no value
+	empty       *Signal[bool] // Empty: the field may hold no value
 	placeholder string
 	status      string
 
@@ -598,7 +630,7 @@ type InputNumberW struct {
 	parser    func(string) string // Parser
 	ctrlPos   string              // ControlsPosition: "sides", or "right" / "" (stacked at the right)
 	wheel     bool                // Wheel
-	sval      *string             // StringMode
+	sval      *Signal[string]     // StringMode
 	variant   string              // Variant
 
 	noControls   bool // Controls(false)
@@ -615,9 +647,9 @@ type numState struct {
 
 // InputNumber adds a numeric input bound to *val (val may be nil with
 // StringMode).
-func InputNumber(c *Context, val *float64) *InputNumberW {
+func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 	if val == nil {
-		val = new(float64)
+		val = draftSignal(0.0)
 	}
 	w := &InputNumberW{c: c, val: val, min: math.Inf(-1), max: math.Inf(1), step: 1, precision: -1, size: c.defaultSize(), status: c.itemStatus}
 	w.nth = c.ThemeFor(theme.CompInputNumber)
@@ -794,7 +826,7 @@ func (w *InputNumberW) Variant(v string) *InputNumberW { w.variant = v; return w
 // it keeps every digit ("0.1" + "0.2" = "0.3", 20-digit amounts; Ant
 // stringMode). "" is an empty field. *val (if any) receives the nearest
 // float64.
-func (w *InputNumberW) StringMode(s *string) *InputNumberW { w.sval = s; return w }
+func (w *InputNumberW) StringMode(s *Signal[string]) *InputNumberW { w.sval = s; return w }
 
 // Mode chooses where the step buttons go (antd 6 mode): "input" (stacked
 // at the inline end, the default) or "spinner" (− before and + after the
@@ -913,9 +945,9 @@ func (w *InputNumberW) semantics(s *a11y.Node) {
 	if w.isEmpty() {
 		return
 	}
-	now := *w.val
+	now := w.val.Get(w.c)
 	if w.sval != nil {
-		if d, ok := parseDec(*w.sval); ok {
+		if d, ok := parseDec(w.sval.Get(w.c)); ok {
 			now = d.float()
 		}
 	}
@@ -941,24 +973,24 @@ func (w *InputNumberW) Status(s string) *InputNumberW { w.status = s; return w }
 // ignores *val; typing a number clears *empty, clearing the text sets it.
 // The step buttons start an empty field from 0 (clamped to Min/Max).
 // Without Empty, clearing the text and leaving keeps the previous value.
-func (w *InputNumberW) Empty(empty *bool) *InputNumberW { w.empty = empty; return w }
+func (w *InputNumberW) Empty(empty *Signal[bool]) *InputNumberW { w.empty = empty; return w }
 
 func (w *InputNumberW) isEmpty() bool {
 	if w.sval != nil && w.empty == nil {
-		return *w.sval == ""
+		return w.sval.Get(w.c) == ""
 	}
-	return w.empty != nil && *w.empty
+	return w.empty != nil && w.empty.Get(w.c)
 }
 
 // setEmpty marks the field empty (Empty mode, or StringMode's "").
 func (w *InputNumberW) setEmpty() {
-	if w.sval != nil && *w.sval != "" {
-		*w.sval = ""
+	if w.sval != nil && w.sval.Get(w.c) != "" {
+		w.sval.Set("")
 		w.changed = true
 		w.c.invalid = true
 	}
-	if w.empty != nil && !*w.empty {
-		*w.empty = true
+	if w.empty != nil && !w.empty.Get(w.c) {
+		w.empty.Set(true)
 		w.changed = true
 		w.c.invalid = true
 	}
@@ -969,7 +1001,7 @@ func (w *InputNumberW) base() float64 {
 	if w.isEmpty() {
 		return math.Max(w.min, math.Min(w.max, 0))
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // text formats the current value for editing ("" when empty).
@@ -978,9 +1010,9 @@ func (w *InputNumberW) text() string {
 		return ""
 	}
 	if w.sval != nil {
-		return w.formatDec(*w.sval)
+		return w.formatDec(w.sval.Get(w.c))
 	}
-	return w.format(*w.val)
+	return w.format(w.val.Get(w.c))
 }
 
 // shown is the value as displayed (formatted).
@@ -1047,9 +1079,9 @@ func (w *InputNumberW) atLimit(up bool) bool {
 	if w.isEmpty() {
 		return false
 	}
-	v := *w.val
+	v := w.val.Get(w.c)
 	if w.sval != nil {
-		if d, ok := parseDec(*w.sval); ok {
+		if d, ok := parseDec(w.sval.Get(w.c)); ok {
 			v = d.float()
 		}
 	}
@@ -1078,10 +1110,10 @@ func (w *InputNumberW) set(v float64) {
 		w.setDec(decFromFloat(v))
 		return
 	}
-	if v != *w.val || w.isEmpty() {
-		*w.val = v
+	if v != w.val.Get(w.c) || w.isEmpty() {
+		w.val.Set(v)
 		if w.empty != nil {
-			*w.empty = false
+			w.empty.Set(false)
 		}
 		w.changed = true
 		w.c.invalid = true
@@ -1104,15 +1136,15 @@ func (w *InputNumberW) setDec(d dec) {
 	if w.precision >= 0 {
 		s = d.round(w.precision).fixed(w.precision)
 	}
-	if s != *w.sval || w.isEmpty() {
-		*w.sval = s
+	if s != w.sval.Get(w.c) || w.isEmpty() {
+		w.sval.Set(s)
 		if w.empty != nil {
-			*w.empty = false
+			w.empty.Set(false)
 		}
 		w.changed = true
 		w.c.invalid = true
 	}
-	*w.val = d.float()
+	w.val.Set(d.float())
 }
 
 // stepBy moves the value by n steps.
@@ -1121,7 +1153,7 @@ func (w *InputNumberW) stepBy(n float64) {
 		w.set(w.base() + n*w.step)
 		return
 	}
-	cur, ok := parseDec(*w.sval)
+	cur, ok := parseDec(w.sval.Get(w.c))
 	if !ok || w.isEmpty() {
 		cur = decFromFloat(w.base())
 	}
@@ -1217,21 +1249,21 @@ func (w *InputNumberW) typed(t string) {
 		if !math.IsInf(w.min, 0) && d.cmp(decFromFloat(w.min)) < 0 || !math.IsInf(w.max, 0) && d.cmp(decFromFloat(w.max)) > 0 {
 			return
 		}
-		if t != *w.sval {
-			*w.sval = t
-			*w.val = d.float()
+		if t != w.sval.Get(w.c) {
+			w.sval.Set(t)
+			w.val.Set(d.float())
 			if w.empty != nil {
-				*w.empty = false
+				w.empty.Set(false)
 			}
 			w.changed = true
 		}
 		return
 	}
 	if v, err := strconv.ParseFloat(t, 64); err == nil && v >= w.min && v <= w.max {
-		if v != *w.val || w.isEmpty() {
-			*w.val = v
+		if v != w.val.Get(w.c) || w.isEmpty() {
+			w.val.Set(v)
 			if w.empty != nil {
-				*w.empty = false
+				w.empty.Set(false)
 			}
 			w.changed = true
 		}

@@ -14,12 +14,13 @@ import (
 // handle at the other one; Pushable keeps a gap, pushing the other handle
 // with the pointer and the keyboard until it reaches the end.
 func TestSliderRangeNoCrossAndPushable(t *testing.T) {
-	lo, hi := 20.0, 60.0
+	lo := NewSignal[float64](20.0)
+	hi := NewSignal[float64](60.0)
 	cross, push := false, 0.0
 	var w *SliderW
 	d := fillDriver(func() *theme.Theme { return theme.AntDesign() }, func(c *Context) {
 		Column(c, func() {
-			w = SliderRange(c, &lo, &hi, 0, 100).AllowCross(cross).Pushable(push).Layout(layout.W(412))
+			w = SliderRange(c, lo, hi, 0, 100).AllowCross(cross).Pushable(push).Layout(layout.W(412))
 		}, layout.Pad(20))
 	})
 	tr := p2bRect(t, d, w.track)
@@ -27,36 +28,39 @@ func TestSliderRangeNoCrossAndPushable(t *testing.T) {
 	// No crossing: the start handle stops at the end handle.
 	h0 := p2bRect(t, d, w.thumbs[0])
 	d.Drag(h0.Center(), geom.Pt(at(90), h0.Center().Y))
-	if lo != 60 || hi != 60 {
-		t.Fatalf("no-cross drag: lo %v hi %v", lo, hi)
+	if lo.Peek() != 60 || hi.Peek() != 60 {
+		t.Fatalf("no-cross drag: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 	// Pushable(10): dragging the start handle to 70 pushes the end to 80.
-	lo, hi, push = 20, 60, 10
+	lo.Set(20)
+	hi.Set(60)
+	push = 10
 	d.Settle()
 	h0 = p2bRect(t, d, w.thumbs[0])
 	d.Drag(h0.Center(), geom.Pt(at(70), h0.Center().Y))
-	if lo != 70 || hi != 80 {
-		t.Fatalf("push drag: lo %v hi %v", lo, hi)
+	if lo.Peek() != 70 || hi.Peek() != 80 {
+		t.Fatalf("push drag: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 	// The end of the slider stops the push: the start handle reaches 90.
 	h0 = p2bRect(t, d, w.thumbs[0])
 	d.Drag(h0.Center(), geom.Pt(tr.Right(), h0.Center().Y))
-	if lo != 90 || hi != 100 {
-		t.Fatalf("push to the end: lo %v hi %v", lo, hi)
+	if lo.Peek() != 90 || hi.Peek() != 100 {
+		t.Fatalf("push to the end: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 	// Keyboard on the end handle pushes the start one; Home stops at
 	// min+gap.
-	lo, hi = 20, 30
+	lo.Set(20)
+	hi.Set(30)
 	d.Settle()
 	d.r.c.SetFocus(w.thumbs[1].id)
 	d.Settle()
 	d.Key(input.KeyLeft, 0)
-	if hi != 29 || lo != 19 {
-		t.Fatalf("key push: lo %v hi %v", lo, hi)
+	if hi.Peek() != 29 || lo.Peek() != 19 {
+		t.Fatalf("key push: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 	d.Key(input.KeyHome, 0)
-	if hi != 10 || lo != 0 {
-		t.Fatalf("Home push: lo %v hi %v", lo, hi)
+	if hi.Peek() != 10 || lo.Peek() != 0 {
+		t.Fatalf("Home push: lo %v hi %v", lo.Peek(), hi.Peek())
 	}
 }
 
@@ -65,11 +69,12 @@ func TestSliderRangeNoCrossAndPushable(t *testing.T) {
 // sliders (below; a range has the end box above).
 func TestSliderWithInputRangeAndVertical(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		lo, hi := 20.0, 30.0
+		lo := NewSignal[float64](20.0)
+		hi := NewSignal[float64](30.0)
 		var w *SliderW
 		d := fillDriver(th, func(c *Context) {
 			Column(c, func() {
-				w = SliderRange(c, &lo, &hi, 0, 100).WithInput().Pushable(5).Layout(layout.W(600))
+				w = SliderRange(c, lo, hi, 0, 100).WithInput().Pushable(5).Layout(layout.W(600))
 			}, layout.Pad(20))
 		})
 		d.EnableAccessibility()
@@ -90,15 +95,17 @@ func TestSliderWithInputRangeAndVertical(t *testing.T) {
 			}
 			d.Settle()
 		}
-		if lo != 28 || hi != 33 {
-			t.Fatalf("input push: lo %v hi %v", lo, hi)
+		if lo.Peek() != 28 || hi.Peek() != 33 {
+			t.Fatalf("input push: lo %v hi %v", lo.Peek(), hi.Peek())
 		}
-		v, a, b := 40.0, 10.0, 70.0
+		v := NewSignal[float64](40.0)
+		a := NewSignal[float64](10.0)
+		b := NewSignal[float64](70.0)
 		var sv, sr *SliderW
 		d2 := fillDriver(th, func(c *Context) {
 			Row(c, func() {
-				sv = Slider(c, &v, 0, 100).Vertical(200).WithInput().A11yLabel("Level")
-				sr = SliderRange(c, &a, &b, 0, 100).Vertical(200).WithInput()
+				sv = Slider(c, v, 0, 100).Vertical(200).WithInput().A11yLabel("Level")
+				sr = SliderRange(c, a, b, 0, 100).Vertical(200).WithInput()
 			}, layout.Pad(20), layout.Gap(40))
 		})
 		d2.EnableAccessibility()
@@ -117,8 +124,8 @@ func TestSliderWithInputRangeAndVertical(t *testing.T) {
 			t.Fatal(err)
 		}
 		d2.Settle()
-		if v != 41 {
-			t.Fatalf("vertical input increment: %v", v)
+		if v.Peek() != 41 {
+			t.Fatalf("vertical input increment: %v", v.Peek())
 		}
 	})
 }

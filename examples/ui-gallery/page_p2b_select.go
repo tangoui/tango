@@ -13,15 +13,15 @@ import (
 // custom option rendering, selection limits and virtual dropdowns.
 
 var (
-	p2bSelGroup    = "hz"
-	p2bSelRender   = []string{"go"}
-	p2bSelLimit    = []string{"bj", "sh"}
-	p2bSelRemote   = ""
-	p2bSelCreate   = []string{"Go"}
-	p2bSelVirtual  = "50"
-	p2bSelVirtualM []string
+	p2bSelGroup    = ui.NewSignal[string]("hz")
+	p2bSelRender   = ui.NewSignal[[]string]([]string{"go"})
+	p2bSelLimit    = ui.NewSignal[[]string]([]string{"bj", "sh"})
+	p2bSelRemote   = ui.NewSignal[string]("")
+	p2bSelCreate   = ui.NewSignal[[]string]([]string{"Go"})
+	p2bSelVirtual  = ui.NewSignal[string]("50")
+	p2bSelVirtualM = ui.NewSignal[[]string](nil)
 	p2bSelLoading  = true
-	p2bSelFilter   = ""
+	p2bSelFilter   = ui.NewSignal[string]("")
 )
 
 var p2bSelCityGroups = []ui.Option{
@@ -58,43 +58,43 @@ func init() {
 		Render: func(c *ui.Context) {
 			entryRow(c, func() {
 				p2bSelDemo(c, "选项分组（Option.Group）", 240, func() {
-					ui.Select(c, &p2bSelGroup, p2bSelCityGroups).Open().A11yLabel("城市")
+					ui.Select(c, p2bSelGroup, p2bSelCityGroups).Open().A11yLabel("城市")
 				})
 				p2bSelDemo(c, "自定义选项渲染", 260, func() {
-					ui.MultiSelect(c, &p2bSelRender, p2bSelLangs).A11yLabel("语言").OptionRender(func(o ui.Option, s ui.OptionState) {
+					ui.MultiSelect(c, p2bSelRender, p2bSelLangs).A11yLabel("语言").OptionRender(func(o ui.Option, s ui.OptionState) {
 						ui.Text(c, o.Label)
 						ui.Spacer(c)
 						ui.Text(c, p2bSelLangDesc[o.Value]).Tertiary().Size(12)
 					}).Open()
 				})
 				p2bSelDemo(c, "最多选择 2 项（MaxCount）", 260, func() {
-					ui.MultiSelect(c, &p2bSelLimit, selCities).MaxCount(2).A11yLabel("城市（最多 2 项）").Open()
+					ui.MultiSelect(c, p2bSelLimit, selCities).MaxCount(2).A11yLabel("城市（最多 2 项）").Open()
 				})
 				p2bSelDemo(c, "10 万选项（虚拟列表）", 260, func() {
-					ui.Select(c, &p2bSelVirtual, p2bSelMany).Searchable().A11yLabel("大量选项").Open()
+					ui.Select(c, p2bSelVirtual, p2bSelMany).Searchable().A11yLabel("大量选项").Open()
 				})
 			})
 			ui.Gap(c, 330)
 			entryRow(c, func() {
 				p2bSelDemo(c, "远程搜索（防抖 + 加载中）", 240, func() {
-					ui.Select(c, &p2bSelRemote, nil).Placeholder("输入用户名搜索").Remote(func(q string) {}).Loading(p2bSelLoading).Open()
+					ui.Select(c, p2bSelRemote, nil).Placeholder("输入用户名搜索").Remote(func(q string) {}).Loading(p2bSelLoading).Open()
 				})
 				p2bSelDemo(c, "创建新条目（AllowCreate）", 260, func() {
-					ui.MultiSelect(c, &p2bSelCreate, ui.Opts("Go", "Rust", "Zig")).AllowCreate().Placeholder("输入后回车创建").A11yLabel("标签")
+					ui.MultiSelect(c, p2bSelCreate, ui.Opts("Go", "Rust", "Zig")).AllowCreate().Placeholder("输入后回车创建").A11yLabel("标签")
 				})
 				p2bSelDemo(c, "多选 + 10 万选项", 260, func() {
-					ui.MultiSelect(c, &p2bSelVirtualM, p2bSelMany).Placeholder("请选择").MaxTagCount(2).A11yLabel("大量选项（多选）")
+					ui.MultiSelect(c, p2bSelVirtualM, p2bSelMany).Placeholder("请选择").MaxTagCount(2).A11yLabel("大量选项（多选）")
 				})
 				p2bSelDemo(c, "ConfigProvider 默认可清除 / 可搜索", 260, func() {
 					ui.ConfigProvider(c).Defaults("Select", ui.Props{"allowClear": true, "showSearch": true}).Body(func() {
-						ui.Select(c, &p2bSelGroup, p2bSelCityGroups).A11yLabel("城市（全局默认）")
+						ui.Select(c, p2bSelGroup, p2bSelCityGroups).A11yLabel("城市（全局默认）")
 					})
 				})
 			})
 			ui.Gap(c, 90) // below the open loading dropdown of the remote demo
 			entryRow(c, func() {
 				p2bSelDemo(c, "自定义过滤（FilterMethod）", 260, func() {
-					ui.Select(c, &p2bSelFilter, selCities).Placeholder("输入 bj、sh…").A11yLabel("城市（自定义过滤）").
+					ui.Select(c, p2bSelFilter, selCities).Placeholder("输入 bj、sh…").A11yLabel("城市（自定义过滤）").
 						FilterMethod(func(q string, o ui.Option) bool { return strings.HasPrefix(o.Value, strings.ToLower(q)) })
 				})
 			})

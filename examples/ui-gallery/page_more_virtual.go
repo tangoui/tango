@@ -41,9 +41,9 @@ func init() {
 				ui.Column(c, func() {
 					vl = ui.VirtualList(c, moreVirtualTotal, 40, func(i int) {
 						ui.Row(c, func() {
-							on := s.checked[i]
-							if ui.Checkbox(c, "", &on).A11yLabel(fmt.Sprintf("选择第 %d 条记录", i+1)).Changed() {
-								s.checked[i] = on
+							on := ui.UseSignal[bool](c, s.checked[i])
+							if ui.Checkbox(c, "", on).A11yLabel(fmt.Sprintf("选择第 %d 条记录", i+1)).Changed() {
+								s.checked[i] = on.Get(c)
 							}
 							ui.Text(c, fmt.Sprintf("第 %d 条记录", i+1)).Layout(layout.Grow(1))
 							ui.Text(c, fmt.Sprintf("#%06d", i)).Tertiary()

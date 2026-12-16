@@ -38,7 +38,7 @@ type timerPage struct {
 	runner   *ui.Runner
 	deadline time.Time
 	tasks    []task
-	draft    string
+	draft    *ui.Signal[string]
 	file     string
 }
 
@@ -107,11 +107,11 @@ func (p *timerPage) draw(c *ui.Context) {
 		ui.Card(c, "Checklist").Body(func() {
 			ui.Column(c, func() {
 				ui.Row(c, func() {
-					input := ui.Input(c, &p.draft).Placeholder("New task").Layout(layout.Grow(1))
+					input := ui.Input(c, p.draft).Placeholder("New task").Layout(layout.Grow(1))
 					if ui.Button(c, "Add").Clicked() || input.Submitted() {
-						if text := strings.TrimSpace(p.draft); text != "" {
+						if text := strings.TrimSpace(p.draft.Peek()); text != "" {
 							p.tasks = append(p.tasks, task{ID: time.Now().UnixNano(), Text: text})
-							p.draft = ""
+							p.draft.Set("")
 							p.save()
 						}
 					}
@@ -121,7 +121,9 @@ func (p *timerPage) draw(c *ui.Context) {
 					row := &p.tasks[i]
 					ui.Key(c, row.ID, func() {
 						ui.Row(c, func() {
-							if ui.Checkbox(c, row.Text, &row.Done).Changed() {
+							done := ui.NewSignal(row.Done)
+							if ui.Checkbox(c, row.Text, done).Changed() {
+								row.Done = done.Peek()
 								p.save()
 							}
 							ui.Spacer(c)
@@ -187,7 +189,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	page := &timerPage{file: filepath.Join(*dir, "checklist.json")}
+	page := &timerPage{draft: ui.NewSignal(""), file: filepath.Join(*dir, "checklist.json")}
 	if err := page.load(); err != nil {
 		log.Fatal(err)
 	}

@@ -469,12 +469,12 @@ func TestColorDecoratorEdit(t *testing.T) {
 	if st.Primary().Head != head {
 		t.Fatal("the swatch click moved the caret")
 	}
-	vs.picker.col = color.NRGBA{0, 128, 0, 255}
+	vs.picker.col.Set(color.NRGBA{0, 128, 0, 255})
 	h.frame()
 	if got := st.Snapshot().Line(1); got != "  color: #008000;" {
 		t.Fatalf("after picking: %q", got)
 	}
-	vs.picker.col = color.NRGBA{0, 0, 255, 255}
+	vs.picker.col.Set(color.NRGBA{0, 0, 255, 255})
 	h.frame()
 	if got := st.Snapshot().Line(1); got != "  color: #0000ff;" {
 		t.Fatalf("after picking again: %q", got)

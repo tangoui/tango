@@ -87,11 +87,11 @@ func TestR2SelectPopupTokens(t *testing.T) {
 	d := NewDriver(func(c *Context) {
 		Row(c, func() {
 			ConfigProvider(c).Components(cs).Body(func() {
-				v := "a"
-				Select(c, &v, opts).Width(160).Open()
+				v := NewSignal[string]("a")
+				Select(c, v, opts).Width(160).Open()
 			})
-			v := "b"
-			Select(c, &v, opts).Width(160).Open()
+			v := NewSignal[string]("b")
+			Select(c, v, opts).Width(160).Open()
 		}, layout.Gap(40), layout.Pad(20))
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Settle()
@@ -110,8 +110,8 @@ func TestR2SelectPopupTokens(t *testing.T) {
 	d = NewDriver(func(c *Context) {
 		Column(c, func() {
 			ConfigProvider(c).Components(cs).Body(func() {
-				v := []string{}
-				Cascader(c, &v, []CascaderOption{{Value: "z", Label: "Zhe"}}).Width(160)
+				v := NewSignal[[]string]([]string{})
+				Cascader(c, v, []CascaderOption{{Value: "z", Label: "Zhe"}}).Width(160)
 			})
 		}, layout.Pad(20))
 	}, DriverOptions{Width: 600, Height: 400})
@@ -255,7 +255,7 @@ func r2Handles(d *Driver) *node {
 func TestR2InputNumberHandleArrows(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
 		d := NewDriver(func(c *Context) {
-			Column(c, func() { v := 3.0; InputNumber(c, &v).ControlsPosition("right") }, layout.Pad(40))
+			Column(c, func() { v := NewSignal[float64](3.0); InputNumber(c, v).ControlsPosition("right") }, layout.Pad(40))
 		}, DriverOptions{Width: 400, Height: 200, Theme: th})
 		d.Settle()
 		d.Move(geom.Pt(60, 56))
@@ -296,7 +296,7 @@ func TestR2InputNumberShadcnHandleTokens(t *testing.T) {
 	run := func(cs theme.Components) *Driver {
 		d := NewDriver(func(c *Context) {
 			ConfigProvider(c).Components(cs).Body(func() {
-				Column(c, func() { v := 3.0; InputNumber(c, &v) }, layout.Pad(40))
+				Column(c, func() { v := NewSignal[float64](3.0); InputNumber(c, v) }, layout.Pad(40))
 			})
 		}, DriverOptions{Width: 400, Height: 200, Theme: theme.Shadcn()})
 		d.Settle()
@@ -321,7 +321,7 @@ func TestR2TimeSelectOptionTokens(t *testing.T) {
 	run := func(cs theme.Components) *Driver {
 		d := NewDriver(func(c *Context) {
 			ConfigProvider(c).Components(cs).Body(func() {
-				Column(c, func() { v := "09:30"; TimeSelect(c, &v) }, layout.Pad(20))
+				Column(c, func() { v := NewSignal[string]("09:30"); TimeSelect(c, v) }, layout.Pad(20))
 			})
 		}, DriverOptions{Width: 400, Height: 400})
 		d.Settle()

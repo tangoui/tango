@@ -298,10 +298,10 @@ func (it *FormItemW) key() string {
 // Rules attaches validation rules to a string value. The item validates
 // live once the value changed (see ValidateTrigger), and on
 // FormW.Validate. The value is restored by FormW.ResetFields.
-func (it *FormItemW) Rules(val *string, rules ...Rule) *FormItemW {
-	it.RulesFunc(func() string { return *val }, rules...)
-	it.snap = func() any { return *val }
-	it.restore = func(v any) { *val = v.(string) }
+func (it *FormItemW) Rules(val *Signal[string], rules ...Rule) *FormItemW {
+	it.RulesFunc(func() string { return val.Peek() }, rules...)
+	it.snap = func() any { return val.Peek() }
+	it.restore = func(v any) { val.Set(v.(string)) }
 	return it
 }
 
@@ -783,9 +783,9 @@ func AsyncCheck(fn func(v string, done func(msg string))) Rule { return Rule{asy
 
 // Match fails when the value differs from *other (confirm password). Give
 // the item Dependencies(otherName) to re-check when the other field changes.
-func Match(other *string, msg string) Rule {
+func Match(other *Signal[string], msg string) Rule {
 	return Rule{check: func(v string) string {
-		if v != *other {
+		if v != other.Peek() {
 			return msg
 		}
 		return ""

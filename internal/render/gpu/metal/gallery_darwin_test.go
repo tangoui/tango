@@ -21,9 +21,10 @@ import (
 // which lives in package ui's tests and so cannot be imported), rebuilt
 // with the same components through the public ui API.
 func galleryPage(c *ui.Context) {
-	open := true
-	val, empty := "Tango", ""
-	ck := true
+	open := ui.NewSignal[bool](true)
+	val := ui.NewSignal[string]("Tango")
+	empty := ui.NewSignal[string]("")
+	ck := ui.NewSignal[bool](true)
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			ui.Button(c, "主按钮").Primary()
@@ -34,10 +35,10 @@ func galleryPage(c *ui.Context) {
 			ui.Button(c, "禁用").Disabled(true)
 		}, layout.Gap(8))
 		ui.Row(c, func() {
-			ui.Input(c, &val).Width(160)
-			ui.Input(c, &empty).Placeholder("请输入").Status("error").Width(160)
-			ui.Checkbox(c, "复选框", &ck)
-			ui.Switch(c, &open)
+			ui.Input(c, val).Width(160)
+			ui.Input(c, empty).Placeholder("请输入").Status("error").Width(160)
+			ui.Checkbox(c, "复选框", ck)
+			ui.Switch(c, open)
 		}, layout.Gap(12), layout.Middle())
 		ui.Row(c, func() {
 			ui.Tag(c, "默认")

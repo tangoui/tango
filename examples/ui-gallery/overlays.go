@@ -11,11 +11,11 @@ import (
 
 type overlayState struct {
 	modal    bool
-	name     string
-	kind     string
-	owner    string
+	name     *ui.Signal[string]
+	kind     *ui.Signal[string]
+	owner    *ui.Signal[string]
 	date     time.Time
-	desc     string
+	desc     *ui.Signal[string]
 	shown    bool
 	page     int
 	selected string
@@ -25,7 +25,7 @@ type overlayState struct {
 var ov = newOverlayState()
 
 func newOverlayState() *overlayState {
-	return &overlayState{modal: true, name: "TradeCode 100", page: 1, selected: "table-list"}
+	return &overlayState{modal: true, name: ui.NewSignal[string]("TradeCode 100"), page: 1, selected: "table-list", desc: ui.NewSignal[string](""), kind: ui.NewSignal[string](""), owner: ui.NewSignal[string]("")}
 }
 
 // overlays shows a list page with an open Modal containing an open Select
@@ -58,20 +58,20 @@ func overlays(c *ui.Context) {
 		form.Layout(layout.Margin(geom.Insets{Top: 16}))
 		form.Body(func() {
 			form.Item("规则名称").Required().Body(func() {
-				ui.Input(c, &st.name).Placeholder("请输入规则名称").AllowClear()
+				ui.Input(c, st.name).Placeholder("请输入规则名称").AllowClear()
 			})
 			form.Item("规则类型").Required().Body(func() {
-				s := ui.Select(c, &st.kind, ui.Opts("定时调度", "事件触发", "手动执行", "接口回调", "数据同步")).Placeholder("请选择规则类型")
+				s := ui.Select(c, st.kind, ui.Opts("定时调度", "事件触发", "手动执行", "接口回调", "数据同步")).Placeholder("请选择规则类型")
 				if !ov.open {
 					s.Open()
 					ov.open = true
 				}
 			})
 			form.Item("负责人").Body(func() {
-				ui.Input(c, &st.owner).Placeholder("请输入负责人").Prefix(icon.User)
+				ui.Input(c, st.owner).Placeholder("请输入负责人").Prefix(icon.User)
 			})
 			form.Item("描述").Error("请输入至少五个字符的规则描述！").Body(func() {
-				ui.TextArea(c, &st.desc).Placeholder("请输入").Rows(2).Status("error")
+				ui.TextArea(c, st.desc).Placeholder("请输入").Rows(2).Status("error")
 			})
 		})
 	})

@@ -33,7 +33,7 @@ type MentionsW struct {
 
 	c           *Context
 	box, ed     *node
-	val         *string
+	val         *Signal[string]
 	opts        []Option
 	prefixes    []string
 	remote      func(prefix, query string)
@@ -64,7 +64,7 @@ type MentionsW struct {
 }
 
 // Mentions adds a mention input bound to *val with candidate opts.
-func Mentions(c *Context, val *string, opts []Option) *MentionsW {
+func Mentions(c *Context, val *Signal[string], opts []Option) *MentionsW {
 	w := &MentionsW{c: c, val: val, opts: opts, prefixes: []string{"@"}, debounce: remoteDebounce, rows: 1, status: c.itemStatus, size: c.defaultSize()}
 	w.box = c.add("mentions", "")
 	w.st = State[mtState](c, hashID(w.box.id, "mt"), nil)
@@ -102,7 +102,7 @@ func Mentions(c *Context, val *string, opts []Option) *MentionsW {
 func (w *MentionsW) A11yLabel(s string) *MentionsW { w.ed.setName(s); return w }
 
 func (w *MentionsW) semantics(s *a11y.Node) {
-	s.Value, s.Placeholder = *w.val, w.placeholder
+	s.Value, s.Placeholder = w.val.Get(w.c), w.placeholder
 	if s.Name == "" {
 		s.Name = w.placeholder
 	}
@@ -220,7 +220,7 @@ func (w *MentionsW) DataVersion(v int) *MentionsW { w.version = v; return w }
 func (w *MentionsW) Open() *MentionsW {
 	w.forced = true
 	if w.c.focusID() != w.ed.id {
-		n := len([]rune(*w.val))
+		n := len([]rune(w.val.Get(w.c)))
 		w.st.edit.cur, w.st.edit.anc = n, n
 	}
 	return w
@@ -248,7 +248,11 @@ func (w *MentionsW) Query() (prefix, query string, ok bool) {
 // trigger finds the active mention before the caret: the index of the
 // prefix rune, the prefix and the typed query.
 func (w *MentionsW) trigger() (int, string, string) {
-	rs := []rune(*w.val)
+	value := w.val.Get(w.c)
+	if w.changed {
+		value = w.val.Peek()
+	}
+	rs := []rune(value)
 	cur := clampIdx(w.st.edit.cur, len(rs))
 	if w.st.edit.hasSel() {
 		return -1, "", ""
@@ -297,7 +301,7 @@ func (w *MentionsW) finish() {
 		st.pop.open = false
 		return
 	}
-	if w.allowClear && *w.val != "" {
+	if w.allowClear && w.val.Get(w.c) != "" {
 		w.clearPart(pv, lh)
 	}
 	if w.boxIA.PressedNow && !w.edIA.PressedNow {
@@ -323,14 +327,19 @@ func (w *MentionsW) finish() {
 	if w.whole && w.wholeDelete() {
 		w.changed = true
 	}
-	res := c.processEdit(w.ed.id, &st.edit, w.val, editConfig{multiline: true}, w.edIA)
+	value := w.val.Get(c)
+	if w.changed {
+		value = w.val.Peek()
+	}
+	res := c.processEdit(w.ed.id, &st.edit, &value, editConfig{multiline: true}, w.edIA)
+	if res.changed {
+		w.val.Set(value)
+		w.changed = true
+	}
 	prevPos := pos
 	pos, _, q = w.trigger()
-	if res.changed {
-		w.changed = true
-		if w.remote != nil && pos >= 0 {
-			st.remote.schedule(c, w.debounce)
-		}
+	if res.changed && w.remote != nil && pos >= 0 {
+		st.remote.schedule(c, w.debounce)
 	}
 	st.remote.tick(c, func() {
 		// The mention at the caret when the debounce ends (none: skip).
@@ -384,7 +393,7 @@ func (w *MentionsW) clearPart(pv, lh float32) {
 		}
 	}
 	if ia.Clicked {
-		*w.val = ""
+		w.val.Set("")
 		w.st.edit.cur, w.st.edit.anc = 0, 0
 		w.st.pop.open = false
 		w.changed, w.cleared = true, true
@@ -432,7 +441,7 @@ func (w *MentionsW) wholeDelete() bool {
 	if st.edit.hasSel() {
 		return false
 	}
-	rs := []rune(*w.val)
+	rs := []rune(w.val.Peek())
 	a, b, ok := w.wholeAt(rs, clampIdx(st.edit.cur, len(rs)))
 	if !ok {
 		return false
@@ -448,7 +457,7 @@ func (w *MentionsW) wholeDelete() bool {
 	if len(keys) == 0 {
 		return false
 	}
-	*w.val = string(append(append([]rune(nil), rs[:a]...), rs[b:]...))
+	w.val.Set(string(append(append([]rune(nil), rs[:a]...), rs[b:]...)))
 	st.edit.cur, st.edit.anc = a, a
 	c.invalid = true
 	return true
@@ -473,11 +482,11 @@ func (w *MentionsW) insert(o Option) {
 	if pos < 0 {
 		return
 	}
-	rs := []rune(*w.val)
+	rs := []rune(w.val.Peek())
 	cur := clampIdx(w.st.edit.cur, len(rs))
 	ins := []rune(p + o.Value + w.split)
 	nr := append(append(append([]rune(nil), rs[:pos]...), ins...), rs[cur:]...)
-	*w.val = string(nr)
+	w.val.Set(string(nr))
 	w.st.edit.cur = pos + len(ins)
 	w.st.edit.anc = w.st.edit.cur
 	w.st.pop.open = false
@@ -494,8 +503,8 @@ func (w *MentionsW) caretAt(i int) (geom.Point, bool) {
 	if !ok {
 		return geom.Point{}, false
 	}
-	lay := text.Shape(*w.val, w.font(), text.Options{MaxWidth: r.W})
-	x, top, h := lay.Caret(clampIdx(i, len([]rune(*w.val))))
+	lay := text.Shape(w.val.Peek(), w.font(), text.Options{MaxWidth: r.W})
+	x, top, h := lay.Caret(clampIdx(i, len([]rune(w.val.Peek()))))
 	return geom.Pt(r.X-w.st.edit.scroll.X+x, r.Y-w.st.edit.scroll.Y+top+h), true
 }
 
@@ -575,6 +584,6 @@ func (w *MentionsW) paintText(l *paint.List, r geom.Rect) {
 		col = th.TextDisabled
 	}
 	l.Clip(r.Expand(1), geom.Radii{})
-	c.paintEditor(l, r, w.ed.id, &w.st.edit, *w.val, w.font(), col, w.placeholder, false, true)
+	c.paintEditor(l, r, w.ed.id, &w.st.edit, w.val.Peek(), w.font(), col, w.placeholder, false, true)
 	l.Pop()
 }

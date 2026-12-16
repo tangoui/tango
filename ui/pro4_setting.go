@@ -43,16 +43,16 @@ type ProSettings struct {
 	PrimaryColor theme.Color // zero: the theme's brand color
 	Layout       string      // "side" (default), "top" or "mix"
 	ContentWidth string      // "Fluid" (default) or "Fixed"
-	FixedHeader  bool
-	FixSiderbar  bool
-	ColorWeak    bool
-	Compact      bool
+	FixedHeader  *Signal[bool]
+	FixSiderbar  *Signal[bool]
+	ColorWeak    *Signal[bool]
+	Compact      *Signal[bool]
 }
 
 // DefaultProSettings returns Pro v3 defaults: light menu, side layout,
 // fluid content, scrolling header and fixed side menu.
 func DefaultProSettings() ProSettings {
-	return ProSettings{NavTheme: "light", Layout: "side", ContentWidth: "Fluid", FixedHeader: false, FixSiderbar: true}
+	return ProSettings{NavTheme: "light", Layout: "side", ContentWidth: "Fluid", FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](true), Compact: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}
 }
 
 // Apply copies the layout settings into cfg.
@@ -65,9 +65,9 @@ func (s ProSettings) Apply(cfg *ProLayoutConfig) {
 	if s.ContentWidth != "" {
 		cfg.ContentWidth = s.ContentWidth
 	}
-	cfg.FixedHeader = s.FixedHeader
-	cfg.NoFixedHeader = !s.FixedHeader
-	cfg.NoFixSiderbar = !s.FixSiderbar
+	cfg.FixedHeader = s.FixedHeader.Peek()
+	cfg.NoFixedHeader = !s.FixedHeader.Peek()
+	cfg.NoFixSiderbar = !s.FixSiderbar.Peek()
 }
 
 // ProSettingsPresetColors are the theme colors offered by SettingDrawer
@@ -89,12 +89,12 @@ type pro4ThemeCache struct {
 // Like ConfigProvider.Theme, the theme applies to the whole window: call
 // it at the root.
 func ProSettingsProvider(c *Context, s *ProSettings, fn func()) {
-	cp := ConfigProvider(c).Dark(s.NavTheme == "realDark").Compact(s.Compact)
+	cp := ConfigProvider(c).Dark(s.NavTheme == "realDark").Compact(s.Compact.Get(c))
 	if s.PrimaryColor.A > 0 {
 		cp.PrimaryColor(s.PrimaryColor)
 	}
 	cp.Body(func() {
-		if !s.ColorWeak {
+		if !s.ColorWeak.Get(c) {
 			fn()
 			return
 		}
@@ -208,25 +208,25 @@ func (w *SettingDrawerW) sections(t SettingDrawerLocale) {
 		})
 		Column(c, func() {
 			w.row(t.ContentWidth, func() {
-				v := s.ContentWidth
-				if v == "" {
-					v = "Fluid"
+				v := draftSignal[string](s.ContentWidth)
+				if v.Get(w.c) == "" {
+					v.Set("Fluid")
 				}
-				if Select(c, &v, []Option{{Label: t.Fluid, Value: "Fluid"}, {Label: t.Fixed, Value: "Fixed"}}).
+				if Select(c, v, []Option{{Label: t.Fluid, Value: "Fluid"}, {Label: t.Fixed, Value: "Fixed"}}).
 					Size(Small).Width(96).A11yLabel(t.ContentWidth).Changed() {
-					s.ContentWidth = v
+					s.ContentWidth = v.Get(w.c)
 					w.changed = true
 				}
 			})
-			w.switchRow(t.FixedHeader, &s.FixedHeader)
-			Disabled(c, s.Layout == "top", func() { w.switchRow(t.FixSiderbar, &s.FixSiderbar) })
+			w.switchRow(t.FixedHeader, s.FixedHeader)
+			Disabled(c, s.Layout == "top", func() { w.switchRow(t.FixSiderbar, s.FixSiderbar) })
 		}, layout.Gap(4))
 	}
 	if !w.hideItems["hideOther"] {
 		w.section(t.Other, func() {
 			Column(c, func() {
-				w.switchRow(t.ColorWeak, &s.ColorWeak)
-				w.switchRow(t.Compact, &s.Compact)
+				w.switchRow(t.ColorWeak, s.ColorWeak)
+				w.switchRow(t.Compact, s.Compact)
 			}, layout.Gap(4))
 		})
 	}
@@ -250,7 +250,7 @@ func (w *SettingDrawerW) row(label string, fn func()) {
 	}, layout.Middle(), layout.MinH(36))
 }
 
-func (w *SettingDrawerW) switchRow(label string, v *bool) {
+func (w *SettingDrawerW) switchRow(label string, v *Signal[bool]) {
 	w.row(label, func() {
 		if Switch(w.c, v).Small().A11yLabel(label).Changed() {
 			w.changed = true

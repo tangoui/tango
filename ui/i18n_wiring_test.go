@@ -77,8 +77,8 @@ func i18nCases() []i18nCase {
 		cases = append(cases,
 			i18nCase{name: "DatePicker", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := i18nDate
-					ids["w"] = DatePicker(c, &v).n.id
+					v := NewSignal[time.Time](i18nDate)
+					ids["w"] = DatePicker(c, v).n.id
 				},
 				setup: dateOpen,
 				texts: func(l *Locale) []string {
@@ -89,8 +89,8 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "RangePicker", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := [2]time.Time{i18nDate, i18nDate.AddDate(0, 0, 3)}
-					ids["w"] = RangePicker(c, &v).n.id
+					v := NewSignal[[2]time.Time]([2]time.Time{i18nDate, i18nDate.AddDate(0, 0, 3)})
+					ids["w"] = RangePicker(c, v).n.id
 				},
 				setup: dateOpen,
 				texts: func(l *Locale) []string {
@@ -98,15 +98,15 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "DateTimePicker", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := i18nDate
-					ids["w"] = DateTimePicker(c, &v).f.n.id
+					v := NewSignal[time.Time](i18nDate)
+					ids["w"] = DateTimePicker(c, v).f.n.id
 				},
 				setup: dateOpen,
 				texts: func(l *Locale) []string { return append(datePanel(l), l.Now, l.OK) }},
 			i18nCase{name: "TimePicker", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := i18nDate.Add(9 * time.Hour)
-					ids["w"] = TimePicker(c, &v).f.n.id
+					v := NewSignal[time.Time](i18nDate.Add(9 * time.Hour))
+					ids["w"] = TimePicker(c, v).f.n.id
 				},
 				setup: dateOpen,
 				texts: func(l *Locale) []string {
@@ -117,8 +117,8 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "Calendar", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := i18nDate
-					Calendar(c, &v)
+					v := NewSignal[time.Time](i18nDate)
+					Calendar(c, v)
 				},
 				texts: func(l *Locale) []string {
 					if el {
@@ -155,15 +155,16 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "Upload", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					var files, cards []UploadFile
-					Upload(c, &files)
-					Upload(c, &cards).PictureCard()
+					var files = NewSignal[[]UploadFile](nil)
+					var cards = NewSignal[[]UploadFile](nil)
+					Upload(c, files)
+					Upload(c, cards).PictureCard()
 				},
 				texts: func(l *Locale) []string { return []string{l.Upload.Button, l.Upload.Trigger} }},
 			i18nCase{name: "Transfer", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					target := []string{}
-					Transfer(c, []TransferItem{{Key: "a", Title: "a"}, {Key: "b", Title: "b"}}, &target)
+					target := NewSignal[[]string]([]string{})
+					Transfer(c, []TransferItem{{Key: "a", Title: "a"}, {Key: "b", Title: "b"}}, target)
 				},
 				texts: func(l *Locale) []string {
 					if el {
@@ -173,8 +174,8 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "ColorPicker", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					v := theme.Hex("#1677ff")
-					ids["w"] = ColorPicker(c, &v).AllowClear().n.id
+					v := NewSignal[theme.Color](theme.Hex("#1677ff"))
+					ids["w"] = ColorPicker(c, v).AllowClear().n.id
 				},
 				setup: dateOpen,
 				texts: func(l *Locale) []string {
@@ -223,35 +224,35 @@ func i18nCases() []i18nCase {
 			texts: func(l *Locale) []string { return []string{l.NoData} }},
 		i18nCase{name: "Select",
 			page: func(c *Context, ids i18nIDs) {
-				var v string
-				ids["w"] = Select(c, &v, nil).n.id
+				var v = NewSignal[string]("")
+				ids["w"] = Select(c, v, nil).n.id
 			},
 			setup: dateOpen,
 			texts: func(l *Locale) []string { return []string{l.NoData} }},
 		i18nCase{name: "MultiSelect",
 			page: func(c *Context, ids i18nIDs) {
-				var v []string
-				ids["w"] = MultiSelect(c, &v, nil).box.n.id
+				var v = NewSignal[[]string](nil)
+				ids["w"] = MultiSelect(c, v, nil).box.n.id
 			},
 			setup: dateOpen,
 			texts: func(l *Locale) []string { return []string{l.NoData} }},
 		i18nCase{name: "TreeSelect",
 			page: func(c *Context, ids i18nIDs) {
-				var v string
-				ids["w"] = TreeSelect(c, &v, nil).n.id
+				var v = NewSignal[string]("")
+				ids["w"] = TreeSelect(c, v, nil).n.id
 			},
 			setup: dateOpen,
 			texts: func(l *Locale) []string { return []string{l.NoData} }},
 		i18nCase{name: "CheckAll",
 			page: func(c *Context, ids i18nIDs) {
-				sel := []string{}
-				CheckAll(c, &sel, Opts("a", "b"))
+				sel := NewSignal[[]string]([]string{})
+				CheckAll(c, sel, Opts("a", "b"))
 			},
 			texts: func(l *Locale) []string { return []string{l.SelectAll} }},
 		i18nCase{name: "Search",
 			page: func(c *Context, ids i18nIDs) {
-				var v string
-				Search(c, &v).EnterButton("")
+				var v = NewSignal[string]("")
+				Search(c, v).EnterButton("")
 			},
 			texts: func(l *Locale) []string { return []string{l.Search} }},
 		i18nCase{name: "Tour",
@@ -306,8 +307,8 @@ func i18nCases() []i18nCase {
 			texts: func(l *Locale) []string { return []string{l.NoMore, l.Loading + "..."} }},
 		i18nCase{name: "MarkdownEditor",
 			page: func(c *Context, ids i18nIDs) {
-				src := ""
-				MarkdownEditor(c, &src)
+				src := NewSignal[string]("")
+				MarkdownEditor(c, src)
 			},
 			texts: func(l *Locale) []string {
 				m := l.MarkdownEditor
@@ -333,8 +334,8 @@ func i18nCases() []i18nCase {
 			page: func(c *Context, ids i18nIDs) {
 				buf := NewLogBuffer(0)
 				buf.Append("INFO one", "ERROR two")
-				q := "zzz"
-				LogView(c, buf).Height(200).Query(&q)
+				q := NewSignal[string]("zzz")
+				LogView(c, buf).Height(200).Query(q)
 			},
 			texts: func(l *Locale) []string {
 				v := l.LogView
@@ -342,8 +343,8 @@ func i18nCases() []i18nCase {
 			}},
 		i18nCase{name: "JSONView",
 			page: func(c *Context, ids i18nIDs) {
-				q := "zzz"
-				JSONView(c, []byte(`{"a": [1, 2], "b": {"c": true}}`)).Height(200).Query(&q).ExpandDepth(2)
+				q := NewSignal[string]("zzz")
+				JSONView(c, []byte(`{"a": [1, 2], "b": {"c": true}}`)).Height(200).Query(q).ExpandDepth(2)
 			},
 			texts: func(l *Locale) []string {
 				v := l.JSONView
@@ -427,10 +428,10 @@ func i18nProCases() []i18nCase {
 	return []i18nCase{
 		{name: "DatePicker-Week",
 			page: func(c *Context, ids i18nIDs) {
-				v := i18nDate
-				var z time.Time
-				week = DatePicker(c, &v).Picker(PickerWeek)
-				quarter = DatePicker(c, &z).Picker(PickerQuarter)
+				v := NewSignal[time.Time](i18nDate)
+				var z = NewSignal[time.Time](*new(time.Time))
+				week = DatePicker(c, v).Picker(PickerWeek)
+				quarter = DatePicker(c, z).Picker(PickerQuarter)
 			},
 			texts: func(l *Locale) []string { return nil },
 			check: func(t *testing.T, l *Locale, d *Driver, ids i18nIDs) {
@@ -442,17 +443,17 @@ func i18nProCases() []i18nCase {
 			}},
 		{name: "DatePicker-Year",
 			page: func(c *Context, ids i18nIDs) {
-				v := i18nDate
-				ids["w"] = DatePicker(c, &v).Picker(PickerYear).n.id
+				v := NewSignal[time.Time](i18nDate)
+				ids["w"] = DatePicker(c, v).Picker(PickerYear).n.id
 			},
 			setup: func(d *Driver, ids i18nIDs) { i18nClick(d, ids, "w") },
 			texts: func(l *Locale) []string { return []string{l.DatePicker.PrevDecade, l.DatePicker.NextDecade} }},
 		{name: "TimePicker-12h",
 			page: func(c *Context, ids i18nIDs) {
-				v := i18nDate.Add(15 * time.Hour)
-				ids["w"] = TimePicker(c, &v).Use12Hours().f.n.id
-				var r [2]time.Time
-				trp = TimeRangePicker(c, &r)
+				v := NewSignal[time.Time](i18nDate.Add(15 * time.Hour))
+				ids["w"] = TimePicker(c, v).Use12Hours().f.n.id
+				var r = NewSignal[[2]time.Time](*new([2]time.Time))
+				trp = TimeRangePicker(c, r)
 			},
 			setup: func(d *Driver, ids i18nIDs) { i18nClick(d, ids, "w") },
 			texts: func(l *Locale) []string { return nil },
@@ -470,8 +471,9 @@ func i18nProCases() []i18nCase {
 				p, sp := 1, 3
 				Pagination(c, &p, 500, 10).ShowQuickJumper().Show()
 				Pagination(c, &sp, 500, 10).Simple().Show()
-				lo, hi := 20.0, 60.0
-				SliderRange(c, &lo, &hi, 0, 100)
+				lo := NewSignal[float64](20.0)
+				hi := NewSignal[float64](60.0)
+				SliderRange(c, lo, hi, 0, 100)
 			},
 			texts: func(l *Locale) []string { return []string{l.Tabs.Add} },
 			check: func(t *testing.T, l *Locale, d *Driver, ids i18nIDs) {
@@ -596,8 +598,8 @@ func i18nProCases() []i18nCase {
 			}},
 		{name: "Upload-Reject",
 			page: func(c *Context, ids i18nIDs) {
-				var files []UploadFile
-				ids["w"] = Upload(c, &files).Dragger().Accept("image/*").n.id
+				var files = NewSignal[[]UploadFile](nil)
+				ids["w"] = Upload(c, files).Dragger().Accept("image/*").n.id
 			},
 			texts: func(l *Locale) []string { return nil },
 			check: func(t *testing.T, l *Locale, d *Driver, ids i18nIDs) {
@@ -701,28 +703,31 @@ func TestI18nPaintedTexts(t *testing.T) {
 		page := func(c *Context) {
 			ConfigProvider(c).Locale(l).Body(func() {
 				Column(c, func() {
-					var files []UploadFile
-					up = Upload(c, &files)
-					drag = Upload(c, &files).Dragger()
+					var files = NewSignal[[]UploadFile](nil)
+					up = Upload(c, files)
+					drag = Upload(c, files).Dragger()
 					qr = QRCode(c, "x").Status("expired")
 					im = Image(c, nil).Width(40).Height(30)
-					col := theme.Color{}
-					cp = ColorPicker(c, &col).ShowText()
-					var r [2]time.Time
-					rp = RangePicker(c, &r)
+					col := NewSignal[theme.Color](theme.Color{})
+					cp = ColorPicker(c, col).ShowText()
+					var r = NewSignal[[2]time.Time](*new([2]time.Time))
+					rp = RangePicker(c, r)
 					for i, p := range []PickerType{PickerWeek, PickerMonth, PickerQuarter, PickerYear} {
-						rpp[i] = RangePicker(c, &r).Picker(p)
+						rpp[i] = RangePicker(c, r).Picker(p)
 					}
-					rpx = RangePicker(c, &r).Placeholder("a", "b").Picker(PickerMonth)
-					var d0, d1, d2 time.Time
-					dp = DatePicker(c, &d0)
-					dt = DateTimePicker(c, &d1)
-					tp = TimePicker(c, &d2)
-					var s, ts0 string
-					ts = TreeSelect(c, &s, nil)
-					tsel = TimeSelect(c, &ts0)
-					src := ""
-					md = MarkdownEditor(c, &src)
+					rpx = RangePicker(c, r).Placeholder("a", "b").Picker(PickerMonth)
+					var d0 = NewSignal[time.Time](*new(time.Time))
+					var d1 = NewSignal[time.Time](*new(time.Time))
+					var d2 = NewSignal[time.Time](*new(time.Time))
+					dp = DatePicker(c, d0)
+					dt = DateTimePicker(c, d1)
+					tp = TimePicker(c, d2)
+					var s = NewSignal[string]("")
+					var ts0 = NewSignal[string]("")
+					ts = TreeSelect(c, s, nil)
+					tsel = TimeSelect(c, ts0)
+					src := NewSignal[string]("")
+					md = MarkdownEditor(c, src)
 				})
 			})
 		}
@@ -762,8 +767,8 @@ func TestI18nPaintedTexts(t *testing.T) {
 		// Element dragger: "<DropPrefix><Button>".
 		d2 := NewDriver(func(c *Context) {
 			ConfigProvider(c).Locale(l).Body(func() {
-				var files []UploadFile
-				upEl = Upload(c, &files).Dragger()
+				var files = NewSignal[[]UploadFile](nil)
+				upEl = Upload(c, files).Dragger()
 			})
 		}, DriverOptions{Width: 600, Height: 400, Theme: theme.ElementPlus()})
 		d2.Frame()
@@ -804,8 +809,8 @@ func TestI18nWeekStart(t *testing.T) {
 	for _, l := range i18nLocales {
 		ids := i18nIDs{}
 		tc := i18nCase{page: func(c *Context, ids i18nIDs) {
-			v := i18nDate
-			ids["w"] = DatePicker(c, &v).n.id
+			v := NewSignal[time.Time](i18nDate)
+			ids["w"] = DatePicker(c, v).n.id
 		}, setup: func(d *Driver, ids i18nIDs) { i18nClick(d, ids, "w") }}
 		d, _ := i18nRender(tc, l)
 		_ = ids

@@ -71,8 +71,8 @@ func TestFormTabKeyboard(t *testing.T) {
 	d.Key(input.KeyEnter, 0)
 	d.Type("second")
 	d.Frame()
-	if form.note != "第一行\nsecond" {
-		t.Fatalf("note %q", form.note)
+	if form.note.Peek() != "第一行\nsecond" {
+		t.Fatalf("note %q", form.note.Peek())
 	}
 
 	// The search field: tap it (it is visible now), its hints, typing.

@@ -15,20 +15,21 @@ func TestTreeSelectDataVersion(t *testing.T) {
 				d                *Driver
 				w                *TreeSelectW
 				nodes            []TreeSelectNode
-				val              string
-				vals, expanded   []string
+				val              *Signal[string]
+				vals             *Signal[[]string]
+				expanded         *Signal[[]string]
 				version, changes int
 			}
 			makeFixture := func(versioned bool) *fixture {
 				f := &fixture{nodes: []TreeSelectNode{
 					{Label: "Parent", Value: "p", Children: []TreeSelectNode{{Label: "Alpha", Value: "a"}, {Label: "Beta", Value: "b"}, {Label: "Disabled", Value: "d", Disabled: true}}},
 					{Label: "Other", Value: "o"},
-				}}
+				}, val: NewSignal(""), vals: NewSignal([]string(nil)), expanded: NewSignal([]string(nil))}
 				f.d = NewDriver(func(c *Context) {
 					Column(c, func() {
-						f.w = TreeSelect(c, &f.val, f.nodes).ExpandedKeys(&f.expanded).Searchable().Virtual(true).Width(240)
+						f.w = TreeSelect(c, f.val, f.nodes).ExpandedKeys(f.expanded).Searchable().Virtual(true).Width(240)
 						if mode != "single" {
-							f.w.Multiple(&f.vals)
+							f.w.Multiple(f.vals)
 						}
 						if mode == "checkable" {
 							f.w.Checkable()
@@ -49,7 +50,7 @@ func TestTreeSelectDataVersion(t *testing.T) {
 				act(plain)
 				act(cached)
 				snap := func(f *fixture) string {
-					return componentFrame(f.d, f.val, f.vals, f.expanded, f.w.Checked(), f.w.IsOpen(), f.w.st.active, f.changes, f.w.ExpandChanged())
+					return componentFrame(f.d, f.val.Peek(), f.vals.Peek(), f.expanded.Peek(), f.w.Checked(), f.w.IsOpen(), f.w.st.active, f.changes, f.w.ExpandChanged())
 				}
 				if a, b := snap(plain), snap(cached); a != b {
 					t.Fatalf("%s\nplain: %s\ncached: %s", name, a, b)
@@ -68,8 +69,8 @@ func TestTreeSelectDataVersion(t *testing.T) {
 					f.d.Click(f.d.r.c.rects[f.w.n.id].Center())
 				}
 			})
-			step("controlled collapse", func(f *fixture) { f.expanded = []string{"o"}; f.d.Settle() })
-			step("controlled expand in place", func(f *fixture) { f.expanded[0] = "p"; f.d.Settle() })
+			step("controlled collapse", func(f *fixture) { f.expanded.Set([]string{"o"}); f.d.Settle() })
+			step("controlled expand in place", func(f *fixture) { f.expanded.Peek()[0] = "p"; f.d.Settle() })
 			step("live label and disabled", func(f *fixture) {
 				f.nodes[0].Children[0].Label = "Alpine"
 				f.nodes[0].Children[1].Disabled = true
@@ -102,12 +103,12 @@ func TestTreeSelectDataVersion(t *testing.T) {
 
 func TestTreeSelectDataVersionFilterAndLoad(t *testing.T) {
 	nodes := []TreeSelectNode{{Label: "Parent", Value: "p"}}
-	var value string
+	var value = NewSignal[string]("")
 	version, calls := 0, 0
 	match := false
 	var filter func(string, TreeSelectNode) bool
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &value, nodes).DataVersion(version).FilterTreeNode(filter).LoadData(func(v string) bool {
+		return TreeSelect(c, value, nodes).DataVersion(version).FilterTreeNode(filter).LoadData(func(v string) bool {
 			calls++
 			return true
 		}).Open()
@@ -168,10 +169,10 @@ func tsDriver(build func(c *Context) *TreeSelectW) (*Driver, **TreeSelectW) {
 }
 
 func TestEntryTreeSelectExpandAndPick(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	changed := 0
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		ts := TreeSelect(c, &v, tsTestTree).Width(240)
+		ts := TreeSelect(c, v, tsTestTree).Width(240)
 		if ts.Changed() {
 			changed++
 		}
@@ -186,28 +187,28 @@ func TestEntryTreeSelectExpandAndPick(t *testing.T) {
 	}
 	r := mustFind(t, d, "浙江省")
 	d.Click(geom.Pt(r.X+12, r.Y+r.H/2))
-	if _, ok := d.Find("杭州市"); !ok || v != "" {
-		t.Fatalf("switcher should expand without selecting (v=%q)", v)
+	if _, ok := d.Find("杭州市"); !ok || v.Peek() != "" {
+		t.Fatalf("switcher should expand without selecting (v=%q)", v.Peek())
 	}
 	d.ClickLabel("宁波市")
-	if v != "nb" || changed != 1 || (*w).IsOpen() {
-		t.Fatalf("v=%q changed=%d open=%v", v, changed, (*w).IsOpen())
+	if v.Peek() != "nb" || changed != 1 || (*w).IsOpen() {
+		t.Fatalf("v=%q changed=%d open=%v", v.Peek(), changed, (*w).IsOpen())
 	}
 	// Reopening reveals the selected node; disabled nodes cannot be picked.
 	d.Click(d.r.c.rects[(*w).n.id].Center())
 	r = mustFind(t, d, "杭州市")
 	d.Click(geom.Pt(r.X+30, r.Y+r.H/2))
 	d.ClickLabel("滨江区")
-	if v != "nb" {
-		t.Fatalf("disabled node selected: %q", v)
+	if v.Peek() != "nb" {
+		t.Fatalf("disabled node selected: %q", v.Peek())
 	}
 }
 
 func TestEntryTreeSelectKeyboard(t *testing.T) {
-	v := ""
-	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, &v, tsTestTree) })
+	v := NewSignal[string]("")
+	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, v, tsTestTree) })
 	d.EnableAccessibility()
-	snap := func(step string) { perfDebtFrame(t, d, step, v, (*w).IsOpen(), (*w).st.active) }
+	snap := func(step string) { perfDebtFrame(t, d, step, v.Peek(), (*w).IsOpen(), (*w).st.active) }
 	d.Click(d.r.c.rects[(*w).n.id].Center()) // open + focus
 	snap("mouse open")
 	d.Key(input.KeyEscape, 0)
@@ -230,8 +231,8 @@ func TestEntryTreeSelectKeyboard(t *testing.T) {
 	snap("move to leaf")
 	d.Key(input.KeyEnter, 0)
 	snap("choose leaf")
-	if v != "xh" {
-		t.Fatalf("v = %q", v)
+	if v.Peek() != "xh" {
+		t.Fatalf("v = %q", v.Peek())
 	}
 	d.Key(input.KeyDown, 0) // reopen on 西湖区
 	d.Key(input.KeyLeft, 0) // to parent 杭州市
@@ -242,21 +243,21 @@ func TestEntryTreeSelectKeyboard(t *testing.T) {
 	}
 	d.Key(input.KeyEnter, 0)
 	snap("choose parent")
-	if v != "hz" {
-		t.Fatalf("v = %q", v)
+	if v.Peek() != "hz" {
+		t.Fatalf("v = %q", v.Peek())
 	}
 }
 
 func TestEntryTreeSelectCheckable(t *testing.T) {
-	v := ""
-	var vals []string
+	v := NewSignal[string]("")
+	var vals = NewSignal[[]string](nil)
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &v, tsTestTree).Multiple(&vals).Checkable().DefaultExpandAll().Width(400)
+		return TreeSelect(c, v, tsTestTree).Multiple(vals).Checkable().DefaultExpandAll().Width(400)
 	})
 	d.Click(d.r.c.rects[(*w).n.id].Center())
 	d.ClickLabel("杭州市")
-	if len(vals) != 2 || !contains(vals, "xh") || !contains(vals, "yh") {
-		t.Fatalf("parent check should check enabled leaves: %v", vals)
+	if len(vals.Peek()) != 2 || !contains(vals.Peek(), "xh") || !contains(vals.Peek(), "yh") {
+		t.Fatalf("parent check should check enabled leaves: %v", vals.Peek())
 	}
 	set := (*w).valueSet()
 	if st := (*w).checkState(tsFind(tsTestTree, "zj"), set); st != tsHalf {
@@ -270,19 +271,19 @@ func TestEntryTreeSelectCheckable(t *testing.T) {
 		t.Fatalf("province state = %d open=%v", st, (*w).IsOpen())
 	}
 	d.ClickLabel("浙江省") // fully checked -> uncheck all
-	if len(vals) != 0 {
-		t.Fatalf("uncheck parent: %v", vals)
+	if len(vals.Peek()) != 0 {
+		t.Fatalf("uncheck parent: %v", vals.Peek())
 	}
 }
 
 func TestEntryTreeSelectSearchKeepsAncestors(t *testing.T) {
-	v := ""
-	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, &v, tsTestTree).Searchable() })
+	v := NewSignal[string]("")
+	d, w := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, v, tsTestTree).Searchable() })
 	d.EnableAccessibility()
 	d.Click(d.r.c.rects[(*w).n.id].Center())
-	perfDebtFrame(t, d, "open searchable", v, (*w).IsOpen())
+	perfDebtFrame(t, d, "open searchable", v.Peek(), (*w).IsOpen())
 	d.Type("西湖")
-	perfDebtFrame(t, d, "filter", v, (*w).IsOpen())
+	perfDebtFrame(t, d, "filter", v.Peek(), (*w).IsOpen())
 	rows := (*w).rows()
 	if len(rows) != 3 || rows[0].nd.Value != "zj" || rows[1].nd.Value != "hz" || rows[2].nd.Value != "xh" || !rows[2].match {
 		t.Fatalf("rows = %+v", rows)
@@ -293,19 +294,19 @@ func TestEntryTreeSelectSearchKeepsAncestors(t *testing.T) {
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyEnter, 0)
-	if v != "xh" {
-		t.Fatalf("v = %q", v)
+	if v.Peek() != "xh" {
+		t.Fatalf("v = %q", v.Peek())
 	}
 }
 
 func TestTreeSelectVirtualFrameSequence(t *testing.T) {
 	nodes := perfCollTreeSelectNodes(300)
-	value := ""
+	value := NewSignal[string]("")
 	var w *TreeSelectW
 	d := NewDriver(func(c *Context) {
-		w = TreeSelect(c, &value, nodes).DefaultExpandAll().Virtual(true)
+		w = TreeSelect(c, value, nodes).DefaultExpandAll().Virtual(true)
 	}, DriverOptions{Width: 600, Height: 500, Accessibility: true})
-	snap := func(step string) { perfDebtFrame(t, d, step, value, w.IsOpen(), w.st.active) }
+	snap := func(step string) { perfDebtFrame(t, d, step, value.Peek(), w.IsOpen(), w.st.active) }
 	d.Settle()
 	d.Click(d.r.c.rects[w.n.id].Center())
 	snap("open virtual tree")
@@ -325,27 +326,27 @@ func TestTreeSelectVirtualFrameSequence(t *testing.T) {
 	}
 	d.Key(input.KeyEnter, 0)
 	snap("pick last row")
-	if value != last.Value || w.IsOpen() {
-		t.Fatalf("value = %q, open = %v", value, w.IsOpen())
+	if value.Peek() != last.Value || w.IsOpen() {
+		t.Fatalf("value = %q, open = %v", value.Peek(), w.IsOpen())
 	}
 }
 
 func TestEntryTreeSelectChipsAndDisabled(t *testing.T) {
-	v := ""
-	vals := []string{"xh", "nb", "bjs"}
+	v := NewSignal[string]("")
+	vals := NewSignal[[]string]([]string{"xh", "nb", "bjs"})
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &v, tsTestTree).Multiple(&vals).MaxTagCount(2).Width(400)
+		return TreeSelect(c, v, tsTestTree).Multiple(vals).MaxTagCount(2).Width(400)
 	})
 	if _, ok := d.Find("+ 1 ..."); !ok {
 		t.Fatal("collapsed chip missing")
 	}
 	r := mustFind(t, d, "西湖区")
 	d.Click(geom.Pt(r.Right()-10, r.Y+r.H/2))
-	if len(vals) != 2 || vals[0] != "nb" {
-		t.Fatalf("chip close: %v", vals)
+	if len(vals.Peek()) != 2 || vals.Peek()[0] != "nb" {
+		t.Fatalf("chip close: %v", vals.Peek())
 	}
 	_ = w
-	d2, w2 := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, &v, tsTestTree).Disabled(true) })
+	d2, w2 := tsDriver(func(c *Context) *TreeSelectW { return TreeSelect(c, v, tsTestTree).Disabled(true) })
 	d2.Click(d2.r.c.rects[(*w2).n.id].Center())
 	if (*w2).IsOpen() {
 		t.Fatal("disabled tree select opened")
@@ -355,22 +356,22 @@ func TestEntryTreeSelectChipsAndDisabled(t *testing.T) {
 // TreeSelect shares the selector shell: Backspace on an empty search
 // removes the last tag like MultiSelect.
 func TestEntryTreeSelectBackspaceRemovesTag(t *testing.T) {
-	v := ""
-	vals := []string{"xh", "nb"}
+	v := NewSignal[string]("")
+	vals := NewSignal[[]string]([]string{"xh", "nb"})
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &v, tsTestTree).Multiple(&vals).Searchable().Width(400)
+		return TreeSelect(c, v, tsTestTree).Multiple(vals).Searchable().Width(400)
 	})
 	d.Click(d.r.c.rects[(*w).n.id].Center())
 	if !(*w).IsOpen() {
 		t.Fatal("click did not open")
 	}
 	d.Key(input.KeyBackspace, 0)
-	if len(vals) != 1 || vals[0] != "xh" {
-		t.Fatalf("backspace: %v", vals)
+	if len(vals.Peek()) != 1 || vals.Peek()[0] != "xh" {
+		t.Fatalf("backspace: %v", vals.Peek())
 	}
 	d.Type("宁")
 	d.Key(input.KeyBackspace, 0) // deletes the typed text, not a tag
-	if len(vals) != 1 {
-		t.Fatalf("backspace while typing removed a tag: %v", vals)
+	if len(vals.Peek()) != 1 {
+		t.Fatalf("backspace while typing removed a tag: %v", vals.Peek())
 	}
 }

@@ -13,7 +13,7 @@ import (
 
 func TestShortcutWithContextPassesDeclinedKeysToFocusedInput(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
-	p := keyPage{focus: true}
+	p := keyPage{focus: true, text: ui.NewSignal[string]("")}
 	_, s, cv := open(t, a, fb, 200, 100, p.page)
 	cv.FlushFrame()
 	var got []uihost.ShortcutContext
@@ -36,8 +36,8 @@ func TestShortcutWithContextPassesDeclinedKeysToFocusedInput(t *testing.T) {
 			{Event: input.KeyEvent{Key: input.KeyF5, Down: true, Repeat: true}, TextInput: true, Composing: true},
 			{Event: input.KeyEvent{Key: input.KeyF5}, TextInput: true},
 		}
-		if !slices.Equal(got, want) || p.text != "你" {
-			t.Errorf("contexts = %+v, text = %q", got, p.text)
+		if !slices.Equal(got, want) || p.text.Peek() != "你" {
+			t.Errorf("contexts = %+v, text = %q", got, p.text.Peek())
 		}
 	})
 }

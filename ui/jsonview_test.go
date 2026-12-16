@@ -168,10 +168,10 @@ func TestJSONViewGroupsAndKeyboard(t *testing.T) {
 
 func TestJSONViewSearchReveals(t *testing.T) {
 	data := []byte(`{"a": {"b": {"needle": 1}}, "c": ["x", "has needle"]}`)
-	q := "needle"
+	q := NewSignal[string]("needle")
 	var w *JSONViewW
 	d := NewDriver(func(c *Context) {
-		w = JSONView(c, data).Height(300).ExpandDepth(0).Query(&q)
+		w = JSONView(c, data).Height(300).ExpandDepth(0).Query(q)
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Frame()
 	d.Frame()

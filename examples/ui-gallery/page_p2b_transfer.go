@@ -12,10 +12,10 @@ import (
 // Transfer: custom rows, pagination, one-way, tree source, virtual lists.
 
 var (
-	p2bTfPage  = []string{"3", "7"}
-	p2bTfOne   = []string{"k2", "k5"}
-	p2bTfTree  = []string{"react"}
-	p2bTfBig   []string
+	p2bTfPage  = ui.NewSignal[[]string]([]string{"3", "7"})
+	p2bTfOne   = ui.NewSignal[[]string]([]string{"k2", "k5"})
+	p2bTfTree  = ui.NewSignal[[]string]([]string{"react"})
+	p2bTfBig   = ui.NewSignal[[]string](nil)
 	p2bTfItems = func() []ui.TransferItem {
 		out := make([]ui.TransferItem, 23)
 		for i := range out {
@@ -47,7 +47,7 @@ func init() {
 			entryRow(c, func() {
 				entryCol(c, func() {
 					ui.Text(c, "分页（每页 6 条）+ 自定义渲染").Tertiary()
-					ui.Transfer(c, p2bTfItems, &p2bTfPage).Pagination(6).ListSize(220, 300).Render(func(o ui.Option) {
+					ui.Transfer(c, p2bTfItems, p2bTfPage).Pagination(6).ListSize(220, 300).Render(func(o ui.Option) {
 						ui.Row(c, func() {
 							ui.Icon(c, icon.User).Size(14)
 							ui.Text(c, o.Label)
@@ -57,18 +57,18 @@ func init() {
 				})
 				entryCol(c, func() {
 					ui.Text(c, "单向（右侧可删除）").Tertiary()
-					ui.Transfer(c, oneItems, &p2bTfOne).OneWay().ListSize(200, 300)
+					ui.Transfer(c, oneItems, p2bTfOne).OneWay().ListSize(200, 300)
 				})
 			})
 			ui.Gap(c, 24)
 			entryRow(c, func() {
 				entryCol(c, func() {
 					ui.Text(c, "树穿梭框（TreeSource）").Tertiary()
-					ui.Transfer(c, nil, &p2bTfTree).TreeSource(p2bTfTreeNodes).Titles("全部技术栈", "已选").ListSize(220, 300).DefaultChecked("go")
+					ui.Transfer(c, nil, p2bTfTree).TreeSource(p2bTfTreeNodes).Titles("全部技术栈", "已选").ListSize(220, 300).DefaultChecked("go")
 				})
 				entryCol(c, func() {
 					ui.Text(c, "2000 条（虚拟列表）+ 搜索").Tertiary()
-					ui.Transfer(c, p2bTfMany, &p2bTfBig).Searchable().ListSize(220, 300)
+					ui.Transfer(c, p2bTfMany, p2bTfBig).Searchable().ListSize(220, 300)
 				})
 			})
 		}})

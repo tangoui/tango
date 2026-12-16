@@ -39,12 +39,12 @@ func TestInputCommitsAndEditsText(t *testing.T) {
 	s, d := demoDriver(t, "input")
 	d.Key(input.KeyTab, 0)
 	d.Type("Hello 世界")
-	if s.name != "Hello 世界" {
-		t.Fatalf("name=%q", s.name)
+	if s.name.Peek() != "Hello 世界" {
+		t.Fatalf("name=%q", s.name.Peek())
 	}
 	d.Key(input.KeyBackspace, 0)
-	if s.name != "Hello 世" {
-		t.Fatalf("backspace name=%q", s.name)
+	if s.name.Peek() != "Hello 世" {
+		t.Fatalf("backspace name=%q", s.name.Peek())
 	}
 }
 
@@ -52,18 +52,18 @@ func TestSwitchTogglesFromKeyboard(t *testing.T) {
 	s, d := demoDriver(t, "switch")
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeySpace, 0)
-	if !s.enabled {
+	if !s.enabled.Peek() {
 		t.Fatal("switch did not toggle")
 	}
 }
 
 func TestSliderRespondsToArrowKey(t *testing.T) {
 	s, d := demoDriver(t, "slider")
-	before := s.level
+	before := s.level.Peek()
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyRight, 0)
-	if s.level <= before {
-		t.Fatalf("level=%v before=%v", s.level, before)
+	if s.level.Peek() <= before {
+		t.Fatalf("level=%v before=%v", s.level.Peek(), before)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestSelectChoosesOption(t *testing.T) {
 	d.Key(input.KeyEnter, 0)
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyEnter, 0)
-	if s.language == "" {
+	if s.language.Peek() == "" {
 		t.Fatal("selection remained empty")
 	}
 }

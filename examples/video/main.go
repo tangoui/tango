@@ -53,7 +53,7 @@ func main() {
 			log.Fatal(err)
 		}
 
-		source := flag.Arg(0)
+		source := ui.NewSignal[string](flag.Arg(0))
 		open := func(path string) {
 			if path == "" {
 				return
@@ -65,25 +65,25 @@ func main() {
 				position = 0
 			}
 		}
-		danmaku := *bullets
+		danmaku := ui.NewSignal[bool](*bullets)
 		var comments overlay
 		page := func(c *ui.Context) {
 			state := player.State()
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
-						ui.Input(c, &source).Placeholder("Local path or URL")
+						ui.Input(c, source).Placeholder("Local path or URL")
 					}, layout.Grow(1))
 					if ui.Button(c, "Open").Primary().Clicked() {
-						open(source)
+						open(source.Get(c))
 					}
 					if ui.Button(c, "Browse…").Clicked() {
 						files, err := dialog.Open(app, dialog.FileOptions{Parent: surface, Title: "Open video"})
 						if err != nil {
 							status = err.Error()
 						} else if len(files) != 0 {
-							source = files[0]
-							open(source)
+							source.Set(files[0])
+							open(source.Get(c))
 						}
 					}
 				}, layout.Gap(c.Theme.PaddingSM))
@@ -97,7 +97,7 @@ func main() {
 							ui.Text(c, message).Color(c.Theme.TextOnSolid)
 						}, layout.Center())
 					}
-					if danmaku && state.Phase == video.Ready {
+					if danmaku.Get(c) && state.Phase == video.Ready {
 						comments.body(c, state.Paused)
 					}
 				})
@@ -115,7 +115,7 @@ func main() {
 					}
 					ui.Text(c, fmt.Sprintf("%s / %s", position, state.Duration.Round(time.Second)))
 					ui.Spacer(c)
-					ui.Checkbox(c, "Danmaku", &danmaku)
+					ui.Checkbox(c, "Danmaku", danmaku)
 				}, layout.Gap(c.Theme.PaddingSM), layout.Middle())
 			}, layout.Grow(1), layout.Pad(c.Theme.Padding), layout.Gap(c.Theme.PaddingSM))
 		}
@@ -132,8 +132,8 @@ func main() {
 			_ = player.Close()
 			app.Quit()
 		})
-		if source != "" {
-			open(source)
+		if source.Peek() != "" {
+			open(source.Peek())
 		}
 		if *duration > 0 {
 			timer := time.AfterFunc(*duration, func() { app.Post(surface.Close) })

@@ -58,7 +58,7 @@ type SelectW struct {
 	c           *Context
 	th          *theme.Theme // Select theme (its Alias applied)
 	n           *node
-	val         *string
+	val         *Signal[string]
 	opts        []Option
 	st          *selectState
 	placeholder string
@@ -92,7 +92,7 @@ type SelectW struct {
 }
 
 // Select adds a single-value select bound to *val.
-func Select(c *Context, val *string, opts []Option) *SelectW {
+func Select(c *Context, val *Signal[string], opts []Option) *SelectW {
 	w := &SelectW{c: c, val: val, opts: opts, status: c.itemStatus, size: c.defaultSize()}
 	w.th = c.ThemeFor(theme.CompSelect)
 	w.n = c.add("select", "")
@@ -198,7 +198,7 @@ func (w *SelectW) OpenChanged() bool { w.z.run(); return w.openChange }
 func (w *SelectW) Open() *SelectW {
 	if !w.st.open {
 		w.st.open = true
-		w.st.active = max(0, w.index(*w.val))
+		w.st.active = max(0, w.index(w.val.Get(w.c)))
 	}
 	return w
 }
@@ -213,7 +213,7 @@ func (w *SelectW) Changed() bool { w.z.run(); return w.changed }
 // value itself when no option has it (as Ant; rc-select label ?? value),
 // passed through LabelRender.
 func (w *SelectW) label() string {
-	v := *w.val
+	v := w.val.Get(w.c)
 	o, found := Option{Label: v, Value: v}, false
 	if w.eng != nil {
 		if v != "" {
@@ -280,8 +280,8 @@ func (w *SelectW) finish() {
 		return
 	}
 	if w.ia.Clicked {
-		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
-			*w.val = ""
+		if r := c.rects[w.n.id]; w.allowClear && w.val.Get(w.c) != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
+			w.val.Set("")
 			w.changed = true
 			st.open = false
 		} else if !st.open || !w.search {
@@ -289,7 +289,7 @@ func (w *SelectW) finish() {
 		}
 		if st.open {
 			st.query = ""
-			st.active = max(0, w.index(*w.val))
+			st.active = max(0, w.index(w.val.Get(w.c)))
 		}
 		c.invalid = true
 	}
@@ -310,7 +310,7 @@ func (w *SelectW) finish() {
 			case input.KeyDown:
 				if !st.open {
 					st.open = true
-					st.active = max(0, w.index(*w.val))
+					st.active = max(0, w.index(w.val.Get(w.c)))
 				} else if len(opts) > 0 {
 					// Disabled options are skipped (rc-select getEnabledActiveIndex).
 					st.active = msStep(opts, st.active, true)
@@ -322,7 +322,7 @@ func (w *SelectW) finish() {
 			case input.KeyEnter, input.KeySpace:
 				if !st.open {
 					st.open = true
-					st.active = max(0, w.index(*w.val))
+					st.active = max(0, w.index(w.val.Get(w.c)))
 				} else if k.Key == input.KeyEnter && st.active < len(opts) && !opts[st.active].Disabled {
 					w.pick(opts[st.active])
 				}
@@ -405,8 +405,8 @@ func (w *SelectW) index(v string) int {
 }
 
 func (w *SelectW) pick(o Option) {
-	if *w.val != o.Value {
-		*w.val = o.Value
+	if w.val.Get(w.c) != o.Value {
+		w.val.Set(o.Value)
 		w.changed = true
 	}
 	w.st.open = false
@@ -511,7 +511,7 @@ func (w *SelectW) options(opts []Option, moved bool, optH float32) {
 			i, o := i, o
 			it := c.add("option", o.Label)
 			w.optIDs = append(w.optIDs, it.id)
-			it.setRole(a11y.RoleOption).setState(a11y.Selectable).stateIf(o.Value == *w.val, a11y.Selected)
+			it.setRole(a11y.RoleOption).setState(a11y.Selectable).stateIf(o.Value == w.val.Get(w.c), a11y.Selected)
 			it.ln.Height = optH
 			it.ln.Measure = func(_, _ float32) geom.Size {
 				return geom.Size{W: text.Width(o.Label, c.style(th.FontSize, text.Semibold)) + 24, H: 32}
@@ -527,7 +527,7 @@ func (w *SelectW) options(opts []Option, moved bool, optH float32) {
 			if ia.Clicked && !o.Disabled {
 				w.pick(o)
 			}
-			sel := o.Value == *w.val
+			sel := o.Value == w.val.Get(w.c)
 			it.paint = func(l *paint.List, r geom.Rect) {
 				if th.Flavor == theme.StyleShadcn {
 					entPaintOption(c, l, r, o.Label, entOptState{selected: sel, active: w.st.active == i, disabled: o.Disabled})
@@ -580,7 +580,7 @@ func (w *SelectW) paint(l *paint.List, r geom.Rect) {
 	}
 	x := c.inline(r).X(r.W-right-is, is) // arrow / clear at the inline end
 	y := r.Y + (r.H-is)/2
-	if w.allowClear && *w.val != "" && w.ia.Hovered && !dis {
+	if w.allowClear && w.val.Get(w.c) != "" && w.ia.Hovered && !dis {
 		entClearIcon(c, l, geom.Rect{X: x, Y: y, W: is, H: is})
 		return
 	}

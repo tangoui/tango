@@ -31,19 +31,20 @@ func flavorOf(s string) theme.Flavor {
 
 // themeBar is the design-system switch shown above the catalog.
 func themeBar(c *ui.Context) {
-	cur := c.Theme.Flavor.String()
+	cur := ui.UseSignal[string](c, c.Theme.Flavor.String())
 	if homeStyle != "" {
-		cur = homeStyle
+		cur.Set(homeStyle)
 	}
-	dark := c.Theme.Dark
+	dark := ui.UseSignal[bool](c, c.Theme.Dark)
 	ui.Row(c, func() {
 		ui.Text(c, "设计风格").Tertiary()
-		if ui.Segmented(c, &cur, homeStyles).Changed() {
-			homeStyle = cur
+		if ui.Segmented(c, cur, homeStyles).Changed() {
+			homeStyle = cur.Peek()
 		}
 		ui.Text(c, "暗色").Tertiary()
-		if ui.Switch(c, &dark).Changed() {
-			homeDark = &dark
+		if ui.Switch(c, dark).Changed() {
+			on := dark.Peek()
+			homeDark = &on
 		}
 	}, layout.Gap(12), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16}))
 }

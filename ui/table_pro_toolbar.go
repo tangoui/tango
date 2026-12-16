@@ -14,7 +14,7 @@ type ListToolBarW struct {
 	_                         [0]func()
 	c                         *Context
 	title, sub, tip           string
-	search                    *string
+	search                    *Signal[string]
 	searchDefault             bool
 	onSearch                  func(string)
 	actions, settings, filter func()
@@ -27,7 +27,11 @@ type ListToolBarW struct {
 	minH float32
 }
 
-type listToolBarState struct{ search, tab, menu string }
+type listToolBarState struct {
+	search *Signal[string]
+	tab    string
+	menu   string
+}
 
 // ListToolBar starts a list toolbar; chain options, then Show.
 // ConfigProvider.Defaults keys: "title", "subTitle", "tooltip" (strings),
@@ -46,7 +50,7 @@ func (w *ListToolBarW) SubTitle(s string) *ListToolBarW { w.sub = s; return w }
 func (w *ListToolBarW) Tooltip(s string) *ListToolBarW { w.tip = s; return w }
 
 // Search binds the search input; nil hides it.
-func (w *ListToolBarW) Search(s *string) *ListToolBarW {
+func (w *ListToolBarW) Search(s *Signal[string]) *ListToolBarW {
 	w.search = s
 	w.searchDefault = false
 	return w
@@ -95,9 +99,9 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 		name = c.Locale().A11y.MoreActions
 	}
 	root.Semantics(a11y.RoleToolbar, name)
-	st := State[listToolBarState](c, w.id, nil)
+	st := State[listToolBarState](c, w.id, func() listToolBarState { return listToolBarState{search: NewSignal[string]("")} })
 	if w.searchDefault {
-		w.search = &st.search
+		w.search = st.search
 	}
 	root.Body(func() {
 		opts := []layout.Option{layout.Middle(), layout.Gap(8)}
@@ -159,7 +163,7 @@ func (w *ListToolBarW) searchView() {
 	}
 	c := w.c
 	if Search(c, w.search).Placeholder(c.Locale().Placeholder).A11yLabel(c.Locale().Search).Width(200).Searched() && w.onSearch != nil {
-		w.onSearch(*w.search)
+		w.onSearch(w.search.Get(w.c))
 	}
 }
 func (w *ListToolBarW) headerMenu(st *listToolBarState) {

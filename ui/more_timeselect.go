@@ -22,7 +22,7 @@ type TimeSelectW struct {
 
 	c           *Context
 	n           *node
-	val         *string
+	val         *Signal[string]
 	st          *moreTimeSelState
 	start, end  string
 	step        string
@@ -58,7 +58,7 @@ type moreTimeSelState struct {
 // ConfigProvider.Defaults("TimeSelect", ...) keys: "start", "end",
 // "step", "placeholder", "clearable" (Element) / "allowClear", "size",
 // "width", "variant".
-func TimeSelect(c *Context, val *string) *TimeSelectW {
+func TimeSelect(c *Context, val *Signal[string]) *TimeSelectW {
 	w := &TimeSelectW{c: c, val: val, start: "09:00", end: "18:00", step: "00:30", placeholder: c.Locale().SelectTime, clearable: true, status: c.itemStatus, size: c.defaultSize()}
 	w.n = c.add("timeselect", "")
 	def := p2aDefaults(c, "TimeSelect")
@@ -88,7 +88,7 @@ func TimeSelect(c *Context, val *string) *TimeSelectW {
 func (w *TimeSelectW) A11yLabel(s string) *TimeSelectW { w.n.setName(s); return w }
 
 func (w *TimeSelectW) semantics(s *a11y.Node) {
-	s.Value, s.Placeholder = *w.val, w.placeholder
+	s.Value, s.Placeholder = w.val.Get(w.c), w.placeholder
 	if s.Name == "" {
 		s.Name = w.placeholder
 	}
@@ -226,13 +226,13 @@ func (w *TimeSelectW) step1(from, dir int) int {
 
 func (w *TimeSelectW) openList() {
 	w.st.open, w.st.scroll = true, true
-	w.st.active = w.index(*w.val)
+	w.st.active = w.index(w.val.Get(w.c))
 	w.c.invalid = true
 }
 
 func (w *TimeSelectW) pick(o Option) {
-	if *w.val != o.Value {
-		*w.val = o.Value
+	if w.val.Get(w.c) != o.Value {
+		w.val.Set(o.Value)
 		w.changed = true
 	}
 	w.st.open = false
@@ -254,7 +254,7 @@ func (w *TimeSelectW) finish() {
 		}
 	}
 	if st.open && st.active == -1 {
-		st.active = w.index(*w.val)
+		st.active = w.index(w.val.Get(w.c))
 	}
 	if w.isDisabled() {
 		st.open = false
@@ -262,8 +262,8 @@ func (w *TimeSelectW) finish() {
 	}
 	if w.ia.Clicked {
 		if w.clearHit() {
-			if *w.val != "" {
-				*w.val = ""
+			if w.val.Get(w.c) != "" {
+				w.val.Set("")
 				w.changed = true
 			}
 			st.open = false
@@ -308,8 +308,8 @@ func (w *TimeSelectW) finish() {
 				w.pick(w.items[st.active])
 			}
 		case input.KeyBackspace, input.KeyDelete:
-			if w.clearable && *w.val != "" && !st.open {
-				*w.val = ""
+			if w.clearable && w.val.Get(w.c) != "" && !st.open {
+				w.val.Set("")
 				w.changed = true
 			}
 		}
@@ -323,7 +323,7 @@ func (w *TimeSelectW) finish() {
 
 // clearHit reports a click on the clear icon area.
 func (w *TimeSelectW) clearHit() bool {
-	if !w.clearable || *w.val == "" {
+	if !w.clearable || w.val.Get(w.c) == "" {
 		return false
 	}
 	r := w.c.rects[w.n.id]
@@ -368,7 +368,7 @@ func (w *TimeSelectW) dropdown() {
 				i, o := i, o
 				it := c.add("option", o.Label)
 				w.optIDs = append(w.optIDs, it.id)
-				it.setRole(a11y.RoleOption).setState(a11y.Selectable).stateIf(o.Value == *w.val, a11y.Selected)
+				it.setRole(a11y.RoleOption).setState(a11y.Selectable).stateIf(o.Value == w.val.Get(w.c), a11y.Selected)
 				it.ln.Height = oh
 				ia := c.interact(it, false, input.CursorPointer)
 				if o.Disabled {
@@ -399,7 +399,7 @@ func (w *TimeSelectW) dropdown() {
 			// an empty value starts at the top.
 			st.scroll = false
 			s.off.Y = 0
-			if i := w.index(*w.val); i >= 0 {
+			if i := w.index(w.val.Get(w.c)); i >= 0 {
 				s.off.Y = max(0, float64(i)*float64(oh))
 			}
 		}
@@ -442,7 +442,7 @@ func (w *TimeSelectW) paintOption(l *paint.List, r geom.Rect, o Option, i int) {
 	th := c.ThemeFor(theme.CompSelect)
 	tk := &th.Components.Select
 	el := th.Flavor == theme.Element
-	sel := o.Value == *w.val
+	sel := o.Value == w.val.Get(w.c)
 	act := w.st.active == i
 	col, wt := th.Text, text.Regular
 	if el {
@@ -517,7 +517,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 		drawIcon(l, icon.Clock, mx(x, is), r.Y+(r.H-is)/2, is, icCol)
 		x += is + 8
 	}
-	s, col := *w.val, th.Text
+	s, col := w.val.Get(w.c), th.Text
 	if dis {
 		col = th.TextDisabled
 	}
@@ -531,7 +531,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 	lay := text.Shape(s, st, text.Options{NoWrap: true, Ellipsis: true, MaxWidth: max(0, right-x)})
 	l.Glyphs(geom.Pt(mx(x, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
 	ir := mr(geom.Rect{X: r.Right() - padX - is, Y: r.Y + (r.H-is)/2, W: is, H: is})
-	if w.clearable && *w.val != "" && w.ia.Hovered && !dis {
+	if w.clearable && w.val.Get(w.c) != "" && w.ia.Hovered && !dis {
 		if shad {
 			entClearIcon(c, l, ir)
 			return

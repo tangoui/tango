@@ -94,10 +94,10 @@ func TestClaimEscapeKeepsModalOpen(t *testing.T) {
 
 func TestEscapeWithoutClaimClosesModal(t *testing.T) {
 	open := true
-	var val string
+	var val = NewSignal[string]("")
 	var in ID
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() { in = Input(c, &val).ID() })
+		Modal(c, &open, "对话框").Body(func() { in = Input(c, val).ID() })
 	}, DriverOptions{Width: 800, Height: 600})
 	d.Settle()
 	d.r.c.SetFocus(in)

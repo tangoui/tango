@@ -17,7 +17,7 @@ import (
 // RouteContext / GridContent, App, ProTable params / polling / columns
 // state / alert render) and Ant dark variants of the pro2 pages.
 
-var shad2dDemo struct {
+var shad2dDemo = struct {
 	settings    ui.ProSettings
 	followTheme string // NavTheme last set from the page's light/dark mode
 	drawerOpen  bool
@@ -25,13 +25,13 @@ var shad2dDemo struct {
 	collapsed   bool
 	groupFolded bool
 	vals        ui.ProValues
-	status      string
+	status      *ui.Signal[string]
 	ptSel       []string
 	cols        ui.TableColumnState
 	store       map[string]ui.TableColumnState
 	changes     int
 	appClicks   int
-}
+}{status: ui.NewSignal[string]("")}
 
 func shad2dReset() {
 	d := &shad2dDemo
@@ -42,7 +42,7 @@ func shad2dReset() {
 	d.collapsed = false
 	d.groupFolded = false
 	d.vals = ui.ProValues{"name": "Tango", "phone": "13800000000"}
-	d.status = ""
+	d.status.Set("")
 	d.ptSel = []string{"rule-1", "rule-4"}
 	d.cols = ui.TableColumnState{}
 	d.store = map[string]ui.TableColumnState{}
@@ -82,7 +82,7 @@ func shad2dSettingPage(c *ui.Context) {
 				ui.ProLayout(c, cfg, func() {
 					ui.ProCard(c, "当前设置").Body(func() {
 						st := s.settings
-						ui.Text(c, fmt.Sprintf("layout=%s  navTheme=%s  contentWidth=%s  fixedHeader=%v  colorWeak=%v", st.Layout, st.NavTheme, st.ContentWidth, st.FixedHeader, st.ColorWeak))
+						ui.Text(c, fmt.Sprintf("layout=%s  navTheme=%s  contentWidth=%s  fixedHeader=%v  colorWeak=%v", st.Layout, st.NavTheme, st.ContentWidth, st.FixedHeader.Get(c), st.ColorWeak.Get(c)))
 					})
 				})
 				ui.SettingDrawer(c, &s.settings).Open(&s.drawerOpen).Show()
@@ -175,14 +175,14 @@ func shad2dTablePage(c *ui.Context) {
 	}
 	gallery.Demo(c, "外部参数、轮询、列状态与批量操作栏", "Params 变化自动重新请求；Polling 每 5 秒刷新（可暂停）；ColumnsState 受控并经 PersistColumnsState 存到应用提供的存储；TableAlertRender / TableAlertOptionRender 自定义批量操作栏。", func() {
 		ui.Row(c, func() {
-			ui.Segmented(c, &s.status, []ui.Option{{Label: "全部", Value: ""}, {Label: "运行中", Value: "running"}, {Label: "异常", Value: "error"}})
+			ui.Segmented(c, s.status, []ui.Option{{Label: "全部", Value: ""}, {Label: "运行中", Value: "running"}, {Label: "异常", Value: "error"}})
 			ui.Text(c, fmt.Sprintf("列状态变更 %d 次", s.changes)).Tertiary()
 		}, layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 12}))
 		var pt *ui.ProTableW[tbRule]
 		pt = ui.ProTable(c, cols).Title("规则列表").NoSearch().
 			RowKey(func(r tbRule) string { return r.key }).
 			Selection(&s.ptSel).
-			Params(map[string]string{"status": s.status}).
+			Params(map[string]string{"status": s.status.Get(c)}).
 			Polling(5*time.Second).
 			ColumnsState(&s.cols).
 			OnColumnsStateChange(func(ui.TableColumnState) { s.changes++ }).

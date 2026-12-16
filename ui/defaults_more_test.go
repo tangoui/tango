@@ -19,7 +19,7 @@ func defSp(a ...any) string { return strings.TrimSuffix(fmt.Sprintln(a...), "\n"
 // exp the state after an explicit modifier, which must win (exp is nil
 // when the component has no modifier that undoes the default).
 func TestDefaultsWiring(t *testing.T) {
-	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	day := NewSignal[time.Time](time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	cases := []struct {
 		name    string
 		comp    string
@@ -62,47 +62,51 @@ func TestDefaultsWiring(t *testing.T) {
 			}, "true true true true",
 			func(c *Context) any { return CascaderPanel(c, nil, nil).ShowCheckedStrategy(ShowAll).cas.strategy }, ShowAll},
 		{"Checkbox", "Checkbox", Props{"size": "small"},
-			func(c *Context) any { return Checkbox(c, "a", new(bool)).size }, Small,
-			func(c *Context) any { return Checkbox(c, "a", new(bool)).Size(Large).size }, Large},
+			func(c *Context) any { return Checkbox(c, "a", NewSignal[bool](false)).size }, Small,
+			func(c *Context) any { return Checkbox(c, "a", NewSignal[bool](false)).Size(Large).size }, Large},
 		{"CheckboxGroup", "Checkbox", Props{"size": Large},
-			func(c *Context) any { return CheckboxGroup(c, new([]string), nil).size }, Large,
-			func(c *Context) any { return CheckboxGroup(c, new([]string), nil).Size(Small).size }, Small},
+			func(c *Context) any { return CheckboxGroup(c, NewSignal[[]string](nil), nil).size }, Large,
+			func(c *Context) any { return CheckboxGroup(c, NewSignal[[]string](nil), nil).Size(Small).size }, Small},
 		{"Radio", "Radio", Props{"size": "large"},
 			func(c *Context) any { return Radio(c, "a", false).size }, Large,
 			func(c *Context) any { return Radio(c, "a", false).Size(Small).size }, Small},
 		{"ColorPickerPanel", "ColorPicker", Props{"allowClear": true, "disabledAlpha": true, "size": "small", "format": "hsb"},
 			func(c *Context) any {
-				cp := ColorPickerPanel(c, new(theme.Color)).cp
-				return defSp(cp.allowClear, cp.noAlpha, cp.size == Small, cp.st.format)
+				cp := ColorPickerPanel(c, NewSignal[theme.Color](*new(theme.Color))).cp
+				return defSp(cp.allowClear, cp.noAlpha, cp.size == Small, cp.st.format.Get(c))
 			}, "true true true hsb",
-			func(c *Context) any { return ColorPickerPanel(c, new(theme.Color)).Format("rgb").cp.st.format }, "rgb"},
+			func(c *Context) any {
+				return ColorPickerPanel(c, NewSignal[theme.Color](*new(theme.Color))).Format("rgb").cp.st.format.Get(c)
+			}, "rgb"},
 		{"ColorPickerPanelGradient", "ColorPicker", Props{"allowClear": true},
-			func(c *Context) any { return ColorPickerPanelGradient(c, new(theme.Gradient)).cp.allowClear }, true, nil, nil},
+			func(c *Context) any {
+				return ColorPickerPanelGradient(c, NewSignal[theme.Gradient](*new(theme.Gradient))).cp.allowClear
+			}, true, nil, nil},
 		{"DatePickerPanel", "DatePicker", Props{"picker": PickerMonth},
-			func(c *Context) any { return DatePickerPanel(c, &day).picker }, PickerMonth,
-			func(c *Context) any { return DatePickerPanel(c, &day).Picker(PickerYear).picker }, PickerYear},
+			func(c *Context) any { return DatePickerPanel(c, day).picker }, PickerMonth,
+			func(c *Context) any { return DatePickerPanel(c, day).Picker(PickerYear).picker }, PickerYear},
 		{"TimePanel", "TimePicker", Props{"format": "15:04", "use12Hours": true, "minuteStep": 5, "hideDisabledOptions": true},
 			func(c *Context) any {
-				w := TimePanel(c, &day)
+				w := TimePanel(c, day)
 				return defSp(w.format, w.clock.use12, w.steps[1], w.clock.hide)
 			}, "15:04 true 5 true",
 			func(c *Context) any {
-				w := TimePanel(c, &day).Format("15:04:05").Steps(1, 2, 3)
+				w := TimePanel(c, day).Format("15:04:05").Steps(1, 2, 3)
 				return defSp(w.format, w.steps)
 			}, "15:04:05 [1 2 3]"},
 		{"MultiDatePicker", "DatePicker", Props{"format": "2006/01/02", "placeholder": "P", "picker": PickerMonth, "allowClear": false, "size": Small, "width": 300},
 			func(c *Context) any {
-				w := MultiDatePicker(c, new([]time.Time))
+				w := MultiDatePicker(c, NewSignal[[]time.Time](nil))
 				return defSp(w.format, w.formatSet, w.box.placeholder, w.phSet, w.picker == PickerMonth, w.box.allowClear, w.box.size == Small, w.box.n.ln.Width)
 			}, "2006/01/02 true P true true false true 300",
 			func(c *Context) any {
-				w := MultiDatePicker(c, new([]time.Time)).Format("01-02").Placeholder("Q").AllowClear(true)
+				w := MultiDatePicker(c, NewSignal[[]time.Time](nil)).Format("01-02").Placeholder("Q").AllowClear(true)
 				return defSp(w.format, w.box.placeholder, w.box.allowClear)
 			}, "01-02 Q true"},
 		{"MarkdownEditor", "MarkdownEditor", Props{"mode": "edit", "placeholder": "P"},
-			func(c *Context) any { w := MarkdownEditor(c, new(string)); return w.mode + w.placeholder }, "editP",
+			func(c *Context) any { w := MarkdownEditor(c, NewSignal[string]("")); return w.mode + w.placeholder }, "editP",
 			func(c *Context) any {
-				w := MarkdownEditor(c, new(string)).Mode("preview").Placeholder("Q")
+				w := MarkdownEditor(c, NewSignal[string]("")).Mode("preview").Placeholder("Q")
 				return w.mode + w.placeholder
 			}, "previewQ"},
 		{"AvatarGroup", "AvatarGroup", Props{"maxCount": 3},
@@ -115,11 +119,11 @@ func TestDefaultsWiring(t *testing.T) {
 			}, "start",
 			func(c *Context) any { return badgeRibbonPlacement(c, "end") }, "end"},
 		{"Countdown", "Countdown", Props{"format": "mm:ss"},
-			func(c *Context) any { return Countdown(c, "", day).format }, "mm:ss",
-			func(c *Context) any { return Countdown(c, "", day).Format("ss").format }, "ss"},
+			func(c *Context) any { return Countdown(c, "", day.Get(c)).format }, "mm:ss",
+			func(c *Context) any { return Countdown(c, "", day.Get(c)).Format("ss").format }, "ss"},
 		{"StatisticTimer", "Countdown", Props{"format": "D HH"},
-			func(c *Context) any { return StatisticTimer(c, "", TimerCountup, day).format }, "D HH",
-			func(c *Context) any { return StatisticTimer(c, "", TimerCountup, day).Format("ss").format }, "ss"},
+			func(c *Context) any { return StatisticTimer(c, "", TimerCountup, day.Get(c)).format }, "D HH",
+			func(c *Context) any { return StatisticTimer(c, "", TimerCountup, day.Get(c)).Format("ss").format }, "ss"},
 		{"InfiniteScroll", "InfiniteScroll", Props{"distance": 50},
 			func(c *Context) any { return InfiniteScroll(c, func() {}).distance }, float32(50),
 			func(c *Context) any { return InfiniteScroll(c, func() {}).Distance(10).distance }, float32(10)},
@@ -163,10 +167,15 @@ func TestDefaultsWiring(t *testing.T) {
 			func(c *Context) any { return Button(c, "确定").AutoInsertSpace(true).shownLabel() }, "确 定"},
 		// Already wired entries that are new since the last count.
 		{"SwitchValue", "Switch", Props{"size": "small"},
-			func(c *Context) any { v := "off"; return SwitchValue(c, &v, "on", "off").small }, true,
-			func(c *Context) any { v := "off"; return SwitchValue(c, &v, "on", "off").Size(Middle).small }, false},
+			func(c *Context) any { v := NewSignal[string]("off"); return SwitchValue(c, v, "on", "off").small }, true,
+			func(c *Context) any {
+				v := NewSignal[string]("off")
+				return SwitchValue(c, v, "on", "off").Size(Middle).small
+			}, false},
 		{"ColorPickerGradient", "ColorPicker", Props{"showText": true},
-			func(c *Context) any { return ColorPickerGradient(c, new(theme.Gradient)).showText }, true, nil, nil},
+			func(c *Context) any {
+				return ColorPickerGradient(c, NewSignal[theme.Gradient](*new(theme.Gradient))).showText
+			}, true, nil, nil},
 		{"ProFieldOf", "ProField", Props{"mode": "edit"},
 			func(c *Context) any { var v any; return ProFieldOf(c, ProField{Label: "a"}, &v).mode }, ProFieldEdit,
 			func(c *Context) any {
@@ -204,7 +213,7 @@ func TestDefaultsWiring(t *testing.T) {
 }
 
 func TestDefaultsNested(t *testing.T) {
-	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	day := NewSignal[time.Time](time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	var outerSize, innerSize, explicitSize ControlSize
 	var outerPicker, innerPicker, explicitPicker PickerType
 	var outerLoading, innerLoading, explicitLoading ControlSize
@@ -215,7 +224,7 @@ func TestDefaultsNested(t *testing.T) {
 			Defaults("Spin", Props{"size": "large"}).
 			Body(func() {
 				outerSize = Addon(c, "outer").size
-				outerPicker = DatePickerPanel(c, &day).picker
+				outerPicker = DatePickerPanel(c, day).picker
 				outerLoading = Loading(c, true).size
 				ConfigProvider(c).
 					Defaults("Addon", Props{"size": Small}).
@@ -224,8 +233,8 @@ func TestDefaultsNested(t *testing.T) {
 					Body(func() {
 						innerSize = Addon(c, "inner").size
 						explicitSize = Addon(c, "explicit").Size(Middle).size
-						innerPicker = DatePickerPanel(c, &day).picker
-						explicitPicker = DatePickerPanel(c, &day).Picker(PickerDate).picker
+						innerPicker = DatePickerPanel(c, day).picker
+						explicitPicker = DatePickerPanel(c, day).Picker(PickerDate).picker
 						innerLoading = Loading(c, true).size
 						explicitLoading = Loading(c, true).Size(Large).size
 					})
@@ -250,7 +259,7 @@ func TestDefaultsInvalidType(t *testing.T) {
 		props Props
 		build func(*Context) any
 	}
-	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	day := NewSignal[time.Time](time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	cases := []invalidCase{
 		{"Addon size", "Addon", Props{"size": 42}, func(c *Context) any { return Addon(c, "x").size }},
 		{"BackTop number", "BackTop", Props{"visibilityHeight": "200"}, func(c *Context) any {
@@ -274,24 +283,24 @@ func TestDefaultsInvalidType(t *testing.T) {
 			return w.changeOnSelect
 		}},
 		{"Checkbox size", "Checkbox", Props{"size": 1}, func(c *Context) any {
-			return Checkbox(c, "a", new(bool)).size
+			return Checkbox(c, "a", NewSignal[bool](false)).size
 		}},
 		{"ColorPicker format", "ColorPicker", Props{"format": 1}, func(c *Context) any {
-			return ColorPickerPanel(c, new(theme.Color)).cp.st.format
+			return ColorPickerPanel(c, NewSignal[theme.Color](*new(theme.Color))).cp.st.format.Get(c)
 		}},
 		{"DatePickerPanel picker", "DatePicker", Props{"picker": "month"}, func(c *Context) any {
-			return DatePickerPanel(c, &day).picker
+			return DatePickerPanel(c, day).picker
 		}},
 		{"TimePanel format", "TimePicker", Props{"format": 15}, func(c *Context) any {
-			w := TimePanel(c, &day)
+			w := TimePanel(c, day)
 			return defSp(w.format, w.clock.use12, w.steps)
 		}},
 		{"MultiDatePicker format", "DatePicker", Props{"format": 15}, func(c *Context) any {
-			w := MultiDatePicker(c, new([]time.Time))
+			w := MultiDatePicker(c, NewSignal[[]time.Time](nil))
 			return defSp(w.format, w.box.placeholder, w.picker, w.box.size)
 		}},
 		{"MarkdownEditor mode", "MarkdownEditor", Props{"mode": 1}, func(c *Context) any {
-			return MarkdownEditor(c, new(string)).mode
+			return MarkdownEditor(c, NewSignal[string]("")).mode
 		}},
 		{"AvatarGroup maxCount", "AvatarGroup", Props{"maxCount": "3"}, func(c *Context) any {
 			return AvatarGroup(c).max
@@ -301,7 +310,7 @@ func TestDefaultsInvalidType(t *testing.T) {
 			return badgeRibbonPlacement(c, "")
 		}},
 		{"Countdown format", "Countdown", Props{"format": 1}, func(c *Context) any {
-			return Countdown(c, "", day).format
+			return Countdown(c, "", day.Get(c)).format
 		}},
 		{"InfiniteScroll distance", "InfiniteScroll", Props{"distance": "50"}, func(c *Context) any {
 			return InfiniteScroll(c, func() {}).distance
@@ -365,15 +374,15 @@ func TestDefaultsUnknownAndUndeclared(t *testing.T) {
 }
 
 func TestTimeRangePickerDoesNotInheritTimePickerDefaults(t *testing.T) {
-	var span [2]time.Time
+	var span = NewSignal[[2]time.Time](*new([2]time.Time))
 	var isolated, configured, explicit *TimeRangePickerW
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("TimePicker", Props{"use12Hours": true, "format": "03:04 PM"}).Body(func() {
-			isolated = TimeRangePicker(c, &span)
+			isolated = TimeRangePicker(c, span)
 		})
 		ConfigProvider(c).Defaults("TimeRangePicker", Props{"use12Hours": true, "format": "15:04"}).Body(func() {
-			configured = TimeRangePicker(c, &span)
-			explicit = TimeRangePicker(c, &span).Format("15:04:05").Use12Hours()
+			configured = TimeRangePicker(c, span)
+			explicit = TimeRangePicker(c, span).Format("15:04:05").Use12Hours()
 		})
 	}, DriverOptions{Width: 600, Height: 300})
 	d.Frame()
@@ -489,7 +498,7 @@ func TestTimeRangePanelsIgnoreTimePickerDefaults(t *testing.T) {
 	var p *TimePanelW
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("TimePicker", Props{"use12Hours": true}).Body(func() {
-			p = timePanel(c, new(time.Time))
+			p = timePanel(c, NewSignal[time.Time](*new(time.Time)))
 		})
 	}, DriverOptions{Width: 300, Height: 300})
 	d.Frame()

@@ -9,13 +9,13 @@ import (
 )
 
 func TestEntryRateClickHalfClearKeys(t *testing.T) {
-	v := 0.0
+	v := NewSignal[float64](0.0)
 	var id ID
 	half, disabled := true, false
 	changed := 0
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w := Rate(c, &v)
+			w := Rate(c, v)
 			if half {
 				w.AllowHalf()
 			}
@@ -33,59 +33,59 @@ func TestEntryRateClickHalfClearKeys(t *testing.T) {
 	}
 	// Right half of the 3rd star = 3.
 	d.Click(star(2, 0.8))
-	if v != 3 || changed != 1 {
-		t.Fatalf("v=%v changed=%d", v, changed)
+	if v.Peek() != 3 || changed != 1 {
+		t.Fatalf("v=%v changed=%d", v.Peek(), changed)
 	}
 	// Left half of the 2nd star = 1.5.
 	d.Click(star(1, 0.2))
-	if v != 1.5 {
-		t.Fatalf("half: v=%v", v)
+	if v.Peek() != 1.5 {
+		t.Fatalf("half: v=%v", v.Peek())
 	}
 	// Clicking the same value clears it.
 	d.Click(star(1, 0.2))
-	if v != 0 {
-		t.Fatalf("clear: v=%v", v)
+	if v.Peek() != 0 {
+		t.Fatalf("clear: v=%v", v.Peek())
 	}
 	// Hover previews without changing.
 	var hv float64
-	d2 := driver(func(c *Context) { w := Rate(c, &v); id = w.n.id; hv = w.Hovered() })
+	d2 := driver(func(c *Context) { w := Rate(c, v); id = w.n.id; hv = w.Hovered() })
 	d2.Frame()
 	r2 := d2.r.c.rects[id]
 	d2.Move(geom.Pt(r2.X+4*28+10, r2.Y+r2.H/2))
 	d2.Frame()
-	if hv != 5 || v != 0 {
-		t.Fatalf("hover: hv=%v v=%v", hv, v)
+	if hv != 5 || v.Peek() != 0 {
+		t.Fatalf("hover: hv=%v v=%v", hv, v.Peek())
 	}
 	// Keyboard: focus then arrows.
 	d.Click(star(0, 0.9)) // v = 1, focused
 	d.Key(input.KeyRight, 0)
 	d.Key(input.KeyRight, 0)
-	if v != 2 {
-		t.Fatalf("keys: v=%v", v)
+	if v.Peek() != 2 {
+		t.Fatalf("keys: v=%v", v.Peek())
 	}
 	d.Key(input.KeyLeft, 0)
-	if v != 1.5 {
-		t.Fatalf("key left: v=%v", v)
+	if v.Peek() != 1.5 {
+		t.Fatalf("key left: v=%v", v.Peek())
 	}
 	d.Key(input.KeyEnd, 0)
-	if v != 5 {
-		t.Fatalf("end: v=%v", v)
+	if v.Peek() != 5 {
+		t.Fatalf("end: v=%v", v.Peek())
 	}
 	// Disabled ignores input.
 	disabled = true
 	d.Frame()
 	d.Click(star(0, 0.9))
-	if v != 5 {
-		t.Fatalf("disabled changed value: %v", v)
+	if v.Peek() != 5 {
+		t.Fatalf("disabled changed value: %v", v.Peek())
 	}
 }
 
 func TestEntryRateTextsAndMeasure(t *testing.T) {
-	v := 4.0
+	v := NewSignal[float64](4.0)
 	var w *RateW
-	d := driver(func(c *Context) { w = Rate(c, &v).Texts("极差", "失望", "一般", "满意", "惊喜") })
+	d := driver(func(c *Context) { w = Rate(c, v).Texts("极差", "失望", "一般", "满意", "惊喜") })
 	d.Frame()
-	if got := w.label(v); got != "满意" {
+	if got := w.label(v.Peek()); got != "满意" {
 		t.Fatalf("label = %q", got)
 	}
 	if got := w.label(0); got != "" {

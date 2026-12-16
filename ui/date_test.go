@@ -9,12 +9,12 @@ import (
 )
 
 func TestDatePickerKeyboardAndDisabled(t *testing.T) {
-	v := dtJan(15)
+	v := NewSignal[time.Time](dtJan(15))
 	changed := 0
 	var w *DatePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = DatePicker(c, &v).DisabledDate(func(d time.Time) bool { return d.Day() == 16 })
+			w = DatePicker(c, v).DisabledDate(func(d time.Time) bool { return d.Day() == 16 })
 			if w.Changed() {
 				changed++
 			}
@@ -27,16 +27,16 @@ func TestDatePickerKeyboardAndDisabled(t *testing.T) {
 	}
 	// A disabled day does not pick.
 	d.Click(mustFind(t, d, "2026-01-16").Center())
-	if !v.Equal(dtJan(15)) || !w.IsOpen() || changed != 0 {
-		t.Fatalf("disabled day picked: %v open=%v", v, w.IsOpen())
+	if !v.Peek().Equal(dtJan(15)) || !w.IsOpen() || changed != 0 {
+		t.Fatalf("disabled day picked: %v open=%v", v.Peek(), w.IsOpen())
 	}
 	// Keyboard: the cursor starts at the value; Down = +7 days.
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyRight, 0)
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if !v.Equal(dtJan(23)) || changed != 1 || w.IsOpen() {
-		t.Fatalf("keyboard pick = %v changed=%d open=%v", v, changed, w.IsOpen())
+	if !v.Peek().Equal(dtJan(23)) || changed != 1 || w.IsOpen() {
+		t.Fatalf("keyboard pick = %v changed=%d open=%v", v.Peek(), changed, w.IsOpen())
 	}
 	// Enter reopens; PageDown moves the panel to the next month.
 	d.Key(input.KeyEnter, 0)
@@ -46,8 +46,8 @@ func TestDatePickerKeyboardAndDisabled(t *testing.T) {
 		t.Fatal("PageDown should show February")
 	}
 	d.Click(mustFind(t, d, "2026-02-10").Center())
-	if !v.Equal(time.Date(2026, 2, 10, 0, 0, 0, 0, time.UTC)) || w.IsOpen() {
-		t.Fatalf("click pick = %v", v)
+	if !v.Peek().Equal(time.Date(2026, 2, 10, 0, 0, 0, 0, time.UTC)) || w.IsOpen() {
+		t.Fatalf("click pick = %v", v.Peek())
 	}
 }
 

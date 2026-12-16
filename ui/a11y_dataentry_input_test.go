@@ -8,26 +8,26 @@ import (
 )
 
 func TestA11yRateSlider(t *testing.T) {
-	v := 2.0
-	d := driver(func(c *Context) { Rate(c, &v).AllowHalf() })
+	v := NewSignal[float64](2.0)
+	d := driver(func(c *Context) { Rate(c, v).AllowHalf() })
 	d.EnableAccessibility()
 	loc := ZhCN
 	n := mustNode(t, d, a11y.RoleSlider, loc.A11y.Rating)
 	if !n.HasRange || n.ValueMax != 5 || n.Step != 0.5 || n.Value != loc.Rating(2, 5) {
 		t.Fatalf("rate semantics %+v", n)
 	}
-	if err := d.PerformAction(n.ID, a11y.Increment, ""); err != nil || v != 2.5 {
-		t.Fatalf("increment: %v value %v", err, v)
+	if err := d.PerformAction(n.ID, a11y.Increment, ""); err != nil || v.Peek() != 2.5 {
+		t.Fatalf("increment: %v value %v", err, v.Peek())
 	}
-	if err := d.PerformAction(n.ID, a11y.SetValue, "4"); err != nil || v != 4 {
-		t.Fatalf("set value: %v value %v", err, v)
+	if err := d.PerformAction(n.ID, a11y.SetValue, "4"); err != nil || v.Peek() != 4 {
+		t.Fatalf("set value: %v value %v", err, v.Peek())
 	}
 }
 
 func TestA11ySegmentedRadioGroup(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	d := driver(func(c *Context) {
-		Segmented(c, &v, []Option{{Label: "A", Value: "a"}, {Label: "B", Value: "b"}, {Value: "icon"}}).A11yLabel("View")
+		Segmented(c, v, []Option{{Label: "A", Value: "a"}, {Label: "B", Value: "b"}, {Value: "icon"}}).A11yLabel("View")
 	})
 	d.EnableAccessibility()
 	g := mustNode(t, d, a11y.RoleRadioGroup, "View")
@@ -39,20 +39,20 @@ func TestA11ySegmentedRadioGroup(t *testing.T) {
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if v != "b" || !mustNode(t, d, a11y.RoleRadio, "B").States.Has(a11y.Checked) {
-		t.Fatalf("arrow key: value %q", v)
+	if v.Peek() != "b" || !mustNode(t, d, a11y.RoleRadio, "B").States.Has(a11y.Checked) {
+		t.Fatalf("arrow key: value %q", v.Peek())
 	}
 }
 
 func TestA11yOTPCells(t *testing.T) {
-	v := ""
-	d := driver(func(c *Context) { OTP(c, &v, 4).A11yLabel("Code") })
+	v := NewSignal[string]("")
+	d := driver(func(c *Context) { OTP(c, v, 4).A11yLabel("Code") })
 	d.EnableAccessibility()
 	mustNode(t, d, a11y.RoleGroup, "Code")
 	first := mustNode(t, d, a11y.RoleTextbox, ZhCN.Digit(1, 4))
 	mustNode(t, d, a11y.RoleTextbox, ZhCN.Digit(4, 4))
-	if err := d.PerformAction(first.ID, a11y.SetValue, "1234"); err != nil || v != "1234" {
-		t.Fatalf("set value: %v value %q", err, v)
+	if err := d.PerformAction(first.ID, a11y.SetValue, "1234"); err != nil || v.Peek() != "1234" {
+		t.Fatalf("set value: %v value %q", err, v.Peek())
 	}
 	if n := mustNode(t, d, a11y.RoleTextbox, ZhCN.Digit(3, 4)); n.Value != "3" {
 		t.Fatalf("cell 3 value %q", n.Value)
@@ -60,11 +60,12 @@ func TestA11yOTPCells(t *testing.T) {
 }
 
 func TestA11yTextAreaSearch(t *testing.T) {
-	a, q := "hi", ""
+	a := NewSignal[string]("hi")
+	q := NewSignal[string]("")
 	searched := false
 	d := driver(func(c *Context) {
-		TextArea(c, &a).Placeholder("Notes").ShowCount().MaxLength(10)
-		if Search(c, &q).Searched() {
+		TextArea(c, a).Placeholder("Notes").ShowCount().MaxLength(10)
+		if Search(c, q).Searched() {
 			searched = true
 		}
 	})
@@ -83,8 +84,8 @@ func TestA11yTextAreaSearch(t *testing.T) {
 }
 
 func TestA11yPasswordEye(t *testing.T) {
-	pw := "secret"
-	d := driver(func(c *Context) { Input(c, &pw).Password().A11yLabel("Password") })
+	pw := NewSignal[string]("secret")
+	d := driver(func(c *Context) { Input(c, pw).Password().A11yLabel("Password") })
 	d.EnableAccessibility()
 	if n := mustNode(t, d, a11y.RoleTextbox, "Password"); !n.States.Has(a11y.Protected) || n.Value != "" {
 		t.Fatalf("password %v", n)
@@ -101,11 +102,11 @@ func TestA11yPasswordEye(t *testing.T) {
 }
 
 func TestA11yInputClearButton(t *testing.T) {
-	s := "abc"
-	d := driver(func(c *Context) { Input(c, &s).AllowClear().A11yLabel("Name") })
+	s := NewSignal[string]("abc")
+	d := driver(func(c *Context) { Input(c, s).AllowClear().A11yLabel("Name") })
 	d.EnableAccessibility()
-	if err := d.A11yPerform(a11y.RoleButton, ZhCN.Clear, a11y.Press, ""); err != nil || s != "" {
-		t.Fatalf("clear: %v value %q", err, s)
+	if err := d.A11yPerform(a11y.RoleButton, ZhCN.Clear, a11y.Press, ""); err != nil || s.Peek() != "" {
+		t.Fatalf("clear: %v value %q", err, s.Peek())
 	}
 	if _, ok := d.A11yFind(a11y.RoleButton, ZhCN.Clear); ok {
 		t.Fatal("clear button shown for an empty input")
@@ -113,15 +114,15 @@ func TestA11yInputClearButton(t *testing.T) {
 }
 
 func TestA11yUploadList(t *testing.T) {
-	files := []UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "uploading", Percent: 40}}
-	cards := []UploadFile{{Name: "c.png", Status: "done"}}
+	files := NewSignal[[]UploadFile]([]UploadFile{{Name: "a.txt", Status: "done"}, {Name: "b.txt", Status: "uploading", Percent: 40}})
+	cards := NewSignal[[]UploadFile]([]UploadFile{{Name: "c.png", Status: "done"}})
 	prev := -1
 	d := NewDriver(func(c *Context) {
-		Upload(c, &files)
-		if i := Upload(c, &cards).PictureCard().Previewed(); i >= 0 {
+		Upload(c, files)
+		if i := Upload(c, cards).PictureCard().Previewed(); i >= 0 {
 			prev = i
 		}
-		Upload(c, &[]UploadFile{}).Dragger()
+		Upload(c, NewSignal[[]UploadFile]([]UploadFile{})).Dragger()
 	}, DriverOptions{Width: 600, Height: 700})
 	d.EnableAccessibility()
 	mustNode(t, d, a11y.RoleButton, ZhCN.Upload.Button)
@@ -136,28 +137,28 @@ func TestA11yUploadList(t *testing.T) {
 	if err := d.A11yPerform(a11y.RoleButton, ZhCN.RemoveItem("a.txt"), a11y.Press, ""); err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Name != "b.txt" {
-		t.Fatalf("files after remove %v", files)
+	if len(files.Peek()) != 1 || files.Peek()[0].Name != "b.txt" {
+		t.Fatalf("files after remove %v", files.Peek())
 	}
 }
 
 func TestA11yCheckableTag(t *testing.T) {
-	on := false
-	d := driver(func(c *Context) { CheckableTag(c, "News", &on) })
+	on := NewSignal[bool](false)
+	d := driver(func(c *Context) { CheckableTag(c, "News", on) })
 	d.EnableAccessibility()
 	n := mustNode(t, d, a11y.RoleButton, "News")
 	if !n.States.Has(a11y.Toggleable) || n.States.Has(a11y.Pressed) {
 		t.Fatalf("tag %v", n)
 	}
 	d.PerformAction(n.ID, a11y.Press, "")
-	if !on || !mustNode(t, d, a11y.RoleButton, "News").States.Has(a11y.Pressed) {
+	if !on.Peek() || !mustNode(t, d, a11y.RoleButton, "News").States.Has(a11y.Pressed) {
 		t.Fatal("tag not pressed after Press")
 	}
 }
 
 func TestA11yMarkdownEditorToolbar(t *testing.T) {
-	src := ""
-	d := NewDriver(func(c *Context) { MarkdownEditor(c, &src) }, DriverOptions{Width: 900, Height: 500})
+	src := NewSignal[string]("")
+	d := NewDriver(func(c *Context) { MarkdownEditor(c, src) }, DriverOptions{Width: 900, Height: 500})
 	d.EnableAccessibility()
 	loc := ZhCN.MarkdownEditor
 	mustNode(t, d, a11y.RoleToolbar, ZhCN.A11y.Toolbar)
@@ -207,12 +208,12 @@ func TestA11yRichTextLink(t *testing.T) {
 }
 
 func TestA11yQueryFilterAndFormList(t *testing.T) {
-	type row struct{ Name string }
-	rows := []row{{"a"}, {"b"}}
+	type row struct{ Name *Signal[string] }
+	rows := []row{{NewSignal[string]("a")}, {NewSignal[string]("b")}}
 	d := NewDriver(func(c *Context) {
 		QueryFilter(c, []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}, {Key: "d", Label: "Delta"}}).Show()
 		f := Form(c)
-		FormList(f, "Rows", &rows).Body(func(r *FormListRow[row]) { Input(c, &r.Value.Name).A11yLabel("Row name") })
+		FormList(f, "Rows", &rows).Body(func(r *FormListRow[row]) { Input(c, r.Value.Name).A11yLabel("Row name") })
 	}, DriverOptions{Width: 1200, Height: 600})
 	d.EnableAccessibility()
 	if n := mustNode(t, d, a11y.RoleTextbox, "Alpha"); n.LabelledBy == 0 {

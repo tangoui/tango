@@ -10,13 +10,13 @@ import (
 )
 
 // fieldList is a ScrollView of input rows (ui.Input inside each).
-func fieldList(sv **ScrollViewW, vals []string) func(c *ui.Context) {
+func fieldList(sv **ScrollViewW, vals []*ui.Signal[string]) func(c *ui.Context) {
 	return func(c *ui.Context) {
 		*sv = ScrollView(c).Layout(layout.H(400))
 		(*sv).Body(func() {
 			for i := range vals {
 				ui.Key(c, i, func() {
-					ui.Row(c, func() { Field(c, &vals[i]) }, layout.H(50))
+					ui.Row(c, func() { Field(c, vals[i]) }, layout.H(50))
 				})
 			}
 		})
@@ -26,7 +26,10 @@ func fieldList(sv **ScrollViewW, vals []string) func(c *ui.Context) {
 func TestScrollViewDragStartingOnInput(t *testing.T) {
 	for _, touch := range []bool{false, true} {
 		var sv *ScrollViewW
-		vals := make([]string, 30)
+		vals := make([]*ui.Signal[string], 30)
+		for i := range vals {
+			vals[i] = ui.NewSignal("")
+		}
 		d := phone(fieldList(&sv, vals), false)
 		d.Frame()
 		d.Frame()
@@ -48,7 +51,10 @@ func TestScrollViewDragStartingOnInput(t *testing.T) {
 
 func TestScrollViewTapOnInputStillFocuses(t *testing.T) {
 	var sv *ScrollViewW
-	vals := make([]string, 30)
+	vals := make([]*ui.Signal[string], 30)
+	for i := range vals {
+		vals[i] = ui.NewSignal("")
+	}
 	d := phone(fieldList(&sv, vals), false)
 	d.Frame()
 	d.Frame()
@@ -57,21 +63,21 @@ func TestScrollViewTapOnInputStillFocuses(t *testing.T) {
 		t.Fatal("tap on an input inside a ScrollView did not focus it")
 	}
 	d.Type("hi")
-	if vals[2] != "hi" || sv.ScrollOffset() != 0 {
-		t.Fatalf("typed %q, offset %v", vals[2], sv.ScrollOffset())
+	if vals[2].Peek() != "hi" || sv.ScrollOffset() != 0 {
+		t.Fatalf("typed %q, offset %v", vals[2].Peek(), sv.ScrollOffset())
 	}
 }
 
 func TestSwipeCellDragStartingOnInput(t *testing.T) {
 	var sw *SwipeCellW
 	var sv *ScrollViewW
-	val := ""
+	val := ui.NewSignal[string]("")
 	d := phone(func(c *ui.Context) {
 		sv = ScrollView(c).Layout(layout.H(600))
 		sv.Body(func() {
 			sw = SwipeCell(c).Right(SwipeAction{Key: "del", Text: "Delete", Color: "danger"})
 			sw.Body(func() {
-				ui.Row(c, func() { Field(c, &val) }, layout.H(50))
+				ui.Row(c, func() { Field(c, val) }, layout.H(50))
 			})
 			for i := 0; i < 30; i++ {
 				ui.Key(c, i, func() { Cell(c, "row") })

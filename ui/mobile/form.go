@@ -297,7 +297,7 @@ type FieldW struct {
 //
 // ConfigProvider defaults ("mobile.Field"): "clearable" (bool),
 // "maxLength" (int), "placeholder" (string).
-func Field(c *ui.Context, val *string) *FieldW {
+func Field(c *ui.Context, val *ui.Signal[string]) *FieldW {
 	th := ThemeOf(c)
 	size, h, pad := ui.Large, float32(40), float32(11)
 	if th.Style == Vant {
@@ -378,7 +378,7 @@ type SearchBarW struct {
 // ConfigProvider defaults ("mobile.SearchBar"): "placeholder" (string,
 // used when placeholder is ""), "cancelText" (string, used when cancel is
 // ""), "shape" ("round" or "default").
-func SearchBar(c *ui.Context, q *string, placeholder, cancel string) *SearchBarW {
+func SearchBar(c *ui.Context, q *ui.Signal[string], placeholder, cancel string) *SearchBarW {
 	th := ThemeOf(c)
 	w := &SearchBarW{c: c, th: th}
 	vant := th.Style == Vant
@@ -422,7 +422,7 @@ func SearchBar(c *ui.Context, q *string, placeholder, cancel string) *SearchBarW
 				l.Stroke(r.Inset(geom.All(1)), geom.Rad(max(0, rad-1)), 2, ring)
 			})
 		}
-		if cancel != "" && *q != "" {
+		if cancel != "" && q.Get(c) != "" {
 			fs := th.Font(th.FontMain, text.Regular)
 			if shad {
 				fs.Weight = text.Medium
@@ -441,7 +441,7 @@ func SearchBar(c *ui.Context, q *string, placeholder, cancel string) *SearchBarW
 				spanOf(r, rtl).textRight(l, cancel, fs, r.Right(), r, col)
 			})
 			if pr.Tap {
-				*q = ""
+				q.Set("")
 				w.cancelled = true
 				c.Invalidate()
 			}
@@ -472,7 +472,7 @@ type StepperW struct {
 	c        *ui.Context
 	th       *Theme
 	b        *ui.Box
-	v        *float64
+	v        *ui.Signal[float64]
 	min, max float64
 	step     float64
 	digits   int
@@ -499,7 +499,7 @@ type stepperState struct {
 //
 // ConfigProvider defaults ("mobile.Stepper"): "step", "min", "max",
 // "digits" (numbers), "disabled" (bool).
-func Stepper(c *ui.Context, v *float64) *StepperW {
+func Stepper(c *ui.Context, v *ui.Signal[float64]) *StepperW {
 	th := ThemeOf(c)
 	w := &StepperW{c: c, th: th, v: v, min: math.Inf(-1), max: math.Inf(1), step: 1, rtl: c.IsRTL()}
 	if x, ok := cfgNum(c, "Stepper", "step"); ok && x > 0 {
@@ -588,7 +588,7 @@ func Stepper(c *ui.Context, v *float64) *StepperW {
 func (w *StepperW) A11yLabel(s string) *StepperW { w.b.Semantics(a11y.RoleSpinButton, s); return w }
 
 func (w *StepperW) semantics(s *a11y.Node) {
-	s.HasRange, s.ValueNow, s.Step = true, *w.v, w.step
+	s.HasRange, s.ValueNow, s.Step = true, w.v.Get(w.c), w.step
 	if !math.IsInf(w.min, 0) {
 		s.ValueMin = w.min
 	}
@@ -606,9 +606,9 @@ func (w *StepperW) semantics(s *a11y.Node) {
 }
 
 func (w *StepperW) format() string {
-	s := strconv.FormatFloat(*w.v, 'f', w.digits, 64)
-	if w.digits == 0 && *w.v != math.Trunc(*w.v) {
-		s = strconv.FormatFloat(*w.v, 'f', -1, 64)
+	s := strconv.FormatFloat(w.v.Get(w.c), 'f', w.digits, 64)
+	if w.digits == 0 && w.v.Get(w.c) != math.Trunc(w.v.Get(w.c)) {
+		s = strconv.FormatFloat(w.v.Get(w.c), 'f', -1, 64)
 	}
 	return s
 }
@@ -674,7 +674,7 @@ func (w *StepperW) apply() {
 	if w.disabled {
 		return
 	}
-	nv := *w.v
+	nv := w.v.Get(w.c)
 	switch {
 	case set:
 		nv = w.st.setTo
@@ -707,8 +707,8 @@ func (w *StepperW) apply() {
 		k := math.Pow(10, float64(w.digits))
 		nv = math.Round(nv*k) / k
 	}
-	if nv != *w.v {
-		*w.v = nv
+	if nv != w.v.Get(w.c) {
+		w.v.Set(nv)
 		w.changed = true
 		w.c.Invalidate()
 	}
@@ -736,7 +736,7 @@ func (w *StepperW) paint(l *paint.List, r geom.Rect) {
 	if vant {
 		rad = geom.Rad(4)
 	}
-	canDec, canInc := *w.v-w.step >= w.min-1e-9, *w.v+w.step <= w.max+1e-9
+	canDec, canInc := w.v.Get(w.c)-w.step >= w.min-1e-9, w.v.Get(w.c)+w.step <= w.max+1e-9
 	btn := func(br geom.Rect, ic *icon.Icon, enabled bool, rr geom.Radii) {
 		l.Fill(br, rr, th.Fill)
 		col := th.Primary
@@ -780,7 +780,7 @@ func (w *StepperW) paintShad(l *paint.List, r geom.Rect) {
 	rad := th.Radius
 	l.Shadows(box, geom.Rad(rad), th.Base.InputShadow)
 	l.Fill(box, geom.Rad(rad), th.Box)
-	canDec, canInc := *w.v-w.step >= w.min-1e-9, *w.v+w.step <= w.max+1e-9
+	canDec, canInc := w.v.Get(w.c)-w.step >= w.min-1e-9, w.v.Get(w.c)+w.step <= w.max+1e-9
 	btn := func(br geom.Rect, ic *icon.Icon, enabled bool, rr geom.Radii) {
 		col := th.Text
 		if !enabled || w.disabled {

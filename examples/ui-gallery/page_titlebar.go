@@ -25,8 +25,8 @@ func (f *demoFrame) StartWindowMove()                { f.moves++ }
 
 var titleBarDemo = struct {
 	win, mac demoFrame
-	query    string
-}{}
+	query    *ui.Signal[string]
+}{query: ui.NewSignal[string]("")}
 
 func titleBarMenus() []ui.MenubarMenu {
 	return []ui.MenubarMenu{
@@ -54,7 +54,7 @@ func titleBarPage(c *ui.Context) {
 		window(func() {
 			ui.TitleBar(c).Icon(icon.Code).Title("Tango IDE").Frame(&s.win).Controls(ui.WindowControlsCaption).
 				Menu(func() { ui.Menubar(c, titleBarMenus()).A11yLabel("应用菜单") }).
-				Center(func() { ui.Search(c, &s.query).Placeholder("搜索文件、命令").Size(ui.Small).Width(280) }).
+				Center(func() { ui.Search(c, s.query).Placeholder("搜索文件、命令").Size(ui.Small).Width(280) }).
 				Tools(func() { titleBarTools(c) })
 			ui.Column(c, func() {}, layout.H(48))
 		})

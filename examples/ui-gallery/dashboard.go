@@ -57,14 +57,14 @@ type dashState struct {
 	pageSize  int
 	sel       []int
 	sort      ui.SortState
-	name      string
-	status    string
+	name      *ui.Signal[string]
+	status    *ui.Signal[string]
 }
 
 var dash = newDash()
 
 func newDash() *dashState {
-	return &dashState{selected: "analysis", page: 1, pageSize: 10, sel: []int{1, 3}}
+	return &dashState{selected: "analysis", page: 1, pageSize: 10, sel: []int{1, 3}, status: ui.NewSignal[string](""), name: ui.NewSignal[string]("")}
 }
 
 func dashboard(c *ui.Context) {
@@ -111,11 +111,11 @@ func dashboard(c *ui.Context) {
 			ui.Row(c, func() {
 				ui.Row(c, func() {
 					ui.Text(c, "规则名称：").NoWrap()
-					ui.Input(c, &st.name).Placeholder("请输入").Width(200)
+					ui.Input(c, st.name).Placeholder("请输入").Width(200)
 				}, layout.Middle())
 				ui.Row(c, func() {
 					ui.Text(c, "使用状态：").NoWrap()
-					ui.Select(c, &st.status, []ui.Option{{Label: "关闭", Value: "default"}, {Label: "运行中", Value: "processing"}, {Label: "已上线", Value: "success"}, {Label: "异常", Value: "error"}}).Placeholder("请选择").Width(200)
+					ui.Select(c, st.status, []ui.Option{{Label: "关闭", Value: "default"}, {Label: "运行中", Value: "processing"}, {Label: "已上线", Value: "success"}, {Label: "异常", Value: "error"}}).Placeholder("请选择").Width(200)
 				}, layout.Middle())
 				ui.Spacer(c)
 				ui.Button(c, "重置")

@@ -10,7 +10,7 @@ import (
 
 func init() {
 	vals := ui.ProValues{"phone": "13800000000", "mode": "sms"}
-	failed := false
+	failed := ui.NewSignal[bool](false)
 	gallery.Register(gallery.Page{
 		Name: "ProFormAlign", Title: "ProForm v3 Captcha / Segmented", Parent: "ProForm",
 		Group: gallery.Form, Order: 39, Width: 800, Height: 840,
@@ -29,14 +29,14 @@ func init() {
 					{Key: "code", Label: "Code", ValueType: ui.ValueCaptcha, CaptchaSeconds: 5,
 						Captcha: &ui.ProFieldCaptcha{PhoneKey: "phone"},
 						OnCaptcha: func(v ui.ProValues, done func(error)) {
-							if failed {
+							if failed.Get(c) {
 								done(errors.New("delivery unavailable"))
 								return
 							}
 							done(nil)
 						}},
 				}
-				ui.Checkbox(c, "Simulate delivery failure", &failed)
+				ui.Checkbox(c, "Simulate delivery failure", failed)
 				ui.ProForm(c, fields).Values(&vals).Show()
 			})
 			tbDemo(c, "Readonly", "The selected enum label is displayed, not the editor.", func() {

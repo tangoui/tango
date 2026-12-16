@@ -13,14 +13,14 @@ func TestUIScaleWindowBoundaries(t *testing.T) {
 	var size geom.Size
 	var pixels float32
 	var clicks int
-	var value string
+	var value = NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
 		size, pixels = c.Size(), c.PixelScale()
 		Column(c, func() {
 			if Button(c, "Action").Clicked() {
 				clicks++
 			}
-			Input(c, &value).A11yLabel("Query")
+			Input(c, value).A11yLabel("Query")
 			NativeView(c, "web", layout.H(20)).A11yLabel("Web page")
 		}, layout.Pad(40))
 	}, DriverOptions{Width: 401, Height: 301, Scale: 1.5, Accessibility: true})

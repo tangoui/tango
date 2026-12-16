@@ -147,22 +147,22 @@ func TestDataTourSteps(t *testing.T) {
 }
 
 func TestDataCalendarPickAndYear(t *testing.T) {
-	val := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	mode := "month"
+	val := NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
+	mode := NewSignal[string]("month")
 	d := NewDriver(func(c *Context) {
-		Calendar(c, &val).Mode(&mode).DisabledDate(func(d time.Time) bool { return d.Day() == 20 })
+		Calendar(c, val).Mode(mode).DisabledDate(func(d time.Time) bool { return d.Day() == 20 })
 	}, DriverOptions{Width: 1000, Height: 900})
 	d.Settle()
 	d.Settle()
 	if err := d.ClickLabel("2026-01-21"); err != nil {
 		t.Fatal(err)
 	}
-	if val.Day() != 21 {
-		t.Fatalf("picked %v", val)
+	if val.Peek().Day() != 21 {
+		t.Fatalf("picked %v", val.Peek())
 	}
 	d.ClickLabel("2026-01-20")
-	if val.Day() != 21 {
-		t.Fatalf("disabled date was picked: %v", val)
+	if val.Peek().Day() != 21 {
+		t.Fatalf("disabled date was picked: %v", val.Peek())
 	}
 	// Clicking a day of the next month moves the view.
 	d.ClickLabel("2026-02-01")
@@ -170,13 +170,13 @@ func TestDataCalendarPickAndYear(t *testing.T) {
 	if _, ok := d.Find("2026-02-28"); !ok {
 		t.Fatal("view should move to February")
 	}
-	mode = "year"
+	mode.Set("year")
 	d.Settle()
 	if err := d.ClickLabel("2026-07"); err != nil {
 		t.Fatal(err)
 	}
-	if mode != "month" {
-		t.Fatalf("clicking a month should return to month view, mode=%q", mode)
+	if mode.Peek() != "month" {
+		t.Fatalf("clicking a month should return to month view, mode=%q", mode.Peek())
 	}
 	if _, ok := d.Find("2026-07-15"); !ok {
 		t.Fatal("July should be shown")

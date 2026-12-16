@@ -23,15 +23,19 @@ func init() {
 type demoState struct {
 	component string
 	clicks    int
-	name      string
-	enabled   bool
-	level     float64
-	language  string
+	name      *ui.Signal[string]
+	enabled   *ui.Signal[bool]
+	level     *ui.Signal[float64]
+	language  *ui.Signal[string]
 	tab       string
 }
 
 func newDemo(name string) *demoState {
-	return &demoState{component: name, level: 35, tab: "overview"}
+	return &demoState{
+		component: name, tab: "overview",
+		name: ui.NewSignal(""), enabled: ui.NewSignal(false),
+		level: ui.NewSignal(35.0), language: ui.NewSignal(""),
+	}
 }
 
 func (s *demoState) page(c *ui.Context) {
@@ -55,23 +59,23 @@ func (s *demoState) page(c *ui.Context) {
 		switch s.component {
 		case "input":
 			ui.Title(c, "Input", 4)
-			ui.Input(c, &s.name).Placeholder("Type here...").AllowClear().Layout(layout.MaxW(440))
-			ui.Text(c, "Value: "+s.name)
+			ui.Input(c, s.name).Placeholder("Type here...").AllowClear().Layout(layout.MaxW(440))
+			ui.Text(c, "Value: "+s.name.Get(c))
 			ui.Text(c, "Supports typing, selection, paste and IME.").Secondary()
 		case "switch":
 			ui.Title(c, "Switch", 4)
-			ui.Switch(c, &s.enabled)
-			ui.Text(c, fmt.Sprintf("Enabled: %t", s.enabled))
+			ui.Switch(c, s.enabled)
+			ui.Text(c, fmt.Sprintf("Enabled: %t", s.enabled.Get(c)))
 			ui.Text(c, "Click the switch or focus it and press Space.").Secondary()
 		case "slider":
 			ui.Title(c, "Slider", 4)
-			ui.Slider(c, &s.level, 0, 100)
-			ui.Text(c, fmt.Sprintf("Value: %.0f", s.level))
+			ui.Slider(c, s.level, 0, 100)
+			ui.Text(c, fmt.Sprintf("Value: %.0f", s.level.Get(c)))
 			ui.Text(c, "Drag the handle or use the arrow keys.").Secondary()
 		case "select":
 			ui.Title(c, "Select", 4)
-			ui.Select(c, &s.language, ui.Opts("Go", "TypeScript", "Python")).Placeholder("Choose a language").Searchable().AllowClear().Layout(layout.MaxW(440))
-			ui.Text(c, "Selected: "+s.language)
+			ui.Select(c, s.language, ui.Opts("Go", "TypeScript", "Python")).Placeholder("Choose a language").Searchable().AllowClear().Layout(layout.MaxW(440))
+			ui.Text(c, "Selected: "+s.language.Get(c))
 		case "tabs":
 			ui.Title(c, "Tabs", 4)
 			ui.Tabs(c, &s.tab, []ui.TabItem{{Key: "overview", Label: "Overview"}, {Key: "events", Label: "Events"}, {Key: "settings", Label: "Settings"}}).Show()

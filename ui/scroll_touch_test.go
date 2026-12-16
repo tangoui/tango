@@ -9,10 +9,10 @@ import (
 
 func TestScrollFollowsFingerDrag(t *testing.T) {
 	var sb *ScrollBox
-	val := ""
+	val := NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
 		sb = Scroll(c, func() {
-			Input(c, &val).Placeholder("x")
+			Input(c, val).Placeholder("x")
 			for i := 0; i < 60; i++ {
 				Text(c, "row")
 			}

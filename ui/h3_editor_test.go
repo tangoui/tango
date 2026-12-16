@@ -186,7 +186,7 @@ func TestH3PureLTRStaysLogical(t *testing.T) {
 }
 
 // h3Input renders a 300px Input (no direction provider) and focuses it.
-func h3Input(t *testing.T, val *string) *Driver {
+func h3Input(t *testing.T, val *Signal[string]) *Driver {
 	t.Helper()
 	var id ID
 	d := NewDriver(func(c *Context) {
@@ -211,8 +211,8 @@ func h3CaretX(t *testing.T, d *Driver) float32 {
 
 func TestH3InputVisualArrows(t *testing.T) {
 	h3NoFonts(t)
-	val := "abc אבג def"
-	d := h3Input(t, &val)
+	val := NewSignal[string]("abc אבג def")
+	d := h3Input(t, val)
 	d.Key(input.KeyHome, 0)
 	x := h3CaretX(t, d)
 	// 11 Right presses cross the 11 runes on screen, left to right.
@@ -232,14 +232,14 @@ func TestH3InputVisualArrows(t *testing.T) {
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if want := "abc אבגX def"; val != want {
-		t.Fatalf("after visual Left: %q want %q", val, want)
+	if want := "abc אבגX def"; val.Peek() != want {
+		t.Fatalf("after visual Left: %q want %q", val.Peek(), want)
 	}
 
 	// Arabic with digits (RTL paragraph): Left from the logical start
 	// crosses "مرحبا " then enters the digits at their right end (6).
-	val = "مرحبا 123"
-	d = h3Input(t, &val)
+	val.Set("مرحبا 123")
+	d = h3Input(t, val)
 	d.Key(input.KeyHome, 0)
 	x = h3CaretX(t, d)
 	for k := 0; k < 9; k++ {
@@ -257,15 +257,15 @@ func TestH3InputVisualArrows(t *testing.T) {
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if want := "مرحبا 123X"; val != want {
-		t.Fatalf("Arabic after visual moves: %q want %q", val, want)
+	if want := "مرحبا 123X"; val.Peek() != want {
+		t.Fatalf("Arabic after visual moves: %q want %q", val.Peek(), want)
 	}
 }
 
 func TestH3InputVisualSelection(t *testing.T) {
 	h3NoFonts(t)
-	val := "abc אבג def"
-	d := h3Input(t, &val)
+	val := NewSignal[string]("abc אבג def")
+	d := h3Input(t, val)
 	// Shift+Right extends visually; the anchor stays at logical 0. Five
 	// steps: 1 2 3 4 6, so the selection is [0, 6).
 	d.Key(input.KeyHome, 0)
@@ -275,11 +275,11 @@ func TestH3InputVisualSelection(t *testing.T) {
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if want := "Xג def"; val != want {
-		t.Fatalf("Shift+Right x5 then type: %q want %q", val, want)
+	if want := "Xג def"; val.Peek() != want {
+		t.Fatalf("Shift+Right x5 then type: %q want %q", val.Peek(), want)
 	}
-	val = "abc אבג def"
-	d = h3Input(t, &val)
+	val.Set("abc אבג def")
+	d = h3Input(t, val)
 	// From the end, Shift+Left x4 reaches 7* (the right end of the Hebrew
 	// word): selection [7, 11).
 	d.Key(input.KeyEnd, 0)
@@ -289,28 +289,28 @@ func TestH3InputVisualSelection(t *testing.T) {
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if want := "abc אבגX"; val != want {
-		t.Fatalf("Shift+Left x4 then type: %q want %q", val, want)
+	if want := "abc אבגX"; val.Peek() != want {
+		t.Fatalf("Shift+Left x4 then type: %q want %q", val.Peek(), want)
 	}
 	// Word movement stays logical: Alt+Left from the end is the start of
 	// "def".
-	val = "abc אבג def"
-	d = h3Input(t, &val)
+	val.Set("abc אבג def")
+	d = h3Input(t, val)
 	d.Key(input.KeyEnd, 0)
 	d.Key(input.KeyLeft, input.ModAlt)
 	d.Frame()
 	d.Type("X")
 	d.Frame()
-	if want := "abc אבג Xdef"; val != want {
-		t.Fatalf("Alt+Left then type: %q want %q", val, want)
+	if want := "abc אבג Xdef"; val.Peek() != want {
+		t.Fatalf("Alt+Left then type: %q want %q", val.Peek(), want)
 	}
 }
 
 func TestH3TextAreaHardBreakLeft(t *testing.T) {
 	h3NoFonts(t)
-	v := "abc אבג\nxyz"
+	v := NewSignal[string]("abc אבג\nxyz")
 	var w *TextAreaW
-	d := NewDriver(func(c *Context) { w = TextArea(c, &v).Rows(4).Layout(layout.W(300)) }, DriverOptions{Width: 400, Height: 300})
+	d := NewDriver(func(c *Context) { w = TextArea(c, v).Rows(4).Layout(layout.W(300)) }, DriverOptions{Width: 400, Height: 300})
 	d.Frame()
 	d.Frame()
 	r := d.r.c.rects[w.box.id]
@@ -325,8 +325,8 @@ func TestH3TextAreaHardBreakLeft(t *testing.T) {
 	}
 	d.Type("X")
 	d.Frame()
-	if want := "abc Xאבג\nxyz"; v != want {
-		t.Fatalf("typed at the visual line end: %q want %q", v, want)
+	if want := "abc Xאבג\nxyz"; v.Peek() != want {
+		t.Fatalf("typed at the visual line end: %q want %q", v.Peek(), want)
 	}
 }
 
@@ -334,9 +334,9 @@ func TestH3TextAreaRTLLinesRightAligned(t *testing.T) {
 	// Multi-line editors align each right-to-left paragraph to the right
 	// and keep left-to-right ones at the left.
 	h3NoFonts(t)
-	v := "אבג\nabc\nمرحبا"
+	v := NewSignal[string]("אבג\nabc\nمرحبا")
 	var w *TextAreaW
-	d := NewDriver(func(c *Context) { w = TextArea(c, &v).Rows(4).Layout(layout.W(300)) }, DriverOptions{Width: 400, Height: 300})
+	d := NewDriver(func(c *Context) { w = TextArea(c, v).Rows(4).Layout(layout.W(300)) }, DriverOptions{Width: 400, Height: 300})
 	d.Frame()
 	d.Frame()
 	// Line i is drawn (paintAlignedGlyphs) and hit-tested at shift[i].
@@ -363,10 +363,10 @@ func TestH3PlaceholderFollowsInputToken(t *testing.T) {
 	// System fonts: without fonts no glyph op is emitted.
 	pale := theme.Hex("#12ab34")
 	render := func(scoped bool) (*Driver, *TextAreaW) {
-		v := ""
+		v := NewSignal[string]("")
 		var w *TextAreaW
 		d := NewDriver(func(c *Context) {
-			body := func() { w = TextArea(c, &v).Placeholder("hint").Layout(layout.W(300)) }
+			body := func() { w = TextArea(c, v).Placeholder("hint").Layout(layout.W(300)) }
 			if scoped {
 				ConfigProvider(c).Components(theme.Components{Input: theme.InputToken{PlaceholderColor: pale}}).Body(body)
 			} else {

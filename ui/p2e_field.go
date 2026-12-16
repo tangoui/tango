@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,57 +80,61 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 	opts := proOptions(fd, vals)
 	switch fd.ValueType {
 	case ValueCascader:
-		s := append([]string(nil), vals.Strings(k)...)
-		w := Cascader(c, &s, p2eCascader(opts)).Placeholder(ph).AllowClear().Layout(grow...)
+		s := draftSignal(append([]string(nil), vals.Strings(k)...))
+		w := Cascader(c, s, p2eCascader(opts)).Placeholder(ph).AllowClear().Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			if len(s) == 0 {
+			if len(s.Peek()) == 0 {
 				delete(vals, k)
 			} else {
-				vals[k] = s
+				vals[k] = s.Peek()
 			}
 		}
 	case ValueTreeSelect:
-		s := vals.String(k)
-		w := TreeSelect(c, &s, p2eTree(opts)).Placeholder(ph).AllowClear().Layout(grow...)
+		s := draftSignal(vals.String(k))
+		w := TreeSelect(c, s, p2eTree(opts)).Placeholder(ph).AllowClear().Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			if s == "" {
+			if s.Peek() == "" {
 				delete(vals, k)
 			} else {
-				vals[k] = s
+				vals[k] = s.Peek()
 			}
 		}
 	case ValueTime:
-		t := vals.Time(k)
-		w := TimePicker(c, &t).Placeholder(ph).Layout(grow...)
+		t := draftSignal(vals.Time(k))
+		w := TimePicker(c, t).Placeholder(ph).Layout(grow...)
 		if fd.Label != "" {
 			w.A11yLabel(fd.Label)
 		}
 		if w.Changed() {
-			if t.IsZero() {
+			if t.Peek().IsZero() {
 				delete(vals, k)
 			} else {
-				vals[k] = t
+				vals[k] = t.Peek()
 			}
 		}
 	case ValueTimeRange:
 		r := vals.Range(k)
 		changed := false
 		Row(c, func() {
-			a := TimePicker(c, &r[0]).Placeholder(loc.TimePicker.StartTime).Layout(layout.Grow(1), layout.MinW(0))
+			timeValue0 := draftSignal(r[0])
+			a := TimePicker(c, timeValue0).Placeholder(loc.TimePicker.StartTime).Layout(layout.Grow(1), layout.MinW(0))
 			a.A11yLabel(locFmt(loc.ProField.StartFmt, fd.Label))
 			if a.Changed() {
+				r[0] = timeValue0.Peek()
 				changed = true
 			}
 			Text(c, loc.RangeSeparator).Color(c.Theme.TextTertiary).NoWrap()
-			b := TimePicker(c, &r[1]).Placeholder(loc.TimePicker.EndTime).Layout(layout.Grow(1), layout.MinW(0))
+			timeValue1 := draftSignal(r[1])
+			b := TimePicker(c, timeValue1).Placeholder(loc.TimePicker.EndTime).Layout(layout.Grow(1), layout.MinW(0))
 			b.A11yLabel(locFmt(loc.ProField.EndFmt, fd.Label))
 			if b.Changed() {
+				r[1] = timeValue1.Peek()
 				changed = true
 			}
 		}, append([]layout.Option{layout.Gap(8), layout.Middle()}, grow...)...)
@@ -144,12 +149,12 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 		r := vals.DigitRange(k)
 		changed := false
 		end := func(i int, name string) {
-			v := r[i]
-			empty := math.IsNaN(v)
-			if empty {
-				v = 0
+			v := draftSignal(r[i])
+			empty := draftSignal(math.IsNaN(v.Peek()))
+			if empty.Peek() {
+				v.Set(0)
 			}
-			w := InputNumber(c, &v).Empty(&empty).Placeholder(name)
+			w := InputNumber(c, v).Empty(empty).Placeholder(name)
 			w.A11yLabel(locFmt(loc.ProField.RangeEndFmt, fd.Label, name))
 			if fd.Precision > 0 {
 				w.Precision(fd.Precision)
@@ -160,10 +165,10 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 			w.box.ln.Grow, w.box.ln.MinW, w.box.ln.Width = 1, 0, 0
 			if w.Changed() {
 				changed = true
-				if empty {
+				if empty.Peek() {
 					r[i] = math.NaN()
 				} else {
-					r[i] = v
+					r[i] = v.Peek()
 				}
 			}
 		}
@@ -180,37 +185,38 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 			}
 		}
 	case ValueColor:
-		col, err := theme.ParseHex(vals.String(k))
+		initial, err := theme.ParseHex(vals.String(k))
 		if err != nil {
-			col = theme.Color{}
+			initial = theme.Color{}
 		}
+		col := draftSignal(initial)
 		Row(c, func() {
-			w := ColorPicker(c, &col).ShowText().AllowClear()
+			w := ColorPicker(c, col).ShowText().AllowClear()
 			if fd.Label != "" {
 				w.A11yLabel(fd.Label)
 			}
 			if w.Changed() || w.Cleared() {
-				if col == (theme.Color{}) {
+				if col.Peek() == (theme.Color{}) {
 					delete(vals, k)
 				} else {
-					vals[k] = strings.ToUpper(theme.HexString(col))
+					vals[k] = strings.ToUpper(theme.HexString(col.Peek()))
 				}
 			}
 		}, layout.MinH(c.Theme.ControlHeight), layout.Middle())
 	case ValueUpload:
-		files := append([]UploadFile(nil), vals.Files(k)...)
+		files := draftSignal(append([]UploadFile(nil), vals.Files(k)...))
 		set := func() {
-			if len(files) == 0 {
+			if len(files.Peek()) == 0 {
 				delete(vals, k)
 			} else {
-				vals[k] = files
+				vals[k] = files.Peek()
 			}
 		}
-		before := len(files)
+		before := len(files.Peek())
 		Column(c, func() {
 			// The dragger accepts dropped files and highlights while files
 			// are dragged over it (Upload wraps it in a DropZone).
-			up := Upload(c, &files)
+			up := Upload(c, files)
 			if fd.Dragger {
 				up.Dragger()
 			}
@@ -220,14 +226,14 @@ func p2eFieldControl(c *Context, fd *ProField, vals ProValues, ph string, grow [
 				if !ok {
 					break
 				}
-				files = append(files, got...)
+				files.Set(append(slices.Clone(files.Peek()), got...))
 				c.invalid = true
 			}
 			if fd.Pick != nil {
 				pick, ch, inv := fd.Pick, st.res.chInit(), c.Invalidator()
 				up.OnPick(func() { pick(func(fs []UploadFile) { ch <- fs; inv() }) })
 			}
-			if up.Changed() || len(files) != before {
+			if up.Changed() || len(files.Peek()) != before {
 				set()
 			}
 		}, grow...)

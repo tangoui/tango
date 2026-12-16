@@ -143,7 +143,7 @@ func perfDisplayCarousel(n int) func(*Context) {
 func perfDisplaySegments(n int, scroll bool) func(*Context) {
 	return func(c *Context) {
 		*State[bool](c, hashID("perf.display.rtl"), nil) = c.IsRTL()
-		val := State(c, hashID("perf.display.segment"), func() string { return "0" })
+		val := fixtureSignal(c, hashID("perf.display.segment"), func() string { return "0" })
 		opts := make([]Option, n)
 		for i := range opts {
 			opts[i] = Option{Label: "视图 " + strconv.Itoa(i+1), Value: strconv.Itoa(i)}
@@ -181,7 +181,7 @@ func perfDisplayJSON(name string) perfFixture {
 		return func(c *Context) {
 			// These stable per-driver resources avoid reparsing/replacing identity
 			// on unchanged frames. Query is the reversible visible interaction.
-			query := State[string](c, hashID("perf.display.json.query"), nil)
+			query := fixtureSignal[string](c, hashID("perf.display.json.query"), nil)
 			var w *JSONViewW
 			switch name {
 			case "JSONView":
@@ -209,12 +209,12 @@ func perfDisplayJSON(name string) perfFixture {
 		}
 	}
 	return perfFixture{Name: name, Build: page(12), Large: page, Interact: func(r *perfRun, i int) {
-		q := State[string](r.D.r.c, hashID("perf.display.json.query"), nil)
+		q := fixtureSignal[string](r.D.r.c, hashID("perf.display.json.query"), nil)
 		// A real no-result search is reversible without retaining search's
 		// revealChain expansion, cursor and scroll side effects.
-		*q = "不存在 Missing"
+		q.Set("不存在 Missing")
 		if i%2 == 1 {
-			*q = ""
+			q.Set("")
 		}
 		r.D.r.Invalidate()
 		r.D.Frame()
@@ -330,7 +330,7 @@ func init() {
 			Tag(c, perfDisplayLabel(changed)).Color("success").Icon(icon.CheckCircle)
 		}),
 		perfFixture{Name: "CheckableTag", Build: func(c *Context) {
-			CheckableTag(c, "收藏", State[bool](c, hashID("perf.display.tag"), nil)).Icon(icon.Star)
+			CheckableTag(c, "收藏", fixtureSignal[bool](c, hashID("perf.display.tag"), nil)).Icon(icon.Star)
 		}, Interact: func(r *perfRun, _ int) { perfDisplayClick(r, "收藏") }},
 		perfDisplayFixture("Empty", func(c *Context, changed bool) {
 			Empty(c).Description(perfDisplayLabel(changed)).Body(func() { Button(c, "立即创建").Primary() })
@@ -453,12 +453,12 @@ func init() {
 			NA:       map[string]string{"Large100k": "unrealistic: 折叠面板没有 10 万个的场景；长列表用 List / Listy（已虚拟）"}},
 		carousel,
 		perfDisplayFixture("Calendar", func(c *Context, changed bool) {
-			v := State(c, hashID("perf.display.calendar"), func() time.Time { return time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC) })
+			v := fixtureSignal(c, hashID("perf.display.calendar"), func() time.Time { return time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC) })
 			day := 15
 			if changed {
 				day = 16
 			}
-			*v = time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)
+			v.Set(time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC))
 			Column(c, func() { Calendar(c, v).Card() }, layout.W(320))
 		}),
 		perfFixture{Name: "Segmented", Build: perfDisplaySegments(3, false),
@@ -480,12 +480,12 @@ func init() {
 				r.D.Inject(input.Scroll{Pos: r.Center(), DX: dx})
 			}, NA: map[string]string{"Large100k": "unrealistic: 分段控制器只有几段"}},
 		perfFixture{Name: "Rate", Build: func(c *Context) {
-			Rate(c, State(c, hashID("perf.display.rate"), func() float64 { return 2.5 })).AllowHalf().ShowScore()
+			Rate(c, fixtureSignal(c, hashID("perf.display.rate"), func() float64 { return 2.5 })).AllowHalf().ShowScore()
 		},
 			Interact: func(r *perfRun, i int) {
-				*State(r.D.r.c, hashID("perf.display.rate"), func() float64 { return 2.5 }) = 4
+				fixtureSignal(r.D.r.c, hashID("perf.display.rate"), func() float64 { return 2.5 }).Set(4)
 				if i%2 == 1 {
-					*State[float64](r.D.r.c, hashID("perf.display.rate"), nil) = 2.5
+					fixtureSignal[float64](r.D.r.c, hashID("perf.display.rate"), nil).Set(2.5)
 				}
 				r.D.r.Invalidate()
 				r.D.Frame()
@@ -636,7 +636,7 @@ func init() {
 	registerPerf(perfFixture{
 		Name: "CheckableTagGroup",
 		Build: func(c *Context) {
-			sel := State(c, hashID("perf.display.taggroup"), func() []string { return []string{"hot"} })
+			sel := fixtureSignal(c, hashID("perf.display.taggroup"), func() []string { return []string{"hot"} })
 			CheckableTagGroup(c, sel, []Option{{Label: "热门", Value: "hot"}, {Label: "新品", Value: "new"}, {Label: "促销", Value: "sale"}, {Label: "停售", Value: "off", Disabled: true}})
 		},
 		Interact: func(r *perfRun, i int) {
@@ -658,7 +658,7 @@ func TestPerfDisplayCheckableTagGroupOutcome(t *testing.T) {
 		if i > 0 {
 			perfStep(r, fx.Interact, i-1)
 		}
-		if got := strings.Join(*State[[]string](d.r.c, hashID("perf.display.taggroup"), nil), ","); got != want {
+		if got := strings.Join(fixtureSignal[[]string](d.r.c, hashID("perf.display.taggroup"), nil).Peek(), ","); got != want {
 			t.Fatalf("after %d steps: selected %q, want %q", i, got, want)
 		}
 	}

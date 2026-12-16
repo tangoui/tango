@@ -108,11 +108,11 @@ const v1Window = 8 + 2*fillWinOverscan + 2
 
 func v1AutoComplete(n int, virt *bool) (*Driver, **AutoCompleteW) {
 	opts := v1Opts(n)
-	val := ""
+	val := NewSignal[string]("")
 	var w *AutoCompleteW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = AutoComplete(c, &val, opts).Width(240)
+			w = AutoComplete(c, val, opts).Width(240)
 			if virt != nil {
 				w.Virtual(*virt)
 			}
@@ -229,10 +229,10 @@ func TestV1AutoCompleteWidth(t *testing.T) {
 	size := func(virt bool) geom.Rect {
 		opts := v1Opts(150)
 		opts[140].Label = strings.Repeat("long option label ", 2)
-		val := ""
+		val := NewSignal[string]("")
 		var w *AutoCompleteW
 		d := driver(func(c *Context) {
-			Column(c, func() { w = AutoComplete(c, &val, opts).Width(160).Virtual(virt) }, layout.Pad(20))
+			Column(c, func() { w = AutoComplete(c, val, opts).Width(160).Virtual(virt) }, layout.Pad(20))
 		})
 		d.Frame()
 		d.Click(v1Center(d, w.in.ed.id))
@@ -253,11 +253,11 @@ func TestV1AutoCompleteWidth(t *testing.T) {
 
 func v1Mentions(n int, virt *bool) (*Driver, **MentionsW) {
 	opts := v1Opts(n)
-	val := "@"
+	val := NewSignal[string]("@")
 	var w *MentionsW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Mentions(c, &val, opts).Width(240).Open()
+			w = Mentions(c, val, opts).Width(240).Open()
 			if virt != nil {
 				w.Virtual(*virt)
 			}
@@ -435,7 +435,7 @@ func v1Panel(opts []CascaderOption, val []string, virt *bool) (*Driver, **Cascad
 	var w *CascaderPanelW
 	d := driver(func(c *Context) {
 		Row(c, func() {
-			v := State(c, hashID("v1.cas"), func() []string { return val })
+			v := fixtureSignal(c, hashID("v1.cas"), func() []string { return val })
 			w = CascaderPanel(c, v, opts)
 			if virt != nil {
 				w.Virtual(*virt)
@@ -449,9 +449,9 @@ func v1Panel(opts []CascaderOption, val []string, virt *bool) (*Driver, **Cascad
 func TestV1CascaderWindow(t *testing.T) {
 	opts := v1CasOpts(1000)
 	var w *CascaderW
-	val := []string(nil)
+	val := NewSignal[[]string]([]string(nil))
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Cascader(c, &val, opts).Width(240).Open() }, layout.Pad(10))
+		Column(c, func() { w = Cascader(c, val, opts).Width(240).Open() }, layout.Pad(10))
 	})
 	d.Settle()
 	if got := v1Count(d, "cas-option"); got == 0 || got > 20 {
@@ -547,7 +547,7 @@ func TestV1CascaderKeepAndKeyboard(t *testing.T) {
 // Fix round 1: live fields, cache gating, pointer on a scrolled window
 
 // v1ACPage is an AutoComplete over opts that records picks.
-func v1ACPage(opts []Option, val *string, picked *string) (func(*Context), **AutoCompleteW) {
+func v1ACPage(opts []Option, val *Signal[string], picked *string) (func(*Context), **AutoCompleteW) {
 	var w *AutoCompleteW
 	return func(c *Context) {
 		Column(c, func() {
@@ -564,8 +564,9 @@ func v1ACPage(opts []Option, val *string, picked *string) (func(*Context), **Aut
 // picked once disabled, and a pick inserts its current value.
 func TestV1AutoCompleteLiveFields(t *testing.T) {
 	opts := v1Opts(500)
-	val, picked := "", ""
-	page, w := v1ACPage(opts, &val, &picked)
+	val := NewSignal[string]("")
+	picked := ""
+	page, w := v1ACPage(opts, val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -586,14 +587,14 @@ func TestV1AutoCompleteLiveFields(t *testing.T) {
 		t.Fatal("option-2 not built")
 	}
 	d.Click(geom.Pt(dis.abs.X+dis.abs.W/2, dis.abs.Y+dis.abs.H/2))
-	if picked != "" || val != "o" {
-		t.Fatalf("disabled option picked: %q / %q", picked, val)
+	if picked != "" || val.Peek() != "o" {
+		t.Fatalf("disabled option picked: %q / %q", picked, val.Peek())
 	}
 	d.Click(v1Center(d, (*w).in.ed.id))
 	d.Key(input.KeyDown, 0) // skips the disabled option-2
 	d.Key(input.KeyEnter, 0)
-	if val != "fresh-value" || picked != "fresh-value" {
-		t.Fatalf("pick inserted %q (picked %q), want the current value", val, picked)
+	if val.Peek() != "fresh-value" || picked != "fresh-value" {
+		t.Fatalf("pick inserted %q (picked %q), want the current value", val.Peek(), picked)
 	}
 }
 
@@ -601,8 +602,9 @@ func TestV1AutoCompleteLiveFields(t *testing.T) {
 // matched again every frame, so an option renamed in place joins it.
 func TestV1AutoCompleteGate(t *testing.T) {
 	opts := v1Opts(500)
-	val, picked := "", ""
-	page, w := v1ACPage(opts, &val, &picked)
+	val := NewSignal[string]("")
+	picked := ""
+	page, w := v1ACPage(opts, val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -620,10 +622,10 @@ func TestV1AutoCompleteGate(t *testing.T) {
 
 func TestV1MentionsLiveFields(t *testing.T) {
 	opts := v1Opts(500)
-	val := "@o"
+	val := NewSignal[string]("@o")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, &val, opts).Width(240).Open() }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, opts).Width(240).Open() }, layout.Pad(20))
 	})
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got == 0 || got > v1Window {
@@ -642,8 +644,9 @@ func TestV1MentionsLiveFields(t *testing.T) {
 // picks that row.
 func TestV1AutoCompleteScrolledClick(t *testing.T) {
 	opts := v1Opts(1000)
-	val, picked := "", ""
-	page, w := v1ACPage(opts, &val, &picked)
+	val := NewSignal[string]("")
+	picked := ""
+	page, w := v1ACPage(opts, val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -660,17 +663,17 @@ func TestV1AutoCompleteScrolledClick(t *testing.T) {
 		t.Fatalf("option-41 %v not in the list %v", row.abs, lr)
 	}
 	d.Click(geom.Pt(row.abs.X+row.abs.W/2, row.abs.Y+row.abs.H/2))
-	if picked != "option-41" || val != "option-41" {
-		t.Fatalf("picked %q / %q, want option-41", picked, val)
+	if picked != "option-41" || val.Peek() != "option-41" {
+		t.Fatalf("picked %q / %q, want option-41", picked, val.Peek())
 	}
 }
 
 func TestV1MentionsKeyboardAcrossWindow(t *testing.T) {
 	opts := v1Opts(1000)
-	val := "@"
+	val := NewSignal[string]("@")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, &val, opts).Width(240) }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, opts).Width(240) }, layout.Pad(20))
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -717,10 +720,10 @@ func TestV1CommandKeepGroup(t *testing.T) {
 // change shows (and picks) at once.
 func TestV1MentionsEmptyQueryLive(t *testing.T) {
 	opts := v1Opts(500)
-	val := "@"
+	val := NewSignal[string]("@")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, &val, opts).Width(240) }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, opts).Width(240) }, layout.Pad(20))
 	})
 	d.Settle()
 	er := d.r.c.rects[w.ed.id]
@@ -743,7 +746,7 @@ func TestV1MentionsEmptyQueryLive(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0) // skips the disabled option-2
 	d.Key(input.KeyEnter, 0)
-	if !strings.HasPrefix(val, "@fresh") {
-		t.Fatalf("pick inserted %q, want the current value", val)
+	if !strings.HasPrefix(val.Peek(), "@fresh") {
+		t.Fatalf("pick inserted %q, want the current value", val.Peek())
 	}
 }

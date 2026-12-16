@@ -331,7 +331,7 @@ type pickerState struct {
 	buf    *buffer.Buffer
 	ver    uint64 // the text it was opened on, or last wrote
 	a, b   int    // the literal
-	col    uitheme.Color
+	col    *ui.Signal[uitheme.Color]
 	last   uitheme.Color // the color the literal holds
 	pres   int           // presentation (colorFormats)
 	anchor geom.Rect     // the swatch
@@ -349,7 +349,7 @@ func (w *ViewW) swatchPress(p pending) bool {
 		w.closePicker()
 		snap := st.Snapshot()
 		lit := snap.Slice(h.a, h.b)
-		vs.picker = &pickerState{buf: st.Model.Buffer(), ver: snap.Version(), a: h.a, b: h.b, col: h.c, last: h.c,
+		vs.picker = &pickerState{buf: st.Model.Buffer(), ver: snap.Version(), a: h.a, b: h.b, col: ui.NewSignal[uitheme.Color](h.c), last: h.c,
 			pres: guessPresentation(h.c, lit), anchor: h.r}
 		ui.Invalidate(w.c.Window())
 		return true
@@ -417,7 +417,7 @@ func (w *ViewW) colorPicker() {
 	}
 	ro := st.readOnly()
 	box := ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenTopLeft, ShiftX: x, ShiftY: y}, func() {
-		ui.ColorPickerPanel(c, &pk.col).Disabled(ro)
+		ui.ColorPickerPanel(c, pk.col).Disabled(ro)
 	})
 	vs.pickerID = box.ID()
 	if c.Dismissed(box.ID()) {
@@ -434,10 +434,10 @@ func (w *ViewW) commitPicker() {
 		return
 	}
 	if w.opts.ReadOnly {
-		pk.col = pk.last
+		pk.col.Set(pk.last)
 		return
 	}
-	if pk.col != pk.last {
+	if pk.col.Peek() != pk.last {
 		w.writeColor(pk)
 	}
 }
@@ -450,8 +450,8 @@ func (w *ViewW) writeColor(pk *pickerState) {
 		return
 	}
 	defer st.Model.command()()
-	text := colorFormats[pk.pres](pk.col)
-	pk.last = pk.col
+	text := colorFormats[pk.pres](pk.col.Peek())
+	pk.last = pk.col.Peek()
 	snap := st.Snapshot()
 	if snap.Slice(pk.a, pk.b) == text {
 		return

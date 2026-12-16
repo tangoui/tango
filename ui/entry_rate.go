@@ -19,7 +19,7 @@ type RateW struct {
 
 	c          *Context
 	n          *node
-	val        *float64
+	val        *Signal[float64]
 	count      int
 	half       bool
 	allowClear bool
@@ -51,7 +51,7 @@ type RateW struct {
 }
 
 // Rate adds a rating bound to *val (0..count, steps of 1 or 0.5).
-func Rate(c *Context, val *float64) *RateW {
+func Rate(c *Context, val *Signal[float64]) *RateW {
 	w := &RateW{c: c, val: val, count: 5, allowClear: true, loc: c.Locale(), csize: c.defaultSize(), low: 2, high: 4}
 	w.th = c.ThemeFor(theme.CompRate)
 	w.tk = &w.th.Components.Rate
@@ -82,8 +82,8 @@ func (w *RateW) semantics(s *a11y.Node) {
 	if w.half {
 		step = 0.5
 	}
-	rangeSem(s, *w.val, 0, float64(w.count), step)
-	s.Value = w.loc.Rating(*w.val, w.count)
+	rangeSem(s, w.val.Get(w.c), 0, float64(w.count), step)
+	s.Value = w.loc.Rating(w.val.Get(w.c), w.count)
 	if w.dis() {
 		s.States |= a11y.ReadOnly
 	} else {
@@ -278,8 +278,8 @@ func (w *RateW) set(v float64) {
 	} else {
 		v = math.Round(v*2) / 2
 	}
-	if v != *w.val {
-		*w.val = v
+	if v != w.val.Get(w.c) {
+		w.val.Set(v)
 		w.changed = true
 		w.c.invalid = true
 	}
@@ -304,7 +304,7 @@ func (w *RateW) finish() {
 	if w.ia.Clicked && ok && c.pointerPos().X > 0 {
 		v := w.valueAt(r, c.pointerPos().X)
 		if v > 0 {
-			if w.allowClear && v == *w.val {
+			if w.allowClear && v == w.val.Get(w.c) {
 				v = 0
 			}
 			w.set(v)
@@ -323,9 +323,9 @@ func (w *RateW) finish() {
 		prev, next := c.inlineKey(k.Key)
 		switch {
 		case next || k.Key == input.KeyUp:
-			w.set(*w.val + step)
+			w.set(w.val.Get(w.c) + step)
 		case prev || k.Key == input.KeyDown:
-			w.set(*w.val - step)
+			w.set(w.val.Get(w.c) - step)
 		}
 		switch k.Key {
 		case input.KeyHome:
@@ -376,7 +376,7 @@ func (w *RateW) paint(l *paint.List, r geom.Rect) {
 		l.Opacity(0.5) // disabled:opacity-50
 		defer l.Pop()
 	}
-	v := *w.val
+	v := w.val.Get(w.c)
 	hv := w.hoverVal
 	if hv == 0 && !w.dis() && w.ia.Hovered {
 		hv = w.valueAt(r, c.pointer.X)

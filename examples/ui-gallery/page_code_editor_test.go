@@ -37,13 +37,13 @@ func TestCodeEditorDemoEditsUndoRedoAndReadOnly(t *testing.T) {
 	if st.Snapshot().String() != edited {
 		t.Fatal("redo did not restore the edit")
 	}
-	demo.readOnly = true
+	demo.readOnly.Set(true)
 	d.Frame()
 	d.Type("blocked")
 	if st.Snapshot().String() != edited {
 		t.Fatal("read-only editor accepted typing")
 	}
-	demo.readOnly = false
+	demo.readOnly.Set(false)
 	d.Frame()
 	d.Key(input.KeyHome, 0)
 	d.Type("ok")
@@ -56,7 +56,7 @@ func TestCodeEditorDemoLanguagesHaveActualTokensAndKeepModels(t *testing.T) {
 	demo := newCodeEditorDemo(false)
 	defer demo.close()
 	for file, want := range map[string]string{"main.go": "go", "app.ts": "typescript", "script.py": "python", "app.js": "javascript"} {
-		demo.file = file
+		demo.file.Set(file)
 		d := ui.NewDriver(demo.render, ui.DriverOptions{Width: 1000, Height: 560})
 		d.Frame()
 		st := demo.activeState()
@@ -88,12 +88,12 @@ func TestCodeEditorDemoLanguagesHaveActualTokensAndKeepModels(t *testing.T) {
 		}
 		d.Runner().Close()
 	}
-	demo.file = "main.go"
+	demo.file.Set("main.go")
 	st := demo.activeState()
 	st.Insert("saved ")
-	demo.file = "app.ts"
+	demo.file.Set("app.ts")
 	demo.activeState()
-	demo.file = "main.go"
+	demo.file.Set("main.go")
 	if !strings.Contains(demo.activeState().Snapshot().String(), "saved ") {
 		t.Fatal("file switching discarded edits")
 	}

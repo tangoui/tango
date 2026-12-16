@@ -213,25 +213,25 @@ func setDocumentWrap(wrap bool) {
 
 func renderEditorOptions(c *ui.Context, width float32) {
 	ui.Text(c, "Language").Size(c.Theme.FontSizeSM).Secondary()
-	language := st.Model.Language()
-	if ui.Select(c, &language, languageOptions).Searchable().Width(width).A11yLabel("Document language").Changed() {
-		st.Model.SetLanguage(language)
+	language := ui.UseSignal[string](c, st.Model.Language())
+	if ui.Select(c, language, languageOptions).Searchable().Width(width).A11yLabel("Document language").Changed() {
+		st.Model.SetLanguage(language.Get(c))
 		hlDone = false
 	}
 	ui.Text(c, "Theme").Size(c.Theme.FontSizeSM).Secondary()
-	name := documents.theme.BaseName()
-	if ui.Select(c, &name, themeOptions).Width(width).A11yLabel("Editor theme").Changed() {
-		documents.setTheme(name)
+	name := ui.UseSignal[string](c, documents.theme.BaseName())
+	if ui.Select(c, name, themeOptions).Width(width).A11yLabel("Editor theme").Changed() {
+		documents.setTheme(name.Get(c))
 		ui.Invalidate(c.Window())
 	}
-	split := documents.split
-	if ui.Checkbox(c, "Split view", &split).Changed() {
-		documents.setSplit(split)
+	split := ui.UseSignal[bool](c, documents.split)
+	if ui.Checkbox(c, "Split view", split).Changed() {
+		documents.setSplit(split.Get(c))
 		ui.Invalidate(c.Window())
 	}
-	wrap := documents.wrap
-	if ui.Checkbox(c, "Word wrap", &wrap).Changed() {
-		setDocumentWrap(wrap)
+	wrap := ui.UseSignal[bool](c, documents.wrap)
+	if ui.Checkbox(c, "Word wrap", wrap).Changed() {
+		setDocumentWrap(wrap.Get(c))
 		ui.Invalidate(c.Window())
 	}
 }

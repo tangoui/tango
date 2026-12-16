@@ -51,8 +51,8 @@ type DatePickerPanelW struct {
 	_ [0]func()
 
 	c        *Context
-	val      *time.Time
-	end      *time.Time
+	val      *Signal[time.Time]
+	end      *Signal[time.Time]
 	ranged   bool
 	picker   PickerType
 	disabled func(time.Time) bool
@@ -89,7 +89,7 @@ type DatePickerPanelW struct {
 //
 //	ui.DatePickerPanel(c, &day)
 //	ui.DatePickerPanel(c, &from).Range(&to).Picker(ui.PickerMonth)
-func DatePickerPanel(c *Context, val *time.Time) *DatePickerPanelW {
+func DatePickerPanel(c *Context, val *Signal[time.Time]) *DatePickerPanelW {
 	w := &DatePickerPanelW{c: c, val: val, border: true}
 	w.configDefaults() // Defaults("DatePicker", ...): picker
 	w.n = c.add("fill-datepanel", "")
@@ -108,8 +108,9 @@ func (w *DatePickerPanelW) Picker(t PickerType) *DatePickerPanelW { w.picker = t
 
 // Range turns on range selection: *val holds the start and *end the end
 // (both set by the second click; two panels side by side).
-func (w *DatePickerPanelW) Range(end *time.Time) *DatePickerPanelW {
-	w.end, w.ranged = end, end != nil
+func (w *DatePickerPanelW) Range(end *Signal[time.Time]) *DatePickerPanelW {
+	w.end = end
+	w.ranged = end != nil
 	return w
 }
 
@@ -236,7 +237,7 @@ func (w *DatePickerPanelW) sync() {
 	}
 	st.has, st.picker = true, w.picker
 	st.mode = fillViewLevel(w.picker)
-	base := *w.val
+	base := w.val.Get(w.c)
 	if base.IsZero() {
 		base = w.c.now
 	}
@@ -250,11 +251,11 @@ func (w *DatePickerPanelW) selected() (a, b time.Time) {
 	if !w.st.rangeStart.IsZero() {
 		return w.st.rangeStart, time.Time{}
 	}
-	if !w.val.IsZero() {
-		a = fillPeriodStart(*w.val, w.picker, ws)
+	if !w.val.Get(w.c).IsZero() {
+		a = fillPeriodStart(w.val.Get(w.c), w.picker, ws)
 	}
-	if w.ranged && !w.end.IsZero() {
-		b = fillPeriodStart(*w.end, w.picker, ws)
+	if w.ranged && !w.end.Get(w.c).IsZero() {
+		b = fillPeriodStart(w.end.Get(w.c), w.picker, ws)
 	}
 	return a, b
 }
@@ -269,8 +270,8 @@ func (w *DatePickerPanelW) commit(p time.Time) {
 		return
 	}
 	if !w.ranged {
-		if !w.val.Equal(p) {
-			*w.val = p
+		if !w.val.Get(w.c).Equal(p) {
+			w.val.Set(p)
 		}
 		w.changed = true
 	} else if st.rangeStart.IsZero() {
@@ -287,7 +288,8 @@ func (w *DatePickerPanelW) commit(p time.Time) {
 			w.onRange(a, b)
 			return
 		}
-		*w.val, *w.end = a, b
+		w.val.Set(a)
+		w.end.Set(b)
 		w.changed = true
 	}
 	st.cursor = p
@@ -415,7 +417,7 @@ func (w *DatePickerPanelW) key(k input.KeyEvent) bool {
 	}
 	cur := st.cursor
 	if cur.IsZero() {
-		cur = *w.val
+		cur = w.val.Get(w.c)
 		if cur.IsZero() {
 			cur = c.now
 		}
@@ -920,8 +922,8 @@ func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover *t
 							}
 						} else {
 							// Navigating: mark the period containing the value.
-							if !w.val.IsZero() {
-								look.selected = ce.start.Equal(fillPeriodStart(*w.val, level, w.ws()))
+							if !w.val.Get(w.c).IsZero() {
+								look.selected = ce.start.Equal(fillPeriodStart(w.val.Get(w.c), level, w.ws()))
 							}
 						}
 						look.disabled = (base && w.disabled != nil && w.disabled(ce.start)) || w.bounds.out(ce.start, level, w.ws())

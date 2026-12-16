@@ -37,13 +37,13 @@ func gradBarRect(t *testing.T, d *Driver) geom.Rect {
 // remove, and the application's slice is never modified in place.
 func TestColorPickerGradientStops(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus()} {
-		g := cpTestGradient()
-		orig := g.Stops
+		g := NewSignal[theme.Gradient](cpTestGradient())
+		orig := g.Peek().Stops
 		var w *ColorPickerW
 		changed := 0
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
-				w = ColorPickerGradient(c, &g).ShowText().Presets(theme.Hex("#00ff00")).Open()
+				w = ColorPickerGradient(c, g).ShowText().Presets(theme.Hex("#00ff00")).Open()
 				if w.Changed() {
 					changed++
 				}
@@ -61,10 +61,10 @@ func TestColorPickerGradientStops(t *testing.T) {
 		}
 		// Add a stop in the middle: it takes the gradient's color there.
 		d.Click(at(0.5))
-		if len(g.Stops) != 3 || w.st.gsel != 2 {
-			t.Fatalf("add: %+v sel=%d", g.Stops, w.st.gsel)
+		if len(g.Peek().Stops) != 3 || w.st.gsel != 2 {
+			t.Fatalf("add: %+v sel=%d", g.Peek().Stops, w.st.gsel)
 		}
-		if mid := g.Stops[2]; mid.Offset < 0.49 || mid.Offset > 0.51 || mid.Color != cpTestGradient().At(mid.Offset) {
+		if mid := g.Peek().Stops[2]; mid.Offset < 0.49 || mid.Offset > 0.51 || mid.Color != cpTestGradient().At(mid.Offset) {
 			t.Fatalf("added stop %+v", mid)
 		}
 		if len(orig) != 2 || orig[0].Color != theme.Hex("#1677ff") {
@@ -72,37 +72,37 @@ func TestColorPickerGradientStops(t *testing.T) {
 		}
 		// The editors change the selected stop (here a preset swatch).
 		d.ClickLabel("#00FF00")
-		if g.Stops[2].Color != theme.Hex("#00ff00") || g.Stops[0].Color != theme.Hex("#1677ff") {
-			t.Fatalf("edit selected stop: %+v", g.Stops)
+		if g.Peek().Stops[2].Color != theme.Hex("#00ff00") || g.Peek().Stops[0].Color != theme.Hex("#1677ff") {
+			t.Fatalf("edit selected stop: %+v", g.Peek().Stops)
 		}
 		// Drag the first stop to 25%.
 		d.Drag(at(0), at(0.25))
-		if w.st.gsel != 0 || g.Stops[0].Offset < 0.24 || g.Stops[0].Offset > 0.26 {
-			t.Fatalf("drag: sel=%d %+v", w.st.gsel, g.Stops)
+		if w.st.gsel != 0 || g.Peek().Stops[0].Offset < 0.24 || g.Peek().Stops[0].Offset > 0.26 {
+			t.Fatalf("drag: sel=%d %+v", w.st.gsel, g.Peek().Stops)
 		}
 		// Keyboard: Right moves, Down selects the next stop by offset,
 		// Delete removes, never below two stops.
-		before := g.Stops[0].Offset
+		before := g.Peek().Stops[0].Offset
 		d.Key(input.KeyRight, 0)
-		if g.Stops[0].Offset <= before {
-			t.Fatalf("right: %v -> %v", before, g.Stops[0].Offset)
+		if g.Peek().Stops[0].Offset <= before {
+			t.Fatalf("right: %v -> %v", before, g.Peek().Stops[0].Offset)
 		}
 		d.Key(input.KeyDown, 0)
 		if w.st.gsel != 2 { // 0.26 -> 0.5
 			t.Fatalf("down selects by offset: %d", w.st.gsel)
 		}
 		d.Key(input.KeyDelete, 0)
-		if len(g.Stops) != 2 {
-			t.Fatalf("delete: %+v", g.Stops)
+		if len(g.Peek().Stops) != 2 {
+			t.Fatalf("delete: %+v", g.Peek().Stops)
 		}
 		d.Key(input.KeyDelete, 0)
-		if len(g.Stops) != 2 {
+		if len(g.Peek().Stops) != 2 {
 			t.Fatal("two stops must stay")
 		}
 		// Enter adds one after the selected stop.
 		d.Key(input.KeyEnter, 0)
-		if len(g.Stops) != 3 {
-			t.Fatalf("enter adds: %+v", g.Stops)
+		if len(g.Peek().Stops) != 3 {
+			t.Fatalf("enter adds: %+v", g.Peek().Stops)
 		}
 		if changed == 0 {
 			t.Fatal("Changed never reported")
@@ -114,10 +114,10 @@ func TestColorPickerGradientStops(t *testing.T) {
 // clearing drops the stops (the angle stays), and editing an empty
 // gradient creates two stops.
 func TestColorPickerGradientAngleClearEmpty(t *testing.T) {
-	g := cpTestGradient()
+	g := NewSignal[theme.Gradient](cpTestGradient())
 	var w *ColorPickerW
 	d := NewDriver(func(c *Context) {
-		w = ColorPickerGradient(c, &g).AllowClear().Presets(theme.Hex("#ff0000")).Open()
+		w = ColorPickerGradient(c, g).AllowClear().Presets(theme.Hex("#ff0000")).Open()
 	}, DriverOptions{Width: 700, Height: 800})
 	d.Frame()
 	d.Frame()
@@ -129,25 +129,25 @@ func TestColorPickerGradientAngleClearEmpty(t *testing.T) {
 	d.Key(input.KeyA, input.ModCtrl|input.ModMeta)
 	d.Type("45")
 	d.Key(input.KeyEnter, 0)
-	if g.Angle != 45 {
-		t.Fatalf("angle %v", g.Angle)
+	if g.Peek().Angle != 45 {
+		t.Fatalf("angle %v", g.Peek().Angle)
 	}
 	d.ClickLabel(ZhCN.ColorPicker.ClearColor)
-	if len(g.Stops) != 0 || g.Angle != 45 || w.text() != "" {
-		t.Fatalf("clear: %+v text %q", g, w.text())
+	if len(g.Peek().Stops) != 0 || g.Peek().Angle != 45 || w.text() != "" {
+		t.Fatalf("clear: %+v text %q", g.Peek(), w.text())
 	}
 	d.ClickLabel("#FF0000")
-	if len(g.Stops) != 2 || g.Stops[0].Color != theme.Hex("#ff0000") || g.Stops[1].Offset != 1 {
-		t.Fatalf("empty edit: %+v", g.Stops)
+	if len(g.Peek().Stops) != 2 || g.Peek().Stops[0].Color != theme.Hex("#ff0000") || g.Peek().Stops[1].Offset != 1 {
+		t.Fatalf("empty edit: %+v", g.Peek().Stops)
 	}
 }
 
 // TestColorPickerGradientTriggerPaint: the trigger swatch is the gradient
 // along its angle.
 func TestColorPickerGradientTriggerPaint(t *testing.T) {
-	g := cpTestGradient()
+	g := NewSignal[theme.Gradient](cpTestGradient())
 	var w *ColorPickerW
-	d := driver(func(c *Context) { w = ColorPickerGradient(c, &g) })
+	d := driver(func(c *Context) { w = ColorPickerGradient(c, g) })
 	d.Frame()
 	var l paint.List
 	w.paint(&l, d.r.c.rects[w.n.id])
@@ -171,14 +171,14 @@ func TestColorPickerGradientTriggerPaint(t *testing.T) {
 
 // TestColorPickerPanelGradient: the inline panel edits a gradient too.
 func TestColorPickerPanelGradient(t *testing.T) {
-	g := cpTestGradient()
+	g := NewSignal[theme.Gradient](cpTestGradient())
 	changed := false
-	d := NewDriver(func(c *Context) { changed = ColorPickerPanelGradient(c, &g).Changed() || changed }, DriverOptions{Width: 600, Height: 700})
+	d := NewDriver(func(c *Context) { changed = ColorPickerPanelGradient(c, g).Changed() || changed }, DriverOptions{Width: 600, Height: 700})
 	d.Frame()
 	bar := gradBarRect(t, d)
 	d.Click(geom.Pt(bar.X+bar.W/2, bar.Y+bar.H/2))
-	if len(g.Stops) != 3 || !changed {
-		t.Fatalf("panel add: %+v", g.Stops)
+	if len(g.Peek().Stops) != 3 || !changed {
+		t.Fatalf("panel add: %+v", g.Peek().Stops)
 	}
 }
 
@@ -187,21 +187,21 @@ func TestColorPickerPanelGradient(t *testing.T) {
 // apply at once to *val in every design system.
 func TestColorPickerPanelSingleUnchanged(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
-		col := theme.Hex("#ff0000")
+		col := NewSignal[theme.Color](theme.Hex("#ff0000"))
 		var w *ColorPickerPanelW
 		d := NewDriver(func(c *Context) {
-			w = ColorPickerPanel(c, &col).Presets(theme.Hex("#00ff00"))
+			w = ColorPickerPanel(c, col).Presets(theme.Hex("#00ff00"))
 		}, DriverOptions{Width: 600, Height: 700, Theme: th})
 		d.Frame()
 		if _, ok := d.Find(ZhCN.ColorPicker.Gradient); ok {
 			t.Fatal("gradient bar in the single-color panel")
 		}
-		if w.cp.grad != nil || w.cp.val != &col {
+		if w.cp.grad != nil || w.cp.val != col {
 			t.Fatal("single panel must bind the color itself")
 		}
 		d.ClickLabel("#00FF00")
-		if col != theme.Hex("#00ff00") {
-			t.Fatalf("%v: preset pick -> %v", th.Flavor, col)
+		if col.Peek() != theme.Hex("#00ff00") {
+			t.Fatalf("%v: preset pick -> %v", th.Flavor, col.Peek())
 		}
 	}
 }
@@ -209,11 +209,11 @@ func TestColorPickerPanelSingleUnchanged(t *testing.T) {
 // TestColorPickerHoverTrigger: hovering opens the panel and leaving
 // closes it; a click pins it; the default stays click-only.
 func TestColorPickerHoverTrigger(t *testing.T) {
-	col := theme.Hex("#1677ff")
+	col := NewSignal[theme.Color](theme.Hex("#1677ff"))
 	var w *ColorPickerW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			w = ColorPicker(c, &col).Trigger(TriggerHover)
+			w = ColorPicker(c, col).Trigger(TriggerHover)
 		}, layout.Pad(20))
 	}, DriverOptions{Width: 700, Height: 700})
 	d.Frame()
@@ -252,9 +252,9 @@ func TestColorPickerHoverTrigger(t *testing.T) {
 	}
 
 	// Default trigger: hovering does nothing.
-	col2 := col
+	col2 := NewSignal[theme.Color](col.Peek())
 	var w2 *ColorPickerW
-	d2 := driver(func(c *Context) { w2 = ColorPicker(c, &col2) })
+	d2 := driver(func(c *Context) { w2 = ColorPicker(c, col2) })
 	d2.Frame()
 	d2.Move(d2.r.c.rects[w2.n.id].Center())
 	d2.Advance(300 * time.Millisecond)

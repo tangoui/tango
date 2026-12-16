@@ -18,10 +18,10 @@ var (
 	dataTypoEdit   = "编辑中的文本"
 	dataTypoOpen   bool
 	dataTypoOpen2  = true
-	dataCalVal     = time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
-	dataCalVal2    = time.Date(2026, 1, 8, 0, 0, 0, 0, time.UTC)
-	dataCalMode    = "month"
-	dataCalYear    = "year"
+	dataCalVal     = ui.NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
+	dataCalVal2    = ui.NewSignal[time.Time](time.Date(2026, 1, 8, 0, 0, 0, 0, time.UTC))
+	dataCalMode    = ui.NewSignal[string]("month")
+	dataCalYear    = ui.NewSignal[string]("year")
 	dataTourOpen   = true
 	dataTourCur    = 1
 	dataTourTarget [3]ui.ID
@@ -184,7 +184,7 @@ func init() {
 			15: {{"warning", "季度复盘"}, {"processing", "评审会"}, {"error", "上线窗口"}},
 			22: {{"success", "发布"}},
 		}
-		ui.Calendar(c, &dataCalVal).Mode(&dataCalMode).CellRender(func(d time.Time) {
+		ui.Calendar(c, dataCalVal).Mode(dataCalMode).CellRender(func(d time.Time) {
 			if d.Month() != time.January {
 				return
 			}
@@ -195,10 +195,10 @@ func init() {
 		ui.Column(c, nil, layout.H(24))
 		ui.Row(c, func() {
 			ui.Column(c, func() {
-				ui.Calendar(c, &dataCalVal2).Card().DisabledDate(func(d time.Time) bool { return d.Weekday() == time.Sunday })
+				ui.Calendar(c, dataCalVal2).Card().DisabledDate(func(d time.Time) bool { return d.Weekday() == time.Sunday })
 			}, layout.W(320))
 			ui.Column(c, func() {
-				ui.Calendar(c, &dataCalVal2).Mode(&dataCalYear).CellHeight(80).MonthCellRender(func(m time.Time) {
+				ui.Calendar(c, dataCalVal2).Mode(dataCalYear).CellHeight(80).MonthCellRender(func(m time.Time) {
 					if m.Month() == time.March || m.Month() == time.September {
 						ui.Text(c, "1394").Size(28).Color(th.TextHeading)
 						ui.Text(c, "Backlog number").Tertiary()

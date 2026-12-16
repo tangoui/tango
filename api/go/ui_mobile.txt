@@ -50,17 +50,17 @@ pkg github.com/tangoui/tango/ui/mobile, func ActionSheet(*ui.Context, *bool, []A
 pkg github.com/tangoui/tango/ui/mobile, func Area(*ui.Context, *ui.Box, Axis, func(Direction) bool) Gesture
 pkg github.com/tangoui/tango/ui/mobile, func Badge(*ui.Context, string, func()) *ui.Box
 pkg github.com/tangoui/tango/ui/mobile, func Button(*ui.Context, string) *ButtonW
-pkg github.com/tangoui/tango/ui/mobile, func CascadePickerView(*ui.Context, []ui.CascaderOption, *[]string) *PickerViewW
+pkg github.com/tangoui/tango/ui/mobile, func CascadePickerView(*ui.Context, []ui.CascaderOption, *ui.Signal[[]string]) *PickerViewW
 pkg github.com/tangoui/tango/ui/mobile, func Cell(*ui.Context, string) *CellW
 pkg github.com/tangoui/tango/ui/mobile, func ClearToast(*ui.Context)
-pkg github.com/tangoui/tango/ui/mobile, func DatePickerView(*ui.Context, *time.Time, DatePrecision, ...time.Time) *PickerViewW
+pkg github.com/tangoui/tango/ui/mobile, func DatePickerView(*ui.Context, *ui.Signal[time.Time], DatePrecision, ...time.Time) *PickerViewW
 pkg github.com/tangoui/tango/ui/mobile, func Decay(float64, float64, float64) (float64, float64)
 pkg github.com/tangoui/tango/ui/mobile, func DecayTarget(float64, float64) float64
 pkg github.com/tangoui/tango/ui/mobile, func Dialog(*ui.Context, *bool, string) *DialogW
 pkg github.com/tangoui/tango/ui/mobile, func DirectionOf(ui/geom.Point) Direction
 pkg github.com/tangoui/tango/ui/mobile, func DrawBadge(*ui/paint.List, *Theme, string, float32, float32)
 pkg github.com/tangoui/tango/ui/mobile, func Empty(*ui.Context) *EmptyW
-pkg github.com/tangoui/tango/ui/mobile, func Field(*ui.Context, *string) *FieldW
+pkg github.com/tangoui/tango/ui/mobile, func Field(*ui.Context, *ui.Signal[string]) *FieldW
 pkg github.com/tangoui/tango/ui/mobile, func FloatingBubble(*ui.Context, *ui/icon.Icon, Axis, bool) *FloatingBubbleW
 pkg github.com/tangoui/tango/ui/mobile, func Form(*ui.Context) *FormW
 pkg github.com/tangoui/tango/ui/mobile, func FormItem(*ui.Context, string) *FormItemW
@@ -72,7 +72,7 @@ pkg github.com/tangoui/tango/ui/mobile, func NavBar(*ui.Context, string) *NavBar
 pkg github.com/tangoui/tango/ui/mobile, func NewTheme(*ui/theme.Theme, Style) *Theme
 pkg github.com/tangoui/tango/ui/mobile, func NoticeBar(*ui.Context, string) *NoticeBarW
 pkg github.com/tangoui/tango/ui/mobile, func Picker(*ui.Context, *bool, string) *PickerW
-pkg github.com/tangoui/tango/ui/mobile, func PickerView(*ui.Context, [][]ui.Option, *[]string) *PickerViewW
+pkg github.com/tangoui/tango/ui/mobile, func PickerView(*ui.Context, [][]ui.Option, *ui.Signal[[]string]) *PickerViewW
 pkg github.com/tangoui/tango/ui/mobile, func Popup(*ui.Context, *bool) *PopupW
 pkg github.com/tangoui/tango/ui/mobile, func Provider(*ui.Context, Options, func())
 pkg github.com/tangoui/tango/ui/mobile, func PullToRefresh(*ui.Context, *bool) *ScrollViewW
@@ -82,11 +82,11 @@ pkg github.com/tangoui/tango/ui/mobile, func RubberInverse(float64, float64) flo
 pkg github.com/tangoui/tango/ui/mobile, func SafeArea(*ui.Context, Edge) *ui.Box
 pkg github.com/tangoui/tango/ui/mobile, func SafeAreaInsets(*ui.Context) ui/geom.Insets
 pkg github.com/tangoui/tango/ui/mobile, func ScrollView(*ui.Context) *ScrollViewW
-pkg github.com/tangoui/tango/ui/mobile, func SearchBar(*ui.Context, *string, string, string) *SearchBarW
+pkg github.com/tangoui/tango/ui/mobile, func SearchBar(*ui.Context, *ui.Signal[string], string, string) *SearchBarW
 pkg github.com/tangoui/tango/ui/mobile, func ShowToast(*ui.Context, string, ...ToastOptions)
 pkg github.com/tangoui/tango/ui/mobile, func Skeleton(*ui.Context) *SkeletonW
 pkg github.com/tangoui/tango/ui/mobile, func Spring(float64, float64, float64, float64) (float64, float64)
-pkg github.com/tangoui/tango/ui/mobile, func Stepper(*ui.Context, *float64) *StepperW
+pkg github.com/tangoui/tango/ui/mobile, func Stepper(*ui.Context, *ui.Signal[float64]) *StepperW
 pkg github.com/tangoui/tango/ui/mobile, func SwipeCell(*ui.Context) *SwipeCellW
 pkg github.com/tangoui/tango/ui/mobile, func Swiper(*ui.Context, *int) *SwiperW
 pkg github.com/tangoui/tango/ui/mobile, func TabBar(*ui.Context, []TabItem, *string) *TabBarW
@@ -183,10 +183,10 @@ pkg github.com/tangoui/tango/ui/mobile, method (*PickerViewW) ID() ui.ID
 pkg github.com/tangoui/tango/ui/mobile, method (*PickerViewW) Show() *PickerViewW
 pkg github.com/tangoui/tango/ui/mobile, method (*PickerViewW) Visible(int) *PickerViewW
 pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Cancelled() bool
-pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Cascade([]ui.CascaderOption, *[]string) *PickerW
-pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Columns([][]ui.Option, *[]string) *PickerW
+pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Cascade([]ui.CascaderOption, *ui.Signal[[]string]) *PickerW
+pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Columns([][]ui.Option, *ui.Signal[[]string]) *PickerW
 pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Confirmed() bool
-pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Date(*time.Time, DatePrecision, ...time.Time) *PickerW
+pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Date(*ui.Signal[time.Time], DatePrecision, ...time.Time) *PickerW
 pkg github.com/tangoui/tango/ui/mobile, method (*PickerW) Show() *PickerW
 pkg github.com/tangoui/tango/ui/mobile, method (*PinchRecognizer) Update([]TouchPoint) Pinch
 pkg github.com/tangoui/tango/ui/mobile, method (*PopupW) A11yLabel(string) *PopupW

@@ -82,7 +82,7 @@ type JSONViewW struct {
 	toolbar  bool
 	types    bool
 	depth    int
-	queryP   *string
+	queryP   *Signal[string]
 	label    string
 	copied   string
 	selected string
@@ -137,7 +137,7 @@ type jvState struct {
 	reveal   bool
 	pending  bool // some node is loading
 
-	query   string
+	query   *Signal[string]
 	matches []jvMatch
 	stack   []jvWalk
 	visited int
@@ -221,7 +221,7 @@ func jvNew(c *Context, opts []layout.Option) *JSONViewW {
 
 func (w *JSONViewW) state() *jvState {
 	if w.st == nil {
-		w.st = State(w.c, w.b.n.id, func() jvState { return jvState{expanded: map[string]bool{}, cur: -1} })
+		w.st = State(w.c, w.b.n.id, func() jvState { return jvState{expanded: map[string]bool{}, cur: -1, query: NewSignal[string]("")} })
 	}
 	return w.st
 }
@@ -244,7 +244,7 @@ func (w *JSONViewW) ExpandDepth(n int) *JSONViewW { w.depth = max(0, n); return 
 func (w *JSONViewW) DataVersion(v int) *JSONViewW { w.version = v; return w }
 
 // Query binds the search text to *q.
-func (w *JSONViewW) Query(q *string) *JSONViewW { w.queryP = q; return w }
+func (w *JSONViewW) Query(q *Signal[string]) *JSONViewW { w.queryP = q; return w }
 
 // A11yLabel sets the accessible name of the tree.
 func (w *JSONViewW) A11yLabel(s string) *JSONViewW { w.label = s; return w }
@@ -437,12 +437,12 @@ func (w *JSONViewW) build() {
 	if w.toolbar {
 		w.toolbarRow(loc)
 	}
-	q := st.query
+	q := st.query.Get(w.c)
 	if w.queryP != nil {
-		q = *w.queryP
+		q = w.queryP.Get(w.c)
 	}
-	if q != st.query {
-		st.query = q
+	if q != st.query.Get(w.c) {
+		st.query.Set(q)
 		st.matches, st.stack, st.started, st.done, st.cur, st.visited, st.jumped = nil, nil, false, false, -1, 0, false
 	}
 	w.search()
@@ -626,7 +626,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 		fillKeyboard(c, rn)
 		indent := float32(n.depth)*tk.Indent + 6
 		sw := float32(16)
-		q := st.query
+		q := st.query.Get(w.c)
 		var curMatch bool
 		if st.cur >= 0 && st.cur < len(st.matches) {
 			curMatch = st.matches[st.cur].path == n.path && !n.group
@@ -788,7 +788,7 @@ func (w *JSONViewW) toolbarRow(loc *JSONViewLocale) {
 	c, st := w.c, w.st
 	th := c.Theme
 	Row(c, func() {
-		q := &st.query
+		q := st.query
 		if w.queryP != nil {
 			q = w.queryP
 		}
@@ -797,7 +797,7 @@ func (w *JSONViewW) toolbarRow(loc *JSONViewLocale) {
 		if in.Submitted() {
 			w.step(1)
 		}
-		if *q != "" {
+		if q.Get(w.c) != "" {
 			label := loc.NoMatch
 			if n := len(st.matches); n > 0 {
 				label = loc.Match(st.cur+1, n)
@@ -864,10 +864,10 @@ func (w *JSONViewW) step(d int) {
 // nodes whose key or value contains the query.
 func (w *JSONViewW) search() {
 	c, st := w.c, w.st
-	if st.query == "" || st.done || w.src == nil {
+	if st.query.Get(w.c) == "" || st.done || w.src == nil {
 		return
 	}
-	q := st.query
+	q := st.query.Get(w.c)
 	if !st.started {
 		st.started = true
 		roots := w.src.Roots()

@@ -40,15 +40,15 @@ func (w *TreeSelectW) StrategyValue(on bool) *TreeSelectW { w.stratVal = on; ret
 // and expanding or collapsing (pointer, keyboard, opening on the current
 // value, search) writes the new list back in tree order. DefaultExpandAll
 // only seeds an empty list at the first frame.
-func (w *TreeSelectW) ExpandedKeys(keys *[]string) *TreeSelectW { w.expKeys = keys; return w }
+func (w *TreeSelectW) ExpandedKeys(keys *Signal[[]string]) *TreeSelectW { w.expKeys = keys; return w }
 
 // ExpandChanged reports that the bound ExpandedKeys changed this frame.
 func (w *TreeSelectW) ExpandChanged() bool { w.z.run(); return w.expChange }
 
 // expandIn replaces the retained expansion with the bound keys.
 func (w *TreeSelectW) expandIn() {
-	m := make(map[string]bool, len(*w.expKeys))
-	for _, k := range *w.expKeys {
+	m := make(map[string]bool, len(w.expKeys.Get(w.c)))
+	for _, k := range w.expKeys.Get(w.c) {
 		m[k] = true
 	}
 	if w.verSet && !maps.Equal(m, w.st.expanded) {
@@ -80,19 +80,19 @@ func (w *TreeSelectW) expandOut() {
 	} else {
 		walk(w.nodes)
 	}
-	for _, k := range *w.expKeys {
+	for _, k := range w.expKeys.Get(w.c) {
 		if !seen[k] && w.st.expanded[k] && w.find(k) == nil {
 			out = append(out, k)
 			seen[k] = true
 		}
 	}
-	old := *w.expKeys
+	old := w.expKeys.Get(w.c)
 	same := len(old) == len(out)
 	for i := 0; same && i < len(out); i++ {
 		same = old[i] == out[i]
 	}
 	if !same {
-		*w.expKeys = out
+		w.expKeys.Set(out)
 		w.expChange = true
 	}
 }
@@ -119,12 +119,12 @@ func (w *TreeSelectW) Checked() []string {
 		return append([]string(nil), w.chipVals...)
 	}
 	if w.multiple() {
-		return append([]string(nil), *w.vals...)
+		return append([]string(nil), w.vals.Get(w.c)...)
 	}
-	if *w.val == "" {
+	if w.val.Get(w.c) == "" {
 		return nil
 	}
-	return []string{*w.val}
+	return []string{w.val.Get(w.c)}
 }
 
 // treeSelectDefaults applies ConfigProvider.Defaults("TreeSelect", ...):
@@ -219,10 +219,10 @@ func (w *TreeSelectW) pollLoads() {
 // inheritCheck hands the check of a lazy node that was checked before its
 // children loaded down to the new children (the node was never a leaf).
 func (w *TreeSelectW) inheritCheck(nd *TreeSelectNode) {
-	if !w.checkable || w.strictly || len(nd.Children) == 0 || !contains(*w.vals, nd.Value) {
+	if !w.checkable || w.strictly || len(nd.Children) == 0 || !contains(w.vals.Get(w.c), nd.Value) {
 		return
 	}
-	vals := remove(*w.vals, nd.Value)
+	vals := remove(w.vals.Get(w.c), nd.Value)
 	set := map[string]bool{}
 	for _, v := range vals {
 		set[v] = true
@@ -232,7 +232,7 @@ func (w *TreeSelectW) inheritCheck(nd *TreeSelectNode) {
 			vals = append(vals, l)
 		}
 	}
-	*w.vals = vals
+	w.vals.Set(vals)
 	w.changed = true
 }
 
@@ -241,7 +241,7 @@ func (w *TreeSelectW) inheritCheck(nd *TreeSelectNode) {
 func (w *TreeSelectW) chips() (labels, vals []string) {
 	set := w.valueSet()
 	if w.strategy == ShowChild || w.strictly {
-		for _, v := range *w.vals {
+		for _, v := range w.currentValues() {
 			if nd := w.find(v); nd != nil {
 				labels = append(labels, nd.Label)
 			} else {
@@ -277,12 +277,12 @@ func (w *TreeSelectW) chips() (labels, vals []string) {
 func (w *TreeSelectW) removeChip(v string) {
 	nd := w.find(v)
 	if nd == nil || w.strictly {
-		*w.vals = remove(*w.vals, v)
+		w.vals.Set(remove(w.vals.Get(w.c), v))
 		w.changed = true
 		return
 	}
 	for _, l := range tsLeaves(nd, false, nil) {
-		*w.vals = remove(*w.vals, l)
+		w.vals.Set(remove(w.vals.Peek(), l))
 	}
 	w.changed = true
 }

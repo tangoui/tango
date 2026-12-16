@@ -200,8 +200,8 @@ func TestAlignB2GShadcnDestructiveDark(t *testing.T) {
 // colorFillSecondary.
 func TestCheckableTagHoverFill(t *testing.T) {
 	var w *CheckableTagW
-	on := false
-	d := NewDriver(func(c *Context) { w = CheckableTag(c, "Movies", &on) }, DriverOptions{})
+	on := NewSignal[bool](false)
+	d := NewDriver(func(c *Context) { w = CheckableTag(c, "Movies", on) }, DriverOptions{})
 	d.Frame()
 	r, _ := d.FindText("Movies")
 	d.Move(center(r))
@@ -215,22 +215,22 @@ func TestCheckableTagHoverFill(t *testing.T) {
 // TestCheckableTagGroupSingle: single mode replaces the value and clears it
 // when the checked tag is clicked again.
 func TestCheckableTagGroupSingle(t *testing.T) {
-	var sel []string
+	var sel = NewSignal[[]string](nil)
 	changes := 0
 	d := NewDriver(func(c *Context) {
-		if CheckableTagGroup(c, &sel, Opts("Movies", "Books", "Music")).Changed() {
+		if CheckableTagGroup(c, sel, Opts("Movies", "Books", "Music")).Changed() {
 			changes++
 		}
 	}, DriverOptions{})
 	d.Frame()
 	d.ClickLabel("Movies")
 	d.ClickLabel("Books")
-	if len(sel) != 1 || sel[0] != "Books" {
-		t.Fatalf("single: %v, want [Books]", sel)
+	if len(sel.Peek()) != 1 || sel.Peek()[0] != "Books" {
+		t.Fatalf("single: %v, want [Books]", sel.Peek())
 	}
 	d.ClickLabel("Books")
-	if len(sel) != 0 {
-		t.Errorf("unchecking: %v, want empty", sel)
+	if len(sel.Peek()) != 0 {
+		t.Errorf("unchecking: %v, want empty", sel.Peek())
 	}
 	if changes != 3 {
 		t.Errorf("Changed %d times, want 3", changes)
@@ -239,38 +239,38 @@ func TestCheckableTagGroupSingle(t *testing.T) {
 
 // TestCheckableTagGroupMultiple toggles each value.
 func TestCheckableTagGroupMultiple(t *testing.T) {
-	sel := []string{"Music"}
+	sel := NewSignal[[]string]([]string{"Music"})
 	d := NewDriver(func(c *Context) {
-		CheckableTagGroup(c, &sel, Opts("Movies", "Books", "Music")).Multiple(true)
+		CheckableTagGroup(c, sel, Opts("Movies", "Books", "Music")).Multiple(true)
 	}, DriverOptions{})
 	d.Frame()
 	d.ClickLabel("Movies")
 	d.ClickLabel("Music")
-	if len(sel) != 1 || sel[0] != "Movies" {
-		t.Errorf("multiple: %v, want [Movies]", sel)
+	if len(sel.Peek()) != 1 || sel.Peek()[0] != "Movies" {
+		t.Errorf("multiple: %v, want [Movies]", sel.Peek())
 	}
 }
 
 // TestCheckableTagGroupDisabled: a disabled group (or option) ignores
 // clicks.
 func TestCheckableTagGroupDisabled(t *testing.T) {
-	var sel []string
+	var sel = NewSignal[[]string](nil)
 	opts := Opts("A", "B")
 	opts[1].Disabled = true
 	dis := true
 	d := NewDriver(func(c *Context) {
-		CheckableTagGroup(c, &sel, opts).Disabled(dis)
+		CheckableTagGroup(c, sel, opts).Disabled(dis)
 	}, DriverOptions{})
 	d.Frame()
 	d.ClickLabel("A")
-	if len(sel) != 0 {
-		t.Errorf("disabled group changed: %v", sel)
+	if len(sel.Peek()) != 0 {
+		t.Errorf("disabled group changed: %v", sel.Peek())
 	}
 	dis = false
 	d.Frame()
 	d.ClickLabel("B")
-	if len(sel) != 0 {
-		t.Errorf("disabled option changed: %v", sel)
+	if len(sel.Peek()) != 0 {
+		t.Errorf("disabled option changed: %v", sel.Peek())
 	}
 }
 

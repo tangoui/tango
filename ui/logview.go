@@ -59,9 +59,9 @@ type LogViewW struct {
 	numbers   bool
 	toolbar   bool
 	levelCols bool
-	wrapP     *bool
-	followP   *bool
-	queryP    *string
+	wrapP     *Signal[bool]
+	followP   *Signal[bool]
+	queryP    *Signal[string]
 	levelP    *LogLevel
 	label     string
 	v         *txView
@@ -86,14 +86,15 @@ type logViewState struct {
 	visTo    int64 // lines before this absolute index were considered
 
 	// Search.
-	query      string
+	query      *Signal[string]
 	matches    []logMatch
 	searchedTo int64 // lines before this absolute index were searched
 	cur        int   // current match (-1: none)
 	jumped     bool  // the first match was revealed
 
-	wrap, follow bool // values when the app binds none
-	levelSel     string
+	wrap     *Signal[bool]
+	follow   *Signal[bool] // values when the app binds none
+	levelSel *Signal[string]
 }
 
 // logMaxMatches bounds the matches kept for one query.
@@ -127,13 +128,13 @@ func (w *LogViewW) NoToolbar() *LogViewW { w.toolbar = false; return w }
 func (w *LogViewW) NoLevelColors() *LogViewW { w.levelCols = false; return w }
 
 // Wrap binds soft wrapping to *on.
-func (w *LogViewW) Wrap(on *bool) *LogViewW { w.wrapP = on; return w }
+func (w *LogViewW) Wrap(on *Signal[bool]) *LogViewW { w.wrapP = on; return w }
 
 // Follow binds following the newest lines to *on.
-func (w *LogViewW) Follow(on *bool) *LogViewW { w.followP = on; return w }
+func (w *LogViewW) Follow(on *Signal[bool]) *LogViewW { w.followP = on; return w }
 
 // Query binds the search text to *q (case-insensitive).
-func (w *LogViewW) Query(q *string) *LogViewW { w.queryP = q; return w }
+func (w *LogViewW) Query(q *Signal[string]) *LogViewW { w.queryP = q; return w }
 
 // MinLevel binds the level filter to *lv: lines below it are hidden
 // (LogNone shows everything; lines without a level always show).
@@ -168,18 +169,21 @@ func (w *LogViewW) build() {
 	th := c.ThemeFor(theme.CompLogView)
 	tk := &th.Components.LogView
 	loc := &c.Locale().LogView
-	st := State(c, w.b.n.id, func() logViewState { return logViewState{cur: -1, follow: true} })
+	st := State(c, w.b.n.id, func() logViewState {
+		return logViewState{cur: -1, follow: NewSignal[bool](true), levelSel: NewSignal[string](""), query: NewSignal[string](""), wrap: NewSignal[bool](false)}
+	})
 	w.st = st
-	wrap, follow := &st.wrap, &st.follow
+	wrap := st.wrap
+	follow := st.follow
 	if w.wrapP != nil {
 		wrap = w.wrapP
 	}
 	if w.followP != nil {
 		follow = w.followP
 	}
-	qv := st.query
+	qv := st.query.Get(w.c)
 	if w.queryP != nil {
-		qv = *w.queryP
+		qv = w.queryP.Get(w.c)
 	}
 	lv := st.minLevel
 	if w.levelP != nil {
@@ -205,16 +209,16 @@ func (w *LogViewW) build() {
 	}
 	// Re-read: the toolbar may have changed the query or level.
 	if w.queryP != nil {
-		qv = *w.queryP
+		qv = w.queryP.Peek()
 	} else {
-		qv = st.query
+		qv = st.query.Peek()
 	}
 	if w.levelP != nil {
 		lv = *w.levelP
 	} else {
 		lv = st.minLevel
 	}
-	if qv != st.query || lv != st.minLevel {
+	if qv != st.query.Peek() || lv != st.minLevel {
 		w.sync(snap, lv, qv)
 	}
 	w.search(snap)
@@ -234,7 +238,7 @@ func (w *LogViewW) build() {
 	v.line = func(i int) string { return lineAt(i).text }
 	v.cells = func(i int) int { return int(lineAt(i).cells) }
 	v.ver = st.layout
-	v.wrap = *wrap
+	v.wrap = wrap.Get(w.c)
 	v.size, v.lineH, v.padX, v.padY = tk.LineFontSize, tk.LineHeight, tk.PaddingInline, 4
 	v.fg, v.gutter, v.selBg, v.match, v.matchC, v.matchB = tk.Text, tk.GutterColor, tk.SelectionBg, tk.MatchBg, tk.MatchCurrentBg, tk.MatchCurrentBorder
 	v.name = w.label
@@ -304,7 +308,7 @@ func (w *LogViewW) build() {
 	// as many rows (txView keeps the visible lines in place); a following
 	// view just stays at the bottom.
 	shifted := float64(v.st.shift) * float64(v.lineH)
-	if *follow {
+	if follow.Get(w.c) {
 		v.st.shift, shifted = 0, 0
 	}
 	// The log reads left to right in RTL layouts too.
@@ -315,13 +319,13 @@ func (w *LogViewW) build() {
 	s := v.sb.s
 	if s.view.H > 0 {
 		switch {
-		case *follow && s.off.Y < s.painted.Y-0.5:
-			*follow = false
-		case !*follow && s.off.Y > s.painted.Y-shifted+0.5 && s.off.Y >= s.maxY()-float64(v.lineH)/2:
-			*follow = true
+		case follow.Peek() && s.off.Y < s.painted.Y-0.5:
+			follow.Set(false)
+		case !follow.Peek() && s.off.Y > s.painted.Y-shifted+0.5 && s.off.Y >= s.maxY()-float64(v.lineH)/2:
+			follow.Set(true)
 		}
 	}
-	if *follow {
+	if follow.Peek() {
 		s.off.Y = math.MaxFloat32
 	}
 	// Reveal the current match when it was just found or moved to.
@@ -329,7 +333,7 @@ func (w *LogViewW) build() {
 		st.jumped = true
 		m := st.matches[st.cur]
 		if i := w.viewIndex(snap, m.abs, lv); i >= 0 {
-			*follow = false
+			follow.Set(false)
 			v.revealLine(i)
 			v.revealCol(i, int(m.start))
 		}
@@ -396,8 +400,8 @@ func (w *LogViewW) sync(snap logSnap, lv LogLevel, q string) {
 		}
 		st.visTo = end
 	}
-	if q != st.query {
-		st.query = q
+	if q != st.query.Peek() {
+		st.query.Set(q)
 		st.matches, st.searchedTo, st.cur, st.jumped = st.matches[:0], snap.base, -1, false
 	}
 }
@@ -407,10 +411,10 @@ func (w *LogViewW) sync(snap logSnap, lv LogLevel, q string) {
 // view.
 func (w *LogViewW) search(snap logSnap) {
 	c, st := w.c, w.st
-	if st.query == "" {
+	if st.query.Peek() == "" {
 		return
 	}
-	q := st.query
+	q := st.query.Peek()
 	end := snap.base + int64(len(snap.lines))
 	deadline := time.Now().Add(6 * time.Millisecond)
 	n := 0
@@ -453,10 +457,10 @@ func (w *LogViewW) step(d int) {
 	w.c.invalid = true
 }
 
-func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogViewLocale, wrap, follow *bool) {
+func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogViewLocale, wrap *Signal[bool], follow *Signal[bool]) {
 	c, st := w.c, w.st
 	Row(c, func() {
-		q := &st.query
+		q := st.query
 		if w.queryP != nil {
 			q = w.queryP
 		}
@@ -469,7 +473,7 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 				w.step(1)
 			}
 		}
-		if *q != "" {
+		if q.Get(w.c) != "" {
 			label := loc.NoMatch
 			if n := len(st.matches); n > 0 {
 				label = loc.Match(st.cur+1, n)
@@ -490,10 +494,10 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 		for i, name := range loc.Levels {
 			opts = append(opts, Option{Label: name, Value: itoaEnt(i + 1)})
 		}
-		st.levelSel = itoaEnt(int(*lv))
-		if Select(c, &st.levelSel, opts).Size(Small).Width(120).A11yLabel(loc.Level).Changed() {
+		st.levelSel.Set(itoaEnt(int(*lv)))
+		if Select(c, st.levelSel, opts).Size(Small).Width(120).A11yLabel(loc.Level).Changed() {
 			n := 0
-			for _, ch := range st.levelSel {
+			for _, ch := range st.levelSel.Peek() {
 				n = n*10 + int(ch-'0')
 			}
 			*lv = LogLevel(n)
@@ -505,7 +509,7 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 			Toggle(c, "", wrap).IconOnly(icon.WrapText).Size(Small).A11yLabel(loc.Wrap)
 		})
 		Tooltip(c, loc.Follow, func() {
-			if Toggle(c, "", follow).IconOnly(icon.VerticalAlignBot).Size(Small).A11yLabel(loc.Follow).Changed() && *follow {
+			if Toggle(c, "", follow).IconOnly(icon.VerticalAlignBot).Size(Small).A11yLabel(loc.Follow).Changed() && follow.Get(w.c) {
 				c.invalid = true
 			}
 		})

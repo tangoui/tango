@@ -23,7 +23,7 @@ type MarkdownEditorW struct {
 
 	c           *Context
 	b           *Box
-	src         *string
+	src         *Signal[string]
 	height      float32
 	mode        string
 	placeholder string
@@ -44,7 +44,7 @@ type moreMDEState struct {
 // MarkdownEditor adds an editor for *src (default 400px high, split view).
 //
 //	ui.MarkdownEditor(c, &doc).Height(480)
-func MarkdownEditor(c *Context, src *string) *MarkdownEditorW {
+func MarkdownEditor(c *Context, src *Signal[string]) *MarkdownEditorW {
 	w := &MarkdownEditorW{c: c, src: src, height: 400, mode: "split", placeholder: c.Locale().MarkdownEditor.Placeholder}
 	w.configDefaults() // Defaults("MarkdownEditor", ...): mode, placeholder
 	w.b = c.box("mdeditor", layout.Column, nil)
@@ -151,8 +151,7 @@ func (w *MarkdownEditorW) build() {
 		}, layout.Grow(1), layout.Basis(0), layout.Gap(2), layout.Middle(), layout.WrapItems())
 		Row(c, func() {
 			for _, m := range []struct{ id, label string }{{"edit", mloc.Edit}, {"split", mloc.Split}, {"preview", mloc.Preview}} {
-				on := st.mode == m.id
-				t := CheckableTag(c, m.label, &on)
+				t := checkableTag(c, m.label, st.mode == m.id)
 				items = append(items, t.n)
 				if t.Changed() {
 					st.mode = m.id
@@ -198,8 +197,8 @@ func (w *MarkdownEditorW) build() {
 				if tool != nil && !ta.box.disabled {
 					e := &ta.st.edit
 					a, b := e.sel()
-					s, na, nb := tool.apply(*w.src, a, b)
-					*w.src = s
+					s, na, nb := tool.apply(w.src.Get(w.c), a, b)
+					w.src.Set(s)
 					e.anc, e.cur = na, nb
 					e.wasFocused = true // keep the selection instead of select-all on refocus
 					c.SetFocus(ta.ed.id)
@@ -215,12 +214,12 @@ func (w *MarkdownEditorW) build() {
 		}
 		if st.mode != "edit" {
 			Scroll(c, func() {
-				md := Markdown(c, *w.src)
+				md := Markdown(c, w.src.Get(w.c))
 				if u := md.ClickedLink(); u != "" {
 					w.clicked = u
 				}
 				if i, ok := md.TaskToggled(); ok {
-					*w.src = ToggleMarkdownTask(*w.src, i)
+					w.src.Set(ToggleMarkdownTask(w.src.Get(w.c), i))
 					w.changed = true
 					c.invalid = true
 				}

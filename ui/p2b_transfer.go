@@ -184,7 +184,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 		if !off {
 			b := IconButton(c, icon.Delete, c.Locale().RemoveItem(it.Title))
 			if b.Clicked() {
-				*w.target = remove(*w.target, it.Key)
+				w.target.Set(remove(w.target.Get(w.c), it.Key))
 				w.changed = true
 				c.invalid = true
 			}
@@ -201,7 +201,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 	// Delete / Backspace on the focused row removes it.
 	for _, k := range c.KeysFor(n.id) {
 		if k.Down && (k.Key == input.KeyDelete || k.Key == input.KeyBackspace) && !off {
-			*w.target = remove(*w.target, it.Key)
+			w.target.Set(remove(w.target.Get(w.c), it.Key))
 			w.changed = true
 			c.invalid = true
 		}
@@ -357,12 +357,12 @@ func tfMarkTree(nodes []TreeNode, target map[string]bool) []TreeNode {
 func (w *TransferW) treeBody(dis bool) {
 	c, st := w.c, w.st
 	target := map[string]bool{}
-	for _, k := range *w.target {
+	for _, k := range w.target.Get(w.c) {
 		target[k] = true
 	}
 	nodes := tfMarkTree(w.tree, target)
 	keys := st.treeKeys[:0]
-	for _, k := range *w.target {
+	for _, k := range w.target.Get(w.c) {
 		keys = append(keys, k)
 	}
 	for _, it := range w.items {

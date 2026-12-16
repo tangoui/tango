@@ -23,10 +23,11 @@ func TestHotkeyRecordingPreemptsWindowShortcut(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, fb := faketest.Run(t, tango.Options{})
-			value, focus := "", false
+			value := ui.NewSignal[string]("")
+			focus := false
 			var hk *ui.HotkeyInputW
 			_, s, cv := open(t, a, fb, 400, 160, func(c *ui.Context) {
-				hk = ui.HotkeyInput(c, &value)
+				hk = ui.HotkeyInput(c, value)
 				if !focus {
 					c.SetFocus(hk.ID())
 					focus = true
@@ -54,8 +55,8 @@ func TestHotkeyRecordingPreemptsWindowShortcut(t *testing.T) {
 				if n != 0 {
 					t.Errorf("shortcut fired %d times during recording", n)
 				}
-				if value != tc.accel || hk.Recording() {
-					t.Errorf("value=%q recording=%v, want %q done", value, hk.Recording(), tc.accel)
+				if value.Peek() != tc.accel || hk.Recording() {
+					t.Errorf("value=%q recording=%v, want %q done", value.Peek(), hk.Recording(), tc.accel)
 				}
 			})
 			press(cv, tc.key, tc.mods)
@@ -70,9 +71,10 @@ func TestHotkeyRecordingPreemptsWindowShortcut(t *testing.T) {
 
 func TestHotkeyRecordingCancelRestoresShortcut(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
-	value, focus := "CmdOrCtrl+S", false
+	value := ui.NewSignal[string]("CmdOrCtrl+S")
+	focus := false
 	_, s, cv := open(t, a, fb, 400, 160, func(c *ui.Context) {
-		hk := ui.HotkeyInput(c, &value)
+		hk := ui.HotkeyInput(c, value)
 		if !focus {
 			c.SetFocus(hk.ID())
 			focus = true
@@ -87,8 +89,8 @@ func TestHotkeyRecordingCancelRestoresShortcut(t *testing.T) {
 		t.Fatal("cancel did not release native capture")
 	}
 	fb.Do(func() {
-		if hits != 0 || value != "CmdOrCtrl+S" {
-			t.Fatalf("cancel: calls=%d value=%q", hits, value)
+		if hits != 0 || value.Peek() != "CmdOrCtrl+S" {
+			t.Fatalf("cancel: calls=%d value=%q", hits, value.Peek())
 		}
 	})
 	press(cv, input.KeyEscape, 0)

@@ -13,12 +13,15 @@ import (
 // Context menus without a trigger widget (ui.ContextMenuAt) and the
 // shortcut column of menu items (MenuItem.Shortcut).
 
-var ctxMenuDemo struct {
+var ctxMenuDemo = struct {
 	picked string
-	bare   bool // ContextMenuOptions.NoAutoSelect
-}
+	bare   *ui.Signal[bool] // ContextMenuOptions.NoAutoSelect
+}{bare: ui.NewSignal[bool](false)}
 
-func ctxMenuReset() { ctxMenuDemo.picked, ctxMenuDemo.bare = "", false }
+func ctxMenuReset() {
+	ctxMenuDemo.picked = ""
+	ctxMenuDemo.bare.Set(false)
+}
 
 var ctxMenuItems = []ui.MenuItem{
 	{Key: "undo", Label: "撤销", Shortcut: "Ctrl+Z"},
@@ -43,7 +46,7 @@ func ctxMenuPage(c *ui.Context) {
 			ia := area.Focusable(input.CursorText)
 			id := area.ID()
 			open := func(p geom.Point) {
-				ui.ContextMenuAtWith(c, id, p, ctxMenuItems, func(k string) { ctxMenuDemo.picked = k }, ui.ContextMenuOptions{NoAutoSelect: ctxMenuDemo.bare})
+				ui.ContextMenuAtWith(c, id, p, ctxMenuItems, func(k string) { ctxMenuDemo.picked = k }, ui.ContextMenuOptions{NoAutoSelect: ctxMenuDemo.bare.Get(c)})
 			}
 			if p, ok := c.ContextMenuFor(id); ok {
 				open(p)
@@ -57,7 +60,7 @@ func ctxMenuPage(c *ui.Context) {
 				}
 			}
 			ui.Text(c, "选中："+ctxMenuDemo.picked).Tertiary()
-			ui.Checkbox(c, "不预选 NoAutoSelect", &ctxMenuDemo.bare)
+			ui.Checkbox(c, "不预选 NoAutoSelect", ctxMenuDemo.bare)
 		}, layout.Gap(16), layout.Middle())
 	})
 	navDemo(c, "快捷键列 MenuItem.Shortcut", "快捷键显示在菜单项末端（RTL 下在左侧），颜色较淡；可访问名仍是标签，快捷键作为节点的键盘快捷键。", func() {

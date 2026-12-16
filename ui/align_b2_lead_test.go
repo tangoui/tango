@@ -51,11 +51,11 @@ func TestLinkElementDefaultRegular(t *testing.T) {
 // TestRadioGroupBlockKeepsHeight: a Block button group in a column takes
 // the column's width, not its height (batch 1 review).
 func TestRadioGroupBlockKeepsHeight(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	var g *RadioGroupW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			g = RadioGroup(c, &v, Opts("a", "b", "c")).Buttons().Block()
+			g = RadioGroup(c, v, Opts("a", "b", "c")).Buttons().Block()
 			Text(c, "after")
 		}, layout.W(480), layout.H(400))
 	}, DriverOptions{Width: 600, Height: 500, Theme: theme.AntDesign()})
@@ -69,9 +69,9 @@ func TestRadioGroupBlockKeepsHeight(t *testing.T) {
 // TestOrientationIgnoresUnknown: unknown orientation values keep the
 // current direction (like Flex, Space, Segmented, Divider).
 func TestOrientationIgnoresUnknown(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	NewDriver(func(c *Context) {
-		g := RadioGroup(c, &v, Opts("a", "b")).Vertical().Orientation("diagonal")
+		g := RadioGroup(c, v, Opts("a", "b")).Vertical().Orientation("diagonal")
 		if !g.vertical {
 			t.Error("RadioGroup: unknown orientation undid Vertical")
 		}
@@ -104,14 +104,14 @@ func TestLinkColorOverrideFallsBack(t *testing.T) {
 // the "placement" Defaults key with the same parser (batch 1 review).
 func TestPlacementDefaultsOneParser(t *testing.T) {
 	for _, name := range []string{"top", "topRight", "TopRight", "bottom-end"} {
-		val := ""
-		var date time.Time
+		val := NewSignal[string]("")
+		var date = NewSignal[time.Time](*new(time.Time))
 		var s *SelectW
 		var dp *DatePickerW
 		NewDriver(func(c *Context) {
 			ConfigProvider(c).Defaults("Select", Props{"placement": name}).Defaults("DatePicker", Props{"placement": name}).Body(func() {
-				s = Select(c, &val, Opts("a"))
-				dp = DatePicker(c, &date)
+				s = Select(c, val, Opts("a"))
+				dp = DatePicker(c, date)
 			})
 		}, DriverOptions{Width: 500, Height: 400}).Settle()
 		if s.place != dp.place {
@@ -125,10 +125,10 @@ func TestPlacementDefaultsOneParser(t *testing.T) {
 // the editor's room for it begins (batch 1 review).
 func TestSpinnerPrefixAfterButton(t *testing.T) {
 	for _, size := range []ControlSize{Small, Middle, Large} {
-		v := 5.0
+		v := NewSignal[float64](5.0)
 		var w *InputNumberW
 		d := NewDriver(func(c *Context) {
-			w = InputNumber(c, &v).Mode("spinner").Size(size).PrefixText("¥")
+			w = InputNumber(c, v).Mode("spinner").Size(size).PrefixText("¥")
 		}, DriverOptions{Width: 400, Height: 200, Theme: theme.AntDesign()})
 		d.Settle()
 		box := d.r.c.rects[w.box.id]
@@ -149,12 +149,12 @@ func TestSpinnerPrefixAfterButton(t *testing.T) {
 // slider reports no ChangeComplete once it is enabled again (batch 1
 // review).
 func TestSliderDisabledMidDragNoComplete(t *testing.T) {
-	v := 10.0
+	v := NewSignal[float64](10.0)
 	off := false
 	var w *SliderW
 	completes := 0
 	d := NewDriver(func(c *Context) {
-		w = Slider(c, &v, 0, 100).Disabled(off).A11yLabel("s").Layout(layout.W(400))
+		w = Slider(c, v, 0, 100).Disabled(off).A11yLabel("s").Layout(layout.W(400))
 		if w.ChangeComplete() {
 			completes++
 		}

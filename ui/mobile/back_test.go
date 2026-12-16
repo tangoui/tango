@@ -22,8 +22,8 @@ func TestBackClosesMobileOverlays(t *testing.T) {
 			Dialog(c, open, "Delete?").Content("Gone").Confirm("Yes", "No").Confirmed()
 		},
 		"Picker": func(c *ui.Context, open *bool) {
-			val := []string{"x"}
-			Picker(c, open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, &val).Show()
+			val := ui.NewSignal[[]string]([]string{"x"})
+			Picker(c, open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, val).Show()
 		},
 	}
 	for name, build := range cases {

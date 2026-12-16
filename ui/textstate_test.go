@@ -127,12 +127,13 @@ func (w *stateWin) SetTextInputState(st input.TextInputState) {
 // it changed, and resets the platform when focus moves to a text widget
 // without a state.
 func TestTextInputStateSent(t *testing.T) {
-	var a, b string = "abc", ""
+	var a = NewSignal[string]("abc")
+	var b = NewSignal[string]("")
 	var ida, idb ID
 	plain := false // second widget: a key-only text widget
 	page := func(c *Context) {
 		Column(c, func() {
-			ida = Input(c, &a).Kind(input.TextEmail).EnterKey(input.EnterNext).ID()
+			ida = Input(c, a).Kind(input.TextEmail).EnterKey(input.EnterNext).ID()
 			if plain {
 				box := Custom(c, func(_, _ float32) geom.Size { return geom.Size{W: 100, H: 30} }, func(l *paint.List, r geom.Rect) {})
 				box.Focusable(input.CursorText)
@@ -141,7 +142,7 @@ func TestTextInputStateSent(t *testing.T) {
 					c.WantTextInput(geom.Rect{X: 1, Y: 40, W: 1, H: 10})
 				}
 			} else {
-				idb = Input(c, &b).ID()
+				idb = Input(c, b).ID()
 			}
 		})
 	}
@@ -220,26 +221,27 @@ func focusedDriver(t *testing.T, build func(c *Context) ID) (*Driver, *ID) {
 }
 
 func TestEditorHints(t *testing.T) {
-	var s string
-	var n float64
+	var s = NewSignal[string]("")
+	var n = NewSignal[float64](0)
 	tests := []struct {
 		name  string
 		build func(c *Context) ID
 		want  input.TextHints
 		text  string
 	}{
-		{"input", func(c *Context) ID { return Input(c, &s).ID() }, input.TextHints{}, "pw12"},
-		{"email", func(c *Context) ID { return Input(c, &s).Kind(input.TextEmail).ID() }, input.TextHints{Kind: input.TextEmail}, "pw12"},
-		{"url go", func(c *Context) ID { return Input(c, &s).Kind(input.TextURL).EnterKey(input.EnterGo).ID() },
+		{"input", func(c *Context) ID { return Input(c, s).ID() }, input.TextHints{}, "pw12"},
+		{"email", func(c *Context) ID { return Input(c, s).Kind(input.TextEmail).ID() }, input.TextHints{Kind: input.TextEmail}, "pw12"},
+		{"url go", func(c *Context) ID { return Input(c, s).Kind(input.TextURL).EnterKey(input.EnterGo).ID() },
 			input.TextHints{Kind: input.TextURL, Enter: input.EnterGo}, "pw12"},
-		{"password", func(c *Context) ID { return Input(c, &s).Password().ID() },
+		{"password", func(c *Context) ID { return Input(c, s).Password().ID() },
 			input.TextHints{Kind: input.TextPassword, NoAutocorrect: true}, "••••"},
-		{"textarea", func(c *Context) ID { return TextArea(c, &s).ID() },
+		{"textarea", func(c *Context) ID { return TextArea(c, s).ID() },
 			input.TextHints{Multiline: true, Enter: input.EnterNewline}, "pw12"},
-		{"number", func(c *Context) ID { return InputNumber(c, &n).ed.id }, input.TextHints{Kind: input.TextDecimal}, ""},
+		{"number", func(c *Context) ID { return InputNumber(c, n).ed.id }, input.TextHints{Kind: input.TextDecimal}, ""},
 	}
 	for _, tt := range tests {
-		s, n = "pw12", 0
+		s.Set("pw12")
+		n.Set(0)
 		d, _ := focusedDriver(t, tt.build)
 		st, ok := d.TextInputState()
 		if !ok {
@@ -258,16 +260,16 @@ func TestEditorHints(t *testing.T) {
 // The built-in editor applies TextEdit and SelectionChange itself, in
 // order with keys and text.
 func TestEditorTextEdit(t *testing.T) {
-	s := "teh"
-	d, _ := focusedDriver(t, func(c *Context) ID { return Input(c, &s).ID() })
+	s := NewSignal[string]("teh")
+	d, _ := focusedDriver(t, func(c *Context) ID { return Input(c, s).ID() })
 	d.Key(input.KeyEnd, 0)
 	d.Frame()
 	// Autocorrection: replace the word, then the space typed after it.
 	d.Inject(input.TextEdit{Start: 0, End: 3, Text: "the"})
 	d.Inject(input.TextInput{Text: " "})
 	d.Frame()
-	if s != "the " {
-		t.Fatalf("after autocorrect %q", s)
+	if s.Peek() != "the " {
+		t.Fatalf("after autocorrect %q", s.Peek())
 	}
 	st, _ := d.TextInputState()
 	if st.SelStart != 4 || st.SelEnd != 4 {
@@ -277,15 +279,15 @@ func TestEditorTextEdit(t *testing.T) {
 	d.Inject(input.TextEdit{Start: 3, End: 4})
 	d.Inject(input.TextInput{Text: "!"})
 	d.Frame()
-	if s != "the!" {
-		t.Fatalf("delete then commit %q", s)
+	if s.Peek() != "the!" {
+		t.Fatalf("delete then commit %q", s.Peek())
 	}
 	// Move the caret, then type.
 	d.Inject(input.SelectionChange{Start: 1, End: 1})
 	d.Inject(input.TextInput{Text: "X"})
 	d.Frame()
-	if s != "tXhe!" {
-		t.Fatalf("selection change then type %q", s)
+	if s.Peek() != "tXhe!" {
+		t.Fatalf("selection change then type %q", s.Peek())
 	}
 	// Select a range: the state reports it.
 	d.Inject(input.SelectionChange{Start: 0, End: 2})
@@ -297,8 +299,8 @@ func TestEditorTextEdit(t *testing.T) {
 	// Out-of-range edits are clamped; single-line fields drop newlines.
 	d.Inject(input.TextEdit{Start: 3, End: 99, Text: "a\nb"})
 	d.Frame()
-	if s != "tXhab" {
-		t.Fatalf("clamped edit %q", s)
+	if s.Peek() != "tXhab" {
+		t.Fatalf("clamped edit %q", s.Peek())
 	}
 }
 

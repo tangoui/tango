@@ -75,7 +75,7 @@ type ConfirmRef struct {
 	id         ID
 	kind       int
 	o          ConfirmOptions
-	value      string
+	value      *Signal[string]
 	errMsg     string
 	tried      bool
 	focused    bool
@@ -137,7 +137,7 @@ func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 	o.defaults(c) // ConfigProvider "Confirm" / "Modal" defaults
 	bs := State[moreBoxes](c, moreBoxesKey, nil)
 	bs.seq++
-	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: o.InputValue, invalidate: c.Invalidator(), loc: c.Locale(), env: c.env}
+	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.Invalidator(), loc: c.Locale(), env: c.env}
 	bs.list = append(bs.list, d)
 	c.invalid = true
 	return d
@@ -171,7 +171,7 @@ func (d *ConfirmRef) wake() {
 func (d *ConfirmRef) IsOpen() bool { return !d.closed.Load() }
 
 // Value returns the Prompt input.
-func (d *ConfirmRef) Value() string { return d.value }
+func (d *ConfirmRef) Value() string { return d.value.Peek() }
 
 // Action reports how the dialog was closed by the user ("" while open or
 // after Close).
@@ -230,7 +230,7 @@ func (d *ConfirmRef) ok(c *Context) {
 	}
 	if d.kind == moreBoxPrompt && d.o.Validate != nil {
 		d.tried = true
-		if d.errMsg = d.o.Validate(d.value); d.errMsg != "" {
+		if d.errMsg = d.o.Validate(d.value.Peek()); d.errMsg != "" {
 			d.focused = false // put the caret back into the input
 			c.invalid = true
 			return
@@ -327,13 +327,13 @@ func moreRenderBoxIn(c *Context, d *ConfirmRef, top bool) {
 		}
 	}
 	input := func() {
-		in := Input(c, &d.value).Placeholder(d.o.InputPlaceholder)
+		in := Input(c, d.value).Placeholder(d.o.InputPlaceholder)
 		if d.errMsg != "" {
 			in.Status("error")
 		}
 		focusID = in.ID()
 		if in.Changed() && d.tried && d.o.Validate != nil {
-			d.errMsg = d.o.Validate(d.value)
+			d.errMsg = d.o.Validate(d.value.Peek())
 		}
 		if in.Submitted() {
 			okClicked = true

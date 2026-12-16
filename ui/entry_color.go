@@ -66,7 +66,7 @@ type cpState struct {
 	synced  theme.Color
 	has     bool
 	wasOpen bool
-	format  string
+	format  *Signal[string]
 	fmtInit bool      // the "format" ConfigProvider default was applied
 	bufs    [5]string // hex, r, g, b, alpha% (Ant); [0] is the value text under Element
 	ids     [5]ID
@@ -101,7 +101,7 @@ type ColorPickerW struct {
 
 	c          *Context
 	n          *node
-	val        *theme.Color
+	val        *Signal[theme.Color]
 	st         *cpState
 	ia         Interaction
 	presets    []theme.Color
@@ -121,8 +121,9 @@ type ColorPickerW struct {
 	tk         *theme.ColorPickerToken
 	// Gradient mode (ColorPickerGradient): the bound gradient; val then
 	// points at gcol, the color of the selected stop the editors change.
-	grad      *theme.Gradient
-	gcol      theme.Color
+	grad      *Signal[theme.Gradient]
+	gradient  theme.Gradient
+	gcol      *Signal[theme.Color]
 	hoverTrig bool      // Trigger(TriggerHover)
 	place     Placement // popup placement (Ant placement)
 	noFormat  bool      // DisabledFormat: the format select is left out
@@ -136,15 +137,15 @@ func (w *ColorPickerW) cpTheme(c *Context) {
 
 // ColorPicker adds a color picker bound to *val. The zero Color means "no
 // color" (cleared).
-func ColorPicker(c *Context, val *theme.Color) *ColorPickerW {
-	w := &ColorPickerW{c: c, val: val, status: c.itemStatus, loc: c.Locale(), size: c.defaultSize()}
+func ColorPicker(c *Context, val *Signal[theme.Color]) *ColorPickerW {
+	w := &ColorPickerW{c: c, val: val, status: c.itemStatus, loc: c.Locale(), size: c.defaultSize(), gcol: draftSignal(theme.Color{})}
 	w.cpTheme(c)
 	w.presetName = w.loc.ColorPicker.Presets
 	w.n = c.add("colorpicker", "")
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
 	w.n.paint = w.paint
-	w.st = State[cpState](c, w.n.id, func() cpState { return cpState{format: "hex"} })
+	w.st = State[cpState](c, w.n.id, func() cpState { return cpState{format: NewSignal[string]("hex")} })
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.configDefaults()
@@ -219,7 +220,7 @@ func (w *ColorPickerW) AllowClear() *ColorPickerW { w.allowClear = true; return 
 // Typed text is accepted in any of these forms.
 func (w *ColorPickerW) Format(f string) *ColorPickerW {
 	if cpFormatOK(f) {
-		w.st.format = f
+		w.st.format.Set(f)
 	}
 	return w
 }
@@ -248,13 +249,13 @@ func (w *ColorPickerW) el() bool { return w.c.Theme.Flavor == theme.Element }
 
 func (w *ColorPickerW) text() string {
 	if w.grad != nil {
-		return w.grad.CSS()
+		return w.gradient.CSS()
 	}
-	if *w.val == (theme.Color{}) {
+	if w.val.Get(w.c) == (theme.Color{}) {
 		return ""
 	}
-	h := theme.ToHSVA(*w.val)
-	if w.st.has && w.st.synced == *w.val {
+	h := theme.ToHSVA(w.val.Get(w.c))
+	if w.st.has && w.st.synced == w.val.Get(w.c) {
 		h = w.st.hsva // keeps the hue of greys
 	}
 	return w.formatHSVA(h)
@@ -262,11 +263,11 @@ func (w *ColorPickerW) text() string {
 
 // formatHSVA writes h in the current format.
 func (w *ColorPickerW) formatHSVA(h theme.HSVA) string {
-	switch w.st.format {
+	switch w.st.format.Peek() {
 	case "rgb":
 		return theme.RGBString(theme.FromHSVA(h))
 	case "hsb", "hsv":
-		return theme.HSBAString(w.st.format, h)
+		return theme.HSBAString(w.st.format.Peek(), h)
 	}
 	return cpHex(theme.FromHSVA(h))
 }
@@ -290,11 +291,11 @@ func (w *ColorPickerW) measure(_, _ float32) geom.Size {
 
 func (w *ColorPickerW) sync(force bool) {
 	st := w.st
-	if !force && st.has && *w.val == st.synced {
+	if !force && st.has && w.val.Peek() == st.synced {
 		return
 	}
-	h := theme.ToHSVA(*w.val)
-	if *w.val == (theme.Color{}) {
+	h := theme.ToHSVA(w.val.Peek())
+	if w.val.Peek() == (theme.Color{}) {
 		h = theme.HSVA{H: st.hsva.H, S: 1, V: 1, A: 1}
 		if !st.has {
 			h.H = 0
@@ -305,7 +306,7 @@ func (w *ColorPickerW) sync(force bool) {
 			h.S = st.hsva.S
 		}
 	}
-	st.hsva, st.synced, st.has = h, *w.val, true
+	st.hsva, st.synced, st.has = h, w.val.Peek(), true
 }
 
 // apply sets the working color; Ant commits it immediately, Element keeps
@@ -319,11 +320,11 @@ func (w *ColorPickerW) apply(h theme.HSVA) {
 	w.st.hsva = h
 	if !w.el() || w.grad != nil { // a gradient stop changes at once
 		col := theme.FromHSVA(h)
-		if col != *w.val {
-			*w.val = col
+		if col != w.val.Get(w.c) {
+			w.val.Set(col)
 			w.changed = true
 		}
-		w.st.synced = *w.val
+		w.st.synced = w.val.Peek()
 	}
 	w.c.invalid = true
 }
@@ -563,7 +564,7 @@ func (w *ColorPickerW) inputsAnt() {
 			st.bufs[i] = s
 		}
 	}
-	hsb := st.format == "hsb" || st.format == "hsv"
+	hsb := st.format.Peek() == "hsb" || st.format.Peek() == "hsv"
 	refresh(0, strings.TrimPrefix(cpHex(theme.Color{R: col.R, G: col.G, B: col.B, A: 255}), "#"))
 	if hsb {
 		refresh(1, strconv.Itoa(int(math.Round(st.hsva.H))%360))
@@ -578,20 +579,20 @@ func (w *ColorPickerW) inputsAnt() {
 	Row(c, func() {
 		// Format names are color notation, not interface text.
 		third := Option{Label: "HSB", Value: "hsb"}
-		if st.format == "hsv" {
+		if st.format.Peek() == "hsv" {
 			third = Option{Label: "HSV", Value: "hsv"}
 		}
 		// DisabledFormat leaves the format select out (antd
 		// color-picker/components/ColorInput.js: !disabledFormat && <Select>).
 		st.selPop = 0
 		if !w.noFormat {
-			sel := Select(c, &st.format, []Option{{Label: "HEX", Value: "hex"}, {Label: "RGB", Value: "rgb"}, third}).Size(Small).Width(76).A11yLabel(w.loc.ColorPicker.Format)
+			sel := Select(c, st.format, []Option{{Label: "HEX", Value: "hex"}, {Label: "RGB", Value: "rgb"}, third}).Size(Small).Width(76).A11yLabel(w.loc.ColorPicker.Format)
 			st.selPop = sel.st.panel
 		}
 		if hsb {
 			w.inputsHSB()
-		} else if st.format == "hex" {
-			in := Input(c, &st.bufs[0]).Size(Small).PrefixText("#").MaxLength(6).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel("HEX")
+		} else if st.format.Peek() == "hex" {
+			in := draftInput(c, &st.bufs[0]).Size(Small).PrefixText("#").MaxLength(6).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel("HEX")
 			st.ids[0] = in.ID()
 			if in.Changed() {
 				if v, err := theme.ParseHex(st.bufs[0]); err == nil && len(st.bufs[0]) == 6 {
@@ -602,7 +603,7 @@ func (w *ColorPickerW) inputsAnt() {
 		} else {
 			for i := 1; i <= 3; i++ {
 				// Channel names are color notation, not interface text.
-				in := Input(c, &st.bufs[i]).Size(Small).MaxLength(3).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel("RGB"[i-1 : i])
+				in := draftInput(c, &st.bufs[i]).Size(Small).MaxLength(3).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel("RGB"[i-1 : i])
 				st.ids[i] = in.ID()
 				if in.Changed() {
 					if v, err := strconv.Atoi(st.bufs[i]); err == nil && v >= 0 && v <= 255 {
@@ -621,7 +622,7 @@ func (w *ColorPickerW) inputsAnt() {
 			}
 		}
 		if !w.noAlpha {
-			in := Input(c, &st.bufs[4]).Size(Small).SuffixText("%").MaxLength(3).Width(52).A11yLabel(w.loc.ColorPicker.Alpha)
+			in := draftInput(c, &st.bufs[4]).Size(Small).SuffixText("%").MaxLength(3).Width(52).A11yLabel(w.loc.ColorPicker.Alpha)
 			st.ids[4] = in.ID()
 			if in.Changed() {
 				if v, err := strconv.Atoi(st.bufs[4]); err == nil && v >= 0 && v <= 100 {
@@ -641,11 +642,11 @@ func (w *ColorPickerW) inputsHSB() {
 	c := w.c
 	st := w.st
 	names := "HSB" // channel names are color notation, not interface text
-	if st.format == "hsv" {
+	if st.format.Peek() == "hsv" {
 		names = "HSV"
 	}
 	for i := 1; i <= 3; i++ {
-		in := Input(c, &st.bufs[i]).Size(Small).MaxLength(3).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel(names[i-1 : i])
+		in := draftInput(c, &st.bufs[i]).Size(Small).MaxLength(3).Layout(layout.Grow(1), layout.MinW(0)).A11yLabel(names[i-1 : i])
 		st.ids[i] = in.ID()
 		if !in.Changed() {
 			continue
@@ -682,7 +683,7 @@ func (w *ColorPickerW) panelElement() {
 		st.bufs[0] = w.formatHSVA(st.hsva)
 	}
 	Row(c, func() {
-		in := Input(c, &st.bufs[0]).Size(Small).Width(160).A11yLabel(w.loc.A11y.Color)
+		in := draftInput(c, &st.bufs[0]).Size(Small).Width(160).A11yLabel(w.loc.A11y.Color)
 		st.ids[0] = in.ID()
 		if in.Submitted() || in.Changed() {
 			if v, err := theme.ParseColor(st.bufs[0]); err == nil {
@@ -695,11 +696,11 @@ func (w *ColorPickerW) panelElement() {
 		}
 		if Button(c, w.loc.OK).Small().Clicked() {
 			col := theme.FromHSVA(st.hsva)
-			if col != *w.val {
-				*w.val = col
+			if col != w.val.Get(w.c) {
+				w.val.Set(col)
 				w.changed = true
 			}
-			st.synced = *w.val
+			st.synced = w.val.Get(w.c)
 			st.pop.open = false
 			c.invalid = true
 		}
@@ -707,16 +708,17 @@ func (w *ColorPickerW) panelElement() {
 }
 
 func (w *ColorPickerW) clear(close bool) {
-	if w.grad != nil && len(w.grad.Stops) > 0 {
-		w.grad.Stops = nil // the gradient keeps its angle
+	if w.grad != nil && len(w.gradient.Stops) > 0 {
+		w.gradient.Stops = nil // the gradient keeps its angle
+		w.grad.Set(w.gradient)
 		w.changed = true
 	}
-	if *w.val != (theme.Color{}) {
-		*w.val = theme.Color{}
+	if w.val.Get(w.c) != (theme.Color{}) {
+		w.val.Set(theme.Color{})
 		w.changed = true
 	}
 	w.cleared = true
-	w.st.synced = *w.val
+	w.st.synced = w.val.Peek()
 	if close {
 		w.st.pop.open = false
 	}
@@ -1037,9 +1039,9 @@ func (w *ColorPickerW) paint(l *paint.List, r geom.Rect) {
 	// The swatch block sits at the inline start, the text after it.
 	rtl := c.IsRTL()
 	block := dtMirrorRect(rtl, geom.Rect{X: r.X + 4, Y: r.Y + 4, W: h - 8, H: h - 8}, r)
-	empty := *w.val == (theme.Color{})
+	empty := w.val.Get(w.c) == (theme.Color{})
 	if w.grad != nil {
-		empty = len(w.grad.Stops) == 0
+		empty = len(w.gradient.Stops) == 0
 	}
 	if dis {
 		l.Opacity(0.5)
@@ -1118,9 +1120,10 @@ const cpGradTextW = 220
 //
 //	g := theme.Gradient{Angle: 90, Stops: []theme.GradientStop{{0, theme.Hex("#1677ff")}, {1, theme.Hex("#722ed1")}}}
 //	ui.ColorPickerGradient(c, &g).ShowText()
-func ColorPickerGradient(c *Context, val *theme.Gradient) *ColorPickerW {
-	w := ColorPicker(c, new(theme.Color))
+func ColorPickerGradient(c *Context, val *Signal[theme.Gradient]) *ColorPickerW {
+	w := ColorPicker(c, draftSignal(theme.Color{}))
 	w.grad = val
+	w.gradient = val.Get(c)
 	w.gradLoad()
 	return w
 }
@@ -1128,31 +1131,35 @@ func ColorPickerGradient(c *Context, val *theme.Gradient) *ColorPickerW {
 // gradLoad points the color editors at the selected stop of the bound
 // gradient (the zero Color without stops).
 func (w *ColorPickerW) gradLoad() {
-	g, st := w.grad, w.st
+	g := &w.gradient
+	st := w.st
 	if len(g.Stops) == 0 {
-		st.gsel, w.gcol = 0, theme.Color{}
+		st.gsel = 0
+		w.gcol.Set(theme.Color{})
 	} else {
 		st.gsel = clampIdx(st.gsel, len(g.Stops)-1)
-		w.gcol = g.Stops[st.gsel].Color
+		w.gcol.Set(g.Stops[st.gsel].Color)
 	}
-	w.val = &w.gcol
+	w.val = w.gcol
 }
 
 // gradStore writes the edited color back to the selected stop (creating
 // a two-stop gradient when there was none).
 func (w *ColorPickerW) gradStore() {
-	g, st := w.grad, w.st
+	g := &w.gradient
+	st := w.st
 	if len(g.Stops) == 0 {
-		if w.gcol == (theme.Color{}) {
+		if w.gcol.Peek() == (theme.Color{}) {
 			return
 		}
-		g.Stops = []theme.GradientStop{{Offset: 0, Color: w.gcol}, {Offset: 1, Color: w.gcol}}
+		g.Stops = []theme.GradientStop{{Offset: 0, Color: w.gcol.Peek()}, {Offset: 1, Color: w.gcol.Peek()}}
 		st.gsel = 0
+		w.grad.Set(*g)
 		w.changed = true
 		return
 	}
-	if i := st.gsel; g.Stops[i].Color != w.gcol {
-		col := w.gcol
+	if i := st.gsel; g.Stops[i].Color != w.gcol.Peek() {
+		col := w.gcol.Peek()
 		w.gradEdit(func(s []theme.GradientStop) []theme.GradientStop { s[i].Color = col; return s })
 	}
 }
@@ -1160,8 +1167,9 @@ func (w *ColorPickerW) gradStore() {
 // gradEdit replaces the stops with fn applied to a copy (the application's
 // slice is never modified in place) and reports a change.
 func (w *ColorPickerW) gradEdit(fn func(s []theme.GradientStop) []theme.GradientStop) {
-	s := append([]theme.GradientStop(nil), w.grad.Stops...)
-	w.grad.Stops = fn(s)
+	s := append([]theme.GradientStop(nil), w.gradient.Stops...)
+	w.gradient.Stops = fn(s)
+	w.grad.Set(w.gradient)
 	w.changed = true
 	w.c.invalid = true
 }
@@ -1169,7 +1177,7 @@ func (w *ColorPickerW) gradEdit(fn func(s []theme.GradientStop) []theme.Gradient
 // gradSelect makes stop i the one the editors change.
 func (w *ColorPickerW) gradSelect(i int) {
 	w.st.gsel = i
-	w.gcol = w.grad.Stops[i].Color
+	w.gcol.Set(w.gradient.Stops[i].Color)
 	w.sync(false)
 	w.c.invalid = true
 }
@@ -1177,7 +1185,7 @@ func (w *ColorPickerW) gradSelect(i int) {
 // gradAdd inserts a stop at offset t with the gradient's color there and
 // selects it.
 func (w *ColorPickerW) gradAdd(t float64) {
-	g := w.grad
+	g := &w.gradient
 	t = cpClamp01(t)
 	if len(g.Stops) == 0 {
 		// No gradient yet: two stops of the panel's color, the one at the
@@ -1199,13 +1207,13 @@ func (w *ColorPickerW) gradAdd(t float64) {
 // gradRemove deletes the selected stop (two stay at least) and selects
 // the stop nearest to it.
 func (w *ColorPickerW) gradRemove() {
-	if len(w.grad.Stops) <= 2 {
+	if len(w.gradient.Stops) <= 2 {
 		return
 	}
 	i := w.st.gsel
-	at := w.grad.Stops[i].Offset
+	at := w.gradient.Stops[i].Offset
 	w.gradEdit(func(s []theme.GradientStop) []theme.GradientStop { return append(s[:i], s[i+1:]...) })
-	w.gradSelect(cpNearestStop(w.grad.Stops, at, -1))
+	w.gradSelect(cpNearestStop(w.gradient.Stops, at, -1))
 	w.st.gdrag = false
 }
 
@@ -1275,19 +1283,19 @@ func cpPaintGradient(l *paint.List, r geom.Rect, rad geom.Radii, g theme.Gradien
 // at its angle in gradient mode).
 func (w *ColorPickerW) triggerSwatch(l *paint.List, r geom.Rect, rad geom.Radii) {
 	if w.grad == nil {
-		cpSwatch(l, r, rad, *w.val)
+		cpSwatch(l, r, rad, w.val.Get(w.c))
 		return
 	}
-	p0, p1 := cpGradientLine(r, w.grad.Angle)
-	cpPaintGradient(l, r, rad, *w.grad, p0, p1)
+	p0, p1 := cpGradientLine(r, w.gradient.Angle)
+	cpPaintGradient(l, r, rad, w.gradient, p0, p1)
 }
 
 // markColor is the color the Element trigger's arrow is drawn on.
 func (w *ColorPickerW) markColor() theme.Color {
 	if w.grad != nil {
-		return w.grad.At(0.5)
+		return w.gradient.At(0.5)
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // gradientEditor adds the stop bar and the angle input (top of the panel).
@@ -1296,9 +1304,10 @@ func (w *ColorPickerW) gradientEditor() {
 	w.gradBar()
 	Row(c, func() {
 		Text(c, w.loc.ColorPicker.Angle).Size(th.FontSizeSM).Color(th.TextSecondary)
-		a := w.grad.Angle
-		if InputNumber(c, &a).Min(0).Max(360).Step(1).Size(Small).Width(84).A11yLabel(w.loc.ColorPicker.Angle).Changed() && a != w.grad.Angle {
-			w.grad.Angle = a
+		a := draftSignal(w.gradient.Angle)
+		if InputNumber(c, a).Min(0).Max(360).Step(1).Size(Small).Width(84).A11yLabel(w.loc.ColorPicker.Angle).Changed() && a.Peek() != w.gradient.Angle {
+			w.gradient.Angle = a.Peek()
+			w.grad.Set(w.gradient)
 			w.changed = true
 			c.invalid = true
 		}
@@ -1309,7 +1318,8 @@ func (w *ColorPickerW) gradientEditor() {
 // physical, as in CSS, also in RTL) with a handle per stop.
 func (w *ColorPickerW) gradBar() {
 	c, tk := w.c, w.tk
-	st, g := w.st, w.grad
+	st := w.st
+	g := &w.gradient
 	n := c.add("cp-grad", w.loc.ColorPicker.Gradient)
 	n.ln.Height = tk.GradientBarHeight
 	n.ownKeys = true

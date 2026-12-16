@@ -54,32 +54,35 @@ func TestFieldVariantLooks(t *testing.T) {
 		name  string
 		build func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID)
 	}
-	s, ms, ac, mt := "a", []string{"a"}, "", ""
-	var cas []string
-	ts := ""
+	s := NewSignal[string]("a")
+	ms := NewSignal[[]string]([]string{"a"})
+	ac := NewSignal[string]("")
+	mt := NewSignal[string]("")
+	var cas = NewSignal[[]string](nil)
+	ts := NewSignal[string]("")
 	ps := []painter{
 		{"Select", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := Select(c, &s, Opts("a", "b")).Variant(v)
+			w := Select(c, s, Opts("a", "b")).Variant(v)
 			return w.paint, w.n.id
 		}},
 		{"MultiSelect", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := MultiSelect(c, &ms, Opts("a", "b")).Variant(v)
+			w := MultiSelect(c, ms, Opts("a", "b")).Variant(v)
 			return w.box.paint, w.box.n.id
 		}},
 		{"Cascader", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := Cascader(c, &cas, casTestOpts).Variant(v)
+			w := Cascader(c, cas, casTestOpts).Variant(v)
 			return w.box.paint, w.box.n.id
 		}},
 		{"TreeSelect", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := TreeSelect(c, &ts, tsTestTree).Variant(v)
+			w := TreeSelect(c, ts, tsTestTree).Variant(v)
 			return w.box.paint, w.box.n.id
 		}},
 		{"AutoComplete", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := AutoComplete(c, &ac, Opts("x")).Variant(v)
+			w := AutoComplete(c, ac, Opts("x")).Variant(v)
 			return w.in.paintBox, w.in.box.id
 		}},
 		{"Mentions", func(c *Context, v FieldVariant) (func(*paint.List, geom.Rect), ID) {
-			w := Mentions(c, &mt, Opts("x")).Variant(v)
+			w := Mentions(c, mt, Opts("x")).Variant(v)
 			return w.paintBox, w.box.id
 		}},
 	}
@@ -116,14 +119,14 @@ func TestFieldVariantLooks(t *testing.T) {
 // frame, SuffixIcon replaces the arrow (also while searching), and the
 // MultiSelect shell gets the same options.
 func TestSelectPrefixSuffixIcon(t *testing.T) {
-	v := "b"
+	v := NewSignal[string]("b")
 	var w *SelectW
 	var m *MultiSelectW
-	vals := []string{"a"}
+	vals := NewSignal[[]string]([]string{"a"})
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			w = Select(c, &v, Opts("a", "b")).Prefix(icon.User).PrefixText("Owner").SuffixIcon(icon.Search).Searchable().Width(240)
-			m = MultiSelect(c, &vals, Opts("a", "b")).PrefixText("Tags").SuffixIcon(icon.Search).Width(240)
+			w = Select(c, v, Opts("a", "b")).Prefix(icon.User).PrefixText("Owner").SuffixIcon(icon.Search).Searchable().Width(240)
+			m = MultiSelect(c, vals, Opts("a", "b")).PrefixText("Tags").SuffixIcon(icon.Search).Width(240)
 		}, layout.Pad(20), layout.Gap(12))
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Frame()
@@ -149,8 +152,8 @@ func TestSelectPrefixSuffixIcon(t *testing.T) {
 	// Selecting still works with the prefix in front.
 	d.Click(d.r.c.rects[w.n.id].Center())
 	d.ClickLabel("a")
-	if v != "a" {
-		t.Fatalf("pick with prefix: %q", v)
+	if v.Peek() != "a" {
+		t.Fatalf("pick with prefix: %q", v.Peek())
 	}
 }
 
@@ -158,11 +161,11 @@ func TestSelectPrefixSuffixIcon(t *testing.T) {
 // suggestions with nothing typed; without the option it stays closed.
 func TestAutoCompleteTriggerOnFocus(t *testing.T) {
 	for _, on := range []bool{false, true} {
-		val := ""
+		val := NewSignal[string]("")
 		var w *AutoCompleteW
 		d := driver(func(c *Context) {
 			Column(c, func() {
-				w = AutoComplete(c, &val, Opts("apple", "banana")).Placeholder("fruit").Width(240)
+				w = AutoComplete(c, val, Opts("apple", "banana")).Placeholder("fruit").Width(240)
 				if on {
 					w.TriggerOnFocus()
 				}
@@ -188,10 +191,10 @@ func TestAutoCompleteTriggerOnFocus(t *testing.T) {
 		}
 	}
 	// Remote: the callback runs at once on focus.
-	val := ""
+	val := NewSignal[string]("")
 	calls := []string{}
 	d := driver(func(c *Context) {
-		AutoComplete(c, &val, nil).TriggerOnFocus().Remote(func(q string) { calls = append(calls, q) })
+		AutoComplete(c, val, nil).TriggerOnFocus().Remote(func(q string) { calls = append(calls, q) })
 	})
 	d.Frame()
 	d.Key(input.KeyTab, 0)
@@ -202,12 +205,12 @@ func TestAutoCompleteTriggerOnFocus(t *testing.T) {
 
 // TestMentionsAllowClear: the clear button shows with text and empties it.
 func TestMentionsAllowClear(t *testing.T) {
-	val := "hi @Lucy"
+	val := NewSignal[string]("hi @Lucy")
 	var w *MentionsW
 	cleared := false
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Mentions(c, &val, Opts("Lucy")).AllowClear().Width(300)
+			w = Mentions(c, val, Opts("Lucy")).AllowClear().Width(300)
 			cleared = cleared || w.Cleared()
 		}, layout.Pad(20))
 	})
@@ -220,8 +223,8 @@ func TestMentionsAllowClear(t *testing.T) {
 		t.Fatalf("clear %v not at the end of %v", r, br)
 	}
 	d.Click(r.Center())
-	if val != "" || !cleared {
-		t.Fatalf("clear: %q cleared=%v", val, cleared)
+	if val.Peek() != "" || !cleared {
+		t.Fatalf("clear: %q cleared=%v", val.Peek(), cleared)
 	}
 	if _, ok := d.Find("clear"); ok {
 		t.Fatal("clear button shown on empty input")
@@ -232,63 +235,63 @@ func TestMentionsAllowClear(t *testing.T) {
 // the space a pick inserted); other text deletes one rune; WholeCheck
 // restricts the mentions.
 func TestMentionsWhole(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, &val, Opts("Lucy", "Lily")).Whole().Width(300) }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, Opts("Lucy", "Lily")).Whole().Width(300) }, layout.Pad(20))
 	})
 	d.Frame()
 	d.Click(d.r.c.rects[w.ed.id].Center())
 	d.Type("hi @lu")
 	d.Key(input.KeyEnter, 0)
-	if val != "hi @Lucy " {
-		t.Fatalf("insert: %q", val)
+	if val.Peek() != "hi @Lucy " {
+		t.Fatalf("insert: %q", val.Peek())
 	}
 	d.Key(input.KeyBackspace, 0)
-	if val != "hi " || w.st.edit.cur != 3 {
-		t.Fatalf("whole delete: %q cur=%d", val, w.st.edit.cur)
+	if val.Peek() != "hi " || w.st.edit.cur != 3 {
+		t.Fatalf("whole delete: %q cur=%d", val.Peek(), w.st.edit.cur)
 	}
 	d.Key(input.KeyBackspace, 0)
-	if val != "hi" {
-		t.Fatalf("plain backspace: %q", val)
+	if val.Peek() != "hi" {
+		t.Fatalf("plain backspace: %q", val.Peek())
 	}
 	d.Type(" @Bob")
 	d.Key(input.KeyEscape, 0)
 	d.Key(input.KeyBackspace, 0)
-	if val != "hi " {
-		t.Fatalf("mention at caret: %q", val)
+	if val.Peek() != "hi " {
+		t.Fatalf("mention at caret: %q", val.Peek())
 	}
 
 	// WholeCheck: only known names go as a unit.
-	val2 := "@Lucy @Bob"
+	val2 := NewSignal[string]("@Lucy @Bob")
 	var w2 *MentionsW
 	d2 := driver(func(c *Context) {
 		Column(c, func() {
-			w2 = Mentions(c, &val2, Opts("Lucy")).WholeCheck(func(p, v string) bool { return p == "@" && v == "Lucy" }).Width(300)
+			w2 = Mentions(c, val2, Opts("Lucy")).WholeCheck(func(p, v string) bool { return p == "@" && v == "Lucy" }).Width(300)
 		}, layout.Pad(20))
 	})
 	d2.Frame()
 	d2.Click(d2.r.c.rects[w2.ed.id].Center())
-	w2.st.edit.cur, w2.st.edit.anc = len([]rune(val2)), len([]rune(val2))
+	w2.st.edit.cur, w2.st.edit.anc = len([]rune(val2.Peek())), len([]rune(val2.Peek()))
 	d2.Key(input.KeyBackspace, 0)
-	if val2 != "@Lucy @Bo" {
-		t.Fatalf("unknown mention must delete one rune: %q", val2)
+	if val2.Peek() != "@Lucy @Bo" {
+		t.Fatalf("unknown mention must delete one rune: %q", val2.Peek())
 	}
 	w2.st.edit.cur, w2.st.edit.anc = 5, 5
 	d2.Key(input.KeyBackspace, 0)
-	if val2 != " @Bo" {
-		t.Fatalf("known mention: %q", val2)
+	if val2.Peek() != " @Bo" {
+		t.Fatalf("known mention: %q", val2.Peek())
 	}
 }
 
 // TestCascaderFilterMethodDisplayRender: the custom filter decides the
 // search hits from the option path; DisplayRender sets the trigger text.
 func TestCascaderFilterMethodDisplayRender(t *testing.T) {
-	val := []string{"zj", "hz", "xh"}
+	val := NewSignal[[]string]([]string{"zj", "hz", "xh"})
 	var w *CascaderW
 	var gotPath []string
 	d := driver(func(c *Context) {
-		w = Cascader(c, &val, casTestOpts).Placeholder("pick").Width(300).
+		w = Cascader(c, val, casTestOpts).Placeholder("pick").Width(300).
 			FilterMethod(func(q string, p []CascaderOption) bool {
 				// Match by the leaf's value prefix.
 				return strings.HasPrefix(p[len(p)-1].Value, q)
@@ -302,7 +305,7 @@ func TestCascaderFilterMethodDisplayRender(t *testing.T) {
 			})
 	})
 	d.Frame()
-	if w.box.single != "西湖" || casKey(gotPath) != casKey(val) {
+	if w.box.single != "西湖" || casKey(gotPath) != casKey(val.Peek()) {
 		t.Fatalf("display %q path %v", w.box.single, gotPath)
 	}
 	if !w.box.search {
@@ -318,13 +321,13 @@ func TestCascaderFilterMethodDisplayRender(t *testing.T) {
 		t.Fatal("label match must not apply")
 	}
 	d.ClickLabel("江苏 / 南京")
-	if casKey(val) != casKey([]string{"js", "nj"}) || w.box.single != "南京" {
-		t.Fatalf("pick %v display %q", val, w.box.single)
+	if casKey(val.Peek()) != casKey([]string{"js", "nj"}) || w.box.single != "南京" {
+		t.Fatalf("pick %v display %q", val.Peek(), w.box.single)
 	}
 	// Without DisplayRender the full path shows.
-	v2 := []string{"js", "nj"}
+	v2 := NewSignal[[]string]([]string{"js", "nj"})
 	var w2 *CascaderW
-	d2 := driver(func(c *Context) { w2 = Cascader(c, &v2, casTestOpts) })
+	d2 := driver(func(c *Context) { w2 = Cascader(c, v2, casTestOpts) })
 	d2.Frame()
 	if w2.box.single != "江苏 / 南京" {
 		t.Fatalf("default display %q", w2.box.single)
@@ -334,15 +337,15 @@ func TestCascaderFilterMethodDisplayRender(t *testing.T) {
 // TestTreeSelectCheckStrictly: parents and children are checked on their
 // own; tags and Backspace follow the checked nodes.
 func TestTreeSelectCheckStrictly(t *testing.T) {
-	v := ""
-	var vals []string
+	v := NewSignal[string]("")
+	var vals = NewSignal[[]string](nil)
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &v, tsTestTree).Multiple(&vals).CheckStrictly().ShowCheckedStrategy(ShowParent).DefaultExpandAll().Width(400)
+		return TreeSelect(c, v, tsTestTree).Multiple(vals).CheckStrictly().ShowCheckedStrategy(ShowParent).DefaultExpandAll().Width(400)
 	})
 	d.Click(d.r.c.rects[(*w).n.id].Center())
 	d.ClickLabel("杭州市")
-	if len(vals) != 1 || vals[0] != "hz" {
-		t.Fatalf("strict parent check: %v", vals)
+	if len(vals.Peek()) != 1 || vals.Peek()[0] != "hz" {
+		t.Fatalf("strict parent check: %v", vals.Peek())
 	}
 	set := (*w).valueSet()
 	if st := (*w).checkState(tsFind(tsTestTree, "xh"), set); st != tsOff {
@@ -352,31 +355,31 @@ func TestTreeSelectCheckStrictly(t *testing.T) {
 		t.Fatalf("ancestor half-checked: %d", st)
 	}
 	d.ClickLabel("西湖区")
-	if len(vals) != 2 || vals[1] != "xh" {
-		t.Fatalf("strict child check: %v", vals)
+	if len(vals.Peek()) != 2 || vals.Peek()[1] != "xh" {
+		t.Fatalf("strict child check: %v", vals.Peek())
 	}
 	if got := (*w).Checked(); len(got) != 2 || got[0] != "hz" || got[1] != "xh" {
 		t.Fatalf("tags follow the checked nodes: %v", got)
 	}
 	d.ClickLabel("杭州市")
-	if len(vals) != 1 || vals[0] != "xh" {
-		t.Fatalf("strict uncheck: %v", vals)
+	if len(vals.Peek()) != 1 || vals.Peek()[0] != "xh" {
+		t.Fatalf("strict uncheck: %v", vals.Peek())
 	}
 	d.r.c.SetFocus((*w).box.ed.id)
 	d.Frame()
 	d.Key(input.KeyBackspace, 0)
-	if len(vals) != 0 {
-		t.Fatalf("backspace: %v", vals)
+	if len(vals.Peek()) != 0 {
+		t.Fatalf("backspace: %v", vals.Peek())
 	}
 }
 
 // TestTreeSelectFilterTreeNode: the custom match picks nodes (shown with
 // their ancestors) by any field.
 func TestTreeSelectFilterTreeNode(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	var gotQ string
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, &v, tsTestTree).FilterTreeNode(func(q string, n TreeSelectNode) bool {
+		return TreeSelect(c, v, tsTestTree).FilterTreeNode(func(q string, n TreeSelectNode) bool {
 			gotQ = q
 			return n.Value == q // match by value
 		})

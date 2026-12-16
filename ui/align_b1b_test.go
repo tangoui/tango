@@ -65,11 +65,11 @@ func b1bOps(d *Driver, col theme.Color, r geom.Rect) int {
 // after the value; + steps 1 → 3 and is disabled at Max.
 func TestInputNumberSpinnerMode(t *testing.T) {
 	b1bThemes(t, func(t *testing.T, th *theme.Theme) {
-		v := 1.0
+		v := NewSignal[float64](1.0)
 		var w *InputNumberW
 		var upOff, downOff bool
 		d := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, &v).Mode("spinner").Min(0).Max(3).A11yLabel("n")
+			w = InputNumber(c, v).Mode("spinner").Min(0).Max(3).A11yLabel("n")
 			upOff, downOff = w.UpDisabled(), w.DownDisabled()
 		})
 		if w.ctrlPos != "sides" {
@@ -84,8 +84,8 @@ func TestInputNumberSpinnerMode(t *testing.T) {
 		}
 		d.Click(up.Center())
 		d.Click(up.Center())
-		if v != 3 {
-			t.Fatalf("after two +: %v, want 3", v)
+		if v.Peek() != 3 {
+			t.Fatalf("after two +: %v, want 3", v.Peek())
 		}
 		if !upOff || downOff {
 			t.Fatalf("at Max: up disabled %v (want true), down disabled %v (want false)", upOff, downOff)
@@ -94,12 +94,12 @@ func TestInputNumberSpinnerMode(t *testing.T) {
 			t.Fatal("+ node not disabled at Max")
 		}
 		d.Click(up.Center())
-		if v != 3 {
-			t.Fatalf("+ at Max changed the value to %v", v)
+		if v.Peek() != 3 {
+			t.Fatalf("+ at Max changed the value to %v", v.Peek())
 		}
 		d.Click(dn.Center())
-		if v != 2 {
-			t.Fatalf("−: %v", v)
+		if v.Peek() != 2 {
+			t.Fatalf("−: %v", v.Peek())
 		}
 	})
 }
@@ -107,14 +107,14 @@ func TestInputNumberSpinnerMode(t *testing.T) {
 // TestInputNumberModeDefaults: ConfigProvider Defaults "mode" and
 // "controls"; Mode("input") overrides Element's sides default.
 func TestInputNumberModeDefaults(t *testing.T) {
-	v := 1.0
+	v := NewSignal[float64](1.0)
 	var a, b, e *InputNumberW
 	p2dDriver(theme.ElementPlus(), func(c *Context) {
 		ConfigProvider(c).Defaults("InputNumber", Props{"mode": "spinner", "controls": false}).Body(func() {
-			a = InputNumber(c, &v).A11yLabel("a")
+			a = InputNumber(c, v).A11yLabel("a")
 		})
-		b = InputNumber(c, &v).Mode("input").A11yLabel("b")
-		e = InputNumber(c, &v).A11yLabel("e")
+		b = InputNumber(c, v).Mode("input").A11yLabel("b")
+		e = InputNumber(c, v).A11yLabel("e")
 	})
 	if !a.noControls {
 		t.Fatal("controls default not applied")
@@ -125,7 +125,7 @@ func TestInputNumberModeDefaults(t *testing.T) {
 	var s *InputNumberW
 	p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("InputNumber", Props{"mode": "spinner"}).Body(func() {
-			s = InputNumber(c, &v).A11yLabel("s")
+			s = InputNumber(c, v).A11yLabel("s")
 		})
 	})
 	if s.ctrlPos != "sides" {
@@ -138,11 +138,12 @@ func TestInputNumberModeDefaults(t *testing.T) {
 // them.
 func TestInputNumberControlsHidden(t *testing.T) {
 	b1bThemes(t, func(t *testing.T, th *theme.Theme) {
-		v, k := 1.0, 1.0
+		v := NewSignal[float64](1.0)
+		k := NewSignal[float64](1.0)
 		var w, wk *InputNumberW
 		d := p2dDriver(th, func(c *Context) {
-			w = InputNumber(c, &v).Controls(false).A11yLabel("a")
-			wk = InputNumber(c, &k).Keyboard(false).A11yLabel("b")
+			w = InputNumber(c, v).Controls(false).A11yLabel("a")
+			wk = InputNumber(c, k).Keyboard(false).A11yLabel("b")
 		})
 		if r := b1bRect(d, w.handles.id); r.W != 0 {
 			t.Fatalf("handles still %v wide", r.W)
@@ -152,13 +153,13 @@ func TestInputNumberControlsHidden(t *testing.T) {
 		}
 		d.Click(b1bRect(d, w.ed.id).Center())
 		d.Key(input.KeyUp, 0)
-		if v != 2 {
-			t.Fatalf("arrow up without controls: %v", v)
+		if v.Peek() != 2 {
+			t.Fatalf("arrow up without controls: %v", v.Peek())
 		}
 		d.Click(b1bRect(d, wk.ed.id).Center())
 		d.Key(input.KeyUp, 0)
-		if k != 1 {
-			t.Fatalf("Keyboard(false): arrow up changed %v", k)
+		if k.Peek() != 1 {
+			t.Fatalf("Keyboard(false): arrow up changed %v", k.Peek())
 		}
 	})
 }
@@ -166,10 +167,10 @@ func TestInputNumberControlsHidden(t *testing.T) {
 // TestInputNumberReadOnlyA11y: ReadOnly blocks typing, keys and the
 // (hidden) step buttons, and reports ReadOnly to assistive technology.
 func TestInputNumberReadOnlyA11y(t *testing.T) {
-	v := 5.0
+	v := NewSignal[float64](5.0)
 	var w *InputNumberW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = InputNumber(c, &v).ReadOnly().A11yLabel("只读")
+		w = InputNumber(c, v).ReadOnly().A11yLabel("只读")
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -177,8 +178,8 @@ func TestInputNumberReadOnlyA11y(t *testing.T) {
 	d.Key(input.KeyUp, 0)
 	d.Type("9")
 	d.Key(input.KeyEnter, 0)
-	if v != 5 {
-		t.Fatalf("read-only value changed to %v", v)
+	if v.Peek() != 5 {
+		t.Fatalf("read-only value changed to %v", v.Peek())
 	}
 	n, ok := d.A11yFind(a11y.RoleSpinButton, "只读")
 	if !ok || n.States&a11y.ReadOnly == 0 || n.Actions&a11y.SetValue != 0 {
@@ -195,11 +196,11 @@ func TestInputNumberDisabledSpinner(t *testing.T) {
 		t.Run(th.Flavor.String(), func(t *testing.T) {
 			hide := th.Components.InputNumber.HideControlsInactive != 0
 			for _, ro := range []bool{false, true} {
-				v := 1.0
+				v := NewSignal[float64](1.0)
 				var w *InputNumberW
 				var upOff bool
 				d := p2dDriver(th, func(c *Context) {
-					w = InputNumber(c, &v).Mode("spinner").Width(150).A11yLabel("n")
+					w = InputNumber(c, v).Mode("spinner").Width(150).A11yLabel("n")
 					if ro {
 						w.ReadOnly()
 					} else {
@@ -228,22 +229,22 @@ func TestInputNumberDisabledSpinner(t *testing.T) {
 					}
 					d.Click(geom.Pt(box.Right()-5, box.Y+box.H/2))
 				}
-				if v != 1 {
-					t.Fatalf("readOnly=%v: value changed to %v", ro, v)
+				if v.Peek() != 1 {
+					t.Fatalf("readOnly=%v: value changed to %v", ro, v.Peek())
 				}
 			}
 		})
 	}
-	v := 1.0
+	v := NewSignal[float64](1.0)
 	var cp *InputNumberW
 	d2 := p2dDriver(theme.ElementPlus(), func(c *Context) {
 		ConfigProvider(c).ComponentDisabled(true).Body(func() {
-			cp = InputNumber(c, &v).Mode("spinner").A11yLabel("m")
+			cp = InputNumber(c, v).Mode("spinner").A11yLabel("m")
 		})
 	})
 	d2.Click(b1bRect(d2, cp.up.id).Center())
-	if v != 1 || !cp.UpDisabled() {
-		t.Fatalf("ComponentDisabled spinner: value %v", v)
+	if v.Peek() != 1 || !cp.UpDisabled() {
+		t.Fatalf("ComponentDisabled spinner: value %v", v.Peek())
 	}
 }
 
@@ -251,18 +252,18 @@ func TestInputNumberDisabledSpinner(t *testing.T) {
 // value: no clamping, precision or step rounding on blur or Enter
 // (rc-input-number: updates only when !readOnly && !disabled).
 func TestInputNumberReadOnlyOutOfRange(t *testing.T) {
-	v := 99.4
+	v := NewSignal[float64](99.4)
 	var w *InputNumberW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = InputNumber(c, &v).Min(0).Max(10).Precision(0).Step(2).StepStrictly().ReadOnly().A11yLabel("n")
+		w = InputNumber(c, v).Min(0).Max(10).Precision(0).Step(2).StepStrictly().ReadOnly().A11yLabel("n")
 	})
 	d.Click(b1bRect(d, w.ed.id).Center())
 	d.Key(input.KeyEnter, 0)
 	d.Click(geom.Pt(850, 650))
 	d.Click(b1bRect(d, w.ed.id).Center())
 	d.Click(geom.Pt(850, 650))
-	if v != 99.4 {
-		t.Fatalf("read-only value rewritten to %v", v)
+	if v.Peek() != 99.4 {
+		t.Fatalf("read-only value rewritten to %v", v.Peek())
 	}
 }
 
@@ -270,10 +271,10 @@ func TestInputNumberReadOnlyOutOfRange(t *testing.T) {
 // panic), + is disabled and − clamps into the range (rc-input-number
 // getRangeValue).
 func TestInputNumberOutOfRange(t *testing.T) {
-	v := 99.0
+	v := NewSignal[float64](99.0)
 	var w *InputNumberW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = InputNumber(c, &v).Mode("spinner").Min(0).Max(10).A11yLabel("n")
+		w = InputNumber(c, v).Mode("spinner").Min(0).Max(10).A11yLabel("n")
 	})
 	if s := w.display(); s != "99" {
 		t.Fatalf("display %q", s)
@@ -282,34 +283,34 @@ func TestInputNumberOutOfRange(t *testing.T) {
 		t.Fatal("limits above Max")
 	}
 	d.Click(b1bRect(d, w.down.id).Center())
-	if v != 10 {
-		t.Fatalf("− from 99 with Max 10: %v", v)
+	if v.Peek() != 10 {
+		t.Fatalf("− from 99 with Max 10: %v", v.Peek())
 	}
 }
 
 // TestInputNumberStepStrictly: Element step-strictly rounds a typed value
 // to a multiple of the step when committed.
 func TestInputNumberStepStrictly(t *testing.T) {
-	v := 2.0
+	v := NewSignal[float64](2.0)
 	var w *InputNumberW
 	d := p2dDriver(theme.ElementPlus(), func(c *Context) {
-		w = InputNumber(c, &v).Step(2).StepStrictly().A11yLabel("n")
+		w = InputNumber(c, v).Step(2).StepStrictly().A11yLabel("n")
 	})
 	d.Click(b1bRect(d, w.ed.id).Center())
 	d.Key(input.KeyEnd, 0)
 	d.Key(input.KeyBackspace, 0)
 	d.Type("5")
 	d.Key(input.KeyEnter, 0)
-	if v != 6 {
-		t.Fatalf("step-strictly commit 5 → %v, want 6", v)
+	if v.Peek() != 6 {
+		t.Fatalf("step-strictly commit 5 → %v, want 6", v.Peek())
 	}
 	// JS Math.round: -5/2 = -2.5 rounds up to -2 → -4.
 	d.Key(input.KeyEnd, 0)
 	d.Key(input.KeyBackspace, 0)
 	d.Type("-5")
 	d.Key(input.KeyEnter, 0)
-	if v != -4 {
-		t.Fatalf("step-strictly commit -5 → %v, want -4", v)
+	if v.Peek() != -4 {
+		t.Fatalf("step-strictly commit -5 → %v, want -4", v.Peek())
 	}
 }
 
@@ -320,11 +321,12 @@ func TestInputNumberStepStrictly(t *testing.T) {
 // shows one only after the third box.
 func TestOTPSeparator(t *testing.T) {
 	b1bThemes(t, func(t *testing.T, th *theme.Theme) {
-		a, b := "", ""
+		a := NewSignal[string]("")
+		b := NewSignal[string]("")
 		var wa, wb *OTPW
 		d := p2dDriver(th, func(c *Context) {
-			wa = OTP(c, &a, 6).Separator("-")
-			wb = OTP(c, &b, 6).SeparatorFunc(func(i int) string {
+			wa = OTP(c, a, 6).Separator("-")
+			wb = OTP(c, b, 6).SeparatorFunc(func(i int) string {
 				if i == 2 {
 					return "-"
 				}
@@ -360,8 +362,8 @@ func TestOTPSeparator(t *testing.T) {
 		// Typing still fills the boxes in order.
 		d.Click(b1bRect(d, wa.cells[0].id).Center())
 		d.Type("123456")
-		if a != "123456" {
-			t.Fatalf("typed %q", a)
+		if a.Peek() != "123456" {
+			t.Fatalf("typed %q", a.Peek())
 		}
 	})
 }
@@ -369,18 +371,18 @@ func TestOTPSeparator(t *testing.T) {
 // TestOTPReadOnlyA11y: ReadOnly keeps the code and marks every box
 // read-only; the boxes stay focusable.
 func TestOTPReadOnlyA11y(t *testing.T) {
-	v := "12"
+	v := NewSignal[string]("12")
 	var w *OTPW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = OTP(c, &v, 4).ReadOnly().A11yLabel("code")
+		w = OTP(c, v, 4).ReadOnly().A11yLabel("code")
 	})
 	d.EnableAccessibility()
 	d.Settle()
 	d.Click(b1bRect(d, w.cells[2].id).Center())
 	d.Type("9")
 	d.Key(input.KeyBackspace, 0)
-	if v != "12" {
-		t.Fatalf("read-only code changed to %q", v)
+	if v.Peek() != "12" {
+		t.Fatalf("read-only code changed to %q", v.Peek())
 	}
 	if d.r.c.focus != w.cells[2].id {
 		t.Fatal("read-only box not focusable")
@@ -394,10 +396,10 @@ func TestOTPReadOnlyA11y(t *testing.T) {
 // TestOTPVariantUnderlined: Variant("underlined") draws only a bottom line
 // under each box (antd variant, Element type).
 func TestOTPVariantUnderlined(t *testing.T) {
-	v := ""
+	v := NewSignal[string]("")
 	var w *OTPW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = OTP(c, &v, 4).Variant("underlined")
+		w = OTP(c, v, 4).Variant("underlined")
 	})
 	b := b1bRect(d, w.cells[0].id)
 	line := false
@@ -425,12 +427,13 @@ func TestOTPVariantUnderlined(t *testing.T) {
 // ConfigProvider Defaults) draws a bottom border only, no radius.
 func TestInputVariantUnderlined(t *testing.T) {
 	b1bThemes(t, func(t *testing.T, th *theme.Theme) {
-		a, b := "x", "y"
+		a := NewSignal[string]("x")
+		b := NewSignal[string]("y")
 		var wa, wb *InputW
 		d := p2dDriver(th, func(c *Context) {
-			wa = Input(c, &a).Variant("underlined").Width(200)
+			wa = Input(c, a).Variant("underlined").Width(200)
 			ConfigProvider(c).Defaults("Input", Props{"variant": "underlined"}).Body(func() {
-				wb = Input(c, &b).Width(200)
+				wb = Input(c, b).Width(200)
 			})
 		})
 		for _, w := range []*InputW{wa, wb} {
@@ -461,10 +464,10 @@ func TestInputVariantUnderlined(t *testing.T) {
 // TestSliderReverse: antd reverse puts min at the inline end; Right
 // decreases the value.
 func TestSliderReverse(t *testing.T) {
-	v := 30.0
+	v := NewSignal[float64](30.0)
 	var w *SliderW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = Slider(c, &v, 0, 100).Reverse().A11yLabel("s").Layout(layout.W(400))
+		w = Slider(c, v, 0, 100).Reverse().A11yLabel("s").Layout(layout.W(400))
 	})
 	tr, h := b1bRect(d, w.track.id), b1bRect(d, w.thumbs[0].id)
 	if cx := h.X + h.W/2; cx < tr.X+tr.W/2 {
@@ -472,31 +475,31 @@ func TestSliderReverse(t *testing.T) {
 	}
 	d.Click(h.Center())
 	d.Key(input.KeyRight, 0)
-	if v != 29 {
-		t.Fatalf("Right in reverse: %v, want 29", v)
+	if v.Peek() != 29 {
+		t.Fatalf("Right in reverse: %v, want 29", v.Peek())
 	}
 	// A press near the inline start picks a value near max.
 	d.Click(geom.Pt(tr.X+sliderPad+1, tr.Y+sliderThick/2))
-	if v < 95 {
-		t.Fatalf("press at the start of a reversed slider: %v", v)
+	if v.Peek() < 95 {
+		t.Fatalf("press at the start of a reversed slider: %v", v.Peek())
 	}
 }
 
 // TestSliderIncludedFalse: included={false} leaves the rail unfilled.
 func TestSliderIncludedFalse(t *testing.T) {
-	v := 50.0
+	v := NewSignal[float64](50.0)
 	th := theme.AntDesign()
 	tk := th.Components.Slider
 	d := p2dDriver(th, func(c *Context) {
-		Slider(c, &v, 0, 100).Included(false).A11yLabel("s")
+		Slider(c, v, 0, 100).Included(false).A11yLabel("s")
 	})
 	for _, op := range d.r.List().Ops {
 		if o, ok := op.(paint.FillRect); ok && (o.Color == tk.TrackBg || o.Color == tk.TrackHoverBg) {
 			t.Fatalf("track filled %v", o.Rect)
 		}
 	}
-	v2 := 50.0
-	d2 := p2dDriver(th, func(c *Context) { Slider(c, &v2, 0, 100).A11yLabel("s") })
+	v2 := NewSignal[float64](50.0)
+	d2 := p2dDriver(th, func(c *Context) { Slider(c, v2, 0, 100).A11yLabel("s") })
 	if b1bOps(d2, tk.TrackBg, geom.Rect{}) == 0 {
 		t.Fatal("default slider has no track fill")
 	}
@@ -506,11 +509,11 @@ func TestSliderIncludedFalse(t *testing.T) {
 // pointer is released after a drag, and for a keyboard step; a disabled
 // slider never reports it.
 func TestSliderChangeComplete(t *testing.T) {
-	v := 10.0
+	v := NewSignal[float64](10.0)
 	var w *SliderW
 	changes, completes := 0, 0
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = Slider(c, &v, 0, 100).A11yLabel("s").Layout(layout.W(400))
+		w = Slider(c, v, 0, 100).A11yLabel("s").Layout(layout.W(400))
 		if w.Changed() {
 			changes++
 		}
@@ -529,22 +532,22 @@ func TestSliderChangeComplete(t *testing.T) {
 	if completes != 2 {
 		t.Fatalf("keyboard step: %d completes", completes)
 	}
-	kv := 10.0
+	kv := NewSignal[float64](10.0)
 	var kw *SliderW
 	dk := p2dDriver(theme.AntDesign(), func(c *Context) {
-		kw = Slider(c, &kv, 0, 100).Keyboard(false).A11yLabel("k").Layout(layout.W(400))
+		kw = Slider(c, kv, 0, 100).Keyboard(false).A11yLabel("k").Layout(layout.W(400))
 	})
 	dk.Click(b1bRect(dk, kw.thumbs[0].id).Center())
-	before := kv
+	before := kv.Peek()
 	dk.Key(input.KeyRight, 0)
-	if kv != before {
-		t.Fatalf("Keyboard(false): Right moved %v → %v", before, kv)
+	if kv.Peek() != before {
+		t.Fatalf("Keyboard(false): Right moved %v → %v", before, kv.Peek())
 	}
-	dv := 10.0
+	dv := NewSignal[float64](10.0)
 	dc := 0
 	var dw *SliderW
 	d2 := p2dDriver(theme.AntDesign(), func(c *Context) {
-		dw = Slider(c, &dv, 0, 100).Disabled(true).A11yLabel("d").Layout(layout.W(400))
+		dw = Slider(c, dv, 0, 100).Disabled(true).A11yLabel("d").Layout(layout.W(400))
 		if dw.ChangeComplete() {
 			dc++
 		}
@@ -552,8 +555,8 @@ func TestSliderChangeComplete(t *testing.T) {
 	dh := b1bRect(d2, dw.thumbs[0].id)
 	d2.Drag(dh.Center(), dh.Center().Add(geom.Pt(100, 0)))
 	d2.Settle()
-	if dv != 10 || dc != 0 {
-		t.Fatalf("disabled slider: value %v, completes %d", dv, dc)
+	if dv.Peek() != 10 || dc != 0 {
+		t.Fatalf("disabled slider: value %v, completes %d", dv.Peek(), dc)
 	}
 }
 
@@ -564,12 +567,13 @@ func TestSliderChangeComplete(t *testing.T) {
 // options (buttons join top to bottom) and reports a vertical radio group.
 func TestRadioGroupVerticalA11y(t *testing.T) {
 	b1bThemes(t, func(t *testing.T, th *theme.Theme) {
-		a, b := "x", "x"
+		a := NewSignal[string]("x")
+		b := NewSignal[string]("x")
 		opts := Opts("x", "yy", "zzz")
 		var ga, gb *RadioGroupW
 		d := p2dDriver(th, func(c *Context) {
-			ga = RadioGroup(c, &a, opts).Vertical().A11yLabel("plain")
-			gb = RadioGroup(c, &b, opts).Orientation("vertical").Buttons().A11yLabel("buttons")
+			ga = RadioGroup(c, a, opts).Vertical().A11yLabel("plain")
+			gb = RadioGroup(c, b, opts).Orientation("vertical").Buttons().A11yLabel("buttons")
 		})
 		d.EnableAccessibility()
 		d.Settle()
@@ -594,19 +598,19 @@ func TestRadioGroupVerticalA11y(t *testing.T) {
 		// Arrow keys still move the selection.
 		d.Click(b1bRect(d, ga.n.kids[0].id).Center())
 		d.Key(input.KeyDown, 0)
-		if a != "yy" {
-			t.Fatalf("Down in a vertical group: %q", a)
+		if a.Peek() != "yy" {
+			t.Fatalf("Down in a vertical group: %q", a.Peek())
 		}
 	})
 }
 
 // TestRadioGroupBlock: block shares the full width equally.
 func TestRadioGroupBlock(t *testing.T) {
-	v := "a"
+	v := NewSignal[string]("a")
 	var g *RadioGroupW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		Column(c, func() {
-			g = RadioGroup(c, &v, Opts("a", "bbbbbbbb", "c")).Buttons().Block()
+			g = RadioGroup(c, v, Opts("a", "bbbbbbbb", "c")).Buttons().Block()
 		}, layout.W(480))
 	})
 	k := g.n.kids
@@ -666,21 +670,21 @@ func TestUploadMaxCountOneReplaces(t *testing.T) {
 	}
 	a, b := mk("a.txt"), mk("b.txt")
 	next := a
-	files := []UploadFile{}
+	files := NewSignal[[]UploadFile]([]UploadFile{})
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		Upload(c, &files).MaxCount(1).Picker(func(string, bool, bool) ([]string, error) { return []string{next}, nil })
+		Upload(c, files).MaxCount(1).Picker(func(string, bool, bool) ([]string, error) { return []string{next}, nil })
 	})
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "first file", func() bool { return len(files) == 1 })
+	p2dWait(t, d, "first file", func() bool { return len(files.Peek()) == 1 })
 	next = b
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "replacement", func() bool { return len(files) == 1 && files[0].Name == "b.txt" })
-	if len(files) != 1 || files[0].Path != b {
-		t.Fatalf("files %+v", files)
+	p2dWait(t, d, "replacement", func() bool { return len(files.Peek()) == 1 && files.Peek()[0].Name == "b.txt" })
+	if len(files.Peek()) != 1 || files.Peek()[0].Path != b {
+		t.Fatalf("files %+v", files.Peek())
 	}
 }
 
@@ -690,10 +694,11 @@ func TestUploadMaxCountOneReplaces(t *testing.T) {
 // TestInputPasswordVisibilityToggleA11y: antd visibilityToggle={false}
 // (Element type="password" without show-password) drops the eye button.
 func TestInputPasswordVisibilityToggleA11y(t *testing.T) {
-	a, b := "secret", "secret"
+	a := NewSignal[string]("secret")
+	b := NewSignal[string]("secret")
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		Input(c, &a).Password().A11yLabel("p1")
-		Input(c, &b).Password().VisibilityToggle(false).A11yLabel("p2")
+		Input(c, a).Password().A11yLabel("p1")
+		Input(c, b).Password().VisibilityToggle(false).A11yLabel("p2")
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -706,12 +711,13 @@ func TestInputPasswordVisibilityToggleA11y(t *testing.T) {
 // do not set their own.
 func TestCompactSize(t *testing.T) {
 	th := theme.AntDesign()
-	a, b := "", ""
+	a := NewSignal[string]("")
+	b := NewSignal[string]("")
 	var wa, wb *InputW
 	d := p2dDriver(th, func(c *Context) {
 		Compact(c).Size(Large).Body(func() {
-			wa = Input(c, &a).Width(120)
-			wb = Input(c, &b).Size(Small).Width(120)
+			wa = Input(c, a).Width(120)
+			wb = Input(c, b).Size(Small).Width(120)
 			Button(c, "Go")
 		})
 	})
@@ -726,11 +732,11 @@ func TestCompactSize(t *testing.T) {
 // TestUploadShowUploadListFalse: antd showUploadList={false} hides the
 // file list (text and card lists), the trigger stays.
 func TestUploadShowUploadListFalse(t *testing.T) {
-	files := []UploadFile{{Name: "a.pdf", Status: "done"}}
+	files := NewSignal[[]UploadFile]([]UploadFile{{Name: "a.pdf", Status: "done"}})
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		Upload(c, &files).ShowUploadList(false)
+		Upload(c, files).ShowUploadList(false)
 		ConfigProvider(c).Defaults("Upload", Props{"showUploadList": false}).Body(func() {
-			Upload(c, &files).PictureCard()
+			Upload(c, files).PictureCard()
 		})
 	})
 	if _, ok := d.FindText("a.pdf"); ok {
@@ -744,12 +750,13 @@ func TestUploadShowUploadListFalse(t *testing.T) {
 // TestTextAreaVariantReadOnlyA11y: antd TextArea variant (also from the
 // TextArea / Input Defaults) and readOnly.
 func TestTextAreaVariantReadOnlyA11y(t *testing.T) {
-	a, b := "hello", "x"
+	a := NewSignal[string]("hello")
+	b := NewSignal[string]("x")
 	var wa, wb *TextAreaW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		wa = TextArea(c, &a).Variant("underlined").ReadOnly().A11yLabel("ta").Width(240)
+		wa = TextArea(c, a).Variant("underlined").ReadOnly().A11yLabel("ta").Width(240)
 		ConfigProvider(c).Defaults("TextArea", Props{"variant": "filled"}).Body(func() {
-			wb = TextArea(c, &b).Width(240)
+			wb = TextArea(c, b).Width(240)
 		})
 	})
 	d.EnableAccessibility()
@@ -769,8 +776,8 @@ func TestTextAreaVariantReadOnlyA11y(t *testing.T) {
 	}
 	d.Click(b1bRect(d, wa.ed.id).Center())
 	d.Type("zz")
-	if a != "hello" {
-		t.Fatalf("read-only textarea changed to %q", a)
+	if a.Peek() != "hello" {
+		t.Fatalf("read-only textarea changed to %q", a.Peek())
 	}
 	n, ok := d.A11yFind(a11y.RoleTextbox, "ta")
 	if !ok || n.States&a11y.ReadOnly == 0 {
@@ -809,10 +816,10 @@ func b1bIconAt(d *Driver, col theme.Color, r geom.Rect) bool {
 func TestSwitchActionIcons(t *testing.T) {
 	th := theme.ElementPlus()
 	tk := th.Components.Switch
-	on := true
+	on := NewSignal[bool](true)
 	var w *SwitchW
 	d := p2dDriver(th, func(c *Context) {
-		w = Switch(c, &on).ActionIcons(icon.Check, icon.Close).A11yLabel("s")
+		w = Switch(c, on).ActionIcons(icon.Check, icon.Close).A11yLabel("s")
 	})
 	r := b1bRect(d, w.n.id)
 	h := tk.TrackHeight
@@ -821,7 +828,7 @@ func TestSwitchActionIcons(t *testing.T) {
 		t.Fatalf("no on-colored icon on the thumb at the end of %v", r)
 	}
 	d.Click(r.Center())
-	if on {
+	if on.Peek() {
 		t.Fatal("click did not toggle")
 	}
 	d.Settle()
@@ -854,7 +861,8 @@ func TestFormRequiredMarkOptional(t *testing.T) {
 		for _, lw := range []float32{200, 0} {
 			th := theme.AntDesign()
 			tk := th.Components.Form
-			var s1, s2 string
+			var s1 = NewSignal[string]("")
+			var s2 = NewSignal[string]("")
 			var f *FormW
 			var nick *FormItemW
 			d := p2dDriver(th, func(c *Context) {
@@ -865,9 +873,9 @@ func TestFormRequiredMarkOptional(t *testing.T) {
 							f.RequiredMarkOptional()
 						}
 						f.Body(func() {
-							f.Item("Name").Required().Help("help").Body(func() { Input(c, &s1) })
+							f.Item("Name").Required().Help("help").Body(func() { Input(c, s1) })
 							nick = f.Item("Nick").Tooltip("tip")
-							nick.Body(func() { Input(c, &s2) })
+							nick.Body(func() { Input(c, s2) })
 						})
 					}
 					if viaDefaults {
@@ -928,11 +936,11 @@ func TestTextAreaDefaultRows(t *testing.T) {
 		{theme.ElementPlus(), 2*22 + 2*4},
 		{theme.Shadcn(), 64}, // min-h-16
 	} {
-		v := ""
+		v := NewSignal[string]("")
 		var w, wa *TextAreaW
 		d := p2dDriver(c.th, func(cx *Context) {
-			w = TextArea(cx, &v).Width(240)
-			wa = TextArea(cx, &v).AutoSize(1, 4).Width(240)
+			w = TextArea(cx, v).Width(240)
+			wa = TextArea(cx, v).AutoSize(1, 4).Width(240)
 		})
 		if w.rows != 2 {
 			t.Fatalf("default rows %d", w.rows)
@@ -950,18 +958,21 @@ func TestTextAreaDefaultRows(t *testing.T) {
 // fall back to the "Input" key ('otp' / 'inputSearch' → 'input');
 // TextArea reads only its own key.
 func TestVariantDefaultsFallback(t *testing.T) {
-	a, o, i1, i2 := "", "", "", ""
+	a := NewSignal[string]("")
+	o := NewSignal[string]("")
+	i1 := NewSignal[string]("")
+	i2 := NewSignal[string]("")
 	var ta *TextAreaW
 	var otp *OTPW
 	var s1, s2 *SearchW
 	p2dDriver(theme.AntDesign(), func(c *Context) {
 		ConfigProvider(c).Defaults("Input", Props{"variant": "filled"}).Body(func() {
-			ta = TextArea(c, &a)
-			otp = OTP(c, &o, 4)
-			s1 = Search(c, &i1)
+			ta = TextArea(c, a)
+			otp = OTP(c, o, 4)
+			s1 = Search(c, i1)
 		})
 		ConfigProvider(c).Defaults("Search", Props{"variant": "underlined"}).Body(func() {
-			s2 = Search(c, &i2)
+			s2 = Search(c, i2)
 		})
 	})
 	if ta.variant != "" {
@@ -978,21 +989,21 @@ func TestVariantDefaultsFallback(t *testing.T) {
 // TestSliderVerticalReverseKeys: rc-slider "ttb" (vertical reverse):
 // Up and Right decrease, Down and Left increase.
 func TestSliderVerticalReverseKeys(t *testing.T) {
-	v := 50.0
+	v := NewSignal[float64](50.0)
 	var w *SliderW
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		w = Slider(c, &v, 0, 100).Vertical(200).Reverse().A11yLabel("s")
+		w = Slider(c, v, 0, 100).Vertical(200).Reverse().A11yLabel("s")
 	})
 	d.Click(b1bRect(d, w.thumbs[0].id).Center())
-	v = 50
+	v.Set(50)
 	d.Frame()
 	for _, k := range []struct {
 		key  input.Key
 		want float64
 	}{{input.KeyUp, 49}, {input.KeyDown, 50}, {input.KeyRight, 49}, {input.KeyLeft, 50}} {
 		d.Key(k.key, 0)
-		if v != k.want {
-			t.Fatalf("%v → %v, want %v", k.key, v, k.want)
+		if v.Peek() != k.want {
+			t.Fatalf("%v → %v, want %v", k.key, v.Peek(), k.want)
 		}
 	}
 }
@@ -1005,16 +1016,16 @@ func TestUploadReplaceKeepsOldSlice(t *testing.T) {
 	if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	files := make([]UploadFile, 1, 4)
-	files[0] = UploadFile{Name: "old.txt", Status: "done"}
-	kept := files
+	files := NewSignal[[]UploadFile](make([]UploadFile, 1, 4))
+	files.Peek()[0] = UploadFile{Name: "old.txt", Status: "done"}
+	kept := files.Peek()
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		Upload(c, &files).MaxCount(1).Picker(func(string, bool, bool) ([]string, error) { return []string{p}, nil })
+		Upload(c, files).MaxCount(1).Picker(func(string, bool, bool) ([]string, error) { return []string{p}, nil })
 	})
 	if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 		t.Fatal(err)
 	}
-	p2dWait(t, d, "replacement", func() bool { return len(files) == 1 && files[0].Name == "new.txt" })
+	p2dWait(t, d, "replacement", func() bool { return len(files.Peek()) == 1 && files.Peek()[0].Name == "new.txt" })
 	if kept[0].Name != "old.txt" {
 		t.Fatalf("old slice overwritten: %+v", kept[0])
 	}
@@ -1025,10 +1036,10 @@ func TestUploadReplaceKeepsOldSlice(t *testing.T) {
 func TestRadioDarkDotAndBlockCentre(t *testing.T) {
 	th := theme.AntDesign(theme.Dark())
 	white := theme.Hex("#ffffff")
-	v := "a"
+	v := NewSignal[string]("a")
 	var g *RadioGroupW
 	d := p2dDriver(th, func(c *Context) {
-		Column(c, func() { g = RadioGroup(c, &v, Opts("a", "b")).Block() }, layout.W(400))
+		Column(c, func() { g = RadioGroup(c, v, Opts("a", "b")).Block() }, layout.W(400))
 	})
 	dot := false
 	for _, op := range d.r.List().Ops {

@@ -160,7 +160,10 @@ func (w *SelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNe
 func (w *SelectW) finishRich(ed *node) {
 	c, st := w.c, w.st
 	e := w.rx.engine(c, w.n.id, w.opts, w.search)
-	e.val, e.qp, e.anchor, e.hostSrch = w.val, &st.query, w.n.id, w.search
+	e.val = w.val
+	e.qp = &st.query
+	e.anchor = w.n.id
+	e.hostSrch = w.search
 	e.listName = popupName(c, w.n, w.placeholder)
 	w.eng = e
 	e.prepare()
@@ -172,8 +175,8 @@ func (w *SelectW) finishRich(ed *node) {
 		st.listShown = true
 	}
 	if w.ia.Clicked {
-		if r := c.rects[w.n.id]; w.allowClear && *w.val != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
-			*w.val = ""
+		if r := c.rects[w.n.id]; w.allowClear && w.val.Get(w.c) != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
+			w.val.Set("")
 			w.changed = true
 			es.pop.open = false
 		} else if !es.pop.open || !w.search {
@@ -285,7 +288,10 @@ func (w *MultiSelectW) Created() (string, bool) { w.z.run(); return w.created, w
 func (w *MultiSelectW) finishRich() {
 	c := w.c
 	e := w.rx.engine(c, w.box.n.id, w.opts, w.box.search)
-	e.box, e.multiple, e.vals, e.forced = w.box, true, w.val, w.forced
+	e.box = w.box
+	e.multiple = true
+	e.vals = w.val
+	e.forced = w.forced
 	e.qp, e.anchor = &w.box.st.query, w.box.n.id
 	w.eng = e
 	e.st.pop.open = w.st.pop.open

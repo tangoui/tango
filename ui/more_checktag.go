@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
+	"slices"
 )
 
 // ---------------------------------------------------------------------------
@@ -21,7 +22,8 @@ type CheckableTagW struct {
 	c        *Context
 	n        *node
 	label    string
-	val      *bool
+	val      *Signal[bool]
+	checked  bool
 	ic       *icon.Icon
 	typ      string
 	disabled bool
@@ -32,8 +34,14 @@ type CheckableTagW struct {
 
 // CheckableTag adds a tag bound to *checked; clicking (or Enter/Space when
 // focused) toggles it.
-func CheckableTag(c *Context, label string, checked *bool) *CheckableTagW {
-	w := &CheckableTagW{c: c, label: label, val: checked}
+func CheckableTag(c *Context, label string, checked *Signal[bool]) *CheckableTagW {
+	w := checkableTag(c, label, checked.Get(c))
+	w.val = checked
+	return w
+}
+
+func checkableTag(c *Context, label string, checked bool) *CheckableTagW {
+	w := &CheckableTagW{c: c, label: label, checked: checked}
 	w.n = c.add("checktag", label)
 	w.n.ln.NoStretch = true
 	w.n.ln.AlignSelf = layout.AlignAuto
@@ -49,7 +57,7 @@ func CheckableTag(c *Context, label string, checked *bool) *CheckableTagW {
 func (w *CheckableTagW) A11yLabel(s string) *CheckableTagW { w.n.setName(s); return w }
 
 func (w *CheckableTagW) semantics(s *a11y.Node) {
-	if *w.val {
+	if w.checked {
 		s.States |= a11y.Pressed
 	}
 }
@@ -74,15 +82,17 @@ func (w *CheckableTagW) Disabled(on bool) *CheckableTagW {
 func (w *CheckableTagW) Changed() bool { w.z.run(); return w.changed }
 
 // Checked reports the current value.
-func (w *CheckableTagW) Checked() bool { w.z.run(); return *w.val }
+func (w *CheckableTagW) Checked() bool { w.z.run(); return w.checked }
 
 func (w *CheckableTagW) isDisabled() bool { return w.disabled || w.n.disabled }
 
 func (w *CheckableTagW) finish() {
 	if w.ia.Clicked && !w.isDisabled() {
-		*w.val = !*w.val
+		w.checked = !w.checked
+		if w.val != nil {
+			w.val.Set(w.checked)
+		}
 		w.changed = true
-		w.c.invalid = true
 	}
 }
 
@@ -112,7 +122,7 @@ func (w *CheckableTagW) measure(_, _ float32) geom.Size {
 
 func (w *CheckableTagW) colors() (bg, fg theme.Color) {
 	th := w.c.Theme
-	on := *w.val
+	on := w.checked
 	dis := w.isDisabled()
 	pressed := w.ia.Pressed
 	hov := w.ia.Hovered
@@ -206,7 +216,7 @@ type CheckableTagGroupW struct {
 
 	c        *Context
 	n        *node
-	sel      *[]string
+	sel      *Signal[[]string]
 	opts     []Option
 	multiple bool
 	disabled bool
@@ -222,7 +232,7 @@ type CheckableTagGroupW struct {
 //
 // ConfigProvider.Defaults("CheckableTagGroup", ...) keys: "multiple"
 // (bool).
-func CheckableTagGroup(c *Context, selected *[]string, opts []Option) *CheckableTagGroupW {
+func CheckableTagGroup(c *Context, selected *Signal[[]string], opts []Option) *CheckableTagGroupW {
 	g := &CheckableTagGroupW{c: c, sel: selected, opts: opts, multiple: Prop(c, "CheckableTagGroup", "multiple", false)}
 	g.n = c.add("checktaggroup", "")
 	g.n.setRole(a11y.RoleGroup)
@@ -254,39 +264,32 @@ func (g *CheckableTagGroupW) build() {
 	}
 	var cur []string
 	if g.sel != nil {
-		cur = *g.sel
+		cur = g.sel.Get(g.c)
 	}
 	for _, o := range g.opts {
-		on := false
-		for _, v := range cur {
-			if v == o.Value {
-				on = true
-			}
-		}
-		was := on
-		t := CheckableTag(c, o.Label, &on)
+		t := checkableTag(c, o.Label, contains(cur, o.Value))
 		if o.Disabled {
 			t.Disabled(true)
 		}
-		if !t.Changed() || on == was || g.sel == nil {
+		if !t.Changed() || g.sel == nil {
 			continue
 		}
 		g.changed = true
 		switch {
-		case !g.multiple && on:
-			*g.sel = []string{o.Value}
+		case !g.multiple && t.checked:
+			g.sel.Set([]string{o.Value})
 		case !g.multiple:
-			*g.sel = nil
-		case on:
-			*g.sel = append(*g.sel, o.Value)
+			g.sel.Set(nil)
+		case t.checked:
+			g.sel.Set(append(slices.Clone(g.sel.Get(g.c)), o.Value))
 		default:
-			out := (*g.sel)[:0:0]
-			for _, v := range *g.sel {
+			out := (g.sel.Get(g.c))[:0:0]
+			for _, v := range g.sel.Get(g.c) {
 				if v != o.Value {
 					out = append(out, v)
 				}
 			}
-			*g.sel = out
+			g.sel.Set(out)
 		}
 	}
 }

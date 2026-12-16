@@ -71,8 +71,8 @@ func logViewDriver(buf *LogBuffer, opts ...func(*LogViewW)) (*Driver, **LogViewW
 func TestLogViewSearchAndNavigate(t *testing.T) {
 	buf := NewLogBuffer(0)
 	buf.Append("INFO a conn here", "ERROR conn reset", "plain", "conn conn")
-	q := "conn"
-	d, w := logViewDriver(buf, func(w *LogViewW) { w.Query(&q) })
+	q := NewSignal[string]("conn")
+	d, w := logViewDriver(buf, func(w *LogViewW) { w.Query(q) })
 	if n := (*w).Matches(); n != 4 {
 		t.Fatalf("matches = %d, want 4", n)
 	}
@@ -92,7 +92,7 @@ func TestLogViewSearchAndNavigate(t *testing.T) {
 	if _, ok := d.FindText("4/4"); !ok {
 		t.Error("previous wraps around to 4/4")
 	}
-	q = "nothing"
+	q.Set("nothing")
 	d.Frame()
 	if _, ok := d.FindText("无匹配"); !ok {
 		t.Error("no match text")
@@ -129,10 +129,10 @@ func TestLogViewFollowsUntilScrolledUp(t *testing.T) {
 	for i := 0; i < 200; i++ {
 		buf.Append(fmt.Sprintf("line %d", i))
 	}
-	follow := true
+	follow := NewSignal[bool](true)
 	var w *LogViewW
 	d := NewDriver(func(c *Context) {
-		w = LogView(c, buf).Height(300).Follow(&follow).NoToolbar()
+		w = LogView(c, buf).Height(300).Follow(follow).NoToolbar()
 		w.z.run()
 	}, DriverOptions{Width: 800, Height: 400})
 	d.Frame()
@@ -148,7 +148,7 @@ func TestLogViewFollowsUntilScrolledUp(t *testing.T) {
 	}
 	d.Scroll(geom.Pt(300, 150), -200)
 	d.Frame()
-	if follow {
+	if follow.Peek() {
 		t.Fatal("scrolling up stops following")
 	}
 	off := w.v.sb.s.off.Y
@@ -160,7 +160,7 @@ func TestLogViewFollowsUntilScrolledUp(t *testing.T) {
 	d.Key(input.KeyEnd, 0) // not focused: no effect
 	d.Scroll(geom.Pt(300, 150), 100000)
 	d.Frame()
-	if !follow {
+	if !follow.Peek() {
 		t.Error("scrolling back to the bottom follows again")
 	}
 }
@@ -195,10 +195,10 @@ func TestLogViewSelectCopy(t *testing.T) {
 func TestLogViewWrapRows(t *testing.T) {
 	buf := NewLogBuffer(0)
 	buf.Append(strings.Repeat("x", 500), "short")
-	wrap := true
+	wrap := NewSignal[bool](true)
 	var w *LogViewW
 	d := NewDriver(func(c *Context) {
-		w = LogView(c, buf).Height(300).Wrap(&wrap).NoToolbar()
+		w = LogView(c, buf).Height(300).Wrap(wrap).NoToolbar()
 		w.z.run()
 	}, DriverOptions{Width: 400, Height: 400})
 	d.Frame()
@@ -207,7 +207,7 @@ func TestLogViewWrapRows(t *testing.T) {
 	if rows := w.v.rows(); rows != (500+cols-1)/cols+1 {
 		t.Errorf("rows = %d with %d columns", rows, cols)
 	}
-	wrap = false
+	wrap.Set(false)
 	d.Frame()
 	if w.v.rows() != 2 {
 		t.Errorf("unwrapped rows = %d", w.v.rows())
@@ -244,10 +244,10 @@ func TestLogViewLimitKeepsPosition(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		buf.Append(fmt.Sprintf("line %d", i))
 	}
-	follow := false
+	follow := NewSignal[bool](false)
 	var w *LogViewW
 	d := NewDriver(func(c *Context) {
-		w = LogView(c, buf).Height(300).Follow(&follow).NoToolbar()
+		w = LogView(c, buf).Height(300).Follow(follow).NoToolbar()
 		w.z.run()
 	}, DriverOptions{Width: 800, Height: 400})
 	d.Frame()
@@ -264,17 +264,17 @@ func TestLogViewLimitKeepsPosition(t *testing.T) {
 	if got := top(); got != before {
 		t.Errorf("top line moved from %q to %q", before, got)
 	}
-	if follow {
+	if follow.Peek() {
 		t.Error("dropping lines must not turn following on")
 	}
-	follow = true
+	follow.Set(true)
 	d.Frame()
 	for i := 0; i < 10; i++ {
 		buf.Append(fmt.Sprintf("more %d", i))
 	}
 	d.Frame()
 	d.Frame()
-	if !follow || !w.v.atBottom() {
+	if !follow.Peek() || !w.v.atBottom() {
 		t.Error("a following view stays at the bottom while old lines drop")
 	}
 }

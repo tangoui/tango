@@ -11,10 +11,10 @@ import (
 // TestColorPickerHSBFormat: Format("hsb") shows hsb() text, Ant's panel
 // edits hue / saturation / brightness, and Element accepts typed hsb text.
 func TestColorPickerHSBFormat(t *testing.T) {
-	col := theme.Hex("#3366cc") // hsb(220, 75%, 80%)
+	col := NewSignal[theme.Color](theme.Hex("#3366cc")) // hsb(220, 75%, 80%)
 	var w *ColorPickerW
 	d := NewDriver(func(c *Context) {
-		w = ColorPicker(c, &col).Format("hsb").ShowText().Open()
+		w = ColorPicker(c, col).Format("hsb").ShowText().Open()
 	}, DriverOptions{Width: 600, Height: 700})
 	d.Frame()
 	d.Frame()
@@ -29,17 +29,17 @@ func TestColorPickerHSBFormat(t *testing.T) {
 	d.Frame()
 	d.Key(input.KeyA, input.ModCtrl|input.ModMeta)
 	d.Type("40")
-	if h := theme.ToHSV(col); h.V < .39 || h.V > .41 || h.H < 219 || h.H > 221 {
-		t.Fatalf("brightness typed -> %v (%+v)", col, h)
+	if h := theme.ToHSV(col.Peek()); h.V < .39 || h.V > .41 || h.H < 219 || h.H > 221 {
+		t.Fatalf("brightness typed -> %v (%+v)", col.Peek(), h)
 	}
 	if w.Format("hsv"); w.text() != "hsv(220, 75%, 40%)" {
 		t.Fatalf("hsv text = %q", w.text())
 	}
 
 	// Element: the value field shows hsb text and parses it.
-	col2 := theme.Hex("#ff0000")
+	col2 := NewSignal[theme.Color](theme.Hex("#ff0000"))
 	var w2 *ColorPickerW
-	d2 := NewDriver(func(c *Context) { w2 = ColorPicker(c, &col2).Format("hsb").Open() }, DriverOptions{Width: 600, Height: 700, Theme: theme.ElementPlus()})
+	d2 := NewDriver(func(c *Context) { w2 = ColorPicker(c, col2).Format("hsb").Open() }, DriverOptions{Width: 600, Height: 700, Theme: theme.ElementPlus()})
 	d2.Frame()
 	d2.Frame()
 	if w2.st.bufs[0] != "hsb(0, 100%, 100%)" {
@@ -51,21 +51,21 @@ func TestColorPickerHSBFormat(t *testing.T) {
 	d2.Type("hsb(120, 100%, 50%)")
 	d2.Key(input.KeyEnter, 0)
 	d2.ClickLabel(ZhCN.OK)
-	if col2 != theme.Hex("#008000") {
-		t.Fatalf("element hsb typed -> %v", col2)
+	if col2.Peek() != theme.Hex("#008000") {
+		t.Fatalf("element hsb typed -> %v", col2.Peek())
 	}
 }
 
 // TestColorPickerPresetGroups: titled groups, each a radio group; Ant's
 // titles collapse / expand their swatches (Closed starts collapsed).
 func TestColorPickerPresetGroups(t *testing.T) {
-	col := theme.Hex("#000000")
+	col := NewSignal[theme.Color](theme.Hex("#000000"))
 	groups := []ColorPresetGroup{
 		{Label: "主色", Colors: []theme.Color{theme.Hex("#1677ff"), theme.Hex("#52c41a")}},
 		{Label: "最近使用", Colors: []theme.Color{theme.Hex("#fa8c16")}, Closed: true},
 	}
 	d := NewDriver(func(c *Context) {
-		ColorPicker(c, &col).PresetGroups(groups...).Open()
+		ColorPicker(c, col).PresetGroups(groups...).Open()
 	}, DriverOptions{Width: 600, Height: 800})
 	d.EnableAccessibility()
 	d.Settle()
@@ -80,8 +80,8 @@ func TestColorPickerPresetGroups(t *testing.T) {
 		t.Fatalf("closed group header %+v", hd)
 	}
 	d.ClickLabel("#52C41A")
-	if col != theme.Hex("#52c41a") {
-		t.Fatalf("preset click -> %v", col)
+	if col.Peek() != theme.Hex("#52c41a") {
+		t.Fatalf("preset click -> %v", col.Peek())
 	}
 	// Open the second group with the keyboard.
 	d.PerformAction(hd.ID, a11y.Focus, "")
@@ -94,8 +94,8 @@ func TestColorPickerPresetGroups(t *testing.T) {
 		t.Fatal("second group not a radio group")
 	}
 	d.ClickLabel("#FA8C16")
-	if col != theme.Hex("#fa8c16") {
-		t.Fatalf("second group preset -> %v", col)
+	if col.Peek() != theme.Hex("#fa8c16") {
+		t.Fatalf("second group preset -> %v", col.Peek())
 	}
 	// Collapsing the first group hides its swatches.
 	if r, ok := d.FindText("主色"); ok {
@@ -106,9 +106,9 @@ func TestColorPickerPresetGroups(t *testing.T) {
 	}
 
 	// Element shows every group with its title.
-	col3 := theme.Hex("#000000")
+	col3 := NewSignal[theme.Color](theme.Hex("#000000"))
 	d3 := NewDriver(func(c *Context) {
-		ColorPicker(c, &col3).PresetGroups(groups...).Open()
+		ColorPicker(c, col3).PresetGroups(groups...).Open()
 	}, DriverOptions{Width: 600, Height: 800, Theme: theme.ElementPlus()})
 	d3.Settle()
 	if _, ok := d3.FindText("最近使用"); !ok {

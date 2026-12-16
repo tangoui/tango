@@ -45,7 +45,7 @@ type RangePickerW struct {
 
 	c          *Context
 	n          *node
-	val        *[2]time.Time
+	val        *Signal[[2]time.Time]
 	st         *dtRangeState
 	ph         [2]string // explicit placeholders (phSet)
 	phSet      bool
@@ -79,7 +79,7 @@ type RangePickerW struct {
 // ranges. Each end can also be typed: printable keys edit the active end in
 // place; Enter (or leaving the field) applies valid text, invalid text is
 // dropped.
-func RangePicker(c *Context, val *[2]time.Time) *RangePickerW {
+func RangePicker(c *Context, val *Signal[[2]time.Time]) *RangePickerW {
 	w := &RangePickerW{c: c, val: val, loc: c.Locale(), sep: c.Locale().RangeSeparator, format: "2006-01-02", status: c.itemStatus, allowClear: true, size: c.defaultSize()}
 	w.n = c.add("rangepicker", "")
 	// ConfigProvider.Defaults("RangePicker", ...): "format", "separator",
@@ -131,7 +131,7 @@ func (w *RangePickerW) semantics(s *a11y.Node) {
 		s.Name = ph[0] + " " + w.sep + " " + ph[1]
 	}
 	if w.hasValue() {
-		s.Value = w.show(w.val[0]) + " " + w.sep + " " + w.show(w.val[1])
+		s.Value = w.show(w.val.Get(w.c)[0]) + " " + w.sep + " " + w.show(w.val.Get(w.c)[1])
 	}
 	if w.status == "error" {
 		s.States |= a11y.Invalid
@@ -236,8 +236,8 @@ func (w *RangePickerW) parse(s string) (time.Time, bool) {
 		d, ok = p2aParsePeriod(loc, s, w.picker, w.layout(), loc.WeekStart)
 	} else {
 		tz := w.c.now.Location()
-		if !w.val[0].IsZero() {
-			tz = w.val[0].Location()
+		if !w.val.Get(w.c)[0].IsZero() {
+			tz = w.val.Get(w.c)[0].Location()
 		}
 		d, ok = dtParse(s, w.layout(), tz)
 		if ok && !w.showTime {
@@ -253,7 +253,7 @@ func (w *RangePickerW) parse(s string) (time.Time, bool) {
 // shown returns the ends the trigger displays.
 func (w *RangePickerW) shown() [2]time.Time {
 	st := w.st
-	vals := *w.val
+	vals := w.val.Get(w.c)
 	switch {
 	case !st.pop.open:
 	case w.periods():
@@ -320,7 +320,8 @@ func (w *RangePickerW) follow(d time.Time) {
 
 // core returns the period panel engine (Picker) over the picker state.
 func (w *RangePickerW) core() *DatePickerPanelW {
-	return &DatePickerPanelW{c: w.c, val: &w.val[0], end: &w.val[1], ranged: true, picker: w.picker,
+	value := w.val.Get(w.c)
+	return &DatePickerPanelW{c: w.c, val: draftSignal(value[0]), end: draftSignal(value[1]), ranged: true, picker: w.picker,
 		disabled: w.disabledFn, st: &w.st.fp, ids: &w.ids, bounds: w.bounds, noOrder: w.noOrder,
 		onRange: func(a, b time.Time) { w.set([2]time.Time{a, b}) }}
 }
@@ -364,7 +365,9 @@ func (w *RangePickerW) Changed() bool { w.z.run(); return w.changed }
 
 func (w *RangePickerW) isDisabled() bool { return w.disabled || w.n.disabled }
 
-func (w *RangePickerW) hasValue() bool { return !w.val[0].IsZero() || !w.val[1].IsZero() }
+func (w *RangePickerW) hasValue() bool {
+	return !w.val.Get(w.c)[0].IsZero() || !w.val.Get(w.c)[1].IsZero()
+}
 
 // segment returns which half of the trigger x falls into (the start input
 // is at the inline start: the right half in RTL).
@@ -381,24 +384,24 @@ func (w *RangePickerW) openAt(seg int) {
 	st.pop.open = true
 	st.active = seg
 	st.pick, st.a = 0, time.Time{}
-	if seg == 1 && !w.val[0].IsZero() {
-		st.pick, st.a = 1, w.val[0]
+	if seg == 1 && !w.val.Get(w.c)[0].IsZero() {
+		st.pick, st.a = 1, w.val.Get(w.c)[0]
 	}
-	st.draft = *w.val
-	base := w.val[0]
+	st.draft = w.val.Get(w.c)
+	base := w.val.Get(w.c)[0]
 	if base.IsZero() {
 		base = w.c.now
 	}
 	st.view = dtMonthStart(base)
 	st.cursor = dtDay(base)
-	if seg == 1 && !w.val[1].IsZero() {
-		st.cursor = dtDay(w.val[1])
+	if seg == 1 && !w.val.Get(w.c)[1].IsZero() {
+		st.cursor = dtDay(w.val.Get(w.c)[1])
 	}
 	if w.periods() {
 		lvl := fillViewLevel(w.picker)
 		st.fp = fillDPState{has: true, picker: w.picker, mode: lvl, view: fillAnchor(base, lvl)}
-		if seg == 1 && !w.val[0].IsZero() {
-			st.fp.rangeStart = w.val[0]
+		if seg == 1 && !w.val.Get(w.c)[0].IsZero() {
+			st.fp.rangeStart = w.val.Get(w.c)[0]
 		}
 	}
 	w.c.invalid = true
@@ -427,8 +430,8 @@ func (w *RangePickerW) pickDay(d time.Time) {
 }
 
 func (w *RangePickerW) set(v [2]time.Time) {
-	if !v[0].Equal(w.val[0]) || !v[1].Equal(w.val[1]) {
-		*w.val = v
+	if !v[0].Equal(w.val.Get(w.c)[0]) || !v[1].Equal(w.val.Get(w.c)[1]) {
+		w.val.Set(v)
 		w.changed = true
 	}
 	w.st.pop.open = false
@@ -460,7 +463,7 @@ func (w *RangePickerW) finish() {
 		return
 	}
 	if w.ia.Clicked && w.allowClear && w.hasValue() && w.st.clearR.Expand(3).Contains(c.pointerPos()) {
-		*w.val = [2]time.Time{}
+		w.val.Set([2]time.Time{})
 		w.changed = true
 		st.pop.open = false
 		c.invalid = true
@@ -586,7 +589,7 @@ func (w *RangePickerW) panel() {
 				w.presetList()
 			}
 			nav := func(m int) { st.view = dtAddMonths(st.view, m); c.invalid = true }
-			selA, selB := w.val[0], w.val[1]
+			selA, selB := w.val.Get(w.c)[0], w.val.Get(w.c)[1]
 			if w.showTime {
 				selA, selB = st.draft[0], st.draft[1]
 			}

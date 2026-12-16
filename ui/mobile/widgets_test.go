@@ -277,10 +277,10 @@ func TestPickerWheelSnaps(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		opts = append(opts, ui.Option{Label: fmt.Sprint("item ", i), Value: fmt.Sprint(i)})
 	}
-	val := []string{"0"}
+	val := ui.NewSignal[[]string]([]string{"0"})
 	changes := 0
 	d := phone(func(c *ui.Context) {
-		if PickerView(c, [][]ui.Option{opts}, &val).Changed() {
+		if PickerView(c, [][]ui.Option{opts}, val).Changed() {
 			changes++
 		}
 	}, true)
@@ -296,8 +296,8 @@ func TestPickerWheelSnaps(t *testing.T) {
 	f.hold(200 * time.Millisecond)
 	f.up()
 	run(d, 2*time.Second)
-	if val[0] != "2" || changes != 1 {
-		t.Fatalf("slow drag: %v (%d changes)", val, changes)
+	if val.Peek()[0] != "2" || changes != 1 {
+		t.Fatalf("slow drag: %v (%d changes)", val.Peek(), changes)
 	}
 	// A fast flick travels further and still lands exactly on a row.
 	f.down(geom.Pt(200, cy+ih))
@@ -305,29 +305,29 @@ func TestPickerWheelSnaps(t *testing.T) {
 	f.up()
 	run(d, 3*time.Second)
 	var k int
-	fmt.Sscan(val[0], &k)
+	fmt.Sscan(val.Peek()[0], &k)
 	if k <= 4 {
-		t.Fatalf("flick only reached %v", val)
+		t.Fatalf("flick only reached %v", val.Peek())
 	}
 	// Tap the row below the centre: it scrolls into the centre.
 	f.down(geom.Pt(200, cy+ih))
 	f.up()
 	run(d, 2*time.Second)
 	var k2 int
-	fmt.Sscan(val[0], &k2)
+	fmt.Sscan(val.Peek()[0], &k2)
 	if k2 != k+1 {
 		t.Fatalf("tap below: %d -> %d", k, k2)
 	}
 	// Pull past the top: rubber band, then back to the first row.
-	val = []string{"1"}
+	val.Set([]string{"1"})
 	d.Frame()
 	f.down(geom.Pt(200, cy))
 	f.move(geom.Pt(200, cy+5*ih), 8, 30*time.Millisecond)
 	f.hold(100 * time.Millisecond)
 	f.up()
 	run(d, 2*time.Second)
-	if val[0] != "0" {
-		t.Fatalf("overscroll: %v", val)
+	if val.Peek()[0] != "0" {
+		t.Fatalf("overscroll: %v", val.Peek())
 	}
 }
 
@@ -336,11 +336,11 @@ func TestCascadeAndDatePicker(t *testing.T) {
 		{Label: "浙江", Value: "zj", Children: []ui.CascaderOption{{Label: "杭州", Value: "hz"}, {Label: "宁波", Value: "nb"}}},
 		{Label: "江苏", Value: "js", Children: []ui.CascaderOption{{Label: "南京", Value: "nj"}}},
 	}
-	val := []string{"zj", "nb"}
-	date := time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC)
+	val := ui.NewSignal[[]string]([]string{"zj", "nb"})
+	date := ui.NewSignal[time.Time](time.Date(2026, 1, 31, 0, 0, 0, 0, time.UTC))
 	d := phone(func(c *ui.Context) {
-		CascadePickerView(c, tree, &val).Show()
-		DatePickerView(c, &date, PrecisionDay).Show()
+		CascadePickerView(c, tree, val).Show()
+		DatePickerView(c, date, PrecisionDay).Show()
 	}, false)
 	d.Frame()
 	d.Frame()
@@ -350,15 +350,15 @@ func TestCascadeAndDatePicker(t *testing.T) {
 	// Tap the province below: 江苏; the city column follows.
 	d.Click(geom.Pt(50, cy+ih))
 	d.Settle()
-	if val[0] != "js" || val[1] != "nj" {
-		t.Fatalf("cascade: %v", val)
+	if val.Peek()[0] != "js" || val.Peek()[1] != "nj" {
+		t.Fatalf("cascade: %v", val.Peek())
 	}
 	// Month 1 → 2 clamps the day to the 28th.
 	h := ih * float32(th.PickerVisible)
 	d.Click(geom.Pt(195, h+cy+ih))
 	d.Settle()
-	if date.Month() != 2 || date.Day() != 28 {
-		t.Fatalf("date: %v", date)
+	if date.Peek().Month() != 2 || date.Peek().Day() != 28 {
+		t.Fatalf("date: %v", date.Peek())
 	}
 }
 
@@ -412,12 +412,12 @@ func TestPopupActionSheetDialog(t *testing.T) {
 }
 
 func TestStepperTabsTabBar(t *testing.T) {
-	v := 1.0
+	v := ui.NewSignal[float64](1.0)
 	active := 0
 	tab := "home"
 	var bar ui.ID
 	d := phone(func(c *ui.Context) {
-		Stepper(c, &v).Min(0).Max(3)
+		Stepper(c, v).Min(0).Max(3)
 		Tabs(c, []string{"一", "二", "三"}, &active).Swipeable().Body(func(i int) {
 			ui.Div(c, layout.H(300)).Body(func() { ui.Text(c, fmt.Sprint("pane ", i)) })
 		})
@@ -429,12 +429,12 @@ func TestStepperTabsTabBar(t *testing.T) {
 	d.Click(plus)
 	d.Click(plus)
 	d.Click(plus)
-	if v != 3 {
-		t.Fatalf("stepper max: %v", v)
+	if v.Peek() != 3 {
+		t.Fatalf("stepper max: %v", v.Peek())
 	}
 	d.Click(geom.Pt(10, 22))
-	if v != 2 {
-		t.Fatalf("stepper minus: %v", v)
+	if v.Peek() != 2 {
+		t.Fatalf("stepper minus: %v", v.Peek())
 	}
 	// Swipe the content left: next tab.
 	f := newFinger(t, d)

@@ -349,7 +349,7 @@ func TestShad2dSettingDrawer(t *testing.T) {
 		t.Fatalf("layout = %q", s.Layout)
 	}
 	var cfg ProLayoutConfig
-	s.FixedHeader = false
+	s.FixedHeader.Set(false)
 	s.Apply(&cfg)
 	if cfg.Layout != "top" || !cfg.NoFixedHeader {
 		t.Fatalf("Apply: %+v", cfg)

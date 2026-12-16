@@ -360,11 +360,11 @@ func TestA11yNavCommand(t *testing.T) {
 }
 
 func TestA11yNavToggle(t *testing.T) {
-	bold := true
-	align := []string{"c"}
+	bold := NewSignal[bool](true)
+	align := NewSignal[[]string]([]string{"c"})
 	d := NewDriver(func(c *Context) {
-		Toggle(c, "Bold", &bold)
-		ToggleGroup(c, &align, []Option{{Label: "Left", Value: "l"}, {Label: "Center", Value: "c"}, {Label: "Right", Value: "r"}}).
+		Toggle(c, "Bold", bold)
+		ToggleGroup(c, align, []Option{{Label: "Left", Value: "l"}, {Label: "Center", Value: "c"}, {Label: "Right", Value: "r"}}).
 			Single().A11yLabel("Align")
 		Kbd(c, "Ctrl K")
 	}, DriverOptions{Width: 600})
@@ -378,7 +378,7 @@ func TestA11yNavToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if bold || mustNode(t, d, a11y.RoleButton, "Bold").States.Has(a11y.Pressed) {
+	if bold.Peek() || mustNode(t, d, a11y.RoleButton, "Bold").States.Has(a11y.Pressed) {
 		t.Fatal("press did not release the toggle")
 	}
 	mustNode(t, d, a11y.RoleRadioGroup, "Align")
@@ -396,8 +396,8 @@ func TestA11yNavToggle(t *testing.T) {
 		t.Fatalf("Right: %v", f)
 	}
 	d.Key(input.KeySpace, 0)
-	if len(align) != 1 || align[0] != "r" {
-		t.Fatalf("Space chose %v", align)
+	if len(align.Peek()) != 1 || align.Peek()[0] != "r" {
+		t.Fatalf("Space chose %v", align.Peek())
 	}
 	d.Key(input.KeyTab, 0)
 	if f := d.A11yFocused(); f != nil && f.Role == a11y.RoleRadio {

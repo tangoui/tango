@@ -85,8 +85,8 @@ func TestA11yTree(t *testing.T) {
 }
 
 func TestA11yCalendar(t *testing.T) {
-	day := time.Date(2024, 5, 15, 0, 0, 0, 0, time.UTC)
-	d := NewDriver(func(c *Context) { Calendar(c, &day).Card() }, DriverOptions{Width: 600, Height: 600})
+	day := NewSignal[time.Time](time.Date(2024, 5, 15, 0, 0, 0, 0, time.UTC))
+	d := NewDriver(func(c *Context) { Calendar(c, day).Card() }, DriverOptions{Width: 600, Height: 600})
 	d.EnableAccessibility()
 	loc := d.Runner().Context().Locale()
 	name := loc.Date(2024, 5, 15)
@@ -94,7 +94,7 @@ func TestA11yCalendar(t *testing.T) {
 	if !cell.States.Has(a11y.Selected | a11y.Focusable) {
 		t.Fatalf("cell: %s", cell)
 	}
-	grid := mustNode(t, d, a11y.RoleGrid, dtMonthTitle(loc, day))
+	grid := mustNode(t, d, a11y.RoleGrid, dtMonthTitle(loc, day.Peek()))
 	if len(grid.Children) < 2 {
 		t.Fatalf("grid rows: %v", grid.Children)
 	}
@@ -119,8 +119,8 @@ func TestA11yCalendar(t *testing.T) {
 	}
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if day.Month() != 6 || day.Day() != 6 {
-		t.Fatalf("enter picked %v", day)
+	if day.Peek().Month() != 6 || day.Peek().Day() != 6 {
+		t.Fatalf("enter picked %v", day.Peek())
 	}
 	auditClean(t, d)
 }

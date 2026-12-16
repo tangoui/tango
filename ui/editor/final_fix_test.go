@@ -142,7 +142,7 @@ func TestFinalPickerCurrentReadOnly(t *testing.T) {
 			if pk == nil {
 				t.Fatal("picker not open")
 			}
-			pk.col = color.NRGBA{0, 255, 0, 255}
+			pk.col.Set(color.NRGBA{0, 255, 0, 255})
 			if persistent {
 				st.Options.ReadOnly = true
 			} else {

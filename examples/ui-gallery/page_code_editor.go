@@ -14,10 +14,10 @@ import (
 )
 
 type codeEditorDemo struct {
-	file        string
+	file        *ui.Signal[string]
 	large       bool
-	readOnly    bool
-	lineNumbers bool
+	readOnly    *ui.Signal[bool]
+	lineNumbers *ui.Signal[bool]
 	focusWanted bool
 	views       map[string]*editor.State
 }
@@ -27,15 +27,15 @@ func newCodeEditorDemo(large bool) *codeEditorDemo {
 	if large {
 		file = "app.ts"
 	}
-	return &codeEditorDemo{file: file, large: large, lineNumbers: true, focusWanted: true, views: map[string]*editor.State{}}
+	return &codeEditorDemo{file: ui.NewSignal[string](file), large: large, lineNumbers: ui.NewSignal[bool](true), focusWanted: true, views: map[string]*editor.State{}, readOnly: ui.NewSignal[bool](false)}
 }
 
 func (d *codeEditorDemo) activeState() *editor.State {
-	if st := d.views[d.file]; st != nil {
+	if st := d.views[d.file.Peek()]; st != nil {
 		return st
 	}
-	st := editor.NewView(editor.NewModel(d.file, codeEditorSample(d.file, d.large), editor.DefaultRegistry()), editortheme.Base("vs"))
-	d.views[d.file] = st
+	st := editor.NewView(editor.NewModel(d.file.Peek(), codeEditorSample(d.file.Peek(), d.large), editor.DefaultRegistry()), editortheme.Base("vs"))
+	d.views[d.file.Peek()] = st
 	return st
 }
 
@@ -47,47 +47,47 @@ func (d *codeEditorDemo) close() {
 }
 
 func (d *codeEditorDemo) status() string {
-	st := d.views[d.file]
+	st := d.views[d.file.Peek()]
 	if st == nil {
-		return d.file
+		return d.file.Peek()
 	}
 	snap := st.Snapshot()
 	pos := snap.PosOf(st.Primary().Head)
 	mode := "editable"
-	if d.readOnly {
+	if d.readOnly.Peek() {
 		mode = "read-only"
 	}
 	highlighted := st.Highlighter() != nil && st.Highlighter().Done(snap)
-	return fmt.Sprintf("%s | %s | Ln %d, Col %d | %d lines | %d bytes | %s | highlighted=%t", d.file, st.Model.Language(), pos.Line+1, snap.UTF16Col(pos.Line, pos.Col)+1, snap.LineCount(), snap.Len(), mode, highlighted)
+	return fmt.Sprintf("%s | %s | Ln %d, Col %d | %d lines | %d bytes | %s | highlighted=%t", d.file.Peek(), st.Model.Language(), pos.Line+1, snap.UTF16Col(pos.Line, pos.Col)+1, snap.LineCount(), snap.Len(), mode, highlighted)
 }
 
 func (d *codeEditorDemo) render(c *ui.Context) {
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			ui.Text(c, "文件")
-			if ui.Select(c, &d.file, ui.Opts("main.go", "app.ts", "script.py", "app.js")).A11yLabel("文件").Width(160).Changed() {
+			if ui.Select(c, d.file, ui.Opts("main.go", "app.ts", "script.py", "app.js")).A11yLabel("文件").Width(160).Changed() {
 				d.focusWanted = true
 			}
-			ui.Checkbox(c, "只读", &d.readOnly).Changed()
-			ui.Checkbox(c, "行号", &d.lineNumbers).Changed()
+			ui.Checkbox(c, "只读", d.readOnly).Changed()
+			ui.Checkbox(c, "行号", d.lineNumbers).Changed()
 			st := d.activeState()
-			st.Options.ReadOnly = d.readOnly
-			if ui.Button(c, "撤销").Disabled(d.readOnly).Clicked() {
+			st.Options.ReadOnly = d.readOnly.Get(c)
+			if ui.Button(c, "撤销").Disabled(d.readOnly.Get(c)).Clicked() {
 				st.Execute("undo", nil)
 				d.focusWanted = true
 			}
-			if ui.Button(c, "重做").Disabled(d.readOnly).Clicked() {
+			if ui.Button(c, "重做").Disabled(d.readOnly.Get(c)).Clicked() {
 				st.Execute("redo", nil)
 				d.focusWanted = true
 			}
 			if ui.Button(c, "恢复示例").Clicked() {
 				st.Close()
-				delete(d.views, d.file)
+				delete(d.views, d.file.Get(c))
 				d.focusWanted = true
 			}
 		}, layout.Gap(12), layout.Middle(), layout.WrapItems())
 		st := d.activeState()
-		st.Options.ReadOnly = d.readOnly
+		st.Options.ReadOnly = d.readOnly.Get(c)
 		st.Theme = editortheme.Base("vs")
 		if c.Theme.Dark {
 			st.Theme = editortheme.Base("vs-dark")
@@ -100,9 +100,9 @@ func (d *codeEditorDemo) render(c *ui.Context) {
 			}
 		}
 		ui.Column(c, func() {
-			view := editor.View(c, st).ReadOnly(d.readOnly).LineNumbers(d.lineNumbers)
-			view.Box().Semantics(a11y.RoleTextbox, "代码编辑器 "+d.file).A11yState(a11y.Multiline)
-			if d.readOnly {
+			view := editor.View(c, st).ReadOnly(d.readOnly.Get(c)).LineNumbers(d.lineNumbers.Get(c))
+			view.Box().Semantics(a11y.RoleTextbox, "代码编辑器 "+d.file.Get(c)).A11yState(a11y.Multiline)
+			if d.readOnly.Get(c) {
 				view.Box().A11yState(a11y.ReadOnly)
 			}
 			if d.focusWanted {

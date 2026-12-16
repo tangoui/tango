@@ -9,11 +9,11 @@ import (
 )
 
 func TestEntryMentionsTriggerInsert(t *testing.T) {
-	val := ""
+	val := NewSignal[string]("")
 	var w *MentionsW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Mentions(c, &val, Opts("Lucy", "Lily", "李雷")).Prefix("@", "#").Width(300)
+			w = Mentions(c, val, Opts("Lucy", "Lily", "李雷")).Prefix("@", "#").Width(300)
 		}, layout.Pad(20))
 	})
 	d.Frame()
@@ -31,10 +31,10 @@ func TestEntryMentionsTriggerInsert(t *testing.T) {
 	}
 	d.Key(input.KeyDown, 0)
 	d.Key(input.KeyEnter, 0)
-	if val != "hi @Lily " || w.IsOpen() {
-		t.Fatalf("insert: %q open=%v", val, w.IsOpen())
+	if val.Peek() != "hi @Lily " || w.IsOpen() {
+		t.Fatalf("insert: %q open=%v", val.Peek(), w.IsOpen())
 	}
-	if w.st.edit.cur != len([]rune(val)) {
+	if w.st.edit.cur != len([]rune(val.Peek())) {
 		t.Fatalf("caret %d", w.st.edit.cur)
 	}
 	d.Type("#")
@@ -51,8 +51,8 @@ func TestEntryMentionsTriggerInsert(t *testing.T) {
 	}
 	d.Type(" @")
 	d.ClickLabel("李雷")
-	if val != "hi @Lily #李 @李雷 " {
-		t.Fatalf("click insert: %q", val)
+	if val.Peek() != "hi @Lily #李 @李雷 " {
+		t.Fatalf("click insert: %q", val.Peek())
 	}
 	d.Type("a@b")
 	if w.IsOpen() {
@@ -61,13 +61,13 @@ func TestEntryMentionsTriggerInsert(t *testing.T) {
 }
 
 func TestEntryMentionsDisabled(t *testing.T) {
-	val := "@"
+	val := NewSignal[string]("@")
 	var w *MentionsW
-	d := driver(func(c *Context) { w = Mentions(c, &val, Opts("a")).Disabled(true) })
+	d := driver(func(c *Context) { w = Mentions(c, val, Opts("a")).Disabled(true) })
 	d.Frame()
 	d.Click(geom.Pt(20, 16))
 	d.Type("x")
-	if val != "@" || w.IsOpen() {
-		t.Fatalf("disabled edited: %q", val)
+	if val.Peek() != "@" || w.IsOpen() {
+		t.Fatalf("disabled edited: %q", val.Peek())
 	}
 }

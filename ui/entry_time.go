@@ -422,7 +422,7 @@ type TimePanelW struct {
 
 	c       *Context
 	n       *node
-	val     *time.Time
+	val     *Signal[time.Time]
 	st      *dtTimePanelState
 	loc     *Locale
 	format  string
@@ -455,7 +455,7 @@ func (k dtClock) apply(cfg *dtTimeCfg, loc *Locale) {
 //
 // ConfigProvider.Defaults("TimePicker", ...) keys "format", "use12Hours",
 // "hourStep", "minuteStep", "secondStep" and "hideDisabledOptions" apply.
-func TimePanel(c *Context, val *time.Time) *TimePanelW {
+func TimePanel(c *Context, val *Signal[time.Time]) *TimePanelW {
 	w := timePanel(c, val)
 	w.configDefaults()
 	return w
@@ -463,7 +463,7 @@ func TimePanel(c *Context, val *time.Time) *TimePanelW {
 
 // timePanel is TimePanel without the ConfigProvider defaults (the panels
 // of TimeRangePicker, which has its own keys).
-func timePanel(c *Context, val *time.Time) *TimePanelW {
+func timePanel(c *Context, val *Signal[time.Time]) *TimePanelW {
 	w := &TimePanelW{c: c, val: val, format: "15:04:05", loc: c.Locale()}
 	w.n = c.add("timepanel", "")
 	w.n.ln.NoStretch = true
@@ -486,7 +486,7 @@ func (w *TimePanelW) A11yLabel(s string) *TimePanelW { w.n.setName(s); return w 
 // semantics: the time as value and the selected option of the keyboard
 // column as the active item.
 func (w *TimePanelW) semantics(s *a11y.Node) {
-	s.Value = p2aFormatClock(w.loc, *w.val, w.layout())
+	s.Value = p2aFormatClock(w.loc, w.val.Get(w.c), w.layout())
 	_, opt := w.st.ts.active()
 	s.ActiveDescendant = a11y.NodeID(opt)
 }
@@ -540,14 +540,17 @@ func (w *TimePanelW) cfg() dtTimeCfg {
 }
 
 func (w *TimePanelW) build() {
+	value := w.val.Get(w.c)
 	cfg := w.cfg()
 	for _, k := range w.c.KeysFor(w.n.id) {
-		if k.Down && dtTimeKey(w.val, cfg, &w.st.ts, k.Key) {
+		if k.Down && dtTimeKey(&value, cfg, &w.st.ts, k.Key) {
 			w.changed = true
+			w.val.Set(value)
 		}
 	}
-	if dtTimeColumns(w.c, w.val, cfg, &w.st.ts) {
+	if dtTimeColumns(w.c, &value, cfg, &w.st.ts) {
 		w.changed = true
+		w.val.Set(value)
 	}
 }
 
@@ -567,7 +570,7 @@ type TimePickerW struct {
 
 	c         *Context
 	f         *dtField
-	val       *time.Time
+	val       *Signal[time.Time]
 	st        *dtTimePickerState
 	loc       *Locale
 	format    string
@@ -589,13 +592,13 @@ type TimePickerW struct {
 // "placeholder", "use12Hours", "hourStep", "minuteStep", "secondStep",
 // "allowClear", "width", "size", "variant", "hideDisabledOptions",
 // "placement", "showNow", "needConfirm".
-func TimePicker(c *Context, val *time.Time) *TimePickerW {
+func TimePicker(c *Context, val *Signal[time.Time]) *TimePickerW {
 	w := &TimePickerW{c: c, val: val, format: "15:04:05", loc: c.Locale(), showNow: true}
 	w.f = dtNewField(c, "timepicker", icon.Clock)
 	w.st = State[dtTimePickerState](c, w.f.n.id, nil)
 	w.f.st = &w.st.field
 	w.f.ph = c.Locale().SelectTime
-	w.f.display = func() string { return p2aFormatClock(w.loc, *w.val, w.layout()) }
+	w.f.display = func() string { return p2aFormatClock(w.loc, w.val.Get(c), w.layout()) }
 	def := p2aDefaults(c, "TimePicker")
 	w.formatSet = def.str("format", &w.format)
 	def.str("placeholder", &w.f.ph)
@@ -715,7 +718,7 @@ func (w *TimePickerW) layout() string {
 func (w *TimePickerW) cfg() dtTimeCfg {
 	_, tk := dtTheme(w.c)
 	h := tk.TimeColumnHeight
-	base := *w.val
+	base := w.val.Get(w.c)
 	if base.IsZero() {
 		base = w.c.now
 	}
@@ -727,10 +730,10 @@ func (w *TimePickerW) cfg() dtTimeCfg {
 // apply stores t without closing (NeedConfirm(false)) unless its clock
 // is disabled.
 func (w *TimePickerW) apply(t time.Time) {
-	if t.IsZero() || w.cfg().disabled(t) || t.Equal(*w.val) {
+	if t.IsZero() || w.cfg().disabled(t) || t.Equal(w.val.Get(w.c)) {
 		return
 	}
-	*w.val = t
+	w.val.Set(t)
 	w.changed = true
 	w.c.invalid = true
 }
@@ -740,8 +743,8 @@ func (w *TimePickerW) commit(t time.Time) {
 	if w.cfg().disabled(t) {
 		return
 	}
-	if !t.IsZero() && !t.Equal(*w.val) {
-		*w.val = t
+	if !t.IsZero() && !t.Equal(w.val.Get(w.c)) {
+		w.val.Set(t)
 		w.changed = true
 	}
 	w.st.field.pop.open = false
@@ -773,13 +776,13 @@ func (w *TimePickerW) finish() {
 			f.n.ln.Width = 220
 		}
 	}
-	nav, edited, submitted, cleared := f.process(!w.val.IsZero())
+	nav, edited, submitted, cleared := f.process(!w.val.Get(w.c).IsZero())
 	if w.forced && !f.disabled && !f.n.disabled {
 		st.field.pop.open = true
 	}
 	if cleared {
-		if !w.val.IsZero() {
-			*w.val = time.Time{}
+		if !w.val.Get(w.c).IsZero() {
+			w.val.Set(time.Time{})
 			w.changed = true
 		}
 		return
@@ -787,7 +790,7 @@ func (w *TimePickerW) finish() {
 	cfg := w.cfg()
 	show := func(t time.Time) string { return p2aFormatClock(w.loc, t, w.layout()) }
 	if st.field.pop.open && !st.lastOpen {
-		st.draft = *w.val
+		st.draft = w.val.Get(w.c)
 		st.ts.syncAll()
 		st.ts.col = 0
 		f.setText(show(st.draft))

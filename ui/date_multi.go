@@ -27,7 +27,7 @@ type MultiDatePickerW struct {
 	_           [0]func() // not comparable (API rule R4)
 	c           *Context
 	box         *selector
-	val         *[]time.Time
+	val         *Signal[[]time.Time]
 	st          *mdpState
 	loc         *Locale
 	picker      PickerType
@@ -50,7 +50,7 @@ type MultiDatePickerW struct {
 // Picker: a period start, UTC midnight); the panel stays open, the values
 // are kept sorted and shown as closable tags. Backspace removes the last
 // tag; arrow keys move the panel cursor and Enter / Space toggle it.
-func MultiDatePicker(c *Context, vals *[]time.Time) *MultiDatePickerW {
+func MultiDatePicker(c *Context, vals *Signal[[]time.Time]) *MultiDatePickerW {
 	w := &MultiDatePickerW{c: c, val: vals, loc: c.Locale()}
 	w.box = newSelector(c, "multidatepicker")
 	w.box.allowClear = true
@@ -146,7 +146,7 @@ func (w *MultiDatePickerW) shown() []time.Time {
 	if w.needConfirm && w.st.pop.open {
 		return w.st.draft
 	}
-	return *w.val
+	return w.val.Get(w.c)
 }
 
 // setShown replaces the displayed selection (the draft or the value).
@@ -160,8 +160,8 @@ func (w *MultiDatePickerW) setShown(v []time.Time) {
 }
 
 func (w *MultiDatePickerW) commit(v []time.Time) {
-	if !slices.EqualFunc(v, *w.val, time.Time.Equal) {
-		*w.val = v
+	if !slices.EqualFunc(v, w.val.Get(w.c), time.Time.Equal) {
+		w.val.Set(v)
 		w.changed = true
 	}
 }
@@ -284,10 +284,10 @@ func (w *MultiDatePickerW) finish() {
 // shows the first date (or today).
 func (w *MultiDatePickerW) reopen() {
 	st := w.st
-	st.draft = slices.Clone(*w.val)
+	st.draft = slices.Clone(w.val.Get(w.c))
 	st.anchor = time.Time{}
-	if len(*w.val) > 0 {
-		st.anchor = fillPeriodStart((*w.val)[0], w.picker, w.loc.WeekStart)
+	if len(w.val.Get(w.c)) > 0 {
+		st.anchor = fillPeriodStart((w.val.Get(w.c))[0], w.picker, w.loc.WeekStart)
 	}
 	st.fp.has = false
 }
@@ -299,7 +299,7 @@ func (w *MultiDatePickerW) core() *DatePickerPanelW {
 	for _, t := range w.shown() {
 		sel = append(sel, fillPeriodStart(t, w.picker, ws))
 	}
-	return &DatePickerPanelW{c: w.c, val: &w.st.anchor, picker: w.picker, disabled: w.disabledFn,
+	return &DatePickerPanelW{c: w.c, val: draftSignal(w.st.anchor), picker: w.picker, disabled: w.disabledFn,
 		st: &w.st.fp, ids: &w.ids, multi: sel, onPick: w.toggle, bounds: w.bounds}
 }
 

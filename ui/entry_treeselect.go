@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -59,8 +60,8 @@ type TreeSelectW struct {
 	tk        *theme.TreeToken // &th.Components.Tree
 	box       *selector
 	n         *node // box.n
-	val       *string
-	vals      *[]string
+	val       *Signal[string]
+	vals      *Signal[[]string]
 	nodes     []TreeSelectNode
 	st        *tsState
 	checkable bool
@@ -74,7 +75,7 @@ type TreeSelectW struct {
 	listH     float32
 	chipVals  []string // node value of each tag (checked strategy)
 	stratVal  bool     // the bound value follows the checked strategy
-	expKeys   *[]string
+	expKeys   *Signal[[]string]
 	expChange bool
 	strictly  bool                                         // CheckStrictly
 	filterFn  func(query string, node TreeSelectNode) bool // FilterTreeNode
@@ -84,7 +85,7 @@ type TreeSelectW struct {
 
 // TreeSelect adds a tree select bound to *val (single selection). Use
 // Multiple / Checkable for multiple values.
-func TreeSelect(c *Context, val *string, nodes []TreeSelectNode) *TreeSelectW {
+func TreeSelect(c *Context, val *Signal[string], nodes []TreeSelectNode) *TreeSelectW {
 	w := &TreeSelectW{c: c, val: val, nodes: nodes}
 	w.th = c.ThemeFor(theme.CompTree)
 	w.tk = &w.th.Components.Tree
@@ -116,14 +117,14 @@ func (w *TreeSelectW) MaxTagPlaceholder(fn func(omitted []string) string) *TreeS
 }
 
 // Multiple binds the selection to *vals instead (each click toggles a node).
-func (w *TreeSelectW) Multiple(vals *[]string) *TreeSelectW { w.vals = vals; return w }
+func (w *TreeSelectW) Multiple(vals *Signal[[]string]) *TreeSelectW { w.vals = vals; return w }
 
 // Checkable shows checkboxes with parent/child linkage (implies Multiple;
 // the value holds the checked leaves).
 func (w *TreeSelectW) Checkable() *TreeSelectW {
 	w.checkable = true
 	if w.vals == nil {
-		w.vals = new([]string)
+		w.vals = draftSignal[[]string](nil)
 	}
 	return w
 }
@@ -421,7 +422,7 @@ const (
 // selected/unselected otherwise.
 func (w *TreeSelectW) checkState(nd *TreeSelectNode, set map[string]bool) int {
 	if !w.checkable || len(nd.Children) == 0 || w.strictly {
-		if (w.multiple() && set[nd.Value]) || (!w.multiple() && *w.val == nd.Value) {
+		if (w.multiple() && set[nd.Value]) || (!w.multiple() && w.val.Get(w.c) == nd.Value) {
 			return tsOn
 		}
 		return tsOff
@@ -451,10 +452,17 @@ func (w *TreeSelectW) checkState(nd *TreeSelectNode, set map[string]bool) int {
 	return tsHalf
 }
 
+func (w *TreeSelectW) currentValues() []string {
+	if w.changed {
+		return w.vals.Peek()
+	}
+	return w.vals.Get(w.c)
+}
+
 func (w *TreeSelectW) valueSet() map[string]bool {
 	set := map[string]bool{}
 	if w.vals != nil {
-		for _, v := range *w.vals {
+		for _, v := range w.currentValues() {
 			set[v] = true
 		}
 	}
@@ -469,17 +477,17 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 	c := w.c
 	switch {
 	case !w.multiple():
-		if *w.val != nd.Value {
-			*w.val = nd.Value
+		if w.val.Get(w.c) != nd.Value {
+			w.val.Set(nd.Value)
 			w.changed = true
 		}
 		w.st.pop.open = false
 		c.SetFocus(w.box.ed.id)
 	case w.strictly:
-		if contains(*w.vals, nd.Value) {
-			*w.vals = remove(*w.vals, nd.Value)
+		if contains(w.vals.Get(w.c), nd.Value) {
+			w.vals.Set(remove(w.vals.Get(w.c), nd.Value))
 		} else {
-			*w.vals = append(*w.vals, nd.Value)
+			w.vals.Set(append(slices.Clone(w.vals.Get(w.c)), nd.Value))
 		}
 		w.changed = true
 	case w.checkable:
@@ -487,21 +495,21 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 		leaves := tsLeaves(nd, true, nil)
 		if w.checkState(nd, set) == tsOn {
 			for _, v := range leaves {
-				*w.vals = remove(*w.vals, v)
+				w.vals.Set(remove(w.vals.Peek(), v))
 			}
 		} else {
 			for _, v := range leaves {
 				if !set[v] {
-					*w.vals = append(*w.vals, v)
+					w.vals.Set(append(slices.Clone(w.vals.Peek()), v))
 				}
 			}
 		}
 		w.changed = true
 	default:
-		if contains(*w.vals, nd.Value) {
-			*w.vals = remove(*w.vals, nd.Value)
+		if contains(w.vals.Get(w.c), nd.Value) {
+			w.vals.Set(remove(w.vals.Get(w.c), nd.Value))
 		} else {
-			*w.vals = append(*w.vals, nd.Value)
+			w.vals.Set(append(slices.Clone(w.vals.Get(w.c)), nd.Value))
 		}
 		w.changed = true
 	}
@@ -514,13 +522,13 @@ func (w *TreeSelectW) act(nd *TreeSelectNode) {
 
 func (w *TreeSelectW) hasValue() bool {
 	if w.multiple() {
-		return len(*w.vals) > 0
+		return len(w.vals.Get(w.c)) > 0
 	}
-	return *w.val != ""
+	return w.val.Get(w.c) != ""
 }
 
 func (w *TreeSelectW) label() string {
-	if nd := w.find(*w.val); nd != nil {
+	if nd := w.find(w.val.Get(w.c)); nd != nil {
 		return nd.Label
 	}
 	return ""
@@ -534,9 +542,9 @@ func (w *TreeSelectW) openAt() {
 	st.active = 0
 	cur := []string{}
 	if w.multiple() {
-		cur = append(cur, *w.vals...)
-	} else if *w.val != "" {
-		cur = append(cur, *w.val)
+		cur = append(cur, w.vals.Get(w.c)...)
+	} else if w.val.Get(w.c) != "" {
+		cur = append(cur, w.val.Get(w.c))
 	}
 	for _, v := range cur {
 		if w.verSet {
@@ -573,23 +581,23 @@ func (w *TreeSelectW) finish() {
 	if w.expKeys != nil {
 		w.expandIn()
 	}
-	var user *[]string
+	var user *Signal[[]string]
 	if w.stratVal && w.checkable && !w.strictly {
 		// Work on the checked leaves; write the strategy values back.
 		user = w.vals
-		var leaves []string
+		var expanded []string
 		if w.verSet {
-			leaves = tsExpandValuesWith(*user, w.find)
+			expanded = tsExpandValuesWith(user.Get(w.c), w.find)
 		} else {
-			leaves = tsExpandValues(w.nodes, *user)
+			expanded = tsExpandValues(w.nodes, user.Get(w.c))
 		}
-		w.vals = &leaves
+		w.vals = draftSignal(expanded)
 	}
 	w.build()
 	if user != nil {
 		if w.changed {
 			_, vals := w.chips()
-			*user = vals
+			user.Set(vals)
 			w.chipVals = append([]string(nil), vals...)
 		}
 		w.vals = user
@@ -603,7 +611,7 @@ func (w *TreeSelectW) build() {
 	c, b, st := w.c, w.box, w.st
 	if !st.inited {
 		st.inited = true
-		if w.expandAll && (w.expKeys == nil || len(*w.expKeys) == 0) {
+		if w.expandAll && (w.expKeys == nil || len(w.expKeys.Get(w.c)) == 0) {
 			w.expandAllNodes(w.nodes)
 		}
 	}
@@ -616,7 +624,7 @@ func (w *TreeSelectW) build() {
 			b.n.ln.Width = 280
 		}
 	} else if w.multiple() {
-		for _, v := range *w.vals {
+		for _, v := range w.vals.Get(w.c) {
 			if nd := w.find(v); nd != nil {
 				labels = append(labels, nd.Label)
 			} else {
@@ -642,14 +650,14 @@ func (w *TreeSelectW) build() {
 	switch {
 	case w.checkable && b.removed >= 0 && b.removed < len(w.chipVals):
 		w.removeChip(w.chipVals[b.removed])
-	case w.multiple() && b.removed >= 0 && b.removed < len(*w.vals):
-		*w.vals = append((*w.vals)[:b.removed:b.removed], (*w.vals)[b.removed+1:]...)
+	case w.multiple() && b.removed >= 0 && b.removed < len(w.vals.Get(w.c)):
+		w.vals.Set(append(slices.Clone((w.vals.Get(w.c))[:b.removed:b.removed]), (w.vals.Get(w.c))[b.removed+1:]...))
 		w.changed = true
 	case b.clearClicked():
 		if w.multiple() {
-			*w.vals = nil
+			w.vals.Set(nil)
 		} else {
-			*w.val = ""
+			w.val.Set("")
 		}
 		b.st.query = ""
 		w.changed = true
@@ -727,8 +735,8 @@ func (w *TreeSelectW) keys() {
 				c.invalid = true
 				continue
 			}
-			if n := len(*w.vals); n > 0 {
-				*w.vals = append([]string(nil), (*w.vals)[:n-1]...)
+			if n := len(w.vals.Get(w.c)); n > 0 {
+				w.vals.Set(append(slices.Clone([]string(nil)), (w.vals.Get(w.c))[:n-1]...))
 				w.changed = true
 				c.invalid = true
 			}

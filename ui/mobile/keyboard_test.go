@@ -16,7 +16,7 @@ import (
 func TestScrollViewKeyboardAvoidance(t *testing.T) {
 	var c *ui.Context
 	var sv *ScrollViewW
-	val := ""
+	val := ui.NewSignal[string]("")
 	var field ui.ID
 	d := phone(func(cc *ui.Context) {
 		c = cc
@@ -28,7 +28,7 @@ func TestScrollViewKeyboardAvoidance(t *testing.T) {
 						ui.Key(c, i, func() { Cell(c, fmt.Sprint("row ", i)) })
 					}
 					FormItem(c, "Note").Body(func() {
-						field = Field(c, &val).Type(input.TextEmail).Input().ID()
+						field = Field(c, val).Type(input.TextEmail).Input().ID()
 					})
 				})
 			})
@@ -74,13 +74,13 @@ func TestScrollViewKeyboardAvoidance(t *testing.T) {
 // Field.Type sets the keyboard hints; a password type masks the text.
 func TestFieldType(t *testing.T) {
 	for _, k := range []input.TextKind{input.TextNumber, input.TextPhone, input.TextPassword} {
-		val := "12"
+		val := ui.NewSignal[string]("12")
 		var id ui.ID
 		var c *ui.Context
 		d := phone(func(cc *ui.Context) {
 			c = cc
 			Form(c).Body(func() {
-				FormItem(c, "F").Body(func() { id = Field(c, &val).Type(k).Input().ID() })
+				FormItem(c, "F").Body(func() { id = Field(c, val).Type(k).Input().ID() })
 			})
 		}, false)
 		d.Frame()

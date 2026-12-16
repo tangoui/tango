@@ -11,12 +11,12 @@ import (
 func dtJan(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
 
 func TestEntryRangePickerTwoClicksSorted(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	changed := 0
 	var w *RangePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = RangePicker(c, &v)
+			w = RangePicker(c, v)
 			if w.Changed() {
 				changed++
 			}
@@ -28,7 +28,7 @@ func TestEntryRangePickerTwoClicksSorted(t *testing.T) {
 		t.Fatal("not open")
 	}
 	d.Click(mustFind(t, d, "2026-01-20").Center())
-	if !v[0].IsZero() || w.st.pick != 1 {
+	if !v.Peek()[0].IsZero() || w.st.pick != 1 {
 		t.Fatal("first click should only start the range")
 	}
 	// Hover preview follows the pointer.
@@ -37,8 +37,8 @@ func TestEntryRangePickerTwoClicksSorted(t *testing.T) {
 		t.Fatalf("hover = %v", w.st.hover)
 	}
 	d.Click(mustFind(t, d, "2026-01-10").Center())
-	if !v[0].Equal(dtJan(10)) || !v[1].Equal(dtJan(20)) || changed != 1 {
-		t.Fatalf("range %v changed %d", v, changed)
+	if !v.Peek()[0].Equal(dtJan(10)) || !v.Peek()[1].Equal(dtJan(20)) || changed != 1 {
+		t.Fatalf("range %v changed %d", v.Peek(), changed)
 	}
 	if w.IsOpen() {
 		t.Fatal("still open")
@@ -46,11 +46,11 @@ func TestEntryRangePickerTwoClicksSorted(t *testing.T) {
 }
 
 func TestEntryRangePickerKeyboardPresetDisabled(t *testing.T) {
-	var v [2]time.Time
+	var v = NewSignal[[2]time.Time](*new([2]time.Time))
 	var w *RangePickerW
 	d := dtDriver(func(c *Context) {
 		Column(c, func() {
-			w = RangePicker(c, &v).
+			w = RangePicker(c, v).
 				Presets(DatePreset{Label: "本月", Range: [2]time.Time{dtJan(1), dtJan(31)}}).
 				DisabledDate(func(t time.Time) bool { return t.Day() == 5 && t.Month() == 1 })
 			Button(c, "外部")
@@ -63,8 +63,8 @@ func TestEntryRangePickerKeyboardPresetDisabled(t *testing.T) {
 	d.Key(input.KeyEnter, 0) // Jan 3
 	d.Key(input.KeyDown, 0)  // Jan 10
 	d.Key(input.KeyEnter, 0)
-	if !v[0].Equal(dtJan(3)) || !v[1].Equal(dtJan(10)) {
-		t.Fatalf("keyboard range %v", v)
+	if !v.Peek()[0].Equal(dtJan(3)) || !v.Peek()[1].Equal(dtJan(10)) {
+		t.Fatalf("keyboard range %v", v.Peek())
 	}
 	// Disabled day is ignored.
 	d.Click(d.r.c.rects[w.n.id].Center())
@@ -74,8 +74,8 @@ func TestEntryRangePickerKeyboardPresetDisabled(t *testing.T) {
 	}
 	// Presets commit immediately.
 	d.Click(mustFind(t, d, "本月").Center())
-	if !v[0].Equal(dtJan(1)) || !v[1].Equal(dtJan(31)) || w.IsOpen() {
-		t.Fatalf("preset %v open %v", v, w.IsOpen())
+	if !v.Peek()[0].Equal(dtJan(1)) || !v.Peek()[1].Equal(dtJan(31)) || w.IsOpen() {
+		t.Fatalf("preset %v open %v", v.Peek(), w.IsOpen())
 	}
 	// Escape and outside click close.
 	d.Click(d.r.c.rects[w.n.id].Center())
@@ -91,11 +91,11 @@ func TestEntryRangePickerKeyboardPresetDisabled(t *testing.T) {
 }
 
 func TestEntryRangePickerDisabledAndEndSegment(t *testing.T) {
-	v := [2]time.Time{dtJan(3), dtJan(10)}
+	v := NewSignal[[2]time.Time]([2]time.Time{dtJan(3), dtJan(10)})
 	dis := true
 	var w *RangePickerW
 	d := dtDriver(func(c *Context) {
-		Column(c, func() { w = RangePicker(c, &v).Disabled(dis) }, layout.Pad(20))
+		Column(c, func() { w = RangePicker(c, v).Disabled(dis) }, layout.Pad(20))
 	})
 	d.Frame()
 	d.Click(d.r.c.rects[w.n.id].Center())
@@ -111,7 +111,7 @@ func TestEntryRangePickerDisabledAndEndSegment(t *testing.T) {
 		t.Fatalf("active %d pick %d", w.st.active, w.st.pick)
 	}
 	d.Click(mustFind(t, d, "2026-01-25").Center())
-	if !v[0].Equal(dtJan(3)) || !v[1].Equal(dtJan(25)) {
-		t.Fatalf("range %v", v)
+	if !v.Peek()[0].Equal(dtJan(3)) || !v.Peek()[1].Equal(dtJan(25)) {
+		t.Fatalf("range %v", v.Peek())
 	}
 }

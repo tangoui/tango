@@ -309,11 +309,15 @@ func TestTableDropdownKeyboardDisabled(t *testing.T) {
 
 func TestListToolBarComposition(t *testing.T) {
 	var w *ListToolBarW
-	keyword, submitted, active := "", "", "all"
-	actions, settings, filter := 0, 0, false
+	keyword := NewSignal[string]("")
+	submitted := ""
+	active := "all"
+	actions := 0
+	settings := 0
+	filter := NewSignal[bool](false)
 	d := pro3Driver(b4dAnt, 1000, 500, func(c *Context) {
-		w = ListToolBar(c).Title("People").SubTitle("2 records").Tooltip("Table help").Search(&keyword).OnSearch(func(s string) { submitted = s }).
-			Filter(func() { Checkbox(c, "Active only", &filter) }).
+		w = ListToolBar(c).Title("People").SubTitle("2 records").Tooltip("Table help").Search(keyword).OnSearch(func(s string) { submitted = s }).
+			Filter(func() { Checkbox(c, "Active only", filter) }).
 			Actions(func() {
 				if Button(c, "Create").Clicked() {
 					actions++
@@ -338,8 +342,8 @@ func TestListToolBarComposition(t *testing.T) {
 	d.ClickLabel("Create")
 	d.ClickLabel(ZhCN.ProTable.Reload)
 	d.ClickLabel("Recent")
-	if !filter || actions != 1 || settings != 1 || active != "recent" {
-		t.Fatalf("composition filter %v action %d settings %d active %s", filter, actions, settings, active)
+	if !filter.Peek() || actions != 1 || settings != 1 || active != "recent" {
+		t.Fatalf("composition filter %v action %d settings %d active %s", filter.Peek(), actions, settings, active)
 	}
 	if w.ID() == 0 {
 		t.Fatal("missing ID")
@@ -356,13 +360,13 @@ func TestListToolBarProTableSettings(t *testing.T) {
 	for _, th := range []func() *theme.Theme{b4dAnt, func() *theme.Theme { return theme.Shadcn() }} {
 		rows := b4dRows()
 		var p *ProTableW[b4dRow]
-		keyword := ""
-		filter := false
+		keyword := NewSignal[string]("")
+		filter := NewSignal[bool](false)
 		requests := 0
 		d := pro3Driver(th, 1100, 650, func(c *Context) {
 			p = ProTable(c, b4dCols()).Title("People").NoSearch().FullScreen(true).
 				Toolbar(func(w *ListToolBarW) {
-					w.SubTitle("Records").Search(&keyword).OnSearch(func(string) { p.Reload() }).Filter(func() { Checkbox(c, "Active only", &filter) })
+					w.SubTitle("Records").Search(keyword).OnSearch(func(string) { p.Reload() }).Filter(func() { Checkbox(c, "Active only", filter) })
 				}).
 				Request(func(_ ProRequest, done func(ProResult[b4dRow])) {
 					requests++
@@ -398,7 +402,7 @@ func TestListToolBarProTableSettings(t *testing.T) {
 			t.Fatal("fullscreen did not close")
 		}
 		d.ClickLabel("Active only")
-		if !filter {
+		if !filter.Peek() {
 			t.Fatal("filter")
 		}
 	}
@@ -554,12 +558,12 @@ func TestTableFilterResetOnlyDraftV3(t *testing.T) {
 		}
 		d.Click(eds[0].Center())
 		d.Type("Y")
-		if tb.st.fQuery != "Y" {
+		if tb.st.fQuery.Peek() != "Y" {
 			t.Fatal("search not set")
 		}
 		d.ClickLabel(ZhCN.FilterReset)
-		if tb.st.fOpen == "" || tb.st.fQuery != "" {
-			t.Fatalf("reset closed panel or retained search: %q %q", tb.st.fOpen, tb.st.fQuery)
+		if tb.st.fOpen == "" || tb.st.fQuery.Peek() != "" {
+			t.Fatalf("reset closed panel or retained search: %q %q", tb.st.fOpen, tb.st.fQuery.Peek())
 		}
 		if len(filters["a"]) != 1 || filters["a"][0] != "y" || len(tb.DisplayedRows()) != 1 || tb.DisplayedRows()[0] != 1 {
 			t.Fatalf("reset committed: %v rows %v", filters, tb.DisplayedRows())

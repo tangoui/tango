@@ -17,12 +17,12 @@ import (
 // of painting over the field; the full text stays the accessible name.
 func TestFormLabelStaysInColumn(t *testing.T) {
 	for _, style := range []Style{AntMobile, Vant} {
-		val := ""
+		val := ui.NewSignal[string]("")
 		d := phone(func(c *ui.Context) {
 			ui.ConfigProvider(c).Locale(ui.EnUS).Body(func() {
 				Provider(c, Options{Style: style}, func() {
 					Form(c).Body(func() {
-						FormItem(c, "Phone number").Body(func() { Field(c, &val) })
+						FormItem(c, "Phone number").Body(func() { Field(c, val) })
 					})
 				})
 			})
@@ -75,11 +75,11 @@ func TestFieldBackgroundMatchesCell(t *testing.T) {
 			if dark {
 				base = theme.AntDesign(theme.Dark())
 			}
-			val := ""
+			val := ui.NewSignal[string]("")
 			d := ui.NewDriver(func(c *ui.Context) {
 				Provider(c, Options{Style: style}, func() {
 					Form(c).Body(func() {
-						FormItem(c, "Name").Body(func() { Field(c, &val) })
+						FormItem(c, "Name").Body(func() { Field(c, val) })
 					})
 				})
 			}, ui.DriverOptions{Width: 390, Height: 300, Theme: base})
@@ -104,7 +104,7 @@ func TestFieldBackgroundMatchesCell(t *testing.T) {
 func TestVerticalFormLabelAtStart(t *testing.T) {
 	for _, style := range []Style{AntMobile, Vant, Shadcn} {
 		for _, rtl := range []bool{false, true} {
-			val := ""
+			val := ui.NewSignal[string]("")
 			d := phone(func(c *ui.Context) {
 				dir := ui.LTR
 				if rtl {
@@ -113,7 +113,7 @@ func TestVerticalFormLabelAtStart(t *testing.T) {
 				ui.ConfigProvider(c).Direction(dir).Locale(ui.EnUS).Body(func() {
 					Provider(c, Options{Style: style}, func() {
 						Form(c).Vertical().Body(func() {
-							FormItem(c, "City").Body(func() { Field(c, &val) })
+							FormItem(c, "City").Body(func() { Field(c, val) })
 						})
 					})
 				})
@@ -167,16 +167,16 @@ func TestPickerSkipsTrailingDisabled(t *testing.T) {
 	if k := nearestEnabled([]ui.Option{{Disabled: true}, {Disabled: true}}, 1); k != -1 {
 		t.Fatalf("all disabled: %d", k)
 	}
-	val := []string{"d"}
+	val := ui.NewSignal[[]string]([]string{"d"})
 	d := phone(func(c *ui.Context) {
-		PickerView(c, [][]ui.Option{opts}, &val).Show()
+		PickerView(c, [][]ui.Option{opts}, val).Show()
 	}, true)
 	for i := 0; i < 5; i++ {
 		d.Frame()
 	}
 	run(d, time.Second)
-	if val[0] != "b" {
-		t.Fatalf("settled on %v, want b", val)
+	if val.Peek()[0] != "b" {
+		t.Fatalf("settled on %v, want b", val.Peek())
 	}
 	// Dragging to the end comes back to b too.
 	th := NewTheme(nil, AntMobile)
@@ -188,18 +188,18 @@ func TestPickerSkipsTrailingDisabled(t *testing.T) {
 	f.hold(200 * time.Millisecond)
 	f.up()
 	run(d, 2*time.Second)
-	if val[0] != "b" {
-		t.Fatalf("after drag: %v, want b", val)
+	if val.Peek()[0] != "b" {
+		t.Fatalf("after drag: %v, want b", val.Peek())
 	}
 }
 
 // The date wheels' options are built once per (range, locale, columns),
 // not every frame.
 func TestDateColumnsCached(t *testing.T) {
-	when := time.Date(2024, 2, 10, 9, 30, 0, 0, time.UTC)
+	when := ui.NewSignal[time.Time](time.Date(2024, 2, 10, 9, 30, 0, 0, time.UTC))
 	var b binding
 	d := phone(func(c *ui.Context) {
-		b = dateBinding(c, &when, PrecisionMinute, time.Time{}, time.Time{})
+		b = dateBinding(c, when, PrecisionMinute, time.Time{}, time.Time{})
 	}, false)
 	d.Frame()
 	first := b.cols([]int{0, 1})

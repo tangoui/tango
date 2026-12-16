@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -39,8 +40,8 @@ type CascaderW struct {
 	th             *theme.Theme         // ThemeFor(CompCascader)
 	tk             *theme.CascaderToken // &th.Components.Cascader
 	box            *selector
-	val            *[]string
-	multi          *[][]string
+	val            *Signal[[]string]
+	multi          *Signal[[][]string]
 	opts           []CascaderOption
 	st             *casState
 	changeOnSelect bool
@@ -70,7 +71,7 @@ type CascaderW struct {
 }
 
 // Cascader adds a cascading select bound to *val (the selected value path).
-func Cascader(c *Context, val *[]string, opts []CascaderOption) *CascaderW {
+func Cascader(c *Context, val *Signal[[]string], opts []CascaderOption) *CascaderW {
 	w := &CascaderW{c: c, val: val, opts: opts, strategy: ShowParent}
 	w.th = c.ThemeFor(theme.CompCascader)
 	w.tk = &w.th.Components.Cascader
@@ -99,11 +100,11 @@ func (w *CascaderW) Layout(o ...layout.Option) *CascaderW {
 	flexbox.Apply(&w.box.n.ln.Style, o...)
 	return w
 }
-func (w *CascaderW) MaxTagCount(n int) *CascaderW         { w.box.maxCount = n; return w }
-func (w *CascaderW) Searchable() *CascaderW               { w.box.search = true; return w }
-func (w *CascaderW) ChangeOnSelect() *CascaderW           { w.changeOnSelect = true; return w }
-func (w *CascaderW) ExpandOnHover() *CascaderW            { w.hoverExpand = true; return w }
-func (w *CascaderW) Multiple(vals *[][]string) *CascaderW { w.multi = vals; return w }
+func (w *CascaderW) MaxTagCount(n int) *CascaderW                 { w.box.maxCount = n; return w }
+func (w *CascaderW) Searchable() *CascaderW                       { w.box.search = true; return w }
+func (w *CascaderW) ChangeOnSelect() *CascaderW                   { w.changeOnSelect = true; return w }
+func (w *CascaderW) ExpandOnHover() *CascaderW                    { w.hoverExpand = true; return w }
+func (w *CascaderW) Multiple(vals *Signal[[][]string]) *CascaderW { w.multi = vals; return w }
 func (w *CascaderW) Disabled(on bool) *CascaderW {
 	if on {
 		w.box.disabled = true
@@ -220,9 +221,9 @@ func (w *CascaderW) optionsOf(path []string) []CascaderOption {
 
 // displayText is the text of the single selected path.
 func (w *CascaderW) displayText() string {
-	labels := w.labelsOf(*w.val)
-	if w.display != nil && len(*w.val) > 0 {
-		return w.display(labels, w.optionsOf(*w.val))
+	labels := w.labelsOf(w.val.Get(w.c))
+	if w.display != nil && len(w.val.Get(w.c)) > 0 {
+		return w.display(labels, w.optionsOf(w.val.Get(w.c)))
 	}
 	return strings.Join(labels, w.separator())
 }
@@ -297,7 +298,11 @@ func (w *CascaderW) columns() [][]CascaderOption {
 func (w *CascaderW) checked() map[string]bool {
 	m := map[string]bool{}
 	if w.multi != nil {
-		for _, p := range *w.multi {
+		paths := w.multi.Get(w.c)
+		if w.changed {
+			paths = w.multi.Peek()
+		}
+		for _, p := range paths {
 			m[casKey(p)] = true
 		}
 	}
@@ -341,7 +346,7 @@ func (w *CascaderW) toggleNode(o CascaderOption, path []string) {
 			}
 		}
 	}
-	*w.multi = out
+	w.multi.Set(out)
 	w.changed = true
 	w.c.invalid = true
 }
@@ -419,8 +424,8 @@ func (w *CascaderW) searchResults(q string) []casHit {
 }
 
 func (w *CascaderW) selectPath(path []string, close bool) {
-	if casKey(path) != casKey(*w.val) {
-		*w.val = append([]string(nil), path...)
+	if casKey(path) != casKey(w.val.Get(w.c)) {
+		w.val.Set(append(slices.Clone([]string(nil)), path...))
 		w.changed = true
 	}
 	if close {
@@ -436,24 +441,24 @@ func (w *CascaderW) openMenus() {
 	w.st.pop.open = true
 	w.st.sactive = 0
 	if w.multi == nil {
-		w.st.path = append([]string(nil), *w.val...)
+		w.st.path = append([]string(nil), w.val.Get(w.c)...)
 	}
 	w.st.kcol = max(0, len(w.st.path)-1)
 }
 
 func (w *CascaderW) finish() {
-	var user *[][]string
+	var user *Signal[[][]string]
 	if w.stratVal && w.multi != nil {
 		// Work on the checked leaf paths; write the strategy paths back.
 		user = w.multi
-		leaves := w.casExpandPaths(*user)
-		w.multi = &leaves
+		leaves := draftSignal(w.casExpandPaths(user.Get(w.c)))
+		w.multi = leaves
 	}
 	w.build()
 	if user != nil {
 		if w.changed {
 			_, paths := w.chips()
-			*user = paths
+			user.Set(paths)
 			w.chipPaths = paths
 		}
 		w.multi = user
@@ -489,9 +494,9 @@ func (w *CascaderW) build() {
 		}
 	case b.clearClicked():
 		if w.multi != nil {
-			*w.multi = nil
+			w.multi.Set(nil)
 		} else {
-			*w.val = nil
+			w.val.Set(nil)
 		}
 		w.changed = true
 		st.pop.open = false
@@ -666,10 +671,10 @@ func (w *CascaderW) dropdown() {
 					all, _ := w.checkState(hits[i].opt, hits[i].path, set)
 					return all
 				}
-				return casKey(hits[i].path) == casKey(*w.val)
+				return casKey(hits[i].path) == casKey(w.val.Get(w.c))
 			}, &w.hitIDs, func(i int, l *paint.List, r geom.Rect) {
 				h := hits[i]
-				sel := casKey(h.path) == casKey(*w.val)
+				sel := casKey(h.path) == casKey(w.val.Get(w.c))
 				if w.multi != nil {
 					sel, _ = w.checkState(h.opt, h.path, set)
 				}
@@ -910,7 +915,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			}
 		}
 	}
-	selected := !multi && casKey(path) == casKey((*w.val)[:min(len(path), len(*w.val))]) && len(*w.val) > 0
+	selected := !multi && casKey(path) == casKey((w.val.Get(w.c))[:min(len(path), len(w.val.Get(w.c)))]) && len(w.val.Get(w.c)) > 0
 	var all, some bool
 	if multi {
 		all, some = w.checkState(o, path, set)

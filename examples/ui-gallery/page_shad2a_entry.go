@@ -70,18 +70,18 @@ func init() {
 }
 
 var (
-	shad2aChk     = true
-	shad2aChkOff  bool
-	shad2aOn      = true
-	shad2aOff     bool
-	shad2aText    = "tango"
-	shad2aBad     = "not-an-email"
-	shad2aRadio   = "b"
-	shad2aNum     = 3.0
-	shad2aSel     = "b"
-	shad2aTagOn   = true
-	shad2aTagOff  bool
-	shad2aRateVal = 2.5
+	shad2aChk     = ui.NewSignal[bool](true)
+	shad2aChkOff  = ui.NewSignal[bool](false)
+	shad2aOn      = ui.NewSignal[bool](true)
+	shad2aOff     = ui.NewSignal[bool](false)
+	shad2aText    = ui.NewSignal[string]("tango")
+	shad2aBad     = ui.NewSignal[string]("not-an-email")
+	shad2aRadio   = ui.NewSignal[string]("b")
+	shad2aNum     = ui.NewSignal[float64](3.0)
+	shad2aSel     = ui.NewSignal[string]("b")
+	shad2aTagOn   = ui.NewSignal[bool](true)
+	shad2aTagOff  = ui.NewSignal[bool](false)
+	shad2aRateVal = ui.NewSignal[float64](2.5)
 )
 
 // shad2aStatesPage shows every shadcn button variant and size and the
@@ -126,27 +126,27 @@ func shad2aStates(c *ui.Context) {
 		ui.Button(c, "Mail").Icon(icon.Mail).Large()
 	})
 	row(func() {
-		ui.Checkbox(c, "Checked", &shad2aChk)
-		ui.Checkbox(c, "Invalid", &shad2aChkOff).Status("error")
-		ui.Checkbox(c, "Disabled", &shad2aChk).Disabled(true)
-		ui.RadioGroup(c, &shad2aRadio, ui.Opts("a", "b", "c"))
+		ui.Checkbox(c, "Checked", shad2aChk)
+		ui.Checkbox(c, "Invalid", shad2aChkOff).Status("error")
+		ui.Checkbox(c, "Disabled", shad2aChk).Disabled(true)
+		ui.RadioGroup(c, shad2aRadio, ui.Opts("a", "b", "c"))
 		ui.Radio(c, "Invalid", false).Status("error")
-		ui.Switch(c, &shad2aOn).A11yLabel("on")
-		ui.Switch(c, &shad2aOff).A11yLabel("off")
-		ui.Switch(c, &shad2aOn).Small().A11yLabel("small")
-		ui.Switch(c, &shad2aOn).Disabled(true).A11yLabel("disabled")
+		ui.Switch(c, shad2aOn).A11yLabel("on")
+		ui.Switch(c, shad2aOff).A11yLabel("off")
+		ui.Switch(c, shad2aOn).Small().A11yLabel("small")
+		ui.Switch(c, shad2aOn).Disabled(true).A11yLabel("disabled")
 	})
 	row(func() {
-		ui.Input(c, &shad2aText).Width(200).A11yLabel("text")
-		ui.Input(c, &shad2aBad).Width(200).Status("error").A11yLabel("email")
-		ui.Input(c, &shad2aText).Width(200).Disabled(true).A11yLabel("disabled")
-		ui.InputNumber(c, &shad2aNum).Width(120).A11yLabel("number")
+		ui.Input(c, shad2aText).Width(200).A11yLabel("text")
+		ui.Input(c, shad2aBad).Width(200).Status("error").A11yLabel("email")
+		ui.Input(c, shad2aText).Width(200).Disabled(true).A11yLabel("disabled")
+		ui.InputNumber(c, shad2aNum).Width(120).A11yLabel("number")
 	})
 	row(func() {
-		ui.Select(c, &shad2aSel, ui.Opts("a", "b", "c")).Width(180).A11yLabel("select")
-		ui.Select(c, &shad2aSel, ui.Opts("a", "b", "c")).Width(180).Status("error").A11yLabel("select error")
-		ui.CheckableTag(c, "Selected", &shad2aTagOn)
-		ui.CheckableTag(c, "Outline", &shad2aTagOff)
-		ui.Rate(c, &shad2aRateVal).AllowHalf()
+		ui.Select(c, shad2aSel, ui.Opts("a", "b", "c")).Width(180).A11yLabel("select")
+		ui.Select(c, shad2aSel, ui.Opts("a", "b", "c")).Width(180).Status("error").A11yLabel("select error")
+		ui.CheckableTag(c, "Selected", shad2aTagOn)
+		ui.CheckableTag(c, "Outline", shad2aTagOff)
+		ui.Rate(c, shad2aRateVal).AllowHalf()
 	})
 }

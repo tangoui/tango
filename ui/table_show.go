@@ -33,7 +33,7 @@ type tblState struct {
 	// Filter dropdown.
 	fOpen   string
 	fDraft  []string
-	fQuery  string
+	fQuery  *Signal[string]
 	fPanel  ID
 	fAnchor ID
 
@@ -91,7 +91,7 @@ type tblDrag struct {
 }
 
 func newTblState() tblState {
-	return tblState{widths: map[string]float32{}, loadReq: map[string]bool{}, panelH: map[string]float32{}}
+	return tblState{widths: map[string]float32{}, loadReq: map[string]bool{}, panelH: map[string]float32{}, fQuery: NewSignal[string]("")}
 }
 
 // tblFrame is the per-Show working set.
