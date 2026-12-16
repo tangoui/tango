@@ -3,6 +3,7 @@ package graph
 import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
 )
@@ -150,12 +151,16 @@ type Edge struct {
 // Graph is the data a Diagram draws. The application owns it; the diagram
 // writes node positions (dragging, auto layout) and measured sizes back.
 type Graph struct {
+	views scopewake.Listeners
 	Nodes []Node
 	Edges []Edge
 
 	index map[string]int
 	fresh bool
 }
+
+// OnChange registers a callback after the graph is laid out.
+func (g *Graph) OnChange(fn func()) func() { return g.views.Add(fn) }
 
 // Node returns the node with id (nil when absent). The lookup index is
 // rebuilt on demand, so nodes may be appended, removed or reordered

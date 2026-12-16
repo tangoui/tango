@@ -5,6 +5,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/editor"
 	"github.com/tangoui/tango/ui/editor/diff"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
 )
 
@@ -27,7 +28,7 @@ type ViewW struct {
 // View shows d. The application holds d; call View every frame.
 func View(c *ui.Context, d *State) *ViewW {
 	w := &ViewW{c: c, d: d}
-	inv := c.Invalidator()
+	inv := scopewake.Wake(c)
 	d.wakeFn.Store(&inv)
 	d.inBuild = true
 	defer func() { d.inBuild = false }()

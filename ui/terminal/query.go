@@ -199,7 +199,7 @@ func (w *ViewW) SelectAll() {
 	w.vs.trackEviction(v.Screen())
 	w.selectAll(v)
 	w.t.Unlock()
-	w.c.Invalidator()()
+	w.wake()
 }
 
 // Clear clears scrollback and keeps the cursor's current line at the top.
@@ -208,7 +208,7 @@ func (w *ViewW) Clear() {
 	v := w.t.Lock()
 	w.clear(v)
 	w.t.Unlock()
-	w.c.Invalidator()()
+	w.wake()
 }
 
 func (w *ViewW) clear(v *vt.Terminal) {

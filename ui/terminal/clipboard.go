@@ -82,7 +82,7 @@ func (w *ViewW) runClipboard(reqs []vt.ClipboardRequest) {
 			}
 			approval := &clipboardApproval{request: req}
 			vs.clipboardApprovals = append(vs.clipboardApprovals, approval)
-			invalidate := w.c.Invalidator()
+			invalidate := w.wake
 			t.clipboard.ask(req, func(allow bool) {
 				if !approval.resolved {
 					approval.resolved, approval.allowed = true, allow

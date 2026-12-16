@@ -1,6 +1,10 @@
 package ui
 
-import "weak"
+import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
+	"sync/atomic"
+	"weak"
+)
 
 // touch schedules the scope whose internal state changed.
 func (c *Context) touch() {
@@ -34,4 +38,62 @@ func (c *Context) wakeScope() func() {
 		}
 	}
 	return s.wake
+}
+
+// modelWake belongs to a view node within a scope. Builds renew the
+// registration for views that are still present.
+type modelWake struct {
+	model  any
+	cancel func()
+	wake   func()
+	seen   uint64
+}
+
+func init() {
+	scopewake.Observe = func(context any, identity uint64, model any, subscribe func(func()) func()) func() {
+		return context.(*Context).observeModel(ID(identity), model, subscribe)
+	}
+	scopewake.Wake = func(context any) func() { return context.(*Context).wakeScope() }
+}
+
+func (c *Context) observeModel(id ID, model any, subscribe func(func()) func()) func() {
+	s := c.rs
+	view, ok := s.modelWakes[id]
+	if ok && view.model != model {
+		view.cancel()
+		ok = false
+	}
+	if !ok {
+		view = modelWake{model: model}
+		wake := c.wakeScope()
+		var canceled atomic.Bool
+		view.wake = func() {
+			if !canceled.Load() {
+				wake()
+			}
+		}
+		view.cancel = func() { canceled.Store(true) }
+		if subscribe != nil {
+			stop := subscribe(view.wake)
+			view.cancel = func() {
+				canceled.Store(true)
+				stop()
+			}
+		}
+		if s.modelWakes == nil {
+			s.modelWakes = make(map[ID]modelWake)
+		}
+	}
+	view.seen = s.runs
+	s.modelWakes[id] = view
+	return view.wake
+}
+
+func (s *rscope) pruneModelWakes() {
+	for id, view := range s.modelWakes {
+		if view.seen != s.runs {
+			view.cancel()
+			delete(s.modelWakes, id)
+		}
+	}
 }

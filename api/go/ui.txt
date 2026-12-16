@@ -5888,6 +5888,7 @@ pkg github.com/tangoui/tango/ui, type ValueSource interface, Children(*ValueNode
 pkg github.com/tangoui/tango/ui, type ValueSource interface, Roots() []ValueNode
 pkg github.com/tangoui/tango/ui, type VideoFit uint8
 pkg github.com/tangoui/tango/ui, type VideoW struct
+pkg github.com/tangoui/tango/ui, type VideoW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type VirtualListW struct
 pkg github.com/tangoui/tango/ui, type VirtualListW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type VirtualOptionGroup struct

@@ -2,6 +2,7 @@ package graph
 
 import (
 	"fmt"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"hash/fnv"
 	"math"
 	"slices"
@@ -208,6 +209,7 @@ func (w *DiagramW) show() *DiagramView {
 		}
 	}
 	g := w.g
+	scopewake.Observe(c, uint64(box.ID()), g, g.OnChange)
 	g.stale()
 	w.measure(sty)
 	st := ui.State[diagState](c, box.ID(), func() diagState {

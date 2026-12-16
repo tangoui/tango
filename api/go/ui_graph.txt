@@ -89,6 +89,7 @@ pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Style(func(*Style)) *
 pkg github.com/tangoui/tango/ui/graph, method (*Graph) Bounds() ui/geom.Rect
 pkg github.com/tangoui/tango/ui/graph, method (*Graph) Index(string) (int, bool)
 pkg github.com/tangoui/tango/ui/graph, method (*Graph) Node(string) *Node
+pkg github.com/tangoui/tango/ui/graph, method (*Graph) OnChange(func()) func()
 pkg github.com/tangoui/tango/ui/graph, method (*Node) Center() ui/geom.Point
 pkg github.com/tangoui/tango/ui/graph, method (*Node) Rect() ui/geom.Rect
 pkg github.com/tangoui/tango/ui/graph, type Arrow uint8

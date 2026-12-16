@@ -117,7 +117,8 @@ func (d *erData) graphFor(c *ui.Context, id ui.ID, sty *Style) *Graph {
 	for _, r := range d.rels {
 		g.Edges = append(g.Edges, Edge{From: r.From, FromPort: r.FromColumn, To: r.To, ToPort: r.ToColumn, Label: r.Label})
 	}
-	st.g = g
+	st.g.Nodes, st.g.Edges = g.Nodes, g.Edges
+	st.g.index, st.g.fresh = nil, false
 	return &st.g
 }
 

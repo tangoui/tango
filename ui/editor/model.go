@@ -29,6 +29,7 @@
 package editor
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"path"
 	"regexp"
 	"slices"
@@ -99,10 +100,11 @@ type ModelChange struct {
 // the Highlighter (which then re-tokenizes the whole document), the
 // subscribers and the mapping of the views' selections.
 type Model struct {
-	uri  string
-	buf  *buffer.Buffer
-	reg  *monarch.Registry
-	pool *ModelPool // nil unless opened through a pool
+	views scopewake.Listeners
+	uri   string
+	buf   *buffer.Buffer
+	reg   *monarch.Registry
+	pool  *ModelPool // nil unless opened through a pool
 
 	// large: the text was too large for folding when the Model was
 	// created (LargeFile).
@@ -435,6 +437,7 @@ func (m *Model) notify(ch ModelChange) {
 	}
 	m.notifying = false
 	m.drainReady()
+	m.views.Notify()
 }
 
 // command opens a nestable UI-thread transaction. Notifications still see

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,7 +67,8 @@ func (n *DockNode) IsGroup() bool { return n.Axis == "" }
 // and never a child split of the same axis, sizes are positive fractions,
 // group IDs are unique and only the root may be an empty group.
 type DockLayout struct {
-	_ [0]func()
+	views scopewake.Listeners
+	_     [0]func()
 
 	Root      *DockNode `json:"root"`
 	Focus     string    `json:"focus,omitempty"`     // ID of the focused group (new tabs go there)
@@ -153,6 +155,7 @@ func (l *DockLayout) Activate(key string) bool {
 		return false
 	}
 	g.Active, l.Focus = key, g.ID
+	l.views.Notify()
 	return true
 }
 
@@ -176,6 +179,7 @@ func (l *DockLayout) AddTab(key, group string) {
 	}
 	g.Tabs = slices.Insert(g.Tabs, at, key)
 	g.Active, l.Focus = key, g.ID
+	l.views.Notify()
 }
 
 // RemoveTab removes key. A group left empty is removed (unless it is the
@@ -220,6 +224,7 @@ func (l *DockLayout) MoveTab(key, group string, index int) bool {
 		}
 		src.Tabs = slices.Insert(append(src.Tabs[:from:from], src.Tabs[from+1:]...), index, key)
 		l.Activate(key)
+		l.views.Notify()
 		return true
 	}
 	src.Tabs = append(src.Tabs[:from:from], src.Tabs[from+1:]...)
@@ -326,6 +331,11 @@ func (l *DockLayout) newGroupID() string {
 // group IDs and active tabs, and clears Focus / Maximized when they name
 // no group.
 func (l *DockLayout) Normalize() {
+	l.normalize()
+	l.views.Notify()
+}
+
+func (l *DockLayout) normalize() {
 	seenKey := map[string]bool{}
 	seenID := map[string]bool{}
 	var fixIDs []*DockNode

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"sync"
 	"sync/atomic"
@@ -230,6 +231,7 @@ func View(c *ui.Context, st *State) *ViewW {
 	st.frameTab = 0
 	st.view = w
 	w.box = ui.Custom(c, w.measure, w.paint, layout.Grow(1))
+	scopewake.Observe(c, uint64(w.box.ID()), st.Model, st.OnChange)
 	w.box.Clip()
 	// Describe the focusable custom surface as a code editor, not the
 	// Box.Focusable fallback button. Hosts can override the name on Box().

@@ -117,6 +117,7 @@ func (t *Terminal) readRemote(invalidate func()) {
 		present, updateErr := t.applyRemoteUpdate(update, buf[:n])
 		if present {
 			invalidate()
+			t.views.Notify()
 		}
 		if updateErr != nil {
 			err = updateErr

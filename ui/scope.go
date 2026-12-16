@@ -34,6 +34,7 @@ type rscope struct {
 	hookIndex        int
 	schedule         scopeSchedule
 	wake             func()
+	modelWakes       map[ID]modelWake
 	wakeRetired      atomic.Bool
 	inline           bool
 	disposed         bool
@@ -290,6 +291,10 @@ func (s *rscope) descendsFrom(parent *rscope) bool {
 func (s *rscope) dispose(c *Context) {
 	s.disposed = true
 	s.wakeRetired.Store(true)
+	for _, view := range s.modelWakes {
+		view.cancel()
+	}
+	s.modelWakes = nil
 	c.clearInputReads(s)
 	for _, child := range s.kidByID {
 		child.dispose(c)
@@ -348,10 +353,12 @@ func (r *Runner) walkRound() bool {
 	}
 	if c.rootScope.runs != runs {
 		c.rootScope.finishHooks(c)
+		c.rootScope.pruneModelWakes()
 	}
 	for _, s := range c.ranScopes {
 		if s != c.rootScope {
 			s.finishHooks(c)
+			s.pruneModelWakes()
 		}
 		for id, child := range s.kidByID {
 			if child.mountedAt != s.runs {

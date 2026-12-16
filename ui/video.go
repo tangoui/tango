@@ -23,8 +23,9 @@ const (
 
 // VideoW configures an experimental video view.
 type VideoW struct {
-	box *Box
-	fit VideoFit
+	box  *Box
+	fit  VideoFit
+	wake func()
 }
 
 // Video adds a video view with a placeholder and optional overlay children.
@@ -37,6 +38,9 @@ func Video(c *Context, player *video.Player, opts ...layout.Option) *VideoW {
 		return geom.Size{W: min(320, maxW), H: min(180, maxH)}
 	}
 	w := &VideoW{box: b}
+	if player != nil {
+		w.wake = c.observeModel(b.n.id, player, nil)
+	}
 	b.n.paint = func(l *paint.List, r geom.Rect) {
 		b.paintBox(l, r)
 		w.paint(c, l, r, player)
@@ -69,13 +73,7 @@ func (w *VideoW) paint(c *Context, list *paint.List, bounds geom.Rect, player *v
 	scale = min(scale, 8192/max(rect.W, rect.H))
 	size := image.Pt(max(1, int(math.Round(float64(rect.W*scale)))),
 		max(1, int(math.Round(float64(rect.H*scale)))))
-	invalidator := State(c, w.box.n.id, func() func() {
-		if win, ok := c.win.(interface{ InvalidateVideo() }); ok {
-			return win.InvalidateVideo
-		}
-		return c.Invalidator()
-	})
-	frame := videoview.Draw(player, size, c.Now(), c.runner.renderer, *invalidator)
+	frame := videoview.Draw(player, size, c.Now(), c.runner.renderer, w.wake)
 	if frame.Finish != nil {
 		c.runner.presentCallbacks = append(c.runner.presentCallbacks, frame.Finish)
 	}

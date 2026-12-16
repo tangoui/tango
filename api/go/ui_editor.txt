@@ -177,6 +177,7 @@ pkg github.com/tangoui/tango/ui/editor, method (*State) LineBlock(int) (float64,
 pkg github.com/tangoui/tango/ui/editor, method (*State) LineTop(int) float64
 pkg github.com/tangoui/tango/ui/editor, method (*State) Move(Direction, Unit, bool)
 pkg github.com/tangoui/tango/ui/editor, method (*State) MoveCaret(int, bool)
+pkg github.com/tangoui/tango/ui/editor, method (*State) OnChange(func()) func()
 pkg github.com/tangoui/tango/ui/editor, method (*State) OnDidScroll(func(ScrollEvent)) func()
 pkg github.com/tangoui/tango/ui/editor, method (*State) Primary() Selection
 pkg github.com/tangoui/tango/ui/editor, method (*State) Redo() bool

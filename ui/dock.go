@@ -149,8 +149,9 @@ func (d *DockW) TornOff() (key string, pos geom.Point, ok bool) {
 func (d *DockW) Show() *DockW {
 	d.c.didShow(d)
 	c, tk := d.c, d.tk
-	d.l.Normalize() // cheap; repairs edits the application made by hand
+	d.l.normalize() // cheap; repairs edits the application made by hand
 	d.root = c.box("dock", layout.Column, nil)
+	c.observeModel(d.root.n.id, d.l, d.l.views.Add)
 	d.root.n.ln.MinW, d.root.n.ln.MinH = 0, 0
 	flexbox.Apply(&d.root.n.ln.Style, d.opts...)
 	d.root.Bg(tk.Bg).Clip()

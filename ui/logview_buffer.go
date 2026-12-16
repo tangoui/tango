@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -37,7 +38,7 @@ type logLine struct {
 // LogBuffer holds log lines for LogView: escape sequences are parsed and
 // levels detected once, when a line is added. It is safe for concurrent
 // use: a goroutine reading a process's output can Write to it while the UI
-// thread shows it (call the OnChange function to wake the UI).
+// thread shows it. Mounted log views wake when output arrives.
 //
 // With a line limit the oldest lines are dropped as new ones arrive.
 type LogBuffer struct {
@@ -52,6 +53,7 @@ type LogBuffer struct {
 	level    LogLevel
 	detect   func(line string) LogLevel
 	onChange func()
+	views    scopewake.Listeners
 }
 
 // NewLogBuffer returns a buffer keeping at most maxLines lines (<= 0: no
@@ -68,7 +70,7 @@ func (b *LogBuffer) SetDetector(fn func(line string) LogLevel) {
 
 // OnChange sets a function called (outside the buffer's lock, from the
 // goroutine that added lines) after lines are added or the buffer is
-// cleared; pass a Context.Invalidator to repaint the view.
+// cleared.
 func (b *LogBuffer) OnChange(fn func()) {
 	b.mu.Lock()
 	b.onChange = fn
@@ -98,8 +100,11 @@ func (b *LogBuffer) Write(p []byte) (int, error) {
 	}
 	fn := b.onChange
 	b.mu.Unlock()
-	if added && fn != nil {
-		fn()
+	if added {
+		b.views.Notify()
+		if fn != nil {
+			fn()
+		}
 	}
 	return n, nil
 }
@@ -114,8 +119,11 @@ func (b *LogBuffer) Flush() {
 	}
 	fn := b.onChange
 	b.mu.Unlock()
-	if added && fn != nil {
-		fn()
+	if added {
+		b.views.Notify()
+		if fn != nil {
+			fn()
+		}
 	}
 }
 
@@ -132,8 +140,11 @@ func (b *LogBuffer) AppendLevel(level LogLevel, lines ...string) {
 	}
 	fn := b.onChange
 	b.mu.Unlock()
-	if fn != nil && len(lines) > 0 {
-		fn()
+	if len(lines) > 0 {
+		b.views.Notify()
+		if fn != nil {
+			fn()
+		}
 	}
 }
 
@@ -178,6 +189,7 @@ func (b *LogBuffer) Clear() {
 	b.ver++
 	fn := b.onChange
 	b.mu.Unlock()
+	b.views.Notify()
 	if fn != nil {
 		fn()
 	}

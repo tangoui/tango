@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -77,8 +78,9 @@ const defaultCols, defaultRows = 80, 24
 // the UI thread ever waits for the program to read its input, and replies
 // and input reach the program in the order they were made.
 type Terminal struct {
-	mu sync.Mutex // guards vt, pending and predictive echo
-	vt *vt.Terminal
+	views scopewake.Listeners
+	mu    sync.Mutex // guards vt, pending and predictive echo
+	vt    *vt.Terminal
 	// pending collects replies made during vt.Write; the read loop
 	// queues them once it has released mu.
 	pending           [][]byte
@@ -166,6 +168,9 @@ func newTerminal(o Options) *Terminal {
 
 // reply is the emulator's Reply callback. It runs during vt.Write with
 // mu held, so it only copies b; b is not valid after the call.
+// OnChange registers a callback for incoming terminal output and exit.
+func (t *Terminal) OnChange(fn func()) func() { return t.views.Add(fn) }
+
 func (t *Terminal) reply(b []byte) {
 	t.pending = append(t.pending, append([]byte(nil), b...))
 }
@@ -231,6 +236,7 @@ func (t *Terminal) readLoop(invalidate func()) {
 		if n > 0 {
 			if t.feed(buf[:n]) {
 				invalidate()
+				t.views.Notify()
 			}
 		}
 		if err != nil {
@@ -258,6 +264,7 @@ func (t *Terminal) finishRead(err error, invalidate func()) {
 	t.exited, t.exitErr = true, err
 	t.smu.Unlock()
 	invalidate()
+	t.views.Notify()
 	// Done before OnExit, so OnExit may call Close without deadlock.
 	t.wg.Done()
 	if t.onExit != nil {
@@ -390,6 +397,7 @@ func (t *Terminal) updateSyncTimerLocked() bool {
 		t.mu.Unlock()
 		if active && invalidate != nil {
 			invalidate()
+			t.views.Notify()
 		}
 	})
 	return true

@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"math"
 	"runtime"
 	"slices"
@@ -60,6 +61,7 @@ const (
 // not reading, sends that would exceed the 8 MB queue are dropped whole
 // (see [Terminal.Send]).
 type ViewW struct {
+	wake        func()
 	quietOutput bool
 	c           *ui.Context
 	t           *Terminal
@@ -216,6 +218,9 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 	c.TerminalEvents(id, w.fastEvent)
 	c.TerminalFocus(id, w.vs.focusCallback)
 	w.collect()
+	if t != nil {
+		w.wake = scopewake.Observe(c, uint64(w.box.ID()), t, t.OnChange)
+	}
 	return w
 }
 
@@ -440,7 +445,7 @@ func (w *ViewW) sizeTo(cols, rows int, m metrics) {
 	hpx := int(math.Round(float64(float32(rows) * m.lineH * m.scale)))
 	if !vs.started {
 		vs.started = true
-		w.t.Start(cols, rows, c.Invalidator())
+		w.t.Start(cols, rows, nil)
 		// Start tells the program 0×0 pixels; send the real size.
 		w.t.Resize(cols, rows, wpx, hpx)
 		vs.cols, vs.rows, vs.wpx, vs.hpx, vs.lastResize = cols, rows, wpx, hpx, now

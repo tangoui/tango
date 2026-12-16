@@ -51,6 +51,7 @@ func (o LayoutOptions) norm() LayoutOptions {
 // The result's top-left is at the origin. Nodes with a zero Size get
 // o.DefaultSize. Self loops and edges to missing nodes are ignored.
 func Layout(g *Graph, o LayoutOptions) {
+	defer g.views.Notify()
 	o = o.norm()
 	n := len(g.Nodes)
 	if n == 0 {

@@ -845,3 +845,21 @@ func TestViewPasteImageFallback(t *testing.T) {
 		t.Errorf("OnPasteImage ran for clipboard text")
 	}
 }
+
+func TestTerminalOutputFromGoroutineShows(t *testing.T) {
+	var root, sibling, viewRuns int
+	g := newViewRig(t, 400, 200, func(c *ui.Context, view func()) {
+		root++
+		ui.Scope(c, "terminal", func() { viewRuns++; view() })
+		ui.Scope(c, "sibling", func() { sibling++ })
+	})
+	defer g.d.Runner().Close()
+	rootBefore, siblingBefore, viewBefore := root, sibling, viewRuns
+	go func() { _, _ = g.conn.outW.Write([]byte("background-output")) }()
+	waitFor(t, time.Second, "terminal frame request", g.d.NeedsFrame)
+	g.d.Frame()
+	if len(findText(g.d.Runner().List(), "background-output")) == 0 ||
+		root != rootBefore || sibling != siblingBefore || viewRuns != viewBefore+1 {
+		t.Fatalf("view=%d root=%d sibling=%d", viewRuns, root, sibling)
+	}
+}

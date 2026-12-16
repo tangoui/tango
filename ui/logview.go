@@ -166,6 +166,7 @@ func (w *LogViewW) ID() ID { return w.b.n.id }
 
 func (w *LogViewW) build() {
 	c := w.c
+	c.observeModel(w.b.n.id, w.buf, w.buf.views.Add)
 	th := c.ThemeFor(theme.CompLogView)
 	tk := &th.Components.LogView
 	loc := &c.Locale().LogView

@@ -212,6 +212,9 @@ func (s *State) indentSize() int { return s.Model.TabSize() }
 // Snapshot returns the current text.
 func (s *State) Snapshot() buffer.Snapshot { return s.Model.buf.Snapshot() }
 
+// OnChange registers a callback for changes to the document shown by s.
+func (s *State) OnChange(fn func()) func() { return s.Model.views.Add(fn) }
+
 // Insert replaces every selection with text (typing, paste, IME commit)
 // and puts each caret after the inserted text, as one edit set. Line
 // breaks are normalised as by buffer.Snapshot.Apply. Typing a single

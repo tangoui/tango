@@ -51,7 +51,7 @@ func (w *ViewW) Paste(text string) {
 			}
 		}
 		w.t.Unlock()
-		w.c.Invalidator()()
+		w.wake()
 	}
 	if w.onPaste != nil {
 		w.onPaste(text, submit)
