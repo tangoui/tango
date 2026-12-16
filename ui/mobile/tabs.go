@@ -158,7 +158,7 @@ func (w *TabsW) header() {
 	// the visual order).
 	ia := b.Focusable(input.CursorDefault)
 	now := c.Now()
-	if ia.Focused() && n > 0 {
+	if n > 0 {
 		to := -1
 		for _, k := range keyPresses(c, id) {
 			cur := w.active.Get(w.c)
@@ -258,7 +258,7 @@ func (w *TabsW) header() {
 	lw = c.Anim(id, "lw", lw, th.Base.DurationMid)
 	off := float32(hs.Pos)
 	titles, active := w.titles, w.active.Get(w.c)
-	ring := ia.FocusVisible()
+
 	if c.A11yEnabled() {
 		w.tabNodes(b, xs, widths, off)
 	}
@@ -266,6 +266,8 @@ func (w *TabsW) header() {
 	rtl := w.rtl
 	wake := scopewake.Wake(c)
 	b.Paint(func(l *paint.List, r geom.Rect) {
+		ring := ia.FocusVisible()
+
 		if r.W != view {
 			wake()
 		}
@@ -631,7 +633,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 				dir = -1
 			}
 			keyPresses(c, id) // the action's synthesized keys
-		} else if ia.Focused() {
+		} else {
 			for _, k := range keyPresses(c, id) {
 				switch prev, next := inlineKey(w.rtl, k); {
 				case next:
@@ -700,18 +702,15 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 			}
 		})
 	})
-	ring := ia.FocusVisible()
-	if (w.indicator && n > 1) || ring {
-		dots := w.indicator && n > 1
-		box.PaintOver(func(l *paint.List, r geom.Rect) {
-			if dots {
-				w.dots(l, r, n, cur, pos/pw, spanOf(r, w.rtl))
-			}
-			if ring {
-				drawFocusRing(l, th, r)
-			}
-		})
-	}
+	dots := w.indicator && n > 1
+	box.PaintOver(func(l *paint.List, r geom.Rect) {
+		if dots {
+			w.dots(l, r, n, cur, pos/pw, spanOf(r, w.rtl))
+		}
+		if ia.FocusVisible() {
+			drawFocusRing(l, th, r)
+		}
+	})
 	_ = th
 	return w
 }

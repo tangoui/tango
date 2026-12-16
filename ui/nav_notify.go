@@ -1079,7 +1079,7 @@ func noteSem(c *Context, card *Box, n *navNote, title, desc, status string) {
 			}
 		}
 	}
-	n.focused = c.focusID() != 0 && navHasNode(card.n, c.focusID())
+	n.focused = !c.focusedOn(0) && navHasNode(card.n, c.focusID())
 }
 
 // ---------------------------------------------------------------------------
@@ -1241,8 +1241,13 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 			st.front = r.H
 		}
 	}
+	wake := c.wakeScope()
 	holder.n.paint = func(_ *paint.List, r geom.Rect) {
-		st.col = col.id
+		if st.col != col.id {
+			st.col = col.id
+			wake()
+			c.transitioning = true
+		}
 		ln := &col.ln
 		switch pl {
 		case NotifyTopRight, NotifyBottomRight:

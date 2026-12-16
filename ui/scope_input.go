@@ -25,12 +25,19 @@ const (
 	readKeyboard
 	readWindowFocus
 	readPointerMods
+	readFocusRing
 	inputReadCount = iota
 )
 
 func (c *Context) focusID() ID {
 	c.readInput(readFocus)
 	return c.focus
+}
+
+func (c *Context) focusedOn(id ID) bool {
+	focused := c.focus == id
+	c.readNodeState(nodeFocus, id, focused)
+	return focused
 }
 
 func (c *Context) hotID() ID {
@@ -48,8 +55,10 @@ func (c *Context) pointerPos() geom.Point {
 	return c.pointer
 }
 
+func (c *Context) pointerSnapshot() geom.Point { return c.pointer }
+
 func (c *Context) isFocusVisible() bool {
-	c.readInput(readFocus)
+	c.readInput(readFocusRing)
 	return c.focusVisible
 }
 
@@ -57,9 +66,16 @@ type visualRead uint8
 
 const (
 	nodeHover visualRead = iota
+	nodePointerBounds
 	nodePress
 	nodeFocus
 	nodeFocusVisible
+	nodeFocusWithin
+	nodeFocusVisibleWithin
+	nodeHoverOrFocusVisibleWithin
+	nodePointerInHoveredParent
+	nodePointerStructure
+	nodeFocusStructure
 	visualReadCount
 )
 
@@ -68,15 +84,23 @@ type nodeRead struct {
 	kind visualRead
 }
 
+const visualInputTrace = 1 << 16
+const visualInputReads = readPointerPos | readFocus | readHot | readActive | readPointerMods | readFocusRing
+
 type visualReaders struct {
-	scopes map[*rscope]struct{}
-	value  bool
+	scopes  map[*rscope]struct{}
+	value   bool
+	subtree *node
+	changed func() bool
 }
 
 func (c *Context) nodeState(kind visualRead, id ID) bool {
 	switch kind {
 	case nodeHover:
 		return c.hovered(id)
+	case nodePointerBounds:
+		r, ok := c.rects[id]
+		return ok && c.pointerIn && r.Contains(c.pointer)
 	case nodePress:
 		return c.active == id && c.hot == id
 	case nodeFocus:
@@ -87,6 +111,22 @@ func (c *Context) nodeState(kind visualRead, id ID) bool {
 }
 
 func (c *Context) readNodeState(kind visualRead, id ID, value bool) {
+	c.readVisualState(kind, id, value, nil)
+}
+
+func (c *Context) watchVisual(kind visualRead, id ID, changed func() bool) {
+	if c.recording == nil && !c.renderingGlobals {
+		return
+	}
+	c.readNodeState(kind, id, false)
+	c.nodeReaders[kind][id].changed = changed
+}
+
+func (c *Context) watchPointer(id ID, changed func() bool) {
+	c.watchVisual(nodePointerStructure, id, changed)
+}
+
+func (c *Context) readVisualState(kind visualRead, id ID, value bool, subtree *node) {
 	if c.recording == nil && !c.renderingGlobals {
 		return
 	}
@@ -99,6 +139,10 @@ func (c *Context) readNodeState(kind visualRead, id ID, value bool) {
 	if readers == nil {
 		readers = &visualReaders{scopes: make(map[*rscope]struct{}), value: value}
 		nodes[id] = readers
+	}
+	readers.subtree = subtree
+	if trace := c.visualReadTrace; trace != nil {
+		trace(c.rs, c.rs.runs, id, uint32(kind), false)
 	}
 	if _, exists := readers.scopes[c.rs]; !exists {
 		readers.scopes[c.rs] = struct{}{}
@@ -120,19 +164,46 @@ func (c *Context) clearNodeReads(s *rscope) {
 
 func (c *Context) dirtyNodeReaders(kind visualRead, id ID, readers *visualReaders) bool {
 	value := c.nodeState(kind, id)
+	if kind == nodePointerStructure || kind == nodeFocusStructure {
+		if !readers.changed() {
+			return false
+		}
+		value = true
+	} else if kind == nodePointerInHoveredParent {
+		value = c.nodeState(nodePointerBounds, id) && !readers.subtree.disabled && c.hovered(readers.subtree.id)
+	} else if readers.subtree != nil {
+		value = (kind == nodeFocusWithin || c.focusVisible) && findFocused(readers.subtree, c.focus) != nil
+		if kind == nodeHoverOrFocusVisibleWithin {
+			value = value || !readers.subtree.disabled && c.hovered(id)
+		}
+	}
 	if value == readers.value {
 		return false
 	}
 	readers.value = value
 	for s := range readers.scopes {
+		if trace := c.visualReadTrace; trace != nil {
+			trace(s, s.runs, id, uint32(kind), true)
+		}
 		s.obs.MarkDirty()
 	}
 	return true
 }
 
+func (c *Context) dirtyFocusWithinReaders() (marked bool) {
+	for _, kind := range []visualRead{nodeFocusWithin, nodeFocusVisibleWithin, nodeHoverOrFocusVisibleWithin, nodeFocusStructure} {
+		for id, readers := range c.nodeReaders[kind] {
+			marked = c.dirtyNodeReaders(kind, id, readers) || marked
+		}
+	}
+	return marked
+}
+
 func (c *Context) dirtyHoverReaders() (marked bool) {
-	for id, readers := range c.nodeReaders[nodeHover] {
-		marked = c.dirtyNodeReaders(nodeHover, id, readers) || marked
+	for _, kind := range []visualRead{nodeHover, nodePointerBounds, nodeHoverOrFocusVisibleWithin, nodePointerInHoveredParent, nodePointerStructure} {
+		for id, readers := range c.nodeReaders[kind] {
+			marked = c.dirtyNodeReaders(kind, id, readers) || marked
+		}
 	}
 	return marked
 }
@@ -151,6 +222,11 @@ func (c *Context) dirtyVisualNodes(kind visualRead, a, b ID) (marked bool) {
 func (c *Context) readInput(read inputReads) {
 	if c.recording == nil && !c.renderingGlobals {
 		return
+	}
+	if trace := c.visualReadTrace; trace != nil {
+		for pending := read & visualInputReads; pending != 0; pending &= pending - 1 {
+			trace(c.rs, c.rs.runs, 0, visualInputTrace|uint32(pending&-pending), false)
+		}
 	}
 	for pending := read &^ c.rs.inputReads; pending != 0; pending &= pending - 1 {
 		i := bits.TrailingZeros16(uint16(pending))
@@ -173,6 +249,9 @@ func (c *Context) dirtyReaders(read inputReads) bool {
 	marked := false
 	for pending := read; pending != 0; pending &= pending - 1 {
 		for s := range c.inputReaders[bits.TrailingZeros16(uint16(pending))] {
+			if trace := c.visualReadTrace; trace != nil && pending&-pending&visualInputReads != 0 {
+				trace(s, s.runs, 0, visualInputTrace|uint32(pending&-pending), true)
+			}
 			s.obs.MarkDirty()
 			marked = true
 		}
@@ -209,6 +288,7 @@ func (c *Context) changeFocus(id ID) bool {
 	c.focus = id
 	c.dirtyVisualNodes(nodeFocus, old, id)
 	c.dirtyVisualNodes(nodeFocusVisible, old, id)
+	c.dirtyFocusWithinReaders()
 	c.dirtyReaders(readFocus)
 	return true
 }
@@ -217,7 +297,8 @@ func (c *Context) setFocusVisible(visible bool) {
 	if c.focusVisible != visible {
 		c.focusVisible = visible
 		c.dirtyVisualNodes(nodeFocusVisible, c.focus, c.focus)
-		c.dirtyReaders(readFocus)
+		c.dirtyFocusWithinReaders()
+		c.dirtyReaders(readFocusRing)
 	}
 }
 
@@ -225,6 +306,7 @@ type eventTargets struct {
 	hot, active, focus ID
 	focusVisible       bool
 	mods               input.Modifiers
+	keys               int
 }
 
 func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
@@ -238,7 +320,13 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 	if old.focus != c.focus || old.focusVisible != c.focusVisible {
 		c.dirtyVisualNodes(nodeFocus, old.focus, c.focus)
 		c.dirtyVisualNodes(nodeFocusVisible, old.focus, c.focus)
-		c.dirtyReaders(readFocus)
+		c.dirtyFocusWithinReaders()
+		if old.focus != c.focus {
+			c.dirtyReaders(readFocus)
+		}
+		if old.focusVisible != c.focusVisible {
+			c.dirtyReaders(readFocusRing)
+		}
 	}
 	if old.active != c.active {
 		c.dirtyReaders(readActive)
@@ -257,6 +345,9 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 			c.dirtyReaders(readPointers | readPointerPos)
 		}
 	case input.KeyEvent:
+		if event.Key == input.KeyTab && old.keys == len(c.keys) {
+			return
+		}
 		c.dirtyOwners(c.focus)
 		c.dirtyReaders(readKeys)
 		if event.Key == input.KeyEscape {
@@ -266,6 +357,7 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 		c.dirtyOwners(c.focus)
 		c.dirtyReaders(readText)
 	case input.Scroll:
+		c.dirtyHoverReaders()
 		c.dirtyReaders(readScroll | readPointerPos)
 	case input.WindowFocus:
 		if old.active != c.active {

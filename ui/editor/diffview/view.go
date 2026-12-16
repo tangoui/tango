@@ -85,11 +85,13 @@ func View(c *ui.Context, d *State) *ViewW {
 			w.changed = true
 		}
 	}
-	for s, e := range w.ed {
-		if e != nil && e.Focused() {
-			d.focus = diff.Side(s)
+	w.box.Paint(func(_ *paint.List, _ geom.Rect) {
+		for s, e := range w.ed {
+			if e != nil && e.Focused() {
+				d.focus = diff.Side(s)
+			}
 		}
-	}
+	})
 	if f := d.focusReq; f != nil {
 		d.focusReq = nil
 		if e := w.ed[*f]; e != nil {

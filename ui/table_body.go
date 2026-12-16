@@ -21,14 +21,16 @@ import (
 
 // tblRowVis is the visual state of a body row shared by its cells.
 type tblRowVis struct {
-	pos    int
-	hov    bool
-	sel    bool
-	cur    bool
-	stripe bool
-	last   bool
-	drag   bool
-	style  *RowStyle // RowClass; nil: default look
+	pos       int
+	row       Interaction
+	rowNode   *node
+	hoverable bool
+	sel       bool
+	cur       bool
+	stripe    bool
+	last      bool
+	drag      bool
+	style     *RowStyle // RowClass; nil: default look
 }
 
 const tblOverscan = 3
@@ -489,16 +491,17 @@ func (f *tblFrame) spanCells(first, last int) []tblCell {
 }
 
 func (f *tblFrame) rowBg(rv *tblRowVis, sorted bool) theme.Color {
-	th, tk, t := f.th, f.tk, f.t
+	th, tk := f.th, f.tk
+	hovered := rv.hoverable && rv.row.Hovered()
 	switch {
 	case rv.sel && tk.RowSelectedBg.A > 0:
-		if rv.hov && tk.RowSelectedHoverBg.A > 0 {
+		if hovered && tk.RowSelectedHoverBg.A > 0 {
 			return tk.RowSelectedHoverBg
 		}
 		return tk.RowSelectedBg
 	case rv.cur:
 		return tk.RowCurrentBg
-	case rv.hov && !t.noHover:
+	case hovered:
 		return tk.RowHoverBg
 	case rv.style != nil && rv.style.Bg.A > 0:
 		return rv.style.Bg
@@ -551,13 +554,15 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 	}
 	f.rowToggle = 0
 	rv := &tblRowVis{
-		pos:    pos,
-		hov:    ia.Hovered() && !t.noHover && !st.drag.on,
-		sel:    f.hasSelection() && f.selected(r),
-		cur:    t.highlight && st.curOn && st.cur == r.key,
-		stripe: t.striped && pos%2 == 1,
-		last:   pos == f.n-1,
-		drag:   st.drag.on && st.drag.fromPos == pos,
+		pos:       pos,
+		row:       ia,
+		rowNode:   n,
+		hoverable: !t.noHover && !st.drag.on,
+		sel:       f.hasSelection() && f.selected(r),
+		cur:       t.highlight && st.curOn && st.cur == r.key,
+		stripe:    t.striped && pos%2 == 1,
+		last:      pos == f.n-1,
+		drag:      st.drag.on && st.drag.fromPos == pos,
 	}
 	rv.style = f.rowStyle(r.data)
 	if f.hasSelection() {
@@ -754,16 +759,15 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 	}
 	innerW := w - 2*f.ph - txtX
 	wrap := painted && col.Wrap
-	if painted && col.Ellipsis && !wrap && rv.hov && !editing {
-		if rr, ok := c.rects[n.id]; ok && rr.Contains(c.pointerPos()) && f.truncated(txt, innerW, ts) {
-			f.tip(n.id, txt, false)
-		}
+	if painted && col.Ellipsis && !wrap && !editing && rv.hoverable && f.truncated(txt, innerW, ts) &&
+		c.pointerInHoveredParent(n.id, rv.rowNode) {
+		f.tip(n.id, txt, false)
 	}
 	if painted {
 		n.label = txt
 	}
 	active := func() bool {
-		return f.focused && st.kbd && st.actOn && st.actPos == pos && st.actCol >= ce.col && st.actCol < ce.col+ce.cs
+		return st.kbd && st.actOn && st.actPos == pos && st.actCol >= ce.col && st.actCol < ce.col+ce.cs && f.frameIA.Focused()
 	}
 	rowPaint := f.rowPaint && ce.pos == pos
 	n.paint = func(l *paint.List, rr geom.Rect) {
@@ -919,8 +923,10 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 			delete(st.loadReq, r.key)
 		}
 		a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
-		hov := ia.Hovered()
+
 		n.paint = func(l *paint.List, rr geom.Rect) {
+			hov := ia.Hovered()
+
 			if loading {
 				drawSpinner(c, l, rr.Inset(geom.All(1.5)))
 				return
@@ -1079,7 +1085,6 @@ func (f *tblFrame) scrollThumbs() {
 	if !f.bounded {
 		vh = float32(contentH)
 	}
-	pIn := f.bodyRect.Contains(c.pointerPos()) && c.pointerIn
 	thumb := func(kind string, vertical bool) {
 		var track float32
 		var content, off float64
@@ -1125,8 +1130,9 @@ func (f *tblFrame) scrollThumbs() {
 			}
 			c.touch()
 		}
-		show := c.Anim(n.id, "show", b2f(pIn || drag), th.DurationMid)
 		n.paint = func(l *paint.List, rr geom.Rect) {
+			pIn := f.bodyRect.Contains(c.pointerPos()) && c.pointerIn
+			show := c.Anim(n.id, "show", b2f(pIn || drag), th.DurationMid)
 			if show <= 0.01 {
 				return
 			}

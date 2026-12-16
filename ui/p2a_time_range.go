@@ -391,7 +391,7 @@ func (w *TimeRangePickerW) finish() {
 	if st.pop.open && !st.lastOpen && !w.ia.PressedNow {
 		w.open(st.active)
 	}
-	if st.pop.open && c.focusID() == 0 && c.pressedAny && c.rects[st.pop.panel].Contains(c.pressPos) {
+	if st.pop.open && c.pressedAny && c.focusedOn(0) && c.rects[st.pop.panel].Contains(c.pressPos) {
 		c.SetFocus(w.n.id) // clicks inside the panel keep the keyboard here
 	}
 	st.pop.dismiss(c, w.n.id)

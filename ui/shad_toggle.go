@@ -374,11 +374,17 @@ func (g *ToggleGroupW) keys(cur int) {
 	ids := make([]ID, len(g.nodes))
 	for i, n := range g.nodes {
 		ids[i] = n.id
-		if n.id == c.focusID() {
-			cur = i
-		}
 	}
-	rovingTabStop(g.nodes, cur)
+	g.n.paint = func(_ *paint.List, _ geom.Rect) {
+		focused := cur
+		for i, n := range g.nodes {
+			if c.focusedOn(n.id) {
+				focused = i
+				break
+			}
+		}
+		rovingTabStop(g.nodes, focused)
+	}
 	if to := rovingStep(c, ids, func(i int) bool { return !g.opts[i].Disabled }, rovingHorizontal); to >= 0 {
 		navFocus(c, ids[to])
 	}

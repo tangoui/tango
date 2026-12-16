@@ -1,13 +1,30 @@
 // Package scopewake connects model changes in UI subpackages to their views.
 package scopewake
 
-import "sync"
+import (
+	"sync"
+
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
+)
 
 // Observe is installed by ui. The identity is the view node ID.
 var Observe func(context any, identity uint64, model any, subscribe func(func()) func()) func()
 
 // Wake is installed by ui and captures the currently building scope.
 var Wake func(context any) func()
+
+// SetCursor changes a box's cursor before paint records the hit.
+var SetCursor func(box any, cursor input.Cursor)
+
+// TranslateY resolves a vertical translation before painting a box.
+var TranslateY func(box any, offset func() float32)
+
+// WatchPointer wakes a component when pointer movement changes its structure.
+var WatchPointer func(context any, identity uint64, changed func() bool)
+
+// PointerOver samples the pointer for a WatchPointer predicate.
+var PointerOver func(context any, identity uint64) (geom.Point, bool)
 
 // Listeners holds the scopes that view a model. Notifications run after
 // the mutation without holding the registration lock.

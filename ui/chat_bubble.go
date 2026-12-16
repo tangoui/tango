@@ -423,7 +423,7 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 		}) {
 			save = true
 		}
-		cancel := c.focusID() == id && c.Escape()
+		cancel := c.focusedOn(id) && c.Escape()
 		Row(c, func() {
 			if Button(c, loc.Cancel).Small().Clicked() {
 				cancel = true
@@ -448,8 +448,12 @@ func (w *BubbleW) buildActions(th *theme.Theme, tk *theme.ChatToken, user bool) 
 	c, st := w.c, w.st
 	loc := w.loc
 	row := Row(c, nil, layout.Gap(2), layout.Middle(), layout.NoStretch())
-	show := w.always || c.pointerOver(w.b.n.id) || c.focusWithin(row.n)
-	row.Opacity(c.Anim(row.n.id, "show", b2f(show), th.DurationMid))
+	row.Paint(func(l *paint.List, _ geom.Rect) {
+		show := w.always || c.pointerOver(w.b.n.id) || c.focusWithin(row.n)
+		alpha := c.Anim(row.n.id, "show", b2f(show), th.DurationMid)
+		l.Opacity(max(alpha, 0.0001))
+	})
+	row.PaintOver(func(l *paint.List, _ geom.Rect) { l.Pop() })
 	c.body(row.n, func() {
 		act := func(ic *icon.Icon, label string) bool {
 			var clicked bool

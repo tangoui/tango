@@ -100,6 +100,7 @@ func TestGalleryTextContrast(t *testing.T) {
 			d := ui.NewDriver(page, ui.DriverOptions{Width: w, Height: 1400, Scale: scale, Theme: v.th()})
 			d.Settle()
 			l := d.Runner().List()
+			d.Runner().Close()
 			size := geom.Size{W: w, H: 1400}
 			pages++
 			noText := &paint.List{Background: l.Background}

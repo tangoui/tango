@@ -193,15 +193,24 @@ func (t *Label) suffixClicked(st *typoState, ia Interaction, kind string) bool {
 }
 
 func (t *Label) suffixHovered(st *typoState, ia Interaction, kind string) (geom.Rect, bool) {
-	if !ia.Hovered() {
+	c := t.c
+	hovered := func() (geom.Rect, bool) {
+		if ia.context != nil && c.hovered(ia.ID) {
+			at := c.pointerSnapshot()
+			for i, s := range st.suffixes {
+				if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(at) {
+					return st.rects[i], true
+				}
+			}
+		}
 		return geom.Rect{}, false
 	}
-	for i, s := range st.suffixes {
-		if s.kind == kind && i < len(st.rects) && st.rects[i].Expand(3).Contains(t.c.pointerPos()) {
-			return st.rects[i], true
-		}
-	}
-	return geom.Rect{}, false
+	rect, on := hovered()
+	c.watchPointer(hashID(t.n.id, "suffix-hover", kind), func() bool {
+		now, active := hovered()
+		return on != active || active && now != rect
+	})
+	return rect, on
 }
 
 // typoTip shows a small tooltip above rect r (relative to anchor id),
@@ -221,6 +230,7 @@ func typoTip(c *Context, anchor ID, r geom.Rect, tip string) {
 		}
 	}, layout.PadVH(tk.PaddingBlock, tk.PaddingInline))
 	ov.Bg(tk.Bg).Radius(tk.Radius).Shadow(tk.Shadow)
+	ov.n.setRole(a11y.RoleTooltip).setName(tip)
 	ov.n.hit = false
 	ov.n.over = func(l *paint.List, rr geom.Rect) {
 		cx := r.X + r.W/2

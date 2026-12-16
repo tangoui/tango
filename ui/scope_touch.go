@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/scopewake"
 	"sync/atomic"
 	"weak"
@@ -55,6 +57,17 @@ func init() {
 		return context.(*Context).observeModel(ID(identity), model, subscribe)
 	}
 	scopewake.Wake = func(context any) func() { return context.(*Context).wakeScope() }
+	scopewake.SetCursor = func(box any, cursor input.Cursor) { box.(*Box).n.cursor = cursor }
+	scopewake.TranslateY = func(box any, offset func() float32) {
+		box.(*Box).n.xf = func(geom.Rect) geom.Affine { return geom.Translate(0, offset()) }
+	}
+	scopewake.WatchPointer = func(context any, identity uint64, changed func() bool) {
+		context.(*Context).watchPointer(ID(identity), changed)
+	}
+	scopewake.PointerOver = func(context any, identity uint64) (geom.Point, bool) {
+		c := context.(*Context)
+		return c.pointerSnapshot(), c.hovered(ID(identity))
+	}
 	scopewake.Touch = func(context any) { context.(*Context).touch() }
 	scopewake.RetainBox = func(context any, identity uint64) *any {
 		return state[any](context.(*Context), ID(identity), nil)

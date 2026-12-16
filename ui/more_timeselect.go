@@ -278,7 +278,7 @@ func (w *TimeSelectW) finish() {
 		st.open = false
 		c.touch()
 	}
-	if st.open && c.focusID() != 0 && c.focusID() != w.n.id {
+	if st.open && !c.focusedOn(0) && !c.focusedOn(w.n.id) {
 		st.open = false // focus moved on (Tab)
 		c.touch()
 	}
@@ -317,8 +317,8 @@ func (w *TimeSelectW) finish() {
 	}
 	if st.open {
 		w.dropdown()
+		st.ptr = c.pointerPos()
 	}
-	st.ptr = c.pointerPos()
 }
 
 // clearHit reports a click on the clear icon area.

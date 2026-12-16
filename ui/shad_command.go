@@ -67,7 +67,6 @@ type commandState struct {
 	active int
 	last   string
 	ptr    geom.Point
-	moved  bool
 	bound  string // search text last written to Search
 	val    string // value of the active item at the end of the last build
 
@@ -411,8 +410,6 @@ func (w *CommandW) build() {
 		w.searchPtr.Set(w.st.query.Get(w.c))
 		w.st.bound = w.st.query.Get(w.c)
 	}
-	w.st.moved = c.pointerPos() != w.st.ptr
-	w.st.ptr = c.pointerPos()
 	queryChanged := w.st.query.Get(w.c) != w.st.last
 	if queryChanged {
 		w.st.last, w.st.active = w.st.query.Get(w.c), 0
@@ -456,6 +453,9 @@ func (w *CommandW) build() {
 		c.touch()
 	}
 	w.optIDs.reset()
+	if !w.noPointer {
+		c.beforeLayout(w.pointAtOption)
+	}
 	w.list = 0
 	defer w.syncValue()
 	if len(w.visible) == 0 {
@@ -766,6 +766,29 @@ func (w *CommandW) syncValue() {
 	}
 }
 
+func (w *CommandW) pointAtOption() {
+	p := w.c.pointerPos()
+	if p == w.st.ptr {
+		return
+	}
+	w.st.ptr = p
+	hot := w.c.hotID()
+	for k, id := range w.optIDs.ids {
+		if hot != id {
+			continue
+		}
+		vi := w.optIDs.rows[k]
+		it := w.items[w.visible[vi]]
+		if !it.Disabled {
+			w.st.active = vi
+			if w.valuePtr != nil {
+				w.valuePtr.Set(commandValue(it))
+			}
+		}
+		return
+	}
+}
+
 // semantics completes the search combobox: the listbox it controls and
 // the active option.
 func (w *CommandW) semantics(s *a11y.Node) {
@@ -796,22 +819,24 @@ func (w *CommandW) item(it CommandItem, vi int) *node {
 	}
 	// Options are reached with the arrow keys of the search field.
 	n.aKbd = true
-	n.setRole(a11y.RoleOption).setState(a11y.Selectable).stateIf(vi == w.st.active, a11y.Selected)
+	n.setRole(a11y.RoleOption).setState(a11y.Selectable)
 	w.optIDs.add(vi, n.id)
 	if c.a11yOn {
 		pos, size, sc := vi+1, len(w.visible), it.Shortcut
-		n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize, s.Shortcut = pos, size, sc }))
-	}
-	if ia.Hovered() && !disabled && w.st.moved && !w.noPointer {
-		w.st.active = vi
+		n.fill(semFunc(func(s *a11y.Node) {
+			s.PosInSet, s.SetSize, s.Shortcut = pos, size, sc
+			if vi == w.st.active {
+				s.States |= a11y.Selected
+			}
+		}))
 	}
 	if ia.Clicked && !disabled {
 		w.st.active = vi
 		w.picked = &it
 		c.touch()
 	}
-	active := vi == w.st.active
 	n.paint = func(l *paint.List, r geom.Rect) {
+		active := vi == w.st.active
 		if active && !disabled {
 			l.Fill(r, geom.Rad(tk.ItemRadius), tk.ItemActiveBg)
 		}

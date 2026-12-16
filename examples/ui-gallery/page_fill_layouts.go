@@ -170,13 +170,13 @@ func init() {
 					})
 				}, layout.Gap(24), layout.WrapItems())
 				ui.Gap(c, 24)
-				b := ui.BorderBeam(c).Radius(th.Radius).Active(fillBeamHover).Body(func() {
+				b := ui.BorderBeam(c).Radius(th.Radius).Active(fillBeamHover.Get(c)).Body(func() {
 					ui.Button(c, "悬停显示光束").Primary()
 				})
-				fillBeamHover = b.Hovered()
+				fillBeamHover.Set(b.Hovered())
 			})
 		},
 	}, nil)
 }
 
-var fillBeamHover bool
+var fillBeamHover = ui.NewSignal(false)

@@ -319,17 +319,12 @@ func (w *TreeSelectW) virtualList(rows tsDropdownRows, set map[string]bool) {
 	if (!st.listShown || st.active != st.shown || st.shownH != rh) && st.active >= 0 && st.active < rows.count {
 		fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 	}
-	moved := c.pointerPos() != st.ptr
 	first, end := fillSpan(sb.s.off.Y, view, float64(rh), rows.count, 3)
 	sb.s.base.Y = float64(first) * float64(rh)
-	keep := st.active
 	sb.Body(func() {
 		rows.visit(first, end, func(i int, row tsRow) {
 			Key(c, row.nd.Value, func() { w.row(i, row, set) })
 		})
 	})
-	if !moved {
-		st.active = keep // rows scrolling under a still pointer keep the highlight
-	}
 	st.shown, st.listShown, st.shownH = st.active, true, rh
 }

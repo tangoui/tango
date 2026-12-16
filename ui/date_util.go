@@ -139,6 +139,8 @@ type dtMonth struct {
 	navNext      bool // show › »
 	onNav        func(months int)
 	hover        *time.Time // receives the hovered day
+	hoverCells   map[ID]time.Time
+	livePreview  func() (time.Time, time.Time)
 	ids          *dtGridIDs // receives the grid and active cell IDs (semantics)
 	bounds       dtBounds   // MinDate / MaxDate: arrows past them are disabled
 }
@@ -328,8 +330,11 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 	if dis {
 		cell.cursor = input.CursorNotAllowed
 	}
-	if ia.Hovered() && m.hover != nil {
+	if m.hover != nil && ia.Hovered() {
 		*m.hover = day
+	}
+	if m.livePreview != nil {
+		m.hoverCells[cell.id] = day
 	}
 	clicked := ia.Clicked && !dis
 	isA, isB := dtSameDay(day, m.selA), dtSameDay(day, m.selB)
@@ -337,16 +342,21 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 		isA = true // a day of a multiple selection looks like a picked end
 	}
 	inSel := dtBetween(day, m.selA, m.selB)
-	inPrev := dtBetween(day, m.prevA, m.prevB)
 	isToday := dtSameDay(day, m.today)
 	isCur := dtSameDay(day, m.cursor)
 	lo, hi := m.selA, m.selB
 	if !lo.IsZero() && !hi.IsZero() && hi.Before(lo) {
 		lo, hi = hi, lo
 	}
-	plo, phi := m.prevA, m.prevB
-	if !plo.IsZero() && !phi.IsZero() && phi.Before(plo) {
-		plo, phi = phi, plo
+	preview := func() (time.Time, time.Time) {
+		plo, phi := m.prevA, m.prevB
+		if m.livePreview != nil {
+			plo, phi = m.livePreview()
+		}
+		if !plo.IsZero() && !phi.IsZero() && phi.Before(plo) {
+			plo, phi = phi, plo
+		}
+		return plo, phi
 	}
 	cell.stateIf(inMonth && (isA || isB || (inSel && !lo.IsZero() && !hi.IsZero())), a11y.Selected).stateIf(isToday, a11y.Current)
 	if m.ids != nil && inMonth && (isCur || (m.cursor.IsZero() && isA)) {
@@ -356,18 +366,22 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 	label := fmt.Sprint(day.Day())
 	if th.Flavor == theme.StyleShadcn {
 		selRange := inSel && !dtSameDay(lo, hi)
-		prevRange := inPrev && !dtSameDay(plo, phi)
 		last := day.AddDate(0, 0, 1).Month() != day.Month()
-		look := dayLook{
-			inMonth: inMonth, disabled: dis, hovered: ia.Hovered() || isCur,
-			selected: (isA || isB) && inMonth, today: isToday,
-			rangeMid: inMonth && (selRange || prevRange),
-			rangeLo:  inMonth && ((selRange && dtSameDay(day, lo)) || (prevRange && dtSameDay(day, plo))),
-			rangeHi:  inMonth && ((selRange && dtSameDay(day, hi)) || (prevRange && dtSameDay(day, phi))),
-			rowFirst: weekCol == 0 || (m.hideOut && day.Day() == 1),
-			rowLast:  weekCol == 6 || (m.hideOut && last),
+
+		cell.paint = func(l *paint.List, r geom.Rect) {
+			plo, phi := preview()
+			prevRange := dtBetween(day, plo, phi) && !dtSameDay(plo, phi)
+			look := dayLook{
+				inMonth: inMonth, disabled: dis, hovered: ia.Hovered() || isCur,
+				selected: (isA || isB) && inMonth, today: isToday,
+				rangeMid: inMonth && (selRange || prevRange),
+				rangeLo:  inMonth && ((selRange && dtSameDay(day, lo)) || (prevRange && dtSameDay(day, plo))),
+				rangeHi:  inMonth && ((selRange && dtSameDay(day, hi)) || (prevRange && dtSameDay(day, phi))),
+				rowFirst: weekCol == 0 || (m.hideOut && day.Day() == 1),
+				rowLast:  weekCol == 6 || (m.hideOut && last),
+			}
+			dtPaintDayShadcn(c, l, r, label, look)
 		}
-		cell.paint = func(l *paint.List, r geom.Rect) { dtPaintDayShadcn(c, l, r, label, look) }
 		return clicked
 	}
 	cell.paint = func(l *paint.List, r geom.Rect) {
@@ -399,7 +413,8 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 			}
 			l.Fill(s, geom.Radii{}, stripCol)
 		}
-		if inMonth && inPrev && !dtSameDay(plo, phi) {
+		plo, phi := preview()
+		if inMonth && dtBetween(day, plo, phi) && !dtSameDay(plo, phi) {
 			s := strip
 			if dtSameDay(day, plo) {
 				s.X, s.W = in.X, r.Right()-in.X

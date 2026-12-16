@@ -135,6 +135,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	gw := min(w.gutterWidth(dg, n), r.W)
 	vs.rect = r
 	w.navigationGeometry(r, gw)
+	w.paintPointerState()
 	vs.colW = colW
 	if buf := st.Model.Buffer(); vs.buf != buf {
 		vs.buf, vs.maxW = buf, 0

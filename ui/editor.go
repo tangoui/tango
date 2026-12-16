@@ -485,19 +485,9 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	rs := []rune(*val)
 	e.cur = clampIdx(e.cur, len(rs))
 	e.anc = clampIdx(e.anc, len(rs))
-	focused := c.focusID() == id
+	focused := c.nodeState(nodeFocus, id)
 	e.imeHints = editHints(e.hints, cfg)
-	if focused && !e.wasFocused {
-		e.activity = c.now
-		if !ia.PressedNow {
-			e.lead = false
-			e.cur, e.anc = len(rs), 0 // tab-in selects all, like browsers
-			if len(rs) == 0 {
-				e.anc = 0
-			}
-		}
-	}
-	e.wasFocused = focused
+	e.updateFocus(focused, ia.PressedNow, len(rs), c.now)
 	// Pointer.
 	if ia.PressedNow && e.lay != nil {
 		e.lead = false
@@ -521,6 +511,8 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 	if !focused {
 		return res
 	}
+	// Virtual rows can keep an editor mounted outside the paint clip.
+	c.ime.aware = id
 	insert := func(s string) {
 		if cfg.readOnly {
 			return
@@ -722,7 +714,8 @@ func (c *Context) processEdit(id ID, e *editState, val *string, cfg editConfig, 
 		}
 		e.activity = c.now
 	}
-	if edits := c.TextEditsFor(id); len(edits) > 0 && len(c.events) > 0 {
+	c.readInput(readText)
+	if edits := c.takeTextEdits(); len(edits) > 0 && len(c.events) > 0 {
 		// The ordered stream holds the edits among the keys and text:
 		// apply everything in arrival order (an input method deletes
 		// around the caret, then commits).
@@ -823,9 +816,11 @@ func (c *Context) paintEditor(l *paint.List, r geom.Rect, id ID, e *editState, v
 	}
 	comp, compCur := "", 0
 	if focused {
+		c.ime.aware = id
 		comp, compCur = c.CompositionFor(id)
 	}
 	rs := []rune(shown)
+	e.updateFocus(focused, false, len(rs), c.now)
 	cur := clampIdx(e.cur, len(rs))
 	display := shown
 	if comp != "" {
@@ -1003,4 +998,15 @@ func (c *Context) paintEditor(l *paint.List, r geom.Rect, id ID, e *editState, v
 			c.WakeAt(c.now.Add(1060*time.Millisecond - phase))
 		}
 	}
+}
+
+func (e *editState) updateFocus(focused, pressed bool, length int, now time.Time) {
+	if focused && !e.wasFocused {
+		e.activity = now
+		if !pressed {
+			e.lead = false
+			e.cur, e.anc = length, 0 // Tab into an editor selects its current value.
+		}
+	}
+	e.wasFocused = focused
 }

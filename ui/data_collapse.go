@@ -379,8 +379,10 @@ func (w *CollapseW) panel(it CollapseItem, last, iconEnd, bordered bool) {
 		} else {
 			n.paint = func(l *paint.List, r geom.Rect) { collArrow(c, l, r, arrowCol, t) }
 		}
-		if partial && arrowIA.FocusVisible() {
-			n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(th.RadiusSM)) }
+		n.over = func(l *paint.List, r geom.Rect) {
+			if partial && arrowIA.FocusVisible() {
+				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
+			}
 		}
 	}
 	hdr.Body(func() {
@@ -397,8 +399,10 @@ func (w *CollapseW) panel(it CollapseItem, last, iconEnd, bordered bool) {
 				titleIA = c.interact(lab.n, !disabled, input.CursorPointer)
 				trigger = lab.n
 				w.collTrigger(lab.n, it.Label, disabled)
-				if titleIA.FocusVisible() {
-					lab.n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(th.RadiusSM)) }
+				lab.n.over = func(l *paint.List, r geom.Rect) {
+					if titleIA.FocusVisible() {
+						drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
+					}
 				}
 			} else {
 				titleIA = c.interact(lab.n, false, input.CursorPointer)
@@ -444,12 +448,14 @@ func (w *CollapseW) panel(it CollapseItem, last, iconEnd, bordered bool) {
 		t = c.Anim(arrowN.id, "arrow", b2f(open), th.DurationMid)
 	}
 	sep := tk.BorderColor
-	if ia.FocusVisible() {
-		hdr.PaintOver(func(l *paint.List, r geom.Rect) {
+	hdr.PaintOver(func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+
 			g := th.FocusRingOffset + th.FocusRingWidth
 			drawFocusRing(l, th, r.Inset(geom.All(g)), geom.Rad(th.RadiusSM))
-		})
-	}
+
+		}
+	})
 	hdr.Paint(func(l *paint.List, r geom.Rect) {
 		if shad {
 			if !open && !last {

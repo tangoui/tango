@@ -25,20 +25,20 @@ type b2hDemo struct {
 	carStart       *ui.Signal[int]
 	day            *ui.Signal[time.Time]
 	week           *ui.Signal[time.Time]
-	masonryCols    int
-	masonryChanges int
+	masonryCols    *ui.Signal[int]
+	masonryChanges *ui.Signal[int]
 	imgs           []image.Image
 }
 
-var b2h = &b2hDemo{week: ui.NewSignal[time.Time](*new(time.Time)), day: ui.NewSignal[time.Time](*new(time.Time)), carStart: ui.NewSignal[int](0), tabSize: ui.NewSignal[string](""), tabStart: ui.NewSignal[string](""), tabStretch: ui.NewSignal[string](""), tabGuard: ui.NewSignal[string](""), tabLine: ui.NewSignal[string](""), carDot: ui.NewSignal[int](0)}
+var b2h = &b2hDemo{week: ui.NewSignal[time.Time](*new(time.Time)), day: ui.NewSignal[time.Time](*new(time.Time)), carStart: ui.NewSignal[int](0), tabSize: ui.NewSignal[string](""), tabStart: ui.NewSignal[string](""), tabStretch: ui.NewSignal[string](""), tabGuard: ui.NewSignal[string](""), tabLine: ui.NewSignal[string](""), carDot: ui.NewSignal[int](0), masonryCols: ui.NewSignal(3), masonryChanges: ui.NewSignal(0)}
 
 func b2hReset() {
 	*b2h = b2hDemo{
 		tabSize: ui.NewSignal[string]("a"), tabStart: ui.NewSignal[string]("b"), tabStretch: ui.NewSignal[string]("a"), tabGuard: ui.NewSignal[string]("a"), tabLine: ui.NewSignal[string]("a"),
 		day:         ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
 		week:        ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
-		masonryCols: 3,
-		carStart:    ui.NewSignal[int](0), carDot: ui.NewSignal[int](0)}
+		masonryCols: ui.NewSignal(3), masonryChanges: ui.NewSignal(0),
+		carStart: ui.NewSignal[int](0), carDot: ui.NewSignal[int](0)}
 	b2h.imgs = []image.Image{dataImgScene(480, 320, 0), dataImgScene(480, 320, 1), dataImgScene(480, 320, 2)}
 }
 
@@ -207,21 +207,21 @@ func init() {
 				for _, n := range []int{2, 3, 4} {
 					n := n
 					b := ui.Button(c, fmt.Sprintf("%d 列", n))
-					if d.masonryCols == n {
+					if d.masonryCols.Get(c) == n {
 						b.Primary()
 					}
 					if b.Clicked() {
-						d.masonryCols = n
+						d.masonryCols.Set(n)
 					}
 				}
-				ui.Text(c, fmt.Sprintf("布局变化 %d 次", d.masonryChanges)).Type("secondary")
+				ui.Text(c, fmt.Sprintf("布局变化 %d 次", d.masonryChanges.Get(c))).Type("secondary")
 			}, layout.Gap(8), layout.Middle())
 			ui.Gap(c, 12)
 			hs := []float32{80, 120, 60, 100, 140, 70, 90, 110}
-			m := ui.Masonry(c, len(hs), func(i int) { fillTile(c, i, hs[i]) }).Columns(d.masonryCols).Gutter(12).
+			m := ui.Masonry(c, len(hs), func(i int) { fillTile(c, i, hs[i]) }).Columns(d.masonryCols.Get(c)).Gutter(12).
 				ItemHeight(func(i int) float32 { return hs[i] }).Show()
 			if m.LayoutChanged() {
-				d.masonryChanges++
+				d.masonryChanges.Update(func(n int) int { return n + 1 })
 			}
 		})
 	}}, b2hReset)

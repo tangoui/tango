@@ -53,10 +53,9 @@ type layoutState struct {
 	rtl      bool
 	texts    texts
 
-	blockOf     []int // change -> alignment block (changeBlock)
-	blockOfAl   *alignment
-	revertHover int
-	ov          overviewMarks
+	blockOf   []int // change -> alignment block (changeBlock)
+	blockOfAl *alignment
+	ov        overviewMarks
 }
 
 type decoKey struct {

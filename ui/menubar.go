@@ -155,7 +155,7 @@ func (m *MenubarW) menuKey(i int) string {
 func (m *MenubarW) hotkeys() {
 	c, st := m.c, m.st
 	c.readInput(readKeys)
-	if c.shortcutCapture != 0 && c.shortcutCapture == c.focusID() {
+	if c.shortcutCapture != 0 && c.focusedOn(c.shortcutCapture) {
 		return // the focused shortcut recorder owns Alt and F10 this frame
 	}
 	for i, k := range c.keys {
@@ -201,12 +201,12 @@ func (m *MenubarW) hotkeys() {
 func (m *MenubarW) inBar() bool {
 	c := m.c
 	for _, t := range m.trig {
-		if t.id == c.focusID() {
+		if c.focusedOn(t.id) {
 			return true
 		}
 	}
 	for _, id := range m.st.popup.ids {
-		if id == c.focusID() {
+		if c.focusedOn(id) {
 			return true
 		}
 	}
@@ -247,7 +247,7 @@ func (m *MenubarW) build() {
 			sem := st
 			t.fill(semFunc(func(s *a11y.Node) { popupSem(s, true, sem.panels) }))
 		}
-		if ia.Focused() {
+		if c.nodeState(nodeFocus, t.id) {
 			st.cur = i
 		}
 		id := t.id
@@ -384,7 +384,8 @@ func (m *MenubarW) close(refocus bool) {
 func (m *MenubarW) triggerKeys(i int) {
 	c, st := m.c, m.st
 	t := m.trig[i]
-	if c.focusID() != t.id {
+	c.readInput(readKeys | readEscape)
+	if !c.nodeState(nodeFocus, t.id) {
 		return
 	}
 	if st.open == "" && st.back != 0 && c.Escape() {

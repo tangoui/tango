@@ -74,7 +74,8 @@ type TreeSelectW struct {
 	virtual   int // 0 auto (long lists), 1 always, -1 never
 	listH     float32
 	chipVals  []string // node value of each tag (checked strategy)
-	stratVal  bool     // the bound value follows the checked strategy
+	rowIDs    fillIDs
+	stratVal  bool // the bound value follows the checked strategy
 	expKeys   *Signal[[]string]
 	expChange bool
 	strictly  bool                                         // CheckStrictly
@@ -674,7 +675,7 @@ func (w *TreeSelectW) build() {
 	if !w.forceOpen {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	w.keys()
@@ -800,6 +801,8 @@ func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 	el := w.th.Flavor == theme.Element
 	set := w.valueSet()
 	w.box.listID, w.box.activeID = 0, 0
+	w.rowIDs.reset()
+	var follow *rowFollow
 	ov := selPanel(c, w.box.n.id, &st.pop, true, w.box.place, func() {
 		if rows.count == 0 {
 			Empty(c).Simple().Description(selEmptyText(c, w.box.notFound))
@@ -819,10 +822,27 @@ func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 			})
 		}, layout.MaxH(w.listHeight()))
 		followRow(c, sb, idx, st.active, 0, w.rowH())
+		follow = listFollowState(c, sb)
 		sb.n.setRole(a11y.RoleTree).setName(w.box.popupName()).stateIf(w.multiple(), a11y.Multiselectable)
 		w.box.listID = sb.n.id
 	})
-	st.ptr = c.pointerPos()
+	ov.Paint(func(_ *paint.List, _ geom.Rect) {
+		if st.ptr == c.pointer {
+			return
+		}
+		st.ptr = c.pointer
+		for k, id := range w.rowIDs.ids {
+			if c.hot == id {
+				st.active = w.rowIDs.rows[k]
+				st.shown = st.active
+				w.box.activeID = id
+				if follow != nil {
+					follow.seen = st.active
+				}
+				return
+			}
+		}
+	})
 	ov.n.ln.Padding = entListPad(c)
 	if !el {
 		ov.n.ln.Padding = geom.VH(4, 4)
@@ -863,6 +883,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 		cur = input.CursorNotAllowed
 	}
 	ia := c.interact(n, false, cur)
+	w.rowIDs.add(i, n.id)
 	n.aKbd = true // the trigger's arrow keys move through the rows
 	n.setRole(a11y.RoleTreeItem).stateIf(hasKids, a11y.Expandable).stateIf(expanded, a11y.Expanded).stateIf(loading, a11y.Busy)
 	if st.active == i {
@@ -888,9 +909,6 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 				}
 			}
 		}))
-	}
-	if ia.Hovered() {
-		st.active = i
 	}
 	if ia.Clicked {
 		x := c.inline(c.rects[n.id]).Off(c.pointerPos().X) // from the start edge

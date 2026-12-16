@@ -246,7 +246,9 @@ func (w *CarouselW) Show() *Box {
 	} else {
 		ia = box.Interact(input.CursorDefault)
 	}
-	hover := ia.Hovered() || c.hovered(box.n.id)
+	pauseOnHover := w.autoplay > 0 && !w.noPause && !c.reduceMotion
+	autoAdvance := w.autoplay > 0 && w.n > 1 && !c.reduceMotion
+	hover := (pauseOnHover || w.arrows == "hover" && !w.card && w.n > 1) && ia.Hovered()
 	goTo := func(seq int) {
 		if w.noLoop {
 			seq = max(0, min(seq, w.n-1))
@@ -258,7 +260,7 @@ func (w *CarouselW) Show() *Box {
 			c.touch()
 		}
 	}
-	if ia.Focused() {
+	if len(c.keys) != 0 && ia.Focused() {
 		for _, k := range navKeys(c, box.n.id) {
 			// Horizontal arrows are visual: in RTL Left shows the next
 			// slide (slides run right to left).
@@ -374,7 +376,7 @@ func (w *CarouselW) Show() *Box {
 	if w.cur != nil {
 		w.cur.Set(w.mod(st.seq))
 	}
-	st.focusIn = c.focusID() != 0 && c.isFocusVisible() && subtreeHas(outer.n, c.focusID())
+	st.focusIn = (autoAdvance || w.arrows == "hover" && !w.card && w.n > 1) && c.visibleFocusWithin(outer.n)
 	return outer
 }
 
@@ -611,10 +613,12 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 				d := i - cur
 				goTo(seq + d)
 			}
-			if ia.FocusVisible() {
-				n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r.Inset(n.ln.Padding), geom.Radii{}) }
+			n.over = func(l *paint.List, r geom.Rect) {
+				if ia.FocusVisible() {
+					drawFocusRing(l, th, r.Inset(n.ln.Padding), geom.Radii{})
+				}
 			}
-			hov := ia.Hovered()
+
 			outside := w.dotPos == "outside"
 			// DotDuration: the active dot fills over the autoplay interval.
 			prog := float32(-1)
@@ -634,6 +638,8 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 				}
 			}
 			n.paint = func(l *paint.List, r geom.Rect) {
+				hov := ia.Hovered()
+
 				in := r.Inset(n.ln.Padding)
 				var col theme.Color
 				switch {
@@ -726,8 +732,10 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 	if ia.Clicked && !disabled {
 		fn()
 	}
-	if ia.FocusVisible() {
-		n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(r.W/2)) }
+	n.over = func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+			drawFocusRing(l, th, r, geom.Rad(r.W/2))
+		}
 	}
 	op := c.AnimFrom(n.id, "in", 0, 1, th.DurationMid)
 	if disabled {

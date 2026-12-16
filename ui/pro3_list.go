@@ -558,9 +558,11 @@ func (p *ProListW[T]) item(i int) {
 func (p *ProListW[T]) itemFocusable(b *Box, rad float32) Interaction {
 	th := p.c.Theme
 	ia := b.Focusable(input.CursorPointer)
-	if ia.FocusVisible() {
-		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
-	}
+	b.PaintOver(func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+			drawFocusRing(l, th, r, geom.Rad(rad))
+		}
+	})
 	return ia
 }
 
@@ -634,14 +636,19 @@ func (p *ProListW[T]) card(i int) {
 	} else {
 		ia = b.Interact(input.CursorDefault)
 	}
-	border := th.BorderSecondary
-	switch {
-	case on:
-		border = th.Primary.Base
-	case ia.Hovered():
-		border = th.Primary.BorderHover
+	b.Bg(th.BgContainer).Radius(rad).Border(1, th.BorderSecondary)
+	paintCard := b.n.paint
+	b.n.paint = func(l *paint.List, r geom.Rect) {
+		switch {
+		case on:
+			b.border = th.Primary.Base
+		case ia.Hovered():
+			b.border = th.Primary.BorderHover
+		default:
+			b.border = th.BorderSecondary
+		}
+		paintCard(l, r)
 	}
-	b.Bg(th.BgContainer).Radius(rad).Border(1, border)
 	if on {
 		b.Bg(th.Primary.Bg)
 	}

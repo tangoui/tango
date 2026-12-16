@@ -423,10 +423,14 @@ type mirror struct {
 	owner  *ui.Box
 	focus  bool // parts may be focus stops
 	off    geom.Point
-	rtl    bool      // the mirror lays out right to left (see part)
-	ownerW float32   // width of the owner, last frame
-	ring   geom.Rect // focused part relative to the owner
-	ringOn bool
+	rtl    bool    // the mirror lays out right to left (see part)
+	ownerW float32 // width of the owner, last frame
+	rings  []mirrorRing
+}
+
+type mirrorRing struct {
+	ia  ui.Interaction
+	rel geom.Rect
 }
 
 // newMirror starts a mirror; call it right before creating the widget's
@@ -518,10 +522,9 @@ func (m *mirror) beside(owner *ui.Box, role a11y.Role, name string, st a11y.Stat
 
 // partRes is the state of a mirror part this frame.
 type partRes struct {
-	id      ui.ID
-	box     *ui.Box
-	tap     bool // Enter / Space, or a screen reader's Press
-	focused bool
+	id  ui.ID
+	box *ui.Box
+	tap bool // Enter / Space, or a screen reader's Press
 }
 
 // part adds a sub-control at rel (the physical rectangle relative to the
@@ -544,11 +547,8 @@ func (m *mirror) part(rel geom.Rect, role a11y.Role, name string, st a11y.State,
 		p.id, p.box = b.ID(), b
 		if m.focus && focus && !st.Has(a11y.Disabled) {
 			ia := b.Focusable(input.CursorPointer)
-			p.focused = ia.Focused()
 			p.tap = ia.Clicked
-			if ia.FocusVisible() {
-				m.ring, m.ringOn = rel, true
-			}
+			m.rings = append(m.rings, mirrorRing{ia, rel})
 		} else if c.A11yEnabled() {
 			b.A11y(pressSem)
 		}
@@ -562,12 +562,17 @@ func (m *mirror) part(rel geom.Rect, role a11y.Role, name string, st a11y.State,
 // done paints the focus ring of the focused part over the owner (call
 // it after the parts; it may be called more than once).
 func (m *mirror) done() {
-	if m == nil || !m.ringOn || m.owner == nil {
+	if m == nil || len(m.rings) == 0 || m.owner == nil {
 		return
 	}
-	th, rel := ThemeOf(m.c), m.ring
+	th := ThemeOf(m.c)
 	m.owner.PaintOver(func(l *paint.List, r geom.Rect) {
-		drawFocusRing(l, th, geom.Rect{X: r.X + rel.X, Y: r.Y + rel.Y, W: rel.W, H: rel.H})
+		for _, ring := range m.rings {
+			if ring.ia.FocusVisible() {
+				drawFocusRing(l, th, ring.rel.Offset(r.X, r.Y))
+				return
+			}
+		}
 	})
 }
 
@@ -575,9 +580,11 @@ func (m *mirror) done() {
 // along the axis, Home / End) and returns the index focus moved to, or -1.
 func rovingKeys(c *ui.Context, ps []partRes, vertical bool) int {
 	cur := -1
+	var keys []input.Key
 	for i, p := range ps {
-		if p.focused {
+		if keys = keyPresses(c, p.id); len(keys) != 0 {
 			cur = i
+			break
 		}
 	}
 	if cur < 0 || len(ps) == 0 {
@@ -588,7 +595,7 @@ func rovingKeys(c *ui.Context, ps []partRes, vertical bool) int {
 	rtl := c.IsRTL()
 	prev := func(k input.Key) bool { p, _ := inlineKey(rtl, k); return p }
 	next := func(k input.Key) bool { _, nx := inlineKey(rtl, k); return nx }
-	for _, k := range keyPresses(c, ps[cur].id) {
+	for _, k := range keys {
 		switch {
 		case k == input.KeyHome:
 			to = 0

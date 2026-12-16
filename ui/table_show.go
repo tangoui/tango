@@ -155,7 +155,7 @@ type tblFrame struct {
 	bodyID   ID
 	bodyRect geom.Rect
 	frameID  ID
-	focused  bool
+	frameIA  Interaction
 	rowPaint bool  // rows paint their background and bottom line once (no merged cells)
 	rowIDs   []ID  // cells of the row buildRow built last
 	typing   bool  // keepEdit: key, text or IME input this frame (tblTyping)
@@ -991,8 +991,7 @@ func (f *tblFrame) build() {
 		frame.n.setName(t.a11yName)
 	}
 	frame.n.stateIf(t.loading, a11y.Busy).stateIf(f.hasSelection() && !t.single, a11y.Multiselectable)
-	fia := c.interact(frame.n, true, input.CursorDefault)
-	f.focused = fia.Focused()
+	f.frameIA = c.interact(frame.n, true, input.CursorDefault)
 	f.setupScroll(frame.n.id)
 	f.keys()
 	f.pendingReveal()
@@ -1375,6 +1374,7 @@ func (f *tblFrame) flushTips() {
 			ov.n.ln.Padding = geom.VH(5, 11)
 		}
 		ov.Bg(bg).Radius(th.Radius).Shadow(th.Shadow).Opacity(a)
+		ov.n.setRole(a11y.RoleTooltip).setName(tp.text)
 		ov.n.hit = false
 		ov.n.over = func(l *paint.List, r geom.Rect) {
 			ar, ok := c.anchorRect(tp.anchor)

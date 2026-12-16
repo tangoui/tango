@@ -20,9 +20,13 @@ const (
 // which enabled returns false (nil: all enabled), wrapping around. It
 // returns -1 when no item has focus or no navigation key was pressed.
 func rovingStep(c *Context, ids []ID, enabled func(i int) bool, axis rovingAxis) int {
+	c.readInput(readKeys)
+	if len(c.keys) == 0 {
+		return -1
+	}
 	cur := -1
 	for i, id := range ids {
-		if id != 0 && c.focusID() == id {
+		if id != 0 && c.focusedOn(id) {
 			cur = i
 			break
 		}

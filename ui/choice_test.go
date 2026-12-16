@@ -112,10 +112,13 @@ func TestSwitchBeforeChangeAsync(t *testing.T) {
 	if calls != 1 {
 		t.Fatalf("click while pending asked again: %d", calls)
 	}
-	go done(true) // from another goroutine
-	for i := 0; i < 100 && !on.Peek(); i++ {
-		d.Frame()
-	}
+	finished := make(chan struct{})
+	go func() {
+		done(true)
+		close(finished)
+	}()
+	<-finished
+	d.Frame()
 	if !on.Peek() || changes != 1 {
 		t.Fatalf("accepted: on=%v changes=%d", on.Peek(), changes)
 	}

@@ -40,8 +40,6 @@ type fillDPState struct {
 	view       time.Time  // left panel anchor: month start (days), Jan 1 (months/quarters), decade start (years)
 	has        bool
 	picker     PickerType
-	hover      time.Time // hovered day / period of this build
-	lastHover  time.Time // hovered at the previous build (drawn as preview)
 	cursor     time.Time
 	rangeStart time.Time // first end of a range being picked
 }
@@ -339,8 +337,10 @@ func (w *DatePickerPanelW) build() {
 			l.Stroke(r, w.n.radii, 1, tk.PanelBorderColor)
 		}
 	}
-	if w.ia.FocusVisible() {
-		w.n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, w.n.radii) }
+	w.n.over = func(l *paint.List, r geom.Rect) {
+		if w.ia.FocusVisible() {
+			drawFocusRing(l, th, r, w.n.radii)
+		}
 	}
 	fillSem(c, w.n, a11y.RoleGroup, c.Locale().SelectDate, fillIf(w.off, a11y.Disabled))
 	if !w.off {
@@ -370,8 +370,7 @@ func (w *DatePickerPanelW) content() {
 	if w.ids != nil {
 		*w.ids = dtGridIDs{}
 	}
-	st.lastHover, st.hover = st.hover, time.Time{}
-	hover := &st.hover
+	hover := make(map[ID]time.Time)
 	panels := 1
 	if w.ranged {
 		panels = 2
@@ -690,7 +689,7 @@ func (w *DatePickerPanelW) padH() float32 {
 }
 
 // dayPanel builds a month of days (date and week pickers).
-func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover *time.Time) {
+func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover map[ID]time.Time) {
 	c, st := w.c, w.st
 	th, tk := dtTheme(c)
 	el := th.Flavor == theme.Element
@@ -708,7 +707,7 @@ func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover *tim
 	if week {
 		lvl = PickerWeek
 	}
-	m := dtMonth{view: month, today: c.now, cursor: st.cursor, disabled: w.bounds.limit(w.disabled, lvl, ws), hideOut: w.ranged, hover: hover, ids: w.ids}
+	m := dtMonth{view: month, today: c.now, cursor: st.cursor, disabled: w.bounds.limit(w.disabled, lvl, ws), hideOut: w.ranged, hoverCells: hover, ids: w.ids}
 	if st.mode == fillViewLevel(w.picker) {
 		m.selA, m.selB = a, b
 		if w.multi != nil {
@@ -732,19 +731,23 @@ func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover *tim
 				m.selA, m.selB = lo, fillPeriodLast(hi, PickerWeek)
 			}
 		}
-		hv := st.hoverShown()
-		switch {
-		case w.ranged && !st.rangeStart.IsZero() && !hv.IsZero():
-			pa, pb := st.rangeStart, hv
-			if week {
-				pb = fillPeriodStart(pb, PickerWeek, ws)
-				lo, hi := fillDPOrder(pa, pb)
-				pa, pb = lo, fillPeriodLast(hi, PickerWeek)
+		if week || w.ranged && !st.rangeStart.IsZero() {
+			start := st.rangeStart
+			m.livePreview = func() (time.Time, time.Time) {
+				hv := hover[c.hotID()]
+				if hv.IsZero() {
+					return time.Time{}, time.Time{}
+				}
+				if week {
+					hv = fillPeriodStart(hv, PickerWeek, ws)
+					if start.IsZero() {
+						return hv, fillPeriodLast(hv, PickerWeek)
+					}
+					lo, hi := fillDPOrder(start, hv)
+					return lo, fillPeriodLast(hi, PickerWeek)
+				}
+				return fillDPOrder(start, hv)
 			}
-			m.prevA, m.prevB = pa, pb
-		case week && !hv.IsZero():
-			pa := fillPeriodStart(hv, PickerWeek, ws)
-			m.prevA, m.prevB = pa, fillPeriodLast(pa, PickerWeek)
 		}
 	}
 	Column(c, func() {
@@ -805,9 +808,6 @@ func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover *tim
 	}, layout.W(pw))
 }
 
-// hoverShown is the day / period hovered in the last frame.
-func (st *fillDPState) hoverShown() time.Time { return st.lastHover }
-
 // cols returns the column count of a coarse grid.
 func (w *DatePickerPanelW) cols(level PickerType) int {
 	el := w.c.Theme.Flavor != theme.Ant
@@ -823,7 +823,7 @@ func (w *DatePickerPanelW) cols(level PickerType) int {
 }
 
 // gridPanel builds a month / quarter / year grid at anchor.
-func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover *time.Time) {
+func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover map[ID]time.Time) {
 	c, st := w.c, w.st
 	th, _ := dtTheme(c)
 	loc := c.Locale()
@@ -877,10 +877,9 @@ func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover *t
 	}
 	base := level == fillViewLevel(w.picker)
 	a, b := w.selected()
-	var pa, pb time.Time
-	hv := st.hoverShown()
-	if base && w.ranged && !st.rangeStart.IsZero() && !hv.IsZero() {
-		pa, pb = fillDPOrder(st.rangeStart, hv)
+	var previewStart time.Time
+	if base && w.ranged && (a.IsZero() || b.IsZero()) {
+		previewStart = st.rangeStart
 	}
 	if !a.IsZero() && !b.IsZero() {
 		a, b = fillDPOrder(a, b)
@@ -916,9 +915,7 @@ func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover *t
 							if !a.IsZero() && !b.IsZero() {
 								look.inRange = !ce.start.Before(a) && !ce.start.After(b) && !a.Equal(b)
 								look.rangeLo, look.rangeHi = ce.start.Equal(a), ce.start.Equal(b)
-							} else if !pa.IsZero() {
-								look.inRange = !ce.start.Before(pa) && !ce.start.After(pb) && !pa.Equal(pb)
-								look.rangeLo, look.rangeHi = ce.start.Equal(pa), ce.start.Equal(pb)
+
 							}
 						} else {
 							// Navigating: mark the period containing the value.
@@ -927,7 +924,7 @@ func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover *t
 							}
 						}
 						look.disabled = (base && w.disabled != nil && w.disabled(ce.start)) || w.bounds.out(ce.start, level, w.ws())
-						if w.fillCell(look, ce.start, cw, rh, hover) && !w.off {
+						if w.fillCell(look, ce.start, cw, rh, hover, previewStart) && !w.off {
 							w.pickAt(ce.start)
 						}
 					}
@@ -952,7 +949,7 @@ type fillCellLook struct {
 }
 
 // fillCell adds a coarse grid cell and reports a click.
-func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch float32, hover *time.Time) bool {
+func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch float32, hover map[ID]time.Time, previewStart time.Time) bool {
 	c := w.c
 	th, tk := dtTheme(c)
 	n := c.add("fill-dp-cell", look.label)
@@ -964,8 +961,8 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 	if look.disabled {
 		n.cursor = input.CursorNotAllowed
 	}
-	if ia.Hovered() && hover != nil {
-		*hover = start
+	if !previewStart.IsZero() {
+		hover[n.id] = start
 	}
 	// Grid cells of the month / quarter / decade grid; the focused panel
 	// (or the DatePicker trigger) moves the cursor with the arrow keys.
@@ -976,6 +973,15 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 		w.ids.active = n.id
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		look := look
+		if !previewStart.IsZero() {
+			hv := hover[c.hotID()]
+			if !hv.IsZero() {
+				lo, hi := fillDPOrder(previewStart, hv)
+				look.inRange = !start.Before(lo) && !start.After(hi) && !lo.Equal(hi)
+				look.rangeLo, look.rangeHi = start.Equal(lo), start.Equal(hi)
+			}
+		}
 		iw, ih := tk.MonthCellWidth, tk.MonthCellHeight
 		rad := dtRadius(tk.CellRadius, ih)
 		iw = min(iw, r.W-4)

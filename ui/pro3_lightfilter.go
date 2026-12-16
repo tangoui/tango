@@ -204,30 +204,37 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 			b.n.fill(semFunc(func(s *a11y.Node) { s.Controls = a11y.NodeID(panel) }))
 		}
 	}
-	bg := theme.Color{}
-	switch {
-	case shad:
-		if ia.Hovered() || open {
-			bg = th.ItemHoverBg
-		}
-	case has || open:
-		bg = th.FillTertiary
-	case ia.Hovered():
-		bg = th.FillTertiary
-	}
-	b.Bg(bg).Radius(rad)
+	b.Radius(rad)
 	if shad {
 		b.DashedBorder(1, th.Border)
 	} else if f.bordered {
-		bc := th.Border
-		if ia.Hovered() || open {
-			bc = th.Primary.Base
+		b.Border(1, th.Border)
+	}
+	paintPill := b.n.paint
+	b.n.paint = func(l *paint.List, r geom.Rect) {
+		hover := ia.Hovered()
+		b.bg = theme.Color{}
+		switch {
+		case shad:
+			if hover || open {
+				b.bg = th.ItemHoverBg
+			}
+		case has || open || hover:
+			b.bg = th.FillTertiary
 		}
-		b.Border(1, bc)
+		if !shad && f.bordered {
+			b.border = th.Border
+			if hover || open {
+				b.border = th.Primary.Base
+			}
+		}
+		paintPill(l, r)
 	}
-	if ia.FocusVisible() {
-		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
-	}
+	b.PaintOver(func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+			drawFocusRing(l, th, r, geom.Rad(rad))
+		}
+	})
 	if clear {
 		delete(vals, fd.Key)
 		if open {
@@ -399,9 +406,11 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 		}
 		b.Border(1, bc)
 	}
-	if ia.FocusVisible() {
-		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
-	}
+	b.PaintOver(func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+			drawFocusRing(l, th, r, geom.Rad(rad))
+		}
+	})
 	if ia.Clicked {
 		if open {
 			st.open = ""

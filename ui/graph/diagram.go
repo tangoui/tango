@@ -230,34 +230,7 @@ func (w *DiagramW) show() *DiagramView {
 
 	r := box.Rect()
 	m := st.xform(r)
-	p, pin := c.Pointer()
-
-	// Hover (the pointer over the canvas, no gesture running).
-	st.hoverNode, st.hoverEdge = -1, -1
-	if pin && r.Contains(p) && st.mode == modeNone && !w.inMini(r, p) {
-		if i := nodeAt(g, m, p); i >= 0 {
-			st.hoverNode = i
-		} else {
-			st.hoverEdge = edgeAt(g, m, p, w.edgeKind, w.pref())
-		}
-	}
-	cursor := input.CursorDefault
-	switch {
-	case st.mode == modePan || (st.space && st.mode == modeNone):
-		cursor = input.CursorGrabbing
-		if st.mode == modeNone {
-			cursor = input.CursorGrab
-		}
-	case st.mode == modeNodes && st.moved:
-		cursor = input.CursorMove
-	case st.hoverNode >= 0 && !w.readOnly && !g.Nodes[st.hoverNode].Fixed:
-		cursor = input.CursorMove
-	case st.hoverNode >= 0 || st.hoverEdge >= 0:
-		cursor = input.CursorPointer
-	case !w.marquee && st.mode == modeNone:
-		cursor = input.CursorGrab
-	}
-	ia := box.Focusable(cursor)
+	ia := box.Focusable(input.CursorDefault)
 	name := w.name
 	if name == "" {
 		name = loc.Graph.Diagram
@@ -274,11 +247,11 @@ func (w *DiagramW) show() *DiagramView {
 	w.touches(box, st, r)
 
 	// Pointer gestures.
-	if ia.PressedNow && pin && st.mode == modeNone {
-		w.press(st, r, m, p, c.PressMods())
+	if ia.PressedNow && st.mode == modeNone {
+		w.press(st, r, m, c.PressPos(), c.PressMods())
 	}
-	if st.mode != modeNone && st.mode != modePinch && c.Dragging(box.ID()) && pin {
-		if w.drag(st, r, m, p) {
+	if st.mode != modeNone && st.mode != modePinch && c.Dragging(box.ID()) {
+		if p, in := c.Pointer(); in && w.drag(st, r, m, p) {
 			v.moved = true
 		}
 	}
@@ -289,7 +262,8 @@ func (w *DiagramW) show() *DiagramView {
 			w.release(st, m, v)
 		}
 	}
-	if ia.Clicked && ia.Clicks >= 2 && pin {
+	if ia.Clicked && ia.Clicks >= 2 {
+		p, _ := c.Pointer()
 		if i := nodeAt(g, m, p); i >= 0 {
 			v.dbl = i
 		}
@@ -305,7 +279,7 @@ func (w *DiagramW) show() *DiagramView {
 		if mods.Has(input.ModCtrl) || mods.Has(input.ModMeta) {
 			k := float32(math.Pow(1.25, float64(-dy)/40))
 			k = max(1/1.5, min(k, 1.5))
-			at := p
+			at, pin := c.Pointer()
 			if !pin {
 				at = r.Center()
 			}
@@ -318,11 +292,10 @@ func (w *DiagramW) show() *DiagramView {
 	}
 
 	// Keyboard.
-	if ia.Focused() {
-		if w.keys(st, r, v) {
-			v.moved = true
-		}
-	} else {
+	if w.keys(st, r, v) {
+		v.moved = true
+	}
+	if st.space && !ia.Focused() {
 		st.space = false
 	}
 
@@ -337,8 +310,9 @@ func (w *DiagramW) show() *DiagramView {
 		w.syncSelOut(st)
 	}
 
-	focusVisible := ia.FocusVisible()
 	box.Paint(func(l *paint.List, rr geom.Rect) {
+		focusVisible := ia.FocusVisible()
+
 		if sz := rr.Size(); sz != st.size {
 			if !st.touched {
 				st.fitted = false // follow the canvas size until the user moves the view
@@ -351,6 +325,24 @@ func (w *DiagramW) show() *DiagramView {
 				st.fitted, st.fitReq = true, false
 			}
 		}
+		st.hoverNode, st.hoverEdge = v.hoverAt(rr)
+		cursor := input.CursorDefault
+		switch {
+		case st.mode == modePan || (st.space && st.mode == modeNone):
+			cursor = input.CursorGrabbing
+			if st.mode == modeNone {
+				cursor = input.CursorGrab
+			}
+		case st.mode == modeNodes && st.moved:
+			cursor = input.CursorMove
+		case st.hoverNode >= 0 && !w.readOnly && !g.Nodes[st.hoverNode].Fixed:
+			cursor = input.CursorMove
+		case st.hoverNode >= 0 || st.hoverEdge >= 0:
+			cursor = input.CursorPointer
+		case !w.marquee && st.mode == modeNone:
+			cursor = input.CursorGrab
+		}
+		scopewake.SetCursor(box, cursor)
 		w.paint(l, rr, st, sty, th)
 		if focusVisible {
 			l.Stroke(rr.Expand(-1), geom.Rad(th.Radius), max(th.FocusRingWidth, 2), th.FocusOutline)
@@ -962,13 +954,31 @@ func (v *DiagramView) Clicked() (string, bool) { return v.nodeID(v.clicked) }
 func (v *DiagramView) DoubleClicked() (string, bool) { return v.nodeID(v.dbl) }
 
 // Hovered returns the node under the pointer.
-func (v *DiagramView) Hovered() (string, bool) { return v.nodeID(v.st.hoverNode) }
+func (v *DiagramView) Hovered() (string, bool) {
+	node, _ := v.hoverAt(v.Box.Rect())
+	return v.nodeID(node)
+}
+
+func (v *DiagramView) hoverAt(r geom.Rect) (node, edge int) {
+	st := v.st
+	if p, in := v.c.Pointer(); in && r.Contains(p) && st.mode == modeNone && !v.w.inMini(r, p) {
+		m := st.xform(r)
+		if node = nodeAt(v.g, m, p); node >= 0 {
+			return node, -1
+		}
+		return -1, edgeAt(v.g, m, p, v.w.edgeKind, v.w.pref())
+	}
+	return -1, -1
+}
 
 // EdgeClicked returns the index of the edge clicked this frame.
 func (v *DiagramView) EdgeClicked() (int, bool) { return v.edgeClicked, v.edgeClicked >= 0 }
 
 // HoveredEdge returns the index of the edge under the pointer.
-func (v *DiagramView) HoveredEdge() (int, bool) { return v.st.hoverEdge, v.st.hoverEdge >= 0 }
+func (v *DiagramView) HoveredEdge() (int, bool) {
+	_, edge := v.hoverAt(v.Box.Rect())
+	return edge, edge >= 0
+}
 
 // Moved reports whether nodes were dragged or moved by keys this frame.
 func (v *DiagramView) Moved() bool { return v.moved }

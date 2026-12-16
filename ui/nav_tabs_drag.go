@@ -108,9 +108,13 @@ func (t *TabsW) dragKeys(nodes []*node) {
 		return
 	}
 	c := t.c
+	c.readInput(readKeys)
+	if len(c.keys) == 0 {
+		return
+	}
 	cur := -1
 	for i, n := range nodes {
-		if n.id == c.focusID() {
+		if c.focusedOn(n.id) {
 			cur = i
 		}
 	}

@@ -26,11 +26,11 @@ type escapeClaim struct {
 // the build of every frame in which id wants Esc. Android's system Back
 // (Esc with Code input.KeyBack) is not claimed and still closes overlays.
 func (c *Context) ClaimEscape(id ID) {
-	if id != 0 && c.focusID() == id {
+	if id != 0 && c.focusedOn(id) {
 		c.escClaim.next = id
 		if c.recording != nil {
 			c.record(logEntry{apply: func(c *Context) {
-				if c.focusID() == id {
+				if c.focusedOn(id) {
 					c.escClaim.next = id
 				}
 			}})
@@ -40,7 +40,7 @@ func (c *Context) ClaimEscape(id ID) {
 
 // escapeClaimed reports whether the Esc event goes to the focused widget.
 func (c *Context) escapeClaimed(ev input.KeyEvent) bool {
-	return ev.Code != input.KeyBack && c.escClaim.cur != 0 && c.escClaim.cur == c.focusID()
+	return ev.Code != input.KeyBack && c.escClaim.cur != 0 && c.focusedOn(c.escClaim.cur)
 }
 
 // backClaimedAway reports whether ev is Back (press or release) while a
@@ -49,5 +49,5 @@ func (c *Context) escapeClaimed(ev input.KeyEvent) bool {
 // press in EventsFor, not an unpaired release in KeysFor / EventsFor.
 // Without a claim Back flows as before.
 func (c *Context) backClaimedAway(ev input.KeyEvent) bool {
-	return ev.Code == input.KeyBack && c.escClaim.cur != 0 && c.escClaim.cur == c.focusID()
+	return ev.Code == input.KeyBack && c.escClaim.cur != 0 && c.focusedOn(c.escClaim.cur)
 }

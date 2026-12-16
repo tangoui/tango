@@ -224,11 +224,7 @@ func (w *SenderW) measureText(maxW, _ float32) geom.Size {
 	return geom.Size{W: maxW, H: max(w.lineH(), h)}
 }
 
-func (w *SenderW) rows() int {
-	wid := float32(200)
-	if r, ok := w.c.rects[w.ID()]; ok && r.W > 0 {
-		wid = r.W
-	}
+func (w *SenderW) rows(wid float32) int {
 	lh := w.lineH()
 	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid}).Height
 	n := int((max(h, lh) + lh/2) / lh)
@@ -250,7 +246,12 @@ func (w *SenderW) build() {
 	if w.files != nil && len(w.files.Get(w.c)) > 0 {
 		w.buildFiles(th, tk)
 	}
-	view := float32(w.rows()) * w.lineH()
+	wid := c.rects[w.ID()].W
+	if wid <= 0 {
+		wid = 200
+	}
+	rows := w.rows(wid)
+	view := float32(rows) * w.lineH()
 	w.sb = Scroll(c, func() {
 		// The editor's ID is derived from the frame so that ID() works
 		// before the lazy build.
@@ -264,7 +265,14 @@ func (w *SenderW) build() {
 		w.ed.setName(w.name)
 	}
 	w.ed.ln.MinH = view
-	w.ed.paint = w.paintText
+	wake := c.wakeScope()
+	w.ed.paint = func(l *paint.List, r geom.Rect) {
+		if r.W != wid && w.rows(r.W) != rows {
+			wake()
+			c.transitioning = true
+		}
+		w.paintText(l, r)
+	}
 	w.ed.ownKeys = true
 	w.ed.setRole(a11y.RoleTextbox).setState(a11y.Multiline).fill(w)
 	if len(w.triggers) > 0 {
@@ -291,7 +299,7 @@ func (w *SenderW) edit() {
 		st.edit.cur, st.edit.anc, st.edit.wasFocused = n, n, true
 		c.SetFocus(id)
 	}
-	composing := c.focusID() == id && c.composing != ""
+	composing := c.composing != "" && c.focusedOn(id)
 	recent := st.composed // the Enter that ends a composition is not a send
 	st.composed = composing
 	pos, tr, q := w.trigger()
@@ -318,7 +326,7 @@ func (w *SenderW) edit() {
 			send = true
 		}
 	}
-	if w.loading && c.focusID() == id && !st.pop.open && c.Escape() {
+	if w.loading && !st.pop.open && c.Escape() && c.focusedOn(id) {
 		w.stopped = true
 	}
 	st.edit.hints.Enter = input.EnterSend
@@ -347,7 +355,7 @@ func (w *SenderW) edit() {
 		st.skip = -1
 	}
 	opts = w.options(tr, q)
-	st.pop.open = pos >= 0 && pos != st.skip && c.focusID() == id && len(opts) > 0
+	st.pop.open = pos >= 0 && pos != st.skip && c.focusedOn(id) && len(opts) > 0
 	if st.active >= len(opts) {
 		st.active = 0
 	}
@@ -366,7 +374,7 @@ func (w *SenderW) reveal() {
 	c, st := w.c, w.st
 	e := &st.edit
 	n := len(w.val.Peek())
-	if c.focusID() != w.ed.id || (e.cur == st.lastCur && n == st.lastLen) {
+	if (e.cur == st.lastCur && n == st.lastLen) || !c.nodeState(nodeFocus, w.ed.id) {
 		st.lastCur, st.lastLen = e.cur, n
 		return
 	}

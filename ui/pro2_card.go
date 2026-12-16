@@ -324,12 +324,14 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 	if w.inSplit == "" && !w.ghost {
 		b.Bg(th.BgContainer).Radius(rad)
 		tk := c.ThemeFor(theme.CompCard).Components.Card
-		var hover float32
+		hover := func() float32 {
+			return c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
+		}
 		if bordered && !w.boxShadow { // box-shadow: border-color transparent
 			b.PaintOver(func(l *paint.List, r geom.Rect) {
 				col := border
-				if hover > 0 {
-					col = theme.Lerp(border, tk.ProHoverBorderColor, hover)
+				if w.hoverable {
+					col = theme.Lerp(border, tk.ProHoverBorderColor, hover())
 				}
 				if col.A > 0 {
 					l.Stroke(r, geom.Rad(rad), 1, col)
@@ -339,14 +341,18 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 		switch {
 		case w.hoverable:
 			w.ia = b.Interact(input.CursorPointer)
-			a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
-			hover = a
 			if w.boxShadow {
 				// Pro v3 boxShadow and hover both use boxShadowTertiary:
 				// keep the base shadow instead of fading it out on entry.
 				b.Shadow(th.ShadowTertiary)
-			} else if a > 0 {
-				b.Shadow(pro2FadeShadows(tk.ProHoverShadow, a))
+			} else {
+				base := b.n.paint
+				b.n.paint = func(l *paint.List, r geom.Rect) {
+					if a := hover(); a > 0 {
+						l.Shadows(r, b.n.radii, pro2FadeShadows(tk.ProHoverShadow, a))
+					}
+					base(l, r)
+				}
 			}
 		case w.boxShadow:
 			b.Shadow(th.ShadowTertiary)

@@ -276,9 +276,9 @@ func (w *ConversationsW) buildWindow(sb *ScrollBox, th *theme.Theme, tk *theme.C
 	}
 	// The focused row of the last frame and the arrow keys sent to it.
 	focused := -1
-	if c.focusID() != 0 {
+	if !c.focusedOn(0) {
 		for k, id := range L.ids.ids {
-			if id == c.focusID() {
+			if c.focusedOn(id) {
 				focused = L.ids.rows[k]
 				break
 			}
@@ -373,7 +373,7 @@ func (w *ConversationsW) buildWindow(sb *ScrollBox, th *theme.Theme, tk *theme.C
 	}
 	// As rovingStep: the focused row's other keys stop here.
 	for _, nd := range nodes {
-		if c.focusID() != 0 && nd.id == c.focusID() {
+		if !c.focusedOn(0) && c.focusedOn(nd.id) {
 			c.KeysFor(c.focusID())
 			break
 		}

@@ -22,11 +22,11 @@ type tabCapture struct {
 // of every frame in which id wants Tab. Ctrl+Tab, or Esc then Tab, still
 // moves focus out of it.
 func (c *Context) CaptureTab(id ID) {
-	if id != 0 && c.focusID() == id {
+	if id != 0 && c.focusedOn(id) {
 		c.tabCap.next = id
 		if c.recording != nil {
 			c.record(logEntry{apply: func(c *Context) {
-				if c.focusID() == id {
+				if c.focusedOn(id) {
 					c.tabCap.next = id
 				}
 			}})
@@ -37,7 +37,7 @@ func (c *Context) CaptureTab(id ID) {
 // tabCaptured reports whether the Tab event goes to the focused widget.
 func (c *Context) tabCaptured(ev input.KeyEvent) bool {
 	t := &c.tabCap
-	if t.cur == 0 || t.cur != c.focusID() || ev.Mods.Has(input.ModCtrl) {
+	if t.cur == 0 || !c.focusedOn(t.cur) || ev.Mods.Has(input.ModCtrl) {
 		return false
 	}
 	if t.escaped && ev.Down {
@@ -49,7 +49,7 @@ func (c *Context) tabCaptured(ev input.KeyEvent) bool {
 
 // tabEscaped records Esc while a Tab-capturing widget has focus.
 func (c *Context) tabEscaped() {
-	if c.tabCap.cur != 0 && c.tabCap.cur == c.focusID() {
+	if c.tabCap.cur != 0 && c.focusedOn(c.tabCap.cur) {
 		c.tabCap.escaped = true
 	}
 }

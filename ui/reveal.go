@@ -6,6 +6,12 @@ type rowFollow struct {
 	pending bool // a reveal waits for the list's first layout
 }
 
+func listFollowState(c *Context, sb *ScrollBox) *rowFollow {
+	return state[rowFollow](c, sb.n.id^0x7e5ea1, func() rowFollow {
+		return rowFollow{seen: -1, pending: true}
+	})
+}
+
 // followRow keeps the active row of a fixed-row-height list inside sb in
 // view while it is moved with the keyboard. idx is the active index before
 // the rows were built (after key handling); cur is the index after the
@@ -25,7 +31,7 @@ func followRowBy(c *Context, sb *ScrollBox, idx, cur int, span func(i int) (y, h
 	if sb == nil {
 		return
 	}
-	st := state[rowFollow](c, sb.n.id^0x7e5ea1, func() rowFollow { return rowFollow{seen: -1, pending: true} })
+	st := listFollowState(c, sb)
 	if idx != st.seen {
 		st.pending = true
 	}

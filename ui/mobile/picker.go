@@ -487,7 +487,7 @@ func wheel(c *ui.Context, th *Theme, opts []ui.Option, sel int, ih, h float32, n
 				}
 			}
 			keyPresses(c, id) // the action's synthesized keys
-		} else if ia.Focused() {
+		} else {
 			for _, k := range keyPresses(c, id) {
 				switch k {
 				case input.KeyDown, input.KeyRight:

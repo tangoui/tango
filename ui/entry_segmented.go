@@ -292,7 +292,7 @@ func (w *SegmentedW) build() {
 			w.pick(i)
 			c.SetFocus(w.n.id)
 		}
-		if ia.Hovered() && i < len(w.tips) && w.tips[i] != "" {
+		if i < len(w.tips) && w.tips[i] != "" && ia.Hovered() {
 			if ar, ok := c.anchorRect(it.id); ok {
 				typoTip(c, it.id, ar, w.tips[i])
 			}

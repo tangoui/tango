@@ -1,0 +1,186 @@
+package main
+
+import (
+	"fmt"
+	"reflect"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"unsafe"
+
+	"github.com/tangoui/tango/examples/ui-gallery/gallery"
+	"github.com/tangoui/tango/ui"
+)
+
+const uiPackage = "github.com/tangoui/tango/ui"
+
+type visualReadKey struct {
+	scope any
+	id    ui.ID
+	read  uint32
+}
+
+type visualReadSites struct {
+	run      uint64
+	builtins map[string]bool
+	app      map[string]bool
+}
+
+type visualReadTrace struct {
+	reads  map[visualReadKey]visualReadSites
+	marked map[any]visualReadSites
+	app    map[string]bool
+	fail   map[string]bool
+}
+
+func newVisualRunner(p gallery.Page) (*ui.Runner, *visualReadTrace) {
+	r, _ := buildGalleryRunner(p)
+	trace := &visualReadTrace{
+		reads: make(map[visualReadKey]visualReadSites),
+		app:   make(map[string]bool),
+		fail:  make(map[string]bool),
+	}
+	// Install the per-runner test probe before the first build, without an
+	// exported API or a process-wide hook shared by the benchmarks.
+	field := reflect.ValueOf(r.Context()).Elem().FieldByName("visualReadTrace")
+	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(trace.record))
+	for range 3 {
+		if err := r.Frame(); err != nil {
+			panic(err)
+		}
+	}
+	return r, trace
+}
+
+func visualReadCaller() (site string, builtin bool) {
+	var pcs [24]uintptr
+	frames := runtime.CallersFrames(pcs[:runtime.Callers(3, pcs[:])])
+	for {
+		f, more := frames.Next()
+		switch f.Function {
+		case uiPackage + ".(*Context).readInput", uiPackage + ".(*Context).readVisualState",
+			uiPackage + ".(*Context).readNodeState", uiPackage + ".(*Context).focusedOn",
+			uiPackage + ".(*Context).focusID", uiPackage + ".(*Context).Focused",
+			uiPackage + ".(*Context).pointerPos", uiPackage + ".(*Context).Pointer",
+			uiPackage + ".(*Context).focusWithin", uiPackage + ".(*Context).visibleFocusWithin",
+			uiPackage + ".(*Context).hoverOrVisibleFocus", uiPackage + ".(*Context).pointerOver",
+			uiPackage + ".(*Context).pointerInHoveredParent", uiPackage + ".(*Context).watchVisual",
+			uiPackage + ".(*Context).watchPointer":
+		case uiPackage + ".(*Box).Hovered", uiPackage + ".(*IconButtonW).Hovered",
+			uiPackage + ".Interaction.visualState", uiPackage + ".Interaction.Hovered",
+			uiPackage + ".Interaction.Pressed", uiPackage + ".Interaction.Focused",
+			uiPackage + ".Interaction.FocusVisible":
+		default:
+			return fmt.Sprintf("%s:%d", f.Function, f.Line),
+				strings.HasPrefix(f.Function, uiPackage+".") || strings.HasPrefix(f.Function, uiPackage+"/")
+		}
+		if !more {
+			return "unknown reader", true
+		}
+	}
+}
+
+func (t *visualReadTrace) record(scope any, run uint64, id ui.ID, read uint32, dirty bool) {
+	key := visualReadKey{scope: scope, id: id, read: read}
+	sites, exists := t.reads[key]
+	if !exists || sites.run != run {
+		sites = visualReadSites{run: run, builtins: make(map[string]bool), app: make(map[string]bool)}
+	}
+	if !dirty {
+		site, builtin := visualReadCaller()
+		if builtin {
+			sites.builtins[site] = true
+		} else {
+			sites.app[site] = true
+		}
+		t.reads[key] = sites
+		return
+	}
+	if t.marked == nil {
+		return
+	}
+	mark := t.marked[scope]
+	if mark.builtins == nil {
+		mark = visualReadSites{run: run, builtins: make(map[string]bool), app: make(map[string]bool)}
+	}
+	for site := range sites.builtins {
+		mark.builtins[site] = true
+	}
+	for site := range sites.app {
+		mark.app[site] = true
+		t.app[site] = true
+	}
+	t.marked[scope] = mark
+}
+
+func (t *visualReadTrace) beginEvent() { t.marked = make(map[any]visualReadSites) }
+
+func (t *visualReadTrace) builtinRuns() int {
+	total := 0
+	for scope, mark := range t.marked {
+		if len(mark.builtins) != 0 {
+			after := reflect.ValueOf(scope).Elem().FieldByName("runs").Uint()
+			total += int(after - mark.run)
+		}
+	}
+	return total
+}
+
+// Only exempt a scope when each builtin read that dirtied it belongs to
+// a verified structural dependency. Unknown call sites remain failures.
+func (t *visualReadTrace) structuralDebt() bool {
+	seen := false
+	for _, mark := range t.marked {
+		for site := range mark.builtins {
+			name := strings.TrimPrefix(site, uiPackage+".")
+			fn, _, _ := strings.Cut(name, ":")
+			debt := ""
+			switch fn {
+			case "(*TooltipW).build":
+				debt = "Tooltip/提示层"
+			case "(*PopoverW).Body":
+				debt = "Popover/提示层延迟"
+			case "(*MenuW).horizontal", "(*MenuW).popups":
+				debt = "PopupMenu/子菜单"
+			case "(*ColorPickerW).hoverOpen":
+				debt = "ColorPicker/调色板"
+			case "(*FormItemW).trackBlur":
+				debt = "FormItem/失焦校验"
+			case "(*MentionsW).Open":
+				debt = "PopupList/候选列表"
+			case "(*VirtualSelectW).dropdown.func1":
+				debt = "VirtualSelect/自定义选项"
+			case "(*CarouselW).Show", "(*CarouselW).indicators.func1":
+				debt = "Carousel/导航箭头与幻灯片"
+			case "(*ConversationsW).item.func5":
+				debt = "Conversations/行操作"
+			}
+			if _, allowed := visualRebuildDebt[debt]; !allowed {
+				return false
+			}
+			seen = true
+		}
+	}
+	return seen
+}
+
+func (t *visualReadTrace) logApplicationReads(test *testing.T) {
+	if len(t.app) == 0 {
+		return
+	}
+	sites := make([]string, 0, len(t.app))
+	for site := range t.app {
+		sites = append(sites, site)
+	}
+	slices.Sort(sites)
+	test.Logf("应用显式读取\n  %s", strings.Join(sites, "\n  "))
+}
+
+func (t *visualReadTrace) rememberFailure() {
+	for _, mark := range t.marked {
+		for site := range mark.builtins {
+			t.fail[site] = true
+		}
+	}
+}

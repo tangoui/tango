@@ -182,7 +182,6 @@ func New(original, modified *editor.Model, th *theme.Theme) *State {
 		lead:     diff.Modified,
 		focus:    diff.Modified,
 	}
-	d.lay.revertHover = -1
 	d.nav.lastChange = -1
 	d.lanes = d.Modified.Options.OverviewRulerLanes
 	d.cfg = d.computeConfig()

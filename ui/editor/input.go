@@ -201,7 +201,6 @@ type inputState struct {
 	// and whether the view was focused in an active window last frame (a
 	// pending chord is cleared when that ends).
 	defKeymap *keymap.Keymap
-	hadFocus  bool
 
 	// Caret blink: restarted by input and caret moves.
 	activity   time.Time
@@ -241,20 +240,20 @@ type imeCommit struct{ input.TextInput }
 func (w *ViewW) collect() {
 	c, id, vs := w.c, w.box.ID(), w.vs
 	p := &vs.pend
-	if !w.ia.Focused() {
+	if (vs.comp != "" || vs.imeActive) && !w.ia.Focused() {
 		// Losing focus cancels the composition: nothing is written, the
 		// text input client goes off (WantTextInput is not called).
 		if vs.comp != "" {
 			vs.staleComp, vs.stale = vs.comp, true
 		}
 		vs.comp, vs.compCur, vs.imeActive = "", 0, false
-		return
 	}
 	// While an IME composition is in progress keys belong to the input
 	// method: they are not resolved as shortcuts (a Cmd+D while composing
 	// neither interrupts the composition nor runs a command).
 	composing := vs.comp != ""
-	for _, e := range c.EventsFor(id) {
+	events := c.EventsFor(id)
+	for _, e := range events {
 		switch e := e.(type) {
 		case input.KeyEvent:
 			if !composing {
@@ -276,19 +275,20 @@ func (w *ViewW) collect() {
 			composing = live
 		}
 	}
-	comp, cc := c.CompositionFor(id)
-	if vs.stale {
-		if comp == vs.staleComp {
-			comp, cc = "", 0
-		} else {
-			vs.stale = false
+	if len(events) != 0 || vs.comp != "" || vs.imeActive {
+		comp, cc := c.CompositionFor(id)
+		if vs.stale {
+			if comp == vs.staleComp {
+				comp, cc = "", 0
+			} else {
+				vs.stale = false
+			}
+		}
+		vs.comp, vs.compCur = comp, cc
+		if comp != "" {
+			vs.imeActive = true
 		}
 	}
-	vs.comp, vs.compCur = comp, cc
-	if comp != "" {
-		vs.imeActive = true
-	}
-	pos, _ := c.Pointer()
 	if w.ia.PressedNow {
 		// 1 single, 2 double, 3 triple; a fourth click starts over.
 		p.press, p.pressPos, p.clicks = true, c.PressPos(), (c.PressCount()-1)%3+1
@@ -297,9 +297,10 @@ func (w *ViewW) collect() {
 		p.trigger = w.triggerMods(c.PressMods())
 	}
 	if c.Dragging(id) {
+		pos, _ := c.Pointer()
 		p.drag, p.dragPos = true, pos
 	}
-	p.ptr, p.cancel = pos, c.PointerCancelled(id)
+	p.cancel = c.PointerCancelled(id)
 	// Only the first build pass of a frame sees the release: keep it.
 	if rp, ok := c.ReleasePos(id); ok {
 		p.release, p.relPos = true, rp
@@ -317,11 +318,9 @@ func (w *ViewW) finish() {
 	vs.pend = pending{}
 	// Losing focus or the window's activation cancels a pending chord or
 	// double tap (chords have no timeout).
-	active := w.active()
-	if vs.hadFocus && !active {
+	if w.keymap().Pending() && !w.active() {
 		w.keymap().ClearPending()
 	}
-	vs.hadFocus = active
 	ver := st.Snapshot().Version()
 	if w.onChange != nil {
 		defer w.observeDocumentChanges()()
@@ -356,6 +355,9 @@ func (w *ViewW) finish() {
 		st.execute(r.cmd, r.args, w.keyContext())
 	}
 	w.applyEvents(p.events)
+	if w.keymap().Pending() && !w.active() {
+		w.keymap().ClearPending()
+	}
 	if st.Snapshot().Version() != ver {
 		w.changed = true
 	}

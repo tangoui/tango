@@ -110,9 +110,9 @@ func ContextMenuOpen(c *Context, owner ID) bool {
 // close hides the menu; focus left on one of its items (or nowhere) goes
 // back to the owner, focus a press moved elsewhere stays there.
 func (st *contextMenuState) close(c *Context) {
-	inMenu := c.focusID() == 0 || st.popup.root != 0 && c.focusID() == st.popup.root
+	inMenu := c.focusedOn(0) || st.popup.root != 0 && c.focusedOn(st.popup.root)
 	for _, id := range st.popup.ids {
-		if id == c.focusID() {
+		if c.focusedOn(id) {
 			inMenu = true
 			break
 		}

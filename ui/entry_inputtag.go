@@ -200,7 +200,7 @@ func (w *InputTagW) finish() {
 	addKey := input.KeyEnter
 	if space {
 		addKey = input.KeySpace
-		if b.focused() {
+		if len(c.text) != 0 && c.focusedOn(b.ed.id) {
 			// The space that would be typed is the trigger: drop it.
 			rest := c.text[:0:0]
 			for _, t := range c.text {
@@ -242,13 +242,12 @@ func (w *InputTagW) finish() {
 			b.st.edit.cur, b.st.edit.anc = n, n
 		}
 	}
-	focused := b.focused()
-	if w.saveOnBlur && st.focused && !focused && strings.TrimSpace(b.st.query) != "" {
+	if w.saveOnBlur && st.focused && strings.TrimSpace(b.st.query) != "" && !b.focused() {
 		w.add(b.st.query)
 		b.st.query = ""
 		b.st.edit.cur, b.st.edit.anc = 0, 0
 	}
-	st.focused = focused
+	st.focused = w.saveOnBlur && strings.TrimSpace(b.st.query) != "" && b.focused()
 }
 
 // dragTags runs the drag reordering of the visible tags: a press on a tag

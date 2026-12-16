@@ -304,7 +304,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		offset := extra - topRow + snap.ViewOffset()
 		thumb, hasThumb = remoteThumb(r, offset, extra+snap.ScrollbackLen(), vrows)
 	}
-	if hasThumb && (vs.hover || vs.bar.drag) {
+	if hasThumb && (vs.bar.drag || w.ia.Hovered() || w.c.Dragging(w.box.ID())) {
 		bar = thumb
 		l.Fill(geom.Rect{X: thumb.X + 1, Y: thumb.Y, W: thumb.W - 2, H: thumb.H}, geom.Rad(3), tok.ScrollbarThumb)
 	}

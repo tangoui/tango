@@ -206,10 +206,22 @@ func (b *selector) build(labels []string) {
 	if len(labels) == 0 && b.prefix == nil && b.prefixText == "" {
 		ed.ln.Margin.Left = padL
 	}
-	// Nothing to type (or not focused and empty): the editor takes no room.
-	hidden := len(labels) > 0 && (!b.search || (c.focusID() != ed.id && b.st.query == ""))
-	if hidden {
-		ed.ln.Margin.Left = -gap
+	// With tags, an idle empty editor takes no room. Resolve its margin
+	// and intrinsic width together before layout on keyboard focus frames.
+	hidden := false
+	if len(labels) > 0 {
+		if !b.search {
+			hidden, ed.ln.Margin.Left = true, -gap
+		} else {
+			update := func() {
+				hidden = !c.nodeState(nodeFocus, ed.id) && b.st.query == ""
+				ed.ln.Margin.Left = 0
+				if hidden {
+					ed.ln.Margin.Left = -gap
+				}
+			}
+			c.beforeLayout(update)
+		}
 	}
 	fsz := b.font()
 	ed.ln.Measure = func(maxW, _ float32) geom.Size {
@@ -299,7 +311,7 @@ func (b *selector) chipCount() int {
 }
 
 // focused reports whether the editor has keyboard focus.
-func (b *selector) focused() bool { return b.ed != nil && b.c.focusID() == b.ed.id }
+func (b *selector) focused() bool { return b.ed != nil && b.c.focusedOn(b.ed.id) }
 
 // clicked reports a click on the frame or editor (not on the clear icon).
 func (b *selector) clicked() bool {

@@ -108,8 +108,8 @@ func (w *ViewW) revertColumn() {
 		return
 	}
 	c := w.c
-	var box *ui.Box
-	box = ui.Custom(c, func(_, maxH float32) geom.Size {
+	var ia ui.Interaction
+	box := ui.Custom(c, func(_, maxH float32) geom.Size {
 		if math.IsInf(float64(maxH), 0) {
 			maxH = 0
 		}
@@ -117,7 +117,10 @@ func (w *ViewW) revertColumn() {
 	}, func(l *paint.List, r geom.Rect) {
 		cols := &d.lay.cols
 		lh := d.Modified.Viewport.LineHeight
-		hover := d.lay.revertHover
+		hover := -1
+		if p, in := c.Pointer(); in && ia.Hovered() {
+			hover = d.revertAt(p.Y - r.Y)
+		}
 		if cols.background.A > 0 {
 			l.Fill(r, geom.Radii{}, cols.background)
 		}
@@ -137,16 +140,12 @@ func (w *ViewW) revertColumn() {
 		l.Pop()
 	}, layout.W(revertW))
 	box.Semantics(0, d.lay.texts.revert).A11yHidden()
-	ia := box.Interact(input.CursorDefault)
-	at := -1
-	if p, in := c.Pointer(); in && ia.Hovered() {
-		at = d.revertAt(p.Y - box.Rect().Y)
-	}
-	if at != d.lay.revertHover {
-		d.lay.revertHover = at
-	}
-	if ia.Clicked && at >= 0 {
-		_ = d.Revert(at)
+	ia = box.Interact(input.CursorDefault)
+	if ia.Clicked {
+		p, _ := c.Pointer()
+		if at := d.revertAt(p.Y - box.Rect().Y); at >= 0 {
+			_ = d.Revert(at)
+		}
 	}
 	w.revertID = box.ID()
 }
@@ -182,7 +181,8 @@ func (w *ViewW) overviewRuler() {
 	}, layout.W(overviewW))
 	box.A11yHidden()
 	ia := box.Interact(input.CursorDefault)
-	if p, _ := c.Pointer(); (ia.PressedNow || c.Dragging(box.ID())) && d.hasRes {
+	if (ia.PressedNow || c.Dragging(box.ID())) && d.hasRes {
+		p, _ := c.Pointer()
 		r := box.Rect()
 		st := d.Modified
 		if r.H > 0 {

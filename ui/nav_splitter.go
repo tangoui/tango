@@ -689,7 +689,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			c.touch()
 		}
 	}
-	if resizable && ia.Focused() {
+	if resizable && c.nodeState(nodeFocus, n.id) {
 		step := 10 / total // 10px per arrow press
 		pair := st.frac[a] + st.frac[bIdx]
 		stepScale := pair

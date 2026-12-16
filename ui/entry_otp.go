@@ -298,9 +298,6 @@ func (w *OTPW) finish() {
 				focusTo = min(p, n-1)
 			}
 		}
-		if c.focusID() != cell.id {
-			continue
-		}
 		for _, t := range c.TextFor(cell.id) {
 			if ro {
 				break

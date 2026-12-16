@@ -234,7 +234,7 @@ func (w *MultiDatePickerW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	core := w.core()

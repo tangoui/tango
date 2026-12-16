@@ -196,7 +196,7 @@ func (w *SelectW) finishRich(ed *node) {
 	if es.pop.open && c.EscapeAt(es.pop.panel) {
 		es.pop.open = false
 	}
-	if c.focusID() == w.n.id || c.focusID() == w.edID {
+	if len(c.keys) != 0 && (c.focusedOn(w.n.id) || c.focusedOn(w.edID)) {
 		e.keys(msTakeKeys(c, c.focusID(), e.wantKey), rows)
 	}
 	ed.aHidden = true // the search editor is part of the combobox
@@ -216,7 +216,7 @@ func (w *SelectW) finishRich(ed *node) {
 	w.listID = es.list
 	if !st.open {
 		st.listShown = false
-		if c.focusID() == w.edID {
+		if c.nodeState(nodeFocus, w.edID) {
 			c.SetFocus(w.n.id)
 		}
 	}

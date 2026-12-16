@@ -766,11 +766,11 @@ type nopRenderer struct{}
 func (nopRenderer) Render(*paint.List, geom.Size, float32) error { return nil }
 
 func TestRunnerInfersDamageDuringTransition(t *testing.T) {
-	open := false
+	open := NewSignal(false)
 	page := func(c *Context) {
 		b := Div(c, layout.H(20))
 		target := float32(40)
-		if open {
+		if open.Get(c) {
 			target = 120
 			Overlay(c, OverlayOptions{Place: ScreenCenter}, func() {
 				Div(c, layout.Size(80, 60)).Bg(c.Theme.Primary.Base)
@@ -783,7 +783,7 @@ func TestRunnerInfersDamageDuringTransition(t *testing.T) {
 	g := newDamageRig(t, page, w, RunnerOptions{})
 	for i := 0; i < 8; i++ {
 		if i == 2 {
-			open = true
+			open.Set(true)
 			g.r.HandleEvent(input.KeyEvent{Key: input.KeyTab, Down: true})
 		}
 		g.now = g.now.Add(50 * time.Millisecond)

@@ -636,23 +636,26 @@ func (r *Runner) processEvents() bool {
 	c := r.c
 	had := false
 	for _, e := range r.queue {
-		switch ev := e.(type) {
-		case input.WindowFocus:
-			continue
-		case input.Pointer:
-			if (ev.Kind == input.Move || ev.Kind == input.Leave) && c.active == 0 {
-				continue
-			}
+		if _, touch := e.(input.TouchEvent); touch {
+			had = true
+			break
 		}
-		had = true
-		break
 	}
 	r.queue = r.expandTouches(r.queue) // touch.go: route fingers, emulate the pointer
 	r.queue = r.imeEdits(r.queue)      // textstate.go: TextEdit for widgets that know only keys
 	for _, e := range r.queue {
-		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible, c.pointerMods}
+		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible, c.pointerMods, len(c.keys)}
 		r.processEvent(e)
 		r.dirtyForEvent(e, old)
+		switch ev := e.(type) {
+		case input.WindowFocus:
+		case input.KeyEvent:
+			had = had || ev.Key != input.KeyTab || old.keys != len(c.keys)
+		case input.Pointer:
+			had = had || (ev.Kind != input.Move && ev.Kind != input.Leave) || old.active != 0
+		default:
+			had = true
+		}
 	}
 	r.queue = r.queue[:0]
 	if len(r.actions) > 0 {
@@ -763,10 +766,12 @@ func (r *Runner) processEvent(e input.Event) {
 			c.events = append(c.events, ev)
 			return
 		}
-		if ev.Down && ev.Key == input.KeyTab {
-			if id, ok := c.tabNext(c.focus, ev.Mods.Has(input.ModShift)); ok {
-				c.focus = id
-				c.focusVisible = true
+		if ev.Key == input.KeyTab {
+			if ev.Down {
+				if id, ok := c.tabNext(c.focus, ev.Mods.Has(input.ModShift)); ok {
+					c.focus = id
+					c.focusVisible = true
+				}
 			}
 			return
 		}
@@ -880,6 +885,8 @@ func (r *Runner) resetBuild() {
 	c.traps = c.traps[:0]
 	clear(c.semOver)
 	c.deferred = c.deferred[:0]
+	clear(c.layoutUpdates)
+	c.layoutUpdates = c.layoutUpdates[:0]
 }
 
 func (r *Runner) buildRoot() {
@@ -947,6 +954,9 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
 	clear(c.owner)
+	for _, update := range c.layoutUpdates {
+		update()
+	}
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	link(c.root)
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
@@ -1216,6 +1226,7 @@ func (r *Runner) afterFrame() {
 	if focusChanged || c.focus != oldFocus {
 		followup = c.dirtyVisualNodes(nodeFocus, oldFocus, c.focus) || followup
 		followup = c.dirtyVisualNodes(nodeFocusVisible, oldFocus, c.focus) || followup
+		followup = c.dirtyFocusWithinReaders() || followup
 		followup = c.dirtyReaders(readFocus) || followup
 	}
 	if c.hot != oldHot {

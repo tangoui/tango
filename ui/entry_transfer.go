@@ -765,7 +765,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		ids := make([]ID, len(nodes))
 		for i, n := range nodes {
 			ids[i] = n.id
-			if c.focusID() == n.id {
+			if c.nodeState(nodeFocus, n.id) {
 				cur = i
 			}
 		}

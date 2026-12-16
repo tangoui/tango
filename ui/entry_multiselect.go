@@ -19,7 +19,8 @@ import (
 // msTakeKeys removes the key-down events of focused id accepted by want
 // from the frame's queue and returns them; other keys stay for editors.
 func msTakeKeys(c *Context, id ID, want func(k input.KeyEvent) bool) []input.KeyEvent {
-	if c.focusID() != id {
+	c.readInput(readKeys)
+	if len(c.keys) == 0 || !c.focusedOn(id) {
 		return nil
 	}
 	var out []input.KeyEvent
@@ -232,7 +233,7 @@ func (w *MultiSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.nodeState(nodeFocus, 0) { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	opts := w.filtered()
@@ -275,7 +276,7 @@ func (w *MultiSelectW) finish() {
 		st.pop.open = true
 		st.active = 0
 	}
-	if !b.focused() && !st.pop.open {
+	if !st.pop.open && b.st.query != "" && !b.focused() {
 		b.st.query = ""
 	}
 	b.open = st.pop.open
@@ -304,6 +305,25 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 	if ids != nil {
 		ids.reset()
 	}
+	var hoverRows fillIDs
+	var follow *rowFollow
+	var painted uint64
+	updateHover := func() {
+		if painted == c.frameSeq {
+			return
+		}
+		painted = c.frameSeq
+		hot := c.hotID()
+		for k, id := range hoverRows.ids {
+			if hot == id {
+				*active = hoverRows.rows[k]
+				if follow != nil {
+					follow.seen = *active
+				}
+				return
+			}
+		}
+	}
 	optW := func(label string) float32 { return entTextW(c, label, th.FontSize, text.Semibold) + 2*20 + 18 }
 	one := func(i int) *node {
 		var it *node
@@ -325,13 +345,16 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 				cur = input.CursorNotAllowed
 			}
 			ia := c.interact(it, false, cur)
-			if ia.Hovered() && !dis {
-				*active = i
+			if !dis {
+				hoverRows.add(i, it.id)
 			}
 			if ia.Clicked && !dis {
 				onClick(i)
 			}
-			it.paint = func(l *paint.List, r geom.Rect) { row(i, l, r) }
+			it.paint = func(l *paint.List, r geom.Rect) {
+				updateHover()
+				row(i, l, r)
+			}
 		})
 		return it
 	}
@@ -350,6 +373,7 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 			}
 		}, layout.MaxH(rowH*8))
 		followRow(c, sb, idx, *active, 0, rowH) // keep the keyboard row in view
+		follow = listFollowState(c, sb)
 		return
 	}
 	sb := fillViewport(c, "scroll", []layout.Option{layout.MaxH(rowH * 8)})
@@ -377,6 +401,7 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 	})
 	sb.Body(func() { fillStrut(c, wd) })
 	followRow(c, sb, idx, *active, 0, rowH)
+	follow = listFollowState(c, sb)
 }
 
 // msVirt is the virtual mode of msOptionList.

@@ -167,15 +167,17 @@ type Context struct {
 	owner                 map[ID]*rscope
 	inputReaders          [inputReadCount]map[*rscope]struct{}
 	nodeReaders           [visualReadCount]map[ID]*visualReaders
-	root                  *node
-	cur                   *node
-	avatarOverflow        *avatarGroupOverflow
-	pairW                 map[text.Style]*pairWidths // label width estimates by style (text_estimate.go)
-	scope                 ID
-	counters              map[ID]int
-	overlays              []*overlay
-	layer                 int
-	globalLayers          [globalLayerCount]func(*Context)
+	// visualReadTrace is an optional per-runner probe for gallery tests.
+	visualReadTrace func(scope any, run uint64, id ID, read uint32, dirty bool)
+	root            *node
+	cur             *node
+	avatarOverflow  *avatarGroupOverflow
+	pairW           map[text.Style]*pairWidths // label width estimates by style (text_estimate.go)
+	scope           ID
+	counters        map[ID]int
+	overlays        []*overlay
+	layer           int
+	globalLayers    [globalLayerCount]func(*Context)
 
 	states map[ID]*stateEntry
 	anims  map[animKey]*anim
@@ -245,6 +247,7 @@ type Context struct {
 	wakeAtDamaged time.Time
 	disabledDepth int
 	deferred      []func()
+	layoutUpdates []func()
 	unshown       []unshown        // Show builders of this pass (showcheck.go)
 	shownSites    map[uintptr]bool // call sites already reported
 	contentSize   geom.Size
@@ -561,7 +564,7 @@ func (c *Context) Focused() ID { return c.focusID() }
 // focus, and marks them consumed.
 func (c *Context) KeysFor(id ID) []input.KeyEvent {
 	c.readInput(readKeys)
-	if c.focusID() != id {
+	if len(c.keys) == 0 || !c.focusedOn(id) {
 		return nil
 	}
 	k := c.keys
@@ -572,7 +575,7 @@ func (c *Context) KeysFor(id ID) []input.KeyEvent {
 // TextFor returns committed text input for focused id.
 func (c *Context) TextFor(id ID) []string {
 	c.readInput(readText)
-	if c.focusID() != id {
+	if len(c.text) == 0 || !c.focusedOn(id) {
 		return nil
 	}
 	t := c.text
@@ -583,7 +586,7 @@ func (c *Context) TextFor(id ID) []string {
 // CompositionFor returns the current IME pre-edit string for focused id.
 func (c *Context) CompositionFor(id ID) (string, int) {
 	c.readInput(readText)
-	if c.focusID() != id {
+	if !c.focusedOn(id) {
 		return "", 0
 	}
 	return c.composing, c.composeCursor

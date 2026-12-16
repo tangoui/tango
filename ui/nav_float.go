@@ -393,7 +393,8 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 				l.Fill(r, geom.Rad(tk.Radius), tk.Bg)
 				for i, k := range col.kids {
 					if i > 0 {
-						navHLine(l, k.abs.X+p, k.abs.Y, k.abs.W-2*p, tk.GroupSplitColor)
+						kr := k.ln.Rect
+						navHLine(l, r.X+kr.X+p, r.Y+kr.Y, kr.W-2*p, tk.GroupSplitColor)
 					}
 				}
 			}
@@ -447,11 +448,13 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 			}
 		}
 	}
-	if g.trigger != "" && g.isOpen() && trig != nil && (navHasNode(members, c.focusID()) || c.focusID() == trig.id) &&
-		c.EscapeAt(members.id) {
-		g.setOpen(false)
-		g.st.kbd = false
-		navFocus(c, trig.id)
+	if g.trigger != "" && g.isOpen() && trig != nil {
+		c.readInput(readEscape)
+		if (c.nodeHasFocus(members) || c.nodeState(nodeFocus, trig.id)) && c.EscapeAt(members.id) {
+			g.setOpen(false)
+			g.st.kbd = false
+			navFocus(c, trig.id)
+		}
 	}
 	if g.trigger == "click" && g.isOpen() && c.PressedOutside(members.id, trig.id) {
 		g.setOpen(false)
@@ -466,7 +469,7 @@ func navNonPointer(c *Context, id ID) bool {
 	if _, _, ok := c.A11yAction(id); ok {
 		return true
 	}
-	if c.focusID() != id {
+	if !c.focusedOn(id) {
 		return false
 	}
 	for _, k := range c.keys {
@@ -562,8 +565,10 @@ func (b *BackTopW) Show() *BackTopW {
 			box.Body(b.content)
 			hit = box.Focusable(input.CursorPointer)
 			box.Semantics(a11y.RoleButton, c.Locale().BackTop)
-			focus := hit.FocusVisible()
+
 			box.PaintOver(func(l *paint.List, r geom.Rect) {
+				focus := hit.FocusVisible()
+
 				if focus {
 					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 				}

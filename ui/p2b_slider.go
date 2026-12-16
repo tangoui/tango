@@ -748,7 +748,7 @@ func (w *SliderW) tooltips() {
 	for i := 0; i < w.handles(); i++ {
 		h := w.thumbs[i]
 		show := w.tipMode > 0 || (w.tia[i].Hovered() && w.st.grab < 0) || w.st.grab == i ||
-			(w.st.drag == i && c.Dragging(w.n.id)) || (c.focusID() == h.id && c.isFocusVisible())
+			(w.st.drag == i && c.Dragging(w.n.id)) || w.tia[i].FocusVisible()
 		if !show {
 			continue
 		}

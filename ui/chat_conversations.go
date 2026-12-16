@@ -245,17 +245,24 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	ia := c.interact(n, true, input.CursorPointer)
 	if st.refocus == it.Key {
 		st.refocus = ""
-		if c.focusID() == 0 {
+		if c.focusedOn(0) {
 			navFocus(c, n.id)
 		}
 	}
-	hover := ia.Hovered() || c.pointerOver(n.id)
-	if sel {
-		row.Bg(tk.ConvActiveBg)
-	} else if hover && !it.Disabled {
-		row.Bg(tk.ConvHoverBg)
-	}
+	hovered := func() bool { return ia.Hovered() || c.pointerOver(n.id) }
 	row.Radius(tk.ConvItemRadius)
+	base := n.paint
+	n.paint = func(l *paint.List, r geom.Rect) {
+		switch {
+		case sel:
+			row.Bg(tk.ConvActiveBg)
+		case !it.Disabled && hovered():
+			row.Bg(tk.ConvHoverBg)
+		default:
+			row.Bg(theme.Color{})
+		}
+		base(l, r)
+	}
 	n.over = func(l *paint.List, r geom.Rect) {
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(tk.ConvItemRadius))
@@ -304,8 +311,17 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 		}
 		t := Text(c, title).Color(col).Ellipsis().Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0))
 		t.n.aHidden = true
-		show := (hover || c.focusWithin(n)) && !it.Disabled
-		if show && (!w.noRename || !w.noDelete) {
+		showActions := false
+		if (!w.noRename || !w.noDelete) && !it.Disabled {
+			visible := func() bool {
+				return c.hovered(n.id) || c.nodeState(nodePointerBounds, n.id) || c.nodeHasFocus(n)
+			}
+			showActions = visible()
+			changed := func() bool { return visible() != showActions }
+			c.watchVisual(nodePointerStructure, n.id, changed)
+			c.watchVisual(nodeFocusStructure, n.id, changed)
+		}
+		if showActions {
 			act := func(ic *icon.Icon, label string) bool {
 				var clicked bool
 				Tooltip(c, label, func() {
@@ -343,8 +359,8 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 		c.SetFocus(id)
 		return
 	}
-	commit := in.Submitted() || c.focusID() != id
-	if c.focusID() == id && c.Escape() {
+	commit := in.Submitted() || !c.focusedOn(id)
+	if c.focusedOn(id) && c.Escape() {
 		st.renaming, st.refocus = "", it.Key
 		c.SetFocus(0)
 		return
@@ -354,7 +370,7 @@ func (w *ConversationsW) renameRow(th *theme.Theme, tk *theme.ChatToken, it Conv
 		if t != "" && t != it.Title {
 			w.renamedKey, w.renamedTitle = it.Key, t
 		}
-		if c.focusID() == id {
+		if c.focusedOn(id) {
 			st.refocus = it.Key
 			c.SetFocus(0)
 		}

@@ -2,15 +2,16 @@ package chart
 
 import (
 	"fmt"
-	"github.com/tangoui/tango/ui/internal/scopewake"
 	"hash/fnv"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
@@ -390,20 +391,26 @@ func (f *frame) finish(sp plotSpec) View {
 func (f *frame) plot(sp plotSpec, v *View) {
 	c := f.c
 	pb := ui.Div(c, layout.Grow(1), layout.Basis(0))
-	var h *hover
-	ia := pb.Interact(input.CursorDefault)
-	ptr, in := c.Pointer()
-	if sp.tooltip && ia.Hovered() && in && sp.hit != nil {
-		if pr := pb.Rect(); !pr.Empty() {
-			h = sp.hit(pr, ptr)
+	pb.Interact(input.CursorDefault)
+	hit := func(r geom.Rect) *hover {
+		if sp.tooltip && sp.hit != nil && !r.Empty() {
+			if ptr, in := scopewake.PointerOver(c, uint64(pb.ID())); in {
+				return sp.hit(r, ptr)
+			}
 		}
+		return nil
 	}
 	pb.Paint(func(l *paint.List, r geom.Rect) {
-		var ph *hover
-		if h != nil {
-			ph = sp.hit(r, ptr)
-		}
-		sp.paint(l, r, ph)
+		sp.paint(l, r, hit(r))
+	})
+	if !sp.tooltip || sp.hit == nil {
+		return
+	}
+	// The trigger and pointer are read as one layout dependency. Motion
+	// within the same mark only affects the plot painter.
+	h := hit(pb.Rect())
+	scopewake.WatchPointer(c, uint64(pb.ID()), func() bool {
+		return !sameTip(h, hit(pb.Rect()))
 	})
 	if h == nil || len(h.tip.Items) == 0 {
 		return
@@ -416,6 +423,15 @@ func (f *frame) plot(sp plotSpec, v *View) {
 		anchor := ui.Custom(c, nil, nil, layout.Abs(h.anchor.X-pr.X, h.anchor.Y-pr.Y, layout.Unset, layout.Unset), layout.Size(1, 1), layout.Physical())
 		f.tooltip(anchor.ID(), h.tip)
 	})
+}
+
+func sameTip(a, b *hover) bool {
+	aEmpty := a == nil || len(a.tip.Items) == 0
+	bEmpty := b == nil || len(b.tip.Items) == 0
+	if aEmpty || bEmpty {
+		return aEmpty == bEmpty
+	}
+	return a.anchor == b.anchor && a.tip.Index == b.tip.Index && a.tip.Title == b.tip.Title && slices.Equal(a.tip.Items, b.tip.Items)
 }
 
 // tooltip opens the tooltip panel next to the anchor: on the inline end
@@ -453,6 +469,7 @@ func (f *frame) tooltip(anchor ui.ID, tip Tip) {
 		}, layout.Gap(0), layout.MinW(120))
 	}, layout.PadVH(st.TooltipPad-4, st.TooltipPad))
 	ov.Bg(st.TooltipBg).Radius(st.TooltipRadius).Shadow(st.TooltipShadow)
+	ov.Semantics(a11y.RoleTooltip, tip.Title)
 }
 
 // legend builds a clickable legend.
@@ -481,11 +498,13 @@ func (f *frame) legend(items []legendItem, pos LegendPos) {
 					row.A11yState(a11y.Pressed)
 				}
 				ia := row.Focusable(input.CursorPointer)
-				if ia.FocusVisible() {
-					row.PaintOver(func(l *paint.List, r geom.Rect) {
+				row.PaintOver(func(l *paint.List, r geom.Rect) {
+					if ia.FocusVisible() {
+
 						l.Stroke(r.Expand(2), geom.Rad(4), 2, f.th.Primary.Base)
-					})
-				}
+
+					}
+				})
 				if ia.Clicked {
 					f.cs.hidden[it.name] = !off
 					// Never hide everything: keep at least one entry.

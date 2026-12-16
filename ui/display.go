@@ -1158,7 +1158,10 @@ func (t *TooltipW) build() {
 	c, th, tk := t.c, t.th, t.tk
 	b := t.Box
 	st := state[tooltipState](c, hashID(b.n.id, "tooltip"), nil)
-	within := c.focusWithin(b.n)
+	if t.off {
+		t.isOpen, st.panel, st.want = false, 0, false
+		return
+	}
 	var show bool
 	switch t.trigger {
 	case "click":
@@ -1174,22 +1177,18 @@ func (t *TooltipW) build() {
 		}
 		show = st.open
 	case "focus":
+		within := c.focusWithin(b.n)
 		if !within {
 			st.escShut = false
 		}
 		show = within && !st.escShut
 	default:
 		// Keyboard users see the tip while focus is on the trigger.
-		kbd := c.isFocusVisible() && within
-		if !t.ia.Hovered() && !kbd {
+		active := c.hoverOrVisibleFocus(b.n)
+		if !active {
 			st.escShut = false
 		}
-		show = HoverDelay(c, b.n.id, t.ia.Hovered() || kbd, t.enter, t.leave) && !st.escShut
-	}
-	if t.off {
-		// Disabled: never shown, and the controlled state is left alone.
-		t.isOpen, st.panel, st.want = false, 0, false
-		return
+		show = HoverDelay(c, b.n.id, active, t.enter, t.leave) && !st.escShut
 	}
 	ctrlOpen := t.open != nil && t.open.Get(t.c)
 	esc := false

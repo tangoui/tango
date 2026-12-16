@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
@@ -265,7 +266,6 @@ func (w *CodeBlockW) build() {
 		c.WakeAt(st.copied.Add(copyDuration))
 	}
 	copyIcon := codeCopyIcon(copied)
-	hovered := w.b.Hovered()
 	if w.header != nil && (w.title != "" || w.copy) {
 		codeHeader(c, w.title, w.copy, copied, *w.header, copyNow)
 	} else if w.title != "" {
@@ -374,18 +374,24 @@ func (w *CodeBlockW) build() {
 		StackBox(c, func() {
 			v.show("codeblock-view", viewOpts)
 			if w.copy && w.title == "" && w.header == nil {
+				area := w.b.Interact(input.CursorDefault)
 				d := Div(c, layout.Abs(layout.Unset, 6, 6, layout.Unset))
-				focused := false
 				d.Body(func() {
-					b := IconButton(c, copyIcon, loc.Markdown.CopyCode).Size(24, 14)
-					focused = b.ia.Focused()
-					if b.Clicked() {
+					button := IconButton(c, copyIcon, loc.Markdown.CopyCode).Size(24, 14)
+					if button.Clicked() {
 						copyNow()
 					}
+					// Shown while the block is hovered or the button focused.
+					draw := button.n.paint
+					button.n.paint = func(l *paint.List, r geom.Rect) {
+						a := c.Anim(w.b.n.id, "copy", b2f(area.Hovered() || button.ia.Focused()), th.DurationMid)
+						if a < 1 {
+							l.Opacity(max(a, 0.001))
+							defer l.Pop()
+						}
+						draw(l, r)
+					}
 				})
-				// Shown while the block is hovered or the button focused.
-				a := c.Anim(w.b.n.id, "copy", b2f(hovered || focused), th.DurationMid)
-				d.Opacity(max(a, 0.001))
 			}
 		}, stackOpts...)
 	})

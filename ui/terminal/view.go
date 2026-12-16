@@ -120,7 +120,6 @@ type viewState struct {
 	// IME composition shown at the cursor.
 	comp          string
 	compCur       int
-	hover         bool
 	fastCompose   bool
 	fastSwallow   bool
 	fastAwaitText bool
@@ -410,7 +409,6 @@ func (w *ViewW) collect() {
 	if release, ok := c.ReleasePos(id); ok {
 		p.release, p.releasePos, p.clicked = true, release, w.ia.Clicked
 	}
-	vs.hover = w.ia.Hovered() || c.Dragging(id)
 	if dx, dy, ok := c.WheelFor(id); ok {
 		p.wheel += dy
 		p.wheelX += dx

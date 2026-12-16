@@ -157,7 +157,7 @@ var senderDemo = struct {
 	c     *ui.Signal[string]
 	d     *ui.Signal[string]
 	files *ui.Signal[[]ui.ChatAttachment]
-	sent  string
+	sent  *ui.Signal[string]
 }{
 	b: ui.NewSignal[string]("第一行\n第二行：Shift+Enter 换行，内容变多时输入框自动增高"),
 	files: ui.NewSignal[[]ui.ChatAttachment]([]ui.ChatAttachment{
@@ -165,19 +165,19 @@ var senderDemo = struct {
 		{Name: "screenshot.png", Size: 220_000, Status: "uploading", Percent: 62},
 		{Name: "huge-log.txt", Status: "error"},
 	}),
-	d: ui.NewSignal[string](""), a: ui.NewSignal[string](""), c: ui.NewSignal[string]("")}
+	d: ui.NewSignal[string](""), a: ui.NewSignal[string](""), c: ui.NewSignal[string](""), sent: ui.NewSignal("")}
 
 func senderPage(c *ui.Context) {
 	d := &senderDemo
 	gallery.Demo(c, "基础", "Enter 发送、Shift+Enter 换行；输入法组字时不发送。", func() {
 		ui.Column(c, func() {
 			if ui.Sender(c, d.a).Submitted() {
-				d.sent = d.a.Get(c)
+				d.sent.Set(d.a.Peek())
 				d.a.Set("")
 			}
 			ui.Sender(c, d.b)
-			if d.sent != "" {
-				ui.Text(c, "已发送："+d.sent).Tertiary()
+			if sent := d.sent.Get(c); sent != "" {
+				ui.Text(c, "已发送："+sent).Tertiary()
 			}
 		}, layout.Gap(12), layout.W(640))
 	})

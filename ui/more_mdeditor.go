@@ -175,7 +175,7 @@ func (w *MarkdownEditorW) build() {
 				ta.bare = true
 				// Shortcuts (Cmd on Apple, Ctrl elsewhere): B bold, I italic,
 				// K link, E inline code. Taken before the textarea reads keys.
-				if c.focusID() == ta.ed.id {
+				if len(c.keys) != 0 && c.focusedOn(ta.ed.id) {
 					keep := c.keys[:0]
 					for _, k := range c.keys {
 						if k.Down && k.Mods.Shortcut() && !k.Mods.Has(input.ModShift) {
@@ -253,7 +253,7 @@ func (w *MarkdownEditorW) toolbarKeys(items []*node) {
 		if n.id == st.tool {
 			cur = i
 		}
-		if c.focusID() == n.id {
+		if c.nodeState(nodeFocus, n.id) {
 			st.tool = n.id
 			cur = i
 		}

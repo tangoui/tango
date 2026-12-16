@@ -663,10 +663,12 @@ func (w *UploadW) card(i int) {
 		w.previewed = i
 		c.touch()
 	}
-	mask := func() bool {
-		return ia.Hovered() || eyeIA.FocusVisible() || delIA.FocusVisible() || retryIA.FocusVisible()
-	}
+
 	n.paint = func(l *paint.List, r geom.Rect) {
+		mask := func() bool {
+			return ia.Hovered() || eyeIA.FocusVisible() || delIA.FocusVisible() || retryIA.FocusVisible()
+		}
+
 		rad := geom.Rad(tk.CardRadius)
 		border := tk.PictureCardBorder
 		if f.Status == "error" {

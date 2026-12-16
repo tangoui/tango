@@ -176,30 +176,31 @@ func (w *CardW) Body(fn func()) *CardW {
 		// Drawn above children so the cover and action bar backgrounds
 		// do not hide it. antd: a hoverable card's outline turns
 		// transparent under the pointer (HoverBorderColor zero).
-		outline := border
-		if mode == "hover" {
-			ha := c.Anim(b.n.id, "hover-border", b2f(w.ia.Hovered()), th.DurationMid)
-			outline = theme.Lerp(border, tk.HoverBorderColor, ha)
-			if tk.HoverBorderColor.A == 0 {
-				outline = theme.Fade(border, float64(1-ha))
+		b.PaintOver(func(l *paint.List, r geom.Rect) {
+			outline := border
+			if mode == "hover" {
+				ha := c.Anim(b.n.id, "hover-border", b2f(w.ia.Hovered()), th.DurationMid)
+				outline = theme.Lerp(border, tk.HoverBorderColor, ha)
+				if tk.HoverBorderColor.A == 0 {
+					outline = theme.Fade(border, float64(1-ha))
+				}
 			}
-		}
-		b.PaintOver(func(l *paint.List, r geom.Rect) { l.Stroke(r, geom.Rad(rad), 1, outline) })
+			l.Stroke(r, geom.Rad(rad), 1, outline)
+		})
 	}
 	switch mode {
 	case "always":
 		b.Shadow(tk.Shadow)
 	case "hover":
-		if w.ia.FocusVisible() {
-			fr, prev := geom.Rad(rad), b.n.over
-			b.PaintOver(func(l *paint.List, r geom.Rect) {
-				if prev != nil {
-					prev(l, r)
-				}
+		fr, prev := geom.Rad(rad), b.n.over
+		b.PaintOver(func(l *paint.List, r geom.Rect) {
+			if prev != nil {
+				prev(l, r)
+			}
+			if w.ia.FocusVisible() {
 				drawFocusRing(l, th, r, fr)
-			})
-		}
-		a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
+			}
+		})
 		src := tk.HoverShadow
 		// antd: a borderless card keeps boxShadowTertiary at rest and
 		// swaps to cardShadow under the pointer.
@@ -207,17 +208,23 @@ func (w *CardW) Body(fn func()) *CardW {
 		if !w.bordered && !tk.ShadowAlways {
 			base = tk.Shadow
 		}
-		if a > 0 || len(base) > 0 {
-			sh := make([]paint.Shadow, 0, len(src)+len(base))
-			for _, s := range base {
-				s.Color = theme.Fade(s.Color, float64(1-a))
-				sh = append(sh, s)
+		paintBox := b.n.paint
+		sh := make([]paint.Shadow, 0, len(src)+len(base))
+		b.n.paint = func(l *paint.List, r geom.Rect) {
+			a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
+			if a > 0 || len(base) > 0 {
+				sh = sh[:0]
+				for _, s := range base {
+					s.Color = theme.Fade(s.Color, float64(1-a))
+					sh = append(sh, s)
+				}
+				for _, s := range src {
+					s.Color = theme.Fade(s.Color, float64(a))
+					sh = append(sh, s)
+				}
+				l.Shadows(r, b.n.radii, sh)
 			}
-			for _, s := range src {
-				s.Color = theme.Fade(s.Color, float64(a))
-				sh = append(sh, s)
-			}
-			b.Shadow(sh)
+			paintBox(l, r)
 		}
 	}
 	pad := geom.All(tk.BodyPadding)
@@ -388,8 +395,8 @@ func CardAction(c *Context, ic *icon.Icon, label string) *CardActionW {
 	n.setRole(a11y.RoleButton)
 	n.ln.Width, n.ln.Height = 16, 16
 	ia := c.interact(n, true, input.CursorPointer)
-	h := c.Anim(n.id, "hover", b2f(ia.Hovered()), th.DurationMid)
 	n.paint = func(l *paint.List, r geom.Rect) {
+		h := c.Anim(n.id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		c.paintIcon(l, ic, r, theme.Lerp(th.TextTertiary, th.Primary.Base, h), 0)
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))

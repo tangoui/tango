@@ -417,10 +417,13 @@ func SearchBar(c *ui.Context, q *ui.Signal[string], placeholder, cancel string) 
 			}
 			c.Semantics(w.in.ID(), a11y.RoleSearchbox, "")
 		})
-		if shad && c.Focused() == w.in.ID() {
+		if shad {
 			ring := th.Ring
+			id := w.in.ID()
 			field.PaintOver(func(l *paint.List, r geom.Rect) {
-				l.Stroke(r.Inset(geom.All(1)), geom.Rad(max(0, rad-1)), 2, ring)
+				if c.Focused() == id {
+					l.Stroke(r.Inset(geom.All(1)), geom.Rad(max(0, rad-1)), 2, ring)
+				}
 			})
 		}
 		if cancel != "" && q.Get(c) != "" {
@@ -551,7 +554,7 @@ func Stepper(c *ui.Context, v *ui.Signal[float64]) *StepperW {
 			}
 		}
 		keyPresses(c, id) // the action's synthesized keys
-	} else if c.Focused() == id {
+	} else {
 		for _, k := range keyPresses(c, id) {
 			if dec, inc := inlineKey(w.rtl, k); inc {
 				w.st.steps++

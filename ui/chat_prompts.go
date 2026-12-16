@@ -132,8 +132,13 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 		n.disabled = true
 	}
 	ia := c.interact(n, true, input.CursorPointer)
-	h := c.Anim(n.id, "hover", b2f(ia.Hovered() && !it.Disabled), th.DurationFast)
-	card.Bg(theme.Lerp(tk.PromptBg, tk.PromptHoverBg, h)).Radius(tk.PromptRadius)
+	card.Radius(tk.PromptRadius)
+	base := n.paint
+	n.paint = func(l *paint.List, r geom.Rect) {
+		h := c.Anim(n.id, "hover", b2f(ia.Hovered() && !it.Disabled), th.DurationFast)
+		card.Bg(theme.Lerp(tk.PromptBg, tk.PromptHoverBg, h))
+		base(l, r)
+	}
 	if tk.PromptBorder.A > 0 {
 		card.Border(1, tk.PromptBorder)
 	}

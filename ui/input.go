@@ -139,32 +139,32 @@ func paintOutlineWith(l *paint.List, w, off float32, r geom.Rect, rad geom.Radii
 type InputW struct {
 	_ [0]func()
 
-	c           *Context
-	th          *theme.Theme      // Input theme (its Alias applied)
-	tk          *theme.InputToken // &th.Components.Input
-	box, ed     *node
-	val         *Signal[string]
-	draft       *string
-	e           *editState
-	st          *inputState
-	placeholder string
-	prefix      *icon.Icon
-	suffix      *icon.Icon
-	prefixText  string
-	suffixText  string
-	allowClear  bool
-	password    bool
-	disabled    bool
-	readOnly    bool
-	bare        bool
-	status      string
-	size        ControlSize
-	maxLen      int
-	res         editResult
-	done        bool
-	boxIA, edIA Interaction
-	cleared     bool
-	partHover   bool // the pointer is on the eye / clear button
+	c                *Context
+	th               *theme.Theme      // Input theme (its Alias applied)
+	tk               *theme.InputToken // &th.Components.Input
+	box, ed          *node
+	val              *Signal[string]
+	draft            *string
+	e                *editState
+	st               *inputState
+	placeholder      string
+	prefix           *icon.Icon
+	suffix           *icon.Icon
+	prefixText       string
+	suffixText       string
+	allowClear       bool
+	password         bool
+	disabled         bool
+	readOnly         bool
+	bare             bool
+	status           string
+	size             ControlSize
+	maxLen           int
+	res              editResult
+	done             bool
+	boxIA, edIA      Interaction
+	cleared          bool
+	partInteractions []Interaction // eye and clear buttons
 
 	variant   string       // Variant
 	bg        *theme.Color // Bg
@@ -314,7 +314,7 @@ func (w *InputW) Changed() bool { w.finish(); return w.res.changed || w.cleared 
 func (w *InputW) Submitted() bool { w.finish(); return w.res.submitted }
 
 // Focused reports keyboard focus.
-func (w *InputW) Focused() bool { return w.c.focusID() == w.ed.id }
+func (w *InputW) Focused() bool { return w.c.focusedOn(w.ed.id) }
 
 // Focus requests keyboard focus.
 func (w *InputW) Focus() *InputW { w.c.SetFocus(w.ed.id); return w }
@@ -470,7 +470,7 @@ func (w *InputW) parts() {
 		n.setRole(a11y.RoleButton).setName(name)
 		w.box.kids = append(w.box.kids, n)
 		ia := c.interact(n, focusable, input.CursorPointer)
-		w.partHover = w.partHover || ia.Hovered()
+		w.partInteractions = append(w.partInteractions, ia)
 		if focusable {
 			n.over = func(l *paint.List, r geom.Rect) {
 				if ia.FocusVisible() {
@@ -515,7 +515,10 @@ func (w *InputW) font() text.Style { return w.c.style(w.fontSize(), text.Regular
 func (w *InputW) paintBox(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.th
 	rad := geom.Rad(inputRadius(th, w.size))
-	hover := w.boxIA.Hovered() || w.edIA.Hovered() || w.partHover
+	hover := w.boxIA.Hovered() || w.edIA.Hovered()
+	for _, part := range w.partInteractions {
+		hover = hover || part.Hovered()
+	}
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
 	}
@@ -692,6 +695,13 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 		w.paintPrefix(l, r)
 	}
 	w.ed.paint = func(l *paint.List, r geom.Rect) {
+		if w.wheel && !w.readOnly && !w.box.disabled {
+			if c.focus == w.ed.id {
+				c.wheel().listen[w.box.id] = c.pass
+			} else {
+				delete(c.wheel().listen, w.box.id)
+			}
+		}
 		col := th.Components.Input.ContentColor
 		if w.box.disabled {
 			col = th.TextDisabled
@@ -1188,20 +1198,31 @@ func (w *InputNumberW) finish() {
 	if w.ia.PressedNow && !w.edIA.PressedNow && !w.upIA.PressedNow && !w.dnIA.PressedNow {
 		c.SetFocus(w.ed.id)
 	}
-	focused := c.focusID() == w.ed.id
+	cfg := editConfig{readOnly: w.readOnly}
+	if w.formatter == nil && w.parser == nil {
+		cfg.filter = func(r rune) bool { return (r >= '0' && r <= '9') || r == '.' || r == '-' }
+	}
+	w.st.edit.imeHints = editHints(w.st.edit.hints, cfg)
+	c.readInput(readKeys | readText)
+	var wheelY float32
+	if w.wheel && !w.readOnly && c.nodeState(nodeFocus, w.ed.id) {
+		_, wheelY, _ = c.WheelFor(w.box.id)
+	}
+	if !w.st.editing && !w.edIA.PressedNow && wheelY == 0 && len(c.keys)+len(c.text)+len(c.ime.edits) == 0 {
+		return
+	}
+	focused := c.focusedOn(w.ed.id)
 	if focused && !w.st.editing {
 		w.st.editing = true
 		w.st.buf = w.shown()
 	}
-	if focused && w.wheel && !w.readOnly {
-		if _, dy, ok := c.WheelFor(w.box.id); ok && dy != 0 {
-			if dy < 0 {
-				w.stepBy(1)
-			} else {
-				w.stepBy(-1)
-			}
-			w.st.buf = w.shown()
+	if focused && wheelY != 0 {
+		if wheelY < 0 {
+			w.stepBy(1)
+		} else {
+			w.stepBy(-1)
 		}
+		w.st.buf = w.shown()
 	}
 	if focused {
 		for _, k := range c.keys {
@@ -1217,11 +1238,7 @@ func (w *InputNumberW) finish() {
 				w.st.buf = w.shown()
 			}
 		}
-		var filter func(r rune) bool
-		if w.formatter == nil && w.parser == nil {
-			filter = func(r rune) bool { return (r >= '0' && r <= '9') || r == '.' || r == '-' }
-		}
-		res := c.processEdit(w.ed.id, &w.st.edit, &w.st.buf, editConfig{filter: filter, readOnly: w.readOnly}, w.edIA)
+		res := c.processEdit(w.ed.id, &w.st.edit, &w.st.buf, cfg, w.edIA)
 		if res.changed {
 			w.typed(w.parse(w.st.buf))
 		}
@@ -1274,7 +1291,7 @@ func (w *InputNumberW) commit() {
 	if w.readOnly {
 		// rc-input-number: a read-only field never updates its value (no
 		// clamping, rounding or precision on blur / Enter).
-		w.st.editing = w.c.focusID() == w.ed.id
+		w.st.editing = w.c.focusedOn(w.ed.id)
 		w.st.buf = w.shown()
 		return
 	}
@@ -1291,6 +1308,6 @@ func (w *InputNumberW) commit() {
 			w.set(v)
 		}
 	}
-	w.st.editing = w.c.focusID() == w.ed.id
+	w.st.editing = w.c.focusedOn(w.ed.id)
 	w.st.buf = w.shown()
 }

@@ -56,7 +56,6 @@ type RichTextW struct {
 	ia      Interaction
 	links   bool
 	clicked string
-	hovered string
 	cache   []*moreRichLayout
 	sel     bool // selectable
 	inter   bool // registered for hit testing
@@ -163,17 +162,8 @@ func (w *RichTextW) finish() {
 	}
 	w.linkNodes()
 	link := ""
-	if w.ia.Hovered() || w.ia.Clicked {
-		for _, l := range st.links {
-			if l.r.Contains(c.pointerPos()) {
-				link = l.url
-				break
-			}
-		}
-	}
-	if link != "" {
-		w.hovered = link
-		w.n.cursor = input.CursorPointer
+	if w.ia.Clicked {
+		link = w.linkAt(c.pointerPos())
 	}
 	if !w.sel {
 		if w.ia.Clicked && link != "" {
@@ -200,9 +190,6 @@ func (w *RichTextW) finish() {
 	}
 	if w.ia.Clicked && link != "" && st.anc == st.cur {
 		w.clicked = link
-	}
-	if c.focusID() != w.n.id {
-		return
 	}
 	for _, k := range c.KeysFor(w.n.id) {
 		if !k.Down || !k.Mods.Shortcut() {
@@ -251,9 +238,6 @@ func (w *RichTextW) linkNodes() {
 				entFocusRing(c, pl, r, 2)
 			}
 		}
-		if ia.Hovered() {
-			w.hovered = l.url
-		}
 		if ia.Clicked {
 			w.clicked = l.url
 		}
@@ -282,8 +266,24 @@ func (w *RichTextW) Layout(opts ...layout.Option) *RichTextW {
 // ClickedLink returns the URL of a link clicked this frame ("" if none).
 func (w *RichTextW) ClickedLink() string { w.z.run(); return w.clicked }
 
+func (w *RichTextW) linkAt(p geom.Point) string {
+	for _, link := range w.st.links {
+		if link.r.Contains(p) {
+			return link.url
+		}
+	}
+	return ""
+}
+
+func (w *RichTextW) hoveredLink() string {
+	if w.ia.Hovered() {
+		return w.linkAt(w.c.pointerPos())
+	}
+	return ""
+}
+
 // HoveredLink returns the URL under the pointer ("" if none).
-func (w *RichTextW) HoveredLink() string { w.z.run(); return w.hovered }
+func (w *RichTextW) HoveredLink() string { w.z.run(); return w.hoveredLink() }
 
 // ID returns the paragraph's widget ID.
 func (w *RichTextW) ID() ID { return w.n.id }
@@ -624,6 +624,13 @@ func (w *RichTextW) makeLine(ps []moreRichPiece) moreRichLine {
 func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 	th := w.c.Theme
 	lay := w.layout(r.W + 0.5)
+	hovered := w.hoveredLink()
+	if w.inter {
+		w.n.cursor = input.CursorDefault
+		if hovered != "" {
+			w.n.cursor = input.CursorPointer
+		}
+	}
 	w.st.links = w.st.links[:0]
 	w.st.origin, w.st.width, w.st.rtl = r.Min(), r.W, w.c.IsRTL()
 	selA, selB := w.st.anc, w.st.cur
@@ -664,7 +671,7 @@ func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 			}
 			if sp.Link != "" {
 				col = th.TextLink
-				if w.hovered == sp.Link {
+				if hovered == sp.Link {
 					col = th.TextLinkHover
 				}
 			}
@@ -711,7 +718,7 @@ func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 			}
 			tx := x + run.padL
 			l.Glyphs(geom.Pt(tx, baseline-moreBaseOff(st)), shaped.Glyphs, col)
-			if sp.Underline || (sp.Link != "" && w.hovered == sp.Link && th.Flavor == theme.Element) || (sp.Link != "" && th.Flavor == theme.StyleShadcn) {
+			if sp.Underline || (sp.Link != "" && hovered == sp.Link && th.Flavor == theme.Element) || (sp.Link != "" && th.Flavor == theme.StyleShadcn) {
 				l.Fill(geom.Rect{X: tx, Y: baseline + 2, W: tw, H: 1}, geom.Radii{}, col)
 			}
 			if sp.Strike {

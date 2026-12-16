@@ -87,7 +87,7 @@ func HotkeyInput(c *Context, accel *Signal[string]) *HotkeyInputW {
 	// Esc that cancels recording is taken now, before an enclosing dialog
 	// (built around this field) checks for it at the end of its body.
 	f := w.frame.n
-	if st := state[hotkeyState](c, f.id, nil); st.recording && c.focusID() == f.id && !f.disabled && c.Escape() {
+	if st := state[hotkeyState](c, f.id, nil); st.recording && c.focusedOn(f.id) && !f.disabled && c.Escape() {
 		st.recording, st.mods = false, 0
 		c.touch()
 	}
@@ -167,7 +167,7 @@ func (w *HotkeyInputW) build() {
 	}
 	w.ia = c.interact(f, true, input.CursorPointer)
 	st := state[hotkeyState](c, f.id, nil)
-	focused := !disabled && c.focusID() == f.id
+	focused := !disabled && c.focusedOn(f.id)
 	windowFocused := c.WindowFocused() && !c.shortcutBlurred
 	switch {
 	case !focused || !windowFocused:
@@ -185,7 +185,7 @@ func (w *HotkeyInputW) build() {
 		if c.recording != nil {
 			id := f.id
 			c.record(logEntry{apply: func(c *Context) {
-				if c.focusID() == id && !c.winBlurred {
+				if c.focusedOn(id) && !c.winBlurred {
 					c.shortcutCaptureNext = id
 				}
 			}})
@@ -245,9 +245,12 @@ func (w *HotkeyInputW) build() {
 			}
 		}
 	})
-	fs := frameState{hover: w.ia.Hovered(), focus: focused, disabled: disabled, status: status}
+
 	rad := geom.Rad(c.controlRadius(w.size))
-	f.paint = func(l *paint.List, r geom.Rect) { c.paintFrame(l, r, rad, f.id, fs) }
+	f.paint = func(l *paint.List, r geom.Rect) {
+		fs := frameState{hover: w.ia.Hovered(), focus: focused, disabled: disabled, status: status}
+		c.paintFrame(l, r, rad, f.id, fs)
+	}
 	if w.msg != "" {
 		Text(c, w.msg).Size(tk.MessageFontSize).Color(tk.MessageColor).Layout(layout.MaxW(w.width))
 	}

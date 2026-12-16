@@ -516,7 +516,7 @@ func (w *CascaderW) build() {
 	if !st.pop.open {
 		b.st.query = ""
 	}
-	if st.pop.open && c.focusID() == 0 { // presses inside the panel keep focus
+	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	searching := b.search && b.st.query != ""
@@ -889,7 +889,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			}
 			c.touch()
 		}
-		if ia.Hovered() && w.hoverExpand && hasKids && !expanded {
+		if w.hoverExpand && hasKids && !expanded && ia.Hovered() {
 			expand()
 		}
 		if ia.Clicked {

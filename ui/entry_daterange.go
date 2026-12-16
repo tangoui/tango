@@ -29,7 +29,6 @@ type dtRangeState struct {
 	active   int       // 0 = start segment, 1 = end segment
 	pick     int       // 0 = waiting for the first date, 1 = for the second
 	a        time.Time // first picked date
-	hover    time.Time
 	cursor   time.Time
 	view     time.Time // month of the left panel
 	lastOpen bool
@@ -581,7 +580,7 @@ func (w *RangePickerW) panel() {
 	th := c.Theme
 	el := th.Flavor == theme.Element
 	today := dtDay(c.now)
-	hover := time.Time{}
+	hover := make(map[ID]time.Time)
 	w.ids = dtGridIDs{}
 	dtStylePanel(c, dtPanel(c, w.n.id, &st.pop, w.place, func() {
 		Row(c, func() {
@@ -593,13 +592,16 @@ func (w *RangePickerW) panel() {
 			if w.showTime {
 				selA, selB = st.draft[0], st.draft[1]
 			}
-			var prevA, prevB time.Time
+			var preview func() (time.Time, time.Time)
 			if st.pick == 1 {
 				selA, selB = st.a, time.Time{}
-				prevA = st.a
-				prevB = st.hover
-				if prevB.IsZero() {
-					prevB = st.cursor
+				start, cursor := st.a, st.cursor
+				preview = func() (time.Time, time.Time) {
+					end := hover[c.hotID()]
+					if end.IsZero() {
+						end = cursor
+					}
+					return start, end
 				}
 			}
 			Column(c, func() {
@@ -609,9 +611,9 @@ func (w *RangePickerW) panel() {
 						Key(c, i, func() {
 							m := dtMonth{
 								view: dtAddMonths(st.view, i), today: today,
-								selA: selA, selB: selB, prevA: prevA, prevB: prevB,
+								selA: selA, selB: selB, livePreview: preview, hoverCells: hover,
 								cursor: st.cursor, disabled: w.disabledFn, hideOut: true,
-								navPrev: i == 0, navNext: i == 1, onNav: nav, hover: &hover, ids: &w.ids, bounds: w.bounds,
+								navPrev: i == 0, navNext: i == 1, onNav: nav, ids: &w.ids, bounds: w.bounds,
 							}
 							b := Column(c, func() {
 								if d, ok := dtMonthPanel(c, m); ok {
@@ -630,10 +632,6 @@ func (w *RangePickerW) panel() {
 			})
 		})
 	}))
-	if !hover.Equal(st.hover) {
-		st.hover = hover
-		c.touch()
-	}
 }
 
 func (w *RangePickerW) presetList() {

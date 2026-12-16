@@ -115,6 +115,27 @@ func TestMoreRichTextLinksAndThemes(t *testing.T) {
 	}
 }
 
+func TestMoreRichTextHoverPaintsWithoutBuild(t *testing.T) {
+	builds := 0
+	d := newPerfDriver(func(c *Context) {
+		builds++
+		RichText(c, Span{Text: "Read the documentation", Link: "doc"})
+	}, false)
+	defer d.r.Close()
+	d.Settle()
+	d.Frame()
+	n := d.r.c.root.kids[0]
+	st := state[moreRichState](d.r.c, n.id, nil)
+	if len(st.links) == 0 {
+		t.Fatal("missing the link rectangle")
+	}
+	before := builds
+	d.Move(st.links[0].r.Center())
+	if builds != before {
+		t.Fatalf("link hover caused %d builds", builds-before)
+	}
+}
+
 func TestMoreRichTextPreAndAlign(t *testing.T) {
 	var w *RichTextW
 	d := driver(func(c *Context) {

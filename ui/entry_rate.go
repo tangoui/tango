@@ -31,7 +31,6 @@ type RateW struct {
 	texts      []string
 	showScore  bool
 	changed    bool
-	hoverVal   float64
 	ia         Interaction
 	z          *lazy
 	loc        *Locale
@@ -168,7 +167,20 @@ func (w *RateW) Disabled(on bool) *RateW {
 func (w *RateW) Changed() bool { w.z.run(); return w.changed }
 
 // Hovered returns the value previewed under the pointer (0 = none).
-func (w *RateW) Hovered() float64 { w.z.run(); return w.hoverVal }
+func (w *RateW) Hovered() float64 {
+	w.z.run()
+	return w.hoveredValue()
+}
+
+func (w *RateW) hoveredValue() float64 {
+	if w.dis() || !w.ia.Hovered() {
+		return 0
+	}
+	if r, ok := w.c.rects[w.n.id]; ok {
+		return w.valueAt(r, w.c.pointerPos().X)
+	}
+	return 0
+}
 
 func (w *RateW) dis() bool { return w.disabled || w.n.disabled }
 
@@ -294,9 +306,8 @@ func (w *RateW) finish() {
 		w.set(v)
 	}
 	r, ok := c.rects[w.n.id]
-	if w.ia.Hovered() && ok {
-		w.hoverVal = w.valueAt(r, c.pointerPos().X)
-		if i := int(math.Ceil(w.hoverVal)) - 1; i >= 0 && i < len(w.tips) && w.tips[i] != "" {
+	if len(w.tips) != 0 {
+		if i := int(math.Ceil(w.hoveredValue())) - 1; i >= 0 && i < len(w.tips) && w.tips[i] != "" {
 			s, g := w.starSize(), w.gap()
 			typoTip(c, w.n.id, c.inline(r).Rect(float32(i)*(s+g), r.Y+(r.H-s)/2, s, s), w.tips[i])
 		}
@@ -377,8 +388,8 @@ func (w *RateW) paint(l *paint.List, r geom.Rect) {
 		defer l.Pop()
 	}
 	v := w.val.Get(w.c)
-	hv := w.hoverVal
-	if hv == 0 && !w.dis() && w.ia.Hovered() {
+	hv := float64(0)
+	if !w.dis() && w.ia.Hovered() {
 		hv = w.valueAt(r, c.pointer.X)
 	}
 	if hv > 0 {

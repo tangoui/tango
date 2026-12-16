@@ -461,9 +461,11 @@ func (w *ListyW) buildRow(r fillListyRow) {
 			w.clicked = i
 		}
 		b.Body(func() { w.item(i) })
-		hover := w.hoverable && ia.Hovered()
+
 		split := w.split
 		b.Paint(func(l *paint.List, rr geom.Rect) {
+			hover := w.hoverable && ia.Hovered()
+
 			if hover {
 				l.Fill(rr, geom.Radii{}, tk.ListyItemHoverBg)
 			}

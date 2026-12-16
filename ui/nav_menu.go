@@ -238,7 +238,7 @@ func (m *MenuW) Show() *MenuW {
 			m.st.open[k] = true
 		}
 	}
-	if c.pointerPos() != m.st.ptr {
+	if m.st.kbd && c.pointerPos() != m.st.ptr {
 		m.st.ptr = c.pointerPos()
 		m.st.kbd = false
 	}
@@ -311,7 +311,7 @@ func (m *MenuW) Show() *MenuW {
 			m.list(m.items, 0, -1)
 		}
 	})
-	m.tabStop()
+	b.Paint(func(_ *paint.List, _ geom.Rect) { m.tabStop() })
 	m.keyNav()
 	m.popups()
 	return m
@@ -322,7 +322,7 @@ func (m *MenuW) Show() *MenuW {
 func (m *MenuW) tabStop() {
 	cur := -1
 	for i, e := range m.ents {
-		if e.id == m.c.focusID() {
+		if m.c.focusedOn(e.id) {
 			cur = i
 			break
 		}
@@ -396,7 +396,9 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		popOpen := m.popupMode() && level == 0 && m.st.pop == it.Key
 		// A click trigger only stops hover from opening submenus; a
 		// collapsed leaf still shows its tooltip on hover.
-		if level == 0 && m.popupMode() && ia.Hovered() && !disabled && m.st.pop != it.Key && !m.st.kbd && (!m.clickOpen() || !hasKids && !m.clickPopOpen()) {
+		canChangePopup := hasKids || m.collapsed && m.tooltip || m.st.pop != ""
+		if level == 0 && m.popupMode() && canChangePopup && !disabled && m.st.pop != it.Key && !m.st.kbd &&
+			(!m.clickOpen() || !hasKids && !m.clickPopOpen()) && ia.Hovered() {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
 			c.touch()
@@ -800,12 +802,12 @@ func (m *MenuW) horizontal() {
 		}
 		m.st.items = append(m.st.items, n.id)
 		m.record(n, navEntry{id: n.id, key: it.Key, kids: hasKids, disabled: disabled, parent: -1})
-		if hasKids && ia.Hovered() && !disabled && m.st.pop != it.Key && !m.st.kbd && !m.clickOpen() {
+		if hasKids && !disabled && m.st.pop != it.Key && !m.st.kbd && !m.clickOpen() && ia.Hovered() {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
 			c.touch()
 		}
-		if !hasKids && ia.Hovered() && m.st.pop != "" && !m.st.kbd && !m.clickOpen() {
+		if !hasKids && m.st.pop != "" && !m.st.kbd && !m.clickOpen() && ia.Hovered() {
 			m.st.pop = ""
 		}
 		if ia.Clicked && !disabled && !hasKids {
@@ -1055,7 +1057,7 @@ func (m *MenuW) popups() {
 		m.closePop(true)
 		return
 	}
-	over := c.pointerOver(append(append([]ID{}, m.st.items...), m.st.panels...)...)
+	over := m.st.pop != "" && c.pointerOver(append(append([]ID{}, m.st.items...), m.st.panels...)...)
 	shown := HoverDelay(c, hashID(m.id, "pop"), over, m.openDelay, m.closeDelay) || m.st.kbd || m.clickPopOpen()
 	if !shown || m.st.pop == "" {
 		if m.st.pop != "" && !over && !m.clickPopOpen() {

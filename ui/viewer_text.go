@@ -434,6 +434,14 @@ func (v *txView) show(kind string, opts []layout.Option) {
 		st.shift = 0
 	}
 	view := fillViewH(v.sb, 200)
+	wake := c.wakeScope()
+	afterScroll := b.n.over
+	b.n.over = func(l *paint.List, r geom.Rect) {
+		afterScroll(l, r)
+		if float64(s.view.H) != view || v.wrap && v.cols() != st.wrapCols {
+			wake()
+		}
+	}
 	off := max(0, min(s.off.Y, total-view))
 	first, end := fillSpan(off-float64(v.padY), view, rowH, rows, txvOverscan)
 	s.base.Y = float64(first) * rowH
@@ -536,8 +544,8 @@ func (v *txView) handlePointer() {
 		return
 	}
 	cid := v.content.id
-	p := c.pointerPos()
 	if v.ia.PressedNow {
+		p := c.pointerPos()
 		pos := v.posAt(p)
 		inGutter := v.numbers != nil && p.X < st.view.X+st.gutterW
 		switch {
@@ -561,6 +569,7 @@ func (v *txView) handlePointer() {
 	if !c.Dragging(cid) {
 		return
 	}
+	p := c.pointerPos()
 	// Auto-scroll while the pointer is beyond the viewport.
 	s := v.sb.s
 	var dy, dx float64
@@ -592,9 +601,6 @@ func (v *txView) handlePointer() {
 
 func (v *txView) handleKeys() {
 	c, st := v.c, v.st
-	if c.focusID() != v.content.id {
-		return
-	}
 	s := v.sb.s
 	rowH := float64(v.lineH)
 	page := max(rowH, float64(st.view.H)-rowH)

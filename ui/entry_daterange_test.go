@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"testing"
 	"time"
 
@@ -32,9 +33,20 @@ func TestEntryRangePickerTwoClicksSorted(t *testing.T) {
 		t.Fatal("first click should only start the range")
 	}
 	// Hover preview follows the pointer.
+	beforeHover := bytes.Clone(d.Image().Pix)
+	buildPass := d.r.c.pass
 	d.Move(mustFind(t, d, "2026-02-03").Center())
-	if !w.st.hover.Equal(time.Date(2026, 2, 3, 0, 0, 0, 0, time.UTC)) {
-		t.Fatalf("hover = %v", w.st.hover)
+	if d.r.c.pass != buildPass {
+		t.Fatal("range preview caused a build")
+	}
+	preview := bytes.Clone(d.Image().Pix)
+	if bytes.Equal(beforeHover, preview) {
+		t.Fatal("hover did not change the range preview")
+	}
+	d.r.Invalidate()
+	d.Frame()
+	if !bytes.Equal(preview, d.Image().Pix) {
+		t.Fatal("range preview differs after a full rebuild")
 	}
 	d.Click(mustFind(t, d, "2026-01-10").Center())
 	if !v.Peek()[0].Equal(dtJan(10)) || !v.Peek()[1].Equal(dtJan(20)) || changed != 1 {

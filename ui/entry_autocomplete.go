@@ -245,7 +245,7 @@ func (w *AutoCompleteW) finish() {
 		st.pop.open = true
 		st.active = 0
 	}
-	focused := c.focusID() == w.in.ed.id
+	focused := w.onFocus && c.focusedOn(w.in.ed.id)
 	if w.onFocus && focused && !st.hadFocus && !typed {
 		if w.remote != nil && !st.remote.pending {
 			w.remote(w.val.Get(w.c))
@@ -257,7 +257,7 @@ func (w *AutoCompleteW) finish() {
 		}
 	}
 	st.hadFocus = focused
-	if c.focusID() != w.in.ed.id && c.focusID() != 0 && !w.forced {
+	if st.pop.open && !w.forced && !c.focusedOn(w.in.ed.id) && !c.focusedOn(0) {
 		st.pop.open = false
 	}
 	if !w.forced {

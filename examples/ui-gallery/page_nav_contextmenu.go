@@ -43,7 +43,7 @@ func ctxMenuPage(c *ui.Context) {
 		ui.Row(c, func() {
 			area := ui.Column(c, func() { ui.Text(c, "在此区域右键").Tertiary() }, layout.Size(320, 160), layout.Center()).
 				DashedBorder(1, c.Theme.Border).Radius(c.Theme.RadiusLG).Semantics(a11y.RoleGroup, "编辑区")
-			ia := area.Focusable(input.CursorText)
+			area.Focusable(input.CursorText)
 			id := area.ID()
 			open := func(p geom.Point) {
 				ui.ContextMenuAtWith(c, id, p, ctxMenuItems, func(k string) { ctxMenuDemo.picked = k }, ui.ContextMenuOptions{NoAutoSelect: ctxMenuDemo.bare.Get(c)})
@@ -51,12 +51,10 @@ func ctxMenuPage(c *ui.Context) {
 			if p, ok := c.ContextMenuFor(id); ok {
 				open(p)
 			}
-			if ia.Focused() {
-				for _, k := range c.KeysFor(id) {
-					if k.Down && (k.Key == input.KeyContextMenu || k.Key == input.KeyF10 && k.Mods&input.ModShift != 0) {
-						r := area.Rect()
-						open(geom.Pt(r.X+r.W/2, r.Y+r.H/2))
-					}
+			for _, k := range c.KeysFor(id) {
+				if k.Down && (k.Key == input.KeyContextMenu || k.Key == input.KeyF10 && k.Mods&input.ModShift != 0) {
+					r := area.Rect()
+					open(geom.Pt(r.X+r.W/2, r.Y+r.H/2))
 				}
 			}
 			ui.Text(c, "选中："+ctxMenuDemo.picked).Tertiary()

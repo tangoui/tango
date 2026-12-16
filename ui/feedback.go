@@ -711,20 +711,24 @@ func (a *AlertW) closeButton(lk alertLook) {
 			b := Row(c, func() { t = Text(c, a.closeText).Size(tk.CloseFontSize).NoWrap() }, layout.Margin(geom.Insets{Left: 8}))
 			b.Semantics(a11y.RoleButton, a.closeText)
 			ia := b.Focusable(input.CursorPointer)
-			col := tk.CloseColor
-			switch {
-			case b.n.disabled:
-				col = a.th.TextDisabled
-			case dark:
-				col = fg
-			case ia.Hovered():
-				col = tk.CloseHoverColor
+			t.n.paint = func(l *paint.List, r geom.Rect) {
+				col := tk.CloseColor
+				switch {
+				case b.n.disabled:
+					col = a.th.TextDisabled
+				case dark:
+					col = fg
+				case ia.Hovered():
+					col = tk.CloseHoverColor
+				}
+				t.paintCol(l, r, col)
 			}
-			t.Color(col)
-			if ia.FocusVisible() {
-				th := a.th
-				b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(th.RadiusSM)) })
-			}
+			th := a.th
+			b.PaintOver(func(l *paint.List, r geom.Rect) {
+				if ia.FocusVisible() {
+					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
+				}
+			})
 			if ia.Clicked {
 				a.closed = true
 			}
@@ -737,9 +741,6 @@ func (a *AlertW) closeButton(lk alertLook) {
 		ib := IconButton(c, ic, c.Locale().Close).Size(max(16, tk.CloseIconSize), tk.CloseIconSize).NoHoverBg()
 		ib.n.ln.Margin.Left = 8
 		col := tk.CloseColor
-		if ib.Hovered() {
-			col = tk.CloseHoverColor
-		}
 		if dark {
 			col = fg
 		}
@@ -747,6 +748,15 @@ func (a *AlertW) closeButton(lk alertLook) {
 			col = a.th.TextDisabled
 		}
 		ib.Color(col)
+		if !dark && !ib.n.disabled {
+			ib.glyph = func(l *paint.List, r geom.Rect, col theme.Color) {
+				if ib.Hovered() {
+					col = tk.CloseHoverColor
+				}
+				ir := geom.Rect{X: r.X + (r.W-ib.is)/2, Y: r.Y + (r.H-ib.is)/2, W: ib.is, H: ib.is}
+				c.paintIcon(l, ic, ir, col, 0)
+			}
+		}
 		if ib.Clicked() {
 			a.closed = true
 		}

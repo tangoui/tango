@@ -613,7 +613,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 		pick(day)
 		st.kbd = day
 	}
-	if ia.Focused() {
+	if len(c.keys) != 0 && ia.Focused() {
 		if to, ok := calDayKeys(c, cell.n.id, day, dtWeekStart(c)); ok {
 			if w.ranged() {
 				// Keep the keyboard inside the range.
@@ -638,8 +638,9 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 			c.touch()
 		}
 	}
-	if ia.FocusVisible() {
-		cell.n.over = func(l *paint.List, r geom.Rect) {
+	cell.n.over = func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+
 			if !w.full {
 				s := shad2bCalDay(th)
 				r = geom.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}
@@ -648,11 +649,14 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 				r = r.Inset(geom.All(g))
 			}
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
+
 		}
 	}
-	hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !dis), th.DurationMid)
+
 	fs := c.style(th.FontSize, text.Regular)
 	cell.n.paint = func(l *paint.List, r geom.Rect) {
+		hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !dis), th.DurationMid)
+
 		rtl := c.IsRTL()
 		fg := tk.ItemColor
 		if !inMonth {
@@ -812,17 +816,21 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(ti
 						if !sel {
 							cell.n.noTab = true
 						}
-						if ia.FocusVisible() {
-							cell.n.over = func(l *paint.List, rr geom.Rect) {
+						cell.n.over = func(l *paint.List, rr geom.Rect) {
+							if ia.FocusVisible() {
+
 								g := th.FocusRingOffset + th.FocusRingWidth
 								drawFocusRing(l, th, rr.Inset(geom.All(g)), geom.Rad(th.RadiusSM))
+
 							}
 						}
-						hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !mdis), th.DurationMid)
+
 						label := loc.Month(int(m.Month()))
 						fs := c.style(th.FontSize, text.Regular)
 						cur := now
 						cell.n.paint = func(l *paint.List, rr geom.Rect) {
+							hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !mdis), th.DurationMid)
+
 							col := tk.ItemColor
 							if mdis {
 								col = th.TextDisabled
@@ -874,8 +882,12 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(ti
 	}, pad)
 	grid.n.setRole(a11y.RoleGrid).setName(loc.Year(st.view.Year()))
 	// Arrows move by month (Left / Right) or row (Up / Down) inside the year.
+	c.readInput(readKeys)
+	if len(c.keys) == 0 {
+		return
+	}
 	for i, id := range cells {
-		if id == 0 || c.focusID() != id {
+		if id == 0 || !c.focusedOn(id) {
 			continue
 		}
 		to := i

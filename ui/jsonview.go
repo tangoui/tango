@@ -91,7 +91,7 @@ type JSONViewW struct {
 	tree     *Box
 	first    int
 	end      int
-	focusVis bool
+	treeIA   Interaction
 	z        *lazy
 }
 
@@ -464,7 +464,7 @@ func (w *JSONViewW) build() {
 	}
 	fillSem(c, w.tree.n, a11y.RoleTree, name)
 	w.tree.n.ownKeys = true
-	w.focusVis = ia.FocusVisible()
+	w.treeIA = ia
 	if keys := c.KeysFor(w.tree.n.id); len(keys) > 0 {
 		w.handleKeys(keys, tk)
 	}
@@ -492,6 +492,14 @@ func (w *JSONViewW) rowsView(tk *theme.JSONViewToken, loc *JSONViewLocale) {
 	}
 	fillClampOff(w.sb, total, view)
 	w.first, w.end = fillSpan(w.sb.s.off.Y-4, view, rh, len(st.rows), 3)
+	wake := c.wakeScope()
+	w.sb.n.over = func(l *paint.List, r geom.Rect) {
+		c.paintScrollbars(l, w.sb.n.id, w.sb.s, r)
+		if first, end := fillSpan(w.sb.s.off.Y-4, float64(r.H), rh, len(st.rows), 3); first != w.first || end != w.end {
+			wake()
+			c.transitioning = true
+		}
+	}
 	w.sb.s.base.Y = float64(w.first) * rh
 	w.sb.Body(func() {
 		Div(c, layout.H(4))
@@ -608,7 +616,6 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 		open := st.expanded[n.key]
 		exp := jvExpandable(n)
 		cur := st.cursor == n.key
-		cursorRow := cur && w.focusVis
 		key, value, meta := w.texts(n, loc)
 		label := key
 		if value != "" {
@@ -647,7 +654,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 			case ia.Hovered():
 				l.Fill(r, geom.Rad(tk.Radius), tk.RowHoverBg)
 			}
-			if cursorRow {
+			if cur && w.treeIA.FocusVisible() {
 				l.Stroke(r, geom.Rad(tk.Radius), 1, th.Primary.Border)
 			}
 			cy := r.Y + r.H/2

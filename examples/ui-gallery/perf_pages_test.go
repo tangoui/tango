@@ -20,13 +20,18 @@ type galleryPerfWin struct{ hintWin }
 
 func (galleryPerfWin) Scale() float32 { return 2 }
 func newGalleryRunner(p gallery.Page) (*ui.Runner, *time.Time) {
+	r, now := buildGalleryRunner(p)
+	for range 3 {
+		r.Frame()
+	}
+	return r, now
+}
+
+func buildGalleryRunner(p gallery.Page) (*ui.Runner, *time.Time) {
 	dash, ov = newDash(), newOverlayState()
 	now := time.Date(2026, 11, 13, 9, 0, 0, 0, time.UTC)
 	r := ui.NewRunner(func(c *ui.Context) { p.Render(c) }, ui.RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true, Clock: func() time.Time { return now }})
 	r.Attach(&galleryPerfWin{hintWin{size: geom.Size{W: 1440, H: 900}}})
-	for range 3 {
-		r.Frame()
-	}
 	return r, &now
 }
 func galleryInteract(r *ui.Runner, i int) {

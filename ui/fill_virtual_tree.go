@@ -104,7 +104,7 @@ type VirtualTreeW struct {
 	first, end        int
 	checkCh, expCh    bool
 	curCh             bool
-	focusVis          bool
+	treeIA            Interaction
 	rowH, gap, indent float32
 	switchW           float32
 	paint             *TreeW // borrowed Tree drawing helpers
@@ -627,7 +627,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	ia := c.interact(w.box.n, true, input.CursorDefault)
 	fillSem(c, w.box.n, a11y.RoleTree, "")
 	w.box.n.ownKeys = true
-	w.focusVis = ia.FocusVisible()
+	w.treeIA = ia
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
 		w.handleKeys(keys)
 	}
@@ -779,7 +779,7 @@ func (w *VirtualTreeW) row(item int32) {
 		open := st.expanded[key]
 		loading := st.loading[key]
 		cur := w.current.Get(w.c) == key
-		cursorRow := w.focusVis && st.cursor == key
+		cursorRow := func() bool { return st.cursor == key && w.treeIA.FocusVisible() }
 		rb := c.box("fill-vtree-row", layout.Row, []layout.Option{
 			layout.H(w.rowHeight()), layout.Middle(),
 			layout.Padding(geom.Insets{Left: float32(it.depth) * w.indent, Bottom: w.gap}),
@@ -856,7 +856,7 @@ func (w *VirtualTreeW) row(item int32) {
 					rad := geom.Rad(tk.NodeBorderRadius)
 					if cur && !dis {
 						l.Fill(tr, rad, tk.NodeSelectedBg)
-					} else if (rowIA.Hovered() || cursorRow) && !dis {
+					} else if (rowIA.Hovered() || cursorRow()) && !dis {
 						l.Fill(tr, rad, tk.NodeHoverBg)
 					}
 				}
@@ -877,13 +877,13 @@ func (w *VirtualTreeW) row(item int32) {
 			switch {
 			case cur:
 				l.Fill(r, geom.Radii{}, tk.NodeSelectedBg)
-			case (rowIA.Hovered() || cursorRow) && !nd.Disabled:
+			case (rowIA.Hovered() || cursorRow()) && !nd.Disabled:
 				l.Fill(r, geom.Radii{}, tk.NodeHoverBg)
 			}
 		})
-		if cursorRow {
+		if el {
 			rb.PaintOver(func(l *paint.List, r geom.Rect) {
-				if !el {
+				if !cursorRow() {
 					return
 				}
 				l.Stroke(r, geom.Radii{}, 1, th.Primary.Border)

@@ -137,6 +137,13 @@ func (g *ProFormGroupW) Body(fn func()) *ProFormGroupW {
 			if r, ok := c.rects[body.n.id]; ok {
 				w = r.W
 			}
+			wake := c.wakeScope()
+			body.Paint(func(_ *paint.List, r geom.Rect) {
+				if abs32(r.W-w) > 0.5 {
+					wake()
+					c.transitioning = true
+				}
+			})
 			body.n.ln.Dir = layout.Row
 			body.n.ln.Wrap = true
 			body.n.ln.Gap, body.n.ln.LineGap = g.gutter, g.gap

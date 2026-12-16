@@ -29,6 +29,7 @@ type blBuilt struct {
 type blState struct {
 	h         map[string]float32 // measured heights (gap included) by key
 	sum       float64            // of all measured heights
+	estimate  float32
 	init      bool
 	follow    bool // stick to the bottom as content grows
 	lastOff   float64
@@ -207,7 +208,15 @@ func (w *BubbleListW) build() {
 		}
 		st.h = live
 	}
+	off := s.off.Y
+	moved := math.Abs(off-st.lastOff) > 0.5 // wheel, scrollbar, keyboard, touch
 	est := w.estimate()
+	// While reading older messages, keep unmeasured heights stable.
+	// A newly measured message below the anchor cannot then move it.
+	if !moved && !st.follow && !w.toBottom && st.estimate > 0 {
+		est = st.estimate
+	}
+	st.estimate = est
 	var keys []string
 	var tops []float64
 	anchor := -1
@@ -249,8 +258,6 @@ func (w *BubbleListW) build() {
 	view := w.viewH()
 	maxOff := max(0, total-view)
 
-	off := s.off.Y
-	moved := math.Abs(off-st.lastOff) > 0.5 // wheel, scrollbar, keyboard, touch
 	switch {
 	case w.toBottom:
 		st.follow = true
@@ -304,18 +311,28 @@ func (w *BubbleListW) build() {
 			row.ln.Padding = geom.Insets{Left: w.pad, Right: w.pad, Bottom: w.gap}
 			c.body(row, func() { w.item(i) })
 			row.setRole(a11y.RoleListItem)
-			row.over = func(_ *paint.List, r geom.Rect) {
-				if last, ok := c.rects[row.id]; !ok || math.Abs(float64(last.H-r.H)) > 0.5 {
-					wake()
-					c.transitioning = true
-				}
-			}
 			if c.a11yOn {
 				pos, size := i+1, w.n
 				row.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
 			}
 			st.built = append(st.built, blBuilt{keys[i], row.id, i})
 		})
+	}
+	// Layout records the overscan rows even when the viewport clips away
+	// their painters. Measure those rows before the list can go idle.
+	rows := st.built
+	paintScrollbars := w.sb.n.over
+	w.sb.n.over = func(l *paint.List, r geom.Rect) {
+		paintScrollbars(l, r)
+		for _, row := range rows {
+			if now, laidOut := c.nextRects[row.id]; laidOut {
+				if old, measured := st.h[row.key]; !measured || math.Abs(float64(old-now.H)) > 0.5 {
+					wake()
+					c.transitioning = true
+					break
+				}
+			}
+		}
 	}
 	if !w.verSet {
 		clear(keys)

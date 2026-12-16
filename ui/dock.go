@@ -275,7 +275,8 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 		}
 		set(gs.start[i]+float64(delta/total), gs.start)
 	}
-	if ia.Focused() {
+	c.readInput(readKeys)
+	if len(c.keys) != 0 && ia.Focused() {
 		step := float64(10 / total)
 		for _, k := range c.KeysFor(n.id) {
 			if !k.Down {

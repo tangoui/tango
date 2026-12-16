@@ -53,15 +53,13 @@ func SetHoverOpen(c *Context, key ID, open bool) {
 // pointerOver reports whether the pointer is inside any of the rects of
 // the given widgets in the last frame.
 func (c *Context) pointerOver(ids ...ID) bool {
-	p := c.pointerPos()
-	if !c.pointerIn {
-		return false
-	}
 	for _, id := range ids {
 		if id == 0 {
 			continue
 		}
-		if r, ok := c.rects[id]; ok && r.Contains(p) {
+		over := c.nodeState(nodePointerBounds, id)
+		c.readNodeState(nodePointerBounds, id, over)
+		if over {
 			return true
 		}
 	}
@@ -98,7 +96,33 @@ func (c *Context) clickedWithin(n *node) bool {
 
 // focusWithin reports whether keyboard focus is on n or a descendant.
 func (c *Context) focusWithin(n *node) bool {
-	return findFocused(n, c.focusID()) != nil
+	focused := c.nodeHasFocus(n)
+	if n != nil {
+		c.readVisualState(nodeFocusWithin, n.id, focused, n)
+	}
+	return focused
+}
+
+func (c *Context) nodeHasFocus(n *node) bool { return findFocused(n, c.focus) != nil }
+
+func (c *Context) visibleFocusWithin(n *node) bool {
+	focused := c.focusVisible && findFocused(n, c.focus) != nil
+	if n != nil {
+		c.readVisualState(nodeFocusVisibleWithin, n.id, focused, n)
+	}
+	return focused
+}
+
+func (c *Context) hoverOrVisibleFocus(n *node) bool {
+	show := !n.disabled && c.hovered(n.id) || c.focusVisible && findFocused(n, c.focus) != nil
+	c.readVisualState(nodeHoverOrFocusVisibleWithin, n.id, show, n)
+	return show
+}
+
+func (c *Context) pointerInHoveredParent(id ID, parent *node) bool {
+	inside := c.nodeState(nodePointerBounds, id) && !parent.disabled && c.hovered(parent.id)
+	c.readVisualState(nodePointerInHoveredParent, id, inside, parent)
+	return inside
 }
 
 // keyActivatedWithin reports Enter or Space pressed this frame on the
@@ -106,6 +130,10 @@ func (c *Context) focusWithin(n *node) bool {
 // itself: the keyboard twin of clickedWithin (a Button wrapped by a
 // Popconfirm trigger).
 func (c *Context) keyActivatedWithin(n *node) bool {
+	c.readInput(readKeys)
+	if len(c.keys) == 0 {
+		return false
+	}
 	f := findFocused(n, c.focusID())
 	if f == nil || !f.focus || f.ownKeys {
 		return false
@@ -120,7 +148,7 @@ func (c *Context) keyActivatedWithin(n *node) bool {
 
 // findFocused returns the node id in n's subtree (nil when absent or 0).
 func findFocused(n *node, id ID) *node {
-	if id == 0 {
+	if id == 0 || n == nil {
 		return nil
 	}
 	if n.id == id {

@@ -139,10 +139,10 @@ func (f *tblFrame) buildKeep(pos int) {
 // scrolled out of view, as a browser reveals the caret).
 func (f *tblFrame) noteFocus(n *node, r tblRow) {
 	c, st := f.c, f.st
-	if !f.keeping() || n == nil || c.focusID() == 0 || !f.editRow(r) {
+	if !f.keeping() || n == nil || c.focusedOn(0) || !f.editRow(r) {
 		return
 	}
-	if (c.focusID() == st.focusSeen && !f.typing) || !c.focusWithin(n) {
+	if (c.focusedOn(st.focusSeen) && !f.typing) || !c.focusWithin(n) {
 		return
 	}
 	leaf := -1

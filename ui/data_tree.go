@@ -111,7 +111,7 @@ type TreeW struct {
 	dropDrag, dropOn      string
 	dropPos               int
 	box                   *Box
-	focusVis              bool // keyboard focus: draw the cursor row
+	treeIA                Interaction
 	aName                 string
 	height                float32 // >0: scrolling viewport height
 	virtual               bool
@@ -721,7 +721,7 @@ func (w *TreeW) show() *TreeW {
 	if w.aName != "" {
 		w.box.n.setName(w.aName)
 	}
-	w.focusVis = ia.FocusVisible()
+	w.treeIA = ia
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
 		w.handleKeys(keys)
 	}
@@ -1127,12 +1127,12 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 				rb.n.aTarget = title.id
 			}
 		}
-		hov := titleIA.Hovered() || (w.focusVis && w.st.cursor == key)
-		hovA := c.Anim(title.id, "hover", b2f(hov && !disabled), th.DurationFast)
 		if selected && !disabled {
 			st.Weight = themeWeight(tk.NodeSelectedFontWeight)
 		}
 		title.paint = func(l *paint.List, r geom.Rect) {
+			hov := titleIA.Hovered() || (w.treeIA.FocusVisible() && w.st.cursor == key)
+			hovA := c.Anim(title.id, "hover", b2f(hov && !disabled), th.DurationFast)
 			if !el {
 				rad := geom.Rad(tk.NodeBorderRadius)
 				if selected && !disabled {
@@ -1183,9 +1183,9 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 		}
 	}
 	if el || w.showLine {
-		rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered() || (w.focusVis && w.st.cursor == key)) && !disabled), th.DurationFast)
 		rb.Paint(func(l *paint.List, r geom.Rect) {
 			if el {
+				rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered() || (w.treeIA.FocusVisible() && w.st.cursor == key)) && !disabled), th.DurationFast)
 				if selected {
 					l.Fill(r, geom.Rad(tk.NodeBorderRadius), tk.NodeSelectedBg)
 				} else if rowHov > 0 {

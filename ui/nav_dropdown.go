@@ -231,9 +231,12 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 	c := p.c
 	if level == 0 {
 		p.st.ids = p.st.ids[:0]
-		if c.pointerPos() != p.st.ptr {
-			p.st.ptr = c.pointerPos()
+		if pos := c.pointerSnapshot(); pos != p.st.ptr {
+			p.st.ptr = pos
 			p.st.kbd = false
+		}
+		if p.st.kbd {
+			c.readInput(readPointerPos)
 		}
 	}
 	var ov, layer *Box
@@ -450,7 +453,7 @@ func (p *navMenuPopup) group(it MenuItem, i int, items []MenuItem, add func(Menu
 // hasFocus reports whether keyboard focus is on one of the panel items.
 func (p *navMenuPopup) hasFocus() bool {
 	for _, id := range p.st.ids {
-		if id == p.c.focusID() {
+		if p.c.focusedOn(id) {
 			return true
 		}
 	}
@@ -1303,7 +1306,8 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	// enter it; a context-menu area opens with the Menu key, Shift+F10 or
 	// (when the area itself has focus) Enter / Space.
 	kbdOpen := false
-	if !disabled && navHasNode(b.n, c.focusID()) {
+	c.readInput(readKeys)
+	if len(c.keys) != 0 && !disabled && navHasNode(b.n, c.focusID()) {
 		for _, k := range c.KeysFor(c.focusID()) {
 			if !k.Down {
 				continue
@@ -1340,7 +1344,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	}
 	popFocus := func() bool {
 		for _, id := range d.st.popup.ids {
-			if id == c.focusID() {
+			if c.focusedOn(id) {
 				return true
 			}
 		}

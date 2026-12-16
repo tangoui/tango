@@ -96,8 +96,12 @@ type gitState struct {
 	lay      *GitLayout
 	sig      [4]any
 	sel      int // selected row (when not bound)
-	hover    int
 	scrollTo int
+}
+
+type gitHoverRow struct {
+	index int
+	state ui.Interaction
 }
 
 // GitGraphView is a shown commit graph and what happened this frame.
@@ -107,6 +111,7 @@ type GitGraphView struct {
 	st      *gitState
 	clicked int
 	dbl     int
+	rows    []gitHoverRow
 }
 
 // Clicked returns the commit clicked this frame.
@@ -116,7 +121,14 @@ func (v *GitGraphView) Clicked() (Commit, bool) { return v.at(v.clicked) }
 func (v *GitGraphView) DoubleClicked() (Commit, bool) { return v.at(v.dbl) }
 
 // Hovered returns the commit under the pointer.
-func (v *GitGraphView) Hovered() (Commit, bool) { return v.at(v.st.hover) }
+func (v *GitGraphView) Hovered() (Commit, bool) {
+	for _, row := range v.rows {
+		if row.state.Hovered() {
+			return v.at(row.index)
+		}
+	}
+	return Commit{}, false
+}
 
 // Layout returns the lane layout of the shown commits.
 func (v *GitGraphView) Layout() *GitLayout { return v.st.lay }
@@ -171,7 +183,7 @@ func (w *GitGraphW) show() *GitGraphView {
 	loc := c.Locale()
 	opts := append([]layout.Option{layout.H(w.height)}, w.opts...)
 	outer := ui.Div(c, opts...)
-	st := scopewake.State[gitState](c, outer.ID(), func() gitState { return gitState{sel: -1, hover: -1, scrollTo: -1} })
+	st := scopewake.State[gitState](c, outer.ID(), func() gitState { return gitState{sel: -1, scrollTo: -1} })
 	lay := w.layoutFor(st)
 	v := &GitGraphView{Box: outer, commits: w.commits, st: st, clicked: -1, dbl: -1}
 	n := len(w.commits)
@@ -214,7 +226,7 @@ func (w *GitGraphW) show() *GitGraphView {
 			s.Value = w.commits[selIdx].Subject
 		}
 	})
-	if ia.Focused() && n > 0 {
+	if n > 0 {
 		page := max(1, int(w.height/w.rowH)-1)
 		for _, k := range c.KeysFor(outer.ID()) {
 			if !k.Down {
@@ -254,16 +266,13 @@ func (w *GitGraphW) show() *GitGraphView {
 		}
 	}
 
-	st.hover = -1
 	now := c.Now()
 	graphW := float32(min(max(lay.Lanes, 1), w.maxLane))*w.laneW + 8
 	outer.Body(func() {
 		vl := ui.VirtualList(c, n, w.rowH, func(i int) {
 			row := ui.Div(c, layout.Grow(1))
 			ria := row.Interact(input.CursorPointer)
-			if ria.Hovered() {
-				st.hover = i
-			}
+			v.rows = append(v.rows, gitHoverRow{index: i, state: ria})
 			if ria.PressedNow {
 				c.SetFocus(outer.ID())
 			}
@@ -284,9 +293,9 @@ func (w *GitGraphW) show() *GitGraphView {
 				row.A11y(func(s *a11y.Node) { s.Description = desc })
 			}
 			gr := &lay.Rows[i]
-			sel, hov := i == selIdx, ria.Hovered()
+			sel := i == selIdx
 			row.Paint(func(l *paint.List, r geom.Rect) {
-				w.paintRow(l, r, cm, gr, sty, th, loc, now, graphW, sel, hov)
+				w.paintRow(l, r, cm, gr, sty, th, loc, now, graphW, sel, ria.Hovered())
 			})
 		}, layout.Grow(1))
 		vl.A11yLabel(name)
@@ -297,11 +306,13 @@ func (w *GitGraphW) show() *GitGraphView {
 		vl.Range() // build the rows now, so row clicks are reported by Show
 
 	})
-	if ia.FocusVisible() {
-		outer.PaintOver(func(l *paint.List, r geom.Rect) {
+	outer.PaintOver(func(l *paint.List, r geom.Rect) {
+		if ia.FocusVisible() {
+
 			l.Stroke(r.Expand(-1), geom.Rad(th.Radius), max(th.FocusRingWidth, 2), th.FocusOutline)
-		})
-	}
+
+		}
+	})
 	return v
 }
 

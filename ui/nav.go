@@ -548,9 +548,9 @@ func (t *TabsW) keys(nodes []*node, active int) {
 		axis = rovingVertical
 	}
 	// Delete / Backspace close the focused tab of an editable bar.
-	if t.closable {
+	if t.closable && len(c.keys) != 0 {
 		for i, id := range ids {
-			if id != c.focusID() || t.items[i].NoClose || t.items[i].Disabled {
+			if !c.focusedOn(id) || t.items[i].NoClose || t.items[i].Disabled {
 				continue
 			}
 			for _, k := range c.keys {
@@ -2426,10 +2426,10 @@ func (p *PaginationW) pagerInput(st *pagerState, pages int, width float32, name 
 		in.Disabled(true)
 	}
 	in.Layout(layout.Margin(geom.Insets{Left: m, Right: m}))
-	focused := in.Focused()
 	if in.Changed() {
 		st.dirty = true
 	}
+	focused := st.dirty && in.Focused()
 	// Enter jumps; leaving the box jumps only when it was edited.
 	jump := in.Submitted() || (st.focused && !focused && st.dirty)
 	st.focused = focused

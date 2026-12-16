@@ -273,12 +273,20 @@ func (it *FormItemW) trackBlur(trig FormTrigger) {
 		return
 	}
 	c, st, key := it.f.c, it.f.st, it.key()
-	in := c.focusWithin(it.row)
+	inside := func() bool { return c.nodeHasFocus(it.row) }
+	in := inside()
 	if st.focusIn[key] && !in {
 		st.force[key] = true
 		c.touch()
 	}
 	st.focusIn[key] = in
+	c.watchVisual(nodeFocusStructure, it.row.id, func() bool {
+		now := inside()
+		if now {
+			st.focusIn[key] = true
+		}
+		return st.focusIn[key] && !now
+	})
 }
 
 // labelTip adds the label's tooltip icon. It is a sibling of the label

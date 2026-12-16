@@ -64,6 +64,7 @@ type fillVSState struct {
 	shown     int // highlight at the last build
 	listShown bool
 	ptr       geom.Point
+	options   fillIDs           // interactive option nodes in the last dropdown build
 	created   []Option          // entries added with AllowCreate
 	labels    map[string]string // remembered labels of picked values (remote data changes)
 
@@ -679,7 +680,7 @@ func (w *VirtualSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusID() == 0 {
+	if st.pop.open && c.nodeState(nodeFocus, 0) {
 		c.SetFocus(b.ed.id)
 	}
 	w.keys(b.takeKeys(w.wantKey), rows)
@@ -687,7 +688,7 @@ func (w *VirtualSelectW) finish() {
 		w.queryEdited()
 	}
 	w.tickRemote()
-	if !b.focused() && !st.pop.open {
+	if !st.pop.open && b.st.query != "" && !b.focused() {
 		b.st.query = ""
 	}
 	b.open = st.pop.open
@@ -778,7 +779,7 @@ func (w *VirtualSelectW) tickRemote() {
 
 // show builds the dropdown while open.
 func (w *VirtualSelectW) show() {
-	c, st := w.c, w.st
+	st := w.st
 	if st.pop.open {
 		if w.changed || w.isNew {
 			w.prepare()
@@ -788,7 +789,6 @@ func (w *VirtualSelectW) show() {
 		st.listShown = false
 		st.list, st.activeID = 0, 0
 	}
-	st.ptr = c.pointerPos()
 }
 
 func (w *VirtualSelectW) rowH() float32 {
@@ -853,7 +853,10 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 		}
 		st.shownH = rh
-		moved := c.pointerPos() != st.ptr
+		if w.render != nil {
+			w.pointAtOption()
+		}
+		st.options.reset()
 		first, end := 0, len(rows)
 		if !w.fullList {
 			first, end = fillSpan(sb.s.off.Y, view, float64(rh), len(rows), 3)
@@ -864,7 +867,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			for i := first; i < end; {
 				g := rows[i].group
 				if g < 0 || w.groupTitle(g) == "" {
-					w.row(i, rows[i], sel, moved, rh)
+					w.row(i, rows[i], sel, rh)
 					i++
 					continue
 				}
@@ -880,7 +883,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 					gb.n.setRole(a11y.RoleGroup).setName(title)
 					gb.Body(func() {
 						for k := from; k < to; k++ {
-							w.row(k, rows[k], sel, moved, rh)
+							w.row(k, rows[k], sel, rh)
 						}
 					})
 				})
@@ -888,11 +891,43 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			}
 		})
 		st.shown, st.listShown = st.active, true
+		if w.render == nil {
+			c.beforeLayout(w.pointAtOption)
+		} else {
+			c.watchPointer(sb.ID(), func() bool {
+				i, _ := w.pointedOption()
+				return i >= 0 && i != st.active
+			})
+		}
 	})
 	ov.Style(layout.Padding(entListPad(c)))
 }
 
-func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, moved bool, rh float32) {
+func (w *VirtualSelectW) pointedOption() (int, ID) {
+	c, st := w.c, w.st
+	if st.ptr != c.pointerSnapshot() {
+		for k, id := range st.options.ids {
+			if c.nodeState(nodeHover, id) {
+				return st.options.rows[k], id
+			}
+		}
+	}
+	return -1, 0
+}
+
+func (w *VirtualSelectW) pointAtOption() {
+	i, id := w.pointedOption()
+	st := w.st
+	st.ptr = w.c.pointerSnapshot()
+	if i >= 0 {
+		st.active, st.shown, st.activeID = i, i, id
+		if w.box != nil {
+			w.box.activeID = id
+		}
+	}
+}
+
+func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, rh float32) {
 	c, th, st := w.c, w.c.ThemeFor(theme.CompSelect), w.st
 	tk := &th.Components.Select
 	el := th.Flavor == theme.Element
@@ -964,17 +999,22 @@ func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, moved bool
 			cur = input.CursorNotAllowed
 		}
 		ia := c.interact(n, false, cur)
-		fillSem(c, n, a11y.RoleOption, o.Label, a11y.Selectable|fillIf(on, a11y.Selected)|fillIf(dis, a11y.Disabled)|fillIf(st.active == i, a11y.Current))
+		fillSem(c, n, a11y.RoleOption, o.Label, a11y.Selectable|fillIf(on, a11y.Selected)|fillIf(dis, a11y.Disabled))
 		if c.a11yOn {
 			pos, size := int(r.pos), w.setSize(r)
-			n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
+			n.fill(semFunc(func(s *a11y.Node) {
+				s.PosInSet, s.SetSize = pos, size
+				if st.active == i {
+					s.States |= a11y.Current
+				}
+			}))
 		}
 		if st.active == i {
 			st.activeID = n.id
 		}
 		fillKeyboard(c, n)
-		if ia.Hovered() && moved && !dis {
-			st.active = i
+		if !dis {
+			st.options.add(i, n.id)
 		}
 		if ia.Clicked && !dis {
 			w.pick(r)

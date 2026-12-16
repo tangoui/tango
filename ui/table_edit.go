@@ -215,7 +215,7 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 		e.fresh = false
 		e.edID = edID
 	}
-	if c.focusID() == edID {
+	if len(c.keys) != 0 && c.focusedOn(edID) {
 		for _, k := range c.keys {
 			if k.Down && k.Key == input.KeyEnter {
 				submitted = true
@@ -225,7 +225,7 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 	if rowMode {
 		return
 	}
-	focused := c.focusID() == edID
+	focused := c.focusedOn(edID)
 	if focused {
 		e.hadFocus = true
 	}

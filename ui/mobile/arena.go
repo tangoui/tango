@@ -10,6 +10,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // The gesture arena turns the ui layer's single pointer into touch
@@ -142,13 +143,13 @@ func (a *arena) register(id, parent ui.ID, area, tappable bool, axis Axis, accep
 // presses released within the same frame.
 func (a *arena) observe(c *ui.Context, id ui.ID, ia ui.Interaction) {
 	now := c.Now()
-	p, _ := c.Pointer()
 	if c.Dragging(id) && (!a.has || a.t.tr.Ended || a.t.id != id) {
 		if a.has && !a.t.tr.Ended {
 			a.end(c, now)
 		}
 		from, taken := c.PointerTaken(id)
 		if !taken {
+			p, _ := c.Pointer()
 			a.begin(c, id, Sample{p, now})
 			return
 		}
@@ -161,6 +162,7 @@ func (a *arena) observe(c *ui.Context, id ui.ID, ia ui.Interaction) {
 	}
 	if ia.PressedNow && ia.Clicked && !c.Dragging(id) {
 		// Pressed and released between two frames: an instant tap.
+		p, _ := c.Pointer()
 		a.begin(c, id, Sample{p, now})
 		a.end(c, now)
 		scopewake.Touch(c) // let widgets built earlier in this pass see it
@@ -320,9 +322,12 @@ func touchAs(c *ui.Context, b *ui.Box, mode touchMode) Press {
 			// Pointer presses clear FocusVisible: a visible-focus click is
 			// Enter / Space.
 			key = ia.Clicked && ia.FocusVisible()
-			if ia.FocusVisible() {
-				b.PaintOver(focusRing(ThemeOf(c)))
-			}
+			ring := focusRing(ThemeOf(c))
+			b.PaintOver(func(l *paint.List, r geom.Rect) {
+				if ia.FocusVisible() {
+					ring(l, r)
+				}
+			})
 		case touchPointer:
 			ia = b.Interact(input.CursorPointer)
 		default:

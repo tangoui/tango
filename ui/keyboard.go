@@ -127,7 +127,7 @@ func (c *Context) keyboardPad(r geom.Rect) float32 {
 func (c *Context) PendingKeyboardReveal() (KeyboardReveal, bool) {
 	c.readInput(readKeyboard)
 	k := &c.kb
-	if !k.pending || k.reveal.Field != c.focusID() {
+	if !k.pending || !c.focusedOn(k.reveal.Field) {
 		return KeyboardReveal{}, false
 	}
 	return k.reveal, true
@@ -168,9 +168,9 @@ func (r *Runner) checkKeyboard() {
 	k := &c.kb
 	kb := k.cur.Bottom
 	grew := kb > k.lastBottom
-	moved := c.focusID() != k.lastFocus
+	moved := !c.focusedOn(k.lastFocus)
 	k.lastBottom, k.lastFocus = kb, c.focusID()
-	if kb <= 0 || !c.wantText || c.focusID() == 0 || !(grew || moved) {
+	if kb <= 0 || !c.wantText || c.focusedOn(0) || !(grew || moved) {
 		return
 	}
 	limit := c.size.H - kb - keyboardMargin
@@ -196,7 +196,7 @@ func (r *Runner) applyKeyboardReveal() {
 		return
 	}
 	k.pending = false
-	if k.reveal.Field != c.focusID() {
+	if !c.focusedOn(k.reveal.Field) {
 		return
 	}
 	sid, ok := c.scrollAncestor(k.reveal.Field)

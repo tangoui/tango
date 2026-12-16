@@ -234,8 +234,6 @@ func (w *WindowControlsW) traffic(info WindowFrameInfo) WindowAction {
 	c, tk := w.c, w.tk
 	loc := c.Locale()
 	w.box.Style(layout.Gap(tk.TrafficGap), layout.PadVH(0, tk.TrafficInset))
-	over := c.pointerOver(w.box.n.id)
-	focused := c.WindowFocused()
 	var act WindowAction
 	light := func(col theme.Color, ic *icon.Icon, name string, a WindowAction, disabled bool) {
 		n := c.add("window-control", name)
@@ -251,8 +249,9 @@ func (w *WindowControlsW) traffic(info WindowFrameInfo) WindowAction {
 			act = a
 		}
 		n.paint = func(l *paint.List, r geom.Rect) {
+			over := c.pointerOver(w.box.n.id)
 			fill := col
-			if (!focused && !over) || n.disabled {
+			if (!c.WindowFocused() && !over) || n.disabled {
 				fill = tk.TrafficInactive
 			}
 			cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, r.W/2

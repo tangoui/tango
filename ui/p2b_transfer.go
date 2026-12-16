@@ -250,7 +250,7 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 					pos, size := i+1, len(shown)
 					n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
 				}
-				if c.focusID() == n.id {
+				if c.nodeState(nodeFocus, n.id) {
 					st.focusKey[side] = it.Key // focused with the pointer
 					tab = i
 				}
@@ -277,7 +277,7 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 			cur = i
 		}
 	}
-	if cur >= 0 && st.focusID[side] != 0 && c.focusID() == st.focusID[side] {
+	if cur >= 0 && st.focusID[side] != 0 && len(c.keys) != 0 && c.focusedOn(st.focusID[side]) {
 		to := cur
 		page := max(1, int(view/float64(rh))-1)
 		for _, k := range c.KeysFor(st.focusID[side]) {

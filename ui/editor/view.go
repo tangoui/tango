@@ -242,6 +242,26 @@ func View(c *ui.Context, st *State) *ViewW {
 	}
 	w.box.Semantics(a11y.RoleTextbox, name).A11yState(a11y.Multiline)
 	w.vs = scopewake.State(c, w.box.ID(), newViewState)
+	w.ia = w.box.Focusable(input.CursorText)
+	// A window activation change may have to clear a pending key chord
+	// even when the editor's node keeps keyboard focus.
+	c.WindowFocused()
+	w.collect()
+	wheel := false
+	if dx, dy, ok := c.WheelFor(w.box.ID()); ok && (dx != 0 || dy != 0) {
+		if !w.opts.MouseWheelZoom || !w.zoomGesture(dy) {
+			st.ScrollBy(dy, dx)
+			wheel = true
+		}
+	}
+	w.contextMenu(wheel)
+	w.colorPicker()  // the color picker opened from a swatch (colors.go)
+	st.checkScroll() // the wheel (scroll.go)
+	return w
+}
+
+func (w *ViewW) paintPointerState() {
+	c := w.c
 	// While dragging selected text the pointer is an arrow, or the copy
 	// arrow while the trigger modifier is held (Monaco's mouseStyle
 	// "default" / "copy"; dnd.go).
@@ -268,10 +288,7 @@ func View(c *ui.Context, st *State) *ViewW {
 			cur = zc // over a view zone (zones.go)
 		}
 	}
-	w.ia = w.box.Focusable(cur)
-	// A window activation change may have to clear a pending key chord
-	// even when the editor's node keeps keyboard focus.
-	c.WindowFocused()
+	scopewake.SetCursor(w.box, cur)
 	w.foldOpacity = 1
 	if w.opts.AnimateFoldingControls && w.foldControlsShown() && w.opts.foldingControls() == FoldingControlsMouseOver {
 		p, in := c.Pointer()
@@ -281,18 +298,6 @@ func View(c *ui.Context, st *State) *ViewW {
 		}
 		w.foldOpacity = c.Anim(w.box.ID(), "fold-controls", target, 500*time.Millisecond)
 	}
-	w.collect()
-	wheel := false
-	if dx, dy, ok := c.WheelFor(w.box.ID()); ok && (dx != 0 || dy != 0) {
-		if !w.opts.MouseWheelZoom || !w.zoomGesture(dy) {
-			st.ScrollBy(dy, dx)
-			wheel = true
-		}
-	}
-	w.contextMenu(wheel)
-	w.colorPicker()  // the color picker opened from a swatch (colors.go)
-	st.checkScroll() // the wheel (scroll.go)
-	return w
 }
 
 // Editor zoom (Monaco's EditorZoom): one zoom level shared by every

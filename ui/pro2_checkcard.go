@@ -216,7 +216,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 	}
 
 	rad := th.Radius
-	hov := c.Anim(b.n.id, "hover", b2f(ia.Hovered() && !disabled), th.DurationMid)
+
 	chk := c.Anim(b.n.id, "check", b2f(on), th.DurationMid)
 	b.Radius(rad)
 	b.Clip()
@@ -230,6 +230,8 @@ func (w *CheckCardW) Show() *CheckCardW {
 	b.Bg(bg)
 	bordered := w.bordered
 	b.PaintOver(func(l *paint.List, r geom.Rect) {
+		hov := c.Anim(b.n.id, "hover", b2f(ia.Hovered() && !disabled), th.DurationMid)
+
 		col := th.Border
 		if !bordered {
 			col.A = 0
@@ -573,8 +575,10 @@ func (g *CheckCardGroupW) render(opts []CheckCardOption) {
 					n.setRole(a11y.RoleButton).setName(title).setState(a11y.Expandable).stateIf(!st.collapsed, a11y.Expanded)
 					n.disabled = g.disabled || g.loading || o.Disabled
 					ia := c.interact(n, true, input.CursorPointer)
-					if ia.FocusVisible() {
-						n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, c.Theme, r, geom.Rad(c.Theme.Radius)) }
+					n.over = func(l *paint.List, r geom.Rect) {
+						if ia.FocusVisible() {
+							drawFocusRing(l, c.Theme, r, geom.Rad(c.Theme.Radius))
+						}
 					}
 					if ia.Clicked {
 						st.collapsed = !st.collapsed

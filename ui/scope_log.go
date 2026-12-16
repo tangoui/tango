@@ -24,6 +24,13 @@ func (c *Context) record(entry logEntry) {
 	}
 }
 
+func (c *Context) beforeLayout(update func()) {
+	c.layoutUpdates = append(c.layoutUpdates, update)
+	c.record(logEntry{apply: func(c *Context) {
+		c.layoutUpdates = append(c.layoutUpdates, update)
+	}})
+}
+
 func (l *scopeLog) replay(c *Context) {
 	for _, entry := range l.entries {
 		switch {

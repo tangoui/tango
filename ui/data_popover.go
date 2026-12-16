@@ -69,7 +69,8 @@ func popFocusable(n *node) *node {
 // n that activates it like a click (keyboard clicks are not recorded in
 // c.clicked, which clickedWithin reads).
 func (c *Context) popKbdActivated(n *node) bool {
-	if c.focusID() == 0 {
+	c.readInput(readKeys)
+	if len(c.keys) == 0 || c.focusID() == 0 {
 		return false
 	}
 	f := popFindID(n, c.focusID())
@@ -279,16 +280,24 @@ func (p *PopoverW) Body(fn func()) *Box {
 	was := open.Get(p.c)
 	switch p.trigger {
 	case "hover":
-		within := c.focusWithin(b.n)
-		if !within {
+		if st.escShut && !c.focusWithin(b.n) {
 			st.escShut = false
 		}
-		kbd := within && c.isFocusVisible() && !st.escShut
-		active := ia.Hovered() || (open.Get(p.c) && c.hovered(st.panel)) || kbd
+		var triggerActive bool
 		enter := p.enter
-		if kbd {
-			enter = 0 // keyboard focus opens at once
+		switch {
+		case st.escShut:
+			triggerActive = ia.Hovered()
+		case st.hoverOpen || p.enter == 0 || c.noAnim:
+			triggerActive = c.hoverOrVisibleFocus(b.n)
+		default:
+			kbd := c.visibleFocusWithin(b.n)
+			triggerActive = ia.Hovered() || kbd
+			if kbd {
+				enter = 0 // keyboard focus opens at once
+			}
 		}
+		active := triggerActive || open.Get(p.c) && c.hovered(st.panel)
 		want := p.hoverDebounce(st, active, enter)
 		if want != st.hoverWant {
 			st.hoverWant = want
@@ -913,6 +922,10 @@ func (t *TourW) Show() *TourW {
 // and so does a widget in the panel that handles keys itself.
 func (t *TourW) arrowKeys(panel *node) {
 	c := t.c
+	c.readInput(readKeys)
+	if len(c.keys) == 0 {
+		return
+	}
 	if c.focusID() != 0 {
 		f := findFocused(panel, c.focusID())
 		if f == nil || f.ownKeys {

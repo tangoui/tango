@@ -13,7 +13,7 @@ type ShortcutCaptureWindow interface {
 
 func (r *Runner) sendShortcutCapture() {
 	c := r.c
-	on := c.shortcutCaptureNext != 0 && c.shortcutCaptureNext == c.focusID() && !c.winBlurred
+	on := c.shortcutCaptureNext != 0 && c.focusedOn(c.shortcutCaptureNext) && !c.winBlurred
 	c.shortcutCapture = 0
 	if on {
 		c.shortcutCapture = c.shortcutCaptureNext

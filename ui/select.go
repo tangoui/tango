@@ -301,7 +301,7 @@ func (w *SelectW) finish() {
 		st.open = false
 	}
 	opts := w.filtered()
-	if c.focusID() == w.n.id || c.focusID() == w.edID {
+	if len(c.keys) != 0 && (c.focusedOn(w.n.id) || c.focusedOn(w.edID)) {
 		for _, k := range c.keys {
 			if !k.Down {
 				continue
@@ -342,13 +342,12 @@ func (w *SelectW) finish() {
 			delete(c.anims, animKey{w.n.id, "open"})
 		}
 		st.listShown = false
-		if c.focusID() == w.edID {
+		if c.nodeState(nodeFocus, w.edID) {
 			c.SetFocus(w.n.id)
 		}
 		return
 	}
 	w.dropdown(opts)
-	st.ptr = c.pointerPos()
 }
 
 // prefixNode adds the Prefix icon / PrefixText before the value (a
@@ -452,7 +451,20 @@ func (w *SelectW) dropdown(opts []Option) {
 	}
 	st := w.st
 	follow := !st.listShown || st.active != st.shown
-	moved := c.pointerPos() != st.ptr
+	updateHover := func() {
+		p := c.pointerPos()
+		if st.ptr == p {
+			return
+		}
+		st.ptr = p
+		hot := c.hotID()
+		for i, id := range w.optIDs {
+			if hot == id && !opts[i].Disabled {
+				st.active, st.shown = i, i
+				return
+			}
+		}
+	}
 	optH := tk.OptionHeight
 	listH := selectListHeight(w.rx.listH, 256)
 	off := float32(4)
@@ -464,7 +476,7 @@ func (w *SelectW) dropdown(opts []Option) {
 			Empty(c).Simple().Description(selEmptyText(c, w.notFound))
 			return
 		}
-		sb := Scroll(c, func() { w.options(opts, moved, optH) }, layout.MaxH(listH))
+		sb := Scroll(c, func() { w.options(opts, optH) }, layout.MaxH(listH))
 		sb.n.setRole(a11y.RoleListbox)
 		if c.a11yOn {
 			// The page (and the combobox) is visited before this overlay.
@@ -488,6 +500,7 @@ func (w *SelectW) dropdown(opts []Option) {
 		ov.n.ln.Padding = geom.VH(6, 0)
 	}
 	ov.Bg(tk.PopupBg).Radius(tk.PopupRadius).Shadow(tk.PopupShadow)
+	ov.Paint(func(*paint.List, geom.Rect) { updateHover() })
 	if tk.PopupBorderColor.A > 0 {
 		ov.Border(1, tk.PopupBorderColor)
 	}
@@ -501,7 +514,7 @@ func (w *SelectW) dropdown(opts []Option) {
 }
 
 // options builds the option rows of the dropdown list.
-func (w *SelectW) options(opts []Option, moved bool, optH float32) {
+func (w *SelectW) options(opts []Option, optH float32) {
 	c, th := w.c, w.th
 	tk := &th.Components.Select
 	el := th.Flavor == theme.Element
@@ -520,9 +533,6 @@ func (w *SelectW) options(opts []Option, moved bool, optH float32) {
 			if o.Disabled {
 				it.disabled = true
 				it.cursor = input.CursorNotAllowed
-			}
-			if ia.Hovered() && moved && !o.Disabled {
-				w.st.active = i
 			}
 			if ia.Clicked && !o.Disabled {
 				w.pick(o)

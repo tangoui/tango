@@ -221,9 +221,11 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 				head.Radius(th.RadiusSM)
 				head.n.setRole(a11y.RoleButton).setState(a11y.Expandable).stateIf(open, a11y.Expanded)
 				ia := c.interact(head.n, true, input.CursorPointer)
-				if ia.Hovered() {
-					head.Bg(tk.CardHeaderHover)
-				}
+				head.Paint(func(l *paint.List, r geom.Rect) {
+					if ia.Hovered() {
+						l.Fill(r, head.n.radii, tk.CardHeaderHover)
+					}
+				})
 				head.n.over = func(l *paint.List, r geom.Rect) {
 					if ia.FocusVisible() {
 						drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
@@ -300,9 +302,11 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 	b.Radius(th.RadiusSM)
 	b.n.setRole(a11y.RoleButton).setName(h.name).setState(a11y.Expandable).stateIf(h.open, a11y.Expanded)
 	ia := c.interact(b.n, true, input.CursorPointer)
-	if ia.Hovered() {
-		b.Bg(tk.CardHeaderHover)
-	}
+	b.Paint(func(l *paint.List, r geom.Rect) {
+		if ia.Hovered() {
+			l.Fill(r, b.n.radii, tk.CardHeaderHover)
+		}
+	})
 	b.n.over = func(l *paint.List, r geom.Rect) {
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))

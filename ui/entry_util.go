@@ -285,7 +285,7 @@ func (c *Context) entEditorRect(r geom.Rect, id ID, val, placeholder string, st 
 // logical end.
 func (c *Context) entPaintEdit(l *paint.List, r geom.Rect, id ID, e *editState, val string, st text.Style, col, phCol theme.Color, placeholder string, password bool) {
 	comp := ""
-	if c.focusID() == id {
+	if c.focusedOn(id) {
 		comp, _ = c.CompositionFor(id)
 	}
 	if val == "" && comp == "" && placeholder != "" {

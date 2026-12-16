@@ -271,32 +271,6 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 		sc.Stop()
 		sc.Pos = max(sc.Min, min(sc.Pos+float64(dy), sc.Max))
 	}
-	// Keyboard focus moved to a widget inside the content (a field, a
-	// switch): scroll it into view.
-	if f := c.Focused(); f != st.focus {
-		st.focus = f
-		fr, ok1 := c.RectOf(f)
-		cr, ok2 := c.RectOf(st.content)
-		vr, ok3 := c.RectOf(id)
-		if f != 0 && ok1 && ok2 && ok3 && fr.X >= cr.X-0.5 && fr.Right() <= cr.Right()+0.5 && fr.Y >= cr.Y-0.5 && fr.Bottom() <= cr.Bottom()+0.5 {
-			// Keep a margin of about one row past the focused widget: content
-			// outside the viewport is not painted, so the next widget only
-			// becomes a Tab stop once it peeks in.
-			m := min(max(2*fr.H, 48), vr.H/3)
-			d := 0.0
-			if fr.Bottom()+m > vr.Bottom() {
-				d = float64(fr.Bottom() + m - vr.Bottom())
-			}
-			if fr.Y-m-float32(d) < vr.Y {
-				d = float64(fr.Y - m - vr.Y)
-			}
-			if d != 0 && sc.Mode != Dragging {
-				sc.Stop()
-				sc.Pos = max(sc.Min, min(sc.Pos+d, sc.Max))
-				scopewake.Touch(c)
-			}
-		}
-	}
 	// The soft keyboard came up over the focused field (or focus moved
 	// under it): lift the field above the keyboard.
 	if k, ok := c.PendingKeyboardReveal(); ok && sc.Mode != Dragging {
@@ -354,6 +328,13 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 		}
 	}
 
+	wake := scopewake.Wake(c)
+	w.outer.Paint(func(_ *paint.List, r geom.Rect) {
+		if w.revealFocused(r) {
+			wake()
+		}
+	})
+
 	// Paint the refresh header in the space revealed above the content.
 	if w.refreshing != nil {
 		texts := w.texts()
@@ -366,10 +347,10 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 		})
 	}
 
-	pos := float32(sc.Pos)
 	Within(c, id, func() {
 		w.outer.Body(func() {
-			w.content = ui.Div(c).Transform(geom.Translate(0, -pos))
+			w.content = ui.Div(c)
+			scopewake.TranslateY(w.content, func() float32 { return -float32(sc.Pos) })
 			w.content.Paint(func(_ *paint.List, r geom.Rect) { st.contentH = float64(r.H) })
 			st.content = w.content.ID()
 			w.content.Body(func() {
@@ -393,6 +374,43 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 		st.contentH = float64(r.H)
 	}
 	return w
+}
+
+// revealFocused keeps the next keyboard stop in the painted viewport.
+func (w *ScrollViewW) revealFocused(view geom.Rect) bool {
+	c, st := w.c, w.st
+	focus := c.Focused()
+	if focus == st.focus {
+		return false
+	}
+	st.focus = focus
+	fr, haveFocus := c.RectOf(focus)
+	cr, haveContent := c.RectOf(st.content)
+	sc := &st.sc
+	if focus == 0 || !haveFocus || !haveContent || sc.Mode == Dragging ||
+		fr.X < cr.X-0.5 || fr.Right() > cr.Right()+0.5 || fr.Y < cr.Y-0.5 || fr.Bottom() > cr.Bottom()+0.5 {
+		return false
+	}
+	// Keep a margin so the next control can become a Tab stop.
+	margin := min(max(2*fr.H, 48), view.H/3)
+	delta := 0.0
+	if fr.Bottom()+margin > view.Bottom() {
+		delta = float64(fr.Bottom() + margin - view.Bottom())
+	}
+	if fr.Y-margin-float32(delta) < view.Y {
+		delta = float64(fr.Y - margin - view.Y)
+	}
+	limit := float64(max(0, cr.H-view.H))
+	if cover := c.KeyboardCover(view); cover > 0 {
+		limit += float64(cover) + 8
+	}
+	next := max(sc.Min, min(sc.Pos+delta, limit))
+	if next == sc.Pos {
+		return false
+	}
+	sc.Stop()
+	sc.Pos = next
+	return true
 }
 
 // revealDelta returns how far to scroll (positive: content moves up) so

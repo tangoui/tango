@@ -511,9 +511,11 @@ func (w *ColorPickerW) presetGroupsAnt() {
 				hd.n.ln.NoStretch = true
 				ia := hd.Focusable(input.CursorPointer)
 				hd.n.setRole(a11y.RoleButton).setName(g.Label).setState(a11y.Expandable).stateIf(open, a11y.Expanded)
-				if ia.FocusVisible() {
-					hd.PaintOver(func(l *paint.List, r geom.Rect) { entFocusRing(c, l, r, th.RadiusSM) })
-				}
+				hd.PaintOver(func(l *paint.List, r geom.Rect) {
+					if ia.FocusVisible() {
+						entFocusRing(c, l, r, th.RadiusSM)
+					}
+				})
 				if ia.Clicked {
 					if st.groupFlip == nil {
 						st.groupFlip = map[int]bool{}
@@ -560,7 +562,7 @@ func (w *ColorPickerW) inputsAnt() {
 	st := w.st
 	col := theme.FromHSVA(st.hsva)
 	refresh := func(i int, s string) {
-		if st.ids[i] == 0 || c.focusID() != st.ids[i] {
+		if st.bufs[i] != s && (st.ids[i] == 0 || !c.focusedOn(st.ids[i])) {
 			st.bufs[i] = s
 		}
 	}
@@ -679,7 +681,7 @@ func (w *ColorPickerW) panelElement() {
 		w.bar("alpha", false, 0, tk.BarHeight)
 	}
 	w.presetsElement()
-	if st.ids[0] == 0 || c.focusID() != st.ids[0] {
+	if st.ids[0] == 0 || !c.focusedOn(st.ids[0]) {
 		st.bufs[0] = w.formatHSVA(st.hsva)
 	}
 	Row(c, func() {
