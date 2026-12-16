@@ -181,11 +181,11 @@ func ixSearchButton(c *Context, size ControlSize, loading, disabled bool) bool {
 	n.paint = func(l *paint.List, r geom.Rect) {
 		th := c.Theme
 		rad := geom.Rad(c.controlRadius(size))
-		hv := c.Anim(n.id, "hover", b2f(ia.Hovered && !disabled), th.DurationMid)
+		hv := c.Anim(n.id, "hover", b2f(ia.Hovered() && !disabled), th.DurationMid)
 		border := theme.Lerp(th.Border, th.Primary.Hover, hv)
 		fg := theme.Lerp(th.TextTertiary, th.Primary.Hover, hv)
 		bg := th.BgContainer
-		if ia.Pressed {
+		if ia.Pressed() {
 			border, fg = th.Primary.Active, th.Primary.Active
 		}
 		if disabled {
@@ -217,7 +217,7 @@ func ixSearchButton(c *Context, size ControlSize, loading, disabled bool) bool {
 		} else {
 			icon.Draw(l, icon.Search, ir, fg, 0)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
 	}
@@ -530,7 +530,7 @@ func (w *TextAreaW) paintBox(l *paint.List, r geom.Rect) {
 	if w.over() && status == "" {
 		status = "error"
 	}
-	hover := w.boxIA.Hovered || w.edIA.Hovered
+	hover := w.boxIA.Hovered() || w.edIA.Hovered()
 	rad := geom.Rad(c.Theme.Radius)
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
@@ -543,7 +543,7 @@ func (w *TextAreaW) paintOver(l *paint.List, r geom.Rect) {
 	if w.allowClear {
 		is := float32(12)
 		w.st.clearRect = c.inline(r).Rect(r.W-11-is, r.Y+4+(ixLineH-is)/2, is, is) // at the inline end
-		hover := w.boxIA.Hovered || w.edIA.Hovered
+		hover := w.boxIA.Hovered() || w.edIA.Hovered()
 		if w.val.Get(w.c) != "" && (hover || c.focus == w.ed.id) && !w.box.disabled {
 			entClearIcon(c, l, w.st.clearRect)
 		}

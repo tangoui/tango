@@ -808,7 +808,7 @@ func TestLinkDisabledNoHoverUnderline(t *testing.T) {
 	r, _ := d.Find("Off")
 	d.Move(center(r))
 	d.Frame()
-	if !lw.ia.Hovered && !lw.c.rects[lw.n.id].Contains(center(r)) {
+	if !lw.ia.Hovered() && !lw.c.rects[lw.n.id].Contains(center(r)) {
 		t.Fatal("pointer not over the link")
 	}
 	if lw.shownUnderline() {

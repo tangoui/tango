@@ -74,7 +74,7 @@ func (w *NativeViewW) Focusable(on bool) *NativeViewW {
 func (w *NativeViewW) A11yLabel(s string) *NativeViewW { w.n.setName(s); return w }
 
 // Focused reports whether the box has the UI's keyboard focus.
-func (w *NativeViewW) Focused() bool { return w.ia.Focused }
+func (w *NativeViewW) Focused() bool { return w.ia.Focused() }
 
 // Clicked reports a click on the box itself (the canvas only sees clicks
 // where the native view is hidden).

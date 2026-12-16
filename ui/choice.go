@@ -405,14 +405,14 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 		k := segColors{bg: tk.ButtonBg, checkedBg: tk.ButtonCheckedBg, fg: tk.ButtonColor, checkedFg: tk.ButtonCheckedColor,
 			solidBg: tk.ButtonCheckedBg, solidFg: tk.ButtonCheckedColor, filledChecked: th.Flavor == theme.Element}
 		drawSegButton(c, l, th, r, segRadii(c, th, w.size, w.first, w.last), w.label, c.style(controlFontOf(th, w.size), text.Regular), segLook{
-			selected: w.checked, disabled: dis, focused: w.ia.FocusVisible,
-			hover: c.Anim(w.n.id, "hover", b2f(w.ia.Hovered && !dis), th.DurationMid),
+			selected: w.checked, disabled: dis, focused: w.ia.FocusVisible(),
+			hover: c.Anim(w.n.id, "hover", b2f(w.ia.Hovered() && !dis), th.DurationMid),
 		}, k)
 		return
 	}
-	focusBox := w.ia.FocusVisible
+	focusBox := w.ia.FocusVisible()
 	if w.look == lookBorder {
-		drawChoiceFrame(l, th, r, w.size, w.checked, dis, w.ia.Hovered && !dis, w.ia.FocusVisible && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
+		drawChoiceFrame(l, th, r, w.size, w.checked, dis, w.ia.Hovered() && !dis, w.ia.FocusVisible() && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
 		focusBox = focusBox && th.UsesElementPlusControls()
 		r = c.inline(r).Rect(tk.BorderedPaddingStart, r.Y, r.W-tk.BorderedPaddingStart, r.H)
 	}
@@ -423,7 +423,7 @@ func (w *CheckboxW) paint(l *paint.List, r geom.Rect) {
 		checked:       w.checked,
 		indeterminate: w.indeterminate,
 		disabled:      dis,
-		hovered:       w.ia.Hovered && !dis,
+		hovered:       w.ia.Hovered() && !dis,
 		focused:       focusBox,
 		invalid:       w.status == "error",
 		t:             w.checkProgress(th),
@@ -849,7 +849,7 @@ func (w *RadioW) paint(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.c.ThemeFor(theme.CompRadio)
 	tk := &th.Components.Radio
 	dis := w.disabled || w.n.disabled
-	focusDot := w.ia.FocusVisible
+	focusDot := w.ia.FocusVisible()
 	if w.center && !w.border {
 		// antd .ant-radio-wrapper-block: flex 1, justify-content center.
 		if cw := w.measure(0, 0).W; cw < r.W {
@@ -857,7 +857,7 @@ func (w *RadioW) paint(l *paint.List, r geom.Rect) {
 		}
 	}
 	if w.border {
-		drawChoiceFrame(l, th, r, w.size, w.checked, dis, w.ia.Hovered && !dis, w.ia.FocusVisible && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
+		drawChoiceFrame(l, th, r, w.size, w.checked, dis, w.ia.Hovered() && !dis, w.ia.FocusVisible() && !th.UsesElementPlusControls(), tk.BorderedCheckedColor)
 		focusDot = focusDot && th.UsesElementPlusControls()
 		r = c.inline(r).Rect(tk.BorderedPaddingStart, r.Y, r.W-tk.BorderedPaddingStart, r.H)
 	}
@@ -875,9 +875,9 @@ func (w *RadioW) paint(l *paint.List, r geom.Rect) {
 	}
 	outer := paint.NewPath().Circle(cx, cy, bs/2)
 	inner := paint.NewPath().Circle(cx, cy, bs/2-1)
-	hov := w.ia.Hovered && !dis
+	hov := w.ia.Hovered() && !dis
 	border := tk.BorderColor
-	if (hov || w.ia.FocusVisible && !th.UsesElementPlusControls()) && th.Flavor != theme.StyleShadcn {
+	if (hov || w.ia.FocusVisible() && !th.UsesElementPlusControls()) && th.Flavor != theme.StyleShadcn {
 		border = th.Primary.Base
 	}
 	if th.Flavor == theme.StyleShadcn {
@@ -1186,8 +1186,8 @@ func (g *RadioGroupW) build() {
 			k := segColors{bg: tk.ButtonBg, checkedBg: tk.ButtonCheckedBg, fg: tk.ButtonColor, checkedFg: tk.ButtonCheckedColor,
 				solidBg: tk.ButtonSolidCheckedBg, solidFg: tk.ButtonSolidCheckedColor, filledChecked: th.Flavor == theme.Element}
 			drawSegButton(c, l, th, r, ends(first, last), o.Label, c.style(controlFontOf(th, g.size), text.Regular), segLook{
-				selected: sel, disabled: n.disabled, solid: g.solid, focused: ia.FocusVisible,
-				hover: c.Anim(n.id, "hover", b2f(ia.Hovered && !n.disabled), th.DurationMid),
+				selected: sel, disabled: n.disabled, solid: g.solid, focused: ia.FocusVisible(),
+				hover: c.Anim(n.id, "hover", b2f(ia.Hovered() && !n.disabled), th.DurationMid),
 			}, k)
 		}
 	}
@@ -1522,7 +1522,7 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 		t = c.Anim(w.n.id, "on", target, th.DurationMid)
 	}
 	dis := w.disabled || w.n.disabled
-	hov := w.ia.Hovered && !w.disabled
+	hov := w.ia.Hovered() && !w.disabled
 	off, on := tk.OffBg, tk.OnBg
 	if hov {
 		off, on = tk.OffHoverBg, tk.OnHoverBg
@@ -1599,7 +1599,7 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 		is := min(w.innerFont().Size+2, h-4)
 		c.paintIcon(l, ic, s.Rect(lo, track.Y+(h-is)/2, is, is), fg, 0)
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		if th.UsesElementPlusControls() {
 			if !dis {
 				elementChoiceOutline(l, track, geom.Rad(h/2), tk.OnBg)

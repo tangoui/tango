@@ -501,11 +501,11 @@ func (w *BubbleListW) bottomButton() {
 			b.Opacity(c.AnimFrom(b.n.id, "in", 0, 1, th.DurationMid))
 			b.n.over = func(l *paint.List, r geom.Rect) {
 				col := th.TextSecondary
-				if ia.Hovered {
+				if ia.Hovered() {
 					col = th.Text
 				}
 				c.paintIcon(l, icon.ArrowDown, geom.Rect{X: r.X + 8, Y: r.Y + 8, W: 16, H: 16}, col, 0)
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					drawFocusRing(l, th, r, geom.Rad(size/2))
 				}
 			}

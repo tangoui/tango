@@ -124,8 +124,8 @@ func (w *CheckableTagW) colors() (bg, fg theme.Color) {
 	th := w.c.Theme
 	on := w.checked
 	dis := w.isDisabled()
-	pressed := w.ia.Pressed
-	hov := w.ia.Hovered
+	pressed := w.ia.Pressed()
+	hov := w.ia.Hovered()
 	if th.Flavor == theme.Element {
 		pal := th.Primary
 		if w.typ != "" {
@@ -197,7 +197,7 @@ func (w *CheckableTagW) paint(l *paint.List, r geom.Rect) {
 		lay := text.Shape(w.label, font, w.c.textOpts(text.Options{NoWrap: true}))
 		l.Glyphs(geom.Pt(s.X(off, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, fg)
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		if el {
 			l.Stroke(r.Expand(2), geom.Rad(rad+2), 2, th.Primary.Shades[3])
 		} else {

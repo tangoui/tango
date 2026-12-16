@@ -552,7 +552,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 	f.rowToggle = 0
 	rv := &tblRowVis{
 		pos:    pos,
-		hov:    ia.Hovered && !t.noHover && !st.drag.on,
+		hov:    ia.Hovered() && !t.noHover && !st.drag.on,
 		sel:    f.hasSelection() && f.selected(r),
 		cur:    t.highlight && st.curOn && st.cur == r.key,
 		stripe: t.striped && pos%2 == 1,
@@ -869,7 +869,7 @@ func (f *tblFrame) expandCell(r tblRow) {
 	}
 	f.toggleSem(n, open)
 	a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
-	n.paint = func(l *paint.List, rr geom.Rect) { tblDrawExpand(f.tk, l, rr, a, ia.Hovered, f.rtl) }
+	n.paint = func(l *paint.List, rr geom.Rect) { tblDrawExpand(f.tk, l, rr, a, ia.Hovered(), f.rtl) }
 }
 
 // toggleSem annotates an expand / tree toggle. It is pointer-only: the
@@ -919,7 +919,7 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 			delete(st.loadReq, r.key)
 		}
 		a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
-		hov := ia.Hovered
+		hov := ia.Hovered()
 		n.paint = func(l *paint.List, rr geom.Rect) {
 			if loading {
 				drawSpinner(c, l, rr.Inset(geom.All(1.5)))
@@ -971,7 +971,7 @@ func (f *tblFrame) dragHandle(r tblRow, pos int) {
 	}
 	n.paint = func(l *paint.List, rr geom.Rect) {
 		col := th.TextTertiary
-		if ia.Hovered {
+		if ia.Hovered() {
 			col = th.Text
 		}
 		icon.Draw(l, icon.Holder, rr.Inset(geom.All(2)), col, 0)
@@ -1133,7 +1133,7 @@ func (f *tblFrame) scrollThumbs() {
 			// antd sticky.js scroll bar / EP $scrollbar / shadcn
 			// scroll-area thumb (TableToken.StickyScrollBar*).
 			col := f.tk.StickyScrollBarBg
-			if drag || ia.Hovered {
+			if drag || ia.Hovered() {
 				col = f.tk.StickyScrollBarHoverBg
 			}
 			col = theme.Fade(col, float64(show))

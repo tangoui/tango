@@ -802,7 +802,7 @@ func (w *CommandW) item(it CommandItem, vi int) *node {
 		pos, size, sc := vi+1, len(w.visible), it.Shortcut
 		n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize, s.Shortcut = pos, size, sc }))
 	}
-	if ia.Hovered && !disabled && w.st.moved && !w.noPointer {
+	if ia.Hovered() && !disabled && w.st.moved && !w.noPointer {
 		w.st.active = vi
 	}
 	if ia.Clicked && !disabled {

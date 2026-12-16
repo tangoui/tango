@@ -271,11 +271,11 @@ func (s *SiderW) triggerBar(collapsed bool) {
 			l.Fill(r, geom.Radii{}, bg)
 			dataHLine(l, r.X, r.Y, r.W, border)
 			in := r.Inset(geom.All(8))
-			if ia.Hovered || ia.Pressed {
+			if ia.Hovered() || ia.Pressed() {
 				l.Fill(in, geom.Rad(th.Radius), accent)
 			}
 			c.shad2dIconPanelDir(l, geom.Rect{X: r.X + (r.W-16)/2, Y: r.Y + (r.H-16)/2, W: 16, H: 16}, fg)
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, in, geom.Rad(th.Radius))
 			}
 		}
@@ -287,14 +287,14 @@ func (s *SiderW) triggerBar(collapsed bool) {
 			bg, fg = tk.LightTriggerBg, tk.LightTriggerColor
 		}
 		l.Fill(r, geom.Radii{}, bg)
-		if ia.Hovered && light {
+		if ia.Hovered() && light {
 			l.Fill(r, geom.Radii{}, th.ItemHoverBg)
 		}
 		if light {
 			l.Fill(geom.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, geom.Radii{}, th.Split)
 		}
 		c.drawIconAt(l, ic, r.X+(r.W-14)/2, r.Y+(r.H-14)/2, 14, fg)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r.Inset(geom.All(2)), geom.Rad(th.RadiusSM))
 		}
 	}

@@ -139,7 +139,6 @@ func (w *RichTextW) Selectable() *RichTextW {
 		if w.ia.PressedNow {
 			w.c.SetFocus(w.n.id)
 		}
-		w.ia.Focused = w.c.focusID() == w.n.id
 	}
 	return w
 }
@@ -164,7 +163,7 @@ func (w *RichTextW) finish() {
 	}
 	w.linkNodes()
 	link := ""
-	if w.ia.Hovered || w.ia.Clicked {
+	if w.ia.Hovered() || w.ia.Clicked {
 		for _, l := range st.links {
 			if l.r.Contains(c.pointerPos()) {
 				link = l.url
@@ -248,11 +247,11 @@ func (w *RichTextW) linkNodes() {
 		w.n.kids = append(w.n.kids, k)
 		ia := c.interact(k, true, input.CursorPointer)
 		k.over = func(pl *paint.List, r geom.Rect) {
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				entFocusRing(c, pl, r, 2)
 			}
 		}
-		if ia.Hovered {
+		if ia.Hovered() {
 			w.hovered = l.url
 		}
 		if ia.Clicked {

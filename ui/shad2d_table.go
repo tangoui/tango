@@ -170,7 +170,7 @@ func (p *ProTableW[T]) shadTool(tip, label string, draw func(*paint.List, geom.R
 			l.Shadows(r, rad, th.ButtonShadow)
 			l.Fill(r, rad, th.BgContainer)
 		}
-		if ia.Hovered || on {
+		if ia.Hovered() || on {
 			l.Fill(r, rad, accent)
 		}
 		if lay != nil {
@@ -190,11 +190,11 @@ func (p *ProTableW[T]) shadTool(tip, label string, draw func(*paint.List, geom.R
 		if lay != nil {
 			l.Glyphs(geom.Pt(s.X(12+16+8, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, th.Text)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, rad)
 		}
 	}
-	if ia.Hovered && !on && lay == nil {
+	if ia.Hovered() && !on && lay == nil {
 		tf := &tblFrame{c: c, th: th}
 		tf.tip(n.id, tip, false)
 		tf.flushTips()

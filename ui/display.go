@@ -648,7 +648,7 @@ func (t *TagW) paint(l *paint.List, r geom.Rect) {
 			ic = t.closeIcon
 		}
 		t.c.drawIconAt(l, ic, s.X(off+lay.Width+4, 10), r.Y+(r.H-10)/2, 10, col)
-		if t.ia.FocusVisible {
+		if t.ia.FocusVisible() {
 			drawFocusRing(l, th, r, rad)
 		}
 	}
@@ -1181,10 +1181,10 @@ func (t *TooltipW) build() {
 	default:
 		// Keyboard users see the tip while focus is on the trigger.
 		kbd := c.isFocusVisible() && within
-		if !t.ia.Hovered && !kbd {
+		if !t.ia.Hovered() && !kbd {
 			st.escShut = false
 		}
-		show = HoverDelay(c, b.n.id, t.ia.Hovered || kbd, t.enter, t.leave) && !st.escShut
+		show = HoverDelay(c, b.n.id, t.ia.Hovered() || kbd, t.enter, t.leave) && !st.escShut
 	}
 	if t.off {
 		// Disabled: never shown, and the controlled state is left alone.

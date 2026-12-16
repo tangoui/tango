@@ -51,7 +51,7 @@ func ctxMenuPage(c *ui.Context) {
 			if p, ok := c.ContextMenuFor(id); ok {
 				open(p)
 			}
-			if ia.Focused {
+			if ia.Focused() {
 				for _, k := range c.KeysFor(id) {
 					if k.Down && (k.Key == input.KeyContextMenu || k.Key == input.KeyF10 && k.Mods&input.ModShift != 0) {
 						r := area.Rect()

@@ -396,7 +396,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		popOpen := m.popupMode() && level == 0 && m.st.pop == it.Key
 		// A click trigger only stops hover from opening submenus; a
 		// collapsed leaf still shows its tooltip on hover.
-		if level == 0 && m.popupMode() && ia.Hovered && !disabled && m.st.pop != it.Key && !m.st.kbd && (!m.clickOpen() || !hasKids && !m.clickPopOpen()) {
+		if level == 0 && m.popupMode() && ia.Hovered() && !disabled && m.st.pop != it.Key && !m.st.kbd && (!m.clickOpen() || !hasKids && !m.clickPopOpen()) {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
 			c.touch()
@@ -423,7 +423,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		n.paint = func(l *paint.List, r geom.Rect) {
 			rad := geom.Rad(tk.ItemBorderRadius)
 			s := c.inline(r)
-			hov := c.Anim(id, "hover", b2f((ia.Hovered || popOpen) && !disabled), th.DurationMid)
+			hov := c.Anim(id, "hover", b2f((ia.Hovered() || popOpen) && !disabled), th.DurationMid)
 			col := fg
 			if selected || childSel {
 				col = selFg
@@ -522,7 +522,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 					}
 				}
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				l.Stroke(r, rad, 2, th.FocusRing)
 			}
 		}
@@ -800,12 +800,12 @@ func (m *MenuW) horizontal() {
 		}
 		m.st.items = append(m.st.items, n.id)
 		m.record(n, navEntry{id: n.id, key: it.Key, kids: hasKids, disabled: disabled, parent: -1})
-		if hasKids && ia.Hovered && !disabled && m.st.pop != it.Key && !m.st.kbd && !m.clickOpen() {
+		if hasKids && ia.Hovered() && !disabled && m.st.pop != it.Key && !m.st.kbd && !m.clickOpen() {
 			m.st.pop = it.Key
 			m.st.popup.path = nil
 			c.touch()
 		}
-		if !hasKids && ia.Hovered && m.st.pop != "" && !m.st.kbd && !m.clickOpen() {
+		if !hasKids && ia.Hovered() && m.st.pop != "" && !m.st.kbd && !m.clickOpen() {
 			m.st.pop = ""
 		}
 		if ia.Clicked && !disabled && !hasKids {
@@ -823,7 +823,7 @@ func (m *MenuW) horizontal() {
 		id := n.id
 		turn := c.Anim(id, "arrow", b2f(popOpen), th.DurationSlow)
 		n.paint = func(l *paint.List, r geom.Rect) {
-			hov := c.Anim(id, "hover", b2f((ia.Hovered || popOpen) && !disabled), th.DurationMid)
+			hov := c.Anim(id, "hover", b2f((ia.Hovered() || popOpen) && !disabled), th.DurationMid)
 			col := theme.Lerp(fg, fgActive, hov)
 			if selected {
 				col = fgActive
@@ -836,7 +836,7 @@ func (m *MenuW) horizontal() {
 				col = fg
 				rad := geom.Rad(tk.HorizontalItemRadius)
 				switch {
-				case ia.Hovered && !disabled:
+				case ia.Hovered() && !disabled:
 					l.Fill(r, rad, tk.HorizontalItemHoverBg)
 				case selected && tk.HorizontalItemSelectedBg.A > 0:
 					l.Fill(r, rad, tk.HorizontalItemSelectedBg)
@@ -876,7 +876,7 @@ func (m *MenuW) horizontal() {
 					ic = icon.More
 				}
 				c.drawIconAt(l, ic, r.X+(r.W-16)/2, r.Y+(r.H-16)/2, 16, col)
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					menuHFocusRing(l, th, r)
 				}
 				return
@@ -902,7 +902,7 @@ func (m *MenuW) horizontal() {
 				}
 				icon.Draw(l, ic, s.Rect(x+lay.Width+tk.HorizontalArrowGap, r.Y+(r.H-as)/2, as, as), col, rot)
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				menuHFocusRing(l, th, r)
 			}
 		}

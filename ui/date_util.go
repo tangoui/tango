@@ -328,7 +328,7 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 	if dis {
 		cell.cursor = input.CursorNotAllowed
 	}
-	if ia.Hovered && m.hover != nil {
+	if ia.Hovered() && m.hover != nil {
 		*m.hover = day
 	}
 	clicked := ia.Clicked && !dis
@@ -359,7 +359,7 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 		prevRange := inPrev && !dtSameDay(plo, phi)
 		last := day.AddDate(0, 0, 1).Month() != day.Month()
 		look := dayLook{
-			inMonth: inMonth, disabled: dis, hovered: ia.Hovered || isCur,
+			inMonth: inMonth, disabled: dis, hovered: ia.Hovered() || isCur,
 			selected: (isA || isB) && inMonth, today: isToday,
 			rangeMid: inMonth && (selRange || prevRange),
 			rangeLo:  inMonth && ((selRange && dtSameDay(day, lo)) || (prevRange && dtSameDay(day, plo))),
@@ -438,9 +438,9 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 			l.Fill(in, rad, tk.CellActiveBg)
 			col = tk.CellActiveColor
 			wt = dtWeight(tk.CellActiveFontWeight)
-		case (ia.Hovered || isCur) && inMonth && !inSel:
+		case (ia.Hovered() || isCur) && inMonth && !inSel:
 			col = dtHover(l, in, rad, tk, col)
-		case (ia.Hovered || isCur) && inMonth:
+		case (ia.Hovered() || isCur) && inMonth:
 			l.Fill(in, rad, tk.CellHoverWithRangeBg)
 		}
 		if isToday && !(isA || isB) && !dis {

@@ -889,7 +889,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 			}
 		}))
 	}
-	if ia.Hovered {
+	if ia.Hovered() {
 		st.active = i
 	}
 	if ia.Clicked {
@@ -955,7 +955,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 		x += sw
 		if w.checkable {
 			bs := c.boxSize()
-			drawCheckbox(c, l, mx(geom.Rect{X: x, Y: r.Y + (r.H-bs)/2, W: bs, H: bs}), checkLook{checked: state == tsOn, indeterminate: state == tsHalf, disabled: nd.Disabled, hovered: ia.Hovered && !nd.Disabled, t: 1})
+			drawCheckbox(c, l, mx(geom.Rect{X: x, Y: r.Y + (r.H-bs)/2, W: bs, H: bs}), checkLook{checked: state == tsOn, indeterminate: state == tsHalf, disabled: nd.Disabled, hovered: ia.Hovered() && !nd.Disabled, t: 1})
 			x += bs + 8
 			if !el {
 				x -= 4

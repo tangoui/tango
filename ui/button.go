@@ -339,7 +339,7 @@ func (b *ButtonW) Layout(opts ...layout.Option) *ButtonW {
 func (b *ButtonW) Clicked() bool { return b.ia.Clicked && !b.isDisabled() && !b.isLoading() }
 
 // Hovered reports hover.
-func (b *ButtonW) Hovered() bool { return b.ia.Hovered }
+func (b *ButtonW) Hovered() bool { return b.ia.Hovered() }
 
 // ID returns the widget ID.
 func (b *ButtonW) ID() ID { return b.n.id }
@@ -444,8 +444,8 @@ func (b *ButtonW) lookFor(variant ButtonVariant, danger bool) btnLook {
 		pal = th.Error
 	}
 	el := th.Flavor == theme.Element
-	hover := c.Anim(b.n.id, "hover", b2f(b.ia.Hovered && !b.isDisabled()), th.DurationMid)
-	press := b.ia.Pressed && !b.isDisabled()
+	hover := c.Anim(b.n.id, "hover", b2f(b.ia.Hovered() && !b.isDisabled()), th.DurationMid)
+	press := b.ia.Pressed() && !b.isDisabled()
 	var lk btnLook
 	mix := func(a, h, p theme.Color) theme.Color {
 		if press {
@@ -720,7 +720,7 @@ func (b *ButtonW) strokeBorder(l *paint.List, r geom.Rect, rad geom.Radii, lk bt
 
 // focusRing draws the :focus-visible ring when the button shows one.
 func (b *ButtonW) focusRing(l *paint.List, r geom.Rect, rad geom.Radii) {
-	if !b.ia.FocusVisible || b.isDisabled() {
+	if !b.ia.FocusVisible() || b.isDisabled() {
 		return
 	}
 	if b.th.Flavor == theme.StyleShadcn {
@@ -767,7 +767,7 @@ func IconButton(c *Context, ic *icon.Icon, label string) *IconButtonW {
 	b.ia = c.interact(b.n, true, input.CursorPointer)
 	th := c.Theme
 	b.n.paint = func(l *paint.List, r geom.Rect) {
-		h := c.Anim(b.n.id, "hover", b2f(b.ia.Hovered), th.DurationMid)
+		h := c.Anim(b.n.id, "hover", b2f(b.ia.Hovered()), th.DurationMid)
 		if !b.noBg && h > 0 {
 			l.Fill(r, geom.Rad(th.RadiusSM), theme.Fade(th.BgTextHover, float64(h)))
 		}
@@ -780,7 +780,7 @@ func IconButton(c *Context, ic *icon.Icon, label string) *IconButtonW {
 		} else {
 			c.paintIcon(l, b.ic, geom.Rect{X: r.X + (r.W-b.is)/2, Y: r.Y + (r.H-b.is)/2, W: b.is, H: b.is}, col, 0)
 		}
-		if b.ia.FocusVisible {
+		if b.ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
 	}
@@ -803,7 +803,7 @@ func (b *IconButtonW) A11yLabel(s string) *IconButtonW { b.n.setName(s); return 
 func (b *IconButtonW) Clicked() bool { return b.ia.Clicked }
 
 // Hovered reports hover.
-func (b *IconButtonW) Hovered() bool { return b.ia.Hovered }
+func (b *IconButtonW) Hovered() bool { return b.ia.Hovered() }
 
 // ---------------------------------------------------------------------------
 // Color × appearance (Ant v6 color / variant, Element type / plain)
@@ -990,8 +990,8 @@ func (b *ButtonW) lookPalette() btnLook {
 	if dis && !shad {
 		return b.lookPaletteDisabled(col, ap)
 	}
-	hover := b.c.Anim(b.n.id, "hover", b2f(b.ia.Hovered && !dis), th.DurationMid)
-	press := b.ia.Pressed && !dis && !shad // shadcn has no pressed shade
+	hover := b.c.Anim(b.n.id, "hover", b2f(b.ia.Hovered() && !dis), th.DurationMid)
+	press := b.ia.Pressed() && !dis && !shad // shadcn has no pressed shade
 	mix := func(a, h, p theme.Color) theme.Color {
 		if press {
 			return p

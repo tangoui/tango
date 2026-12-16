@@ -247,14 +247,14 @@ func (m *MenubarW) build() {
 			sem := st
 			t.fill(semFunc(func(s *a11y.Node) { popupSem(s, true, sem.panels) }))
 		}
-		if ia.Focused {
+		if ia.Focused() {
 			st.cur = i
 		}
 		id := t.id
 		t.paint = func(l *paint.List, r geom.Rect) {
 			o := c.Anim(id, "open", b2f(open), th.DurationFast)
-			h := c.Anim(id, "hover", b2f(ia.Hovered && !disabled), th.DurationFast)
-			f := c.Anim(id, "focus", b2f(focusFill && ia.FocusVisible && !disabled), th.DurationFast)
+			h := c.Anim(id, "hover", b2f(ia.Hovered() && !disabled), th.DurationFast)
+			f := c.Anim(id, "focus", b2f(focusFill && ia.FocusVisible() && !disabled), th.DurationFast)
 			rad := geom.Rad(tk.TriggerRadius)
 			bg := theme.Fade(tk.TriggerHoverBg, float64(h))
 			bg = theme.Lerp(bg, tk.TriggerFocusBg, f)
@@ -268,7 +268,7 @@ func (m *MenubarW) build() {
 			}
 			lay := text.Shape(label, font, c.textOpts(text.Options{NoWrap: true}))
 			l.Glyphs(geom.Pt(c.inline(r).X(tk.TriggerPaddingInline, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-			if ia.FocusVisible && !focusFill && !disabled {
+			if ia.FocusVisible() && !focusFill && !disabled {
 				drawFocusRing(l, th, r, rad)
 			}
 		}
@@ -300,7 +300,7 @@ func (m *MenubarW) build() {
 			continue
 		}
 		// While a menu is open the pointer switches menus by hovering.
-		if st.open != "" && st.open != key && ia.Hovered && hoverOK {
+		if st.open != "" && st.open != key && ia.Hovered() && hoverOK {
 			m.openMenu(i, false)
 		}
 		if ia.Clicked {

@@ -196,7 +196,7 @@ func (w *ViewW) paintLink(f *frame, first, rows, cols int, hit LinkHit) {
 }
 
 func (w *ViewW) hoverLink(f *frame, first, rows, cols int) LinkHit {
-	if !w.ia.Hovered || w.openLink == nil || w.vs.sel.dragging {
+	if !w.ia.Hovered() || w.openLink == nil || w.vs.sel.dragging {
 		return LinkHit{}
 	}
 	p, over := w.c.Pointer()

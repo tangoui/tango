@@ -49,7 +49,7 @@ func (w *ViewW) reportMouse(v *vt.Terminal, p pending, r geom.Rect, out []effect
 		}
 		switch pointer.Kind {
 		case input.Press:
-			if !inside || pointer.Mods.Has(input.ModShift) || !(w.ia.Hovered || p.press || w.ia.Focused) {
+			if !inside || pointer.Mods.Has(input.ModShift) || !(w.ia.Hovered() || p.press || w.ia.Focused()) {
 				continue
 			}
 			vs.mouseButtons |= 1 << pointer.Button
@@ -65,7 +65,7 @@ func (w *ViewW) reportMouse(v *vt.Terminal, p pending, r geom.Rect, out []effect
 			event.Button = pointer.Button
 			out = appendMouse(out, event, modes)
 		case input.Move:
-			if pointer.Mods.Has(input.ModShift) || (!inside || !w.ia.Hovered) && vs.mouseButtons == 0 {
+			if pointer.Mods.Has(input.ModShift) || (!inside || !w.ia.Hovered()) && vs.mouseButtons == 0 {
 				continue
 			}
 			event := w.mouseEvent(vt.MouseMove, pointer.Pos, pointer.Mods, r, v)

@@ -992,7 +992,7 @@ func (f *tblFrame) build() {
 	}
 	frame.n.stateIf(t.loading, a11y.Busy).stateIf(f.hasSelection() && !t.single, a11y.Multiselectable)
 	fia := c.interact(frame.n, true, input.CursorDefault)
-	f.focused = fia.Focused
+	f.focused = fia.Focused()
 	f.setupScroll(frame.n.id)
 	f.keys()
 	f.pendingReveal()

@@ -121,7 +121,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		}
 	}
 	w.opts.zoom = ZoomLevel() // a zoom command may have run with the input
-	if w.ia.Focused && !w.st.tabFocus && !w.opts.ReadOnly {
+	if w.ia.Focused() && !w.st.tabFocus && !w.opts.ReadOnly {
 		w.c.CaptureTab(w.box.ID()) // see input.go, "Tab"
 	}
 	th := themeOf(st)
@@ -204,7 +204,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	brDeadline := frameclock.Now().Add(bracketFrameBudget)
 	st.Model.beginBracketFrame()
 	var match []brange
-	if w.ia.Focused {
+	if w.ia.Focused() {
 		vis0, _ := visibleSels(snap, st.sels(), snap.LineStart(mlo), lineEnd(snap, mhi))
 		caretShown := false
 		for _, x := range vis0 {
@@ -250,7 +250,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 
 	// Colors.
 	bg := defaultColor(th, "editor.background")
-	focused := w.ia.Focused
+	focused := w.ia.Focused()
 	selBg := defaultColor(th, "editor.selectionBackground")
 	if !focused {
 		selBg = defaultColor(th, "editor.inactiveSelectionBackground")
@@ -1219,7 +1219,7 @@ func (w *ViewW) foldControls() (all, folded bool) {
 		return true, true
 	}
 	p, in := w.c.Pointer()
-	hovered := in && w.ia.Hovered && w.vs.gutter.Contains(p)
+	hovered := in && w.ia.Hovered() && w.vs.gutter.Contains(p)
 	return hovered || (w.opts.AnimateFoldingControls && w.foldOpacity > 0), true
 }
 

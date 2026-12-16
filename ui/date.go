@@ -468,7 +468,7 @@ func (w *DatePickerW) paint(l *paint.List, r geom.Rect) {
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
 	}
-	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered, focus: w.st.open || w.ia.Focused, disabled: dis, status: w.status, variant: w.variant})
+	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered(), focus: w.st.open || w.ia.Focused(), disabled: dis, status: w.status, variant: w.variant})
 	st := c.style(c.controlFont(w.size), text.Regular)
 	s, col := w.ph(), th.TextQuaternary
 	if !w.shown().IsZero() {
@@ -483,7 +483,7 @@ func (w *DatePickerW) paint(l *paint.List, r geom.Rect) {
 	if dis {
 		iconCol = th.TextDisabled
 	}
-	showClear := w.allowClear && !dis && w.ia.Hovered && !w.val.Get(w.c).IsZero() && !(w.needConfirm && w.st.open)
+	showClear := w.allowClear && !dis && w.ia.Hovered() && !w.val.Get(w.c).IsZero() && !(w.needConfirm && w.st.open)
 	// Positions are computed in LTR terms and mirrored in RTL: the
 	// calendar icon / clear button sit at the logical ends of the field.
 	rtl := c.IsRTL()

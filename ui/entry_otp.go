@@ -431,7 +431,7 @@ func (w *OTPW) paintCell(l *paint.List, r geom.Rect, i int) {
 		// the next slot does not cover it.
 		c.paintFrame(l, r, rad, cell.id, frameState{disabled: dis, status: w.status, variant: w.variant})
 	} else {
-		c.paintFrame(l, r, rad, cell.id, frameState{hover: w.ias[i].Hovered, focus: focused, disabled: dis, status: w.status, variant: w.variant})
+		c.paintFrame(l, r, rad, cell.id, frameState{hover: w.ias[i].Hovered(), focus: focused, disabled: dis, status: w.status, variant: w.variant})
 	}
 	fs := c.controlFont(w.size)
 	st := c.style(fs, text.Regular)

@@ -660,8 +660,8 @@ func (w *RangePickerW) paint(l *paint.List, r geom.Rect) {
 	p2aPaintRangeField(w.c, l, r, p2aRangeField{
 		id: w.n.id, size: w.size, status: w.status, variant: w.variant, ty: &w.st.ty, ph: w.placeholders(), sep: w.sep, ic: icon.Calendar,
 		text:   [2]string{w.show(vals[0]), w.show(vals[1])},
-		active: w.st.active, open: open, hover: w.ia.Hovered, focus: w.ia.Focused, dis: dis,
-		focusVisible: w.ia.FocusVisible, showClear: w.allowClear && !dis && w.ia.Hovered && w.hasValue(),
+		active: w.st.active, open: open, hover: w.ia.Hovered(), focus: w.ia.Focused(), dis: dis,
+		focusVisible: w.ia.FocusVisible(), showClear: w.allowClear && !dis && w.ia.Hovered() && w.hasValue(),
 		clearR: &w.st.clearR,
 	})
 }
@@ -675,20 +675,20 @@ func dtPresetItem(c *Context, label string) bool {
 	n.setRole(a11y.RoleButton)
 	ia := c.interact(n, true, input.CursorPointer)
 	n.over = func(l *paint.List, r geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, th.RadiusSM)
 		}
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		col := tk.PresetColor
-		if ia.Hovered && tk.PresetHoverColor.A > 0 {
+		if ia.Hovered() && tk.PresetHoverColor.A > 0 {
 			col = tk.PresetHoverColor
 		}
 		if el {
 			dtStartText(c, l, label, 8, r, th.FontSize, text.Regular, col, r.W-8)
 			return
 		}
-		if ia.Hovered && tk.PresetHoverBg.A > 0 {
+		if ia.Hovered() && tk.PresetHoverBg.A > 0 {
 			l.Fill(r, geom.Rad(th.RadiusSM), tk.PresetHoverBg)
 		}
 		dtStartText(c, l, label, 8, r, th.FontSize, text.Regular, col, r.W-16)

@@ -74,7 +74,7 @@ func (t *Label) typoButton(st *typoState, key, name string, r geom.Rect) (*node,
 	}
 	ia := c.interact(n, true, input.CursorPointer)
 	n.paint = func(l *paint.List, rr geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, rr, geom.Rad(th.RadiusSM))
 		}
 	}
@@ -193,7 +193,7 @@ func (t *Label) suffixClicked(st *typoState, ia Interaction, kind string) bool {
 }
 
 func (t *Label) suffixHovered(st *typoState, ia Interaction, kind string) (geom.Rect, bool) {
-	if !ia.Hovered {
+	if !ia.Hovered() {
 		return geom.Rect{}, false
 	}
 	for i, s := range st.suffixes {
@@ -390,7 +390,7 @@ func (t *Label) Expandable(open *Signal[bool]) *Label {
 				c.animating = true // the link button follows next frame
 			}
 			st.linkR = nr
-			hov := c.pointerIn && st.linkR.Contains(c.pointer) && ia.Hovered
+			hov := c.pointerIn && st.linkR.Contains(c.pointer) && ia.Hovered()
 			lc := tk.LinkColor
 			if hov {
 				lc = tk.LinkHoverColor

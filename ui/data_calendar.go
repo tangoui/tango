@@ -613,7 +613,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 		pick(day)
 		st.kbd = day
 	}
-	if ia.Focused {
+	if ia.Focused() {
 		if to, ok := calDayKeys(c, cell.n.id, day, dtWeekStart(c)); ok {
 			if w.ranged() {
 				// Keep the keyboard inside the range.
@@ -638,7 +638,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 			c.touch()
 		}
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		cell.n.over = func(l *paint.List, r geom.Rect) {
 			if !w.full {
 				s := shad2bCalDay(th)
@@ -650,7 +650,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 	}
-	hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered && !dis), th.DurationMid)
+	hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !dis), th.DurationMid)
 	fs := c.style(th.FontSize, text.Regular)
 	cell.n.paint = func(l *paint.List, r geom.Rect) {
 		rtl := c.IsRTL()
@@ -812,13 +812,13 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(ti
 						if !sel {
 							cell.n.noTab = true
 						}
-						if ia.FocusVisible {
+						if ia.FocusVisible() {
 							cell.n.over = func(l *paint.List, rr geom.Rect) {
 								g := th.FocusRingOffset + th.FocusRingWidth
 								drawFocusRing(l, th, rr.Inset(geom.All(g)), geom.Rad(th.RadiusSM))
 							}
 						}
-						hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered && !mdis), th.DurationMid)
+						hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !mdis), th.DurationMid)
 						label := loc.Month(int(m.Month()))
 						fs := c.style(th.FontSize, text.Regular)
 						cur := now

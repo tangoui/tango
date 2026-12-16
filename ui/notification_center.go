@@ -293,7 +293,7 @@ func (w *NotificationCenterW) entry(it *NotificationItem) (dismiss bool) {
 				content.n.fill(semFunc(func(s *a11y.Node) { addDescription(s, desc) }))
 			}
 			content.n.over = func(l *paint.List, r geom.Rect) {
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 				}
 			}

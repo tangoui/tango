@@ -374,7 +374,7 @@ func (w *TimeSelectW) dropdown() {
 				if o.Disabled {
 					it.disabled, it.cursor = true, input.CursorNotAllowed
 				}
-				if ia.Hovered && moved && !o.Disabled && st.active != i {
+				if ia.Hovered() && moved && !o.Disabled && st.active != i {
 					st.active = i
 				}
 				if ia.Clicked && !o.Disabled {
@@ -491,7 +491,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 		rad = geom.Radii{}
 	}
 	focus := w.st.open || c.focus == w.n.id
-	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered, focus: focus, disabled: dis, status: w.status, variant: w.variant})
+	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered(), focus: focus, disabled: dis, status: w.status, variant: w.variant})
 	fs := c.controlFont(w.size)
 	st := c.style(fs, text.Regular)
 	padX := float32(11)
@@ -531,7 +531,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 	lay := text.Shape(s, st, text.Options{NoWrap: true, Ellipsis: true, MaxWidth: max(0, right-x)})
 	l.Glyphs(geom.Pt(mx(x, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
 	ir := mr(geom.Rect{X: r.Right() - padX - is, Y: r.Y + (r.H-is)/2, W: is, H: is})
-	if w.clearable && w.val.Get(w.c) != "" && w.ia.Hovered && !dis {
+	if w.clearable && w.val.Get(w.c) != "" && w.ia.Hovered() && !dis {
 		if shad {
 			entClearIcon(c, l, ir)
 			return

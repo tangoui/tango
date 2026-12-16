@@ -281,7 +281,7 @@ func sdNavItem(c *ui.Context, key, label string, ic *icon.Icon) {
 		if th.SiderBg != th.SiderLightBg {
 			fg, fgOn, bg = th.TextSecondary, th.Text, th.FillSecondary
 		}
-		if !on && !ia.Hovered {
+		if !on && !ia.Hovered() {
 			bg.A = 0
 		}
 		b.Bg(bg).Radius(th.Radius).Body(func() {

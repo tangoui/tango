@@ -249,7 +249,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 			navFocus(c, n.id)
 		}
 	}
-	hover := ia.Hovered || c.pointerOver(n.id)
+	hover := ia.Hovered() || c.pointerOver(n.id)
 	if sel {
 		row.Bg(tk.ConvActiveBg)
 	} else if hover && !it.Disabled {
@@ -257,7 +257,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	}
 	row.Radius(tk.ConvItemRadius)
 	n.over = func(l *paint.List, r geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(tk.ConvItemRadius))
 		}
 	}

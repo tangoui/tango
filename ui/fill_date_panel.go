@@ -339,7 +339,7 @@ func (w *DatePickerPanelW) build() {
 			l.Stroke(r, w.n.radii, 1, tk.PanelBorderColor)
 		}
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		w.n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, w.n.radii) }
 	}
 	fillSem(c, w.n, a11y.RoleGroup, c.Locale().SelectDate, fillIf(w.off, a11y.Disabled))
@@ -625,10 +625,10 @@ func (w *DatePickerPanelW) headBtn(label string, active bool) bool {
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		col := tk.HeaderColor
-		if ia.Hovered && tk.HeaderHoverBg.A > 0 {
+		if ia.Hovered() && tk.HeaderHoverBg.A > 0 {
 			l.Fill(r.Inset(geom.Insets{Left: -4, Right: -4, Top: -2, Bottom: -2}), geom.Rad(th.RadiusSM), tk.HeaderHoverBg)
 		}
-		if ia.Hovered && tk.HeaderHoverColor.A > 0 {
+		if ia.Hovered() && tk.HeaderHoverColor.A > 0 {
 			col = tk.HeaderHoverColor
 		}
 		entText(c, l, label, r.X+1, r, fs, wt, col, 0)
@@ -964,7 +964,7 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 	if look.disabled {
 		n.cursor = input.CursorNotAllowed
 	}
-	if ia.Hovered && hover != nil {
+	if ia.Hovered() && hover != nil {
 		*hover = start
 	}
 	// Grid cells of the month / quarter / decade grid; the focused panel
@@ -1007,11 +1007,11 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 			l.Fill(in, rad, tk.CellActiveBg)
 			col = tk.CellActiveColor
 			wt = dtWeight(tk.CellActiveFontWeight)
-		case ia.Hovered || look.cursor:
+		case ia.Hovered() || look.cursor:
 			col = dtHover(l, in, rad, tk, col)
 		}
 		if look.current && !look.selected && !look.disabled {
-			col, wt = dtToday(l, in, rad, tk, col, wt, ia.Hovered || look.cursor)
+			col, wt = dtToday(l, in, rad, tk, col, wt, ia.Hovered() || look.cursor)
 		}
 		lay := text.Shape(look.label, c.style(th.FontSize, wt), text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(in.X+(in.W-lay.Width)/2, in.Y+(in.H-lay.Height)/2), lay.Glyphs, col)

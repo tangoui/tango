@@ -108,7 +108,7 @@ func (f *FloatButtonW) build() {
 	}
 	f.n.over = func(l *paint.List, r geom.Rect) {
 		rad := f.radii(r, tk)
-		hov := c.Anim(id, "hover", b2f(f.ia.Hovered), th.DurationMid)
+		hov := c.Anim(id, "hover", b2f(f.ia.Hovered()), th.DurationMid)
 		bg, fg := tk.Bg, tk.Color
 		if f.primary {
 			bg, fg = theme.Lerp(tk.PrimaryBg, tk.PrimaryHoverBg, hov), tk.PrimaryColor
@@ -141,7 +141,7 @@ func (f *FloatButtonW) build() {
 			lay := text.Shape(f.desc, c.style(tk.DescriptionFontSize, text.Regular), c.textOpts(text.Options{NoWrap: true}))
 			l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, ir.Bottom()+2), lay.Glyphs, fg)
 		}
-		if f.ia.FocusVisible {
+		if f.ia.FocusVisible() {
 			l.Stroke(r.Expand(2), rad.Grow(2), 2, th.FocusRing)
 		}
 		if f.badge > 0 || f.dot {
@@ -153,7 +153,7 @@ func (f *FloatButtonW) build() {
 		if f.desc != "" {
 			f.n.ln.Height = tk.DescriptionHeight
 		}
-		if f.tip == "" || !f.ia.Hovered {
+		if f.tip == "" || !f.ia.Hovered() {
 			return
 		}
 		navTooltipBubble(c, f.n.id, f.tip, InlineStart) // towards the page
@@ -562,7 +562,7 @@ func (b *BackTopW) Show() *BackTopW {
 			box.Body(b.content)
 			hit = box.Focusable(input.CursorPointer)
 			box.Semantics(a11y.RoleButton, c.Locale().BackTop)
-			focus := hit.FocusVisible
+			focus := hit.FocusVisible()
 			box.PaintOver(func(l *paint.List, r geom.Rect) {
 				if focus {
 					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))

@@ -44,7 +44,7 @@ func (w *ViewW) contentAnchorClip() geom.Rect {
 // that offset, retaining the offset while the pointer is inside the popup.
 func (w *ViewW) HoverOffset() (int, bool) {
 	p, inside := w.c.Pointer()
-	if !inside || !w.ia.Hovered || w.vs.buf != w.st.Model.Buffer() || !w.contentAnchorClip().Contains(p) {
+	if !inside || !w.ia.Hovered() || w.vs.buf != w.st.Model.Buffer() || !w.contentAnchorClip().Contains(p) {
 		return 0, false
 	}
 	row := w.pointRow(p)
@@ -156,7 +156,7 @@ func (w *ViewW) Suggest(o SuggestOptions) *ui.Box {
 						if ia.PressedNow {
 							c.SetFocus(w.box.ID())
 						}
-						if ia.Hovered && i != selected {
+						if ia.Hovered() && i != selected {
 							row.Bg(th.ItemHoverBg)
 						}
 						if ia.Clicked {

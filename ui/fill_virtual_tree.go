@@ -627,7 +627,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	ia := c.interact(w.box.n, true, input.CursorDefault)
 	fillSem(c, w.box.n, a11y.RoleTree, "")
 	w.box.n.ownKeys = true
-	w.focusVis = ia.FocusVisible
+	w.focusVis = ia.FocusVisible()
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
 		w.handleKeys(keys)
 	}
@@ -824,7 +824,7 @@ func (w *VirtualTreeW) row(item int32) {
 				}
 				full, half := st.full[item], st.half[item]
 				cb.paint = func(l *paint.List, r geom.Rect) {
-					drawCheckbox(c, l, r, checkLook{checked: full, indeterminate: half && !full, disabled: dis, hovered: cbIA.Hovered, t: 1})
+					drawCheckbox(c, l, r, checkLook{checked: full, indeterminate: half && !full, disabled: dis, hovered: cbIA.Hovered(), t: 1})
 				}
 			}
 			if w.render != nil {
@@ -856,7 +856,7 @@ func (w *VirtualTreeW) row(item int32) {
 					rad := geom.Rad(tk.NodeBorderRadius)
 					if cur && !dis {
 						l.Fill(tr, rad, tk.NodeSelectedBg)
-					} else if (rowIA.Hovered || cursorRow) && !dis {
+					} else if (rowIA.Hovered() || cursorRow) && !dis {
 						l.Fill(tr, rad, tk.NodeHoverBg)
 					}
 				}
@@ -877,7 +877,7 @@ func (w *VirtualTreeW) row(item int32) {
 			switch {
 			case cur:
 				l.Fill(r, geom.Radii{}, tk.NodeSelectedBg)
-			case (rowIA.Hovered || cursorRow) && !nd.Disabled:
+			case (rowIA.Hovered() || cursorRow) && !nd.Disabled:
 				l.Fill(r, geom.Radii{}, tk.NodeHoverBg)
 			}
 		})

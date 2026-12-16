@@ -470,10 +470,10 @@ func (w *InputW) parts() {
 		n.setRole(a11y.RoleButton).setName(name)
 		w.box.kids = append(w.box.kids, n)
 		ia := c.interact(n, focusable, input.CursorPointer)
-		w.partHover = w.partHover || ia.Hovered
+		w.partHover = w.partHover || ia.Hovered()
 		if focusable {
 			n.over = func(l *paint.List, r geom.Rect) {
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					entFocusRing(c, l, r, 4)
 				}
 			}
@@ -515,7 +515,7 @@ func (w *InputW) font() text.Style { return w.c.style(w.fontSize(), text.Regular
 func (w *InputW) paintBox(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.th
 	rad := geom.Rad(inputRadius(th, w.size))
-	hover := w.boxIA.Hovered || w.edIA.Hovered || w.partHover
+	hover := w.boxIA.Hovered() || w.edIA.Hovered() || w.partHover
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
 	}
@@ -688,7 +688,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 		if w.variant == "underlined" {
 			rad = geom.Radii{}
 		}
-		c.paintFrameWith(l, r, rad, w.box.id, frameState{hover: w.ia.Hovered, focus: c.focus == w.ed.id, disabled: w.box.disabled, status: w.status, variant: w.variant}, inputFrameTok(th))
+		c.paintFrameWith(l, r, rad, w.box.id, frameState{hover: w.ia.Hovered(), focus: c.focus == w.ed.id, disabled: w.box.disabled, status: w.status, variant: w.variant}, inputFrameTok(th))
 		w.paintPrefix(l, r)
 	}
 	w.ed.paint = func(l *paint.List, r geom.Rect) {
@@ -720,7 +720,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 			w.paintHandlesShadcn(l, r)
 			return
 		}
-		a := c.Anim(w.box.id, "handles", b2f((w.ia.Hovered || c.focus == w.ed.id) && !w.box.disabled), th.DurationMid)
+		a := c.Anim(w.box.id, "handles", b2f((w.ia.Hovered() || c.focus == w.ed.id) && !w.box.disabled), th.DurationMid)
 		if th.Flavor == theme.Element {
 			// el-input-number controls-position="right": the buttons are
 			// always shown (Ant fades them in on hover or focus).
@@ -749,7 +749,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 			// rects are not set yet this frame: split the handles' own rect
 			// (the steps grow equally, up above down).
 			hr := geom.Rect{X: r.X, Y: r.Y + float32(i)*r.H/2, W: r.W, H: r.H / 2}
-			hov := (i == 0 && w.upIA.Hovered) || (i == 1 && w.dnIA.Hovered)
+			hov := (i == 0 && w.upIA.Hovered()) || (i == 1 && w.dnIA.Hovered())
 			col := tk.HandleColor
 			if hov {
 				if tk.HandleHoverBg.A > 0 {

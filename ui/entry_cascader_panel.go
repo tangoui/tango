@@ -191,7 +191,7 @@ func (p *CascaderPanelW) buildPanel() {
 	if w.multi != nil {
 		n.stateIf(true, a11y.Multiselectable)
 	}
-	if !off && ia.Focused {
+	if !off && ia.Focused() {
 		for _, k := range c.KeysFor(n.id) {
 			if !k.Down {
 				continue
@@ -222,7 +222,7 @@ func (p *CascaderPanelW) buildPanel() {
 	if off {
 		b.Opacity(0.55)
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		rad := th.RadiusLG
 		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
 	}

@@ -567,7 +567,7 @@ func selectorTag(c *Context, label, shown string, closable, disabled bool, size 
 		entTextIn(c, l, shown, pad, r, fs, text.Regular, fg, maxW)
 		if closable && !disabled {
 			s := c.inline(r)
-			hov := ia.Hovered && s.Off(c.pointer.X) > r.W-pad-14
+			hov := ia.Hovered() && s.Off(c.pointer.X) > r.W-pad-14
 			cr := s.Rect(r.W-pad-10, r.Y+(r.H-10)/2, 10, 10)
 			if th.Flavor == theme.Element {
 				cr = s.Rect(r.W-pad-12, r.Y+(r.H-12)/2, 12, 12)

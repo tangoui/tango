@@ -295,7 +295,7 @@ func (a *AddonW) paint(l *paint.List, r geom.Rect) {
 	if dis {
 		fg = th.TextDisabled
 	}
-	if a.clicky && a.ia.Hovered && !dis {
+	if a.clicky && a.ia.Hovered() && !dis {
 		fg = th.Primary.Base
 	}
 	l.Fill(r, rad, th.BgContainer)
@@ -315,7 +315,7 @@ func (a *AddonW) paint(l *paint.List, r geom.Rect) {
 		off += fs + 8
 	}
 	entTextIn(c, l, a.label, off, r, fs, text.Regular, fg, 0)
-	if a.clicky && a.ia.FocusVisible {
+	if a.clicky && a.ia.FocusVisible() {
 		entFocusRing(c, l, r, rad.TL)
 	}
 }

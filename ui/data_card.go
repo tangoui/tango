@@ -178,7 +178,7 @@ func (w *CardW) Body(fn func()) *CardW {
 		// transparent under the pointer (HoverBorderColor zero).
 		outline := border
 		if mode == "hover" {
-			ha := c.Anim(b.n.id, "hover-border", b2f(w.ia.Hovered), th.DurationMid)
+			ha := c.Anim(b.n.id, "hover-border", b2f(w.ia.Hovered()), th.DurationMid)
 			outline = theme.Lerp(border, tk.HoverBorderColor, ha)
 			if tk.HoverBorderColor.A == 0 {
 				outline = theme.Fade(border, float64(1-ha))
@@ -190,7 +190,7 @@ func (w *CardW) Body(fn func()) *CardW {
 	case "always":
 		b.Shadow(tk.Shadow)
 	case "hover":
-		if w.ia.FocusVisible {
+		if w.ia.FocusVisible() {
 			fr, prev := geom.Rad(rad), b.n.over
 			b.PaintOver(func(l *paint.List, r geom.Rect) {
 				if prev != nil {
@@ -199,7 +199,7 @@ func (w *CardW) Body(fn func()) *CardW {
 				drawFocusRing(l, th, r, fr)
 			})
 		}
-		a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered), th.DurationMid)
+		a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
 		src := tk.HoverShadow
 		// antd: a borderless card keeps boxShadowTertiary at rest and
 		// swaps to cardShadow under the pointer.
@@ -388,10 +388,10 @@ func CardAction(c *Context, ic *icon.Icon, label string) *CardActionW {
 	n.setRole(a11y.RoleButton)
 	n.ln.Width, n.ln.Height = 16, 16
 	ia := c.interact(n, true, input.CursorPointer)
-	h := c.Anim(n.id, "hover", b2f(ia.Hovered), th.DurationMid)
+	h := c.Anim(n.id, "hover", b2f(ia.Hovered()), th.DurationMid)
 	n.paint = func(l *paint.List, r geom.Rect) {
 		c.paintIcon(l, ic, r, theme.Lerp(th.TextTertiary, th.Primary.Base, h), 0)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 	}

@@ -544,9 +544,9 @@ func (m *mirror) part(rel geom.Rect, role a11y.Role, name string, st a11y.State,
 		p.id, p.box = b.ID(), b
 		if m.focus && focus && !st.Has(a11y.Disabled) {
 			ia := b.Focusable(input.CursorPointer)
-			p.focused = ia.Focused
+			p.focused = ia.Focused()
 			p.tap = ia.Clicked
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				m.ring, m.ringOn = rel, true
 			}
 		} else if c.A11yEnabled() {

@@ -445,7 +445,7 @@ func (w *ColorPickerW) panelAnt() {
 			n.setRole(a11y.RoleButton)
 			ia := c.interact(n, true, input.CursorPointer)
 			n.over = func(l *paint.List, r geom.Rect) {
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					entFocusRing(c, l, r, th.RadiusSM)
 				}
 			}
@@ -511,7 +511,7 @@ func (w *ColorPickerW) presetGroupsAnt() {
 				hd.n.ln.NoStretch = true
 				ia := hd.Focusable(input.CursorPointer)
 				hd.n.setRole(a11y.RoleButton).setName(g.Label).setState(a11y.Expandable).stateIf(open, a11y.Expanded)
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					hd.PaintOver(func(l *paint.List, r geom.Rect) { entFocusRing(c, l, r, th.RadiusSM) })
 				}
 				if ia.Clicked {
@@ -803,7 +803,7 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 		} else {
 			cpHandle(l, tk, x, y, cur)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
 	}
@@ -953,7 +953,7 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 			}
 			cpHandle(l, tk, x, r.Y+r.H/2, hc)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, rail, rad.TL)
 		}
 	}
@@ -981,7 +981,7 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 					w.applyColor(col)
 				}
 				n.over = func(l *paint.List, r geom.Rect) {
-					if ia.FocusVisible {
+					if ia.FocusVisible() {
 						entFocusRing(c, l, r, th.RadiusSM)
 					}
 				}
@@ -1003,7 +1003,7 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 						is := size * 0.6
 						drawIcon(l, icon.Check, r.X+(r.W-is)/2, r.Y+(r.H-is)/2, is, mark)
 					}
-					if ia.Hovered && !sel {
+					if ia.Hovered() && !sel {
 						l.Stroke(r, rad, 1, tk.SwatchHoverBorder)
 					}
 				}
@@ -1030,8 +1030,8 @@ func (w *ColorPickerW) paint(l *paint.List, r geom.Rect) {
 	c, th, tk := w.c, w.th, w.tk
 	dis := w.disabled || w.n.disabled
 	rad := geom.Rad(c.controlRadius(w.size))
-	focus := w.st.pop.open || w.ia.Focused
-	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered, focus: focus && !w.el(), disabled: dis, status: w.status})
+	focus := w.st.pop.open || w.ia.Focused()
+	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered(), focus: focus && !w.el(), disabled: dis, status: w.status})
 	if w.el() && focus && !dis && w.status == "" {
 		l.Stroke(r, rad, 1, th.Primary.Base)
 	}
@@ -1094,7 +1094,7 @@ func (w *ColorPickerW) paint(l *paint.List, r geom.Rect) {
 		}
 		entText(c, l, s, x, r, c.controlFont(w.size), text.Regular, col, maxW)
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		entFocusRing(c, l, r, rad.TL)
 	}
 }
@@ -1443,7 +1443,7 @@ func (w *ColorPickerW) gradBar() {
 			l.StrokePath(paint.NewPath().Circle(x, cy, tk.HandleSize/2+1.5), paint.StrokeStyle{Width: 2}, tk.GradientActiveRing)
 			cpHandle(l, tk, x, cy, g.Stops[st.gsel].Color)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, rail, rad.TL)
 		}
 	}

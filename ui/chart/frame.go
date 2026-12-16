@@ -393,7 +393,7 @@ func (f *frame) plot(sp plotSpec, v *View) {
 	var h *hover
 	ia := pb.Interact(input.CursorDefault)
 	ptr, in := c.Pointer()
-	if sp.tooltip && ia.Hovered && in && sp.hit != nil {
+	if sp.tooltip && ia.Hovered() && in && sp.hit != nil {
 		if pr := pb.Rect(); !pr.Empty() {
 			h = sp.hit(pr, ptr)
 		}
@@ -481,7 +481,7 @@ func (f *frame) legend(items []legendItem, pos LegendPos) {
 					row.A11yState(a11y.Pressed)
 				}
 				ia := row.Focusable(input.CursorPointer)
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					row.PaintOver(func(l *paint.List, r geom.Rect) {
 						l.Stroke(r.Expand(2), geom.Rad(4), 2, f.th.Primary.Base)
 					})

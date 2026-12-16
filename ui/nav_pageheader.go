@@ -132,7 +132,7 @@ func (p *PageHeaderW) backButton(tk *theme.PageHeaderToken) {
 	}
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
-		h := c.Anim(id, "hover", b2f(ia.Hovered), th.DurationMid)
+		h := c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		if el {
 			col := tk.BackColor
 			if h > 0.5 {
@@ -151,7 +151,7 @@ func (p *PageHeaderW) backButton(tk *theme.PageHeaderToken) {
 			}
 			c.paintIcon(l, ic, geom.Rect{X: r.X + (r.W-is)/2, Y: r.Y + (r.H-is)/2, W: is, H: is}, col, 0)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			l.Stroke(r.Expand(2), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
 	}

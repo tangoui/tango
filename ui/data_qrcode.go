@@ -845,7 +845,7 @@ func (q *QRCodeW) paint(l *paint.List, r geom.Rect) {
 			x := cx - (t2.Width+18)/2
 			icon.Draw(l, icon.Reload, geom.Rect{X: x, Y: y + t1.Height + (t2.Height-14)/2, W: 14, H: 14}, th.TextLink, 0)
 			dataText(l, t2, x+18, y+t1.Height, th.TextLink)
-			if q.ia.FocusVisible {
+			if q.ia.FocusVisible() {
 				drawFocusRing(l, th, r, rad)
 			}
 		case "scanned":

@@ -388,7 +388,7 @@ func (w *MentionsW) clearPart(pv, lh float32) {
 	n.aKbd = true
 	ia := c.interact(n, false, input.CursorPointer)
 	n.paint = func(l *paint.List, r geom.Rect) {
-		if ia.Hovered || w.boxIA.Hovered || w.edIA.Hovered || c.focus == w.ed.id {
+		if ia.Hovered() || w.boxIA.Hovered() || w.edIA.Hovered() || c.focus == w.ed.id {
 			entClearIcon(c, l, r.Expand(-3))
 		}
 	}
@@ -574,7 +574,7 @@ func (w *MentionsW) paintBox(l *paint.List, r geom.Rect) {
 	dis := w.disabled || w.box.disabled
 	rad := w.variant.frameRadii(geom.Rad(controlRadiusOf(c.ThemeFor(theme.CompInput), w.size)))
 	c.paintFrame(l, r, rad, w.box.id, frameState{
-		hover: w.boxIA.Hovered || w.edIA.Hovered, focus: c.focus == w.ed.id, disabled: dis, status: w.status, variant: string(w.variant)})
+		hover: w.boxIA.Hovered() || w.edIA.Hovered(), focus: c.focus == w.ed.id, disabled: dis, status: w.status, variant: string(w.variant)})
 }
 
 func (w *MentionsW) paintText(l *paint.List, r geom.Rect) {

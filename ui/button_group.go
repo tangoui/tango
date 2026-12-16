@@ -253,7 +253,7 @@ func (g *ButtonGroupW) paintOver(l *paint.List, _ geom.Rect) {
 		if b.grpSlot == nil || b.grpSlot.parent != g.n || b.isDisabled() {
 			continue
 		}
-		if !b.ia.Hovered && !b.ia.Pressed && !b.ia.FocusVisible {
+		if !b.ia.Hovered() && !b.ia.Pressed() && !b.ia.FocusVisible() {
 			continue
 		}
 		r := b.n.abs

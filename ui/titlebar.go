@@ -200,20 +200,20 @@ func (w *WindowControlsW) caption(info WindowFrameInfo) WindowAction {
 			switch {
 			case n.disabled:
 				col = th.TextDisabled
-			case close && ia.Pressed:
+			case close && ia.Pressed():
 				l.Fill(r, geom.Radii{}, tk.CloseActiveBg)
 				col = tk.CloseHoverColor
-			case close && ia.Hovered:
+			case close && ia.Hovered():
 				l.Fill(r, geom.Radii{}, tk.CloseHoverBg)
 				col = tk.CloseHoverColor
-			case ia.Pressed:
+			case ia.Pressed():
 				l.Fill(r, geom.Radii{}, tk.ControlActiveBg)
-			case ia.Hovered:
+			case ia.Hovered():
 				l.Fill(r, geom.Radii{}, tk.ControlHoverBg)
 			}
 			s := tk.ControlIconSize
 			c.paintIcon(l, ic, geom.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, col, 0)
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				l.Stroke(geom.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, geom.Radii{}, 2, th.FocusRing)
 			}
 		}
@@ -261,13 +261,13 @@ func (w *WindowControlsW) traffic(info WindowFrameInfo) WindowAction {
 				l.StrokePath(paint.NewPath().Circle(cx, cy, rad-0.25), paint.StrokeStyle{Width: 0.5}, tk.TrafficBorder)
 			}
 			if over && !n.disabled {
-				if ia.Pressed {
+				if ia.Pressed() {
 					l.Path(paint.NewPath().Circle(cx, cy, rad), theme.Fade(tk.TrafficGlyph, .25))
 				}
 				s := r.W * 0.7
 				icon.Draw(l, ic, geom.Rect{X: cx - s/2, Y: cy - s/2, W: s, H: s}, tk.TrafficGlyph, 0)
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				l.StrokePath(paint.NewPath().Circle(cx, cy, rad+2), paint.StrokeStyle{Width: 2}, w.th.FocusRing)
 			}
 		}

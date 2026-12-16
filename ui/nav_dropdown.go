@@ -534,7 +534,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 				tip := it.Tip
 				n.fill(semFunc(func(s *a11y.Node) { s.Description = tip }))
 			}
-			if ia.Hovered || ia.FocusVisible {
+			if ia.Hovered() || ia.FocusVisible() {
 				p.tip(n.id, it.Tip, hasKids && open)
 			}
 		}
@@ -551,7 +551,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 				}
 			}
 		}
-		if ia.Hovered && !it.Disabled && !p.st.kbd {
+		if ia.Hovered() && !it.Disabled && !p.st.kbd {
 			want := append([]string(nil), p.st.path[:min(level, len(p.st.path))]...)
 			if hasKids {
 				want = append(want, it.Key)
@@ -581,7 +581,7 @@ func (p *navMenuPopup) items(items []MenuItem, level int, parent ID) {
 			if p.dark && !el && !shad {
 				rad = geom.Rad(th.RadiusLG)
 			}
-			hov := c.Anim(id, "hover", b2f((ia.Hovered || open || ia.FocusVisible) && !it.Disabled), th.DurationFast)
+			hov := c.Anim(id, "hover", b2f((ia.Hovered() || open || ia.FocusVisible()) && !it.Disabled), th.DurationFast)
 			col := fg
 			if selected {
 				col = selFg
@@ -1277,7 +1277,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 			if prev != nil {
 				prev(l, r)
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
 		}

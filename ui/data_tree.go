@@ -721,7 +721,7 @@ func (w *TreeW) show() *TreeW {
 	if w.aName != "" {
 		w.box.n.setName(w.aName)
 	}
-	w.focusVis = ia.FocusVisible
+	w.focusVis = ia.FocusVisible()
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
 		w.handleKeys(keys)
 	}
@@ -1127,7 +1127,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 				rb.n.aTarget = title.id
 			}
 		}
-		hov := titleIA.Hovered || (w.focusVis && w.st.cursor == key)
+		hov := titleIA.Hovered() || (w.focusVis && w.st.cursor == key)
 		hovA := c.Anim(title.id, "hover", b2f(hov && !disabled), th.DurationFast)
 		if selected && !disabled {
 			st.Weight = themeWeight(tk.NodeSelectedFontWeight)
@@ -1183,7 +1183,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 		}
 	}
 	if el || w.showLine {
-		rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered || (w.focusVis && w.st.cursor == key)) && !disabled), th.DurationFast)
+		rowHov := c.Anim(rb.n.id, "hover", b2f((rowIA.Hovered() || (w.focusVis && w.st.cursor == key)) && !disabled), th.DurationFast)
 		rb.Paint(func(l *paint.List, r geom.Rect) {
 			if el {
 				if selected {

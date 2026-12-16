@@ -450,7 +450,7 @@ func (v *txView) show(kind string, opts []layout.Option) {
 		v.handlePointer()
 		n.paintClipped = v.paint
 		n.over = func(l *paint.List, r geom.Rect) {
-			if v.ia.FocusVisible {
+			if v.ia.FocusVisible() {
 				drawFocusRing(l, c.Theme, st.view, geom.Rad(c.Theme.RadiusSM))
 			}
 		}

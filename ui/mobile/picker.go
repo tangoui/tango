@@ -487,7 +487,7 @@ func wheel(c *ui.Context, th *Theme, opts []ui.Option, sel int, ih, h float32, n
 				}
 			}
 			keyPresses(c, id) // the action's synthesized keys
-		} else if ia.Focused {
+		} else if ia.Focused() {
 			for _, k := range keyPresses(c, id) {
 				switch k {
 				case input.KeyDown, input.KeyRight:
@@ -565,7 +565,7 @@ func wheel(c *ui.Context, th *Theme, opts []ui.Option, sel int, ih, h float32, n
 			lay := text.Shape(opts[i].Label, fs, text.Options{MaxWidth: r.W - 8, MaxLines: 1, Ellipsis: true})
 			l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, y+(ih-lay.Height)/2), lay.Glyphs, col)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r)
 		}
 	})

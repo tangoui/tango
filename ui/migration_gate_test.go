@@ -17,7 +17,7 @@ func TestInteractionReadsGoThroughAccessors(t *testing.T) {
 	untrackedFiles := []string{"runner.go", "focus.go", "hover.go", "scope_input.go", "damage.go", "a11y_tree.go"}
 	untrackedFuncs := []string{
 		"afterFrame", "processEvents", "capPress", "capMove", "capCancel",
-		"capMoveUnheld", "hotHitIndex", "imeEdits", "sendTextInput", "edgeAt",
+		"capMoveUnheld", "hotHitIndex", "imeEdits", "sendTextInput", "edgeAt", "interact",
 	}
 	fields := []string{"focus", "hot", "active", "pointer", "focusVisible"}
 	entries, err := os.ReadDir(".")

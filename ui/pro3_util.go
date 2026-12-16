@@ -27,11 +27,11 @@ func pro3IconBtn(c *Context, label string, ic *icon.Icon, size float32) bool {
 	ia := c.interact(n, true, input.CursorPointer)
 	n.paint = func(l *paint.List, r geom.Rect) {
 		ink := th.TextTertiary
-		if ia.Hovered {
+		if ia.Hovered() {
 			ink = th.Primary.Hover
 			l.Fill(r, geom.Rad(th.RadiusSM), th.FillTertiary)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 		g := float32(14)

@@ -127,7 +127,7 @@ func (w *InputNumberW) layoutParts() {
 			switch {
 			case w.box.disabled || w.atLimit(up):
 				col = tk.HandleDisabledColor
-			case ia.Hovered:
+			case ia.Hovered():
 				col = tk.SideHandleHoverColor
 			}
 			is := tk.SideHandleFontSize

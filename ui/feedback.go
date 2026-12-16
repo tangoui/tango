@@ -717,11 +717,11 @@ func (a *AlertW) closeButton(lk alertLook) {
 				col = a.th.TextDisabled
 			case dark:
 				col = fg
-			case ia.Hovered:
+			case ia.Hovered():
 				col = tk.CloseHoverColor
 			}
 			t.Color(col)
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				th := a.th
 				b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(th.RadiusSM)) })
 			}
@@ -1419,7 +1419,7 @@ func modalCloseButton(c *Context, tk *theme.ModalToken) bool {
 		ib.NoHoverBg() // Element headerbtn / shadcn: transparent
 	}
 	switch {
-	case tk.CloseHoverColor.A > 0 && (ib.Hovered() || ib.ia.FocusVisible):
+	case tk.CloseHoverColor.A > 0 && (ib.Hovered() || ib.ia.FocusVisible()):
 		ib.Color(tk.CloseHoverColor) // Element primary, shadcn opacity-100
 	case tk.CloseIconColor.A > 0:
 		ib.Color(tk.CloseIconColor)
@@ -1445,12 +1445,12 @@ func navIconButton(c *Context, g *icon.Icon, label string) Interaction {
 	ia := c.interact(n, true, input.CursorPointer)
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
-		h := c.Anim(id, "hover", b2f(ia.Hovered), th.DurationMid)
+		h := c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		if h > 0 {
 			l.Fill(r, geom.Rad(th.RadiusSM), theme.Fade(th.BgTextHover, float64(h)))
 		}
 		c.paintIcon(l, g, r.Expand(-4), theme.Lerp(th.TextTertiary, th.Text, h), 0)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
 	}
@@ -1852,7 +1852,7 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 			c.touch()
 		}
 	}
-	if ia.Focused {
+	if ia.Focused() {
 		target, moved := size, false
 		if act, _, ok := c.A11yAction(n.id); ok && (act == a11y.Increment || act == a11y.Decrement) {
 			c.KeysFor(n.id) // the synthetic arrow key of the action
@@ -1926,7 +1926,7 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 	}
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
-		on := c.Anim(id, "hover", b2f(ia.Hovered || c.Dragging(id)), th.DurationMid)
+		on := c.Anim(id, "hover", b2f(ia.Hovered() || c.Dragging(id)), th.DurationMid)
 		if on > 0.01 {
 			w := tk.ResizeLineSize
 			col := tk.ResizeLineColor
@@ -1947,7 +1947,7 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 			}
 			l.Fill(lr, geom.Rad(0), col)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(0))
 		}
 	}
@@ -1968,7 +1968,7 @@ func (d *DrawerW) header() {
 		if shad || th.UsesElementPlusControls() {
 			ib.NoHoverBg()
 		}
-		if th.UsesElementPlusControls() && (ib.Hovered() || ib.ia.Focused) {
+		if th.UsesElementPlusControls() && (ib.Hovered() || ib.ia.Focused()) {
 			ib.Color(th.Primary.Base)
 		} else if tk.CloseIconColor.A > 0 {
 			ib.Color(tk.CloseIconColor)

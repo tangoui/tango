@@ -889,7 +889,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			}
 			c.touch()
 		}
-		if ia.Hovered && w.hoverExpand && hasKids && !expanded {
+		if ia.Hovered() && w.hoverExpand && hasKids && !expanded {
 			expand()
 		}
 		if ia.Clicked {
@@ -932,7 +932,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			shadPaintTreeItem(c, th, l, r, shadTreeLook{
 				hiBg: hi, hiCol: tk.OptionSelectedColor, muted: tk.ExpandIconColor,
 				label: o.Label, x: x,
-				highlight: expanded || (selected && !hasKids) || ia.Hovered, disabled: o.Disabled,
+				highlight: expanded || (selected && !hasKids) || ia.Hovered(), disabled: o.Disabled,
 				chevron: hasKids, chevronAt: r.Right() - 8 - shadTreeIcon, chevronR: true, expanded: false, loading: loading,
 				checkbox: multi, checked: all, half: some && !all,
 				selected: selected && (!hasKids || w.changeOnSelect), padR: padR,
@@ -951,7 +951,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 		case el:
 			// The active path is marked by its color; the fill follows
 			// the pointer only.
-			if ia.Hovered {
+			if ia.Hovered() {
 				l.Fill(r, rad, tk.OptionHoverBg)
 			}
 			if active || (multi && some) || selected {
@@ -961,7 +961,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			if active {
 				l.Fill(r, rad, tk.OptionSelectedBg)
 				col, wt = tk.OptionSelectedColor, themeWeight(tk.OptionSelectedFontWeight)
-			} else if ia.Hovered {
+			} else if ia.Hovered() {
 				l.Fill(r, rad, tk.OptionHoverBg)
 			}
 		}

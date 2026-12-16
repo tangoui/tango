@@ -188,7 +188,7 @@ func (g *ProFormGroupW) header(folded bool, st *pro4GroupState) bool {
 			c.touch()
 		}
 		hd.PaintOver(func(l *paint.List, r geom.Rect) {
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
 		})

@@ -292,7 +292,7 @@ func (w *SegmentedW) build() {
 			w.pick(i)
 			c.SetFocus(w.n.id)
 		}
-		if ia.Hovered && i < len(w.tips) && w.tips[i] != "" {
+		if ia.Hovered() && i < len(w.tips) && w.tips[i] != "" {
 			if ar, ok := c.anchorRect(it.id); ok {
 				typoTip(c, it.id, ar, w.tips[i])
 			}
@@ -412,10 +412,10 @@ func (w *SegmentedW) paintItem(l *paint.List, r geom.Rect, i int, ia Interaction
 		}
 	case sel:
 		col = fgSel
-	case ia.Pressed && th.UsesElementPlusControls():
+	case ia.Pressed() && th.UsesElementPlusControls():
 		col = w.tk.ItemHoverColor
 		l.Fill(r, geom.Rad(inner), w.tk.ItemActiveBg)
-	case ia.Hovered:
+	case ia.Hovered():
 		col = w.tk.ItemHoverColor
 		h := c.Anim(w.items[i].id, "seg-h", 1, th.DurationMid)
 		l.Fill(r, geom.Rad(inner), theme.Fade(hoverBg, float64(h)))
@@ -447,7 +447,7 @@ func (w *SegmentedW) paintItem(l *paint.List, r geom.Rect, i int, ia Interaction
 }
 
 func (w *SegmentedW) paintOver(l *paint.List, r geom.Rect) {
-	if !w.ia.FocusVisible {
+	if !w.ia.FocusVisible() {
 		return
 	}
 	sel := w.selected()

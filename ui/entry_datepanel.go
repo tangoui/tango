@@ -209,7 +209,7 @@ func (f *dtField) paintFrame(l *paint.List, r geom.Rect) {
 	if f.variant == "underlined" {
 		rad = geom.Radii{}
 	}
-	hover := f.ia.Hovered || f.eia.Hovered
+	hover := f.ia.Hovered() || f.eia.Hovered()
 	c.paintFrame(l, r, rad, f.n.id, frameState{hover: hover, focus: f.st.pop.open || f.focused(), disabled: dis, status: f.status, variant: f.variant})
 	is := float32(14)
 	iy := r.Y + (r.H-is)/2
@@ -305,14 +305,14 @@ func dtTextBtn(c *Context, label string, primary bool) bool {
 		if primary {
 			col = th.Primary.Base
 		}
-		if ia.Hovered {
+		if ia.Hovered() {
 			col = th.Primary.Hover
 		}
 		if n.disabled {
 			col = th.TextDisabled
 		}
 		entText(c, l, label, r.X+5, r, fs, wt, col, 0)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, th.RadiusSM)
 		}
 	}

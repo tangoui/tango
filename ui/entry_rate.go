@@ -294,7 +294,7 @@ func (w *RateW) finish() {
 		w.set(v)
 	}
 	r, ok := c.rects[w.n.id]
-	if ok && w.ia.Hovered {
+	if w.ia.Hovered() && ok {
 		w.hoverVal = w.valueAt(r, c.pointerPos().X)
 		if i := int(math.Ceil(w.hoverVal)) - 1; i >= 0 && i < len(w.tips) && w.tips[i] != "" {
 			s, g := w.starSize(), w.gap()
@@ -378,7 +378,7 @@ func (w *RateW) paint(l *paint.List, r geom.Rect) {
 	}
 	v := w.val.Get(w.c)
 	hv := w.hoverVal
-	if hv == 0 && !w.dis() && w.ia.Hovered {
+	if hv == 0 && !w.dis() && w.ia.Hovered() {
 		hv = w.valueAt(r, c.pointer.X)
 	}
 	if hv > 0 {
@@ -417,7 +417,7 @@ func (w *RateW) paint(l *paint.List, r geom.Rect) {
 			w.drawStar(l, sr, i, off, false)
 		}
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		fw := float32(w.count)*s + float32(w.count-1)*g
 		full := in.Rect(0, y, fw, s)
 		entFocusRing(c, l, full, 4)

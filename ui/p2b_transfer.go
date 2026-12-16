@@ -194,7 +194,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 		}
 	})
 	n.paint = func(l *paint.List, r geom.Rect) {
-		if ia.Hovered && !off && tk.ItemHoverBg.A > 0 {
+		if ia.Hovered() && !off && tk.ItemHoverBg.A > 0 {
 			l.Fill(r, geom.Rad(tk.ItemBorderRadius), tk.ItemHoverBg)
 		}
 		if c.focus == n.id && c.focusVisible {

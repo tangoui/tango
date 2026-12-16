@@ -29,6 +29,7 @@ type rscope struct {
 	body             func()
 	props            any
 	inputReads       inputReads
+	nodeReads        []nodeRead
 	purity           purityScope
 	hooks            []hookSlot
 	hookIndex        int
@@ -131,6 +132,7 @@ func (s *rscope) retainSlots(oldHost, host *node, offset int) {
 
 func (c *Context) beginScope(s *rscope) {
 	c.clearInputReads(s)
+	c.clearNodeReads(s)
 	s.hookIndex = 0
 	s.runs++
 	s.log.clear()
@@ -310,6 +312,7 @@ func (s *rscope) dispose(c *Context) {
 	}
 	s.modelWakes = nil
 	c.clearInputReads(s)
+	c.clearNodeReads(s)
 	for _, child := range s.kidByID {
 		child.dispose(c)
 	}

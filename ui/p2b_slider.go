@@ -747,7 +747,7 @@ func (w *SliderW) tooltips() {
 	}
 	for i := 0; i < w.handles(); i++ {
 		h := w.thumbs[i]
-		show := w.tipMode > 0 || (w.tia[i].Hovered && w.st.grab < 0) || w.st.grab == i ||
+		show := w.tipMode > 0 || (w.tia[i].Hovered() && w.st.grab < 0) || w.st.grab == i ||
 			(w.st.drag == i && c.Dragging(w.n.id)) || (c.focusID() == h.id && c.isFocusVisible())
 		if !show {
 			continue
@@ -847,9 +847,9 @@ func (w *SliderW) paint(l *paint.List, r geom.Rect) {
 	el := th.Flavor == theme.Element
 	shad := th.Flavor == theme.StyleShadcn
 	dis := w.off()
-	hov := w.ia.Hovered || c.Dragging(w.n.id)
+	hov := w.ia.Hovered() || c.Dragging(w.n.id)
 	for i := 0; i < w.handles(); i++ {
-		hov = hov || w.tia[i].Hovered || c.Dragging(w.thumbs[i].id)
+		hov = hov || w.tia[i].Hovered() || c.Dragging(w.thumbs[i].id)
 	}
 	railH := tk.RailSize
 	railC, trackC := tk.RailBg, tk.TrackBg
@@ -961,7 +961,7 @@ func (w *SliderW) paintHandle(l *paint.List, p geom.Point, i int, trackC theme.C
 	c, th, tk := w.c, w.th, w.tk
 	h := w.thumbs[i]
 	ia := w.tia[i]
-	act := (ia.Hovered && w.st.grab < 0) || w.st.grab == i || (w.st.drag == i && c.Dragging(w.n.id))
+	act := (ia.Hovered() && w.st.grab < 0) || w.st.grab == i || (w.st.drag == i && c.Dragging(w.n.id))
 	focus := c.focus == h.id
 	dis := w.off()
 	switch th.Flavor {

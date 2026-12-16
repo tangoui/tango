@@ -831,16 +831,16 @@ func (p *ProTableW[T]) toolIcon(tip string, ic *icon.Icon, on, popup bool) (bool
 	ia := c.interact(n, true, input.CursorPointer)
 	n.paint = func(l *paint.List, r geom.Rect) {
 		col := th.Text
-		if ia.Hovered || on || ia.FocusVisible {
+		if ia.Hovered() || on || ia.FocusVisible() {
 			l.Fill(r, geom.Rad(th.RadiusSM), th.FillSecondary)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.Primary.Base)
 		}
 		ir := geom.Rect{X: r.X + 6, Y: r.Y + 6, W: 16, H: 16}
 		icon.Draw(l, ic, ir, col, 0)
 	}
-	if ia.Hovered && !on {
+	if ia.Hovered() && !on {
 		tf := &tblFrame{c: c, th: th, el: th.Flavor == theme.Element}
 		tf.tip(n.id, tip, false)
 		tf.flushTips()
@@ -872,7 +872,7 @@ func (p *ProTableW[T]) densityMenu(anchor ID) {
 				curIdx = i
 				b.A11yState(a11y.Checked)
 				b.Bg(th.Primary.Bg).Radius(th.RadiusSM)
-			case ia.Hovered || ia.FocusVisible:
+			case ia.Hovered() || ia.FocusVisible():
 				b.Bg(th.ItemHoverBg).Radius(th.RadiusSM)
 			}
 			if ia.Clicked {
@@ -1086,7 +1086,7 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 		}
 		h.paint = func(l *paint.List, r geom.Rect) {
 			icon.Draw(l, icon.Holder, r, th.TextTertiary, 0)
-			if hia.FocusVisible {
+			if hia.FocusVisible() {
 				l.Stroke(r.Expand(1), geom.Rad(th.RadiusSM), 2, th.Primary.Base)
 			}
 		}
@@ -1108,16 +1108,16 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 				c.touch()
 			}
 			n.paint = func(l *paint.List, r geom.Rect) {
-				if !hov && !ia.Hovered && !ia.FocusVisible {
+				if !hov && !ia.Hovered() && !ia.FocusVisible() {
 					return
 				}
 				col := th.TextTertiary
-				if ia.Hovered || ia.FocusVisible {
+				if ia.Hovered() || ia.FocusVisible() {
 					col = th.Primary.Base
 				}
 				icon.Draw(l, ic, r.Inset(geom.All(3)), col, 0)
 			}
-			if ia.Hovered {
+			if ia.Hovered() {
 				tf := &tblFrame{c: c, th: th, el: th.Flavor == theme.Element}
 				tf.tip(n.id, tip, false)
 				tf.flushTips()

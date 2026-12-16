@@ -46,7 +46,7 @@ func codeHeader(c *Context, title string, copyable, copied bool, style CodeHeade
 		button.Semantics(a11y.RoleButton, loc.Markdown.CopyCode).Radius(4)
 		ia := c.interact(button.n, true, input.CursorPointer)
 		fg := th.TextSecondary
-		if ia.Hovered || ia.FocusVisible {
+		if ia.Hovered() || ia.FocusVisible() {
 			button.Bg(th.FillSecondary)
 			fg = th.Text
 		}

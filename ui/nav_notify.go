@@ -68,6 +68,9 @@ func (m *toast) hover(c *Context, over bool) {
 	case !over && !m.pausedAt.IsZero():
 		m.paused += c.now.Sub(m.pausedAt)
 		m.pausedAt = time.Time{}
+		if m.dur < navForever {
+			c.WakeAt(c.now.Add(m.dur - m.elapsed(c.now)))
+		}
 	}
 }
 
@@ -362,8 +365,12 @@ func renderMessages(c *Context) {
 		}
 		if e < m.dur+fade {
 			keep = append(keep, m)
-			if m.dur < navForever && m.pausedAt.IsZero() && e < m.dur {
-				c.WakeAt(c.now.Add(m.dur - e))
+			if m.dur < navForever && m.pausedAt.IsZero() {
+				at := m.dur
+				if e >= at {
+					at += fade
+				}
+				c.WakeAt(c.now.Add(at - e))
 			}
 			continue
 		}
@@ -1061,7 +1068,7 @@ func noteSem(c *Context, card *Box, n *navNote, title, desc, status string) {
 	}
 	if n.cfg.OnClick != nil {
 		ia := card.Focusable(input.CursorPointer)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			th := c.Theme
 			prev := card.n.over
 			card.n.over = func(l *paint.List, r geom.Rect) {

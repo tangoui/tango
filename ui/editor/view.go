@@ -276,7 +276,7 @@ func View(c *ui.Context, st *State) *ViewW {
 	if w.opts.AnimateFoldingControls && w.foldControlsShown() && w.opts.foldingControls() == FoldingControlsMouseOver {
 		p, in := c.Pointer()
 		target := float32(0)
-		if in && w.ia.Hovered && w.vs.gutter.Contains(p) {
+		if in && w.ia.Hovered() && w.vs.gutter.Contains(p) {
 			target = 1
 		}
 		w.foldOpacity = c.Anim(w.box.ID(), "fold-controls", target, 500*time.Millisecond)
@@ -466,7 +466,7 @@ func (w *ViewW) keymap() *keymap.Keymap {
 }
 
 // active reports whether the view has keyboard focus in an active window.
-func (w *ViewW) active() bool { return w.ia.Focused && w.c.WindowFocused() }
+func (w *ViewW) active() bool { return w.ia.Focused() && w.c.WindowFocused() }
 
 // Layout applies layout options to the view's box (it grows by default).
 func (w *ViewW) Layout(opts ...layout.Option) *ViewW { w.box.Style(opts...); return w }
@@ -480,7 +480,7 @@ func (w *ViewW) Box() *ui.Box { return w.box }
 func (w *ViewW) Changed() bool { w.finish(); return w.changed }
 
 // Focused reports whether the view has keyboard focus.
-func (w *ViewW) Focused() bool { return w.ia.Focused }
+func (w *ViewW) Focused() bool { return w.ia.Focused() }
 
 func (w *ViewW) measure(maxW, maxH float32) geom.Size {
 	sz := geom.Size{W: 400, H: 300}

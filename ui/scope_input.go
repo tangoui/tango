@@ -24,6 +24,7 @@ const (
 	readSafeArea
 	readKeyboard
 	readWindowFocus
+	readPointerMods
 	inputReadCount = iota
 )
 
@@ -52,18 +53,103 @@ func (c *Context) isFocusVisible() bool {
 	return c.focusVisible
 }
 
-func (c *Context) nodeInteraction(n *node) (hovered, pressed, focused, focusVisible bool) {
-	// Input routing already dirties the node's owner. Track the shared
-	// interaction state when a caller is querying a node in another scope.
-	if n.rs != nil && n.rs != c.rs {
-		c.readInput(readFocus | readHot | readActive | readPointerPos)
+type visualRead uint8
+
+const (
+	nodeHover visualRead = iota
+	nodePress
+	nodeFocus
+	nodeFocusVisible
+	visualReadCount
+)
+
+type nodeRead struct {
+	id   ID
+	kind visualRead
+}
+
+type visualReaders struct {
+	scopes map[*rscope]struct{}
+	value  bool
+}
+
+func (c *Context) nodeState(kind visualRead, id ID) bool {
+	switch kind {
+	case nodeHover:
+		return c.hovered(id)
+	case nodePress:
+		return c.active == id && c.hot == id
+	case nodeFocus:
+		return c.focus == id
+	default:
+		return c.focus == id && c.focusVisible
 	}
-	focused = c.focus == n.id
-	return c.hovered(n.id), c.active == n.id && c.hot == n.id, focused, focused && c.focusVisible
+}
+
+func (c *Context) readNodeState(kind visualRead, id ID, value bool) {
+	if c.recording == nil && !c.renderingGlobals {
+		return
+	}
+	nodes := c.nodeReaders[kind]
+	if nodes == nil {
+		nodes = make(map[ID]*visualReaders)
+		c.nodeReaders[kind] = nodes
+	}
+	readers := nodes[id]
+	if readers == nil {
+		readers = &visualReaders{scopes: make(map[*rscope]struct{}), value: value}
+		nodes[id] = readers
+	}
+	if _, exists := readers.scopes[c.rs]; !exists {
+		readers.scopes[c.rs] = struct{}{}
+		c.rs.nodeReads = append(c.rs.nodeReads, nodeRead{id, kind})
+	}
+}
+
+func (c *Context) clearNodeReads(s *rscope) {
+	for _, read := range s.nodeReads {
+		nodes := c.nodeReaders[read.kind]
+		readers := nodes[read.id]
+		delete(readers.scopes, s)
+		if len(readers.scopes) == 0 {
+			delete(nodes, read.id)
+		}
+	}
+	s.nodeReads = s.nodeReads[:0]
+}
+
+func (c *Context) dirtyNodeReaders(kind visualRead, id ID, readers *visualReaders) bool {
+	value := c.nodeState(kind, id)
+	if value == readers.value {
+		return false
+	}
+	readers.value = value
+	for s := range readers.scopes {
+		s.obs.MarkDirty()
+	}
+	return true
+}
+
+func (c *Context) dirtyHoverReaders() (marked bool) {
+	for id, readers := range c.nodeReaders[nodeHover] {
+		marked = c.dirtyNodeReaders(nodeHover, id, readers) || marked
+	}
+	return marked
+}
+
+func (c *Context) dirtyVisualNodes(kind visualRead, a, b ID) (marked bool) {
+	nodes := c.nodeReaders[kind]
+	if readers := nodes[a]; readers != nil {
+		marked = c.dirtyNodeReaders(kind, a, readers)
+	}
+	if readers := nodes[b]; b != a && readers != nil {
+		marked = c.dirtyNodeReaders(kind, b, readers) || marked
+	}
+	return marked
 }
 
 func (c *Context) readInput(read inputReads) {
-	if c.recording == nil {
+	if c.recording == nil && !c.renderingGlobals {
 		return
 	}
 	for pending := read &^ c.rs.inputReads; pending != 0; pending &= pending - 1 {
@@ -119,8 +205,10 @@ func (c *Context) changeFocus(id ID) bool {
 	if c.focus == id {
 		return false
 	}
-	c.dirtyOwners(c.focus, id)
+	old := c.focus
 	c.focus = id
+	c.dirtyVisualNodes(nodeFocus, old, id)
+	c.dirtyVisualNodes(nodeFocusVisible, old, id)
 	c.dirtyReaders(readFocus)
 	return true
 }
@@ -128,7 +216,7 @@ func (c *Context) changeFocus(id ID) bool {
 func (c *Context) setFocusVisible(visible bool) {
 	if c.focusVisible != visible {
 		c.focusVisible = visible
-		c.dirtyOwners(c.focus)
+		c.dirtyVisualNodes(nodeFocusVisible, c.focus, c.focus)
 		c.dirtyReaders(readFocus)
 	}
 }
@@ -136,23 +224,31 @@ func (c *Context) setFocusVisible(visible bool) {
 type eventTargets struct {
 	hot, active, focus ID
 	focusVisible       bool
+	mods               input.Modifiers
 }
 
 func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 	c := r.c
+	if old.mods != c.pointerMods {
+		c.dirtyReaders(readPointerMods)
+	}
 	if old.hot != c.hot {
-		c.dirtyOwners(old.hot, c.hot)
 		c.dirtyReaders(readHot)
 	}
 	if old.focus != c.focus || old.focusVisible != c.focusVisible {
-		c.dirtyOwners(old.focus, c.focus)
+		c.dirtyVisualNodes(nodeFocus, old.focus, c.focus)
+		c.dirtyVisualNodes(nodeFocusVisible, old.focus, c.focus)
 		c.dirtyReaders(readFocus)
 	}
 	if old.active != c.active {
 		c.dirtyReaders(readActive)
 	}
+	if old.active != c.active || old.hot != c.hot {
+		c.dirtyVisualNodes(nodePress, old.active, c.active)
+	}
 	switch event := e.(type) {
 	case input.Pointer:
+		c.dirtyHoverReaders()
 		if event.Kind == input.Move || event.Kind == input.Leave {
 			c.dirtyOwners(old.active, c.active)
 			c.dirtyReaders(readPointerPos)

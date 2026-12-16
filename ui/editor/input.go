@@ -241,7 +241,7 @@ type imeCommit struct{ input.TextInput }
 func (w *ViewW) collect() {
 	c, id, vs := w.c, w.box.ID(), w.vs
 	p := &vs.pend
-	if !w.ia.Focused {
+	if !w.ia.Focused() {
 		// Losing focus cancels the composition: nothing is written, the
 		// text input client goes off (WantTextInput is not called).
 		if vs.comp != "" {

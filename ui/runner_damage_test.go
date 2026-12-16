@@ -622,7 +622,7 @@ func TestScrollShiftStickyHeaderDamaged(t *testing.T) {
 	}
 	// Input makes the frame build twice; the shift re-declared by the
 	// final pass survives.
-	g.r.HandleEvent(input.Pointer{Kind: input.Move, Pos: geom.Pt(390, 290)})
+	g.r.HandleEvent(input.Pointer{Kind: input.Press, Button: input.ButtonLeft, Pos: geom.Pt(390, 290)})
 	g.frame(t)
 	if _, sc := hints(g.r); len(sc) != 1 {
 		t.Fatalf("rebuilt frame lost its shift: %v", sc)

@@ -368,11 +368,11 @@ func dtTimeColumnsLTR(c *Context, val *time.Time, cfg dtTimeCfg, st *dtTimeState
 							}
 							if tk.TimeCellActiveBg.A > 0 {
 								l.Fill(in, rad, tk.TimeCellActiveBg)
-							} else if ia.Hovered {
+							} else if ia.Hovered() {
 								l.Fill(in, rad, tk.TimeCellHoverBg)
 							}
 							col, wt = tk.TimeCellActiveColor, dtWeight(tk.TimeCellActiveFontWeight)
-						case ia.Hovered:
+						case ia.Hovered():
 							l.Fill(in, rad, tk.TimeCellHoverBg)
 						}
 						lay := text.Shape(label, c.style(fs, wt), text.Options{NoWrap: true})
@@ -472,7 +472,7 @@ func timePanel(c *Context, val *Signal[time.Time]) *TimePanelW {
 	w.ia = c.interact(w.n, true, input.CursorDefault)
 	w.n.setRole(a11y.RoleGroup).setName(c.Locale().SelectTime).fill(w)
 	w.n.over = func(l *paint.List, r geom.Rect) {
-		if w.ia.FocusVisible {
+		if w.ia.FocusVisible() {
 			entFocusRing(c, l, r, c.Theme.RadiusSM)
 		}
 	}

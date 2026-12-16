@@ -184,7 +184,7 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	w.sizeTo(cols, rows, m)
 	vs.cache.fit(2 * cols * rows)
 	exited, _ := w.t.Exited()
-	focused := w.ia.Focused && c.WindowFocused()
+	focused := w.ia.Focused() && c.WindowFocused()
 
 	var links []effect
 	if !w.done {
@@ -609,7 +609,7 @@ func (w *ViewW) paintCursor(f *frame, snap *vt.Snapshot, focused bool, echo echo
 		key.x, key.n = cx, max(int(cell.Width), 1)
 	}
 	rect := f.cellRect(key.x, key.x+key.n, top)
-	if w.ia.Focused && (w.t.remote == nil || key.vy >= 0) {
+	if w.ia.Focused() && (w.t.remote == nil || key.vy >= 0) {
 		w.c.WantTextInput(rect)
 	}
 	if key.vy < 0 {

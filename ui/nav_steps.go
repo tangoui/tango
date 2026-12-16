@@ -581,7 +581,7 @@ func (s *StepsW) navItem(i int) {
 	cur := i == s.current
 	n.paint = func(l *paint.List, r geom.Rect) {
 		st := s.statusOf(i)
-		hov := clickable && ia.Hovered && !cur
+		hov := clickable && ia.Hovered() && !cur
 		k := s.colors(st, hov)
 		cw := contentW()
 		x := r.X + (r.W-cw)/2
@@ -665,7 +665,7 @@ func (s *StepsW) navItem(i int) {
 				l.Fill(geom.Rect{X: r.X + (r.W-w)/2, Y: r.Bottom() - 2, W: w, H: 2}, geom.Radii{}, tk.NavInkBarColor)
 			}
 		}
-		if clickable && ia.FocusVisible {
+		if clickable && ia.FocusVisible() {
 			l.Stroke(r.Expand(-1), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
 	}
@@ -788,7 +788,7 @@ func (s *StepsW) item(i int) {
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
 		st := s.statusOf(i)
-		hov := clickable && ia.Hovered && i != s.current
+		hov := clickable && ia.Hovered() && i != s.current
 		k := s.colors(st, hov)
 		_ = c.Anim(id, "hover", b2f(hov), th.DurationMid)
 		var ir geom.Rect
@@ -969,7 +969,7 @@ func (s *StepsW) item(i int) {
 			lx := endX + 16
 			l.Fill(pr(geom.Rect{X: lx, Y: ty + tst.LineHeight/2, W: max(0, r.Right()+16-lx), H: 1}), geom.Radii{}, k.tail)
 		}
-		if clickable && ia.FocusVisible {
+		if clickable && ia.FocusVisible() {
 			l.Stroke(r.Expand(2), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
 	}
@@ -1038,7 +1038,7 @@ func (s *StepsW) inlineItem(i int) {
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		st := s.statusOf(i)
-		hov := clickable && ia.Hovered && i != s.current
+		hov := clickable && ia.Hovered() && i != s.current
 		k := s.colors(st, hov)
 		under := th.BgContainer
 		if hov {
@@ -1068,7 +1068,7 @@ func (s *StepsW) inlineItem(i int) {
 		s.paintDot(l, ir, d, s.markColor(st, k), i, st)
 		tl := text.Shape(it.Title, tst, c.textOpts(text.Options{NoWrap: true, Ellipsis: true, MaxWidth: max(0, r.W-2*tk.InlinePaddingX)}))
 		l.Glyphs(geom.Pt(r.X+(r.W-tl.Width)/2, cy+dotRow/2+2), tl.Glyphs, k.title)
-		if clickable && ia.FocusVisible {
+		if clickable && ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(tk.InlineRadius))
 		}
 	}
@@ -1109,7 +1109,7 @@ func (s *StepsW) panelItem(i int) {
 	n.ln.Grow, n.ln.Shrink, n.ln.MinW = 1, 1, 0
 	n.paint = func(l *paint.List, r geom.Rect) {
 		st := s.statusOf(i)
-		hov := clickable && ia.Hovered && i != s.current
+		hov := clickable && ia.Hovered() && i != s.current
 		k := s.colors(st, hov)
 		bg := tk.PanelBg
 		switch {
@@ -1166,7 +1166,7 @@ func (s *StepsW) panelItem(i int) {
 			dl := text.Shape(it.Description, dst, c.textOpts(text.Options{NoWrap: true, Ellipsis: true, MaxWidth: maxW}))
 			l.Glyphs(geom.Pt(sp.X(tx, dl.Width), ty+tst.LineHeight), dl.Glyphs, k.desc)
 		}
-		if clickable && ia.FocusVisible {
+		if clickable && ia.FocusVisible() {
 			drawFocusRing(l, th, r, rad)
 		}
 	}

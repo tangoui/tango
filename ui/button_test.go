@@ -280,7 +280,7 @@ func TestButtonGroupColorFocus(t *testing.T) {
 		t.Fatalf("keyboard clicks %d", clicks)
 	}
 	// The focused button's ring is drawn by the group over its neighbours.
-	if !b.ia.FocusVisible {
+	if !b.ia.FocusVisible() {
 		t.Fatal("b not focus-visible")
 	}
 	l := d.Runner().List()

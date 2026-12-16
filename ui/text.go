@@ -465,10 +465,10 @@ func Link(c *Context, s string) *LinkW {
 			col = t.col
 		default:
 			base, hoverCol, active := lw.colors(th, tk)
-			if lw.ia.Pressed {
+			if lw.ia.Pressed() {
 				col = active
 			} else {
-				hover = c.Anim(id, "hover", b2f(lw.ia.Hovered), th.DurationMid)
+				hover = c.Anim(id, "hover", b2f(lw.ia.Hovered()), th.DurationMid)
 				col = theme.Lerp(base, hoverCol, hover)
 			}
 		}
@@ -483,7 +483,7 @@ func Link(c *Context, s string) *LinkW {
 		t.under = t.under || lw.shownUnderline()
 		t.paintCol(l, tr, col)
 		t.under = under
-		if lw.ia.FocusVisible {
+		if lw.ia.FocusVisible() {
 			if th.Flavor == theme.StyleShadcn {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			} else {
@@ -525,7 +525,7 @@ func (lw *LinkW) underlined(tk *theme.TypographyToken, hovered bool) bool {
 // shownUnderline reports whether the link is underlined now: never on
 // hover when disabled (Element is-hover-underline needs !disabled).
 func (lw *LinkW) shownUnderline() bool {
-	hovered := (lw.ia.Hovered || lw.ia.Pressed) && !lw.disabled && !lw.n.disabled
+	hovered := (lw.ia.Hovered() || lw.ia.Pressed()) && !lw.disabled && !lw.n.disabled
 	return lw.underlined(lw.tk, hovered)
 }
 
@@ -584,7 +584,7 @@ func (lw *LinkW) semantics(s *a11y.Node) {
 }
 
 // Hovered reports hover.
-func (lw *LinkW) Hovered() bool { return lw.ia.Hovered }
+func (lw *LinkW) Hovered() bool { return lw.ia.Hovered() }
 
 // ---------------------------------------------------------------------------
 

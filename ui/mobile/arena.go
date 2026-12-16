@@ -319,8 +319,8 @@ func touchAs(c *ui.Context, b *ui.Box, mode touchMode) Press {
 			ia = b.Focusable(input.CursorPointer)
 			// Pointer presses clear FocusVisible: a visible-focus click is
 			// Enter / Space.
-			key = ia.Clicked && ia.FocusVisible
-			if ia.FocusVisible {
+			key = ia.Clicked && ia.FocusVisible()
+			if ia.FocusVisible() {
 				b.PaintOver(focusRing(ThemeOf(c)))
 			}
 		case touchPointer:

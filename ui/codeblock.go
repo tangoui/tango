@@ -378,7 +378,7 @@ func (w *CodeBlockW) build() {
 				focused := false
 				d.Body(func() {
 					b := IconButton(c, copyIcon, loc.Markdown.CopyCode).Size(24, 14)
-					focused = b.ia.Focused
+					focused = b.ia.Focused()
 					if b.Clicked() {
 						copyNow()
 					}

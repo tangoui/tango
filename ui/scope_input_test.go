@@ -51,7 +51,7 @@ func TestTypingInScopeRerunsOnlyThatScope(t *testing.T) {
 func TestHoverRerunsOwnerNotSibling(t *testing.T) {
 	var ra, rb int
 	d := NewDriver(func(c *Context) {
-		Scope(c, "a", func() { ra++; Button(c, "A") })
+		Scope(c, "a", func() { ra++; Button(c, "A").Hovered() })
 		Scope(c, "b", func() { rb++; Button(c, "B") })
 	}, DriverOptions{})
 	defer d.Runner().Close()

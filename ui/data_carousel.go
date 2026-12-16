@@ -246,7 +246,7 @@ func (w *CarouselW) Show() *Box {
 	} else {
 		ia = box.Interact(input.CursorDefault)
 	}
-	hover := ia.Hovered || c.hovered(box.n.id)
+	hover := ia.Hovered() || c.hovered(box.n.id)
 	goTo := func(seq int) {
 		if w.noLoop {
 			seq = max(0, min(seq, w.n-1))
@@ -258,7 +258,7 @@ func (w *CarouselW) Show() *Box {
 			c.touch()
 		}
 	}
-	if ia.Focused {
+	if ia.Focused() {
 		for _, k := range navKeys(c, box.n.id) {
 			// Horizontal arrows are visual: in RTL Left shows the next
 			// slide (slides run right to left).
@@ -607,14 +607,14 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 			ia := c.interact(n, true, input.CursorPointer)
 			n.setRole(a11y.RoleTab).setName(loc.Slide(i+1, w.n)).setState(a11y.Selectable).stateIf(active, a11y.Selected|a11y.Current)
 			nodes = append(nodes, n)
-			if (ia.Clicked || w.hoverTrg && ia.Hovered && !n.disabled) && !active {
+			if (ia.Clicked || w.hoverTrg && ia.Hovered() && !n.disabled) && !active {
 				d := i - cur
 				goTo(seq + d)
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r.Inset(n.ln.Padding), geom.Radii{}) }
 			}
-			hov := ia.Hovered
+			hov := ia.Hovered()
 			outside := w.dotPos == "outside"
 			// DotDuration: the active dot fills over the autoplay interval.
 			prog := float32(-1)
@@ -726,13 +726,12 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 	if ia.Clicked && !disabled {
 		fn()
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		n.over = func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(r.W/2)) }
 	}
 	op := c.AnimFrom(n.id, "in", 0, 1, th.DurationMid)
 	if disabled {
 		op *= tk.ArrowDisabledOpacity
-		ia.Hovered = false
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		ic := icon.Left
@@ -746,7 +745,7 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 			}
 		}
 		col, bg := tk.ArrowColor, tk.ArrowBg
-		if ia.Hovered {
+		if ia.Hovered() {
 			col, bg = tk.ArrowHoverColor, tk.ArrowHoverBg
 		}
 		if el {
@@ -760,7 +759,7 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 				// opposite arrow so prev points right in RTL.
 				ic = map[bool]*icon.Icon{true: icon.Right, false: icon.Left}[left]
 			}
-			shad2bCarouselArrow(l, th, r, ic, ia.Hovered, op)
+			shad2bCarouselArrow(l, th, r, ic, ia.Hovered(), op)
 			return
 		}
 		if bg.A > 0 {

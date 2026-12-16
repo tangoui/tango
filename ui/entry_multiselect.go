@@ -325,7 +325,7 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 				cur = input.CursorNotAllowed
 			}
 			ia := c.interact(it, false, cur)
-			if ia.Hovered && !dis {
+			if ia.Hovered() && !dis {
 				*active = i
 			}
 			if ia.Clicked && !dis {

@@ -158,7 +158,7 @@ func (w *TabsW) header() {
 	// the visual order).
 	ia := b.Focusable(input.CursorDefault)
 	now := c.Now()
-	if ia.Focused && n > 0 {
+	if ia.Focused() && n > 0 {
 		to := -1
 		for _, k := range keyPresses(c, id) {
 			cur := w.active.Get(w.c)
@@ -258,7 +258,7 @@ func (w *TabsW) header() {
 	lw = c.Anim(id, "lw", lw, th.Base.DurationMid)
 	off := float32(hs.Pos)
 	titles, active := w.titles, w.active.Get(w.c)
-	ring := ia.FocusVisible
+	ring := ia.FocusVisible()
 	if c.A11yEnabled() {
 		w.tabNodes(b, xs, widths, off)
 	}
@@ -631,7 +631,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 				dir = -1
 			}
 			keyPresses(c, id) // the action's synthesized keys
-		} else if ia.Focused {
+		} else if ia.Focused() {
 			for _, k := range keyPresses(c, id) {
 				switch prev, next := inlineKey(w.rtl, k); {
 				case next:
@@ -648,7 +648,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 	}
 	// Autoplay stands still under reduced motion and while the carousel
 	// has keyboard focus.
-	if w.autoplay > 0 && sc.Mode == Idle && n > 1 && !c.ReduceMotion() && !ia.Focused {
+	if w.autoplay > 0 && sc.Mode == Idle && n > 1 && !c.ReduceMotion() && !ia.Focused() {
 		if st.nextAt.IsZero() {
 			st.nextAt = now.Add(w.autoplay)
 		}
@@ -700,7 +700,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 			}
 		})
 	})
-	ring := ia.FocusVisible
+	ring := ia.FocusVisible()
 	if (w.indicator && n > 1) || ring {
 		dots := w.indicator && n > 1
 		box.PaintOver(func(l *paint.List, r geom.Rect) {

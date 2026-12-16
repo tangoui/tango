@@ -174,7 +174,7 @@ func (w *IndexBarW) side(st *indexState, tops []float32) {
 	// Keyboard: the index is one focus stop, Up / Down / Home / End jump
 	// between groups. Screen readers see a vertical tab list of letters.
 	ia := bar.Focusable(input.CursorDefault)
-	if ia.Focused && n > 0 {
+	if ia.Focused() && n > 0 {
 		to := -1
 		for _, k := range keyPresses(c, bar.ID()) {
 			cur := st.active
@@ -219,7 +219,7 @@ func (w *IndexBarW) side(st *indexState, tops []float32) {
 		})
 	}
 	active := st.active
-	ring := ia.FocusVisible
+	ring := ia.FocusVisible()
 	idx := w.indexes
 	bar.Paint(func(l *paint.List, r geom.Rect) {
 		fs := th.Font(th.FontTiny, text.Medium)
@@ -317,13 +317,13 @@ func FloatingBubble(c *ui.Context, ic *icon.Icon, axis Axis, magnetic bool) *Flo
 			w.b = b
 			ia := b.Focusable(input.CursorPointer)
 			b.Semantics(a11y.RoleButton, "")
-			if ia.Clicked && ia.FocusVisible {
+			if ia.Clicked && ia.FocusVisible() {
 				pr.Tap = true
 			}
 			if act, _, ok := c.A11yAction(b.ID()); ok && act == a11y.Press {
 				pr.Tap = true
 			}
-			ring := ia.FocusVisible
+			ring := ia.FocusVisible()
 			pressed := c.Dragging(b.ID()) && !g.Pan.Active
 			pr.Pressed = pressed
 			b.Paint(func(l *paint.List, r geom.Rect) {

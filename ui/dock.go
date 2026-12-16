@@ -275,7 +275,7 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 		}
 		set(gs.start[i]+float64(delta/total), gs.start)
 	}
-	if ia.Focused {
+	if ia.Focused() {
 		step := float64(10 / total)
 		for _, k := range c.KeysFor(n.id) {
 			if !k.Down {
@@ -305,12 +305,12 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
 		drag := c.Dragging(id)
-		hov := max(c.Anim(id, "hover", b2f(ia.Hovered), th.DurationMid), b2f(drag))
+		hov := max(c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid), b2f(drag))
 		if hov > 0 {
 			col := theme.Lerp(sp.HandleHoverColor, sp.HandleActiveColor, b2f(drag))
 			l.Fill(r, geom.Radii{}, theme.Fade(col, float64(hov)))
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Radii{})
 		}
 	}

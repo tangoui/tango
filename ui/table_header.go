@@ -105,7 +105,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			f.clickSort(col)
 			order = f.sortOf[col.Key]
 		}
-		if ia.Hovered {
+		if ia.Hovered() {
 			// Next click's direction (SortDirections), ShowSorterTooltip.
 			if tip, ok := f.sorterTip(col); ok {
 				f.tip(n.id, tip, false)
@@ -165,7 +165,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 		switch {
 		case order != SortNone:
 			sortBg = tk.HeaderSortActiveBg
-		case ia.Hovered:
+		case ia.Hovered():
 			sortBg = tk.HeaderSortHoverBg
 			if sortBg.A == 0 {
 				sortBg = tk.HeaderSortActiveBg
@@ -177,7 +177,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 		if bottomEdge {
 			l.Fill(geom.Rect{X: r.X, Y: r.Bottom() - 1, W: r.W, H: 1}, geom.Radii{}, f.spl)
 		}
-		if ia.FocusVisible && !f.shad {
+		if ia.FocusVisible() && !f.shad {
 			l.Stroke(r.Inset(geom.All(1)), geom.Radii{}, 2, th.Primary.Base)
 		}
 		s := f.inl(r)
@@ -222,8 +222,8 @@ func (f *tblFrame) headCell(hd *tblHead) {
 		if sortable && f.shad {
 			// shadcn data table: the title is a ghost button with the
 			// sort arrow right after it.
-			shad2bHeadSort(l, th, tk, s.Rect(to, r.Y, tw+sorterW, r.H), order, ia.Hovered, ia.FocusVisible, f.rtl)
-			f.drawTextOpts(l, title, tx, r.Y, tw+0.5, r.H, AlignStart, ts, shad2bHeadText(th, tk, order, ia.Hovered), uo)
+			shad2bHeadSort(l, th, tk, s.Rect(to, r.Y, tw+sorterW, r.H), order, ia.Hovered(), ia.FocusVisible(), f.rtl)
+			f.drawTextOpts(l, title, tx, r.Y, tw+0.5, r.H, AlignStart, ts, shad2bHeadText(th, tk, order, ia.Hovered()), uo)
 			return
 		}
 		f.drawTextOpts(l, title, tx, r.Y, tw+0.5, r.H, AlignStart, ts, tc, uo)
@@ -239,7 +239,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			if f.el {
 				w = 14
 			}
-			tblDrawSorter(th, tk, l, s.Rect(so, r.Y+(r.H-16)/2, w, 16), order, ia.Hovered)
+			tblDrawSorter(th, tk, l, s.Rect(so, r.Y+(r.H-16)/2, w, 16), order, ia.Hovered())
 		}
 	}
 	c.body(n, func() {
@@ -314,13 +314,13 @@ func (f *tblFrame) filterTrigger(col *TableColumn, cellW, cellH float32, active 
 	}
 	n.setRole(a11y.RoleButton).setName(c.Locale().Table.Filter).setState(a11y.Expandable|a11y.HasPopup).stateIf(open, a11y.Expanded)
 	n.paint = func(l *paint.List, r geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.Primary.Base)
 		}
 		// antd filter.js / EP column-filter-trigger (TableToken.Filter*).
 		tk := f.tk
 		col := tk.FilterIdleColor
-		if ia.Hovered || open {
+		if ia.Hovered() || open {
 			if tk.FilterHoverBg.A > 0 {
 				l.Fill(r, geom.Rad(tk.FilterRadius), tk.FilterHoverBg)
 			}
@@ -509,7 +509,7 @@ func (f *tblFrame) filterItem(col *TableColumn, o Option) {
 			}
 			c.touch()
 		}
-		if ia.Hovered && !f.el {
+		if ia.Hovered() && !f.el {
 			b.Bg(th.ItemHoverBg).Radius(th.RadiusSM)
 		}
 	})
@@ -543,7 +543,7 @@ func (f *tblFrame) elSingleList(col *TableColumn, apply *bool) {
 					if on {
 						l.Fill(r, geom.Radii{}, th.Primary.Bg)
 						col = th.Primary.Base
-					} else if ia.Hovered || ia.FocusVisible {
+					} else if ia.Hovered() || ia.FocusVisible() {
 						l.Fill(r, geom.Radii{}, th.Primary.Bg)
 						col = th.Primary.Base
 					}
@@ -628,7 +628,7 @@ func (f *tblFrame) resizeHandle(col *TableColumn, li int, w, h float32) {
 		}
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
-		if ia.Hovered || dragging || ia.FocusVisible {
+		if ia.Hovered() || dragging || ia.FocusVisible() {
 			l.Fill(geom.Rect{X: r.X + r.W/2 - 1, Y: r.Y + 4, W: 2, H: r.H - 8}, geom.Rad(1), th.Primary.Base)
 		}
 	}

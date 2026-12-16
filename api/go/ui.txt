@@ -3589,6 +3589,10 @@ pkg github.com/tangoui/tango/ui, method (Breakpoint) String() string
 pkg github.com/tangoui/tango/ui, method (ColumnsStateFuncs) LoadColumnsState(string) (TableColumnState, bool)
 pkg github.com/tangoui/tango/ui, method (ColumnsStateFuncs) SaveColumnsState(string, TableColumnState)
 pkg github.com/tangoui/tango/ui, method (IconViolation) String() string
+pkg github.com/tangoui/tango/ui, method (Interaction) FocusVisible() bool
+pkg github.com/tangoui/tango/ui, method (Interaction) Focused() bool
+pkg github.com/tangoui/tango/ui, method (Interaction) Hovered() bool
+pkg github.com/tangoui/tango/ui, method (Interaction) Pressed() bool
 pkg github.com/tangoui/tango/ui, method (KeyboardReveal) Target(float32) ui/geom.Rect
 pkg github.com/tangoui/tango/ui, method (MirrorReport) OK() bool
 pkg github.com/tangoui/tango/ui, method (MirrorReport) String() string
@@ -4744,11 +4748,7 @@ pkg github.com/tangoui/tango/ui, type InputW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type Interaction struct
 pkg github.com/tangoui/tango/ui, type Interaction struct, Clicked bool
 pkg github.com/tangoui/tango/ui, type Interaction struct, Clicks int
-pkg github.com/tangoui/tango/ui, type Interaction struct, FocusVisible bool
-pkg github.com/tangoui/tango/ui, type Interaction struct, Focused bool
-pkg github.com/tangoui/tango/ui, type Interaction struct, Hovered bool
 pkg github.com/tangoui/tango/ui, type Interaction struct, ID ID
-pkg github.com/tangoui/tango/ui, type Interaction struct, Pressed bool
 pkg github.com/tangoui/tango/ui, type Interaction struct, PressedNow bool
 pkg github.com/tangoui/tango/ui, type ItemGroupW struct
 pkg github.com/tangoui/tango/ui, type ItemGroupW struct, noncomparable

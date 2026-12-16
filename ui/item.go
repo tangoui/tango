@@ -244,7 +244,7 @@ func (w *ItemW) paint(l *paint.List, r geom.Rect) {
 		l.Stroke(r, rad, 1, tk.BorderColor)
 	}
 	if w.role != itemStatic && !dis {
-		h := c.Anim(w.box.n.id, "hover", b2f(w.ia.Hovered), th.DurationFast)
+		h := c.Anim(w.box.n.id, "hover", b2f(w.ia.Hovered()), th.DurationFast)
 		if h > 0 && tk.HoverBg.A > 0 {
 			l.Fill(r, rad, theme.Fade(tk.HoverBg, float64(h)))
 		}
@@ -253,7 +253,7 @@ func (w *ItemW) paint(l *paint.List, r geom.Rect) {
 
 // over draws the focus ring.
 func (w *ItemW) over(l *paint.List, r geom.Rect) {
-	if w.role != itemStatic && w.ia.FocusVisible && !w.isDisabled() {
+	if w.role != itemStatic && w.ia.FocusVisible() && !w.isDisabled() {
 		drawFocusRing(l, w.th, r, geom.Rad(w.tk.Radius))
 	}
 }

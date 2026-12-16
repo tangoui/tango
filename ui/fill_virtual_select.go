@@ -973,7 +973,7 @@ func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, moved bool
 			st.activeID = n.id
 		}
 		fillKeyboard(c, n)
-		if ia.Hovered && moved && !dis {
+		if ia.Hovered() && moved && !dis {
 			st.active = i
 		}
 		if ia.Clicked && !dis {

@@ -84,7 +84,7 @@ func (w *InputNumberW) paintHandlesShadcn(l *paint.List, r geom.Rect) {
 		// The step nodes get their rectangles when the paint walk reaches
 		// them (after this parent), so split the handles' own rect.
 		hr := geom.Rect{X: r.X, Y: r.Y + float32(i)*r.H/2, W: r.W, H: r.H / 2}
-		hov := !dis && ((i == 0 && w.upIA.Hovered) || (i == 1 && w.dnIA.Hovered))
+		hov := !dis && ((i == 0 && w.upIA.Hovered()) || (i == 1 && w.dnIA.Hovered()))
 		col := tk.HandleColor
 		if hov && !w.atLimit(i == 0) {
 			bg := s.Rect(1, hr.Y+1, hr.W-2, hr.H-1)
@@ -138,7 +138,7 @@ func (w *CheckableTagW) paintShadcn(l *paint.List, r geom.Rect, font text.Style,
 	if w.typ != "" && w.typ != "primary" {
 		pal = th.ColorOf(w.typ)
 	}
-	hov := w.ia.Hovered && !dis
+	hov := w.ia.Hovered() && !dis
 	var bg, fg theme.Color
 	if on {
 		bg, fg = pal.Base, th.TextOnPrimary
@@ -166,7 +166,7 @@ func (w *CheckableTagW) paintShadcn(l *paint.List, r geom.Rect, font text.Style,
 		lay := text.Shape(w.label, font, w.c.textOpts(text.Options{NoWrap: true}))
 		l.Glyphs(geom.Pt(s.X(off, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, fg)
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		shadFocusRing(l, th, r, rad, false)
 	}
 }

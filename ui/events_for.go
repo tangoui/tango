@@ -38,7 +38,10 @@ func (c *Context) PressPos() geom.Point { return c.pressPos }
 // PressMods it follows modifier changes during a drag, so a drag source can
 // switch between move and copy (Alt/Option) while the pointer moves or
 // when only the modifier key changes.
-func (c *Context) PointerMods() input.Modifiers { return c.pointerMods }
+func (c *Context) PointerMods() input.Modifiers {
+	c.readInput(readPointerMods)
+	return c.pointerMods
+}
 
 // ReleasePos returns where the primary button was released over the press
 // that id held, this frame. Unlike Pointer (the last pointer event of the

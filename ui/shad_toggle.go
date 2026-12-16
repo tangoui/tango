@@ -165,7 +165,7 @@ func (w *ToggleW) paint(l *paint.List, r geom.Rect) {
 	if w.radii != nil {
 		rad = *w.radii
 	}
-	hov := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered && !dis), th.DurationFast)
+	hov := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered() && !dis), th.DurationFast)
 	on := c.Anim(w.n.id, "on", b2f(w.val.Get(w.c)), th.DurationFast)
 	if dis {
 		l.Opacity(0.5)
@@ -210,7 +210,7 @@ func (w *ToggleW) paint(l *paint.List, r geom.Rect) {
 	if lay != nil {
 		l.Glyphs(geom.Pt(s.X(off, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, fg)
 	}
-	if w.ia.FocusVisible && !dis {
+	if w.ia.FocusVisible() && !dis {
 		drawFocusRing(l, th, r, rad)
 	}
 }

@@ -521,7 +521,7 @@ func (w *SelectW) options(opts []Option, moved bool, optH float32) {
 				it.disabled = true
 				it.cursor = input.CursorNotAllowed
 			}
-			if ia.Hovered && moved && !o.Disabled {
+			if ia.Hovered() && moved && !o.Disabled {
 				w.st.active = i
 			}
 			if ia.Clicked && !o.Disabled {
@@ -573,14 +573,14 @@ func (w *SelectW) paint(l *paint.List, r geom.Rect) {
 	rad := geom.Rad(selectRadius(th, w.size))
 	dis := w.disabled || w.n.disabled
 	focus := w.st.open || c.focus == w.n.id || c.focus == w.edID
-	c.paintFrameWith(l, r, w.variant.frameRadii(rad), w.n.id, frameState{hover: w.ia.Hovered, focus: focus, disabled: dis, status: w.status, variant: string(w.variant)}, selectFrameTok(th))
+	c.paintFrameWith(l, r, w.variant.frameRadii(rad), w.n.id, frameState{hover: w.ia.Hovered(), focus: focus, disabled: dis, status: w.status, variant: string(w.variant)}, selectFrameTok(th))
 	is, right, col := entArrowLook(c)
 	if th.Flavor == theme.Element {
 		is, col = 12, th.TextTertiary
 	}
 	x := c.inline(r).X(r.W-right-is, is) // arrow / clear at the inline end
 	y := r.Y + (r.H-is)/2
-	if w.allowClear && w.val.Get(w.c) != "" && w.ia.Hovered && !dis {
+	if w.allowClear && w.val.Get(w.c) != "" && w.ia.Hovered() && !dis {
 		entClearIcon(c, l, geom.Rect{X: x, Y: y, W: is, H: is})
 		return
 	}

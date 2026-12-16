@@ -464,7 +464,7 @@ func (w *JSONViewW) build() {
 	}
 	fillSem(c, w.tree.n, a11y.RoleTree, name)
 	w.tree.n.ownKeys = true
-	w.focusVis = ia.FocusVisible
+	w.focusVis = ia.FocusVisible()
 	if keys := c.KeysFor(w.tree.n.id); len(keys) > 0 {
 		w.handleKeys(keys, tk)
 	}
@@ -644,7 +644,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 			switch {
 			case cur:
 				l.Fill(r, geom.Rad(tk.Radius), tk.RowSelectedBg)
-			case ia.Hovered:
+			case ia.Hovered():
 				l.Fill(r, geom.Rad(tk.Radius), tk.RowHoverBg)
 			}
 			if cursorRow {

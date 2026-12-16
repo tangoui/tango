@@ -211,7 +211,7 @@ func View(c *ui.Context, t *Terminal) *ViewW {
 		})
 	}
 	w.ia = w.box.Focusable(input.CursorText)
-	if w.ia.Focused {
+	if w.ia.Focused() {
 		c.CaptureTab(id)
 		c.ClaimEscape(id)
 	}
@@ -271,7 +271,7 @@ func (w *ViewW) fastInputSideEffects() {
 // can read the clipboard and mutate selection state safely.
 func (w *ViewW) fastEvent(ev input.Event) bool {
 	w.t.perf.fastEvents.Add(1)
-	if !w.ia.Focused || w.vs.fastDeferred {
+	if !w.ia.Focused() || w.vs.fastDeferred {
 		return false
 	}
 	if ctrl := w.vs.auxCtrl; ctrl != nil && *ctrl {
@@ -360,7 +360,7 @@ func (w *ViewW) collect() {
 	c, id, vs := w.c, w.box.ID(), w.vs
 	vs.fastDeferred = false
 	p := &vs.pend
-	if !w.ia.Focused || !c.WindowFocused() {
+	if !w.ia.Focused() || !c.WindowFocused() {
 		if vs.comp != "" {
 			vs.staleComp = vs.comp
 		}
@@ -410,7 +410,7 @@ func (w *ViewW) collect() {
 	if release, ok := c.ReleasePos(id); ok {
 		p.release, p.releasePos, p.clicked = true, release, w.ia.Clicked
 	}
-	vs.hover = w.ia.Hovered || c.Dragging(id)
+	vs.hover = w.ia.Hovered() || c.Dragging(id)
 	if dx, dy, ok := c.WheelFor(id); ok {
 		p.wheel += dy
 		p.wheelX += dx

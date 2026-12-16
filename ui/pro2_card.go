@@ -339,7 +339,7 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 		switch {
 		case w.hoverable:
 			w.ia = b.Interact(input.CursorPointer)
-			a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered), th.DurationMid)
+			a := c.Anim(b.n.id, "hover", b2f(w.ia.Hovered()), th.DurationMid)
 			hover = a
 			if w.boxShadow {
 				// Pro v3 boxShadow and hover both use boxShadowTertiary:
@@ -462,7 +462,7 @@ func (w *ProCardW) header(pad geom.Insets, folded bool) bool {
 			c.touch()
 		}
 		hd.PaintOver(func(l *paint.List, r geom.Rect) {
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
 		})

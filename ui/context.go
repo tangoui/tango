@@ -160,11 +160,13 @@ type Context struct {
 	ranScopes             []*rscope
 	roundScopes           []*rscope
 	recording             *scopeLog
+	renderingGlobals      bool
 	hasScopeRegistrations bool
 	effects               map[*reactive.Observer]*effectHook
 	effectQueue           []*effectHook
 	owner                 map[ID]*rscope
 	inputReaders          [inputReadCount]map[*rscope]struct{}
+	nodeReaders           [visualReadCount]map[ID]*visualReaders
 	root                  *node
 	cur                   *node
 	avatarOverflow        *avatarGroupOverflow
@@ -487,16 +489,34 @@ func Disabled(c *Context, on bool, fn func()) {
 // ---------------------------------------------------------------------------
 // Interaction
 
-// Interaction is the per-frame pointer/keyboard state of a widget.
+// Interaction provides this frame's events and the live visual state of a widget.
 type Interaction struct {
-	ID           ID
-	Hovered      bool // pointer over it and not covered by a higher layer
-	Pressed      bool // pointer went down on it and is still held
-	Clicked      bool // activated this frame (pointer or Enter/Space)
-	Clicks       int  // click count of the activation (2 = double click)
-	PressedNow   bool // pointer went down on it this frame
-	Focused      bool
-	FocusVisible bool // focused via keyboard: draw the focus ring
+	ID         ID
+	Clicked    bool // activated this frame (pointer or Enter/Space)
+	Clicks     int  // click count of the activation (2 = double click)
+	PressedNow bool // pointer went down on it this frame
+	context    *Context
+}
+
+// Hovered reports whether the pointer is over the widget without a higher layer covering it.
+func (ia Interaction) Hovered() bool { return ia.visualState(nodeHover) }
+
+// Pressed reports whether the pointer is held down on the widget.
+func (ia Interaction) Pressed() bool { return ia.visualState(nodePress) }
+
+// Focused reports whether the widget has keyboard focus.
+func (ia Interaction) Focused() bool { return ia.visualState(nodeFocus) }
+
+// FocusVisible reports whether the focused widget should draw a focus ring.
+func (ia Interaction) FocusVisible() bool { return ia.visualState(nodeFocusVisible) }
+
+func (ia Interaction) visualState(kind visualRead) bool {
+	if ia.context == nil {
+		return false
+	}
+	value := ia.context.nodeState(kind, ia.ID)
+	ia.context.readNodeState(kind, ia.ID, value)
+	return value
 }
 
 func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interaction {
@@ -508,12 +528,12 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 	if n.disabled {
 		return ia
 	}
-	ia.Hovered, ia.Pressed, ia.Focused, ia.FocusVisible = c.nodeInteraction(n)
+	ia.context = c
 	ia.PressedNow = c.pressed[id]
 	if k := c.clicked[id]; k > 0 {
 		ia.Clicked, ia.Clicks = true, k
 	}
-	if focusable && ia.Focused && !n.ownKeys {
+	if focusable && c.focus == id && !n.ownKeys {
 		for _, k := range c.keys {
 			if k.Down && (k.Key == input.KeyEnter || k.Key == input.KeySpace) {
 				ia.Clicked, ia.Clicks = true, 1
@@ -522,7 +542,6 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 	}
 	if ia.PressedNow && focusable {
 		c.focusFromPointer(id)
-		ia.Focused = true
 	}
 	return ia
 }
@@ -751,7 +770,7 @@ func (b *Box) Interact(cursor input.Cursor) Interaction {
 }
 
 // Hovered reports pointer hover (registers the box for hit testing).
-func (b *Box) Hovered() bool { return b.Interact(input.CursorDefault).Hovered }
+func (b *Box) Hovered() bool { return b.Interact(input.CursorDefault).Hovered() }
 
 // Clicked reports a click on the box.
 func (b *Box) Clicked() bool { return b.Interact(input.CursorPointer).Clicked }

@@ -207,12 +207,12 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 	bg := theme.Color{}
 	switch {
 	case shad:
-		if ia.Hovered || open {
+		if ia.Hovered() || open {
 			bg = th.ItemHoverBg
 		}
 	case has || open:
 		bg = th.FillTertiary
-	case ia.Hovered:
+	case ia.Hovered():
 		bg = th.FillTertiary
 	}
 	b.Bg(bg).Radius(rad)
@@ -220,12 +220,12 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 		b.DashedBorder(1, th.Border)
 	} else if f.bordered {
 		bc := th.Border
-		if ia.Hovered || open {
+		if ia.Hovered() || open {
 			bc = th.Primary.Base
 		}
 		b.Border(1, bc)
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
 	}
 	if clear {
@@ -244,7 +244,7 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 			f.openField(fd, vals)
 			// Keyboard activation (focus ring showing): move focus into
 			// the popup's editor once it has been laid out.
-			st.focusIn = ia.FocusVisible
+			st.focusIn = ia.FocusVisible()
 		}
 		c.touch()
 	}
@@ -383,10 +383,10 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 	}
 	switch {
 	case shad:
-		if open || ia.Hovered {
+		if open || ia.Hovered() {
 			b.Bg(th.ItemHoverBg)
 		}
-	case set > 0 || open || ia.Hovered:
+	case set > 0 || open || ia.Hovered():
 		b.Bg(th.FillTertiary)
 	}
 	b.Radius(rad)
@@ -394,12 +394,12 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 		b.DashedBorder(1, th.Border)
 	} else if f.bordered {
 		bc := th.Border
-		if ia.Hovered || open {
+		if ia.Hovered() || open {
 			bc = th.Primary.Base
 		}
 		b.Border(1, bc)
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		b.PaintOver(func(l *paint.List, r geom.Rect) { drawFocusRing(l, th, r, geom.Rad(rad)) })
 	}
 	if ia.Clicked {
@@ -416,7 +416,7 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 					st.draft[fd.Key] = v
 				}
 			}
-			st.focusIn = ia.FocusVisible
+			st.focusIn = ia.FocusVisible()
 		}
 		c.touch()
 	}

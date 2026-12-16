@@ -132,7 +132,7 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 		n.disabled = true
 	}
 	ia := c.interact(n, true, input.CursorPointer)
-	h := c.Anim(n.id, "hover", b2f(ia.Hovered && !it.Disabled), th.DurationFast)
+	h := c.Anim(n.id, "hover", b2f(ia.Hovered() && !it.Disabled), th.DurationFast)
 	card.Bg(theme.Lerp(tk.PromptBg, tk.PromptHoverBg, h)).Radius(tk.PromptRadius)
 	if tk.PromptBorder.A > 0 {
 		card.Border(1, tk.PromptBorder)
@@ -141,7 +141,7 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 		card.Opacity(0.5)
 	}
 	n.over = func(l *paint.List, r geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(tk.PromptRadius))
 		}
 	}

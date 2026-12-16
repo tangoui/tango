@@ -303,7 +303,7 @@ func (w *SettingDrawerW) choice(name string, cur *string, opts []pro4Choice) {
 				col := th.BorderSecondary
 				if on {
 					col = th.Primary.Base
-				} else if ia.Hovered {
+				} else if ia.Hovered() {
 					col = th.Primary.BorderHover
 				}
 				l.Stroke(r, geom.Rad(th.RadiusSM), map[bool]float32{true: 2, false: 1}[on], col)
@@ -312,7 +312,7 @@ func (w *SettingDrawerW) choice(name string, cur *string, opts []pro4Choice) {
 					l.Fill(d, geom.Rad(6), th.Primary.Base)
 					shad2dIconCheck(l, d, th.TextOnPrimary)
 				}
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 				}
 			}
@@ -358,7 +358,7 @@ func (w *SettingDrawerW) swatches(t SettingDrawerLocale, s *ProSettings) {
 				if on {
 					shad2dIconCheck(l, r.Inset(geom.All(4)), theme.Hex("#ffffff"))
 				}
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					drawFocusRing(l, th, r, geom.Rad(4))
 				}
 			}

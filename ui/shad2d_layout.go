@@ -194,11 +194,11 @@ func shad2dTrigger(c *Context, collapsed bool) bool {
 	}
 	fg := th.Text
 	n.paint = func(l *paint.List, r geom.Rect) {
-		if ia.Hovered || ia.Pressed {
+		if ia.Hovered() || ia.Pressed() {
 			l.Fill(r, geom.Rad(th.Radius), accent)
 		}
 		c.shad2dIconPanelDir(l, geom.Rect{X: r.X + 6, Y: r.Y + 6, W: 16, H: 16}, fg)
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.Radius))
 		}
 	}

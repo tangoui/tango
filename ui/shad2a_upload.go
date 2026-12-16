@@ -26,7 +26,7 @@ func (w *UploadW) shadUpItem(l *paint.List, r geom.Rect, f UploadFile, ia, del, 
 		border = theme.Fade(tk.ErrorColor, .5)
 		col, icCol = tk.ErrorColor, tk.ErrorColor
 	}
-	if (ia.Hovered || del.Hovered || retry.Hovered) && !dis {
+	if (ia.Hovered() || del.Hovered() || retry.Hovered()) && !dis {
 		l.Fill(r, rad, tk.ItemHoverBg) // hover:bg-muted/50
 	}
 	l.Stroke(r, rad, 1, border)
@@ -85,9 +85,9 @@ func (w *UploadW) shadUpItem(l *paint.List, r geom.Rect, f UploadFile, ia, del, 
 		drawIcon(l, ic, b.X+5, b.Y+5, 14, fg)
 	}
 	dr := geom.Rect{X: r.Right() - 6 - 26, Y: r.Y, W: 26, H: r.H}
-	ghost(mr(dr), icon.Close, del.Hovered, tk.ActionsColor)
+	ghost(mr(dr), icon.Close, del.Hovered(), tk.ActionsColor)
 	if canRetry {
-		ghost(mr(geom.Rect{X: dr.X - 26, Y: r.Y, W: 26, H: r.H}), icon.Reload, retry.Hovered, tk.ErrorColor)
+		ghost(mr(geom.Rect{X: dr.X - 26, Y: r.Y, W: 26, H: r.H}), icon.Reload, retry.Hovered(), tk.ErrorColor)
 	}
 }
 
@@ -100,7 +100,7 @@ func (w *UploadW) shadUpTrigger(l *paint.List, r geom.Rect, ia Interaction, dis 
 		defer l.Pop()
 	}
 	border := tk.TriggerBorderColor
-	if ia.Hovered && !dis {
+	if ia.Hovered() && !dis {
 		if tk.TriggerHoverBg.A > 0 {
 			l.Fill(r, rad, tk.TriggerHoverBg)
 		}
@@ -111,7 +111,7 @@ func (w *UploadW) shadUpTrigger(l *paint.List, r geom.Rect, ia Interaction, dis 
 	drawIcon(l, icon.Plus, r.X+(r.W-16)/2, r.Y+r.H/2-22, 16, col)
 	tw := entTextW(c, w.loc.Upload.Trigger, th.FontSize, text.Medium)
 	entText(c, l, w.loc.Upload.Trigger, r.X+(r.W-tw)/2, geom.Rect{Y: r.Y + r.H/2 + 2, H: 20}, th.FontSize, text.Medium, col, 0)
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		entFocusRing(c, l, r, rad.TL)
 	}
 }
@@ -151,7 +151,7 @@ func (w *UploadW) shadUpDragger(l *paint.List, r geom.Rect, ia Interaction, dis 
 		hw := entTextW(c, w.hint, 12, text.Regular)
 		entText(c, l, w.hint, r.X+max(16, (r.W-hw)/2), geom.Rect{Y: y + 24, H: 16}, 12, text.Regular, tk.DraggerHintColor, r.W-32)
 	}
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		entFocusRing(c, l, r, rad.TL)
 	}
 }

@@ -352,7 +352,7 @@ func (w *UploadW) listItem(i int) {
 		mx := func(x, w float32) float32 { return dtMirror(rtl, r, x, w) }
 		mr := func(rr geom.Rect) geom.Rect { return dtMirrorRect(rtl, rr, r) }
 		row := geom.Rect{X: r.X, Y: r.Y, W: r.W, H: lineH}
-		hov := (ia.Hovered || del.Hovered || del.FocusVisible) && !w.isDisabled()
+		hov := (ia.Hovered() || del.Hovered() || del.FocusVisible()) && !w.isDisabled()
 		if hov {
 			l.Fill(row, geom.Rad(tk.ItemRadius), tk.ItemHoverBg)
 		}
@@ -378,7 +378,7 @@ func (w *UploadW) listItem(i int) {
 			nameW -= 26
 			rr := mr(geom.Rect{X: r.Right() - 52, Y: r.Y, W: 26, H: lineH})
 			rc := tk.ErrorColor
-			if retry.Hovered {
+			if retry.Hovered() {
 				rc = tk.ErrorHoverColor
 			}
 			drawIcon(l, icon.Reload, rr.X+(rr.W-14)/2, rr.Y+(rr.H-14)/2, 14, rc)
@@ -468,7 +468,7 @@ func (w *UploadW) pictureItem(i int) {
 		if f.Status == "error" {
 			border, col = tk.ErrorColor, tk.ErrorColor
 		}
-		hov := (ia.Hovered || del.Hovered || del.FocusVisible || prev.Hovered) && !w.isDisabled()
+		hov := (ia.Hovered() || del.Hovered() || del.FocusVisible() || prev.Hovered()) && !w.isDisabled()
 		if hov {
 			l.Fill(r, rad, tk.ItemHoverBg)
 			if tk.ItemHoverColor.A > 0 && f.Status != "error" {
@@ -494,7 +494,7 @@ func (w *UploadW) pictureItem(i int) {
 			gs := ts * 0.5
 			icon.Draw(l, icon.Picture, geom.Rect{X: tr.X + (tr.W-gs)/2, Y: tr.Y + (tr.H-gs)/2, W: gs, H: gs}, gc, 0)
 		}
-		if prev.FocusVisible {
+		if prev.FocusVisible() {
 			entFocusRing(c, l, tr, trad.TL)
 		}
 		x := pad + ts + 8
@@ -517,7 +517,7 @@ func (w *UploadW) pictureItem(i int) {
 		if canRetry {
 			rr := sp.Rect(r.W-pad-2*act, ay, act, act)
 			rc := tk.ErrorColor
-			if retry.Hovered {
+			if retry.Hovered() {
 				rc = tk.ErrorHoverColor
 			}
 			drawIcon(l, icon.Reload, rr.X+(rr.W-14)/2, rr.Y+(rr.H-14)/2, 14, rc)
@@ -551,7 +551,7 @@ func (w *UploadW) upAction(key, name string, pos layout.Option, wd, ht float32) 
 	n.setRole(a11y.RoleButton)
 	ia := c.interact(n, true, input.CursorPointer)
 	n.over = func(l *paint.List, r geom.Rect) {
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, 4)
 		}
 	}
@@ -663,7 +663,9 @@ func (w *UploadW) card(i int) {
 		w.previewed = i
 		c.touch()
 	}
-	mask := func() bool { return ia.Hovered || eyeIA.FocusVisible || delIA.FocusVisible || retryIA.FocusVisible }
+	mask := func() bool {
+		return ia.Hovered() || eyeIA.FocusVisible() || delIA.FocusVisible() || retryIA.FocusVisible()
+	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(tk.CardRadius)
 		border := tk.PictureCardBorder
@@ -766,11 +768,11 @@ func (w *UploadW) cardTrigger() {
 	n.paint = func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(tk.CardRadius)
 		border := tk.TriggerBorderColor
-		if ia.Hovered && !dis {
+		if ia.Hovered() && !dis {
 			border = tk.TriggerHoverBorderColor
 		}
 		bg := tk.TriggerBg
-		if ia.Hovered && !dis && tk.TriggerHoverBg.A > 0 {
+		if ia.Hovered() && !dis && tk.TriggerHoverBg.A > 0 {
 			bg = tk.TriggerHoverBg
 		}
 		if dis {
@@ -789,7 +791,7 @@ func (w *UploadW) cardTrigger() {
 			tw := entTextW(c, w.loc.Upload.Trigger, th.FontSize, text.Regular)
 			entText(c, l, w.loc.Upload.Trigger, r.X+(r.W-tw)/2, geom.Rect{Y: r.Y + r.H/2 + 1, H: 22}, th.FontSize, text.Regular, col, 0)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
 	}
@@ -892,7 +894,7 @@ func (w *UploadW) draggerBox() {
 			hw := entTextW(c, w.hint, th.FontSize, text.Regular)
 			entText(c, l, w.hint, r.X+max(16, (r.W-hw)/2), geom.Rect{Y: y + 28, H: 22}, th.FontSize, text.Regular, hcol, r.W-32)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
 	}
@@ -911,7 +913,7 @@ func (w *UploadW) draggerLook(ia Interaction, dis bool) (bg, border theme.Color)
 			bg = tk.DraggerHoverBg
 		}
 		border = tk.DraggerDragBorderColor
-	case ia.Hovered:
+	case ia.Hovered():
 		if tk.DraggerHoverBg.A > 0 {
 			bg = tk.DraggerHoverBg
 		}

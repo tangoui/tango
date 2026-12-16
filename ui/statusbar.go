@@ -239,7 +239,7 @@ func (w *StatusBarItemW) Clicked() bool {
 }
 
 // Hovered reports whether the pointer is over the item.
-func (w *StatusBarItemW) Hovered() bool { w.z.run(); return w.ia.Hovered }
+func (w *StatusBarItemW) Hovered() bool { w.z.run(); return w.ia.Hovered() }
 
 // ID returns the item's ID.
 func (w *StatusBarItemW) ID() ID { return w.n.id }
@@ -271,7 +271,7 @@ func (w *StatusBarItemW) build() {
 		return
 	}
 	enter := Prop(c, "Tooltip", "mouseEnterDelay", time.Duration(0))
-	if HoverDelay(c, n.id, w.ia.Hovered || w.ia.FocusVisible, enter, 0) {
+	if HoverDelay(c, n.id, w.ia.Hovered() || w.ia.FocusVisible(), enter, 0) {
 		if r, ok := c.rects[n.id]; ok {
 			typoTip(c, n.id, r, w.tip)
 		}
@@ -362,24 +362,24 @@ func (w *StatusBarItemW) paint(l *paint.List, r geom.Rect) {
 	switch {
 	case w.status != "":
 		bg := th.ColorOf(w.status).Base
-		if interactive && w.ia.Hovered {
+		if interactive && w.ia.Hovered() {
 			bg = th.ColorOf(w.status).Hover
 		}
 		l.Fill(r, rad, bg)
 		fg = th.TextOn(bg, th.TextOnSolid)
 	case interactive && solidBar:
-		if w.ia.Pressed {
+		if w.ia.Pressed() {
 			l.Fill(r, rad, theme.Fade(fg, .2))
-		} else if w.ia.Hovered {
+		} else if w.ia.Hovered() {
 			l.Fill(r, rad, theme.Fade(fg, .12))
 		}
 	case interactive:
-		if w.ia.Pressed && tk.ItemActiveBg.A > 0 {
+		if w.ia.Pressed() && tk.ItemActiveBg.A > 0 {
 			l.Fill(r, rad, tk.ItemActiveBg)
-		} else if w.ia.Hovered && tk.ItemHoverBg.A > 0 {
+		} else if w.ia.Hovered() && tk.ItemHoverBg.A > 0 {
 			l.Fill(r, rad, tk.ItemHoverBg)
 		}
-		if w.ia.Hovered {
+		if w.ia.Hovered() {
 			fg = tk.ItemHoverColor
 		}
 	}
@@ -428,7 +428,7 @@ func (w *StatusBarItemW) paint(l *paint.List, r geom.Rect) {
 		lay := text.Shape(w.badge, w.badgeStyle(), text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(br.X+(br.W-lay.Width)/2, br.Y+(br.H-lay.Height)/2), lay.Glyphs, col)
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		l.Stroke(geom.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, rad, 2, th.FocusRing)
 	}
 }

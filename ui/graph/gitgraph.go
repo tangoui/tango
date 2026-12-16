@@ -214,7 +214,7 @@ func (w *GitGraphW) show() *GitGraphView {
 			s.Value = w.commits[selIdx].Subject
 		}
 	})
-	if ia.Focused && n > 0 {
+	if ia.Focused() && n > 0 {
 		page := max(1, int(w.height/w.rowH)-1)
 		for _, k := range c.KeysFor(outer.ID()) {
 			if !k.Down {
@@ -261,7 +261,7 @@ func (w *GitGraphW) show() *GitGraphView {
 		vl := ui.VirtualList(c, n, w.rowH, func(i int) {
 			row := ui.Div(c, layout.Grow(1))
 			ria := row.Interact(input.CursorPointer)
-			if ria.Hovered {
+			if ria.Hovered() {
 				st.hover = i
 			}
 			if ria.PressedNow {
@@ -284,7 +284,7 @@ func (w *GitGraphW) show() *GitGraphView {
 				row.A11y(func(s *a11y.Node) { s.Description = desc })
 			}
 			gr := &lay.Rows[i]
-			sel, hov := i == selIdx, ria.Hovered
+			sel, hov := i == selIdx, ria.Hovered()
 			row.Paint(func(l *paint.List, r geom.Rect) {
 				w.paintRow(l, r, cm, gr, sty, th, loc, now, graphW, sel, hov)
 			})
@@ -297,7 +297,7 @@ func (w *GitGraphW) show() *GitGraphView {
 		vl.Range() // build the rows now, so row clicks are reported by Show
 
 	})
-	if ia.FocusVisible {
+	if ia.FocusVisible() {
 		outer.PaintOver(func(l *paint.List, r geom.Rect) {
 			l.Stroke(r.Expand(-1), geom.Rad(th.Radius), max(th.FocusRingWidth, 2), th.FocusOutline)
 		})

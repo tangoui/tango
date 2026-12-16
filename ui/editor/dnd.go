@@ -107,7 +107,7 @@ func (w *ViewW) overText(snap buffer.Snapshot, pt geom.Point) bool {
 func (w *ViewW) dndInput(p pending) {
 	st, vs := w.st, w.vs
 	d := vs.dnd
-	if a, b := ordered(st.Primary()); !w.ia.Focused || p.cancel || st.Snapshot().Version() != d.ver || a != d.a || b != d.b {
+	if a, b := ordered(st.Primary()); !w.ia.Focused() || p.cancel || st.Snapshot().Version() != d.ver || a != d.a || b != d.b {
 		vs.dnd = nil
 		return
 	}

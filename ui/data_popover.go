@@ -258,7 +258,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 		trig = b.n
 		fia := ia
 		b.n.over = func(l *paint.List, r geom.Rect) {
-			if fia.FocusVisible {
+			if fia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
 		}
@@ -284,7 +284,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 			st.escShut = false
 		}
 		kbd := within && c.isFocusVisible() && !st.escShut
-		active := ia.Hovered || (open.Get(p.c) && c.hovered(st.panel)) || kbd
+		active := ia.Hovered() || (open.Get(p.c) && c.hovered(st.panel)) || kbd
 		enter := p.enter
 		if kbd {
 			enter = 0 // keyboard focus opens at once

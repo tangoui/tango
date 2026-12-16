@@ -823,20 +823,20 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 	n.paint = func(l *paint.List, r geom.Rect) {
 		col := tk.ItemColor
 		x := r.X + tk.ItemPaddingInline
-		if ia.Hovered && !off && tk.ItemHoverColor.A > 0 {
+		if ia.Hovered() && !off && tk.ItemHoverColor.A > 0 {
 			col = tk.ItemHoverColor
 		}
 		rr := geom.Rad(tk.ItemBorderRadius)
 		switch {
 		case on && !off:
 			bg := tk.ItemSelectedBg
-			if ia.Hovered {
+			if ia.Hovered() {
 				bg = tk.ItemSelectedHoverBg
 			}
 			if bg.A > 0 {
 				l.Fill(r, rr, bg)
 			}
-		case ia.Hovered && !off && tk.ItemHoverBg.A > 0:
+		case ia.Hovered() && !off && tk.ItemHoverBg.A > 0:
 			l.Fill(r, rr, tk.ItemHoverBg)
 		}
 		if off {
@@ -845,7 +845,7 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		// Checkbox and title are placed as in a left-to-right row and
 		// mirrored in RTL.
 		bs := c.boxSize()
-		drawCheckbox(c, l, treeMirror(geom.Rect{X: x, Y: r.Y + (r.H-bs)/2, W: bs, H: bs}, r, c.IsRTL()), checkLook{checked: on, disabled: off, hovered: ia.Hovered && !off, t: 1})
+		drawCheckbox(c, l, treeMirror(geom.Rect{X: x, Y: r.Y + (r.H-bs)/2, W: bs, H: bs}, r, c.IsRTL()), checkLook{checked: on, disabled: off, hovered: ia.Hovered() && !off, t: 1})
 		x += bs + 8
 		if w.render == nil {
 			treeText(c, l, r, x, it.Title, c.style(th.FontSize, text.Regular), r.Right()-x-12, treeMid, col)

@@ -245,7 +245,7 @@ func (w *HotkeyInputW) build() {
 			}
 		}
 	})
-	fs := frameState{hover: w.ia.Hovered, focus: focused, disabled: disabled, status: status}
+	fs := frameState{hover: w.ia.Hovered(), focus: focused, disabled: disabled, status: status}
 	rad := geom.Rad(c.controlRadius(w.size))
 	f.paint = func(l *paint.List, r geom.Rect) { c.paintFrame(l, r, rad, f.id, fs) }
 	if w.msg != "" {

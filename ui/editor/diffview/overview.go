@@ -139,7 +139,7 @@ func (w *ViewW) revertColumn() {
 	box.Semantics(0, d.lay.texts.revert).A11yHidden()
 	ia := box.Interact(input.CursorDefault)
 	at := -1
-	if p, in := c.Pointer(); in && ia.Hovered {
+	if p, in := c.Pointer(); in && ia.Hovered() {
 		at = d.revertAt(p.Y - box.Rect().Y)
 	}
 	if at != d.lay.revertHover {

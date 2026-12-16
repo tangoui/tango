@@ -648,7 +648,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	case tgt < 0 && collapsible && (arrows[0].Clicked || arrows[1].Clicked):
 		collapse(arrows[1].Clicked)
 	}
-	if tgt >= 0 && arrows[0].Hovered && !c.Dragging(n.id) {
+	if tgt >= 0 && arrows[0].Hovered() && !c.Dragging(n.id) {
 		place := Bottom
 		if s.vertical {
 			place = InlineEnd
@@ -689,7 +689,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			c.touch()
 		}
 	}
-	if resizable && ia.Focused {
+	if resizable && ia.Focused() {
 		step := 10 / total // 10px per arrow press
 		pair := st.frac[a] + st.frac[bIdx]
 		stepScale := pair
@@ -793,7 +793,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	vertical := s.vertical
 	n.paint = func(l *paint.List, r geom.Rect) {
 		dragging := c.Dragging(id)
-		hov := c.Anim(id, "hover", b2f(ia.Hovered || dragging), th.DurationMid)
+		hov := c.Anim(id, "hover", b2f(ia.Hovered() || dragging), th.DurationMid)
 		line := tk.BarColor
 		if resizable {
 			hc, ac := tk.BarHoverColor, tk.BarActiveColor
@@ -814,7 +814,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 		} else {
 			l.Fill(geom.Rect{X: r.X + r.W/2 - lw/2, Y: r.Y, W: lw, H: r.H}, geom.Rad(0), line)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 		if resizable && s.handle {
@@ -853,7 +853,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			}
 		}
 		if collapsible {
-			ah := max(hov, c.Anim(id, "arrow-hover", b2f(arrows[0].Hovered || arrows[1].Hovered), th.DurationMid))
+			ah := max(hov, c.Anim(id, "arrow-hover", b2f(arrows[0].Hovered() || arrows[1].Hovered()), th.DurationMid))
 			if alwaysShow {
 				ah = 1
 			}
@@ -908,7 +908,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 					continue
 				}
 				bg := theme.Fade(tk.CollapseBg, float64(ah))
-				if arrows[k].Hovered {
+				if arrows[k].Hovered() {
 					bg = theme.Fade(tk.CollapseHoverBg, float64(ah))
 				}
 				l.Fill(ar, geom.Rad(tk.CollapseRadius), bg)

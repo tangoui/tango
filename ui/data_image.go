@@ -436,7 +436,7 @@ func (w *ImageW) paint(l *paint.List, r geom.Rect) {
 	bm := w.st.thumb.get(k, func() *image.RGBA { return paint.ToRGBA(img) })
 	w.drawOwnedImage(l, bm, dst, rad)
 	if w.preview && !el {
-		a := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered), th.DurationSlow)
+		a := c.Anim(w.n.id, "hover", b2f(w.ia.Hovered()), th.DurationSlow)
 		if a > 0.01 {
 			l.Fill(r, rad, theme.Fade(tk.PreviewMaskBg, float64(a)))
 			fg := theme.Fade(tk.PreviewMaskColor, float64(a))
@@ -452,7 +452,7 @@ func (w *ImageW) paint(l *paint.List, r geom.Rect) {
 			dataText(l, lay, tx, y, fg)
 		}
 	}
-	if w.ia.FocusVisible {
+	if w.ia.FocusVisible() {
 		l.Stroke(r.Expand(2), rad.Grow(2), 2, th.FocusRing)
 	}
 }
@@ -592,7 +592,7 @@ func (w *ImageW) previewOverlay() {
 			bia := c.interact(n, true, input.CursorPointer)
 			id := n.id
 			n.paint = func(l *paint.List, r geom.Rect) {
-				hv := c.Anim(id, "hover", b2f(bia.Hovered), th.DurationMid)
+				hv := c.Anim(id, "hover", b2f(bia.Hovered()), th.DurationMid)
 				if round && !disabled { // Ant: a disabled switch has no background
 					l.Fill(r, geom.Rad(size/2), tk.PreviewOperationBg)
 					if hv > 0 && tk.PreviewOperationHoverBg.A > 0 {
@@ -608,7 +608,7 @@ func (w *ImageW) previewOverlay() {
 					ic = std
 				}
 				c.paintIcon(l, ic, ir, col, 0) // prev / next mirror; rotate icons do not
-				if bia.FocusVisible {
+				if bia.FocusVisible() {
 					rad := geom.Radii{}
 					if round {
 						rad = geom.Rad(size / 2)

@@ -350,6 +350,16 @@ func (a *AnchorW) Show() *AnchorW {
 	a.st = state[anchorState](c, b.n.id, nil)
 	if a.target != 0 {
 		navScrollStep(c, a.target)
+		if s := scrollStateOf(c, a.target); s != nil {
+			painted := s.painted.Y
+			wake := c.wakeScope()
+			b.Paint(func(_ *paint.List, _ geom.Rect) {
+				if s.off.Y != painted {
+					wake()
+					c.transitioning = true
+				}
+			})
+		}
 		tw := state[navScrollTween](c, hashID(a.target, "scroll-tween"), nil)
 		if !tw.active {
 			a.st.clicked = ""
@@ -416,7 +426,7 @@ func (a *AnchorW) Show() *AnchorW {
 		}
 		n.paint = func(l *paint.List, r geom.Rect) {
 			col := tk.LinkColor
-			if ia.Hovered {
+			if ia.Hovered() {
 				col = tk.LinkHoverColor
 			}
 			if isActive {
@@ -424,7 +434,7 @@ func (a *AnchorW) Show() *AnchorW {
 			}
 			lay := text.Shape(it.Title, st, c.textOpts(text.Options{NoWrap: true, Ellipsis: true, MaxWidth: r.W - indent}))
 			l.Glyphs(geom.Pt(c.inline(r).X(indent, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.FocusRing)
 			}
 		}

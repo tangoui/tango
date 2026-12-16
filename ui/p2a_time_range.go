@@ -506,8 +506,8 @@ func (w *TimeRangePickerW) paint(l *paint.List, r geom.Rect) {
 	p2aPaintRangeField(w.c, l, r, p2aRangeField{
 		id: w.n.id, size: w.size, status: w.status, variant: w.variant, ty: &w.st.ty, ph: w.ph, sep: w.sep, ic: icon.Clock,
 		text:   [2]string{w.text(vals[0]), w.text(vals[1])},
-		active: w.st.active, open: open, hover: w.ia.Hovered, focus: w.ia.Focused, dis: dis,
-		focusVisible: w.ia.FocusVisible, showClear: w.allowClear && !dis && w.ia.Hovered && w.hasValue(),
+		active: w.st.active, open: open, hover: w.ia.Hovered(), focus: w.ia.Focused(), dis: dis,
+		focusVisible: w.ia.FocusVisible(), showClear: w.allowClear && !dis && w.ia.Hovered() && w.hasValue(),
 		clearR: &w.st.clearR,
 	})
 }

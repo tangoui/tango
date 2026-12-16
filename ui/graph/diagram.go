@@ -318,7 +318,7 @@ func (w *DiagramW) show() *DiagramView {
 	}
 
 	// Keyboard.
-	if ia.Focused {
+	if ia.Focused() {
 		if w.keys(st, r, v) {
 			v.moved = true
 		}
@@ -337,7 +337,7 @@ func (w *DiagramW) show() *DiagramView {
 		w.syncSelOut(st)
 	}
 
-	focusVisible := ia.FocusVisible
+	focusVisible := ia.FocusVisible()
 	box.Paint(func(l *paint.List, rr geom.Rect) {
 		if sz := rr.Size(); sz != st.size {
 			if !st.touched {

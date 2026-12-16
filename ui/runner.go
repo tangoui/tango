@@ -432,6 +432,7 @@ func (r *Runner) Frame() error {
 	c.announce = c.announce[:0]
 	c.beginDamage()
 	c.updateEdges() // window_edges.go
+	inferDamage = inferDamage || len(r.queue) != 0
 	had := r.processEvents()
 	inferDamage = inferDamage || had
 	buildAt := wintrace.Stamp()
@@ -635,19 +636,23 @@ func (r *Runner) processEvents() bool {
 	c := r.c
 	had := false
 	for _, e := range r.queue {
-		if _, windowFocus := e.(input.WindowFocus); !windowFocus {
-			had = true
-			break
+		switch ev := e.(type) {
+		case input.WindowFocus:
+			continue
+		case input.Pointer:
+			if (ev.Kind == input.Move || ev.Kind == input.Leave) && c.active == 0 {
+				continue
+			}
 		}
+		had = true
+		break
 	}
 	r.queue = r.expandTouches(r.queue) // touch.go: route fingers, emulate the pointer
 	r.queue = r.imeEdits(r.queue)      // textstate.go: TextEdit for widgets that know only keys
 	for _, e := range r.queue {
-		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible}
+		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible, c.pointerMods}
 		r.processEvent(e)
-		if c.hasChildScopes() {
-			r.dirtyForEvent(e, old)
-		}
+		r.dirtyForEvent(e, old)
 	}
 	r.queue = r.queue[:0]
 	if len(r.actions) > 0 {
@@ -908,6 +913,8 @@ func (r *Runner) finishBuild() {
 	runDeferred()
 	c.recording = nil
 	previousSchedule := c.takeSchedule()
+	c.renderingGlobals = true
+	defer func() { c.renderingGlobals = false }()
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
 	r.globalSchedule = c.takeSchedule()
@@ -1205,23 +1212,21 @@ func (r *Runner) afterFrame() {
 	}
 	oldHot := c.hot
 	c.updateHot()
-	if c.hasChildScopes() {
-		var followup bool
-		if focusChanged || c.focus != oldFocus {
-			followup = c.dirtyOwners(oldFocus, c.focus)
-			followup = c.dirtyReaders(readFocus) || followup
-		}
-		if c.hot != oldHot {
-			followup = c.dirtyOwners(oldHot, c.hot) || followup
-			followup = c.dirtyReaders(readHot) || followup
-		}
-		if followup {
-			r.wakeSignals()
-		}
-	} else if focusChanged || c.focus != oldFocus || c.hot != oldHot {
-		c.rootScope.obs.MarkDirty()
+	followup := c.dirtyHoverReaders()
+	if focusChanged || c.focus != oldFocus {
+		followup = c.dirtyVisualNodes(nodeFocus, oldFocus, c.focus) || followup
+		followup = c.dirtyVisualNodes(nodeFocusVisible, oldFocus, c.focus) || followup
+		followup = c.dirtyReaders(readFocus) || followup
+	}
+	if c.hot != oldHot {
+		followup = c.dirtyVisualNodes(nodePress, c.active, c.active) || followup
+		followup = c.dirtyReaders(readHot) || followup
+		// The pointer is now over a different node in the new layout.
+		c.transitioning = true
+	}
+	if followup {
 		r.wakeSignals()
-		c.animating = true
+		c.transitioning = true
 	}
 	// Cursor.
 	cur := input.CursorDefault

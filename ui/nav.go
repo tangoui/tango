@@ -1211,7 +1211,7 @@ func (t *TabsW) addButton() {
 	vert := t.vertical()
 	place := t.physPlace()
 	n.paint = func(l *paint.List, r geom.Rect) {
-		hov := c.Anim(id, "hover", b2f(ia.Hovered), th.DurationMid)
+		hov := c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		col := theme.Lerp(tk.ItemColor, tk.ItemHoverColor, hov)
 		switch {
 		case shad:
@@ -1220,7 +1220,7 @@ func (t *TabsW) addButton() {
 			}
 			col = theme.Lerp(th.TextTertiary, th.Text, hov)
 			drawIcon(l, plus, r.X+(r.W-16)/2, r.Y+(r.H-16)/2, 16, col)
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.Radius))
 			}
 			return
@@ -1241,7 +1241,7 @@ func (t *TabsW) addButton() {
 			l.Stroke(r, rad, 1, th.BorderSecondary)
 			drawIcon(l, plus, r.X+(r.W-14)/2, r.Y+(r.H-14)/2, 14, col)
 		}
-		if ia.FocusVisible {
+		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 	}
@@ -1349,7 +1349,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 		align, inset = -1, 8
 	}
 	labelColor := func() theme.Color {
-		hov := c.Anim(n.id, "hover", b2f(ia.Hovered), th.DurationMid)
+		hov := c.Anim(n.id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		var col theme.Color
 		switch {
 		case shad:
@@ -1488,7 +1488,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 		}
 	}
 	drawFocus := func(l *paint.List, r geom.Rect) {
-		if !ia.FocusVisible {
+		if !ia.FocusVisible() {
 			return
 		}
 		if shad {
@@ -1552,7 +1552,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 			xic = t.removeIcon
 		}
 		x.paint = func(l *paint.List, r geom.Rect) {
-			hov := c.Anim(xid, "hover", b2f(xia.Hovered), th.DurationFast)
+			hov := c.Anim(xid, "hover", b2f(xia.Hovered()), th.DurationFast)
 			if shad {
 				// A small x (size-3.5) that darkens on a rounded hover chip.
 				if hov > 0 {
@@ -1567,7 +1567,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 			}
 			if el {
 				// Element: shown on the active or hovered tab, a grey disc on hover.
-				if !active && !ia.Hovered && !xia.Hovered {
+				if !active && !ia.Hovered() && !xia.Hovered() {
 					return
 				}
 				if hov > 0 {
@@ -1788,8 +1788,8 @@ func (b *BreadcrumbW) item(i int, it BreadcrumbItem, last bool) {
 			}
 			if shad {
 				// shadcn: muted links ease to the foreground on hover.
-				col = theme.Lerp(tk.ItemColor, tk.LinkHoverColor, c.Anim(id, "hover", b2f(ia.Hovered || last), th.DurationFast))
-			} else if ia.Hovered {
+				col = theme.Lerp(tk.ItemColor, tk.LinkHoverColor, c.Anim(id, "hover", b2f(ia.Hovered() || last), th.DurationFast))
+			} else if ia.Hovered() {
 				col = tk.LinkHoverColor
 				if tk.LinkHoverBg.A > 0 {
 					l.Fill(r, geom.Rad(tk.Radius), tk.LinkHoverBg)
@@ -1817,7 +1817,7 @@ func (b *BreadcrumbW) item(i int, it BreadcrumbItem, last bool) {
 				}
 				drawIcon(l, dic, sp.X(x+lay.Width+4, 12), r.Y+(r.H-12)/2, 12, col)
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
 		}
@@ -2130,7 +2130,7 @@ func (p *PaginationW) Show() *PaginationW {
 			col := th.Text
 			if shad {
 				// shadcn: ghost icon buttons, the current page as an outline button.
-				hov := c.Anim(n.id, "hover", b2f(ia.Hovered && !disabled), th.DurationFast)
+				hov := c.Anim(n.id, "hover", b2f(ia.Hovered() && !disabled), th.DurationFast)
 				col = tk.ItemColor
 				if active {
 					col = tk.ItemActiveColor
@@ -2167,12 +2167,12 @@ func (p *PaginationW) Show() *PaginationW {
 					lay := text.Shape(label, st, text.Options{NoWrap: true})
 					l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
 				}
-				if ia.FocusVisible {
+				if ia.FocusVisible() {
 					drawFocusRing(l, th, r, rad)
 				}
 				return
 			}
-			if ia.FocusVisible {
+			if ia.FocusVisible() {
 				defer drawFocusRing(l, th, r, rad)
 			}
 			switch {
@@ -2185,7 +2185,7 @@ func (p *PaginationW) Show() *PaginationW {
 					if allOff {
 						bg = th.Fill
 					}
-				} else if ia.Hovered && !disabled {
+				} else if ia.Hovered() && !disabled {
 					col = th.Primary.Base
 				}
 				if allOff {
@@ -2204,7 +2204,7 @@ func (p *PaginationW) Show() *PaginationW {
 							l.Stroke(r, rad, 1, th.Border)
 						}
 					} else {
-						hov := ia.Hovered
+						hov := ia.Hovered()
 						if tk.ItemActiveBg.A > 0 {
 							l.Fill(r, rad, tk.ItemActiveBg)
 						}
@@ -2223,7 +2223,7 @@ func (p *PaginationW) Show() *PaginationW {
 					if tk.ItemBg.A > 0 {
 						l.Fill(r, rad, tk.ItemBg)
 					}
-					if ia.Hovered && !disabled {
+					if ia.Hovered() && !disabled {
 						if tk.ItemHoverBg.A > 0 {
 							l.Fill(r, rad, tk.ItemHoverBg)
 						}
@@ -2237,7 +2237,7 @@ func (p *PaginationW) Show() *PaginationW {
 			if jump {
 				// antd jump-prev / jump-next: the ellipsis, swapped for a
 				// double chevron while hovered or focused.
-				if tk.JumpHoverArrow && !disabled && (ia.Hovered || ia.FocusVisible) {
+				if tk.JumpHoverArrow && !disabled && (ia.Hovered() || ia.FocusVisible()) {
 					c.drawIconAt(l, ic, r.X+(r.W-12)/2, r.Y+(r.H-12)/2, 12, tk.JumpArrowColor)
 					return
 				}
