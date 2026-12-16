@@ -58,7 +58,10 @@ func TestSettingDrawerPreviewFollowsThemeToggle(t *testing.T) {
 	}
 	step(theme.AntDesign(theme.Dark()), "realDark")
 	step(theme.AntDesign(), "light")
-	shad2dDemo.settings.Peek().NavTheme = "dark" // the user picks the dark menu
+	shad2dDemo.settings.Update(func(settings ui.ProSettings) ui.ProSettings {
+		settings.NavTheme = "dark" // the user picks the dark menu
+		return settings
+	})
 	step(theme.AntDesign(theme.Dark()), "dark")
 	step(theme.AntDesign(), "dark")
 }

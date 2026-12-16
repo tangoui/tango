@@ -46,9 +46,9 @@ func goldenFonts(t *testing.T) {
 }
 
 func goldenPage(c *Context) {
-	open := true
-	val, empty := "Tango", ""
-	ck := true
+	open := UseSignal(c, true)
+	val, empty := UseSignal(c, "Tango"), UseSignal(c, "")
+	ck := UseSignal(c, true)
 	date := time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)
 	_ = date
 	Column(c, func() {
@@ -61,10 +61,10 @@ func goldenPage(c *Context) {
 			Button(c, "禁用").Disabled(true)
 		}, layout.Gap(8))
 		Row(c, func() {
-			Input(c, &val).Width(160)
-			Input(c, &empty).Placeholder("请输入").Status("error").Width(160)
-			Checkbox(c, "复选框", &ck)
-			Switch(c, &open)
+			Input(c, val).Width(160)
+			Input(c, empty).Placeholder("请输入").Status("error").Width(160)
+			Checkbox(c, "复选框", ck)
+			Switch(c, open)
 		}, layout.Gap(12), layout.Middle())
 		Row(c, func() {
 			Tag(c, "默认")
