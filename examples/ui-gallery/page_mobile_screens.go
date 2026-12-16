@@ -52,12 +52,13 @@ func pageCol(c *ui.Context, fn func()) {
 
 func mobileNavScreen(bool) func(c *ui.Context) {
 	q := ui.NewSignal[string]("")
-	tab, active := "home", 0
+	tab := ui.NewSignal[string]("home")
+	active := ui.NewSignal[int](0)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "发现").Back("").RightIcon(icon.More).RightLabel("更多")
 			mobile.SearchBar(c, q, "搜索商品、店铺", "")
-			mobile.Tabs(c, []string{"推荐", "关注", "热门", "附近"}, &active).Header()
+			mobile.Tabs(c, []string{"推荐", "关注", "热门", "附近"}, active).Header()
 			mobile.NoticeBar(c, "系统将于今晚 23:00 至次日 01:00 进行升级维护，期间部分功能不可用。").Closeable()
 			ui.Div(c, layout.H(12))
 			mobile.Grid(c, 4, []mobile.GridItem{
@@ -65,23 +66,24 @@ func mobileNavScreen(bool) func(c *ui.Context) {
 				{Text: "消息", Icon: icon.Message, Badge: "12"}, {Text: "日程", Icon: icon.Calendar}, {Text: "文件", Icon: icon.Folder}, {Text: "设置", Icon: icon.Setting},
 			})
 			ui.Div(c, layout.H(12))
-			mobile.Tabs(c, []string{"全部", "待付款", "待发货", "待收货", "待评价", "退款/售后"}, &active).Header()
+			mobile.Tabs(c, []string{"全部", "待付款", "待发货", "待收货", "待评价", "退款/售后"}, active).Header()
 			ui.Spacer(c)
-			mobile.TabBar(c, mobileTabs(), &tab)
+			mobile.TabBar(c, mobileTabs(), tab)
 		})
 	}
 }
 
 func mobileListScreen(bool) func(c *ui.Context) {
-	wifi, bt := true, false
+	wifi := ui.NewSignal[bool](true)
+	bt := ui.NewSignal[bool](false)
 	first := true
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "设置").Back("")
 			mobile.ScrollView(c).Layout(layout.Grow(1)).Body(func() {
 				mobile.List(c, "网络").Body(func() {
-					mobile.Cell(c, "无线局域网").Icon(icon.Global).Switch(&wifi)
-					mobile.Cell(c, "蓝牙").Icon(icon.Link).Switch(&bt)
+					mobile.Cell(c, "无线局域网").Icon(icon.Global).Switch(wifi)
+					mobile.Cell(c, "蓝牙").Icon(icon.Link).Switch(bt)
 					mobile.Cell(c, "蜂窝网络").Icon(icon.Bell).Extra("已开启").Arrow()
 				})
 				mobile.List(c, "账号").Body(func() {
@@ -123,7 +125,7 @@ func mobileFormScreen(bool) func(c *ui.Context) {
 	phone := ui.NewSignal[string]("")
 	note := ui.NewSignal[string]("")
 	qty := ui.NewSignal[float64](2.0)
-	agree := true
+	agree := ui.NewSignal[bool](true)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "填写资料").Back("")
@@ -137,7 +139,7 @@ func mobileFormScreen(bool) func(c *ui.Context) {
 				mobile.Form(c).Vertical().Header("标签在上").Body(func() {
 					mobile.FormItem(c, "备注").Help("最多 100 字").Body(func() { mobile.Field(c, note).Placeholder("选填") })
 				})
-				mobile.List(c, "").Body(func() { mobile.Cell(c, "同意用户协议").Switch(&agree) })
+				mobile.List(c, "").Body(func() { mobile.Cell(c, "同意用户协议").Switch(agree) })
 				ui.Column(c, func() {
 					mobile.Button(c, "提交").Primary().Block().Size(mobile.Large)
 					ui.Row(c, func() {
@@ -161,8 +163,8 @@ func mobileFormScreen(bool) func(c *ui.Context) {
 }
 
 func mobileDisplayScreen(overlays bool) func(c *ui.Context) {
-	cur := 0
-	toast := overlays
+	cur := ui.NewSignal[int](0)
+	toast := ui.NewSignal[bool](overlays)
 	return func(c *ui.Context) {
 		th := mobile.ThemeOf(c)
 		pageCol(c, func() {
@@ -171,7 +173,7 @@ func mobileDisplayScreen(overlays bool) func(c *ui.Context) {
 				ui.Column(c, func() {
 					colors := []string{"#4b7bec", "#20bf6b", "#fa8231", "#a55eea"}
 					// White dots: the style's primary dot vanishes on the blue slide.
-					mobile.Swiper(c, &cur).Height(140).Radius(8).Loop().IndicatorWhite().Slides(4, func(i int) {
+					mobile.Swiper(c, cur).Height(140).Radius(8).Loop().IndicatorWhite().Slides(4, func(i int) {
 						ui.Div(c, layout.Grow(1), layout.Center()).Bg(hexColor(colors[i])).Body(func() {
 							ui.Text(c, fmt.Sprint("轮播 ", i+1)).Size(20).Color(th.OnSolid)
 						})
@@ -185,19 +187,19 @@ func mobileDisplayScreen(overlays bool) func(c *ui.Context) {
 			})
 			mobile.SafeArea(c, mobile.Bottom)
 		})
-		mobile.Toast(c, &toast, "保存成功").Icon("success").Duration(0).Show()
+		mobile.Toast(c, toast, "保存成功").Icon("success").Duration(0).Show()
 	}
 }
 
 func hexColor(s string) paintColor { return themeHex(s) }
 
 func mobilePullScreen(bool) func(c *ui.Context) {
-	refreshing := true
-	loading := true
+	refreshing := ui.NewSignal[bool](true)
+	loading := ui.NewSignal[bool](true)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "下拉刷新").Back("")
-			mobile.PullToRefresh(c, &refreshing).Layout(layout.H(300)).Bg(mobile.ThemeOf(c).PageBg).Body(func() {
+			mobile.PullToRefresh(c, refreshing).Layout(layout.H(300)).Bg(mobile.ThemeOf(c).PageBg).Body(func() {
 				mobile.List(c, "").Body(func() {
 					for i := 0; i < 4; i++ {
 						ui.Key(c, i, func() { mobile.Cell(c, fmt.Sprint("刷新列表第 ", i+1, " 项")) })
@@ -205,7 +207,7 @@ func mobilePullScreen(bool) func(c *ui.Context) {
 				})
 			})
 			ui.Div(c, layout.H(12))
-			mobile.InfiniteList(c, &loading).Layout(layout.Grow(1)).Body(func() {
+			mobile.InfiniteList(c, loading).Layout(layout.Grow(1)).Body(func() {
 				mobile.List(c, "上拉加载").Body(func() {
 					for i := 0; i < 3; i++ {
 						ui.Key(c, i, func() {
@@ -222,18 +224,18 @@ func mobilePullScreen(bool) func(c *ui.Context) {
 var pickerDate = time.Date(2026, 11, 12, 9, 30, 0, 0, time.UTC)
 
 func mobilePickerScreen(overlays bool) func(c *ui.Context) {
-	open := overlays
+	open := ui.NewSignal[bool](overlays)
 	t := ui.NewSignal[time.Time](pickerDate)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "选择器").Back("")
 			mobile.List(c, "").Body(func() {
 				if mobile.Cell(c, "预约时间").Extra(t.Get(c).Format("2006-01-02 15:04")).Arrow().Clicked() {
-					open = true
+					open.Set(true)
 				}
 			})
 		})
-		mobile.Picker(c, &open, "预约时间").Date(t, mobile.PrecisionMinute).Show()
+		mobile.Picker(c, open, "预约时间").Date(t, mobile.PrecisionMinute).Show()
 	}
 }
 
@@ -269,39 +271,39 @@ func mobileCascadeScreen(bool) func(c *ui.Context) {
 }
 
 func mobileDialogScreen(overlays bool) func(c *ui.Context) {
-	open := overlays
-	pop := false
+	open := ui.NewSignal[bool](overlays)
+	pop := ui.NewSignal[bool](false)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "弹出层").Back("")
 			mobile.List(c, "").Body(func() {
 				if mobile.Cell(c, "底部弹出").Arrow().Clicked() {
-					pop = true
+					pop.Set(true)
 				}
 				if mobile.Cell(c, "确认对话框").Arrow().Clicked() {
-					open = true
+					open.Set(true)
 				}
 			})
 		})
-		mobile.Popup(c, &pop).A11yLabel("弹出层").Body(func() {
+		mobile.Popup(c, pop).A11yLabel("弹出层").Body(func() {
 			ui.Column(c, func() { ui.Text(c, "弹出层内容") }, layout.H(240), layout.Pad(16))
 		})
-		mobile.Dialog(c, &open, "删除确认").Content("删除后数据将无法恢复，确定要删除这条记录吗？").Confirm("删除", "").Show()
+		mobile.Dialog(c, open, "删除确认").Content("删除后数据将无法恢复，确定要删除这条记录吗？").Confirm("删除", "").Show()
 	}
 }
 
 func mobileActionSheetScreen(overlays bool) func(c *ui.Context) {
-	open := overlays
+	open := ui.NewSignal[bool](overlays)
 	return func(c *ui.Context) {
 		pageCol(c, func() {
 			mobile.NavBar(c, "动作面板").Back("")
 			mobile.List(c, "").Body(func() {
 				if mobile.Cell(c, "打开动作面板").Arrow().Clicked() {
-					open = true
+					open.Set(true)
 				}
 			})
 		})
-		mobile.ActionSheet(c, &open, []mobile.Action{
+		mobile.ActionSheet(c, open, []mobile.Action{
 			{Text: "复制链接"}, {Text: "修改", Description: "修改后需要重新审核"}, {Text: "禁用操作", Disabled: true}, {Text: "删除", Danger: true, Bold: true},
 		}).Extra("请选择你要进行的操作").Cancel("").Show()
 	}
@@ -330,9 +332,9 @@ func mobileIndexScreen(bool) func(c *ui.Context) {
 }
 
 func mobileAppScreen(overlays bool) func(c *ui.Context) {
-	refreshing := false
-	open := overlays
-	tab := "msg"
+	refreshing := ui.NewSignal[bool](false)
+	open := ui.NewSignal[bool](overlays)
+	tab := ui.NewSignal[string]("msg")
 	first := true
 	type chat struct{ name, msg, at string }
 	chats := []chat{
@@ -349,7 +351,7 @@ func mobileAppScreen(overlays bool) func(c *ui.Context) {
 		th := mobile.ThemeOf(c)
 		pageCol(c, func() {
 			mobile.NavBar(c, "消息").RightIcon(icon.Plus).RightLabel("新建")
-			mobile.PullToRefresh(c, &refreshing).Layout(layout.Grow(1)).Bg(th.PageBg).Body(func() {
+			mobile.PullToRefresh(c, refreshing).Layout(layout.Grow(1)).Bg(th.PageBg).Body(func() {
 				mobile.List(c, "").Body(func() {
 					for i, ch := range chats {
 						i, ch := i, ch
@@ -363,15 +365,15 @@ func mobileAppScreen(overlays bool) func(c *ui.Context) {
 							}
 							sw.Body(func() { chatRow(c, th, ch.name, ch.msg, ch.at, i) })
 							if sw.ActionKey() == "删除" {
-								open = true
+								open.Set(true)
 							}
 						})
 					}
 				})
 			})
-			mobile.TabBar(c, mobileTabs(), &tab)
+			mobile.TabBar(c, mobileTabs(), tab)
 		})
-		mobile.ActionSheet(c, &open, []mobile.Action{{Text: "删除聊天记录", Danger: true}, {Text: "仅删除会话"}}).
+		mobile.ActionSheet(c, open, []mobile.Action{{Text: "删除聊天记录", Danger: true}, {Text: "仅删除会话"}}).
 			Extra("删除后，将清空该聊天的消息记录").Cancel("").Show()
 	}
 }

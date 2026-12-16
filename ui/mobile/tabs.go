@@ -32,7 +32,7 @@ type TabsW struct {
 	c         *ui.Context
 	th        *Theme
 	titles    []string
-	active    *int
+	active    *ui.Signal[int]
 	swipeable bool
 	changed   bool
 	st        *tabsState
@@ -51,17 +51,17 @@ type TabsW struct {
 // left).
 //
 // ConfigProvider defaults ("mobile.Tabs"): "swipeable" (bool).
-func Tabs(c *ui.Context, titles []string, active *int) *TabsW {
+func Tabs(c *ui.Context, titles []string, active *ui.Signal[int]) *TabsW {
 	// Callers often restore a tab index before the data arrives. Clamp it
 	// before either the header or pane builder uses it; otherwise a stale
 	// index can panic while constructing the selected pane.
 	if active != nil {
 		if len(titles) == 0 {
-			*active = 0
-		} else if *active < 0 {
-			*active = 0
-		} else if *active >= len(titles) {
-			*active = len(titles) - 1
+			active.Set(0)
+		} else if active.Get(c) < 0 {
+			active.Set(0)
+		} else if active.Get(c) >= len(titles) {
+			active.Set(len(titles) - 1)
 		}
 	}
 	w := &TabsW{c: c, th: ThemeOf(c), titles: titles, active: active, rtl: c.IsRTL()}
@@ -80,8 +80,8 @@ func (w *TabsW) Swipeable() *TabsW { w.swipeable = true; return w }
 func (w *TabsW) Changed() bool { return w.changed }
 
 func (w *TabsW) set(i int) {
-	if i != *w.active && i >= 0 && i < len(w.titles) {
-		*w.active = i
+	if i != w.active.Get(w.c) && i >= 0 && i < len(w.titles) {
+		w.active.Set(i)
 		w.changed = true
 		w.c.Invalidate()
 	}
@@ -160,7 +160,7 @@ func (w *TabsW) header() {
 	if ia.Focused && n > 0 {
 		to := -1
 		for _, k := range keyPresses(c, id) {
-			cur := *w.active
+			cur := w.active.Get(w.c)
 			if to >= 0 {
 				cur = to
 			}
@@ -207,10 +207,10 @@ func (w *TabsW) header() {
 	// Keep the active title in view.
 	if !stretch && w.changed && view > 0 {
 		acc := lead
-		for i := 0; i < *w.active && i < n; i++ {
+		for i := 0; i < w.active.Get(w.c) && i < n; i++ {
 			acc += widths[i]
 		}
-		t := float64(acc + widths[max(0, min(*w.active, n-1))]/2 - view/2)
+		t := float64(acc + widths[max(0, min(w.active.Get(w.c), n-1))]/2 - view/2)
 		hs.SnapTo(max(hs.Min, min(t, hs.Max)), now)
 		st.headGen++
 	}
@@ -228,7 +228,7 @@ func (w *TabsW) header() {
 		xs[i] = acc
 		acc += widths[i]
 	}
-	act := max(0, min(*w.active, n-1))
+	act := max(0, min(w.active.Get(w.c), n-1))
 	frac := float32(0)
 	if pw := float32(st.pane.Dim); w.swipeable && pw > 0 && st.pane.Mode != Idle {
 		frac = (float32(st.pane.Pos) - float32(act)*pw) / pw
@@ -256,7 +256,7 @@ func (w *TabsW) header() {
 	cx = c.Anim(id, "lx", cx, th.Base.DurationMid)
 	lw = c.Anim(id, "lw", lw, th.Base.DurationMid)
 	off := float32(hs.Pos)
-	titles, active := w.titles, *w.active
+	titles, active := w.titles, w.active.Get(w.c)
 	ring := ia.FocusVisible
 	if c.A11yEnabled() {
 		w.tabNodes(b, xs, widths, off)
@@ -327,7 +327,7 @@ func (w *TabsW) tabNodes(b *ui.Box, xs, widths []float32, off float32) {
 	b.Semantics(a11y.RoleTabList, "").A11yState(a11y.Horizontal)
 	b.Body(func() {
 		for i, s := range w.titles {
-			on := i == *w.active
+			on := i == w.active.Get(w.c)
 			t := ui.Div(c, layout.Abs(xs[i]-off, 0, layout.Unset, layout.Unset), layout.Size(widths[i], w.th.TabsHeight))
 			t.Semantics(a11y.RoleTab, s).A11yState(a11y.Selectable | stateIf(on, a11y.Selected)).A11y(pressSem)
 			if on {
@@ -349,7 +349,7 @@ func (w *TabsW) tabNodes(b *ui.Box, xs, widths []float32, off float32) {
 func (w *TabsW) snapPane(now time.Time) {
 	st := w.st
 	if w.swipeable && st.pane.Dim > 0 {
-		st.pane.SnapTo(float64(*w.active)*st.pane.Dim, now)
+		st.pane.SnapTo(float64(w.active.Get(w.c))*st.pane.Dim, now)
 		st.gen++
 	}
 }
@@ -361,10 +361,10 @@ func (w *TabsW) panes(pane func(i int)) {
 		return
 	}
 	if !w.swipeable {
-		ui.Key(c, *w.active, func() {
-			col := ui.Column(c, func() { pane(*w.active) })
-			if *w.active >= 0 && *w.active < n {
-				col.Semantics(a11y.RoleTabPanel, w.titles[*w.active])
+		ui.Key(c, w.active.Get(w.c), func() {
+			col := ui.Column(c, func() { pane(w.active.Get(w.c)) })
+			if w.active.Get(w.c) >= 0 && w.active.Get(w.c) < n {
+				col.Semantics(a11y.RoleTabPanel, w.titles[w.active.Get(w.c)])
 			}
 		})
 		return
@@ -380,7 +380,7 @@ func (w *TabsW) panes(pane func(i int)) {
 	ps.Snap = float64(pw)
 	now := c.Now()
 	if ps.Mode == Idle {
-		ps.Pos = float64(*w.active) * float64(pw)
+		ps.Pos = float64(w.active.Get(w.c)) * float64(pw)
 	}
 	g := Area(c, box, AxisHorizontal, nil)
 	sgn := float32(1)
@@ -396,7 +396,7 @@ func (w *TabsW) panes(pane func(i int)) {
 	if g.Pan.Ended {
 		// Move at most one tab per swipe.
 		v := -float64(sgn * g.Pan.Velocity.X)
-		cur := float64(*w.active)
+		cur := float64(w.active.Get(w.c))
 		t := cur
 		switch {
 		case v > SwipeMinVelocity || ps.Pos > (cur+0.5)*float64(pw):
@@ -464,8 +464,8 @@ type swiperState struct {
 type SwiperW struct {
 	c         *ui.Context
 	th        *Theme
-	cur       *int
-	own       int
+	cur       *ui.Signal[int]
+	own       *ui.Signal[int]
 	autoplay  time.Duration
 	loop      bool
 	height    float32
@@ -486,10 +486,10 @@ type SwiperW struct {
 // ConfigProvider defaults ("mobile.Swiper"): "autoplay" (time.Duration
 // or ms), "loop", "indicator" (bool), "height", "radius" (numbers),
 // "indicatorColor" ("white" for IndicatorWhite).
-func Swiper(c *ui.Context, cur *int) *SwiperW {
-	w := &SwiperW{c: c, th: ThemeOf(c), cur: cur, height: 150, indicator: true, rtl: c.IsRTL()}
+func Swiper(c *ui.Context, cur *ui.Signal[int]) *SwiperW {
+	w := &SwiperW{c: c, th: ThemeOf(c), cur: cur, height: 150, indicator: true, rtl: c.IsRTL(), own: ui.NewSignal[int](0)}
 	if w.cur == nil {
-		w.cur = &w.own
+		w.cur = w.own
 	}
 	if v, ok := cfgDur(c, "Swiper", "autoplay"); ok {
 		w.autoplay = v
@@ -559,8 +559,8 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 	if n <= 0 {
 		return w
 	}
-	*w.cur = max(0, min(*w.cur, n-1))
-	cur := *w.cur
+	w.cur.Set(max(0, min(w.cur.Get(w.c), n-1)))
+	cur := w.cur.Get(w.c)
 	pw := c.Size().W
 	if r, ok := c.RectOf(id); ok && r.W > 0 {
 		pw = r.W
@@ -663,7 +663,7 @@ func (w *SwiperW) Slides(n int, slide func(i int)) *SwiperW {
 	}
 	if sc.Mode == Idle && st.moveTo != 0 {
 		cur = (cur + st.moveTo + n) % n
-		*w.cur = cur
+		w.cur.Set(cur)
 		st.moveTo = 0
 		sc.Pos = 0
 		w.changed = true

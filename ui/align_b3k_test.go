@@ -42,9 +42,9 @@ func TestModalCloseButtonPlacement(t *testing.T) {
 		{"element", theme.ElementPlus(), 48, 0},
 		{"shadcn", theme.Shadcn(), 16, 16},
 	} {
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
-			Modal(c, &open, "Dialog").Body(func() { Text(c, "Content") })
+			Modal(c, open, "Dialog").Body(func() { Text(c, "Content") })
 		}, DriverOptions{Theme: tc.th, Accessibility: true})
 		d.Frame()
 		d.Frame()
@@ -68,10 +68,10 @@ func TestModalCloseButtonPlacement(t *testing.T) {
 // keyboard, Element close-on-press-escape).
 func TestModalKeyboard(t *testing.T) {
 	for _, mode := range []string{"default", "method", "defaults"} {
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
 			body := func() {
-				m := Modal(c, &open, "Dialog")
+				m := Modal(c, open, "Dialog")
 				if mode == "method" {
 					m.Keyboard(false)
 				}
@@ -87,8 +87,8 @@ func TestModalKeyboard(t *testing.T) {
 		d.Frame()
 		d.Key(input.KeyEscape, 0)
 		d.Frame()
-		if want := mode != "default"; open != want {
-			t.Errorf("%s: open after Escape %v, want %v", mode, open, want)
+		if want := mode != "default"; open.Peek() != want {
+			t.Errorf("%s: open after Escape %v, want %v", mode, open.Peek(), want)
 		}
 	}
 }
@@ -96,9 +96,9 @@ func TestModalKeyboard(t *testing.T) {
 // TestModalLoading: Loading shows a skeleton instead of the content and
 // hides the footer (antd loading).
 func TestModalLoading(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "Dialog").Loading(true).Body(func() { Text(c, "Content") })
+		Modal(c, open, "Dialog").Loading(true).Body(func() { Text(c, "Content") })
 	}, DriverOptions{})
 	d.Frame()
 	d.Frame()
@@ -113,15 +113,15 @@ func TestModalLoading(t *testing.T) {
 // TestModalAfterOpenChanged: reported once when the open transition ends
 // and once when the close transition ends.
 func TestModalAfterOpenChanged(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	n := 0
 	d := NewDriver(func(c *Context) {
-		if Modal(c, &open, "Dialog").Body(func() {}).AfterOpenChanged() {
+		if Modal(c, open, "Dialog").Body(func() {}).AfterOpenChanged() {
 			n++
 		}
 	}, DriverOptions{Animations: true})
 	d.Frame()
-	open = true
+	open.Set(true)
 	for i := 0; i < 30; i++ {
 		d.Advance(30 * time.Millisecond)
 		d.Frame()
@@ -129,7 +129,7 @@ func TestModalAfterOpenChanged(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("after opening: %d events, want 1", n)
 	}
-	open = false
+	open.Set(false)
 	for i := 0; i < 30; i++ {
 		d.Advance(30 * time.Millisecond)
 		d.Frame()
@@ -143,8 +143,8 @@ func TestModalAfterOpenChanged(t *testing.T) {
 // sm:max-w-lg 512) and never exceeds the window less 2 × 16 (antd
 // calc(100vw − 32px), shadcn max-w-[calc(100%−2rem)]).
 func TestModalWidthDefaults(t *testing.T) {
-	open := true
-	page := func(c *Context) { Modal(c, &open, "Dialog").Body(func() {}) }
+	open := NewSignal[bool](true)
+	page := func(c *Context) { Modal(c, open, "Dialog").Body(func() {}) }
 	d := NewDriver(page, DriverOptions{Theme: theme.Shadcn(), Accessibility: true})
 	d.Frame()
 	d.Frame()
@@ -179,10 +179,10 @@ func TestDrawerClosablePlacement(t *testing.T) {
 		{"element", theme.ElementPlus(), "", nil, true},
 		{"shadcn start", theme.Shadcn(), "start", nil, false},
 	} {
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
 			ConfigProvider(c).Defaults("Drawer", tc.props).Body(func() {
-				dr := Drawer(c, &open, "Panel")
+				dr := Drawer(c, open, "Panel")
 				if tc.place != "" {
 					dr.ClosablePlacement(tc.place)
 				}
@@ -202,8 +202,8 @@ func TestDrawerClosablePlacement(t *testing.T) {
 // TestDrawerAntCloseButton: the Ant close button is fontSizeLG + paddingXS
 // = 24 square with marginXS 8 before the title.
 func TestDrawerAntCloseButton(t *testing.T) {
-	open := true
-	d := NewDriver(func(c *Context) { Drawer(c, &open, "Panel").Body(func() {}) }, DriverOptions{Accessibility: true})
+	open := NewSignal[bool](true)
+	d := NewDriver(func(c *Context) { Drawer(c, open, "Panel").Body(func() {}) }, DriverOptions{Accessibility: true})
 	d.Frame()
 	d.Frame()
 	cl := b3kRect(mustNode(t, d, a11y.RoleButton, ZhCN.Close))
@@ -229,9 +229,9 @@ func TestDrawerDefaultSize(t *testing.T) {
 		{theme.AntDesign(), 1024, 378},
 		{theme.ElementPlus(), 1000, 300},
 	} {
-		open := true
+		open := NewSignal[bool](true)
 		var dr *DrawerW
-		d := NewDriver(func(c *Context) { dr = Drawer(c, &open, "Panel").Body(func() {}) }, DriverOptions{Theme: tc.th, Width: tc.w, Height: 600})
+		d := NewDriver(func(c *Context) { dr = Drawer(c, open, "Panel").Body(func() {}) }, DriverOptions{Theme: tc.th, Width: tc.w, Height: 600})
 		d.Frame()
 		if got := dr.CurrentSize(); got != tc.want {
 			t.Errorf("%s at %v: size %v, want %v", tc.th.Flavor, tc.w, got, tc.want)
@@ -243,12 +243,13 @@ func TestDrawerDefaultSize(t *testing.T) {
 // replaces the content; Push(0) keeps the parent in place when a nested
 // drawer opens.
 func TestDrawerKeyboardLoadingPush(t *testing.T) {
-	open, child := true, false
+	open := NewSignal[bool](true)
+	child := NewSignal[bool](false)
 	var parent *DrawerW
 	d := NewDriver(func(c *Context) {
-		parent = Drawer(c, &open, "Parent").Keyboard(false).Push(0).Body(func() {
+		parent = Drawer(c, open, "Parent").Keyboard(false).Push(0).Body(func() {
 			Text(c, "Content")
-			Drawer(c, &child, "Child").Loading(true).Body(func() { Text(c, "Child content") })
+			Drawer(c, child, "Child").Loading(true).Body(func() { Text(c, "Child content") })
 		})
 	}, DriverOptions{Accessibility: true})
 	d.Frame()
@@ -256,10 +257,10 @@ func TestDrawerKeyboardLoadingPush(t *testing.T) {
 	before, _ := d.FindText("Content")
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if !open || parent.Closed() {
+	if !open.Peek() || parent.Closed() {
 		t.Fatal("Escape closed a drawer with Keyboard(false)")
 	}
-	child = true
+	child.Set(true)
 	d.Frame()
 	d.Frame()
 	if _, ok := d.FindText("Child content"); ok {
@@ -387,7 +388,7 @@ func TestPopconfirmDisabledConfig(t *testing.T) {
 // ---------------------------------------------------------------------------
 // Tour
 
-func b3kTourPage(open *bool, cur *int, ids *[3]ID, clicks *int, mod func(t *TourW)) func(c *Context) {
+func b3kTourPage(open *Signal[bool], cur *Signal[int], ids *[3]ID, clicks *int, mod func(t *TourW)) func(c *Context) {
 	return func(c *Context) {
 		Row(c, func() {
 			b := Button(c, "A")
@@ -413,10 +414,11 @@ func b3kTourPage(open *bool, cur *int, ids *[3]ID, clicks *int, mod func(t *Tour
 // TestTourKeyboardArrows: ←/→ move between steps (rc-tour keyboard);
 // Keyboard(false) turns them and Escape off.
 func TestTourKeyboardArrows(t *testing.T) {
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var ids [3]ID
 	n := 0
-	d := NewDriver(b3kTourPage(&open, &cur, &ids, &n, nil), DriverOptions{})
+	d := NewDriver(b3kTourPage(open, cur, &ids, &n, nil), DriverOptions{})
 	d.Settle()
 	d.Key(input.KeyRight, 0)
 	d.Frame()
@@ -424,23 +426,24 @@ func TestTourKeyboardArrows(t *testing.T) {
 	d.Frame()
 	d.Key(input.KeyRight, 0) // past the last step: stays
 	d.Frame()
-	if cur != 2 {
-		t.Fatalf("after →→→ current %d, want 2", cur)
+	if cur.Peek() != 2 {
+		t.Fatalf("after →→→ current %d, want 2", cur.Peek())
 	}
 	d.Key(input.KeyLeft, 0)
 	d.Frame()
-	if cur != 1 {
-		t.Fatalf("after ← current %d, want 1", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("after ← current %d, want 1", cur.Peek())
 	}
-	open, cur = true, 0
-	d = NewDriver(b3kTourPage(&open, &cur, &ids, &n, func(t *TourW) { t.Keyboard(false) }), DriverOptions{})
+	open.Set(true)
+	cur.Set(0)
+	d = NewDriver(b3kTourPage(open, cur, &ids, &n, func(t *TourW) { t.Keyboard(false) }), DriverOptions{})
 	d.Settle()
 	d.Key(input.KeyRight, 0)
 	d.Frame()
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if cur != 0 || !open {
-		t.Errorf("Keyboard(false): current %d open %v", cur, open)
+	if cur.Peek() != 0 || !open.Peek() {
+		t.Errorf("Keyboard(false): current %d open %v", cur.Peek(), open.Peek())
 	}
 }
 
@@ -448,10 +451,11 @@ func TestTourKeyboardArrows(t *testing.T) {
 // *open and *current (rc-tour mergedOpen false), without panicking.
 func TestTourOutOfRange(t *testing.T) {
 	for _, start := range []int{5, -1} {
-		open, cur := true, start
+		open := NewSignal[bool](true)
+		cur := NewSignal[int](start)
 		var ids [3]ID
 		n := 0
-		d := NewDriver(b3kTourPage(&open, &cur, &ids, &n, nil), DriverOptions{Accessibility: true})
+		d := NewDriver(b3kTourPage(open, cur, &ids, &n, nil), DriverOptions{Accessibility: true})
 		d.Settle()
 		if _, ok := d.A11yFind(a11y.RoleDialog, ""); ok {
 			t.Errorf("current %d: a tour panel is shown", start)
@@ -459,8 +463,8 @@ func TestTourOutOfRange(t *testing.T) {
 		if _, ok := d.FindText("one"); ok {
 			t.Errorf("current %d: a step is shown", start)
 		}
-		if !open || cur != start {
-			t.Errorf("current %d: open %v current %d changed", start, open, cur)
+		if !open.Peek() || cur.Peek() != start {
+			t.Errorf("current %d: open %v current %d changed", start, open.Peek(), cur.Peek())
 		}
 		// The page stays interactive.
 		r, _ := d.Find("B")
@@ -474,10 +478,11 @@ func TestTourOutOfRange(t *testing.T) {
 // DisabledInteraction blocks it. The page around the hole is blocked.
 func TestTourTargetInteraction(t *testing.T) {
 	for _, off := range []bool{false, true} {
-		open, cur := true, 0
+		open := NewSignal[bool](true)
+		cur := NewSignal[int](0)
 		var ids [3]ID
 		n := 0
-		d := NewDriver(b3kTourPage(&open, &cur, &ids, &n, func(t *TourW) { t.DisabledInteraction(off) }), DriverOptions{})
+		d := NewDriver(b3kTourPage(open, cur, &ids, &n, func(t *TourW) { t.DisabledInteraction(off) }), DriverOptions{})
 		d.Settle()
 		r, _ := d.Find("A")
 		d.Click(center(r))
@@ -487,12 +492,13 @@ func TestTourTargetInteraction(t *testing.T) {
 		}
 	}
 	// Without a mask the page is interactive.
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var ids [3]ID
 	n := 0
-	d := NewDriver(b3kTourPage(&open, &cur, &ids, &n, func(t *TourW) { t.NoMask() }), DriverOptions{})
+	d := NewDriver(b3kTourPage(open, cur, &ids, &n, func(t *TourW) { t.NoMask() }), DriverOptions{})
 	d.Settle()
-	cur = 1 // the hole is around B now; A is outside it
+	cur.Set(1) // the hole is around B now; A is outside it
 	d.Settle()
 	r, _ := d.Find("A")
 	d.Click(center(r))
@@ -500,9 +506,10 @@ func TestTourTargetInteraction(t *testing.T) {
 	if n != 1 {
 		t.Errorf("NoMask: click on the page %d, want 1", n)
 	}
-	open, cur = true, 1
+	open.Set(true)
+	cur.Set(1)
 	n = 0
-	d = NewDriver(b3kTourPage(&open, &cur, &ids, &n, nil), DriverOptions{})
+	d = NewDriver(b3kTourPage(open, cur, &ids, &n, nil), DriverOptions{})
 	d.Settle()
 	r, _ = d.Find("A")
 	d.Click(center(r))
@@ -515,11 +522,12 @@ func TestTourTargetInteraction(t *testing.T) {
 // TestTourClosableAndGap: Closable(false) removes the close button and
 // Escape; GapRadius / MaskColor / Placement apply.
 func TestTourClosableAndGap(t *testing.T) {
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var ids [3]ID
 	n := 0
 	col := theme.RGBA(255, 0, 0, .5)
-	d := NewDriver(b3kTourPage(&open, &cur, &ids, &n, func(t *TourW) {
+	d := NewDriver(b3kTourPage(open, cur, &ids, &n, func(t *TourW) {
 		t.Closable(false).MaskColor(col).GapRadius(0).Placement("right")
 	}), DriverOptions{Accessibility: true, Width: 800, Height: 600})
 	d.Settle()
@@ -528,7 +536,7 @@ func TestTourClosableAndGap(t *testing.T) {
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if !open {
+	if !open.Peek() {
 		t.Error("Escape closed a tour without close")
 	}
 	if t2bCount(d, col) == 0 {
@@ -620,13 +628,13 @@ func TestConfirmAntButtonsMargin(t *testing.T) {
 // closes first on Escape and gives focus back to its trigger; the next
 // Escape closes the Modal and focus returns to the page opener.
 func TestOverlayEscTopmostModalPopconfirm(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	var pc *PopconfirmW
 	d := NewDriver(func(c *Context) {
 		if Button(c, "Open").Clicked() {
-			open = true
+			open.Set(true)
 		}
-		Modal(c, &open, "Dialog").Body(func() {
+		Modal(c, open, "Dialog").Body(func() {
 			pc = Popconfirm(c, "Delete?", "", func() { Button(c, "Remove") })
 		})
 	}, DriverOptions{Accessibility: true})
@@ -635,7 +643,7 @@ func TestOverlayEscTopmostModalPopconfirm(t *testing.T) {
 	d.Key(input.KeyEnter, 0) // keyboard open: focus returns here later
 	d.Frame()
 	d.Frame()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("modal not open")
 	}
 	trig := mustNode(t, d, a11y.RoleButton, "Remove")
@@ -650,8 +658,8 @@ func TestOverlayEscTopmostModalPopconfirm(t *testing.T) {
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
 	d.Frame()
-	if pc.IsOpen() || !open {
-		t.Fatalf("first Escape: popconfirm open %v, modal open %v", pc.IsOpen(), open)
+	if pc.IsOpen() || !open.Peek() {
+		t.Fatalf("first Escape: popconfirm open %v, modal open %v", pc.IsOpen(), open.Peek())
 	}
 	if f := d.A11yFocused(); f == nil || f.Name != "Remove" {
 		t.Errorf("focus after closing the popconfirm %v, want Remove", f)
@@ -659,7 +667,7 @@ func TestOverlayEscTopmostModalPopconfirm(t *testing.T) {
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
 	d.Frame()
-	if open {
+	if open.Peek() {
 		t.Fatal("second Escape did not close the modal")
 	}
 	if f := d.A11yFocused(); f == nil || f.Name != "Open" {
@@ -670,22 +678,23 @@ func TestOverlayEscTopmostModalPopconfirm(t *testing.T) {
 // TestOverlayEscTopmostDrawerModal: a Modal opened over a Drawer closes
 // first; the Drawer stays.
 func TestOverlayEscTopmostDrawerModal(t *testing.T) {
-	drawer, modal := true, true
+	drawer := NewSignal[bool](true)
+	modal := NewSignal[bool](true)
 	d := NewDriver(func(c *Context) {
-		Drawer(c, &drawer, "Panel").Body(func() {
-			Modal(c, &modal, "Dialog").Body(func() { Button(c, "Inside") })
+		Drawer(c, drawer, "Panel").Body(func() {
+			Modal(c, modal, "Dialog").Body(func() { Button(c, "Inside") })
 		})
 	}, DriverOptions{})
 	d.Frame()
 	d.Frame()
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if modal || !drawer {
-		t.Fatalf("first Escape: modal %v drawer %v", modal, drawer)
+	if modal.Peek() || !drawer.Peek() {
+		t.Fatalf("first Escape: modal %v drawer %v", modal.Peek(), drawer.Peek())
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if drawer {
+	if drawer.Peek() {
 		t.Error("second Escape did not close the drawer")
 	}
 }
@@ -694,13 +703,16 @@ func TestOverlayEscTopmostDrawerModal(t *testing.T) {
 // their close buttons are named from the Locale (EnUS), the Popconfirm
 // bubble is an alertdialog and the Tour panel a dialog.
 func TestAlignB3KA11yDialogs(t *testing.T) {
-	m, dr, open, cur := true, false, true, 0
+	m := NewSignal[bool](true)
+	dr := NewSignal[bool](false)
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var target ID
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
 			target = Button(c, "Target").ID()
-			Modal(c, &m, "Dialog").Body(func() {})
-			Drawer(c, &dr, "Panel").Body(func() {})
+			Modal(c, m, "Dialog").Body(func() {})
+			Drawer(c, dr, "Panel").Body(func() {})
 		})
 	}, DriverOptions{Accessibility: true})
 	d.Frame()
@@ -710,7 +722,8 @@ func TestAlignB3KA11yDialogs(t *testing.T) {
 		t.Errorf("modal: %s %s", dlg, dlg.Actions)
 	}
 	mustNode(t, d, a11y.RoleButton, EnUS.Close)
-	m, dr = false, true
+	m.Set(false)
+	dr.Set(true)
 	d.Frame()
 	d.Frame()
 	pn := mustNode(t, d, a11y.RoleDialog, "Panel")
@@ -721,12 +734,12 @@ func TestAlignB3KA11yDialogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Frame()
-	if dr {
+	if dr.Peek() {
 		t.Error("Dismiss did not close the drawer")
 	}
 	d = NewDriver(func(c *Context) {
 		target = Button(c, "Target").ID()
-		Tour(c, &open, &cur, []TourStep{{Target: target, Title: "Step", Description: "Desc"}}).Show()
+		Tour(c, open, cur, []TourStep{{Target: target, Title: "Step", Description: "Desc"}}).Show()
 	}, DriverOptions{Accessibility: true})
 	d.Settle()
 	tp := mustNode(t, d, a11y.RoleDialog, "Step")
@@ -738,10 +751,10 @@ func TestAlignB3KA11yDialogs(t *testing.T) {
 // TestModalCloseButtonRTL: in RTL the close button sits at the inline end
 // (the left edge), 12px in, and the title keeps clear of it.
 func TestModalCloseButtonRTL(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Direction(RTL).Body(func() {
-			Modal(c, &open, "Dialog").Body(func() { Text(c, "Content") })
+			Modal(c, open, "Dialog").Body(func() { Text(c, "Content") })
 		})
 	}, DriverOptions{Accessibility: true})
 	d.Frame()
@@ -771,7 +784,9 @@ func TestTourNoMaskBlocking(t *testing.T) {
 		{"disabledInteraction", false, true, 0},
 		{"target", false, false, 1},
 	} {
-		open, cur, n := true, 0, 0
+		open := NewSignal[bool](true)
+		cur := NewSignal[int](0)
+		n := 0
 		var a ID
 		d := NewDriver(func(c *Context) {
 			Row(c, func() {
@@ -786,7 +801,7 @@ func TestTourNoMaskBlocking(t *testing.T) {
 			if tc.noTarget {
 				target = 0
 			}
-			Tour(c, &open, &cur, []TourStep{{Target: target, Title: "one"}}).NoMask().DisabledInteraction(tc.disabled).Show()
+			Tour(c, open, cur, []TourStep{{Target: target, Title: "one"}}).NoMask().DisabledInteraction(tc.disabled).Show()
 		}, DriverOptions{})
 		d.Settle()
 		r, _ := d.Find("A")
@@ -803,13 +818,13 @@ func TestTourNoMaskBlocking(t *testing.T) {
 func TestModalCloseReserve(t *testing.T) {
 	const long = "A very long dialog title that would otherwise run under the close button of the panel"
 	for _, rtl := range []bool{false, true} {
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
 			cp := ConfigProvider(c)
 			if rtl {
 				cp.Direction(RTL)
 			}
-			cp.Body(func() { Modal(c, &open, long).Width(360).Body(func() {}) })
+			cp.Body(func() { Modal(c, open, long).Width(360).Body(func() {}) })
 		}, DriverOptions{Accessibility: true})
 		d.Frame()
 		d.Frame()
@@ -856,8 +871,8 @@ func TestModalElementCloseHover(t *testing.T) {
 	if !tk.CloseNoHoverBg || tk.CloseIconColor != th.Info.Base || tk.CloseHoverColor != th.Primary.Base {
 		t.Fatalf("Element close tokens: %v %v %v", tk.CloseNoHoverBg, tk.CloseIconColor, tk.CloseHoverColor)
 	}
-	open := true
-	d := NewDriver(func(c *Context) { Modal(c, &open, "Dialog").Body(func() {}) }, DriverOptions{Theme: th, Accessibility: true})
+	open := NewSignal[bool](true)
+	d := NewDriver(func(c *Context) { Modal(c, open, "Dialog").Body(func() {}) }, DriverOptions{Theme: th, Accessibility: true})
 	d.Frame()
 	d.Frame()
 	cl := b3kRect(mustNode(t, d, a11y.RoleButton, ZhCN.Close))
@@ -875,11 +890,11 @@ func TestModalElementCloseHover(t *testing.T) {
 func TestPopoverArrowOffsetTokens(t *testing.T) {
 	gap := func(th *theme.Theme, wrap func(c *Context, fn func()), mod func(p *PopoverW)) (bool, float32) {
 		var p *PopoverW
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
 				wrap(c, func() {
-					p = Popover(c).Trigger("click").Open(&open).Placement("bottom").Text("panel")
+					p = Popover(c).Trigger("click").Open(open).Placement("bottom").Text("panel")
 					if mod != nil {
 						mod(p)
 					}

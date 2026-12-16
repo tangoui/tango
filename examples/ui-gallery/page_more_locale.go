@@ -17,13 +17,13 @@ type localeDemoState struct {
 	date   *ui.Signal[time.Time]
 	cal    *ui.Signal[time.Time]
 	rng    *ui.Signal[[2]time.Time]
-	page   int
-	size   int
+	page   *ui.Signal[int]
+	size   *ui.Signal[int]
 	files  *ui.Signal[[]ui.UploadFile]
 	cards  *ui.Signal[[]ui.UploadFile]
 	target *ui.Signal[[]string]
 	color  *ui.Signal[theme.Color]
-	modal  bool
+	modal  *ui.Signal[bool]
 }
 
 var localeDemo = map[string]*localeDemoState{}
@@ -32,7 +32,7 @@ func localeState(code string) *localeDemoState {
 	s := localeDemo[code]
 	if s == nil {
 		d := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
-		s = &localeDemoState{date: ui.NewSignal[time.Time](d), cal: ui.NewSignal[time.Time](d), page: 2, size: 10, target: ui.NewSignal[[]string]([]string{"k3"}), color: ui.NewSignal[theme.Color](theme.Hex("#1677ff")), modal: true,
+		s = &localeDemoState{date: ui.NewSignal[time.Time](d), cal: ui.NewSignal[time.Time](d), page: ui.NewSignal[int](2), size: ui.NewSignal[int](10), target: ui.NewSignal[[]string]([]string{"k3"}), color: ui.NewSignal[theme.Color](theme.Hex("#1677ff")), modal: ui.NewSignal[bool](true),
 			files: ui.NewSignal[[]ui.UploadFile]([]ui.UploadFile{{Name: "report.pdf", Status: "done"}}), cards: ui.NewSignal[[]ui.UploadFile](nil), rng: ui.NewSignal[[2]time.Time](*new([2]time.Time))}
 		localeDemo[code] = s
 	}
@@ -70,7 +70,7 @@ func localeDataPage(l *ui.Locale) func(c *ui.Context) {
 		ui.ConfigProvider(c).Locale(l).Body(func() {
 			ui.Column(c, func() {
 				ui.Text(c, l.Name+" · Pagination / Upload / Transfer / Table / Empty").Strong()
-				ui.Pagination(c, &s.page, 85, s.size).ShowTotal().SizeChanger(&s.size).Show()
+				ui.Pagination(c, s.page, 85, s.size.Get(c)).ShowTotal().SizeChanger(s.size).Show()
 				ui.Row(c, func() {
 					ui.Upload(c, s.files).Width(260)
 					ui.Upload(c, s.cards).PictureCard()
@@ -99,7 +99,7 @@ func localeModalPage(l *ui.Locale) func(c *ui.Context) {
 		ui.ConfigProvider(c).Locale(l).Body(func() {
 			ui.Column(c, func() {
 				ui.Text(c, l.Name+" · Modal").Strong()
-				ui.Modal(c, &s.modal, "Modal").Body(func() {
+				ui.Modal(c, s.modal, "Modal").Body(func() {
 					ui.Text(c, "Modal content (sample text).")
 				})
 			}, layout.Pad(24))

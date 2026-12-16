@@ -9,10 +9,10 @@ import (
 
 // TestHomeThemeSwitch drives the design-system switch of the gallery home.
 func TestHomeThemeSwitch(t *testing.T) {
-	sel := "home"
+	sel := ui.NewSignal("home")
 	var cur *theme.Theme
 	page := func(c *ui.Context) {
-		Home(c, &sel)
+		Home(c, sel)
 		cur = c.Theme
 	}
 	d := ui.NewDriver(page, ui.DriverOptions{Width: 1200, Height: 800})

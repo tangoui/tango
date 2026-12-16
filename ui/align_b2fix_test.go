@@ -278,10 +278,10 @@ func TestAlignB2FixTagInverse(t *testing.T) {
 // reorder still happens).
 func TestTabsDragBeforeLeave(t *testing.T) {
 	items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
-	active := "a"
+	active := NewSignal[string]("a")
 	var asked [2]string
 	d := NewDriver(func(c *Context) {
-		tb := Tabs(c, &active, items).Draggable().BeforeLeave(func(n, o string) bool { asked = [2]string{n, o}; return false })
+		tb := Tabs(c, active, items).Draggable().BeforeLeave(func(n, o string) bool { asked = [2]string{n, o}; return false })
 		if it := tb.Show().Reordered(); it != nil {
 			items = it
 		}
@@ -293,8 +293,8 @@ func TestTabsDragBeforeLeave(t *testing.T) {
 	if got := tabKeys(items); fmt.Sprint(got) != "[b a c]" {
 		t.Fatalf("reorder: %v", got)
 	}
-	if active != "a" || asked != [2]string{"b", "a"} {
-		t.Fatalf("active %q asked %v: BeforeLeave bypassed", active, asked)
+	if active.Peek() != "a" || asked != [2]string{"b", "a"} {
+		t.Fatalf("active %q asked %v: BeforeLeave bypassed", active.Peek(), asked)
 	}
 }
 
@@ -303,9 +303,9 @@ func TestTabsDragBeforeLeave(t *testing.T) {
 // animation from slide 0).
 func TestCarouselOutOfRangeNoAnim(t *testing.T) {
 	pos := func(start int) geom.Rect {
-		cur := start
+		cur := NewSignal[int](start)
 		d := NewDriver(func(c *Context) {
-			Carousel(c, 3, func(i int) { Text(c, fmt.Sprintf("s%d", i)) }).Current(&cur).Show()
+			Carousel(c, 3, func(i int) { Text(c, fmt.Sprintf("s%d", i)) }).Current(cur).Show()
 		}, DriverOptions{Width: 400, Height: 300})
 		d.Frame()
 		r, _ := d.FindText("s2")
@@ -340,9 +340,9 @@ func TestCalendarSelectToday(t *testing.T) {
 // the pager below.
 func TestListTopPagerLastRule(t *testing.T) {
 	rules := func(pos string) int {
-		page := 1
+		page := NewSignal[int](1)
 		d := NewDriver(func(c *Context) {
-			List(c, 6).Pagination(&page, 3).PaginationPosition(pos).Item(func(i int) { Text(c, fmt.Sprintf("item %d", i)) })
+			List(c, 6).Pagination(page, 3).PaginationPosition(pos).Item(func(i int) { Text(c, fmt.Sprintf("item %d", i)) })
 		}, DriverOptions{Width: 500, Height: 500, Theme: theme.AntDesign()})
 		d.Frame()
 		col := theme.AntDesign().Components.List.SplitColor
@@ -362,16 +362,16 @@ func TestListTopPagerLastRule(t *testing.T) {
 // TestTreeDefaultExpandAllNoChange: defaultExpandAll is the initial state;
 // rc-tree fires no onExpand, so ExpandChanged stays false.
 func TestTreeDefaultExpandAllNoChange(t *testing.T) {
-	var exp []string
+	var exp = NewSignal[[]string](nil)
 	changed := false
 	d := NewDriver(func(c *Context) {
-		if Tree(c, b2fTree()).Expanded(&exp).DefaultExpandAll().Show().ExpandChanged() {
+		if Tree(c, b2fTree()).Expanded(exp).DefaultExpandAll().Show().ExpandChanged() {
 			changed = true
 		}
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
-	if len(exp) == 0 || changed {
-		t.Fatalf("expanded %v changed %v", exp, changed)
+	if len(exp.Peek()) == 0 || changed {
+		t.Fatalf("expanded %v changed %v", exp.Peek(), changed)
 	}
 }
 

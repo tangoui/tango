@@ -352,12 +352,13 @@ func TestTableHeaderOptions(t *testing.T) {
 // default, is hidden without rows, can sit on top (placement) and is
 // customizable (PaginationConfig).
 func TestTablePaginationDefaults(t *testing.T) {
-	page, size := 1, 10
+	page := NewSignal[int](1)
+	size := NewSignal[int](10)
 	n := 25
 	var place []string
 	var cfg func(p *PaginationW)
 	d := tblDriver(func(c *Context) {
-		Table(c, e2Cols(make([]int, 30)), n).Pagination(&page, &size).PaginationPlacement(place...).PaginationConfig(cfg).Show()
+		Table(c, e2Cols(make([]int, 30)), n).Pagination(page, size).PaginationPlacement(place...).PaginationConfig(cfg).Show()
 	})
 	loc := ZhCN
 	if _, ok := d.FindText(loc.Total(25)); ok {
@@ -548,11 +549,12 @@ func TestTableEmptyAndUnknownKeys(t *testing.T) {
 	exp := []string{"ghost"}
 	open := []string{"ghost"}
 	cur := "ghost"
-	page, size := 5, 10
+	page := NewSignal[int](5)
+	size := NewSignal[int](10)
 	for _, rows := range []int{0, 2} {
 		d := tblDriver(func(c *Context) {
 			Table(c, e2Cols([]int{1, 2}), rows).Selection(&sel).Expandable(func(int) {}).ExpandedKeys(&exp).
-				CurrentRowKey(&cur).Pagination(&page, &size).ShowSummary().DefaultExpandAllRows().Show()
+				CurrentRowKey(&cur).Pagination(page, size).ShowSummary().DefaultExpandAllRows().Show()
 			Table(c, e2Cols([]int{1, 2}), rows).SelectedKeys(&keys).Tree(nil, func(int) []int { return nil }).
 				TreeOpenKeys(&open).Show()
 			Table(c, nil, rows).Show()
@@ -560,8 +562,8 @@ func TestTableEmptyAndUnknownKeys(t *testing.T) {
 		if rows == 0 {
 			mustFindText(t, d, ZhCN.NoData)
 		}
-		if page != 1 {
-			t.Fatalf("rows=%d: page not clamped: %d", rows, page)
+		if page.Peek() != 1 {
+			t.Fatalf("rows=%d: page not clamped: %d", rows, page.Peek())
 		}
 	}
 	if fmt.Sprint(keys) != "[ghost]" || fmt.Sprint(exp) != "[ghost]" {

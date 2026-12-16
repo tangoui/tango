@@ -14,11 +14,11 @@ func TestShowCheckReportsUnshownBuilders(t *testing.T) {
 	showReport = func(kind, site string) { got = append(got, report{kind, site}) }
 	defer func() { showReport = old }()
 
-	tab := "a"
+	tab := NewSignal("a")
 	items := []TabItem{{Key: "a", Label: "A"}}
 	d := NewDriver(func(c *Context) {
-		Tabs(c, &tab, items)                // never shown
-		Tabs(c, &tab, items).Show()         // shown
+		Tabs(c, tab, items)                 // never shown
+		Tabs(c, tab, items).Show()          // shown
 		Result(c, "success", "t").Body(nil) // Body also finishes the chain
 		ProStatistic(c, "s")                // wrapper never shown
 		ProStatistic(c, "s").Show()

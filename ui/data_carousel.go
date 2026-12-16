@@ -26,7 +26,7 @@ type CarouselW struct {
 	c        *Context
 	n        int
 	slide    func(i int)
-	cur      *int
+	cur      *Signal[int]
 	autoplay time.Duration
 	fade     bool
 	dots     bool
@@ -137,7 +137,7 @@ func (w *CarouselW) Trigger(t string) *CarouselW { w.hoverTrg = t == "hover"; re
 func (w *CarouselW) Card() *CarouselW { w.card = true; return w }
 
 // Current binds the active slide index.
-func (w *CarouselW) Current(i *int) *CarouselW { w.cur = i; return w }
+func (w *CarouselW) Current(i *Signal[int]) *CarouselW { w.cur = i; return w }
 
 // Autoplay advances every d (0 disables).
 func (w *CarouselW) Autoplay(d time.Duration) *CarouselW { w.autoplay = d; return w }
@@ -209,23 +209,21 @@ func (w *CarouselW) Show() *Box {
 		return outer
 	}
 	st := State[carouselState](c, box.n.id, nil)
+	current := 0
 	if w.cur != nil {
-		// Out of range: the nearest end (before the first frame reads it,
-		// so it does not animate there).
-		*w.cur = max(0, min(*w.cur, w.n-1))
+		current = max(0, min(w.cur.Get(c), w.n-1))
+		w.cur.Set(current)
 	}
 	if !st.started {
 		st.started, st.since = true, c.now
-		if w.cur != nil {
-			st.seq = w.mod(*w.cur)
-		}
+		st.seq = current
 	}
 	if w.noLoop && (st.seq < 0 || st.seq >= w.n) {
-		st.seq = w.mod(st.seq) // without looping seq is the index itself
+		st.seq = w.mod(st.seq)
 	}
-	if w.cur != nil && w.mod(*w.cur) != w.mod(st.seq) {
+	if w.cur != nil && w.mod(current) != w.mod(st.seq) {
 		// App changed the index: move the shortest way.
-		d := w.mod(*w.cur) - w.mod(st.seq)
+		d := w.mod(current) - w.mod(st.seq)
 		if !w.noLoop {
 			if d > w.n/2 {
 				d -= w.n
@@ -374,7 +372,7 @@ func (w *CarouselW) Show() *Box {
 		})
 	}
 	if w.cur != nil {
-		*w.cur = w.mod(st.seq)
+		w.cur.Set(w.mod(st.seq))
 	}
 	st.focusIn = c.focusID() != 0 && c.isFocusVisible() && subtreeHas(outer.n, c.focusID())
 	return outer

@@ -38,7 +38,7 @@ type ProFormGroupW struct {
 	extra        func()
 	collapsible  bool
 	defCollapsed bool
-	collapsed    *bool
+	collapsed    *Signal[bool]
 	cols         int
 	gutter       float32
 	gap          float32
@@ -87,8 +87,9 @@ func (g *ProFormGroupW) DefaultCollapsed() *ProFormGroupW {
 }
 
 // Collapsed binds the folded state (implies Collapsible).
-func (g *ProFormGroupW) Collapsed(v *bool) *ProFormGroupW {
-	g.collapsible, g.collapsed = true, v
+func (g *ProFormGroupW) Collapsed(v *Signal[bool]) *ProFormGroupW {
+	g.collapsible = true
+	g.collapsed = v
 	return g
 }
 
@@ -120,7 +121,7 @@ func (g *ProFormGroupW) Body(fn func()) *ProFormGroupW {
 	}
 	folded := g.collapsible && st.collapsed
 	if g.collapsed != nil {
-		folded = *g.collapsed
+		folded = g.collapsed.Get(g.c)
 	}
 	root.Body(func() {
 		if g.title != "" || g.extra != nil {
@@ -179,7 +180,7 @@ func (g *ProFormGroupW) header(folded bool, st *pro4GroupState) bool {
 		if ia.Clicked {
 			folded = !folded
 			if g.collapsed != nil {
-				*g.collapsed = folded
+				g.collapsed.Set(folded)
 			} else {
 				st.collapsed = folded
 			}

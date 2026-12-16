@@ -19,12 +19,12 @@ func TestListRange(t *testing.T) {
 }
 
 func TestListPaginationAndLoadMore(t *testing.T) {
-	page := 1
+	page := NewSignal[int](1)
 	count := 2
 	var shown []int
 	d := driver(func(c *Context) {
 		shown = shown[:0]
-		List(c, 7).Pagination(&page, 3).Item(func(i int) {
+		List(c, 7).Pagination(page, 3).Item(func(i int) {
 			shown = append(shown, i)
 			Text(c, fmt.Sprint("item ", i))
 		})
@@ -38,8 +38,8 @@ func TestListPaginationAndLoadMore(t *testing.T) {
 		t.Fatalf("page 1 = %v", shown)
 	}
 	d.Click(mustFind(t, d, "3").Center())
-	if page != 3 || !reflect.DeepEqual(shown, []int{6}) {
-		t.Fatalf("page %d = %v", page, shown)
+	if page.Peek() != 3 || !reflect.DeepEqual(shown, []int{6}) {
+		t.Fatalf("page %d = %v", page.Peek(), shown)
 	}
 	d.Click(mustFind(t, d, "more").Center())
 	if count != 4 {

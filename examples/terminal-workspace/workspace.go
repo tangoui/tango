@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/tangoui/tango/ui"
 	"log"
 	"sync"
 
@@ -102,7 +103,7 @@ func (t *terminalTab) panes() []*session { return t.root.panes() }
 
 type workspace struct {
 	tabs        []*terminalTab
-	activeTabID string
+	activeTabID *ui.Signal[string]
 	next        int
 	shellNumber int
 	openSession func(id string) (*session, error)
@@ -115,7 +116,7 @@ func (w *workspace) nextID(prefix string) string {
 
 func (w *workspace) activeTab() *terminalTab {
 	for _, tab := range w.tabs {
-		if tab.id == w.activeTabID {
+		if tab.id == w.activeTabID.Peek() {
 			return tab
 		}
 	}
@@ -161,7 +162,11 @@ func (w *workspace) newTab() error {
 	}
 	tab := &terminalTab{id: w.nextID("tab"), name: s.name, activePaneID: s.id, root: &splitNode{id: s.id, pane: s}}
 	w.tabs = append(w.tabs, tab)
-	w.activeTabID = tab.id
+	if w.activeTabID == nil {
+		w.activeTabID = ui.NewSignal(tab.id)
+	} else {
+		w.activeTabID.Set(tab.id)
+	}
 	return nil
 }
 
@@ -191,7 +196,7 @@ func (w *workspace) split(axis splitAxis) error {
 func (w *workspace) selectTab(id string) {
 	for _, tab := range w.tabs {
 		if tab.id == id {
-			w.activeTabID = id
+			w.activeTabID.Set(id)
 			return
 		}
 	}
@@ -199,9 +204,9 @@ func (w *workspace) selectTab(id string) {
 
 func (w *workspace) cycleTab(delta int) {
 	for i, tab := range w.tabs {
-		if tab.id == w.activeTabID {
+		if tab.id == w.activeTabID.Peek() {
 			n := len(w.tabs)
-			w.activeTabID = w.tabs[((i+delta)%n+n)%n].id
+			w.activeTabID.Set(w.tabs[((i+delta)%n+n)%n].id)
 			return
 		}
 	}
@@ -248,10 +253,10 @@ func (w *workspace) closeTab(id string) {
 			continue
 		}
 		w.tabs = append(w.tabs[:i:i], w.tabs[i+1:]...)
-		if w.activeTabID == id {
-			w.activeTabID = ""
+		if w.activeTabID.Peek() == id {
+			w.activeTabID.Set("")
 			if len(w.tabs) > 0 {
-				w.activeTabID = w.tabs[min(i, len(w.tabs)-1)].id
+				w.activeTabID.Set(w.tabs[min(i, len(w.tabs)-1)].id)
 			}
 		}
 		for _, pane := range tab.panes() {

@@ -65,7 +65,7 @@ type LoginFormW struct {
 }
 
 type pro3LoginState struct {
-	tab        string
+	tab        *Signal[string]
 	username   *Signal[string]
 	password   *Signal[string]
 	mobile     *Signal[string]
@@ -199,7 +199,7 @@ func (w *LoginFormW) LoginType() string {
 	if w.st == nil {
 		return ""
 	}
-	return w.st.tab
+	return w.st.tab.Get(w.c)
 }
 
 // Countdown returns the seconds left before a new code can be sent.
@@ -233,7 +233,7 @@ func (w *LoginFormW) Values() ProValues {
 	if st == nil {
 		return ProValues{}
 	}
-	return ProValues{"loginType": st.tab, "username": st.username.Get(w.c), "password": st.password.Get(w.c),
+	return ProValues{"loginType": st.tab.Get(w.c), "username": st.username.Get(w.c), "password": st.password.Get(w.c),
 		"mobile": st.mobile.Get(w.c), "captcha": st.captcha.Get(w.c), "autoLogin": st.remember.Get(w.c)}
 }
 
@@ -275,16 +275,16 @@ func (w *LoginFormW) build() {
 	root := c.box("login-form", layout.Column, []layout.Option{layout.W(w.width), layout.Grow(0)})
 	w.id = root.n.id
 	st := State[pro3LoginState](c, w.id, func() pro3LoginState {
-		return pro3LoginState{remember: NewSignal[bool](true), captcha: NewSignal[string](""), username: NewSignal[string](""), password: NewSignal[string](""), mobile: NewSignal[string]("")}
+		return pro3LoginState{remember: NewSignal[bool](true), captcha: NewSignal[string](""), username: NewSignal[string](""), password: NewSignal[string](""), mobile: NewSignal[string](""), tab: NewSignal[string]("")}
 	})
 	w.st = st
 	switch {
 	case w.noMobile:
-		st.tab = LoginAccount
+		st.tab.Set(LoginAccount)
 	case w.noAccount:
-		st.tab = LoginMobile
-	case st.tab == "":
-		st.tab = LoginAccount
+		st.tab.Set(LoginMobile)
+	case st.tab.Get(w.c) == "":
+		st.tab.Set(LoginAccount)
 	}
 	w.poll()
 	root.Semantics(a11y.RoleForm, w.title)
@@ -292,7 +292,7 @@ func (w *LoginFormW) build() {
 		w.header()
 		if !w.noMobile && !w.noAccount {
 			Row(c, func() {
-				tb := Tabs(c, &st.tab, []TabItem{
+				tb := Tabs(c, st.tab, []TabItem{
 					{Key: LoginAccount, Label: loc.LoginForm.AccountTab},
 					{Key: LoginMobile, Label: loc.LoginForm.MobileTab},
 				}).Show()
@@ -376,7 +376,7 @@ func (w *LoginFormW) fields() {
 		size = Middle
 	}
 	f.Body(func() {
-		if st.tab == LoginAccount {
+		if st.tab.Get(w.c) == LoginAccount {
 			item(loc.LoginForm.Username, "username").Rules(st.username,
 				Required(loc.LoginForm.UsernameRequired)).Body(func() {
 				if prefix(Input(c, st.username).Size(size), icon.User).AllowClear().

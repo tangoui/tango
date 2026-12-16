@@ -87,15 +87,15 @@ func modalRect(d *Driver) (geom.Rect, bool) {
 
 func TestModalZoomFromClick(t *testing.T) {
 	for _, flavor := range []string{"ant", "element"} {
-		open := false
+		open := NewSignal[bool](false)
 		page := func(c *Context) {
 			Column(c, func() {
 				Gap(c, 300)
 				if Button(c, "打开").Clicked() {
-					open = true
+					open.Set(true)
 				}
 			}, layout.Pad(24))
-			Modal(c, &open, "缩放标题").Body(func() { Text(c, "对话框正文：圆角、阴影与文字一起缩放。") })
+			Modal(c, open, "缩放标题").Body(func() { Text(c, "对话框正文：圆角、阴影与文字一起缩放。") })
 		}
 		th := theme.AntDesign()
 		if flavor == "element" {
@@ -148,7 +148,7 @@ func TestModalZoomFromClick(t *testing.T) {
 		d.Frame()
 		d.Advance(time.Duration(th.DurationSlow) / 3)
 		d.Frame()
-		if open {
+		if open.Peek() {
 			t.Fatal("escape did not close")
 		}
 		if _, ok := modalRect(d); !ok {
@@ -163,13 +163,13 @@ func TestModalZoomFromClick(t *testing.T) {
 }
 
 func TestDrawerSlidesByTransform(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	var hits int
 	page := func(c *Context) {
 		if Button(c, "抽屉").Clicked() {
-			open = true
+			open.Set(true)
 		}
-		Drawer(c, &open, "抽屉标题").Body(func() {
+		Drawer(c, open, "抽屉标题").Body(func() {
 			if Button(c, "里面").Clicked() {
 				hits++
 			}
@@ -189,7 +189,7 @@ func TestDrawerSlidesByTransform(t *testing.T) {
 	if hits != 1 {
 		t.Fatal("drawer content not clickable at rest")
 	}
-	open = false
+	open.Set(false)
 	d.Frame()
 	d.Advance(150 * time.Millisecond)
 	d.Frame()

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/input"
 	"strings"

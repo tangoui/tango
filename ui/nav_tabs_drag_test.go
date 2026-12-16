@@ -39,10 +39,10 @@ func dragTo(d *Driver, from, to geom.Point, release bool) {
 func TestTabsDragReorderAndTearOff(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
 		items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
-		active := "a"
+		active := NewSignal[string]("a")
 		var torn []tearOff
 		page := func(c *Context) {
-			tb := Tabs(c, &active, items).Closable().Draggable().OnTearOff(func(k string, p geom.Point) { torn = append(torn, tearOff{k, p}) }).Show()
+			tb := Tabs(c, active, items).Closable().Draggable().OnTearOff(func(k string, p geom.Point) { torn = append(torn, tearOff{k, p}) }).Show()
 			if it := tb.Reordered(); it != nil {
 				items = it
 			}
@@ -56,14 +56,14 @@ func TestTabsDragReorderAndTearOff(t *testing.T) {
 		rc, _ := d.Find("Gamma")
 		// Drag Alpha past the middle of Gamma: it goes last and stays active.
 		dragTo(d, geom.Pt(ra.X+10, ra.Center().Y), geom.Pt(rc.Right()-4, rc.Center().Y), true)
-		if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active != "a" {
-			t.Fatalf("%v: reorder: %v active %q", th.Flavor, got, active)
+		if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active.Peek() != "a" {
+			t.Fatalf("%v: reorder: %v active %q", th.Flavor, got, active.Peek())
 		}
 		// A short wobble is a click, not a drag.
 		rb, _ := d.Find("Beta")
 		d.Drag(rb.Center(), rb.Center().Add(geom.Pt(3, 0)))
-		if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active != "b" {
-			t.Fatalf("%v: click: %v active %q", th.Flavor, got, active)
+		if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active.Peek() != "b" {
+			t.Fatalf("%v: click: %v active %q", th.Flavor, got, active.Peek())
 		}
 		// Released above the window: torn off.
 		rg, _ := d.Find("Gamma")
@@ -89,9 +89,9 @@ func TestTabsDragReorderAndTearOff(t *testing.T) {
 
 func TestTabsDragKeyboard(t *testing.T) {
 	items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
-	active := "a"
+	active := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		if it := Tabs(c, &active, items).Draggable().Show().Reordered(); it != nil {
+		if it := Tabs(c, active, items).Draggable().Show().Reordered(); it != nil {
 			items = it
 		}
 	}, DriverOptions{Width: 600, Height: 200})
@@ -107,17 +107,17 @@ func TestTabsDragKeyboard(t *testing.T) {
 	}
 	// Plain arrows still move the focus (and the selection).
 	d.Key(input.KeyLeft, 0)
-	if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active != "c" {
-		t.Fatalf("roving: %v active %q", got, active)
+	if got := tabKeys(items); !slices.Equal(got, []string{"b", "c", "a"}) || active.Peek() != "c" {
+		t.Fatalf("roving: %v active %q", got, active.Peek())
 	}
 }
 
 func TestTabsDragRTL(t *testing.T) {
 	items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
-	active := "a"
+	active := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Direction(RTL).Body(func() {
-			if it := Tabs(c, &active, items).Draggable().Show().Reordered(); it != nil {
+			if it := Tabs(c, active, items).Draggable().Show().Reordered(); it != nil {
 				items = it
 			}
 		})

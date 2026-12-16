@@ -24,10 +24,11 @@ func TestA11yTree(t *testing.T) {
 		{Key: "a", Title: "Alpha", Children: []TreeNode{{Key: "a1", Title: "Alpha one"}, {Key: "a2", Title: "Alpha two"}}},
 		{Key: "b", Title: "Beta"},
 	}
-	var checked, selected []string
-	expanded := []string{}
+	var checked = NewSignal[[]string](nil)
+	var selected = NewSignal[[]string](nil)
+	expanded := NewSignal[[]string]([]string{})
 	d := NewDriver(func(c *Context) {
-		Tree(c, nodes).Expanded(&expanded).Selected(&selected).Checkable(&checked).A11yLabel("Files").Show()
+		Tree(c, nodes).Expanded(expanded).Selected(selected).Checkable(checked).A11yLabel("Files").Show()
 	}, DriverOptions{})
 	d.EnableAccessibility()
 	tree := mustNode(t, d, a11y.RoleTree, "Files")
@@ -42,8 +43,8 @@ func TestA11yTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(expanded) != 1 || len(selected) != 0 {
-		t.Fatalf("expand action: expanded=%v selected=%v", expanded, selected)
+	if len(expanded.Peek()) != 1 || len(selected.Peek()) != 0 {
+		t.Fatalf("expand action: expanded=%v selected=%v", expanded.Peek(), selected.Peek())
 	}
 	one := mustNode(t, d, a11y.RoleTreeItem, "Alpha one")
 	if one.Level != 2 || one.PosInSet != 1 || one.SetSize != 2 {
@@ -53,8 +54,8 @@ func TestA11yTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(selected) != 1 || selected[0] != "a" || len(expanded) != 1 {
-		t.Fatalf("press: selected=%v expanded=%v", selected, expanded)
+	if len(selected.Peek()) != 1 || selected.Peek()[0] != "a" || len(expanded.Peek()) != 1 {
+		t.Fatalf("press: selected=%v expanded=%v", selected.Peek(), expanded.Peek())
 	}
 	// Keyboard (Press focused the tree; focus is reported on its active
 	// item): Down twice, Space checks "Alpha two".
@@ -70,7 +71,7 @@ func TestA11yTree(t *testing.T) {
 		t.Fatalf("active descendant %d, want %d", tr.ActiveDescendant, two.ID)
 	}
 	if !two.States.Has(a11y.Checked) {
-		t.Fatalf("space did not check: %s (%v)", two, checked)
+		t.Fatalf("space did not check: %s (%v)", two, checked.Peek())
 	}
 	if a := mustNode(t, d, a11y.RoleTreeItem, "Alpha"); !a.States.Has(a11y.Mixed) || !a.States.Has(a11y.Expanded) {
 		t.Fatalf("parent: %s", a)
@@ -78,8 +79,8 @@ func TestA11yTree(t *testing.T) {
 	d.Key(input.KeyLeft, 0) // to the parent
 	d.Key(input.KeyLeft, 0) // collapse
 	d.Settle()
-	if len(expanded) != 0 {
-		t.Fatalf("left did not collapse: %v", expanded)
+	if len(expanded.Peek()) != 0 {
+		t.Fatalf("left did not collapse: %v", expanded.Peek())
 	}
 	auditClean(t, d)
 }
@@ -126,10 +127,10 @@ func TestA11yCalendar(t *testing.T) {
 }
 
 func TestA11yCarousel(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(&cur).Arrows("always").Show()
+			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(cur).Arrows("always").Show()
 		}, layout.W(400))
 	}, DriverOptions{})
 	d.EnableAccessibility()
@@ -146,37 +147,37 @@ func TestA11yCarousel(t *testing.T) {
 	}
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if cur != 1 {
-		t.Fatalf("Right on dots: cur=%d", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("Right on dots: cur=%d", cur.Peek())
 	}
 	if f := d.A11yFocused(); f == nil || f.Name != loc.Slide(2, 3) {
 		t.Fatalf("focus %v", f)
 	}
-	if err := d.A11yPerform(a11y.RoleButton, loc.Carousel.Prev, a11y.Press, ""); err != nil || cur != 0 {
-		t.Fatalf("prev: %v cur=%d", err, cur)
+	if err := d.A11yPerform(a11y.RoleButton, loc.Carousel.Prev, a11y.Press, ""); err != nil || cur.Peek() != 0 {
+		t.Fatalf("prev: %v cur=%d", err, cur.Peek())
 	}
 	auditClean(t, d)
 }
 
 func TestA11yCarouselAutoplayReduceMotion(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(&cur).Autoplay(time.Second).Show()
+			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(cur).Autoplay(time.Second).Show()
 		}, layout.W(400))
 	}, DriverOptions{Animations: true, ReduceMotion: true})
 	d.Settle()
 	d.Advance(3 * time.Second)
 	d.Frame()
-	if cur != 0 {
-		t.Fatalf("autoplay ran with reduced motion: cur=%d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("autoplay ran with reduced motion: cur=%d", cur.Peek())
 	}
 }
 
 func TestA11yCollapse(t *testing.T) {
-	var active []string
+	var active = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		Collapse(c, &active, []CollapseItem{
+		Collapse(c, active, []CollapseItem{
 			{Key: "1", Label: "First", Body: func() { Text(c, "one") }},
 			{Key: "2", Label: "Second", Body: func() { Text(c, "two") }, Disabled: true},
 		}).Show()
@@ -192,8 +193,8 @@ func TestA11yCollapse(t *testing.T) {
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeySpace, 0)
 	d.Settle()
-	if len(active) != 1 {
-		t.Fatalf("space did not open: %v", active)
+	if len(active.Peek()) != 1 {
+		t.Fatalf("space did not open: %v", active.Peek())
 	}
 	h = mustNode(t, d, a11y.RoleButton, "First")
 	p := mustNode(t, d, a11y.RoleGroup, "First")
@@ -204,8 +205,8 @@ func TestA11yCollapse(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if len(active) != 0 {
-		t.Fatalf("collapse action: %v", active)
+	if len(active.Peek()) != 0 {
+		t.Fatalf("collapse action: %v", active.Peek())
 	}
 	auditClean(t, d)
 }

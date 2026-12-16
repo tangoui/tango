@@ -53,7 +53,7 @@ type popupState struct {
 type PopupW struct {
 	c           *ui.Context
 	th          *Theme
-	open        *bool
+	open        *ui.Signal[bool]
 	pos         Position
 	round       bool
 	closeOnMask bool
@@ -88,7 +88,7 @@ func bottomInset(c *ui.Context) *ui.Box {
 // ConfigProvider defaults ("mobile.Popup"): "position" ("bottom", "top",
 // "center", "left", "right", "start", "end"), "round", "mask", "closeOnMaskClick",
 // "handle" (bool).
-func Popup(c *ui.Context, open *bool) *PopupW {
+func Popup(c *ui.Context, open *ui.Signal[bool]) *PopupW {
 	w := newPopup(c, open)
 	if v, ok := cfgPosition(c, "Popup"); ok {
 		w.pos = v
@@ -110,7 +110,7 @@ func Popup(c *ui.Context, open *bool) *PopupW {
 
 // newPopup is Popup without the "mobile.Popup" defaults (the popups of
 // ActionSheet, Dialog and Picker read their own component's defaults).
-func newPopup(c *ui.Context, open *bool) *PopupW {
+func newPopup(c *ui.Context, open *ui.Signal[bool]) *PopupW {
 	th := ThemeOf(c)
 	return &PopupW{c: c, th: th, open: open, closeOnMask: true, mask: true, round: true, handle: th.shad(), a: anchor(c)}
 }
@@ -149,8 +149,8 @@ func (w *PopupW) Body(fn func()) *PopupW {
 	c, th := w.c, w.th
 	id := w.a.ID()
 	st := ui.State[popupState](c, id, nil)
-	v := motion(c, id, *w.open, 300*time.Millisecond)
-	if v <= 0.001 && !*w.open {
+	v := motion(c, id, w.open.Get(w.c), 300*time.Millisecond)
+	if v <= 0.001 && !w.open.Get(w.c) {
 		st.drag, st.held = 0, false
 		return w
 	}
@@ -271,25 +271,25 @@ func (w *PopupW) Body(fn func()) *PopupW {
 			p.Transform(m)
 		}
 	}, rootOpts...)
-	if w.mask && *w.open {
+	if w.mask && w.open.Get(w.c) {
 		c.TrapFocus(root.ID())
 	}
 	if w.mask {
 		root.Bg(fadeCol(th.Mask, float64(v)))
 	}
-	if r, ok := c.RectOf(w.panel.ID()); ok && *w.open && v >= 1 && !st.held && st.drag == 0 {
+	if r, ok := c.RectOf(w.panel.ID()); ok && w.open.Get(w.c) && v >= 1 && !st.held && st.drag == 0 {
 		st.size = r.Size()
 	}
 	var pr Press
 	detached(c, func() { pr = touchAs(c, root, touchPassive) })
-	if *w.open && ((w.closeOnMask && pr.Tap) || c.EscapeAt(root.ID())) {
+	if w.open.Get(w.c) && ((w.closeOnMask && pr.Tap) || c.EscapeAt(root.ID())) {
 		w.dismiss()
 	}
 	return w
 }
 
 func (w *PopupW) dismiss() {
-	*w.open = false
+	w.open.Set(false)
 	w.closed = true
 	w.c.Invalidate()
 }
@@ -313,7 +313,7 @@ func (w *PopupW) grabHandle(st *popupState) {
 		c.Invalidate()
 	case g.Pan.Ended:
 		st.held = false
-		if *w.open && (st.drag > st.size.H/4 || g.Pan.Velocity.Y > 800) {
+		if w.open.Get(w.c) && (st.drag > st.size.H/4 || g.Pan.Velocity.Y > 800) {
 			w.dismiss() // the sheet slides out from where it was let go
 		} else {
 			st.drag = 0
@@ -339,7 +339,7 @@ type Action struct {
 type ActionSheetW struct {
 	c        *ui.Context
 	th       *Theme
-	open     *bool
+	open     *ui.Signal[bool]
 	actions  []Action
 	extra    string
 	cancel   string
@@ -357,7 +357,7 @@ type ActionSheetW struct {
 //
 // ConfigProvider defaults ("mobile.ActionSheet"): "cancelText" (string,
 // shows the cancel button), "closeOnMaskClick" (bool).
-func ActionSheet(c *ui.Context, open *bool, actions []Action) *ActionSheetW {
+func ActionSheet(c *ui.Context, open *ui.Signal[bool], actions []Action) *ActionSheetW {
 	w := &ActionSheetW{c: c, th: ThemeOf(c), open: open, actions: actions, selected: -1}
 	if v, ok := cfgStr(c, "ActionSheet", "cancelText"); ok {
 		w.cancel = v
@@ -430,7 +430,7 @@ func (w *ActionSheetW) Show() *ActionSheetW {
 		bottomInset(c)
 	})
 	if w.done {
-		*w.open = false
+		w.open.Set(false)
 		c.Invalidate()
 	}
 	return w
@@ -479,7 +479,7 @@ func (w *ActionSheetW) showCards(p *PopupW) {
 		bottomInset(c)
 	})
 	if w.done {
-		*w.open = false
+		w.open.Set(false)
 		c.Invalidate()
 	}
 }
@@ -559,7 +559,7 @@ func (w *ActionSheetW) Cancelled() bool {
 type DialogW struct {
 	c          *ui.Context
 	th         *Theme
-	open       *bool
+	open       *ui.Signal[bool]
 	title      string
 	content    string
 	ok, cancel string
@@ -584,7 +584,7 @@ type DialogW struct {
 // ConfigProvider defaults ("mobile.Dialog"): "closeOnMaskClick" (bool),
 // "confirmText" (string, the acknowledge / OK text), "cancelText"
 // (string, used by Confirm when it gets "").
-func Dialog(c *ui.Context, open *bool, title string) *DialogW {
+func Dialog(c *ui.Context, open *ui.Signal[bool], title string) *DialogW {
 	w := &DialogW{c: c, th: ThemeOf(c), open: open, title: title}
 	if v, ok := cfgBool(c, "Dialog", "closeOnMaskClick"); ok {
 		w.closeMask = v
@@ -651,7 +651,7 @@ func (w *DialogW) Show() *DialogW {
 		w.cancelled = true
 	}
 	if w.confirmed || w.cancelled {
-		*w.open = false
+		w.open.Set(false)
 		c.Invalidate()
 	}
 	return w
@@ -785,7 +785,7 @@ func (w *DialogW) Cancelled() bool { w.Show(); return w.cancelled }
 type ToastW struct {
 	c     *ui.Context
 	th    *Theme
-	show  *bool
+	show  *ui.Signal[bool]
 	msg   string
 	kind  string
 	dur   time.Duration
@@ -806,7 +806,7 @@ type toastState struct {
 //
 // ConfigProvider defaults ("mobile.Toast"): "duration" (time.Duration or
 // ms), "position" ("top", "center", "bottom").
-func Toast(c *ui.Context, show *bool, msg string) *ToastW {
+func Toast(c *ui.Context, show *ui.Signal[bool], msg string) *ToastW {
 	th := ThemeOf(c)
 	w := &ToastW{c: c, th: th, show: show, msg: msg, dur: 2 * time.Second, pos: PosCenter, a: anchor(c)}
 	if th.shad() {
@@ -840,21 +840,21 @@ func (w *ToastW) Show() *ToastW {
 	id := w.a.ID()
 	st := ui.State[toastState](c, id, nil)
 	now := c.Now()
-	if *w.show && !st.was {
+	if w.show.Get(w.c) && !st.was {
 		st.until = now.Add(w.dur)
 	}
-	st.was = *w.show
-	if *w.show && w.dur > 0 {
+	st.was = w.show.Get(w.c)
+	if w.show.Get(w.c) && w.dur > 0 {
 		if !now.Before(st.until) {
-			*w.show = false
+			w.show.Set(false)
 			st.was = false
 			c.Invalidate()
 		} else {
 			c.WakeAt(st.until)
 		}
 	}
-	v := motion(c, id, *w.show, 200*time.Millisecond)
-	if v <= 0.001 && !*w.show {
+	v := motion(c, id, w.show.Get(w.c), 200*time.Millisecond)
+	if v <= 0.001 && !w.show.Get(w.c) {
 		return w
 	}
 	drawToast(c, w.th, id, w.msg, w.kind, w.pos, v)

@@ -137,11 +137,11 @@ func runSmoke() {
 	check("menu-thaws", waitFor(3*time.Second, func() bool { return !mainWeb.Frozen() }), "native view back after closing")
 
 	// A modal covers both.
-	onUI(func() { modalOpen = true })
+	onUI(func() { modalOpen.Set(true) })
 	check("modal-freezes", waitFor(3*time.Second, func() bool { return mainWeb.Frozen() && inlineWeb.Frozen() }), "both frozen under the dialog")
 	time.Sleep(400 * time.Millisecond)
 	shot("05-modal.png")
-	onUI(func() { modalOpen = false })
+	onUI(func() { modalOpen.Set(false) })
 	waitFor(3*time.Second, func() bool { return !mainWeb.Frozen() && !inlineWeb.Frozen() })
 
 	// Focus: Tab from the menu button enters the page (inline view hidden

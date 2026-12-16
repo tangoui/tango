@@ -42,11 +42,11 @@ func b3iTextX(d *Driver, col theme.Color) (float32, bool) {
 }
 
 func TestMenuOpenKeysControlled(t *testing.T) {
-	open := []string{"sub2"}
+	open := NewSignal[[]string]([]string{"sub2"})
 	changed := false
-	sel := ""
+	sel := NewSignal[string]("")
 	d := b3iDriver(func(c *Context) {
-		changed = changed || Menu(c, b3iItems, &sel).Width(240).OpenKeys(&open).Show().OpenChanged()
+		changed = changed || Menu(c, b3iItems, sel).Width(240).OpenKeys(open).Show().OpenChanged()
 	}, nil)
 	d.Frame()
 	if _, ok := d.Find("Gamma"); !ok {
@@ -57,10 +57,10 @@ func TestMenuOpenKeysControlled(t *testing.T) {
 	}
 	d.ClickLabel("Sub")
 	d.Frame()
-	if !changed || len(open) != 2 || open[0] != "sub" || open[1] != "sub2" {
-		t.Fatalf("open keys after click = %v (changed %v), want [sub sub2]", open, changed)
+	if !changed || len(open.Peek()) != 2 || open.Peek()[0] != "sub" || open.Peek()[1] != "sub2" {
+		t.Fatalf("open keys after click = %v (changed %v), want [sub sub2]", open.Peek(), changed)
 	}
-	open = nil // the app closes everything
+	open.Set(nil) // the app closes everything
 	d.Frame()
 	if _, ok := d.Find("Alpha"); ok {
 		t.Fatal("cleared open keys left sub open")
@@ -68,9 +68,9 @@ func TestMenuOpenKeysControlled(t *testing.T) {
 }
 
 func TestMenuOutOfRangeKeys(t *testing.T) {
-	sel := "missing"
-	open := []string{"nope", "home"}
-	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel).Width(240).OpenKeys(&open).Show() }, nil)
+	sel := NewSignal[string]("missing")
+	open := NewSignal[[]string]([]string{"nope", "home"})
+	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, sel).Width(240).OpenKeys(open).Show() }, nil)
 	d.EnableAccessibility()
 	d.Frame()
 	for _, n := range d.A11yFindAll(a11y.RoleMenuItem, "") {
@@ -84,23 +84,23 @@ func TestMenuOutOfRangeKeys(t *testing.T) {
 }
 
 func TestMenuSelectableFalse(t *testing.T) {
-	sel := "home"
+	sel := NewSignal[string]("home")
 	var clicked string
 	d := b3iDriver(func(c *Context) {
-		if k := Menu(c, b3iItems, &sel).Width(240).Selectable(false).DefaultOpen("sub").Show().Clicked(); k != "" {
+		if k := Menu(c, b3iItems, sel).Width(240).Selectable(false).DefaultOpen("sub").Show().Clicked(); k != "" {
 			clicked = k
 		}
 	}, nil)
 	d.Frame()
 	d.ClickLabel("Alpha")
-	if clicked != "a" || sel != "home" {
-		t.Fatalf("Selectable(false): clicked %q sel %q, want a / home", clicked, sel)
+	if clicked != "a" || sel.Peek() != "home" {
+		t.Fatalf("Selectable(false): clicked %q sel %q, want a / home", clicked, sel.Peek())
 	}
 }
 
 func TestMenuSubMenuDelay(t *testing.T) {
-	sel := ""
-	d := b3iTimed(func(c *Context) { Menu(c, b3iItems, &sel).Mode(MenuVertical).Width(200).Show() }, nil)
+	sel := NewSignal[string]("")
+	d := b3iTimed(func(c *Context) { Menu(c, b3iItems, sel).Mode(MenuVertical).Width(200).Show() }, nil)
 	d.Frame()
 	r, _ := d.Find("Sub")
 	d.Move(r.Center())
@@ -130,9 +130,9 @@ func TestMenuSubMenuDelay(t *testing.T) {
 }
 
 func TestMenuTriggerSubMenuClick(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	d := b3iDriver(func(c *Context) {
-		Menu(c, b3iItems, &sel).Mode(MenuHorizontal).TriggerSubMenuAction(TriggerClick).Show()
+		Menu(c, b3iItems, sel).Mode(MenuHorizontal).TriggerSubMenuAction(TriggerClick).Show()
 	}, nil)
 	d.Frame()
 	r, _ := d.Find("Sub")
@@ -156,8 +156,8 @@ func TestMenuTriggerSubMenuClick(t *testing.T) {
 	}
 	d.ClickLabel("Alpha")
 	d.Frame()
-	if sel != "a" {
-		t.Fatalf("chose %q", sel)
+	if sel.Peek() != "a" {
+		t.Fatalf("chose %q", sel.Peek())
 	}
 	if _, ok := d.Find("Alpha"); ok {
 		t.Fatal("submenu stayed open after a choice")
@@ -176,8 +176,8 @@ func TestMenuTriggerSubMenuClick(t *testing.T) {
 }
 
 func TestMenuCollapsedClickTooltip(t *testing.T) {
-	sel := ""
-	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel).Collapsed(true).TriggerSubMenuAction(TriggerClick).Show() }, nil)
+	sel := NewSignal[string]("")
+	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, sel).Collapsed(true).TriggerSubMenuAction(TriggerClick).Show() }, nil)
 	d.Frame()
 	r, _ := d.Find("Home")
 	d.Move(r.Center())
@@ -207,12 +207,12 @@ func TestMenuCollapsedClickTooltip(t *testing.T) {
 }
 
 func TestMenuSubItemHeightFollowsItemHeight(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	d := b3iDriver(func(c *Context) {
 		th := c.ThemeFor(theme.CompMenu)
 		comps := th.Components
 		comps.Menu.ItemHeight = 48
-		ConfigProvider(c).Components(comps).Body(func() { Menu(c, b3iItems, &sel).Width(240).DefaultOpen("sub").Show() })
+		ConfigProvider(c).Components(comps).Body(func() { Menu(c, b3iItems, sel).Width(240).DefaultOpen("sub").Show() })
 	}, nil)
 	d.Settle()
 	if h := r2Node(d, "Alpha").abs.H; h != 48 {
@@ -221,15 +221,15 @@ func TestMenuSubItemHeightFollowsItemHeight(t *testing.T) {
 }
 
 func TestMenuDarkDanger(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "x", Label: "Delete", Danger: true}, {Key: "y", Label: "Keep"}}
-	d := b3iDriver(func(c *Context) { Menu(c, items, &sel).Dark().Width(240).Show() }, nil)
+	d := b3iDriver(func(c *Context) { Menu(c, items, sel).Dark().Width(240).Show() }, nil)
 	d.Frame()
 	tk := d.r.c.Theme.Components.Menu
 	if _, ok := b3iTextX(d, tk.DarkDangerItemColor); !ok {
 		t.Fatal("dark danger item not drawn in darkDangerItemColor")
 	}
-	sel = "x"
+	sel.Set("x")
 	d.Frame()
 	if r2Fills(d, tk.DarkDangerItemSelectedBg, -1) == 0 {
 		t.Fatal("selected dark danger item not filled with darkDangerItemSelectedBg")
@@ -237,9 +237,9 @@ func TestMenuDarkDanger(t *testing.T) {
 }
 
 func TestMenuTooltipOff(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	for _, on := range []bool{true, false} {
-		d := b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel).Collapsed(true).Tooltip(on).Show() }, nil)
+		d := b3iDriver(func(c *Context) { Menu(c, b3iItems, sel).Collapsed(true).Tooltip(on).Show() }, nil)
 		d.Frame()
 		r, _ := d.Find("Home")
 		d.Move(r.Center())
@@ -259,15 +259,15 @@ func TestMenuTooltipOff(t *testing.T) {
 }
 
 func TestMenuDangerItem(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "x", Label: "Delete", Danger: true}, {Key: "y", Label: "Keep"}}
-	d := b3iDriver(func(c *Context) { Menu(c, items, &sel).Width(240).Show() }, nil)
+	d := b3iDriver(func(c *Context) { Menu(c, items, sel).Width(240).Show() }, nil)
 	d.Frame()
 	th := d.r.c.Theme
 	if _, ok := b3iTextX(d, th.Components.Menu.DangerItemColor); !ok {
 		t.Fatal("danger item not drawn in dangerItemColor")
 	}
-	sel = "x"
+	sel.Set("x")
 	d.Frame()
 	if r2Fills(d, th.Components.Menu.DangerItemSelectedBg, -1) == 0 {
 		t.Fatal("selected danger item not filled with dangerItemSelectedBg")
@@ -275,11 +275,11 @@ func TestMenuDangerItem(t *testing.T) {
 }
 
 func TestMenuInlineIndent(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "x", Label: "Item"}}
 	x := func(px float32) float32 {
 		d := b3iDriver(func(c *Context) {
-			m := Menu(c, items, &sel).Width(240)
+			m := Menu(c, items, sel).Width(240)
 			if px > 0 {
 				m.InlineIndent(px)
 			}
@@ -298,14 +298,14 @@ func TestMenuInlineIndent(t *testing.T) {
 }
 
 func TestMenuHorizontalEllipsis(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	var items []MenuItem
 	for _, s := range []string{"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"} {
 		items = append(items, MenuItem{Key: s, Label: s + " navigation"})
 	}
 	for _, on := range []bool{true, false} {
 		d := NewDriver(func(c *Context) {
-			Column(c, func() { Menu(c, items, &sel).Mode(MenuHorizontal).Ellipsis(on).Show() }, layout.Pad(16))
+			Column(c, func() { Menu(c, items, sel).Mode(MenuHorizontal).Ellipsis(on).Show() }, layout.Pad(16))
 		}, DriverOptions{Width: 500, Height: 300})
 		for range 3 {
 			d.Settle()
@@ -318,10 +318,10 @@ func TestMenuHorizontalEllipsis(t *testing.T) {
 }
 
 func TestMenuItemPanel(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "docs", Label: "Docs"}, {Key: "home", Label: "Home"}}
 	d := b3iTimed(func(c *Context) {
-		Menu(c, items, &sel).Mode(MenuHorizontal).ItemPanel("docs", func() { Text(c, "Panel body") }).Show()
+		Menu(c, items, sel).Mode(MenuHorizontal).ItemPanel("docs", func() { Text(c, "Panel body") }).Show()
 	}, theme.Shadcn())
 	d.EnableAccessibility()
 	d.Frame()
@@ -364,8 +364,8 @@ func TestMenuItemPanel(t *testing.T) {
 }
 
 func TestMenuShadcnSidebarMetrics(t *testing.T) {
-	sel := ""
-	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel).Collapsed(true).Show() }, theme.Shadcn())
+	sel := NewSignal[string]("")
+	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, sel).Collapsed(true).Show() }, theme.Shadcn())
 	d.Settle()
 	n := r2Node(d, "Home")
 	if n == nil || n.parent == nil {
@@ -374,8 +374,8 @@ func TestMenuShadcnSidebarMetrics(t *testing.T) {
 	if w := d.r.c.rects[n.parent.id].W; w != 48 {
 		t.Fatalf("collapsed shadcn sidebar %v wide, want 48 (--sidebar-width-icon 3rem)", w)
 	}
-	sel2 := ""
-	d = b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel2).Width(256).DefaultOpen("sub").Show() }, theme.Shadcn())
+	sel2 := NewSignal[string]("")
+	d = b3iDriver(func(c *Context) { Menu(c, b3iItems, sel2).Width(256).DefaultOpen("sub").Show() }, theme.Shadcn())
 	d.Settle()
 	if h := r2Node(d, "Alpha").abs.H; h != 28 {
 		t.Fatalf("SidebarMenuSubButton %v high, want 28 (h-7)", h)
@@ -386,17 +386,17 @@ func TestMenuShadcnSidebarMetrics(t *testing.T) {
 }
 
 func TestMenuDisabledConfig(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	d := b3iDriver(func(c *Context) {
-		ConfigProvider(c).ComponentDisabled(true).Body(func() { Menu(c, b3iItems, &sel).Width(240).Show() })
+		ConfigProvider(c).ComponentDisabled(true).Body(func() { Menu(c, b3iItems, sel).Width(240).Show() })
 	}, nil)
 	d.EnableAccessibility()
 	d.Frame()
 	d.ClickLabel("Home")
 	d.ClickLabel("Sub")
 	d.Frame()
-	if sel != "" {
-		t.Fatalf("disabled menu selected %q", sel)
+	if sel.Peek() != "" {
+		t.Fatalf("disabled menu selected %q", sel.Peek())
 	}
 	if _, ok := d.Find("Alpha"); ok {
 		t.Fatal("disabled menu opened a submenu")
@@ -407,8 +407,8 @@ func TestMenuDisabledConfig(t *testing.T) {
 }
 
 func TestMenuA11yDisabledItem(t *testing.T) {
-	sel := ""
-	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, &sel).Width(240).Show() }, nil)
+	sel := NewSignal[string]("")
+	d := b3iDriver(func(c *Context) { Menu(c, b3iItems, sel).Width(240).Show() }, nil)
 	d.EnableAccessibility()
 	d.Frame()
 	if n, ok := d.A11yFind(a11y.RoleMenuItem, "Off"); !ok || n.States&a11y.Disabled == 0 {
@@ -473,11 +473,11 @@ func TestDropdownElementLeaveDelay(t *testing.T) {
 }
 
 func TestDropdownCheckRadio(t *testing.T) {
-	bold := false
-	align := "a"
+	bold := NewSignal[bool](false)
+	align := NewSignal[string]("a")
 	items := []MenuItem{{Key: "bold", Label: "Bold"}, {Key: "a", Label: "Left"}, {Key: "b", Label: "Right"}}
 	d := b3iDriver(func(c *Context) {
-		Dropdown(c, items).Trigger(TriggerClick).Check("bold", &bold).Radio(&align, "a", "b").Body(func() { Button(c, "Format") })
+		Dropdown(c, items).Trigger(TriggerClick).Check("bold", bold).Radio(align, "a", "b").Body(func() { Button(c, "Format") })
 	}, nil)
 	d.EnableAccessibility()
 	d.Frame()
@@ -488,14 +488,14 @@ func TestDropdownCheckRadio(t *testing.T) {
 		t.Fatal("radio item Left not checked")
 	}
 	d.ClickLabel("Bold")
-	if !bold {
+	if !bold.Peek() {
 		t.Fatal("check item did not toggle")
 	}
 	d.ClickLabel("Format")
 	d.Frame()
 	d.ClickLabel("Right")
-	if align != "b" {
-		t.Fatalf("radio value %q, want b", align)
+	if align.Peek() != "b" {
+		t.Fatalf("radio value %q, want b", align.Peek())
 	}
 }
 
@@ -576,9 +576,9 @@ func TestDropdownArrowSides(t *testing.T) {
 }
 
 func TestDropdownEscTopmostInModal(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := b3iDriver(func(c *Context) {
-		Modal(c, &open, "Dialog").Body(func() {
+		Modal(c, open, "Dialog").Body(func() {
 			Dropdown(c, b3iDropItems).Trigger(TriggerClick).Body(func() { Button(c, "Open") })
 		})
 	}, nil)
@@ -596,13 +596,13 @@ func TestDropdownEscTopmostInModal(t *testing.T) {
 	if _, ok := d.Find("Alpha"); ok {
 		t.Fatal("Escape left the dropdown open")
 	}
-	if !open {
+	if !open.Peek() {
 		t.Fatal("Escape closed the modal under the dropdown")
 	}
 	wantFocus(t, d, "Open")
 	press(d, input.KeyEscape)
 	d.Frame()
-	if open {
+	if open.Peek() {
 		t.Fatal("second Escape did not close the modal")
 	}
 }
@@ -897,14 +897,14 @@ func TestCommandA11yDisabled(t *testing.T) {
 }
 
 func TestMenuDarkThemeToken(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "x", Label: "Item"}}
 	for _, on := range []bool{true, false} {
 		// Component overrides merge non-zero fields only, so the switch is
 		// set on the resolved theme of the menu.
 		th := theme.AntDesign()
 		d := b3iDriver(func(c *Context) {
-			m := Menu(c, items, &sel).Dark().Width(240)
+			m := Menu(c, items, sel).Dark().Width(240)
 			m.th.Components.Menu.DarkTheme = on
 			m.Show()
 		}, th)

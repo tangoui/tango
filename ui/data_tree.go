@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -43,9 +44,9 @@ type treeDrag struct {
 }
 
 type treeState struct {
-	expanded   []string
-	selected   []string
-	checked    []string
+	expanded   *Signal[[]string]
+	selected   *Signal[[]string]
+	checked    *Signal[[]string]
 	loading    map[string]bool
 	loaded     map[string]bool
 	lastSearch string
@@ -71,9 +72,9 @@ type TreeW struct {
 	tk        *theme.TreeToken // &th.Components.Tree
 	nodes     []TreeNode
 	st        *treeState
-	expanded  *[]string
-	selected  *[]string
-	checked   *[]string
+	expanded  *Signal[[]string]
+	selected  *Signal[[]string]
+	checked   *Signal[[]string]
 	checkable bool
 	strict    bool
 	showLine  bool
@@ -134,11 +135,13 @@ type TreeW struct {
 func Tree(c *Context, nodes []TreeNode) *TreeW {
 	id := c.newID("tree", "")
 	st := State(c, id, func() treeState {
-		return treeState{loading: map[string]bool{}, loaded: map[string]bool{}}
+		return treeState{loading: map[string]bool{}, loaded: map[string]bool{}, checked: NewSignal[[]string](nil), expanded: NewSignal[[]string](nil), selected: NewSignal[[]string](nil)}
 	})
 	w := needShow(c, &TreeW{c: c, nodes: nodes, st: st})
 	w.useTheme()
-	w.expanded, w.selected, w.checked = &st.expanded, &st.selected, &st.checked
+	w.expanded = st.expanded
+	w.selected = st.selected
+	w.checked = st.checked
 	// ConfigProvider.Defaults("Tree", ...) keys: "showLine", "showIcon",
 	// "blockNode", "checkable", "multiple", "draggable", "selectable",
 	// "defaultExpandAll", "accordion", "checkOnClickNode",
@@ -180,13 +183,13 @@ func (w *TreeW) Built() int { return w.built }
 func (w *TreeW) A11yLabel(s string) *TreeW { w.aName = s; return w }
 
 // Expanded binds the expanded keys to the app.
-func (w *TreeW) Expanded(keys *[]string) *TreeW { w.expanded = keys; return w }
+func (w *TreeW) Expanded(keys *Signal[[]string]) *TreeW { w.expanded = keys; return w }
 
 // Selected binds the selected keys to the app.
-func (w *TreeW) Selected(keys *[]string) *TreeW { w.selected = keys; return w }
+func (w *TreeW) Selected(keys *Signal[[]string]) *TreeW { w.selected = keys; return w }
 
 // Checkable shows checkboxes bound to checked keys.
-func (w *TreeW) Checkable(checked *[]string) *TreeW {
+func (w *TreeW) Checkable(checked *Signal[[]string]) *TreeW {
 	w.checkable = true
 	if checked != nil {
 		w.checked = checked
@@ -563,7 +566,7 @@ func (w *TreeW) isExpanded(k string) bool {
 	if w.expIdx != nil {
 		return w.expIdx[k] // rowsNow: the same keys as a set
 	}
-	return contains(*w.expanded, k)
+	return contains(w.expanded.Get(w.c), k)
 }
 
 func (w *TreeW) setExpanded(k string, on bool) {
@@ -583,13 +586,13 @@ func (w *TreeW) setExpanded(k string, on bool) {
 			}
 			for i := range sibs {
 				if sibs[i].Key != k {
-					*w.expanded = remove(*w.expanded, sibs[i].Key)
+					w.expanded.Set(remove(w.expanded.Peek(), sibs[i].Key))
 				}
 			}
 		}
-		*w.expanded = append(*w.expanded, k)
+		w.expanded.Set(append(slices.Clone(w.expanded.Peek()), k))
 	} else {
-		*w.expanded = remove(*w.expanded, k)
+		w.expanded.Set(remove(w.expanded.Peek(), k))
 	}
 	w.expCh = true
 	w.c.invalid = true
@@ -652,7 +655,7 @@ func (w *TreeW) show() *TreeW {
 	if w.search != st.lastSearch {
 		st.lastSearch = w.search
 		if w.search != "" {
-			*w.expanded = w.searchParents()
+			w.expanded.Set(w.searchParents())
 			w.expCh = true
 		}
 	}
@@ -683,7 +686,7 @@ func (w *TreeW) show() *TreeW {
 	}
 	// Lazy loading bookkeeping: expanded nodes without children load.
 	if w.loadData != nil {
-		for _, k := range *w.expanded {
+		for _, k := range w.expanded.Get(w.c) {
 			if n := w.find(k); n != nil && len(n.Children) == 0 && !n.IsLeaf && !st.loaded[k] {
 				st.loading[k] = true
 			}
@@ -723,8 +726,8 @@ func (w *TreeW) show() *TreeW {
 		st.expandInit = true
 		if w.expandAll {
 			treeWalk(w.nodes, func(n *TreeNode, _ []string) {
-				if len(n.Children) > 0 && !contains(*w.expanded, n.Key) {
-					*w.expanded = append(*w.expanded, n.Key)
+				if len(n.Children) > 0 && !contains(w.expanded.Peek(), n.Key) {
+					w.expanded.Set(append(slices.Clone(w.expanded.Peek()), n.Key))
 				}
 			})
 			// rc-tree: defaultExpandAll is the initial state, not an
@@ -794,8 +797,8 @@ func (w *TreeW) semantics(s *a11y.Node) {
 	key := w.st.cursor
 	if _, ok := w.rows[key]; !ok {
 		key = ""
-		if len(*w.selected) > 0 {
-			key = (*w.selected)[0]
+		if len(w.selected.Get(w.c)) > 0 {
+			key = (w.selected.Get(w.c))[0]
 		}
 	}
 	if id, ok := w.rows[key]; ok {
@@ -872,7 +875,7 @@ func (w *TreeW) handleKeys(keys []input.KeyEvent) {
 			// First key: land on the selected row (or the first one).
 			idx = 0
 			for i, n := range rows {
-				if contains(*w.selected, n.Key) {
+				if contains(w.selected.Get(w.c), n.Key) {
 					idx = i
 					break
 				}
@@ -913,7 +916,7 @@ func (w *TreeW) handleKeys(keys []input.KeyEvent) {
 			if w.checkable {
 				if !nd.Disabled && !nd.DisableCheckbox {
 					on := !w.full[nd.Key]
-					*w.checked = treeToggleCheck(w.nodes, *w.checked, nd.Key, on, w.strict)
+					w.checked.Set(treeToggleCheck(w.nodes, w.checked.Get(w.c), nd.Key, on, w.strict))
 					w.checkCh = true
 					w.refreshChecks()
 				}
@@ -941,12 +944,12 @@ func (w *TreeW) refreshChecks() {
 	}
 	if w.strict {
 		w.full, w.half = map[string]bool{}, map[string]bool{}
-		for _, k := range *w.checked {
+		for _, k := range w.checked.Get(w.c) {
 			w.full[k] = true
 		}
 		return
 	}
-	w.full, w.half = treeConduct(w.nodes, *w.checked)
+	w.full, w.half = treeConduct(w.nodes, w.checked.Get(w.c))
 }
 
 // selectNode applies a click/Enter on a row title.
@@ -955,17 +958,17 @@ func (w *TreeW) selectNode(nd *TreeNode) {
 		return
 	}
 	key := nd.Key
-	selected := contains(*w.selected, key)
+	selected := contains(w.selected.Get(w.c), key)
 	if w.multiple {
 		if selected {
-			*w.selected = remove(*w.selected, key)
+			w.selected.Set(remove(w.selected.Get(w.c), key))
 		} else {
-			*w.selected = append(*w.selected, key)
+			w.selected.Set(append(slices.Clone(w.selected.Get(w.c)), key))
 		}
 	} else if selected && !w.el() {
-		*w.selected = (*w.selected)[:0]
+		w.selected.Set((w.selected.Get(w.c))[:0])
 	} else {
-		*w.selected = append((*w.selected)[:0], key)
+		w.selected.Set(append(slices.Clone((w.selected.Get(w.c))[:0]), key))
 	}
 	w.selCh = true
 	w.c.invalid = true
@@ -1019,7 +1022,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 	expandable := w.expandable(nd)
 	open := w.isExpanded(key)
 	loading := w.st.loading[key]
-	selected := contains(*w.selected, key)
+	selected := contains(w.selected.Get(w.c), key)
 
 	rowLabel := ""
 	if el {
@@ -1089,7 +1092,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 				cb.n.ln.Margin.Left = 0
 			}
 			if cb.Changed() {
-				*w.checked = treeToggleCheck(w.nodes, *w.checked, key, cb.checked, w.strict)
+				w.checked.Set(treeToggleCheck(w.nodes, w.checked.Get(w.c), key, cb.checked, w.strict))
 				w.checkCh = true
 			}
 		}
@@ -1171,7 +1174,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 			w.toggleExpand(nd, !open)
 		}
 		if (w.chkClick || (w.chkLeaf && !expandable)) && w.checkable && !nd.DisableCheckbox {
-			*w.checked = treeToggleCheck(w.nodes, *w.checked, key, !w.full[key], w.strict)
+			w.checked.Set(treeToggleCheck(w.nodes, w.checked.Get(w.c), key, !w.full[key], w.strict))
 			w.checkCh = true
 			w.refreshChecks()
 		}
@@ -1555,12 +1558,12 @@ func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
 	old := w.st.spans
 	spans := old[:0]
 	count := 0
-	hasExpanded := len(*w.expanded) != 0
+	hasExpanded := len(w.expanded.Get(w.c)) != 0
 	// If all expanded keys occur at the root level, its child slices are
 	// complete spans. Keys are unique, so none of those children can be
 	// expanded, even when the app replaces them in place.
 	rootOnly := false
-	if n := len(*w.expanded); n > 0 && n <= len(w.nodes) {
+	if n := len(w.expanded.Get(w.c)); n > 0 && n <= len(w.nodes) {
 		matched := 0
 		for i := range w.nodes {
 			if w.isExpanded(w.nodes[i].Key) {
@@ -1572,7 +1575,7 @@ func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
 			}
 		}
 	}
-	allRoots := rootOnly && len(*w.expanded) == len(w.nodes)
+	allRoots := rootOnly && len(w.expanded.Get(w.c)) == len(w.nodes)
 	var walk func([]TreeNode, int, []bool, bool)
 	walk = func(nodes []TreeNode, depth int, lasts []bool, expand bool) {
 		count += len(nodes)
@@ -1607,7 +1610,7 @@ func (w *TreeW) rowSpans() ([]treeRowSpan, int) {
 // in order. Rebuild the prefix from the current children so replacing or
 // growing a child slice in place affects the very next build.
 func (w *TreeW) rootRanges() []int {
-	keys := *w.expanded
+	keys := w.expanded.Get(w.c)
 	if len(keys) == 0 || len(keys) != len(w.nodes) {
 		return nil
 	}

@@ -211,9 +211,9 @@ func TestShad2bTreeVirtual(t *testing.T) {
 	for i := range nodes {
 		nodes[i] = TreeNode{Key: string(rune('a'+i%26)) + itoa(i), Title: "node " + itoa(i)}
 	}
-	var sel []string
+	var sel = NewSignal[[]string](nil)
 	var w *TreeW
-	page := func(c *Context) { w = Tree(c, nodes).Selected(&sel).Height(240).A11yLabel("t").Show() }
+	page := func(c *Context) { w = Tree(c, nodes).Selected(sel).Height(240).A11yLabel("t").Show() }
 	d := NewDriver(page, DriverOptions{Width: 400, Height: 400})
 	d.Settle()
 	if w.Built() == 0 || w.Built() > 20 {
@@ -225,8 +225,8 @@ func TestShad2bTreeVirtual(t *testing.T) {
 	if err := d.ClickLabel("node 1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(sel) != 1 || sel[0] != nodes[1].Key {
-		t.Fatalf("selected %v", sel)
+	if len(sel.Peek()) != 1 || sel.Peek()[0] != nodes[1].Key {
+		t.Fatalf("selected %v", sel.Peek())
 	}
 	d.Key(input.KeyEnd, 0)
 	d.Settle()

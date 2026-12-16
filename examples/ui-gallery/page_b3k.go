@@ -9,15 +9,21 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var b3k struct {
-	modal, drawer, tour bool
-	tourCur             int
-	tourIDs             [3]ui.ID
-	popResult           string
-}
+var b3k = struct {
+	modal     *ui.Signal[bool]
+	drawer    *ui.Signal[bool]
+	tour      *ui.Signal[bool]
+	tourCur   *ui.Signal[int]
+	tourIDs   [3]ui.ID
+	popResult string
+}{modal: ui.NewSignal[bool](false), drawer: ui.NewSignal[bool](false), tour: ui.NewSignal[bool](false), tourCur: ui.NewSignal[int](0)}
 
 func b3kReset() {
-	b3k.modal, b3k.drawer, b3k.tour, b3k.tourCur, b3k.popResult = true, true, true, 0, ""
+	b3k.modal.Set(true)
+	b3k.drawer.Set(true)
+	b3k.tour.Set(true)
+	b3k.tourCur.Set(0)
+	b3k.popResult = ""
 }
 
 func init() {
@@ -26,10 +32,10 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "关闭按钮位置", "antd 32×32 距右上 12；Element 48×48 贴右上角；shadcn top-4 right-4。Keyboard(false) 时 Esc 不关闭。", func() {
 				if ui.Button(c, "打开对话框").Clicked() {
-					b3k.modal = true
+					b3k.modal.Set(true)
 				}
 			})
-			ui.Modal(c, &b3k.modal, "关闭按钮绝对定位").Keyboard(false).Body(func() {
+			ui.Modal(c, b3k.modal, "关闭按钮绝对定位").Keyboard(false).Body(func() {
 				ui.Text(c, "标题右侧留出关闭按钮的位置；窄窗口时宽度不超过窗口宽 − 32。")
 			})
 		},
@@ -39,10 +45,10 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "closable.placement", "Ant 默认关闭按钮在标题前（start），ClosablePlacement(\"end\") 放到末尾；shadcn Sheet 默认宽 384（不超过 75%）。", func() {
 				if ui.Button(c, "打开抽屉").Clicked() {
-					b3k.drawer = true
+					b3k.drawer.Set(true)
 				}
 			})
-			ui.Drawer(c, &b3k.drawer, "关闭按钮在末尾").ClosablePlacement("end").
+			ui.Drawer(c, b3k.drawer, "关闭按钮在末尾").ClosablePlacement("end").
 				Extra(func() { ui.Button(c, "操作").Small() }).
 				Footer(func() {
 					ui.Button(c, "取消")
@@ -82,7 +88,7 @@ func init() {
 					b3k.tourIDs[2] = ui.Button(c, "更多").ID()
 				}, layout.Gap(16))
 			})
-			ui.Tour(c, &b3k.tour, &b3k.tourCur, []ui.TourStep{
+			ui.Tour(c, b3k.tour, b3k.tourCur, []ui.TourStep{
 				{Target: b3k.tourIDs[0], Title: "上传文件", Description: "把文件拖到这里，或点击按钮选择。"},
 				{Target: b3k.tourIDs[1], Title: "保存", Description: "保存当前的修改。"},
 				{Target: b3k.tourIDs[2], Title: "更多操作", Description: "导出、分享与设置。"},

@@ -601,11 +601,11 @@ func TestConversations(t *testing.T) {
 		{Key: "b", Title: "Beta", Time: now.Add(-26 * time.Hour)},
 		{Key: "c", Title: "", Time: now.AddDate(0, 0, -60)},
 	}
-	active := "a"
+	active := NewSignal[string]("a")
 	var renamed, deleted, selected string
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
-			w := Conversations(c, items, &active)
+			w := Conversations(c, items, active)
 			if k, t, ok := w.Renamed(); ok {
 				renamed = k + "=" + t
 			}
@@ -626,8 +626,8 @@ func TestConversations(t *testing.T) {
 	}
 	b := chatFind(t, d, a11y.RoleOption, "Beta")
 	d.Click(chatCenter(b.Bounds))
-	if active != "b" || selected != "b" {
-		t.Fatalf("select: active=%q selected=%q", active, selected)
+	if active.Peek() != "b" || selected != "b" {
+		t.Fatalf("select: active=%q selected=%q", active.Peek(), selected)
 	}
 	// Keyboard: Up moves focus, Enter selects.
 	d.Key(input.KeyUp, 0)
@@ -635,7 +635,7 @@ func TestConversations(t *testing.T) {
 		t.Fatalf("focus after Up: %+v", f)
 	}
 	d.Key(input.KeyEnter, 0)
-	if active != "a" {
+	if active.Peek() != "a" {
 		t.Fatal("Enter did not select")
 	}
 	// F2 renames.
@@ -709,9 +709,9 @@ func chatAllPage(c *Context) {
 	msgs := []string{"hello", "world"}
 	draft := NewSignal[string]("hi")
 	files := NewSignal[[]ChatAttachment]([]ChatAttachment{{Name: "a.txt"}})
-	active := "a"
+	active := NewSignal[string]("a")
 	Row(c, func() {
-		Conversations(c, []Conversation{{Key: "a", Title: "Alpha", Time: now}, {Key: "b", Title: "Beta", Time: now}}, &active).Layout(layout.W(200))
+		Conversations(c, []Conversation{{Key: "a", Title: "Alpha", Time: now}, {Key: "b", Title: "Beta", Time: now}}, active).Layout(layout.W(200))
 		Column(c, func() {
 			BubbleList(c, len(msgs), func(i int) string { return msgs[i] }, func(i int) {
 				Bubble(c, ChatRole(i%2), msgs[i]).Actions(BubbleCopy | BubbleRetry | BubbleEdit).Extra(func() {
@@ -777,10 +777,10 @@ func TestChatI18n(t *testing.T) {
 			texts: func(l *Locale) []string { return []string{l.Chat.Allowed + " · " + l.Chat.AllowSession} }},
 		{name: "Conversations",
 			page: func(c *Context, ids i18nIDs) {
-				a := ""
+				a := NewSignal[string]("")
 				Conversations(c, []Conversation{{Key: "1", Time: c.Now()}, {Key: "2", Title: "t", Time: c.Now().AddDate(0, 0, -1)},
 					{Key: "3", Title: "u", Time: c.Now().AddDate(0, 0, -5)}, {Key: "4", Title: "v", Time: c.Now().AddDate(0, 0, -20)},
-					{Key: "5", Title: "w", Time: c.Now().AddDate(-1, 0, 0)}}, &a)
+					{Key: "5", Title: "w", Time: c.Now().AddDate(-1, 0, 0)}}, a)
 			},
 			setup: func(d *Driver, _ i18nIDs) { d.w.now = now; d.Settle() },
 			texts: func(l *Locale) []string {

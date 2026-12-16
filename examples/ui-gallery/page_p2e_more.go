@@ -78,7 +78,8 @@ func init() {
 	p2ePage("TableRowClass", "Table 行样式与选择菜单", gallery.Display, "Table", 120, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(8)
 		var sel []int
-		page, size := 1, 5
+		page := ui.NewSignal[int](1)
+		size := ui.NewSignal[int](5)
 		return func(c *ui.Context) {
 				tbDemo(c, "RowClass · Selections", "RowClass 按行返回样式（状态底色、自定义背景、文字色、加粗），对应 Element 的 row-class-name；表头勾选框旁的下拉提供全选所有、选择当页、反选当页、清空。", func() {
 					cols := []ui.TableColumn{
@@ -86,7 +87,7 @@ func init() {
 						{Key: "age", Title: "年龄", Width: 100, Text: func(i int) string { return fmt.Sprint(data[i].age) }},
 						{Key: "addr", Title: "住址", Text: func(i int) string { return data[i].addr }},
 					}
-					ui.Table(c, cols, len(data)).Selection(&sel).Selections().Pagination(&page, &size).
+					ui.Table(c, cols, len(data)).Selection(&sel).Selections().Pagination(page, size).
 						RowClass(func(i int) ui.RowStyle {
 							switch {
 							case i == 1:

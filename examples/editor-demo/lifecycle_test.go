@@ -41,7 +41,8 @@ func testDocumentApp(t *testing.T, path string) (*tango.App, *fake.Backend) {
 			}
 			app, surface, runner, documents = nil, nil, nil, nil
 			background, st, second, active = nil, nil, nil, nil
-			paletteOpen, focused = false, false
+			paletteOpen.Set(false)
+			focused = false
 			return true
 		})
 	})
@@ -167,7 +168,8 @@ func openEditorWindow(t *testing.T, a *tango.App, fb *fake.Backend) *tango.Surfa
 func resetAfterQuit() {
 	app, surface, runner, documents = nil, nil, nil, nil
 	background, st, second, active = nil, nil, nil, nil
-	paletteOpen, focused = false, false
+	paletteOpen.Set(false)
+	focused = false
 	docDirty.Store(false)
 	windowClosed.Store(false)
 }

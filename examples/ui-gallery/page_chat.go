@@ -267,8 +267,8 @@ func approvalPage(c *ui.Context) {
 
 var convDemo = struct {
 	items  []ui.Conversation
-	active string
-}{active: "c2"}
+	active *ui.Signal[string]
+}{active: ui.NewSignal[string]("c2")}
 
 func convItems(now time.Time) []ui.Conversation {
 	if convDemo.items == nil {
@@ -289,7 +289,7 @@ func conversationsPage(c *ui.Context) {
 	d := &convDemo
 	gallery.Demo(c, "会话列表", "按时间分组；悬停出现重命名与删除；键盘 ↑↓ 切换、F2 重命名、Delete 删除。", func() {
 		ui.Column(c, func() {
-			cv := ui.Conversations(c, convItems(c.Now()), &d.active)
+			cv := ui.Conversations(c, convItems(c.Now()), d.active)
 			if k, t, ok := cv.Renamed(); ok {
 				for i := range d.items {
 					if d.items[i].Key == k {

@@ -238,8 +238,8 @@ type TableW struct {
 	editRows   *[]string
 	colState   *TableColumnState
 	a11yName   string
-	page       *int
-	pageSize   *int
+	page       *Signal[int]
+	pageSize   *Signal[int]
 	serverPage bool
 	total      int
 	pageSizes  []int
@@ -515,15 +515,20 @@ func (t *TableW) EditableRows(keys *[]string) *TableW { t.editRows = keys; retur
 func (t *TableW) ColumnState(s *TableColumnState) *TableW { t.colState = s; return t }
 
 // Pagination paginates locally: rows are all data; page is 1-based.
-func (t *TableW) Pagination(page, pageSize *int) *TableW {
-	t.page, t.pageSize, t.serverPage = page, pageSize, false
+func (t *TableW) Pagination(page *Signal[int], pageSize *Signal[int]) *TableW {
+	t.page = page
+	t.pageSize = pageSize
+	t.serverPage = false
 	return t
 }
 
 // ServerPagination shows a pager for server data: rows are the current
 // page's rows and total is the count of all rows.
-func (t *TableW) ServerPagination(page, pageSize *int, total int) *TableW {
-	t.page, t.pageSize, t.serverPage, t.total = page, pageSize, true, total
+func (t *TableW) ServerPagination(page *Signal[int], pageSize *Signal[int], total int) *TableW {
+	t.page = page
+	t.pageSize = pageSize
+	t.serverPage = true
+	t.total = total
 	return t
 }
 

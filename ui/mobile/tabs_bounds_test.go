@@ -7,14 +7,14 @@ import (
 )
 
 func TestTabsClampsRestoredActiveIndex(t *testing.T) {
-	active := 2
+	active := ui.NewSignal[int](2)
 	called := -1
 	d := phone(func(c *ui.Context) {
-		Tabs(c, []string{"A"}, &active).Body(func(i int) { called = i })
+		Tabs(c, []string{"A"}, active).Body(func(i int) { called = i })
 	}, false)
 	d.Settle()
-	if active != 0 {
-		t.Fatalf("active = %d, want 0", active)
+	if active.Peek() != 0 {
+		t.Fatalf("active = %d, want 0", active.Peek())
 	}
 	if called != 0 {
 		t.Fatalf("pane index = %d, want 0", called)
@@ -22,12 +22,12 @@ func TestTabsClampsRestoredActiveIndex(t *testing.T) {
 }
 
 func TestTabsEmptyTitlesDoesNotPanic(t *testing.T) {
-	active := 7
+	active := ui.NewSignal[int](7)
 	d := phone(func(c *ui.Context) {
-		Tabs(c, nil, &active).Body(func(int) { t.Fatal("empty tabs built a pane") })
+		Tabs(c, nil, active).Body(func(int) { t.Fatal("empty tabs built a pane") })
 	}, false)
 	d.Settle()
-	if active != 0 {
-		t.Fatalf("active = %d, want 0", active)
+	if active.Peek() != 0 {
+		t.Fatalf("active = %d, want 0", active.Peek())
 	}
 }

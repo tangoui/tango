@@ -122,7 +122,7 @@ type TabsW struct {
 	c                              *Context
 	th                             *theme.Theme // Tabs tokens (c.ThemeFor(theme.CompTabs))
 	items                          []TabItem
-	active                         *string
+	active                         *Signal[string]
 	inkDur                         time.Duration // ink bar slide for this frame (bar)
 	card                           bool
 	size                           ControlSize
@@ -210,9 +210,9 @@ func (st *tabsState) wake(c *Context) {
 // stack the triggers, Closable adds a small x to each trigger, OnAdd a
 // ghost + button after the list, Card switches to an outline track and
 // BorderCard puts the list and panel in a bordered card.
-func Tabs(c *Context, active *string, items []TabItem) *TabsW {
+func Tabs(c *Context, active *Signal[string], items []TabItem) *TabsW {
 	if active == nil {
-		active = &State[tabsOwnKey](c, c.newID("tabs-key", ""), nil).key
+		active = State[tabsOwnKey](c, c.newID("tabs-key", ""), func() tabsOwnKey { return tabsOwnKey{key: NewSignal[string]("")} }).key
 	}
 	t := newTabs(c, active, items)
 	switch Prop(c, "Tabs", "type", "") {
@@ -253,7 +253,7 @@ func Tabs(c *Context, active *string, items []TabItem) *TabsW {
 }
 
 // newTabs builds a TabsW without reading ConfigProvider.Defaults.
-func newTabs(c *Context, active *string, items []TabItem) *TabsW {
+func newTabs(c *Context, active *Signal[string], items []TabItem) *TabsW {
 	return needShow(c, &TabsW{c: c, th: c.ThemeFor(theme.CompTabs), items: items, active: active, size: c.defaultSize(), place: Top, loc: c.Locale()})
 }
 
@@ -262,14 +262,14 @@ func newTabs(c *Context, active *string, items []TabItem) *TabsW {
 // an unknown active key (the layout owns it), and the card size and the
 // shadcn active trigger the strip had before batch 2 (CardHeight and a
 // 16px padding at every size).
-func dockTabs(c *Context, active *string, items []TabItem) *TabsW {
+func dockTabs(c *Context, active *Signal[string], items []TabItem) *TabsW {
 	t := newTabs(c, active, items)
 	t.legacy = true
 	return t
 }
 
 // tabsOwnKey holds the active key of Tabs created with a nil pointer.
-type tabsOwnKey struct{ key string }
+type tabsOwnKey struct{ key *Signal[string] }
 
 // TabPlacement puts the bar by Ant v6 name: "top" (default), "bottom",
 // "start" or "end" (logical sides: mirrored in RTL); "left" and "right"
@@ -322,13 +322,13 @@ func (t *TabsW) MoreIcon(ic *icon.Icon) *TabsW { t.moreIcon = ic; return t }
 // activate makes key the active tab unless BeforeLeave refuses; it
 // reports whether the tab is (now) active.
 func (t *TabsW) activate(key string) bool {
-	if *t.active == key {
+	if t.active.Get(t.c) == key {
 		return true
 	}
-	if t.beforeLeave != nil && !t.beforeLeave(key, *t.active) {
+	if t.beforeLeave != nil && !t.beforeLeave(key, t.active.Get(t.c)) {
 		return false
 	}
-	*t.active = key
+	t.active.Set(key)
 	t.changed = true
 	t.c.invalid = true
 	return true
@@ -348,7 +348,7 @@ func (t *TabsW) fallback(st *tabsState) {
 		return
 	}
 	for i, it := range t.items {
-		if it.Key == *t.active {
+		if it.Key == t.active.Get(t.c) {
 			st.idx = i
 			return
 		}
@@ -361,7 +361,7 @@ func (t *TabsW) fallback(st *tabsState) {
 		}
 	}
 	st.idx = i
-	*t.active = t.items[i].Key
+	t.active.Set(t.items[i].Key)
 }
 
 func (t *TabsW) Card() *TabsW              { t.card, t.cardSet = true, true; return t }
@@ -478,7 +478,7 @@ func (t *TabsW) Panel(fn func()) *Box {
 	c := t.c
 	label := ""
 	for _, it := range t.items {
-		if it.Key == *t.active {
+		if it.Key == t.active.Get(t.c) {
 			label = it.Label
 		}
 	}
@@ -487,7 +487,7 @@ func (t *TabsW) Panel(fn func()) *Box {
 		b = Div(c)
 		b.n.setRole(a11y.RoleTabPanel).setName(label)
 		t.panel = b.n.id
-		Key(c, *t.active, func() { b.Body(fn) })
+		Key(c, t.active.Get(t.c), func() { b.Body(fn) })
 	}
 	if t.wrap == nil {
 		build()
@@ -572,8 +572,8 @@ func (t *TabsW) keys(nodes []*node, active int) {
 
 // tabSem marks a tab node; the panel relation is filled in once Panel ran.
 func (t *TabsW) tabSem(n *node, it TabItem) {
-	n.setRole(a11y.RoleTab).setState(a11y.Selectable).stateIf(it.Key == *t.active, a11y.Selected)
-	if it.Key == *t.active && t.c.a11yOn {
+	n.setRole(a11y.RoleTab).setState(a11y.Selectable).stateIf(it.Key == t.active.Get(t.c), a11y.Selected)
+	if it.Key == t.active.Get(t.c) && t.c.a11yOn {
 		n.fill(semFunc(func(s *a11y.Node) { s.Controls = a11y.NodeID(t.panel) }))
 	}
 }
@@ -705,11 +705,11 @@ func (t *TabsW) bar() {
 	outer := c.box("tabs-bar", dir, nil)
 	st := State[tabsState](c, outer.n.id, func() tabsState { return tabsState{reveal: true} })
 	t.fallback(st)
-	if t.active != nil && st.last != *t.active {
+	if t.active != nil && st.last != t.active.Get(t.c) {
 		if st.built {
 			st.inkAt = c.now // a new active tab, not the bar's first frame
 		}
-		st.last, st.reveal = *t.active, true
+		st.last, st.reveal = t.active.Get(t.c), true
 	}
 	st.built = true
 	// The ink bar slides to a new active tab. When its tab only moves (a
@@ -729,7 +729,7 @@ func (t *TabsW) bar() {
 		list = c.box("tabs-list", dir, nil)
 		c.body(list.n, func() {
 			for i, it := range t.items {
-				if it.Key == *t.active {
+				if it.Key == t.active.Get(t.c) {
 					activeIdx = i
 				}
 				nodes = append(nodes, t.tab(i, it))
@@ -1097,7 +1097,7 @@ func (t *TabsW) overflow(st *tabsState, sb *ScrollBox, nodes []*node) {
 	var dd *DropdownW
 	box := Row(c, func() { dd = t.moreMenu(hidden) })
 	box.n.ln.AlignSelf = layout.AlignCenter
-	if k := dd.Clicked(); k != "" && k != *t.active && t.activate(k) {
+	if k := dd.Clicked(); k != "" && k != t.active.Get(t.c) && t.activate(k) {
 		st.reveal = true
 	}
 }
@@ -1113,7 +1113,7 @@ var tabsMoreEager = false
 // read from the same rects (last frame's layout) either way.
 func (t *TabsW) moreMenu(hidden func() []MenuItem) *DropdownW {
 	c := t.c
-	dd := Dropdown(c, nil).Selected(*t.active)
+	dd := Dropdown(c, nil).Selected(t.active.Get(t.c))
 	if tabsMoreEager {
 		dd.items = hidden()
 	} else {
@@ -1268,7 +1268,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 		t.clicked = it.Key
 		t.activate(it.Key)
 	}
-	active := it.Key == *t.active
+	active := it.Key == t.active.Get(t.c)
 	if active && t.activeWeight > 0 {
 		st.Weight = themeWeight(t.activeWeight)
 	}
@@ -1833,14 +1833,14 @@ type PaginationW struct {
 
 	c          *Context
 	th         *theme.Theme // Pagination tokens (c.ThemeFor(theme.CompPagination))
-	page       *int
+	page       *Signal[int]
 	total      int
 	pageSize   int
 	showTotal  bool
 	small      bool
 	changed    bool
 	sizeOpts   bool
-	ps         *int
+	ps         *Signal[int]
 	jumper     bool
 	simple     bool
 	hideSingle bool
@@ -1902,7 +1902,7 @@ type pagerState struct {
 // Under shadcn/ui page links are ghost buttons, the current page an
 // outline button and Previous / Next carry their label next to the
 // chevron (icon only in the small and simple pagers).
-func Pagination(c *Context, page *int, total, pageSize int) *PaginationW {
+func Pagination(c *Context, page *Signal[int], total, pageSize int) *PaginationW {
 	p := needShow(c, &PaginationW{c: c, th: c.ThemeFor(theme.CompPagination), page: page, total: max(0, total), pageSize: max(1, pageSize)})
 	tk := &p.th.Components.Pagination
 	p.Size(c.defaultSize())
@@ -2014,9 +2014,10 @@ func (p *PaginationW) Disabled(on bool) *PaginationW { p.disabled = on; return p
 func (p *PaginationW) Background(on bool) *PaginationW { p.bg, p.bgSet = on, true; return p }
 
 // SizeChanger shows a page-size select bound to *size.
-func (p *PaginationW) SizeChanger(size *int) *PaginationW {
-	p.sizeOpts, p.ps = true, size
-	p.pageSize = *size
+func (p *PaginationW) SizeChanger(size *Signal[int]) *PaginationW {
+	p.sizeOpts = true
+	p.ps = size
+	p.pageSize = size.Get(p.c)
 	return p
 }
 func (p *PaginationW) Changed() bool { return p.changed }
@@ -2052,8 +2053,8 @@ func (p *PaginationW) PagerCount(n int) *PaginationW {
 // goTo moves to page n (clamped).
 func (p *PaginationW) goTo(n, pages int) {
 	n = max(1, min(n, pages))
-	if n != *p.page {
-		*p.page = n
+	if n != p.page.Get(p.c) {
+		p.page.Set(n)
 		p.changed = true
 		p.c.invalid = true
 	}
@@ -2066,7 +2067,7 @@ func (p *PaginationW) Show() *PaginationW {
 	tk := &th.Components.Pagination
 	pages := max(1, (p.total+p.pageSize-1)/p.pageSize)
 	empty := p.total == 0 // antd: one disabled page "1"
-	*p.page = max(1, min(*p.page, pages))
+	p.page.Set(max(1, min(p.page.Get(p.c), pages)))
 	if p.hideSingle && pages <= 1 {
 		return p
 	}
@@ -2109,8 +2110,8 @@ func (p *PaginationW) Show() *PaginationW {
 			n.disabled = true
 			n.cursor = input.CursorNotAllowed
 		}
-		if ia.Clicked && !disabled && target != *p.page {
-			*p.page = target
+		if ia.Clicked && !disabled && target != p.page.Get(p.c) {
+			p.page.Set(target)
 			p.changed = true
 			c.invalid = true
 		}
@@ -2251,7 +2252,7 @@ func (p *PaginationW) Show() *PaginationW {
 	total := func() {
 		s := loc.Total(p.total)
 		if p.totalFn != nil {
-			from, to := (*p.page-1)*p.pageSize+1, min(p.total, *p.page*p.pageSize)
+			from, to := (p.page.Get(p.c)-1)*p.pageSize+1, min(p.total, p.page.Get(p.c)*p.pageSize)
 			if empty {
 				from, to = 0, 0
 			}
@@ -2274,32 +2275,32 @@ func (p *PaginationW) Show() *PaginationW {
 			item("1", loc.Page(1), nil, 1, false, true)
 			return
 		}
-		list := pageList(*p.page, pages, p.less)
+		list := pageList(p.page.Get(p.c), pages, p.less)
 		jump, prevName, nextName := 5, loc.Prev5, loc.Next5
 		if p.less {
 			jump, prevName, nextName = 3, loc.Pagination.Prev3, loc.Pagination.Next3
 		}
 		if p.pagerCount > 0 {
-			list = pageListN(*p.page, pages, p.pagerCount)
+			list = pageListN(p.page.Get(p.c), pages, p.pagerCount)
 			jump, prevName, nextName = max(5, p.pagerCount-2), loc.Prev5, loc.Next5
 		}
 		for _, pg := range list {
 			if pg < 0 {
-				target, name, ic := max(1, *p.page-jump), prevName, icon.DoubleLeft
+				target, name, ic := max(1, p.page.Get(p.c)-jump), prevName, icon.DoubleLeft
 				if pg == -2 {
-					target, name, ic = min(pages, *p.page+jump), nextName, icon.DoubleRight
+					target, name, ic = min(pages, p.page.Get(p.c)+jump), nextName, icon.DoubleRight
 				}
 				item("•••", name, ic, target, false, false)
 				continue
 			}
-			item(strconv.Itoa(pg), loc.Page(pg), nil, pg, pg == *p.page, false)
+			item(strconv.Itoa(pg), loc.Page(pg), nil, pg, pg == p.page.Get(p.c), false)
 		}
 	}
 	sizes := func() {
 		if p.ps == nil || p.simple {
 			return
 		}
-		v := draftSignal[string](strconv.Itoa(*p.ps))
+		v := draftSignal[string](strconv.Itoa(p.ps.Get(p.c)))
 		var opts []Option
 		selW := float32(110)
 		list := p.sizeList
@@ -2317,8 +2318,8 @@ func (p *PaginationW) Show() *PaginationW {
 		}
 		if sel.Changed() {
 			n, _ := strconv.Atoi(v.Get(p.c))
-			*p.ps = n
-			*p.page = 1
+			p.ps.Set(n)
+			p.page.Set(1)
 			p.changed = true
 		}
 	}
@@ -2349,7 +2350,7 @@ func (p *PaginationW) Show() *PaginationW {
 				if p.prevText != "" {
 					lb, ic = p.prevText, nil
 				}
-				item(lb, loc.PrevPage, ic, *p.page-1, false, *p.page <= 1)
+				item(lb, loc.PrevPage, ic, p.page.Get(p.c)-1, false, p.page.Get(p.c) <= 1)
 			case PaginationPager:
 				pager()
 			case PaginationNext:
@@ -2360,7 +2361,7 @@ func (p *PaginationW) Show() *PaginationW {
 				if p.nextText != "" {
 					lb, ic = p.nextText, nil
 				}
-				item(lb, loc.NextPage, ic, *p.page+1, false, *p.page >= pages)
+				item(lb, loc.NextPage, ic, p.page.Get(p.c)+1, false, p.page.Get(p.c) >= pages)
 			case PaginationSizes:
 				sizes()
 			case PaginationJumper:
@@ -2484,14 +2485,14 @@ func (p *PaginationW) simplePager(pages int) {
 		if p.readOnly {
 			// "2 / 5" as text: the current page is announced with the pager.
 			m := map[bool]float32{true: 4, false: 8}[p.small]
-			Text(c, strconv.Itoa(*p.page)+" / "+strconv.Itoa(pages)).NoWrap().Color(col).
+			Text(c, strconv.Itoa(p.page.Get(p.c))+" / "+strconv.Itoa(pages)).NoWrap().Color(col).
 				Layout(layout.Margin(geom.Insets{Left: m, Right: m}))
 			return
 		}
 		st := State[pagerState](c, hashID(c.cur.id, "pager-simple"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
-		if !st.focused && (st.shown != *p.page || st.jump.Get(p.c) == "") {
-			st.jump.Set(strconv.Itoa(*p.page))
-			st.shown = *p.page
+		if !st.focused && (st.shown != p.page.Get(p.c) || st.jump.Get(p.c) == "") {
+			st.jump.Set(strconv.Itoa(p.page.Get(p.c)))
+			st.shown = p.page.Get(p.c)
 		}
 		tk := &th.Components.Pagination
 		w := tk.QuickJumperInputWidth // antd simple-pager input: quickJumperInputWidth
@@ -2499,8 +2500,8 @@ func (p *PaginationW) simplePager(pages int) {
 			w = tk.QuickJumperInputWidthSM
 		}
 		if p.pagerInput(st, pages, w, c.Locale().Pagination.Current) || !st.focused {
-			st.jump.Set(strconv.Itoa(*p.page))
-			st.shown = *p.page
+			st.jump.Set(strconv.Itoa(p.page.Get(p.c)))
+			st.shown = p.page.Get(p.c)
 		}
 		Text(c, "/").NoWrap().Color(col).Layout(layout.Margin(geom.Insets{Right: map[bool]float32{true: 4, false: 8}[p.small]})).n.aHidden = true
 		Text(c, strconv.Itoa(pages)).NoWrap().Color(col)

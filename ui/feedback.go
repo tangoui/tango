@@ -1107,7 +1107,7 @@ type ModalW struct {
 	_ [0]func()
 
 	c          *Context
-	open       *bool
+	open       *Signal[bool]
 	title      string
 	header     func()
 	width      float32
@@ -1122,7 +1122,7 @@ type ModalW struct {
 	loading    bool
 	centered   bool
 	draggable  bool
-	full       *bool
+	full       *Signal[bool]
 	fullToggle bool
 	top        float32
 	mask       bool
@@ -1138,7 +1138,7 @@ type ModalW struct {
 // 520 / 100, Element 50% / 15%, shadcn 512 centered). Besides the keys
 // read in shad2c_defaults.go, ConfigProvider.Defaults("Modal", ...) reads
 // "keyboard" (bool).
-func Modal(c *Context, open *bool, title string) *ModalW {
+func Modal(c *Context, open *Signal[bool], title string) *ModalW {
 	tk := &c.ThemeFor(theme.CompModal).Components.Modal
 	w := tk.Width
 	if tk.WidthRatio > 0 {
@@ -1182,7 +1182,7 @@ func (m *ModalW) Top(px float32) *ModalW { m.top = px; return m }
 func (m *ModalW) Draggable() *ModalW { m.draggable = true; return m }
 
 // Fullscreen binds the fullscreen state.
-func (m *ModalW) Fullscreen(on *bool) *ModalW { m.full = on; return m }
+func (m *ModalW) Fullscreen(on *Signal[bool]) *ModalW { m.full = on; return m }
 
 // FullscreenToggle shows a maximize button in the header.
 func (m *ModalW) FullscreenToggle() *ModalW { m.fullToggle = true; return m }
@@ -1212,7 +1212,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	th := c.ThemeFor(theme.CompModal)
 	tk := &th.Components.Modal
 	id := hashID(c.scope, "modal", m.title)
-	mo, live := modalMotion(c, id, *m.open)
+	mo, live := modalMotion(c, id, m.open.Get(m.c))
 	st := State[modalState](c, id, nil)
 	if !live {
 		if st.shown || st.opened {
@@ -1222,7 +1222,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		}
 		return m
 	}
-	if *m.open {
+	if m.open.Get(m.c) {
 		st.opened = true
 		if mo.a >= 1 && !st.shown {
 			st.shown, m.settled = true, true
@@ -1241,7 +1241,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	}
 	full := st.full
 	if m.full != nil {
-		full = *m.full
+		full = m.full.Get(m.c)
 	}
 	mask := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 	if m.mask {
@@ -1304,7 +1304,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 					if navIconButton(c, g, label).Clicked {
 						st.full = !full
 						if m.full != nil {
-							*m.full = st.full
+							m.full.Set(st.full)
 						}
 						st.off = geom.Point{}
 						c.invalid = true
@@ -1404,7 +1404,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		m.cancel = true
 	}
 	if m.cancel {
-		*m.open = false
+		m.open.Set(false)
 		c.invalid = true
 	}
 	return m
@@ -1506,7 +1506,7 @@ type DrawerW struct {
 	_ [0]func()
 
 	c         *Context
-	open      *bool
+	open      *Signal[bool]
 	title     string
 	place     DrawerPlacement
 	size      float32
@@ -1521,7 +1521,7 @@ type DrawerW struct {
 
 	resizable        bool
 	minSize, maxSize float32
-	bind             *float32
+	bind             *Signal[float32]
 	resized          bool
 	cur              float32 // size used this frame
 
@@ -1545,7 +1545,7 @@ type drawerResize struct {
 // Besides the keys read in shad2c_defaults.go, ConfigProvider.Defaults(
 // "Drawer", ...) reads "keyboard" (bool) and "closablePlacement"
 // ("start" / "end").
-func Drawer(c *Context, open *bool, title string) *DrawerW {
+func Drawer(c *Context, open *Signal[bool], title string) *DrawerW {
 	d := &DrawerW{c: c, open: open, title: title, closable: true, mask: true, maskClose: true, push: 180,
 		keyboard:   Prop(c, "Drawer", "keyboard", true),
 		closePlace: Prop(c, "Drawer", "closablePlacement", "")}
@@ -1611,7 +1611,7 @@ func (d *DrawerW) SizeLimits(min, max float32) *DrawerW { d.minSize, d.maxSize =
 
 // BindSize binds the size to *px: a positive value overrides Size, and a
 // resize writes the new size back.
-func (d *DrawerW) BindSize(px *float32) *DrawerW { d.bind = px; return d }
+func (d *DrawerW) BindSize(px *Signal[float32]) *DrawerW { d.bind = px; return d }
 
 // Resized reports a size change by the user this frame.
 func (d *DrawerW) Resized() bool { return d.resized }
@@ -1641,11 +1641,11 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	th := c.ThemeFor(theme.CompDrawer)
 	tk := &th.Components.Drawer
 	stack := State[[]*drawerCtx](c, drawerStackKey, nil)
-	if len(*stack) > 0 && *d.open {
+	if len(*stack) > 0 && d.open.Get(d.c) {
 		(*stack)[len(*stack)-1].childOpen = true
 	}
 	id := hashID(c.scope, "drawer", d.title)
-	a, live := drawerMotion(c, id, *d.open)
+	a, live := drawerMotion(c, id, d.open.Get(d.c))
 	// 1: open since the last close, 2: the open slide finished.
 	shown := State[uint8](c, hashID(id, "shown"), nil)
 	if !live {
@@ -1654,14 +1654,14 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		}
 		return d
 	}
-	if *d.open {
+	if d.open.Get(d.c) {
 		if a >= 1 && *shown != 2 {
 			*shown, d.settled = 2, true
 		} else if *shown == 0 {
 			*shown = 1
 		}
 	}
-	leaving := !*d.open
+	leaving := !d.open.Get(d.c)
 	place := d.place.resolve(c.IsRTL()) // physical edge
 	horiz := place == DrawerLeft || place == DrawerRight
 	size := d.size
@@ -1678,8 +1678,8 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	var rs *drawerResize
 	if d.resizable {
 		rs = State[drawerResize](c, hashID(id, "resize"), nil)
-		if d.bind != nil && *d.bind > 0 {
-			size = *d.bind
+		if d.bind != nil && d.bind.Get(d.c) > 0 {
+			size = d.bind.Get(d.c)
 		} else if rs.size > 0 {
 			size = rs.size
 		}
@@ -1798,7 +1798,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		d.closed = true
 	}
 	if d.closed {
-		*d.open = false
+		d.open.Set(false)
 		c.invalid = true
 	}
 	return d
@@ -1846,7 +1846,7 @@ func (d *DrawerW) resizeHandle(rs *drawerResize, place DrawerPlacement, size flo
 			size = v
 			rs.size = v
 			if d.bind != nil {
-				*d.bind = v
+				d.bind.Set(v)
 			}
 			d.resized = true
 			c.invalid = true

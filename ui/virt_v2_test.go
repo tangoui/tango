@@ -225,8 +225,8 @@ func TestV2ListKeepFocused(t *testing.T) {
 }
 
 func TestV2ListPageAndGrid(t *testing.T) {
-	page := 3
-	l := newV2List(1000, func(w *ListW) { w.Pagination(&page, 200).Height(300).Virtual() }, nil)
+	page := NewSignal[int](3)
+	l := newV2List(1000, func(w *ListW) { w.Pagination(page, 200).Height(300).Virtual() }, nil)
 	if a, b := l.w.Range(); a != 400 || b > 420 || l.built > 20 {
 		t.Fatalf("page 3 of 200: Range %d..%d, %d built", a, b, l.built)
 	}
@@ -335,19 +335,19 @@ func v2Convs(n int, now time.Time) []Conversation {
 type v2ConvPage struct {
 	d      *Driver
 	w      *ConversationsW
-	active string
+	active *Signal[string]
 	to     string
 	xs     []Conversation
 }
 
 func newV2Conv(n int, virt bool) *v2ConvPage {
-	p := &v2ConvPage{}
+	p := &v2ConvPage{active: NewSignal[string]("")}
 	p.d = driver(func(c *Context) {
 		if p.xs == nil {
 			p.xs = v2Convs(n, c.Now())
 		}
 		Column(c, func() {
-			p.w = Conversations(c, p.xs, &p.active).Height(300)
+			p.w = Conversations(c, p.xs, p.active).Height(300)
 			if virt {
 				p.w.Virtual()
 			}
@@ -422,7 +422,7 @@ func TestV2ConversationsPositions(t *testing.T) {
 
 func TestV2ConversationsKeepActive(t *testing.T) {
 	p := newV2Conv(1000, true)
-	p.active = "500"
+	p.active.Set("500")
 	p.d.Settle()
 	if v2Label(p.d, v2Conv(500)) == nil {
 		t.Fatal("selected conversation not built while out of view")
@@ -558,13 +558,13 @@ func TestV2ConversationsInPlaceSort(t *testing.T) {
 
 func TestV2ConversationsNoGroupsRowCount(t *testing.T) {
 	var w *ConversationsW
-	active := ""
+	active := NewSignal[string]("")
 	var xs []Conversation
 	d := driver(func(c *Context) {
 		if xs == nil {
 			xs = v2Convs(500, c.Now())
 		}
-		Column(c, func() { w = Conversations(c, xs, &active).NoGroups().Height(300).Virtual() }, layout.W(400))
+		Column(c, func() { w = Conversations(c, xs, active).NoGroups().Height(300).Virtual() }, layout.W(400))
 	})
 	d.EnableAccessibility()
 	d.Settle()

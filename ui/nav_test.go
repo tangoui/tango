@@ -165,15 +165,15 @@ func TestNavAffixAnchorBackTop(t *testing.T) {
 }
 
 func TestStepsClickable(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	changed := false
 	d := navDriver(func(c *Context) {
-		changed = Steps(c, []StepItem{{Title: "一"}, {Title: "二"}, {Title: "三", Disabled: true}}).Clickable(&cur).Show().Changed() || changed
+		changed = Steps(c, []StepItem{{Title: "一"}, {Title: "二"}, {Title: "三", Disabled: true}}).Clickable(cur).Show().Changed() || changed
 	})
 	d.Frame()
 	d.Click(mustFind(t, d, "二").Center())
-	if cur != 1 || !changed {
-		t.Fatalf("cur=%d", cur)
+	if cur.Peek() != 1 || !changed {
+		t.Fatalf("cur=%d", cur.Peek())
 	}
 	if _, ok := d.Find("三"); ok {
 		t.Fatal("disabled step is clickable")
@@ -216,11 +216,11 @@ func TestDropdownSubmenu(t *testing.T) {
 }
 
 func TestMenuCollapsedPopup(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "d", Label: "仪表盘", Children: []MenuItem{{Key: "m", Label: "监控页"}}}, {Key: "f", Label: "表单页"}}
 	var clicked string
 	d := navDriver(func(c *Context) {
-		if k := Menu(c, items, &sel).Collapsed(true).Show().Clicked(); k != "" {
+		if k := Menu(c, items, sel).Collapsed(true).Show().Clicked(); k != "" {
 			clicked = k
 		}
 	})
@@ -228,8 +228,8 @@ func TestMenuCollapsedPopup(t *testing.T) {
 	d.Move(mustFind(t, d, "仪表盘").Center())
 	d.Frame()
 	d.Click(mustFind(t, d, "监控页").Center())
-	if sel != "m" || clicked != "m" {
-		t.Fatalf("sel=%q clicked=%q", sel, clicked)
+	if sel.Peek() != "m" || clicked != "m" {
+		t.Fatalf("sel=%q clicked=%q", sel.Peek(), clicked)
 	}
 }
 
@@ -348,9 +348,9 @@ func TestLayoutDirection(t *testing.T) {
 }
 
 func TestModalDragAndEscape(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := navDriver(func(c *Context) {
-		Modal(c, &open, "标题").Draggable().Body(func() { Text(c, "内容") })
+		Modal(c, open, "标题").Draggable().Body(func() { Text(c, "内容") })
 	})
 	d.Frame()
 	d.Frame()
@@ -363,22 +363,23 @@ func TestModalDragAndEscape(t *testing.T) {
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if open {
+	if open.Peek() {
 		t.Fatal("escape did not close")
 	}
 }
 
 func TestDrawerNestedPush(t *testing.T) {
-	parent, child := true, false
+	parent := NewSignal[bool](true)
+	child := NewSignal[bool](false)
 	d := navDriver(func(c *Context) {
-		Drawer(c, &parent, "父").Size(400).Body(func() {
+		Drawer(c, parent, "父").Size(400).Body(func() {
 			Button(c, "父按钮")
-			Drawer(c, &child, "子").Size(300).Body(func() { Text(c, "子内容") })
+			Drawer(c, child, "子").Size(300).Body(func() { Text(c, "子内容") })
 		})
 	})
 	d.Settle()
 	before := mustFind(t, d, "父按钮")
-	child = true
+	child.Set(true)
 	d.Frame()
 	d.Settle()
 	after := mustFind(t, d, "父按钮")
@@ -386,9 +387,9 @@ func TestDrawerNestedPush(t *testing.T) {
 		t.Fatalf("push %v -> %v", before.X, after.X)
 	}
 	// Top placement spans the window width.
-	top := true
+	top := NewSignal[bool](true)
 	d2 := navDriver(func(c *Context) {
-		Drawer(c, &top, "顶").Placement(DrawerTop).Size(200).Body(func() { Button(c, "顶按钮") })
+		Drawer(c, top, "顶").Placement(DrawerTop).Size(200).Body(func() { Button(c, "顶按钮") })
 	})
 	d2.Settle()
 	if r := mustFind(t, d2, "顶按钮"); r.Y > 200 {
@@ -503,9 +504,9 @@ func TestNavPageHeaderBack(t *testing.T) {
 }
 
 func TestNavFloatGroupToggle(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	d := navDriver(func(c *Context) {
-		FloatButtonGroup(c).Trigger("click").Open(&open).Body(func() {
+		FloatButtonGroup(c).Trigger("click").Open(open).Body(func() {
 			FloatButton(c).Tooltip("成员")
 		})
 	})
@@ -515,7 +516,7 @@ func TestNavFloatGroupToggle(t *testing.T) {
 	}
 	d.ClickLabel("float")
 	d.Frame()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("group did not open")
 	}
 	mustFind(t, d, "成员")

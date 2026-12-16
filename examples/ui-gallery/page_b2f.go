@@ -16,12 +16,15 @@ import (
 )
 
 var (
-	b2fColl1, b2fColl2, b2fColl3, b2fColl4 = []string{"1"}, []string{"2"}, []string{"1"}, []string{"1"}
-	b2fListPage                            = 2
-	b2fTreeExp                             = []string{"0-0"}
-	b2fTreeChk                             []string
-	b2fTreeSel                             []string
-	b2fVTreeExp                            = []string{"0-0"}
+	b2fColl1    = ui.NewSignal[[]string]([]string{"1"})
+	b2fColl2    = ui.NewSignal[[]string]([]string{"2"})
+	b2fColl3    = ui.NewSignal[[]string]([]string{"1"})
+	b2fColl4    = ui.NewSignal[[]string]([]string{"1"})
+	b2fListPage = ui.NewSignal[int](2)
+	b2fTreeExp  = ui.NewSignal[[]string]([]string{"0-0"})
+	b2fTreeChk  = ui.NewSignal[[]string](nil)
+	b2fTreeSel  = ui.NewSignal[[]string](nil)
+	b2fVTreeExp = ui.NewSignal[[]string]([]string{"0-0"})
 )
 
 func b2fCollItems(c *ui.Context) []ui.CollapseItem {
@@ -52,14 +55,14 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "collapsible: header / icon", "只有标题（header）或只有箭头（icon）能展开；第三个面板 disabled。", func() {
 				ui.Row(c, func() {
-					ui.Collapse(c, &b2fColl1, b2fCollItems(c)).Collapsible("header").Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
-					ui.Collapse(c, &b2fColl2, b2fCollItems(c)).Collapsible("icon").Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
+					ui.Collapse(c, b2fColl1, b2fCollItems(c)).Collapsible("header").Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
+					ui.Collapse(c, b2fColl2, b2fCollItems(c)).Collapsible("icon").Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
 				}, layout.Gap(16))
 			})
 			gallery.Demo(c, "expandIconPlacement=end · 自定义图标 · 小 / 大尺寸", "箭头放在末尾；ExpandIcon 换图标；Small 内容 12、Large 内容 24（antd contentPaddingSM/LG）。", func() {
 				ui.Row(c, func() {
-					ui.Collapse(c, &b2fColl3, b2fCollItems(c)).ExpandIconPlacement("end").ExpandIcon(icon.Plus).Size(ui.Small).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
-					ui.Collapse(c, &b2fColl4, b2fCollItems(c)).Size(ui.Large).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
+					ui.Collapse(c, b2fColl3, b2fCollItems(c)).ExpandIconPlacement("end").ExpandIcon(icon.Plus).Size(ui.Small).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
+					ui.Collapse(c, b2fColl4, b2fCollItems(c)).Size(ui.Large).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
 				}, layout.Gap(16), layout.AlignItems(layout.AlignStart))
 			})
 			gallery.Demo(c, "ghost / borderless", "Ghost 内容上下 12；Borderless 内容 4 16 16。", func() {
@@ -123,7 +126,7 @@ func init() {
 				})
 			})
 			gallery.Demo(c, "small · 分页在上下两侧", "Small 无边框时条目也有 16px 内边距（antd itemPaddingSM）；PaginationPosition(\"both\")、居中。", func() {
-				ui.List(c, 6).Size(ui.Small).Header(func() { ui.Text(c, "Header") }).Pagination(&b2fListPage, 2).PaginationPosition("both").PaginationAlign("center").Item(func(i int) {
+				ui.List(c, 6).Size(ui.Small).Header(func() { ui.Text(c, "Header") }).Pagination(b2fListPage, 2).PaginationPosition("both").PaginationAlign("center").Item(func(i int) {
 					ui.Text(c, fmt.Sprintf("Racing car sprays burning fuel into crowd. (%d)", i+1))
 				})
 			})
@@ -134,16 +137,16 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "accordion · 点击叶子勾选 · 自定义展开图标", "Element accordion、check-on-click-leaf；antd switcherIcon。", func() {
 				ui.Row(c, func() {
-					ui.Tree(c, b2fTreeData()).Expanded(&b2fTreeExp).Checkable(&b2fTreeChk).Accordion().CheckOnClickLeaf(true).
+					ui.Tree(c, b2fTreeData()).Expanded(b2fTreeExp).Checkable(b2fTreeChk).Accordion().CheckOnClickLeaf(true).
 						SwitcherIcon(icon.Down).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
-					ui.Tree(c, b2fTreeData()).Selected(&b2fTreeSel).Selectable(false).DefaultExpandAll().Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
+					ui.Tree(c, b2fTreeData()).Selected(b2fTreeSel).Selectable(false).DefaultExpandAll().Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
 					ui.Tree(c, b2fTreeData()).Disabled(true).DefaultExpandAll().Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).Show()
 				}, layout.Gap(16), layout.AlignItems(layout.AlignStart))
 			})
 			gallery.Demo(c, "VirtualTree accordion · 空数据", "el-tree-v2 缩进 16；EmptyText。", func() {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
-						ui.VirtualTree(c, b2fTreeData()).Expanded(&b2fVTreeExp).Accordion().Height(160).Show()
+						ui.VirtualTree(c, b2fTreeData()).Expanded(b2fVTreeExp).Accordion().Height(160).Show()
 					}, layout.Grow(1), layout.Basis(0))
 					ui.Column(c, func() { ui.VirtualTree(c, nil).EmptyText("No Data").Height(160).Show() }, layout.Grow(1), layout.Basis(0))
 				}, layout.Gap(16), layout.AlignItems(layout.AlignStart))

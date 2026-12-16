@@ -33,18 +33,18 @@ func g5TextOp(d *Driver, r geom.Rect) (paint.Text, bool) {
 
 func TestG5TreeRTLKeys(t *testing.T) {
 	nodes := treeTestNodes()
-	var expanded []string
+	var expanded = NewSignal[[]string](nil)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { w = Tree(c, nodes).Expanded(&expanded).Show() })
+		g5Dir(c, true, func() { w = Tree(c, nodes).Expanded(expanded).Show() })
 	}, DriverOptions{})
 	d.Settle()
 	key := func(k input.Key) { d.Key(k, 0); d.Settle() }
 	key(input.KeyTab)
 	key(input.KeyDown)
 	key(input.KeyLeft) // RTL: Left expands
-	if !contains(expanded, "p") {
-		t.Fatalf("Left should expand in RTL: %v", expanded)
+	if !contains(expanded.Peek(), "p") {
+		t.Fatalf("Left should expand in RTL: %v", expanded.Peek())
 	}
 	key(input.KeyLeft) // enters the first child
 	if w.st.cursor != "a" {
@@ -55,8 +55,8 @@ func TestG5TreeRTLKeys(t *testing.T) {
 		t.Fatalf("Right should go to the parent in RTL, cursor=%q", w.st.cursor)
 	}
 	key(input.KeyRight) // collapses p
-	if contains(expanded, "p") {
-		t.Fatalf("Right should collapse in RTL: %v", expanded)
+	if contains(expanded.Peek(), "p") {
+		t.Fatalf("Right should collapse in RTL: %v", expanded.Peek())
 	}
 }
 
@@ -64,9 +64,9 @@ func TestG5TreeRTLKeys(t *testing.T) {
 // at the start (right) of the title and the title text is start-aligned.
 func TestG5TreeRTLLayout(t *testing.T) {
 	nodes := treeTestNodes()
-	expanded := []string{"p"}
+	expanded := NewSignal[[]string]([]string{"p"})
 	d := NewDriver(func(c *Context) {
-		g5Dir(c, true, func() { Tree(c, nodes).Expanded(&expanded).Show() })
+		g5Dir(c, true, func() { Tree(c, nodes).Expanded(expanded).Show() })
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	sp := mustFind(t, d, "switch:p")
@@ -91,11 +91,11 @@ func TestG5TreeRTLLayout(t *testing.T) {
 // TestG5TreeRTLConnectors: showLine connectors mirror with the rows.
 func TestG5TreeRTLConnectors(t *testing.T) {
 	nodes := treeTestNodes()
-	expanded := []string{"p"}
+	expanded := NewSignal[[]string]([]string{"p"})
 	var lines [2][]float32
 	for i, rtl := range []bool{false, true} {
 		d := NewDriver(func(c *Context) {
-			g5Dir(c, rtl, func() { Tree(c, nodes).Expanded(&expanded).ShowLine().Show() })
+			g5Dir(c, rtl, func() { Tree(c, nodes).Expanded(expanded).ShowLine().Show() })
 		}, DriverOptions{Width: 400, Height: 300})
 		d.Settle()
 		for _, op := range d.r.List().Ops {
@@ -142,24 +142,24 @@ func TestG5TreeSwitcherMirrors(t *testing.T) {
 
 func TestG5VirtualTreeRTLKeys(t *testing.T) {
 	data := fillTreeData()
-	var exp []string
-	cur := ""
+	var exp = NewSignal[[]string](nil)
+	cur := NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
 		g5Dir(c, true, func() {
-			VirtualTree(c, data).Expanded(&exp).Current(&cur).ExpandOnClick(false).Height(300).Show()
+			VirtualTree(c, data).Expanded(exp).Current(cur).ExpandOnClick(false).Height(300).Show()
 		})
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
 	d.ClickLabel("Zone 0")
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if !contains(exp, "0") {
-		t.Fatalf("Left should expand in RTL: %v", exp)
+	if !contains(exp.Peek(), "0") {
+		t.Fatalf("Left should expand in RTL: %v", exp.Peek())
 	}
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if contains(exp, "0") {
-		t.Fatalf("Right should collapse in RTL: %v", exp)
+	if contains(exp.Peek(), "0") {
+		t.Fatalf("Right should collapse in RTL: %v", exp.Peek())
 	}
 	// The row's switcher is at its right (start) edge.
 	sw := mustFind(t, d, "switch:0")

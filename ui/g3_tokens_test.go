@@ -67,13 +67,13 @@ func g3ScopeTest(t *testing.T, name string, comps theme.Components, col theme.Co
 func TestG3MenuToken(t *testing.T) {
 	col := theme.Hex("#12ab34")
 	g3ScopeTest(t, "Menu.ItemSelectedBg", theme.Components{Menu: theme.MenuToken{ItemSelectedBg: col}}, col, "Profile", func(c *Context) {
-		sel := "a"
-		Menu(c, g3Menu(), &sel).Width(200).Show()
+		sel := NewSignal[string]("a")
+		Menu(c, g3Menu(), sel).Width(200).Show()
 	})
 	dark := theme.Hex("#223344")
 	g3ScopeTest(t, "Menu.DarkItemBg", theme.Components{Menu: theme.MenuToken{DarkItemBg: dark}}, dark, "", func(c *Context) {
-		sel := "home"
-		Menu(c, g3Menu(), &sel).Dark().Width(200).Show()
+		sel := NewSignal[string]("home")
+		Menu(c, g3Menu(), sel).Dark().Width(200).Show()
 	})
 }
 
@@ -81,32 +81,33 @@ func TestG3TabsToken(t *testing.T) {
 	col := theme.Hex("#ab1234")
 	items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}
 	g3ScopeTest(t, "Tabs.InkBarColor", theme.Components{Tabs: theme.TabsToken{InkBarColor: col}}, col, "Alpha", func(c *Context) {
-		act := "a"
-		Tabs(c, &act, items).Show()
+		act := NewSignal[string]("a")
+		Tabs(c, act, items).Show()
 	})
 	card := theme.Hex("#fedcba")
 	g3ScopeTest(t, "Tabs.CardBg", theme.Components{Tabs: theme.TabsToken{CardBg: card}}, card, "", func(c *Context) {
-		act := "a"
-		Tabs(c, &act, items).Card().Show()
+		act := NewSignal[string]("a")
+		Tabs(c, act, items).Card().Show()
 	})
 }
 
 func TestG3PaginationToken(t *testing.T) {
 	col := theme.Hex("#0a0b0c")
 	g3ScopeTest(t, "Pagination.ItemActiveBorderColor", theme.Components{Pagination: theme.PaginationToken{ItemActiveBorderColor: col}}, col, "", func(c *Context) {
-		p := 2
-		Pagination(c, &p, 50, 10).Show()
+		p := NewSignal[int](2)
+		Pagination(c, p, 50, 10).Show()
 	})
 	// ItemSize changes the measured page buttons in scope only.
 	var in, out *PaginationW
 	d := NewDriver(func(c *Context) {
-		p1, p2 := 2, 2
+		p1 := NewSignal[int](2)
+		p2 := NewSignal[int](2)
 		// (Not at the root: a root provider sets the window theme.)
 		Column(c, func() {
 			ConfigProvider(c).Components(theme.Components{Pagination: theme.PaginationToken{ItemSize: 40}}).Body(func() {
-				in = Pagination(c, &p1, 50, 10).Show()
+				in = Pagination(c, p1, 50, 10).Show()
 			})
-			out = Pagination(c, &p2, 50, 10).Show()
+			out = Pagination(c, p2, 50, 10).Show()
 		})
 	}, DriverOptions{Width: 800, Height: 300, Theme: theme.AntDesign()})
 	d.Settle()
@@ -132,9 +133,9 @@ func TestG3LayoutToken(t *testing.T) {
 	})
 	tr := theme.Hex("#556677")
 	g3ScopeTest(t, "Layout.LightTriggerBg", theme.Components{Layout: theme.LayoutToken{LightTriggerBg: tr}}, tr, "", func(c *Context) {
-		coll := false
+		coll := NewSignal[bool](false)
 		Layout(c, func() {
-			CollapsibleSider(c, 160, &coll).Light().Body(func() {})
+			CollapsibleSider(c, 160, coll).Light().Body(func() {})
 			Content(c, func() {})
 		}, layout.H(200))
 	})

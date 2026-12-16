@@ -11,13 +11,13 @@ import (
 // TestDrawerResizeDrag: dragging the page-facing edge resizes the drawer
 // within its limits, writes the bound size and shows a resize cursor.
 func TestDrawerResizeDrag(t *testing.T) {
-	open := true
-	var size float32 = 300
+	open := NewSignal[bool](true)
+	var size = NewSignal[float32](300)
 	var dw *DrawerW
 	resized := 0
 	place := DrawerRight
 	d := navDriver(func(c *Context) {
-		dw = Drawer(c, &open, "抽屉").Placement(place).Resizable(true).SizeLimits(200, 500).BindSize(&size)
+		dw = Drawer(c, open, "抽屉").Placement(place).Resizable(true).SizeLimits(200, 500).BindSize(size)
 		dw.Body(func() { Text(c, "内容") })
 		if dw.Resized() {
 			resized++
@@ -35,25 +35,26 @@ func TestDrawerResizeDrag(t *testing.T) {
 	}
 	navDrag(d, h.Center(), geom.Pt(h.Center().X-100, h.Center().Y))
 	d.Frame()
-	if !near(size, 400) || !near(dw.CurrentSize(), 400) || resized == 0 {
-		t.Fatalf("after drag size=%v cur=%v resized=%d", size, dw.CurrentSize(), resized)
+	if !near(size.Peek(), 400) || !near(dw.CurrentSize(), 400) || resized == 0 {
+		t.Fatalf("after drag size=%v cur=%v resized=%d", size.Peek(), dw.CurrentSize(), resized)
 	}
 	// Past the maximum the size stops at the limit.
 	h = mustFind(t, d, "drawer-resize:抽屉")
 	navDrag(d, h.Center(), geom.Pt(h.Center().X-400, h.Center().Y))
 	d.Frame()
-	if !near(size, 500) {
-		t.Fatalf("max not honored: %v", size)
+	if !near(size.Peek(), 500) {
+		t.Fatalf("max not honored: %v", size.Peek())
 	}
 	h = mustFind(t, d, "drawer-resize:抽屉")
 	navDrag(d, h.Center(), geom.Pt(h.Center().X+600, h.Center().Y))
 	d.Frame()
-	if !near(size, 200) {
-		t.Fatalf("min not honored: %v", size)
+	if !near(size.Peek(), 200) {
+		t.Fatalf("min not honored: %v", size.Peek())
 	}
 
 	// Bottom drawer: dragging the top edge up grows the height.
-	place, size = DrawerBottom, 250
+	place = DrawerBottom
+	size.Set(250)
 	d.Frame()
 	d.Frame()
 	h = mustFind(t, d, "drawer-resize:抽屉")
@@ -66,8 +67,8 @@ func TestDrawerResizeDrag(t *testing.T) {
 	}
 	navDrag(d, h.Center(), geom.Pt(h.Center().X, h.Center().Y-50))
 	d.Frame()
-	if !near(size, 300) {
-		t.Fatalf("bottom drag size=%v", size)
+	if !near(size.Peek(), 300) {
+		t.Fatalf("bottom drag size=%v", size.Peek())
 	}
 }
 
@@ -75,10 +76,10 @@ func TestDrawerResizeDrag(t *testing.T) {
 // the size, Home / End reach the limits, and the close button keeps the
 // initial focus.
 func TestDrawerResizeKeyboard(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	var dw *DrawerW
 	d := navDriver(func(c *Context) {
-		dw = Drawer(c, &open, "抽屉").Size(300).Resizable(true).SizeLimits(200, 400)
+		dw = Drawer(c, open, "抽屉").Size(300).Resizable(true).SizeLimits(200, 400)
 		dw.Body(func() { Button(c, "确定") })
 	})
 	d.EnableAccessibility()
@@ -113,7 +114,7 @@ func TestDrawerResizeKeyboard(t *testing.T) {
 	}
 	// Escape still closes from the handle.
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("escape did not close")
 	}
 }

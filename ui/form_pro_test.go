@@ -468,14 +468,14 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 }
 
 func TestModalFormClosesAfterSubmit(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	var vals ProValues
 	finished := 0
 	d := NewDriver(func(c *Context) {
 		if Button(c, "打开").Clicked() {
-			open = true
+			open.Set(true)
 		}
-		if ModalForm(c, &open, "新建", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
+		if ModalForm(c, open, "新建", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
 			OnFinish(func(v ProValues, done func(error)) { done(nil) }).Show().Finished() {
 			finished++
 		}
@@ -485,15 +485,15 @@ func TestModalFormClosesAfterSubmit(t *testing.T) {
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("closed with an invalid form")
 	}
 	vals["name"] = "x"
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
-	if open || finished != 1 {
-		t.Fatalf("modal form: open %v finished %d", open, finished)
+	if open.Peek() || finished != 1 {
+		t.Fatalf("modal form: open %v finished %d", open.Peek(), finished)
 	}
 	// Pro v3 preserves values unless destroyOnHidden is enabled.
 	d.ClickLabel("打开")
@@ -504,11 +504,11 @@ func TestModalFormClosesAfterSubmit(t *testing.T) {
 }
 
 func TestDrawerFormSubmit(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	var vals ProValues
 	var got ProValues
 	d := NewDriver(func(c *Context) {
-		DrawerForm(c, &open, "编辑", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
+		DrawerForm(c, open, "编辑", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
 			OnFinish(func(v ProValues, done func(error)) { got = v; done(nil) }).Show()
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
@@ -516,8 +516,8 @@ func TestDrawerFormSubmit(t *testing.T) {
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
-	if open || got.String("name") != "y" {
-		t.Fatalf("drawer form: open %v got %v", open, got)
+	if open.Peek() || got.String("name") != "y" {
+		t.Fatalf("drawer form: open %v got %v", open.Peek(), got)
 	}
 }
 

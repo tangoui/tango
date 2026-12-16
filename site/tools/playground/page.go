@@ -27,12 +27,12 @@ type demoState struct {
 	enabled   *ui.Signal[bool]
 	level     *ui.Signal[float64]
 	language  *ui.Signal[string]
-	tab       string
+	tab       *ui.Signal[string]
 }
 
 func newDemo(name string) *demoState {
 	return &demoState{
-		component: name, tab: "overview",
+		component: name, tab: ui.NewSignal[string]("overview"),
 		name: ui.NewSignal(""), enabled: ui.NewSignal(false),
 		level: ui.NewSignal(35.0), language: ui.NewSignal(""),
 	}
@@ -78,8 +78,8 @@ func (s *demoState) page(c *ui.Context) {
 			ui.Text(c, "Selected: "+s.language.Get(c))
 		case "tabs":
 			ui.Title(c, "Tabs", 4)
-			ui.Tabs(c, &s.tab, []ui.TabItem{{Key: "overview", Label: "Overview"}, {Key: "events", Label: "Events"}, {Key: "settings", Label: "Settings"}}).Show()
-			switch s.tab {
+			ui.Tabs(c, s.tab, []ui.TabItem{{Key: "overview", Label: "Overview"}, {Key: "events", Label: "Events"}, {Key: "settings", Label: "Settings"}}).Show()
+			switch s.tab.Get(c) {
 			case "events":
 				ui.Text(c, "Calls, events and streams")
 			case "settings":

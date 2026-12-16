@@ -244,16 +244,16 @@ func TestWindowControlsA11y(t *testing.T) {
 
 func TestNotificationCenter(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
-	items := []NotificationItem{
+	items := NewSignal[[]NotificationItem]([]NotificationItem{
 		{Key: "a", Title: "构建失败", Body: "详情", Level: "error", Group: "今天", Time: now.Add(-2 * time.Minute),
 			Actions: []NotificationAction{{Key: "log", Label: "查看日志"}}},
 		{Key: "b", Title: "有更新", Level: "info", Group: "今天", Time: now.Add(-3 * time.Hour)},
 		{Key: "c", Title: "已推送", Group: "更早", Read: true},
-	}
+	})
 	var clicked, action string
 	changed := 0
 	page := func(c *Context) {
-		nc := NotificationCenter(c, &items).Placement("bottomLeft")
+		nc := NotificationCenter(c, items).Placement("bottomLeft")
 		if k, ok := nc.Clicked(); ok {
 			clicked = k
 		}
@@ -282,31 +282,31 @@ func TestNotificationCenter(t *testing.T) {
 	}
 	// Activating an entry marks it read and closes the panel.
 	d.Click(mustFind(t, d, "有更新").Center())
-	if clicked != "b" || !items[1].Read || changed == 0 {
-		t.Fatalf("activate: clicked %q read %v", clicked, items[1].Read)
+	if clicked != "b" || !items.Peek()[1].Read || changed == 0 {
+		t.Fatalf("activate: clicked %q read %v", clicked, items.Peek()[1].Read)
 	}
 	if _, ok := d.FindText("构建失败"); ok {
 		t.Fatal("panel stayed open")
 	}
 	open()
 	d.Click(mustFind(t, d, "查看日志").Center())
-	if action != "a:log" || !items[0].Read {
-		t.Fatalf("action %q read %v", action, items[0].Read)
+	if action != "a:log" || !items.Peek()[0].Read {
+		t.Fatalf("action %q read %v", action, items.Peek()[0].Read)
 	}
 	// Dismiss one, then clear all.
-	items[0].Read = false
+	items.Peek()[0].Read = false
 	open()
 	d.Click(mustFind(t, d, ZhCN.NotificationCenter.MarkAllRead).Center())
-	if items[0].Read != true {
+	if items.Peek()[0].Read != true {
 		t.Fatal("mark all read")
 	}
 	d.Click(mustFind(t, d, ZhCN.NotificationCenter.Dismiss).Center())
-	if len(items) != 2 || items[1].Key != "b" { // the last entry's button is found
-		t.Fatalf("dismiss: %v", items)
+	if len(items.Peek()) != 2 || items.Peek()[1].Key != "b" { // the last entry's button is found
+		t.Fatalf("dismiss: %v", items.Peek())
 	}
 	d.Click(mustFind(t, d, ZhCN.NotificationCenter.ClearAll).Center())
-	if len(items) != 0 {
-		t.Fatalf("clear: %d left", len(items))
+	if len(items.Peek()) != 0 {
+		t.Fatalf("clear: %d left", len(items.Peek()))
 	}
 	if _, ok := d.FindText(ZhCN.NotificationCenter.Empty); !ok {
 		t.Fatal("empty state missing")
@@ -336,8 +336,8 @@ func TestNotificationAgo(t *testing.T) {
 }
 
 func TestNotificationCenterA11y(t *testing.T) {
-	items := []NotificationItem{{Key: "a", Title: "构建失败", Level: "error"}}
-	d := NewDriver(func(c *Context) { NotificationCenter(c, &items).Placement("bottomLeft") }, DriverOptions{Width: 800, Height: 600})
+	items := NewSignal[[]NotificationItem]([]NotificationItem{{Key: "a", Title: "构建失败", Level: "error"}})
+	d := NewDriver(func(c *Context) { NotificationCenter(c, items).Placement("bottomLeft") }, DriverOptions{Width: 800, Height: 600})
 	d.Frame()
 	d.Click(mustFind(t, d, ZhCN.A11y.Notifications).Center())
 	d.EnableAccessibility()
@@ -421,10 +421,10 @@ func TestHotkeyInputRecord(t *testing.T) {
 func TestHotkeyInputEscape(t *testing.T) {
 	withPlatform(t, true)
 	v := NewSignal[string]("CmdOrCtrl+P")
-	open := true
+	open := NewSignal[bool](true)
 	var hk *HotkeyInputW
 	page := func(c *Context) {
-		Modal(c, &open, "快捷键").NoFooter().Body(func() {
+		Modal(c, open, "快捷键").NoFooter().Body(func() {
 			hk = HotkeyInput(c, v).Literal()
 		})
 	}
@@ -434,15 +434,15 @@ func TestHotkeyInputEscape(t *testing.T) {
 	d.Click(geom.Pt(field.X+20, field.Y+field.H/2))
 	keyDown(d, input.KeyMetaLeft, input.ModMeta)
 	d.Key(input.KeyEscape, 0)
-	if !open || hk.Recording() || v.Peek() != "CmdOrCtrl+P" {
-		t.Fatalf("Esc while recording: open %v recording %v value %q", open, hk.Recording(), v.Peek())
+	if !open.Peek() || hk.Recording() || v.Peek() != "CmdOrCtrl+P" {
+		t.Fatalf("Esc while recording: open %v recording %v value %q", open.Peek(), hk.Recording(), v.Peek())
 	}
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("second Esc did not reach the dialog")
 	}
 	// Literal stores Cmd as pressed.
-	open = true
+	open.Set(true)
 	d.Frame()
 	d.Click(geom.Pt(field.X+20, field.Y+field.H/2))
 	keyDown(d, input.KeyK, input.ModMeta|input.ModAlt)
@@ -507,12 +507,12 @@ func TestShortcutLabels(t *testing.T) {
 // languages (the i18n wiring check of i18n_wiring_test.go).
 func TestShellI18n(t *testing.T) {
 	withPlatform(t, false)
-	var empty []NotificationItem
+	var empty = NewSignal[[]NotificationItem](nil)
 	hk := NewSignal[string]("")
 	tc := i18nCase{name: "Shell",
 		page: func(c *Context, ids i18nIDs) {
 			TitleBar(c).Title("App").Frame(&testFrame{})
-			ids["nc"] = NotificationCenter(c, &empty).Placement("bottomLeft").z.n.id
+			ids["nc"] = NotificationCenter(c, empty).Placement("bottomLeft").z.n.id
 			HotkeyInput(c, hk)
 		},
 		setup: func(d *Driver, ids i18nIDs) { i18nClick(d, ids, "nc") },

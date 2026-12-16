@@ -1041,7 +1041,7 @@ type TooltipW struct {
 	ia      Interaction
 	z       *lazy
 	isOpen  bool
-	open    *bool // controlled open state (Open)
+	open    *Signal[bool] // controlled open state (Open)
 	changed bool
 	off     bool // Disabled
 	th      *theme.Theme
@@ -1111,7 +1111,7 @@ func (t *TooltipW) MouseLeaveDelay(d time.Duration) *TooltipW { t.leave = d; ret
 // Open binds the open state (antd open / onOpenChange): *v decides
 // whether the tooltip shows, and the trigger writes its wish (hover,
 // focus, click) into *v when it changes. OpenChanged reports such a write.
-func (t *TooltipW) Open(v *bool) *TooltipW { t.open = v; return t }
+func (t *TooltipW) Open(v *Signal[bool]) *TooltipW { t.open = v; return t }
 
 // OpenChanged reports that the trigger changed the Open state this frame.
 func (t *TooltipW) OpenChanged() bool { t.z.run(); return t.changed }
@@ -1163,7 +1163,7 @@ func (t *TooltipW) build() {
 	switch t.trigger {
 	case "click":
 		if t.open != nil {
-			st.open = *t.open // controlled: the application's value is the state
+			st.open = t.open.Get(t.c) // controlled: the application's value is the state
 		}
 		if t.ia.Clicked || c.clickedWithin(b.n) || c.popKbdActivated(b.n) {
 			st.open = !st.open
@@ -1191,7 +1191,7 @@ func (t *TooltipW) build() {
 		t.isOpen, st.panel, st.want = false, 0, false
 		return
 	}
-	ctrlOpen := t.open != nil && *t.open
+	ctrlOpen := t.open != nil && t.open.Get(t.c)
 	esc := false
 	if (show || ctrlOpen) && t.trigger != "click" && c.EscapeAt(st.panel) {
 		esc = true
@@ -1200,15 +1200,17 @@ func (t *TooltipW) build() {
 	}
 	if t.open != nil {
 		switch {
-		case esc && *t.open:
+		case esc && t.open.Get(t.c):
 			// Escape closes an application-opened tooltip too.
-			*t.open, t.changed = false, true
+			t.open.Set(false)
+			t.changed = true
 			st.want = false
 		case t.trigger == "click":
 			// st.open was synced from *t.open: any difference is this
 			// frame's click or dismissal.
-			if show != *t.open {
-				*t.open, t.changed = show, true
+			if show != t.open.Get(t.c) {
+				t.open.Set(show)
+				t.changed = true
 				c.invalid = true
 			}
 		case show != st.want:
@@ -1216,12 +1218,13 @@ func (t *TooltipW) build() {
 			// changes, so the application can open or close the tooltip
 			// itself.
 			st.want = show
-			if *t.open != show {
-				*t.open, t.changed = show, true
+			if t.open.Get(t.c) != show {
+				t.open.Set(show)
+				t.changed = true
 				c.invalid = true
 			}
 		}
-		show = *t.open
+		show = t.open.Get(t.c)
 	}
 	t.isOpen = show
 	if !show {

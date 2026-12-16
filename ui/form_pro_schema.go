@@ -31,7 +31,7 @@ type SchemaFormW struct {
 	onFinish func(vals ProValues, done func(error))
 	cols     int
 	readonly bool
-	open     *bool
+	open     *Signal[bool]
 	title    string
 	width    float32
 
@@ -72,7 +72,7 @@ func (s *SchemaFormW) Columns(n int) *SchemaFormW { s.cols = max(1, n); return s
 func (s *SchemaFormW) Readonly(on bool) *SchemaFormW { s.readonly = on; return s }
 
 // Open binds the visibility of ModalForm and DrawerForm.
-func (s *SchemaFormW) Open(open *bool) *SchemaFormW { s.open = open; return s }
+func (s *SchemaFormW) Open(open *Signal[bool]) *SchemaFormW { s.open = open; return s }
 
 // Title sets the dialog title of ModalForm and DrawerForm.
 func (s *SchemaFormW) Title(t string) *SchemaFormW { s.title = t; return s }
@@ -98,7 +98,7 @@ func (s *SchemaFormW) Show() *SchemaFormW {
 	case SchemaLayoutModalForm, SchemaLayoutDrawerForm:
 		open := s.open
 		if open == nil {
-			open = State[bool](c, hashID(c.scope, "schema-form-open", s.title), nil)
+			open = *State(c, hashID(c.scope, "schema-form-open", s.title), func() *Signal[bool] { return NewSignal(false) })
 		}
 		var m *ModalFormW
 		if s.lt == SchemaLayoutDrawerForm {

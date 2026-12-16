@@ -212,11 +212,11 @@ func BenchmarkLayoutCommits10k(b *testing.B) {
 
 func TestGitGraphSelectAndKeys(t *testing.T) {
 	cs := synthHistory(500)
-	var sel string
+	var sel = ui.NewSignal[string]("")
 	var v *GitGraphView
 	var clicked []string
 	d := ui.NewDriver(func(c *ui.Context) {
-		v = GitGraph(c, cs).Height(300).Selected(&sel).Show()
+		v = GitGraph(c, cs).Height(300).Selected(sel).Show()
 		if cm, ok := v.Clicked(); ok {
 			clicked = append(clicked, cm.Hash)
 		}
@@ -224,17 +224,17 @@ func TestGitGraphSelectAndKeys(t *testing.T) {
 	d.Settle()
 	r := v.Rect()
 	d.Click(geom.Pt(r.X+400, r.Y+30*2+15))
-	if sel != cs[2].Hash {
-		t.Fatalf("selected %q, want row 2 %q", sel, cs[2].Hash)
+	if sel.Peek() != cs[2].Hash {
+		t.Fatalf("selected %q, want row 2 %q", sel.Peek(), cs[2].Hash)
 	}
 	d.Key(input.KeyDown, 0)
-	if sel != cs[3].Hash {
-		t.Fatalf("Down: %q, want %q", sel, cs[3].Hash)
+	if sel.Peek() != cs[3].Hash {
+		t.Fatalf("Down: %q, want %q", sel.Peek(), cs[3].Hash)
 	}
 	d.Key(input.KeyEnd, 0)
 	d.Settle()
-	if sel != cs[len(cs)-1].Hash {
-		t.Fatalf("End: %q", sel)
+	if sel.Peek() != cs[len(cs)-1].Hash {
+		t.Fatalf("End: %q", sel.Peek())
 	}
 	// The last row is now in view.
 	if _, ok := d.A11yFind(a11y.RoleOption, cs[len(cs)-1].Subject); !ok {
@@ -248,10 +248,10 @@ func TestGitGraphSelectAndKeys(t *testing.T) {
 		t.Fatalf("listbox = %+v %v", lb, ok)
 	}
 	// Selecting from the app scrolls nothing but marks the row.
-	sel = cs[0].Hash
+	sel.Set(cs[0].Hash)
 	d.Key(input.KeyHome, 0)
-	if sel != cs[0].Hash {
-		t.Fatalf("Home: %q", sel)
+	if sel.Peek() != cs[0].Hash {
+		t.Fatalf("Home: %q", sel.Peek())
 	}
 	rep := d.Audit()
 	for _, f := range rep.Issues {

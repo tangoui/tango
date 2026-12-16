@@ -134,7 +134,10 @@ func TestDefaultsWiring(t *testing.T) {
 				return defSp(w.split, w.hoverable)
 			}, "true true"},
 		{"Tour", "Tour", Props{"type": "primary", "mask": false, "arrow": false},
-			func(c *Context) any { w := Tour(c, new(bool), new(int), nil); return defSp(w.primary, w.mask, w.arrow) }, "true false false", nil, nil},
+			func(c *Context) any {
+				w := Tour(c, NewSignal[bool](false), NewSignal[int](0), nil)
+				return defSp(w.primary, w.mask, w.arrow)
+			}, "true false false", nil, nil},
 		{"VirtualTree", "VirtualTree", Props{"checkStrictly": true, "expandOnClickNode": false, "checkOnClickNode": true},
 			func(c *Context) any {
 				w := VirtualTree(c, nil)
@@ -320,7 +323,7 @@ func TestDefaultsInvalidType(t *testing.T) {
 			return defSp(w.split, w.hoverable)
 		}},
 		{"Tour mask", "Tour", Props{"mask": "false"}, func(c *Context) any {
-			w := Tour(c, new(bool), new(int), nil)
+			w := Tour(c, NewSignal[bool](false), NewSignal[int](0), nil)
 			return w.mask
 		}},
 		{"VirtualTree strict", "VirtualTree", Props{"checkStrictly": "true"}, func(c *Context) any {

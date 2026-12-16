@@ -9,7 +9,7 @@ import (
 )
 
 func TestCollapseAccordionAndDisabled(t *testing.T) {
-	open := []string{"1"}
+	open := NewSignal[[]string]([]string{"1"})
 	accordion := true
 	items := func(c *Context) []CollapseItem {
 		body := func(s string) func() { return func() { Text(c, s) } }
@@ -21,7 +21,7 @@ func TestCollapseAccordionAndDisabled(t *testing.T) {
 	}
 	changed := 0
 	d := driver(func(c *Context) {
-		w := Collapse(c, &open, items(c))
+		w := Collapse(c, open, items(c))
 		if accordion {
 			w.Accordion()
 		}
@@ -31,30 +31,30 @@ func TestCollapseAccordionAndDisabled(t *testing.T) {
 	})
 	d.Frame()
 	d.Click(mustFind(t, d, "head 2").Center())
-	if !reflect.DeepEqual(open, []string{"2"}) || changed != 1 {
-		t.Fatalf("accordion open = %v changed=%d", open, changed)
+	if !reflect.DeepEqual(open.Peek(), []string{"2"}) || changed != 1 {
+		t.Fatalf("accordion open = %v changed=%d", open.Peek(), changed)
 	}
 	d.Click(mustFind(t, d, "head 3").Center())
-	if !reflect.DeepEqual(open, []string{"2"}) {
-		t.Fatalf("disabled panel toggled: %v", open)
+	if !reflect.DeepEqual(open.Peek(), []string{"2"}) {
+		t.Fatalf("disabled panel toggled: %v", open.Peek())
 	}
 	d.Click(mustFind(t, d, "head 2").Center())
-	if len(open) != 0 {
-		t.Fatalf("close = %v", open)
+	if len(open.Peek()) != 0 {
+		t.Fatalf("close = %v", open.Peek())
 	}
 	accordion = false
 	d.Click(mustFind(t, d, "head 1").Center())
 	d.Click(mustFind(t, d, "head 2").Center())
-	if !reflect.DeepEqual(open, []string{"1", "2"}) {
-		t.Fatalf("multi open = %v", open)
+	if !reflect.DeepEqual(open.Peek(), []string{"1", "2"}) {
+		t.Fatalf("multi open = %v", open.Peek())
 	}
 }
 
 func TestCollapseHeightAnimation(t *testing.T) {
-	open := []string{}
+	open := NewSignal[[]string]([]string{})
 	var box ID
 	d := NewDriver(func(c *Context) {
-		w := Collapse(c, &open, []CollapseItem{{Key: "k", Label: "head", Body: func() {
+		w := Collapse(c, open, []CollapseItem{{Key: "k", Label: "head", Body: func() {
 			Text(c, "content line")
 			Text(c, "content line 2")
 		}}}).Show()

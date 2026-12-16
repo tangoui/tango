@@ -2,6 +2,7 @@ package ui
 
 import (
 	"math"
+	"slices"
 
 	"github.com/tangoui/tango/ui/a11y"
 
@@ -82,7 +83,7 @@ type CollapseW struct {
 	_ [0]func()
 
 	c           *Context
-	active      *[]string
+	active      *Signal[[]string]
 	items       []CollapseItem
 	accordion   bool
 	ghost       bool
@@ -101,9 +102,9 @@ type CollapseW struct {
 
 // Collapse starts a collapse group bound to the app's open panel keys.
 // Configure with chained modifiers and finish with Show.
-func Collapse(c *Context, active *[]string, items []CollapseItem) *CollapseW {
+func Collapse(c *Context, active *Signal[[]string], items []CollapseItem) *CollapseW {
 	if active == nil {
-		active = &State[struct{ keys []string }](c, c.newID("collapse-state", ""), nil).keys
+		active = *State(c, c.newID("collapse-state", ""), func() *Signal[[]string] { return NewSignal([]string(nil)) })
 	}
 	w := needShow(c, &CollapseW{c: c, active: active, items: items, size: c.defaultSize()})
 	// ConfigProvider.Defaults("Collapse", ...) keys: "size", "bordered"
@@ -179,9 +180,9 @@ func (w *CollapseW) Changed() bool { return w.changed }
 // useItems: activeKey[0]).
 func (w *CollapseW) IsOpen(key string) bool {
 	if w.accordion {
-		return len(*w.active) > 0 && (*w.active)[0] == key
+		return len(w.active.Get(w.c)) > 0 && (w.active.Get(w.c))[0] == key
 	}
-	return contains(*w.active, key)
+	return contains(w.active.Get(w.c), key)
 }
 
 func (w *CollapseW) toggle(key string) bool {
@@ -190,14 +191,14 @@ func (w *CollapseW) toggle(key string) bool {
 	}
 	if w.accordion {
 		if w.IsOpen(key) {
-			*w.active = (*w.active)[:0]
+			w.active.Set((w.active.Get(w.c))[:0])
 		} else {
-			*w.active = append((*w.active)[:0], key)
+			w.active.Set(append(slices.Clone((w.active.Get(w.c))[:0]), key))
 		}
-	} else if contains(*w.active, key) {
-		*w.active = remove(*w.active, key)
+	} else if contains(w.active.Get(w.c), key) {
+		w.active.Set(remove(w.active.Get(w.c), key))
 	} else {
-		*w.active = append(*w.active, key)
+		w.active.Set(append(slices.Clone(w.active.Get(w.c)), key))
 	}
 	w.changed = true
 	w.c.invalid = true

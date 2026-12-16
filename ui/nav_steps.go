@@ -38,7 +38,7 @@ type StepsW struct {
 	c         *Context
 	items     []StepItem
 	current   int
-	cur       *int
+	cur       *Signal[int]
 	status    string
 	vertical  bool
 	dot       bool
@@ -204,8 +204,8 @@ func (s *StepsW) pick(i int) {
 	if s.origin != nil {
 		i = s.origin[i]
 	}
-	if v := s.initial + i; *s.cur != v {
-		*s.cur = v
+	if v := s.initial + i; s.cur.Get(s.c) != v {
+		s.cur.Set(v)
 		s.changed = true
 		s.c.invalid = true
 	}
@@ -277,7 +277,7 @@ func (s *StepsW) Percent(p float64) *StepsW { s.percent = max(0, min(100, p)); r
 func (s *StepsW) Current(i int) *StepsW { s.current = i; return s }
 
 // Clickable binds the current step and lets the user click any step.
-func (s *StepsW) Clickable(cur *int) *StepsW { s.cur = cur; s.current = *cur; return s }
+func (s *StepsW) Clickable(cur *Signal[int]) *StepsW { s.cur = cur; s.current = cur.Get(s.c); return s }
 
 // Status sets the status of the current step ("process", "error", "finish", "wait").
 func (s *StepsW) Status(st string) *StepsW { s.status = st; return s }
@@ -425,7 +425,7 @@ func (s *StepsW) Show() *StepsW {
 		}
 	}
 	if s.cur != nil {
-		s.current = *s.cur
+		s.current = s.cur.Get(s.c)
 	}
 	s.prepare()
 	s.th = c.ThemeFor(theme.CompSteps)

@@ -213,10 +213,10 @@ func TestProFormSegmentedConfiguration(t *testing.T) {
 
 func TestProFormV3Defaults(t *testing.T) {
 	d := NewDriver(func(c *Context) {
-		if ModalForm(c, new(bool), "Modal", nil).width != 800 {
+		if ModalForm(c, NewSignal[bool](false), "Modal", nil).width != 800 {
 			t.Error("ModalForm width must default to 800")
 		}
-		if DrawerForm(c, new(bool), "Drawer", nil).width != 800 {
+		if DrawerForm(c, NewSignal[bool](false), "Drawer", nil).width != 800 {
 			t.Error("DrawerForm width must default to 800")
 		}
 		for _, tc := range []struct {
@@ -266,18 +266,18 @@ func TestProFormV3SubmitterOrder(t *testing.T) {
 }
 
 func TestProFormModalPreservesValues(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	vals := ProValues{"a": "original"}
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
-		ModalForm(c, &open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).Show()
+		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).Show()
 	})
 	if vals.String("a") != "original" {
 		t.Fatal("initial controlled values discarded")
 	}
 	vals["a"] = "edited"
-	open = false
+	open.Set(false)
 	d.Settle()
-	open = true
+	open.Set(true)
 	d.Settle()
 	if vals.String("a") != "edited" {
 		t.Fatal("reopening discarded values")
@@ -335,15 +335,15 @@ func TestProFormCaptchaGlobalDisabledAndReadonly(t *testing.T) {
 }
 
 func TestProFormModalDestroyOnHidden(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	vals := ProValues{}
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
-		ModalForm(c, &open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).DestroyOnHidden(true).Show()
+		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).DestroyOnHidden(true).Show()
 	})
 	vals["a"] = "edited"
-	open = false
+	open.Set(false)
 	d.Settle()
-	open = true
+	open.Set(true)
 	d.Settle()
 	if vals.String("a") != "" {
 		t.Fatal("destroyOnHidden did not reset")
@@ -396,14 +396,14 @@ func TestProFormCaptchaAsyncPhoneIntent(t *testing.T) {
 
 func TestProFormModalDestroyRestoresInitial(t *testing.T) {
 	for _, drawer := range []bool{false, true} {
-		open := true
+		open := NewSignal[bool](true)
 		vals := ProValues{"a": "original"}
 		d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
 			var m *ModalFormW
 			if drawer {
-				m = DrawerForm(c, &open, "Edit", []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta", Initial: "default"}})
+				m = DrawerForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta", Initial: "default"}})
 			} else {
-				m = ModalForm(c, &open, "Edit", []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta", Initial: "default"}})
+				m = ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta", Initial: "default"}})
 			}
 			m.Values(&vals).DestroyOnHidden(true).Show()
 		})
@@ -412,9 +412,9 @@ func TestProFormModalDestroyRestoresInitial(t *testing.T) {
 		}
 		vals["a"] = "edited"
 		vals["b"] = "changed"
-		open = false
+		open.Set(false)
 		d.Settle()
-		open = true
+		open.Set(true)
 		d.Settle()
 		if vals.String("a") != "original" || vals.String("b") != "default" {
 			t.Fatalf("destroy failed to restore initial values: %v", vals)

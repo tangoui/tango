@@ -206,7 +206,7 @@ type TabBarW struct {
 	th      *Theme
 	b       *ui.Box
 	items   []TabItem
-	active  *string
+	active  *ui.Signal[string]
 	changed bool
 	pr      Press
 	safe    float32
@@ -219,7 +219,7 @@ type TabBarW struct {
 //
 // ConfigProvider defaults ("mobile.TabBar"): "bordered" (bool, the top
 // line; default on).
-func TabBar(c *ui.Context, items []TabItem, active *string) *TabBarW {
+func TabBar(c *ui.Context, items []TabItem, active *ui.Signal[string]) *TabBarW {
 	th := ThemeOf(c)
 	w := &TabBarW{c: c, th: th, items: items, active: active, safe: SafeAreaInsets(c).Bottom, border: true, rtl: c.IsRTL()}
 	if v, ok := cfgBool(c, "TabBar", "bordered"); ok {
@@ -229,8 +229,8 @@ func TabBar(c *ui.Context, items []TabItem, active *string) *TabBarW {
 	w.b = ui.Custom(c, func(maxW, _ float32) geom.Size { return geom.Size{W: maxW, H: th.TabBarHeight + w.safe} }, filled(th.Box, w.paint))
 	w.pr = touchAs(c, w.b, touchPointer)
 	pick := func(i int) {
-		if *active != items[i].Key {
-			*active = items[i].Key
+		if active.Get(c) != items[i].Key {
+			active.Set(items[i].Key)
 			w.changed = true
 			c.Invalidate()
 		}
@@ -250,7 +250,7 @@ func TabBar(c *ui.Context, items []TabItem, active *string) *TabBarW {
 		sp := spanOf(geom.Rect{W: r.W}, w.rtl)
 		for i, it := range items {
 			ps[i] = m.part(sp.R(geom.Rect{X: float32(i) * iw, W: iw, H: th.TabBarHeight}), a11y.RoleTab, it.Title,
-				a11y.Selectable|stateIf(*active == it.Key, a11y.Selected), true)
+				a11y.Selectable|stateIf(active.Get(c) == it.Key, a11y.Selected), true)
 			if it.Badge != "" && it.Badge != "dot" && c.A11yEnabled() {
 				badge := it.Badge
 				ps[i].box.A11y(func(s *a11y.Node) { s.Description = badge })
@@ -303,7 +303,7 @@ func (w *TabBarW) paint(l *paint.List, r geom.Rect) {
 		if th.shad() {
 			col = th.TextWeak // muted-foreground
 		}
-		if *w.active == it.Key {
+		if w.active.Get(w.c) == it.Key {
 			col = th.Primary
 		}
 		if it.Icon != nil {

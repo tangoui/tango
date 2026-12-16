@@ -56,7 +56,7 @@ var (
 	webSurface *tango.Surface
 	webRunner  *ui.Runner
 	webClicks  int
-	webPopup   bool
+	webPopup   = ui.NewSignal[bool](false)
 )
 
 // webAssets serves the inline page at /web.html.
@@ -90,7 +90,9 @@ func openWebPage() {
 	webSurface = s
 	s.OnClosed(func() {
 		log.Printf("mobile-ui: web page closed")
-		webSurface, webRunner, webPopup = nil, nil, false
+		webSurface = nil
+		webRunner = nil
+		webPopup.Set(false)
 	})
 	// A transparent layout background: only the card and the popup are
 	// opaque, so PassThrough leaves the rest of the page to the WebView.
@@ -116,7 +118,7 @@ func webOverlay(c *ui.Context) {
 					ui.Text(c, fmt.Sprintf("网页按钮被点了 %d 次；返回键拦截：%s", webClicks, onOff(c.WantBack())))
 					ui.Row(c, func() {
 						if mobile.Button(c, "打开弹出层").Primary().Clicked() {
-							webPopup = true
+							webPopup.Set(true)
 						}
 						if mobile.Button(c, "关闭页面").Clicked() && webSurface != nil {
 							webSurface.Close()
@@ -126,11 +128,11 @@ func webOverlay(c *ui.Context) {
 				mobile.SafeArea(c, mobile.Bottom)
 			}, layout.PadVH(0, 12))
 		}, layout.Grow(1))
-		mobile.Popup(c, &webPopup).Body(func() {
+		mobile.Popup(c, webPopup).Body(func() {
 			ui.Column(c, func() {
 				ui.Text(c, "画在 WebView 上方的弹出层。按返回键先关闭它。")
 				if mobile.Button(c, "关闭").Primary().Block().Clicked() {
-					webPopup = false
+					webPopup.Set(false)
 				}
 			}, layout.Pad(16), layout.Gap(12))
 		})

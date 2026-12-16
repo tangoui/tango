@@ -36,7 +36,7 @@ type GitGraphW struct {
 	laneW   float32
 	maxLane int
 	cols    GitColumns
-	sel     *string
+	sel     *ui.Signal[string]
 	opts    []layout.Option
 	tweaks  []func(*Style)
 	name    string
@@ -76,7 +76,7 @@ func (w *GitGraphW) LaneWidth(px float32, maxLanes int) *GitGraphW {
 func (w *GitGraphW) Columns(cols GitColumns) *GitGraphW { w.cols = cols; return w }
 
 // Selected binds the selected commit hash.
-func (w *GitGraphW) Selected(hash *string) *GitGraphW { w.sel = hash; return w }
+func (w *GitGraphW) Selected(hash *ui.Signal[string]) *GitGraphW { w.sel = hash; return w }
 
 // Layout applies layout options to the list box.
 func (w *GitGraphW) Layout(o ...layout.Option) *GitGraphW { w.opts = append(w.opts, o...); return w }
@@ -178,11 +178,11 @@ func (w *GitGraphW) show() *GitGraphView {
 	selIdx := st.sel
 	if w.sel != nil {
 		selIdx = -1
-		if *w.sel != "" {
-			if selIdx = st.sel; selIdx < 0 || selIdx >= n || w.commits[selIdx].Hash != *w.sel {
+		if w.sel.Get(w.c) != "" {
+			if selIdx = st.sel; selIdx < 0 || selIdx >= n || w.commits[selIdx].Hash != w.sel.Get(w.c) {
 				selIdx = -1
 				for i := range w.commits {
-					if w.commits[i].Hash == *w.sel {
+					if w.commits[i].Hash == w.sel.Get(w.c) {
 						selIdx = i
 						break
 					}
@@ -194,9 +194,9 @@ func (w *GitGraphW) show() *GitGraphView {
 		selIdx = i
 		st.sel = i
 		if w.sel != nil {
-			*w.sel = ""
+			w.sel.Set("")
 			if i >= 0 {
-				*w.sel = w.commits[i].Hash
+				w.sel.Set(w.commits[i].Hash)
 			}
 		}
 	}

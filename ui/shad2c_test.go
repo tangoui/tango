@@ -42,12 +42,12 @@ func TestShad2cTabsOverflowMore(t *testing.T) {
 	for name, mk := range shad2cThemes() {
 		for _, pl := range []Placement{Top, Left, Right} {
 			t.Run(fmt.Sprint(name, "-", pl), func(t *testing.T) {
-				act := "9"
+				act := NewSignal[string]("9")
 				items := shad2cTabItems(14)
 				d := NewDriver(func(c *Context) {
 					Column(c, func() {
-						tb := Tabs(c, &act, items).Placement(pl).Height(220).Show()
-						tb.Panel(func() { Text(c, "panel "+act) })
+						tb := Tabs(c, act, items).Placement(pl).Height(220).Show()
+						tb.Panel(func() { Text(c, "panel "+act.Get(c)) })
 					}, layout.W(420))
 				}, DriverOptions{Width: 600, Height: 500, Theme: mk()})
 				settleFrames(d, 4)
@@ -79,8 +79,8 @@ func TestShad2cTabsOverflowMore(t *testing.T) {
 				} else {
 					t.Fatal("hidden tabs missing from the more menu")
 				}
-				if act != "1" && act != "14" {
-					t.Fatalf("active %q after choosing from the more menu", act)
+				if act.Peek() != "1" && act.Peek() != "14" {
+					t.Fatalf("active %q after choosing from the more menu", act.Peek())
 				}
 			})
 		}
@@ -88,15 +88,15 @@ func TestShad2cTabsOverflowMore(t *testing.T) {
 }
 
 func TestShad2cTabsShadcnCombinations(t *testing.T) {
-	act := "1"
+	act := NewSignal[string]("1")
 	closed, added := "", false
 	d := NewDriver(func(c *Context) {
-		tb := Tabs(c, &act, shad2cTabItems(3)).Closable().OnAdd(func() { added = true }).Show()
+		tb := Tabs(c, act, shad2cTabItems(3)).Closable().OnAdd(func() { added = true }).Show()
 		if k := tb.Closed(); k != "" {
 			closed = k
 		}
-		Tabs(c, &act, shad2cTabItems(3)).Card().Placement(Bottom).Show().Panel(func() {})
-		Tabs(c, &act, shad2cTabItems(3)).BorderCard().Show().Panel(func() {})
+		Tabs(c, act, shad2cTabItems(3)).Card().Placement(Bottom).Show().Panel(func() {})
+		Tabs(c, act, shad2cTabItems(3)).BorderCard().Show().Panel(func() {})
 	}, DriverOptions{Width: 700, Theme: theme.Shadcn()})
 	d.EnableAccessibility()
 	d.Settle()
@@ -122,11 +122,11 @@ func TestShad2cTabsShadcnCombinations(t *testing.T) {
 }
 
 func TestShad2cTabsExtraLeftAndDefaults(t *testing.T) {
-	act := "1"
+	act := NewSignal[string]("1")
 	var tb *TabsW
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("Tabs", Props{"type": "border-card", "tabPosition": "left"}).Body(func() {
-			tb = Tabs(c, &act, shad2cTabItems(3)).ExtraLeft(func() { Button(c, "L") }).Show()
+			tb = Tabs(c, act, shad2cTabItems(3)).ExtraLeft(func() { Button(c, "L") }).Show()
 		})
 	}, DriverOptions{Width: 600, Theme: theme.ElementPlus()})
 	d.Settle()
@@ -205,10 +205,10 @@ func TestShad2cDropdownGroups(t *testing.T) {
 }
 
 func TestShad2cMenuPopupGroups(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "u", Label: "Users", Children: shad2cGroups[:2]}}
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { Menu(c, items, &sel).Mode(MenuVertical).Show() }, layout.W(200))
+		Column(c, func() { Menu(c, items, sel).Mode(MenuVertical).Show() }, layout.W(200))
 	}, DriverOptions{Width: 600, Height: 400, Theme: theme.Shadcn()})
 	d.EnableAccessibility()
 	d.Settle()
@@ -232,8 +232,8 @@ func TestShad2cDefaults(t *testing.T) {
 	var pg *PaginationW
 	var dr *DrawerW
 	var sp *SpinW
-	open := false
-	page := 1
+	open := NewSignal[bool](false)
+	page := NewSignal[int](1)
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).
 			Defaults("Modal", Props{"width": 640, "centered": true, "okText": "Go"}).
@@ -243,14 +243,14 @@ func TestShad2cDefaults(t *testing.T) {
 			Defaults("Drawer", Props{"placement": "left", "width": 500}).
 			Defaults("Spin", Props{"size": "large", "tip": "Wait"}).
 			Body(func() {
-				m = Modal(c, &open, "M")
+				m = Modal(c, open, "M")
 				dd = Dropdown(c, nil)
 				st = Steps(c, nil)
-				pg = Pagination(c, &page, 50, 10)
-				dr = Drawer(c, &open, "D")
+				pg = Pagination(c, page, 50, 10)
+				dr = Drawer(c, open, "D")
 				sp = Spin(c)
 				// Explicit modifiers win.
-				_ = Modal(c, &open, "N").Width(300)
+				_ = Modal(c, open, "N").Width(300)
 			})
 	}, DriverOptions{Width: 600})
 	d.Settle()
@@ -277,17 +277,17 @@ func TestShad2cDefaults(t *testing.T) {
 }
 
 func TestShad2cPaginationSimpleReadOnly(t *testing.T) {
-	page := 2
+	page := NewSignal[int](2)
 	d := NewDriver(func(c *Context) {
-		Pagination(c, &page, 50, 10).Simple().Size(Small).ReadOnly().Show()
+		Pagination(c, page, 50, 10).Simple().Size(Small).ReadOnly().Show()
 	}, DriverOptions{Width: 300})
 	d.Settle()
 	if _, ok := d.FindText("2 / 5"); !ok {
 		t.Fatal("read-only simple pager text missing")
 	}
 	d.ClickLabel(ZhCN.NextPage)
-	if page != 3 {
-		t.Fatalf("page %d", page)
+	if page.Peek() != 3 {
+		t.Fatalf("page %d", page.Peek())
 	}
 	prev, _ := d.Find(ZhCN.PrevPage)
 	next, _ := d.Find(ZhCN.NextPage)

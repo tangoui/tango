@@ -99,13 +99,13 @@ func dockDropPage(c *ui.Context) {
 
 var (
 	tabsDragItems = []ui.TabItem{{Key: "a", Label: "首页"}, {Key: "b", Label: "订单"}, {Key: "c", Label: "客户"}, {Key: "d", Label: "报表"}}
-	tabsDragKey   = "a"
+	tabsDragKey   = ui.NewSignal("a")
 	tabsTorn      string
 )
 
 func tabsDragPage(c *ui.Context) {
 	gallery.Demo(c, "拖拽排序与撕出", "Draggable 拖动标签页排序（Shift+Ctrl/⌘+方向键同样可移动）；OnTearOff 拖到窗口外松开时报告标签与位置，由应用创建新窗口。", func() {
-		tb := ui.Tabs(c, &tabsDragKey, tabsDragItems).Closable().Draggable().
+		tb := ui.Tabs(c, tabsDragKey, tabsDragItems).Closable().Draggable().
 			OnTearOff(func(key string, _ geom.Point) { tabsTorn = key }).Show()
 		if it := tb.Reordered(); it != nil {
 			tabsDragItems = it

@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/tangoui/tango"
 	"github.com/tangoui/tango/internal/platform"
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/a11y"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ func TestExplorerLoadsOneDirectoryInNavigationOrder(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "z.txt"), []byte("z"), 0600)
 	os.WriteFile(filepath.Join(root, "a.go"), []byte("package main"), 0600)
 	os.WriteFile(filepath.Join(root, "src", "deep.go"), []byte("package deep"), 0600)
-	var e fileExplorer
+	var e = fileExplorer{expanded: ui.NewSignal[[]string](nil), selected: ui.NewSignal[[]string](nil)}
 	if err := e.openFolder(root); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +40,7 @@ func TestExplorerDoesNotFollowDirectorySymlinks(t *testing.T) {
 	if err := os.Symlink(root, filepath.Join(root, "loop")); err != nil {
 		t.Skip(err)
 	}
-	var e fileExplorer
+	var e = fileExplorer{expanded: ui.NewSignal[[]string](nil), selected: ui.NewSignal[[]string](nil)}
 	if err := e.openFolder(root); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func TestExplorerFileSelectionHonorsCancel(t *testing.T) {
 		t.Fatal(err)
 	}
 	fb.OnMessageDialog = func(_ platform.SurfaceID, _ platform.MessageOptions) (int, error) { return 2, nil }
-	var e fileExplorer
+	var e = fileExplorer{expanded: ui.NewSignal[[]string](nil), selected: ui.NewSignal[[]string](nil)}
 	result := tango.Await(a, func() bool { return e.selectFile(path) })
 	if result {
 		t.Fatal("cancel accepted file replacement")
@@ -71,7 +72,7 @@ func TestExplorerKeepsCurrentDirtyFileWithoutPrompt(t *testing.T) {
 	a, fb := testDocumentApp(t, path)
 	prompts := 0
 	fb.OnMessageDialog = func(_ platform.SurfaceID, _ platform.MessageOptions) (int, error) { prompts++; return 1, nil }
-	var e fileExplorer
+	var e = fileExplorer{expanded: ui.NewSignal[[]string](nil), selected: ui.NewSignal[[]string](nil)}
 	if !tango.Await(a, func() bool { return e.selectFile(path) }) {
 		t.Fatal("current file selection failed")
 	}
@@ -94,7 +95,7 @@ func TestExplorerReopenFolderReloadsExpandedDirectories(t *testing.T) {
 		}
 		d.Frame()
 		d.Frame()
-		shellUI.explorer.expanded = []string{filepath.Join(root, "src")}
+		shellUI.explorer.expanded.Set([]string{filepath.Join(root, "src")})
 		d.Frame()
 		d.Frame()
 		if _, ok := d.A11yFind(a11y.RoleTreeItem, "child.go"); !ok {
@@ -112,7 +113,7 @@ func TestExplorerRefreshRetriesFailedDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.Remove(src)
-	shellUI.explorer.expanded = []string{src}
+	shellUI.explorer.expanded.Set([]string{src})
 	d.Frame()
 	d.Frame()
 	if shellUI.explorer.err == "" {
@@ -131,9 +132,9 @@ func TestExplorerRefreshRetriesFailedDirectory(t *testing.T) {
 func TestExplorerMissingFileRestoresActualDocumentSelection(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "current.go")
 	a, _ := testDocumentApp(t, path)
-	e := fileExplorer{selected: []string{"missing"}}
+	e := fileExplorer{selected: ui.NewSignal[[]string]([]string{"missing"}), expanded: ui.NewSignal[[]string](nil)}
 	tango.Await(a, func() bool { e.selectFile(filepath.Join(t.TempDir(), "missing.go")); return true })
-	if len(e.selected) != 1 || e.selected[0] != path {
-		t.Fatalf("missing file left selection=%v", e.selected)
+	if len(e.selected.Peek()) != 1 || e.selected.Peek()[0] != path {
+		t.Fatalf("missing file left selection=%v", e.selected.Peek())
 	}
 }

@@ -8,6 +8,7 @@ package ui
 
 import (
 	"github.com/tangoui/tango/ui/a11y"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -46,17 +47,17 @@ type fillVTState struct {
 	index map[string]int32
 	lower []string
 
-	expandedKeys []string // used when the app binds nothing
+	expandedKeys *Signal[[]string] // used when the app binds nothing
 	expanded     map[string]bool
 	expSeen      []string
 	expVer       int
 
-	checkedKeys  []string
+	checkedKeys  *Signal[[]string]
 	full, half   []bool
 	chkSeen      []string
 	chkData      fillVTData
 	chkStrict    bool
-	currentKey   string
+	currentKey   *Signal[string]
 	query        string
 	filterVer    int
 	visible      []bool
@@ -78,9 +79,9 @@ type VirtualTreeW struct {
 	c         *Context
 	nodes     []TreeNode
 	st        *fillVTState
-	expanded  *[]string
-	checked   *[]string
-	current   *string
+	expanded  *Signal[[]string]
+	checked   *Signal[[]string]
+	current   *Signal[string]
 	checkable bool
 	strict    bool
 	expClick  bool
@@ -123,10 +124,12 @@ type VirtualTreeW struct {
 func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 	id := c.newID("fill-vtree", "")
 	st := State(c, id, func() fillVTState {
-		return fillVTState{expanded: map[string]bool{}, loading: map[string]bool{}, loaded: map[string]bool{}}
+		return fillVTState{expanded: map[string]bool{}, loading: map[string]bool{}, loaded: map[string]bool{}, currentKey: NewSignal[string](""), expandedKeys: NewSignal[[]string](nil), checkedKeys: NewSignal[[]string](nil)}
 	})
 	w := needShow(c, &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200})
-	w.expanded, w.checked, w.current = &st.expandedKeys, &st.checkedKeys, &st.currentKey
+	w.expanded = st.expandedKeys
+	w.checked = st.checkedKeys
+	w.current = st.currentKey
 	w.configDefaults() // Defaults("VirtualTree", ...): checkStrictly, expandOnClickNode, checkOnClickNode
 	// Defaults("VirtualTree", ...) also: "accordion", "checkOnClickLeaf".
 	w.accordion = Prop(c, "VirtualTree", "accordion", false)
@@ -135,11 +138,11 @@ func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 }
 
 // Expanded binds the expanded keys to the app.
-func (w *VirtualTreeW) Expanded(keys *[]string) *VirtualTreeW { w.expanded = keys; return w }
+func (w *VirtualTreeW) Expanded(keys *Signal[[]string]) *VirtualTreeW { w.expanded = keys; return w }
 
 // Checkable shows check boxes bound to checked keys (fully checked keys,
 // parents included; nil keeps them inside the tree).
-func (w *VirtualTreeW) Checkable(checked *[]string) *VirtualTreeW {
+func (w *VirtualTreeW) Checkable(checked *Signal[[]string]) *VirtualTreeW {
 	w.checkable = true
 	if checked != nil {
 		w.checked = checked
@@ -167,7 +170,7 @@ func (w *VirtualTreeW) Accordion() *VirtualTreeW { w.accordion = true; return w 
 func (w *VirtualTreeW) EmptyText(s string) *VirtualTreeW { w.emptyText, w.emptySet = s, true; return w }
 
 // Current binds the current (highlighted) node key.
-func (w *VirtualTreeW) Current(key *string) *VirtualTreeW { w.current = key; return w }
+func (w *VirtualTreeW) Current(key *Signal[string]) *VirtualTreeW { w.current = key; return w }
 
 // ExpandOnClick toggles expansion when a row is clicked (Element's
 // expand-on-click-node; on by default with the Element theme).
@@ -309,7 +312,7 @@ func (w *VirtualTreeW) prepare() {
 // syncExpanded imports the app's expanded keys when they changed.
 func (w *VirtualTreeW) syncExpanded() {
 	st := w.st
-	app := *w.expanded
+	app := w.expanded.Get(w.c)
 	if fillSameSlice(app, st.expSeen) {
 		return
 	}
@@ -339,12 +342,12 @@ func (w *VirtualTreeW) setExpanded(key string, on bool) {
 			w.collapseSiblings(key)
 		}
 		st.expanded[key] = true
-		*w.expanded = append((*w.expanded)[:len(*w.expanded):len(*w.expanded)], key)
+		w.expanded.Set(append(slices.Clone((w.expanded.Peek())[:len(w.expanded.Peek()):len(w.expanded.Peek())]), key))
 	} else {
 		delete(st.expanded, key)
-		*w.expanded = remove(*w.expanded, key)
+		w.expanded.Set(remove(w.expanded.Peek(), key))
 	}
-	st.expSeen = *w.expanded
+	st.expSeen = w.expanded.Peek()
 	st.expVer++
 	w.expCh = true
 	w.c.invalid = true
@@ -369,7 +372,7 @@ func (w *VirtualTreeW) collapseSiblings(key string) {
 		}
 		if k := it.n.Key; st.expanded[k] {
 			delete(st.expanded, k)
-			*w.expanded = remove(*w.expanded, k)
+			w.expanded.Set(remove(w.expanded.Peek(), k))
 		}
 	}
 }
@@ -396,7 +399,7 @@ func (w *VirtualTreeW) toggleExpand(i int32, on bool) {
 // syncChecked imports the app's checked keys and conducts them.
 func (w *VirtualTreeW) syncChecked() {
 	st := w.st
-	app := *w.checked
+	app := w.checked.Get(w.c)
 	if fillSameSlice(app, st.chkSeen) && st.chkData == st.data && st.chkStrict == w.strict && st.full != nil {
 		return
 	}
@@ -471,13 +474,13 @@ func (w *VirtualTreeW) toggleCheck(i int32, on bool) {
 		}
 		w.conductUp()
 	}
-	keys := make([]string, 0, len(*w.checked)+1)
+	keys := make([]string, 0, len(w.checked.Get(w.c))+1)
 	for j, f := range st.full {
 		if f {
 			keys = append(keys, st.items[j].n.Key)
 		}
 	}
-	*w.checked = keys
+	w.checked.Set(keys)
 	st.chkSeen = keys
 	w.checkCh = true
 	w.c.invalid = true
@@ -529,12 +532,12 @@ func (w *VirtualTreeW) applyFilter() {
 	for _, k := range open {
 		if !st.expanded[k] {
 			st.expanded[k] = true
-			*w.expanded = append((*w.expanded)[:len(*w.expanded):len(*w.expanded)], k)
+			w.expanded.Set(append(slices.Clone((w.expanded.Peek())[:len(w.expanded.Peek()):len(w.expanded.Peek())]), k))
 			w.expCh = true
 		}
 	}
 	if w.expCh {
-		st.expSeen = *w.expanded
+		st.expSeen = w.expanded.Peek()
 		st.expVer++
 	}
 }
@@ -696,7 +699,7 @@ func (w *VirtualTreeW) handleKeys(keys []input.KeyEvent) {
 		}
 		if idx < 0 {
 			idx = 0
-			if i, ok := st.itemForKey(*w.current); ok {
+			if i, ok := st.itemForKey(w.current.Get(w.c)); ok {
 				if r := fillVTRowOf(rows, i); r >= 0 {
 					idx = r
 				}
@@ -757,10 +760,10 @@ func (w *VirtualTreeW) handleKeys(keys []input.KeyEvent) {
 }
 
 func (w *VirtualTreeW) setCurrent(nd *TreeNode) {
-	if nd.Disabled || *w.current == nd.Key {
+	if nd.Disabled || w.current.Get(w.c) == nd.Key {
 		return
 	}
-	*w.current = nd.Key
+	w.current.Set(nd.Key)
 	w.curCh = true
 	w.c.invalid = true
 }
@@ -775,7 +778,7 @@ func (w *VirtualTreeW) row(item int32) {
 		expandable := w.expandable(item)
 		open := st.expanded[key]
 		loading := st.loading[key]
-		cur := *w.current == key
+		cur := w.current.Get(w.c) == key
 		cursorRow := w.focusVis && st.cursor == key
 		rb := c.box("fill-vtree-row", layout.Row, []layout.Option{
 			layout.H(w.rowHeight()), layout.Middle(),

@@ -9,9 +9,9 @@ import (
 )
 
 func TestElementTabItemHeight(t *testing.T) {
-	var active string
+	var active = NewSignal[string]("")
 	d := NewDriver(func(c *Context) {
-		Tabs(c, &active, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).
+		Tabs(c, active, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).
 			TabItemHeight(30).ActiveTabFontWeight(600).IndicatorThickness(1).Show()
 	}, DriverOptions{Theme: theme.ElementPlus(theme.ElementPlusControls())})
 	d.Frame()

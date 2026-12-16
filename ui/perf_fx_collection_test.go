@@ -448,7 +448,7 @@ func init() {
 			// rebuilds them with other titles.
 			Name: "List", Covers: []string{"ListItemMeta"},
 			Build: func(c *Context) {
-				page := State(c, perfCollID("list.page"), func() int { return 1 })
+				page := fixtureSignal(c, perfCollID("list.page"), func() int { return 1 })
 				List(c, len(perfCollNames)).Pagination(page, 3).Item(func(i int) {
 					perfCollListRow(c, perfCollNames[i])
 				})
@@ -564,9 +564,9 @@ func init() {
 			// parent whose title is clicked.
 			Name: "Tree",
 			Build: func(c *Context) {
-				exp := State(c, perfCollID("tree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1"} })
-				sel := State(c, perfCollID("tree.sel"), func() []string { return []string{"0-0-0-0"} })
-				chk := State(c, perfCollID("tree.chk"), func() []string { return []string{"0-0-0-0", "0-0-1"} })
+				exp := fixtureSignal(c, perfCollID("tree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1"} })
+				sel := fixtureSignal(c, perfCollID("tree.sel"), func() []string { return []string{"0-0-0-0"} })
+				chk := fixtureSignal(c, perfCollID("tree.chk"), func() []string { return []string{"0-0-0-0", "0-0-1"} })
 				Tree(c, perfCollDemoTree).Expanded(exp).Selected(sel).Checkable(chk).Show()
 			},
 			Interact: func(r *perfRun, i int) {
@@ -581,7 +581,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
 				return func(c *Context) {
-					exp := State(c, perfCollID("tree.large.exp"), func() []string { return append([]string(nil), keys...) })
+					exp := fixtureSignal(c, perfCollID("tree.large.exp"), func() []string { return append([]string(nil), keys...) })
 					perfCollScrollBox(c, func() { Tree(c, nodes).Expanded(exp).Show() })
 				}
 			},
@@ -591,7 +591,7 @@ func init() {
 			LargeVirtual: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
 				return func(c *Context) {
-					exp := State(c, perfCollID("tree.virtual.exp"), func() []string { return append([]string(nil), keys...) })
+					exp := fixtureSignal(c, perfCollID("tree.virtual.exp"), func() []string { return append([]string(nil), keys...) })
 					Column(c, func() { Tree(c, nodes).Expanded(exp).Height(760).Show() }, layout.W(960))
 				}
 			},
@@ -600,7 +600,7 @@ func init() {
 			LargeVersioned: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
 				return func(c *Context) {
-					exp := State(c, perfCollID("tree.versioned.exp"), func() []string { return append([]string(nil), keys...) })
+					exp := fixtureSignal(c, perfCollID("tree.versioned.exp"), func() []string { return append([]string(nil), keys...) })
 					Column(c, func() { Tree(c, nodes).Expanded(exp).Height(760).DataVersion(1).Show() }, layout.W(960))
 				}
 			},
@@ -611,9 +611,9 @@ func init() {
 			// back.
 			Name: "VirtualTree",
 			Build: func(c *Context) {
-				exp := State(c, perfCollID("vtree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1", "0-0-2"} })
-				chk := State(c, perfCollID("vtree.chk"), func() []string { return []string{"0-0-0-0"} })
-				cur := State(c, perfCollID("vtree.cur"), func() string { return "0-0-0-0" })
+				exp := fixtureSignal(c, perfCollID("vtree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1", "0-0-2"} })
+				chk := fixtureSignal(c, perfCollID("vtree.chk"), func() []string { return []string{"0-0-0-0"} })
+				cur := fixtureSignal(c, perfCollID("vtree.cur"), func() string { return "0-0-0-0" })
 				VirtualTree(c, perfCollDemoTree).Expanded(exp).Checkable(chk).Current(cur).Height(320).Show()
 			},
 			Interact: func(r *perfRun, i int) {
@@ -628,7 +628,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
 				return func(c *Context) {
-					exp := State(c, perfCollID("vtree.large.exp"), func() []string { return append([]string(nil), keys...) })
+					exp := fixtureSignal(c, perfCollID("vtree.large.exp"), func() []string { return append([]string(nil), keys...) })
 					VirtualTree(c, nodes).Expanded(exp).Height(760).Show()
 				}
 			},
@@ -759,7 +759,7 @@ func perfCollCheckOwnLarge(name string, d *Driver, before map[ID]float64) error 
 			return fmt.Errorf("Transfer Large move: target %v, want [k1]", got)
 		}
 	case "Tabs":
-		if got := *State[string](d.r.c, perfNavID("tabs.large"), nil); got != "t2" {
+		if got := fixtureSignal[string](d.r.c, perfNavID("tabs.large"), nil).Peek(); got != "t2" {
 			return fmt.Errorf("Tabs Large switch: active %q, want t2", got)
 		}
 	case "LogView":
@@ -1056,11 +1056,11 @@ func TestPerfCollLargeScrollGuard(t *testing.T) {
 		scroll bool
 	}{
 		{"hover only", func(c *Context) {
-			sel := State(c, perfCollID("guard.menu"), func() string { return "m1" })
+			sel := fixtureSignal(c, perfCollID("guard.menu"), func() string { return "m1" })
 			Menu(c, rows, sel).Width(240).Show()
 		}, false},
 		{"scrolls", func(c *Context) {
-			sel := State(c, perfCollID("guard.menu"), func() string { return "m1" })
+			sel := fixtureSignal(c, perfCollID("guard.menu"), func() string { return "m1" })
 			Scroll(c, func() { Menu(c, rows, sel).Width(240).Show() }, layout.Size(280, 100))
 		}, true},
 	} {

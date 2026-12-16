@@ -38,7 +38,7 @@ func TestShellVisualQA(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			old := text.UseSystemEngine(true)
 			defer text.UseSystemEngine(old)
-			shellUI = shellState{sidebar: true, tab: "document"}
+			shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 			search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 			setupDocument("welcome.ts", welcomeSample, theme.Base(tt.theme), tt.split, false)
 			documents.session.path = ""
@@ -51,11 +51,11 @@ func TestShellVisualQA(t *testing.T) {
 				if second != nil {
 					second.Close()
 				}
-				shellUI = shellState{sidebar: true, tab: "document"}
+				shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 				search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 			}()
 			if tt.name == "narrow-sidebar" {
-				shellUI.sidebarOverlay = true
+				shellUI.sidebarOverlay.Set(true)
 			}
 			if tt.dirty {
 				st.Insert("// My editor\n")

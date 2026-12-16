@@ -311,7 +311,7 @@ func TestListToolBarComposition(t *testing.T) {
 	var w *ListToolBarW
 	keyword := NewSignal[string]("")
 	submitted := ""
-	active := "all"
+	active := NewSignal[string]("all")
 	actions := 0
 	settings := 0
 	filter := NewSignal[bool](false)
@@ -328,7 +328,7 @@ func TestListToolBarComposition(t *testing.T) {
 					settings++
 				}
 			}).
-			MultipleLine(true).Tabs(&active, []TabItem{{Key: "all", Label: "All"}, {Key: "recent", Label: "Recent"}}).Show()
+			MultipleLine(true).Tabs(active, []TabItem{{Key: "all", Label: "All"}, {Key: "recent", Label: "Recent"}}).Show()
 	})
 	d.EnableAccessibility()
 	mustNode(t, d, a11y.RoleToolbar, "People")
@@ -342,8 +342,8 @@ func TestListToolBarComposition(t *testing.T) {
 	d.ClickLabel("Create")
 	d.ClickLabel(ZhCN.ProTable.Reload)
 	d.ClickLabel("Recent")
-	if !filter.Peek() || actions != 1 || settings != 1 || active != "recent" {
-		t.Fatalf("composition filter %v action %d settings %d active %s", filter.Peek(), actions, settings, active)
+	if !filter.Peek() || actions != 1 || settings != 1 || active.Peek() != "recent" {
+		t.Fatalf("composition filter %v action %d settings %d active %s", filter.Peek(), actions, settings, active.Peek())
 	}
 	if w.ID() == 0 {
 		t.Fatal("missing ID")

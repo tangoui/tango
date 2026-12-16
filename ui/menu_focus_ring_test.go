@@ -17,10 +17,10 @@ import (
 // and bottom, which drew its lower edge right above the bar and left a
 // short stub of underline sticking out below the box.
 func TestMenuHorizontalFocusRingOutsideActiveBar(t *testing.T) {
-	sel := "dash"
+	sel := NewSignal[string]("dash")
 	items := []MenuItem{{Key: "dash", Label: "Dashboard"}, {Key: "form", Label: "Forms"}}
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { Menu(c, items, &sel).Mode(MenuHorizontal).Show() }, layout.Pad(16))
+		Column(c, func() { Menu(c, items, sel).Mode(MenuHorizontal).Show() }, layout.Pad(16))
 	}, DriverOptions{Width: 600, Height: 200, Theme: theme.AntDesign()})
 	d.EnableAccessibility()
 	d.Settle()

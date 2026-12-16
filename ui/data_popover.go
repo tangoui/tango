@@ -28,7 +28,7 @@ type PopoverW struct {
 	content   func()
 	place     string
 	trigger   string
-	open      *bool
+	open      *Signal[bool]
 	width     float32
 	arrow     bool
 	changed   bool
@@ -42,7 +42,7 @@ type PopoverW struct {
 }
 
 type popoverState struct {
-	open      bool
+	open      *Signal[bool]
 	panel     ID
 	hoverWant bool      // the hover trigger's debounced wish last frame
 	hovering  bool      // pointer / focus on the trigger or panel
@@ -169,7 +169,7 @@ func (p *PopoverW) Placement(s string) *PopoverW { p.place = s; return p }
 func (p *PopoverW) Trigger(s string) *PopoverW { p.trigger = s; return p }
 
 // Open binds the open state (controlled mode).
-func (p *PopoverW) Open(v *bool) *PopoverW { p.open = v; return p }
+func (p *PopoverW) Open(v *Signal[bool]) *PopoverW { p.open = v; return p }
 
 // Width fixes the panel width.
 func (p *PopoverW) Width(px float32) *PopoverW { p.width = px; return p }
@@ -236,8 +236,8 @@ func (p *PopoverW) Body(fn func()) *Box {
 	b := c.box("popover-anchor", layout.Column, nil)
 	b.n.ln.NoStretch = true
 	b.Body(fn)
-	st := State[popoverState](c, b.n.id, nil)
-	open := &st.open
+	st := State[popoverState](c, b.n.id, func() popoverState { return popoverState{open: NewSignal[bool](false)} })
+	open := st.open
 	if p.open != nil {
 		open = p.open
 	}
@@ -276,7 +276,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 			trig.setState(a11y.Expandable)
 		}
 	}
-	was := *open
+	was := open.Get(p.c)
 	switch p.trigger {
 	case "hover":
 		within := c.focusWithin(b.n)
@@ -284,7 +284,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 			st.escShut = false
 		}
 		kbd := within && c.isFocusVisible() && !st.escShut
-		active := ia.Hovered || (*open && c.hovered(st.panel)) || kbd
+		active := ia.Hovered || (open.Get(p.c) && c.hovered(st.panel)) || kbd
 		enter := p.enter
 		if kbd {
 			enter = 0 // keyboard focus opens at once
@@ -292,33 +292,34 @@ func (p *PopoverW) Body(fn func()) *Box {
 		want := p.hoverDebounce(st, active, enter)
 		if want != st.hoverWant {
 			st.hoverWant = want
-			*open = want
+			open.Set(want)
 		}
 	case "click":
 		if ia.Clicked || c.clickedWithin(b.n) || (trig != b.n && c.popKbdActivated(b.n)) {
-			*open = !*open
+			open.Set(!open.Get(p.c))
 		}
 	case "focus":
-		*open = c.focusWithin(b.n)
+		open.Set(c.focusWithin(b.n))
 	}
-	if *open && p.trigger != "hover" && c.Dismissed(st.panel, b.n.id) {
-		*open = false
+	if open.Get(p.c) && p.trigger != "hover" && c.Dismissed(st.panel, b.n.id) {
+		open.Set(false)
 	}
-	if *open && p.trigger == "hover" && c.EscapeAt(st.panel) {
-		*open, st.escShut = false, true
+	if open.Get(p.c) && p.trigger == "hover" && c.EscapeAt(st.panel) {
+		open.Set(false)
+		st.escShut = true
 	}
-	if *open != was {
+	if open.Get(p.c) != was {
 		p.changed = true
 		c.invalid = true
 	}
-	p.isOpen = *open
+	p.isOpen = open.Get(p.c)
 	if trig != nil {
-		trig.stateIf(*open, a11y.Expanded)
-		if *open && c.a11yOn {
+		trig.stateIf(open.Get(p.c), a11y.Expanded)
+		if open.Get(p.c) && c.a11yOn {
 			trig.fill(semFunc(func(s *a11y.Node) { s.Controls = a11y.NodeID(st.panel) }))
 		}
 	}
-	if !*open {
+	if !open.Get(p.c) {
 		if th.UsesElementPlusControls() {
 			delete(c.anims, animKey{b.n.id, "pop"})
 		}
@@ -515,8 +516,8 @@ type TourW struct {
 	_ [0]func()
 
 	c        *Context
-	open     *bool
-	cur      *int
+	open     *Signal[bool]
+	cur      *Signal[int]
 	steps    []TourStep
 	primary  bool
 	mask     bool
@@ -559,7 +560,7 @@ type tourMaskKey struct {
 }
 
 // Tour starts a tour bound to *open and *current; call Show.
-func Tour(c *Context, open *bool, current *int, steps []TourStep) *TourW {
+func Tour(c *Context, open *Signal[bool], current *Signal[int], steps []TourStep) *TourW {
 	t := needShow(c, &TourW{c: c, open: open, cur: current, steps: steps, mask: true, arrow: true, gap: 6, reveal: true, id: c.newID("tour", ""),
 		keyboard: true, closable: true, gapRadius: -1})
 	t.configDefaults() // Defaults("Tour", ...): type, mask, arrow
@@ -611,8 +612,8 @@ func (t *TourW) ActionsRender(fn func(a *TourActions)) *TourW { t.actions = fn; 
 // goTo shows step i (clamped).
 func (t *TourW) goTo(i int) {
 	i = max(0, min(i, len(t.steps)-1))
-	if i != *t.cur {
-		*t.cur = i
+	if i != t.cur.Get(t.c) {
+		t.cur.Set(i)
 		t.changed = true
 		t.c.invalid = true
 	}
@@ -620,13 +621,15 @@ func (t *TourW) goTo(i int) {
 
 // finish closes the tour from its last step.
 func (t *TourW) finish() {
-	*t.open, t.finished = false, true
+	t.open.Set(false)
+	t.finished = true
 	t.c.invalid = true
 }
 
 // close dismisses the tour.
 func (t *TourW) close() {
-	*t.open, t.closed = false, true
+	t.open.Set(false)
+	t.closed = true
 	t.c.invalid = true
 }
 
@@ -634,11 +637,11 @@ func (t *TourW) close() {
 func (t *TourW) revealTarget(target ID, hasTarget bool) {
 	c := t.c
 	st := State[tourState](c, t.id, nil)
-	if !*t.open {
+	if !t.open.Get(t.c) {
 		st.revealed = 0
 		return
 	}
-	want := *t.cur + 1
+	want := t.cur.Get(t.c) + 1
 	if !t.reveal || st.revealed == want || target == 0 {
 		return
 	}
@@ -702,11 +705,11 @@ func (t *TourW) Changed() bool { return t.changed }
 func (t *TourW) Show() *TourW {
 	t.c.didShow(t)
 	c := t.c
-	if !*t.open || len(t.steps) == 0 {
+	if !t.open.Get(t.c) || len(t.steps) == 0 {
 		t.revealTarget(0, false)
 		return t
 	}
-	if *t.cur < 0 || *t.cur >= len(t.steps) {
+	if t.cur.Get(t.c) < 0 || t.cur.Get(t.c) >= len(t.steps) {
 		// Out of range: nothing is shown and *open is kept (rc-tour
 		// mergedOpen is false while current is outside the steps).
 		t.revealTarget(0, false)
@@ -715,7 +718,7 @@ func (t *TourW) Show() *TourW {
 	th := c.ThemeFor(theme.CompTour)
 	tk := &th.Components.Tour
 	el := th.Flavor == theme.Element
-	step := t.steps[*t.cur]
+	step := t.steps[t.cur.Get(t.c)]
 	tr, hasTarget := geom.Rect{}, false
 	if step.Target != 0 {
 		tr, hasTarget = c.anchorRect(step.Target)
@@ -803,7 +806,8 @@ func (t *TourW) Show() *TourW {
 				tt.Weight(text.Weight(tk.TitleFontWeight))
 			}
 			if t.closable && IconButton(c, icon.Close, loc.Tour.Close).Size(tk.CloseBtnSize, tk.CloseIconSize).Color(fg2).Clicked() {
-				*t.open, t.closed = false, true
+				t.open.Set(false)
+				t.closed = true
 				c.invalid = true
 			}
 		}, layout.Middle(), layout.Gap(8), layout.Margin(geom.Insets{Bottom: tk.HeaderMarginBottom}))
@@ -813,15 +817,15 @@ func (t *TourW) Show() *TourW {
 		Row(c, func() {
 			switch {
 			case t.dots != nil:
-				t.dots(*t.cur, n)
+				t.dots(t.cur.Get(t.c), n)
 			case el:
-				Text(c, itoa64(int64(*t.cur+1))+" / "+itoa64(int64(n))).Color(fg2).Size(tk.CounterFontSize)
+				Text(c, itoa64(int64(t.cur.Get(t.c)+1))+" / "+itoa64(int64(n))).Color(fg2).Size(tk.CounterFontSize)
 			default:
-				tourDots(c, tk, n, *t.cur, primary)
+				tourDots(c, tk, n, t.cur.Get(t.c), primary)
 			}
 			Spacer(c)
 			buttons := func() {
-				if *t.cur > 0 && !step.HidePrev {
+				if t.cur.Get(t.c) > 0 && !step.HidePrev {
 					label := step.PrevText
 					if label == "" {
 						label = loc.Tour.Prev
@@ -831,14 +835,14 @@ func (t *TourW) Show() *TourW {
 						b.Ghost()
 					}
 					if b.Clicked() {
-						t.goTo(*t.cur - 1)
+						t.goTo(t.cur.Get(t.c) - 1)
 					}
 				}
 				if step.HideNext {
 					return
 				}
 				label := loc.Tour.Next
-				if *t.cur == n-1 {
+				if t.cur.Get(t.c) == n-1 {
 					label = loc.Tour.Finish
 				}
 				if step.NextText != "" {
@@ -849,15 +853,15 @@ func (t *TourW) Show() *TourW {
 					nb = nb.Variant(VariantDefault)
 				}
 				if nb.Clicked() {
-					if *t.cur == n-1 {
+					if t.cur.Get(t.c) == n-1 {
 						t.finish()
 					} else {
-						t.goTo(*t.cur + 1)
+						t.goTo(t.cur.Get(t.c) + 1)
 					}
 				}
 			}
 			if t.actions != nil {
-				t.actions(&TourActions{Current: *t.cur, Total: n, t: t, def: buttons})
+				t.actions(&TourActions{Current: t.cur.Get(t.c), Total: n, t: t, def: buttons})
 			} else {
 				buttons()
 			}
@@ -893,10 +897,11 @@ func (t *TourW) Show() *TourW {
 		}
 	}
 	if c.EscapeAt(ov.ID()) && t.keyboard && t.closable {
-		*t.open, t.closed = false, true
+		t.open.Set(false)
+		t.closed = true
 		c.invalid = true
 	}
-	if t.keyboard && *t.open {
+	if t.keyboard && t.open.Get(t.c) {
 		t.arrowKeys(ov.n)
 	}
 	return t
@@ -920,12 +925,12 @@ func (t *TourW) arrowKeys(panel *node) {
 		}
 		switch k.Key {
 		case input.KeyLeft:
-			if *t.cur > 0 {
-				t.goTo(*t.cur - 1)
+			if t.cur.Get(t.c) > 0 {
+				t.goTo(t.cur.Get(t.c) - 1)
 			}
 		case input.KeyRight:
-			if *t.cur < len(t.steps)-1 {
-				t.goTo(*t.cur + 1)
+			if t.cur.Get(t.c) < len(t.steps)-1 {
+				t.goTo(t.cur.Get(t.c) + 1)
 			}
 		}
 	}

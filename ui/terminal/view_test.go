@@ -235,16 +235,16 @@ func TestViewTypingSends(t *testing.T) {
 }
 
 func TestViewEscInsideModal(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	g := newViewRig(t, 800, 600, func(c *ui.Context, view func()) {
-		ui.Modal(c, &open, "Terminal").Body(func() {
+		ui.Modal(c, open, "Terminal").Body(func() {
 			ui.Div(c, layout.Size(400, 200)).Body(view)
 		})
 	})
 	g.focus()
 	g.d.Key(input.KeyEscape, 0)
 	g.waitInput("\x1b")
-	if !open {
+	if !open.Peek() {
 		t.Fatal("Esc closed the modal")
 	}
 }

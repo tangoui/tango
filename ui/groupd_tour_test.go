@@ -10,7 +10,8 @@ import (
 func TestTourPerStepOptions(t *testing.T) {
 	th := theme.AntDesign()
 	tk := th.Components.Tour
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var ids [3]ID
 	d := NewDriver(func(c *Context) {
 		Row(c, func() {
@@ -18,7 +19,7 @@ func TestTourPerStepOptions(t *testing.T) {
 			ids[1] = Button(c, "B").ID()
 			ids[2] = Button(c, "C").ID()
 		}, layout.Pad(40), layout.Gap(8))
-		Tour(c, &open, &cur, []TourStep{
+		Tour(c, open, cur, []TourStep{
 			{Target: ids[0], Title: "one", NextText: "Go on"},
 			{Target: ids[1], Title: "two", Mask: TourMaskOff, Type: TourTypePrimary, HidePrev: true},
 			{Target: ids[2], Title: "three", PrevText: "Back"},
@@ -35,8 +36,8 @@ func TestTourPerStepOptions(t *testing.T) {
 	if err := d.ClickLabel("Go on"); err != nil {
 		t.Fatal("custom next text: ", err)
 	}
-	if cur != 1 {
-		t.Fatalf("cur %d", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("cur %d", cur.Peek())
 	}
 	d.Settle()
 	if t2bCount(d, tk.MaskColor) != 0 {
@@ -55,10 +56,11 @@ func TestTourPerStepOptions(t *testing.T) {
 }
 
 func TestTourRenders(t *testing.T) {
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	closed := false
 	d := NewDriver(func(c *Context) {
-		tw := Tour(c, &open, &cur, []TourStep{{Title: "one"}, {Title: "two"}, {Title: "three"}}).
+		tw := Tour(c, open, cur, []TourStep{{Title: "one"}, {Title: "two"}, {Title: "three"}}).
 			IndicatorsRender(func(current, total int) {
 				Text(c, "step "+itoa64(int64(current+1))+" of "+itoa64(int64(total)))
 			}).
@@ -81,21 +83,22 @@ func TestTourRenders(t *testing.T) {
 		t.Fatal("Default() did not build the buttons")
 	}
 	d.ClickLabel("Last")
-	if cur != 2 {
-		t.Fatalf("GoTo: cur %d", cur)
+	if cur.Peek() != 2 {
+		t.Fatalf("GoTo: cur %d", cur.Peek())
 	}
 	if _, ok := d.FindText("step 3 of 3"); !ok {
 		t.Fatal("indicators not updated")
 	}
 	d.ClickLabel("Quit")
-	if open || !closed {
+	if open.Peek() || !closed {
 		t.Fatal("Close did not close the tour")
 	}
 }
 
 func TestTourScrollsTargetIntoView(t *testing.T) {
 	for _, reveal := range []bool{true, false} {
-		open, cur := false, 0
+		open := NewSignal[bool](false)
+		cur := NewSignal[int](0)
 		var target ID
 		var sb *ScrollBox
 		d := NewDriver(func(c *Context) {
@@ -104,13 +107,13 @@ func TestTourScrollsTargetIntoView(t *testing.T) {
 				target = Button(c, "Far").ID()
 				Column(c, func() {}, layout.H(400))
 			}, layout.H(300))
-			Tour(c, &open, &cur, []TourStep{{Title: "start"}, {Target: target, Title: "far"}}).ScrollIntoView(reveal).Show()
+			Tour(c, open, cur, []TourStep{{Title: "start"}, {Target: target, Title: "far"}}).ScrollIntoView(reveal).Show()
 		}, DriverOptions{Width: 600, Height: 400})
 		d.Settle()
 		if _, y := sb.Offset(); y != 0 {
 			t.Fatal("scrolled before the tour")
 		}
-		open = true
+		open.Set(true)
 		d.Settle()
 		d.ClickLabel(ZhCN.Tour.Next)
 		d.Settle()

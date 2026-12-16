@@ -15,7 +15,7 @@ import (
 // Popconfirm options, Tag sizes and effects, icon Avatars, Divider
 // options, Alert action, card Carousel and Grid push / pull / order.
 
-var p2cDisp = struct{ card int }{}
+var p2cDisp = struct{ card *ui.Signal[int] }{card: ui.NewSignal[int](0)}
 
 func init() {
 	navPage(gallery.Page{Name: "TooltipMore", Title: "Tooltip 位置、触发、颜色与富内容", Group: gallery.Display, Order: 30, Parent: "Tooltip", Render: p2cTooltipPage,
@@ -37,7 +37,7 @@ func init() {
 	navPage(gallery.Page{Name: "TagMore", Title: "Tag 尺寸与效果、图标头像", Group: gallery.Display, Order: 30, Parent: "Tag", Render: p2cTagPage}, nil)
 	navPage(gallery.Page{Name: "DividerMore", Title: "Divider 虚线与标题位置", Group: gallery.General, Order: 30, Parent: "Divider", Render: p2cDividerPage}, nil)
 	navPage(gallery.Page{Name: "AlertMore", Title: "Alert 操作区", Group: gallery.Feedback, Order: 30, Parent: "Alert", Render: p2cAlertPage}, nil)
-	navPage(gallery.Page{Name: "CarouselCard", Title: "Carousel 卡片模式", Group: gallery.Display, Order: 30, Parent: "Carousel", Render: p2cCarouselPage}, func() { p2cDisp.card = 0 })
+	navPage(gallery.Page{Name: "CarouselCard", Title: "Carousel 卡片模式", Group: gallery.Display, Order: 30, Parent: "Carousel", Render: p2cCarouselPage}, func() { p2cDisp.card.Set(0) })
 	navPage(gallery.Page{Name: "GridMore", Title: "Grid Push / Pull / Order", Group: gallery.Layout, Order: 30, Parent: "Grid", Render: p2cGridPage}, nil)
 }
 
@@ -143,7 +143,7 @@ func p2cCarouselPage(c *ui.Context) {
 				fg = th.TextOnPrimary // shadcn's primary is near white in dark mode
 			}
 			ui.Column(c, func() { ui.Title(c, fmt.Sprint(i+1), 3).Color(fg) }, layout.Grow(1), layout.Center()).Bg(cols[i])
-		}).Card().Height(200).Current(&p2cDisp.card).Show()
+		}).Card().Height(200).Current(p2cDisp.card).Show()
 	})
 }
 

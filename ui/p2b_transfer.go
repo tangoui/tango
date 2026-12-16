@@ -12,6 +12,7 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 	"github.com/tangoui/tango/ui/theme"
+	"slices"
 )
 
 // Render builds each row's content with fn instead of the title (the row
@@ -136,7 +137,9 @@ func (w *TransferW) pager(side int, dis bool) {
 	st.page[side] = max(1, min(st.page[side], w.pages(side)))
 	bar := Row(c, func() {
 		Spacer(c)
-		Pagination(c, &st.page[side], total, w.pageSize).Simple().Small().Disabled(dis).Show()
+		page := draftSignal(st.page[side])
+		Pagination(c, page, total, w.pageSize).Simple().Small().Disabled(dis).Show()
+		st.page[side] = page.Peek()
 	}, layout.H(40), layout.PadVH(0, 8), layout.Gap(8), layout.Middle())
 	bar.Paint(func(l *paint.List, r geom.Rect) {
 		l.Fill(geom.Rect{X: r.X, Y: r.Y, W: r.W, H: 1}, geom.Radii{}, tk.DividerColor)
@@ -333,7 +336,7 @@ func (w *TransferW) syncTreeItems() {
 		w.st.treeInit = true
 		treeWalk(w.tree, func(n *TreeNode, _ []string) {
 			if len(n.Children) > 0 {
-				w.st.treeExp = append(w.st.treeExp, n.Key)
+				w.st.treeExp.Set(append(slices.Clone(w.st.treeExp.Get(w.c)), n.Key))
 			}
 		})
 	}
@@ -361,7 +364,7 @@ func (w *TransferW) treeBody(dis bool) {
 		target[k] = true
 	}
 	nodes := tfMarkTree(w.tree, target)
-	keys := st.treeKeys[:0]
+	keys := st.treeKeys.Get(w.c)[:0]
 	for _, k := range w.target.Get(w.c) {
 		keys = append(keys, k)
 	}
@@ -370,11 +373,11 @@ func (w *TransferW) treeBody(dis bool) {
 			keys = append(keys, it.Key)
 		}
 	}
-	st.treeKeys = keys
-	var sel []string
+	st.treeKeys.Set(keys)
+	var sel = draftSignal[[]string](nil)
 	Scroll(c, func() {
 		Div(c, layout.Padding(geom.VH(4, 8))).Body(func() {
-			t := Tree(c, nodes).Checkable(&st.treeKeys).Expanded(&st.treeExp).Selected(&sel).BlockNode().A11yLabel(w.titles[0])
+			t := Tree(c, nodes).Checkable(st.treeKeys).Expanded(st.treeExp).Selected(sel).BlockNode().A11yLabel(w.titles[0])
 			if q := st.query[0]; q != "" {
 				t.Search(q).Filter()
 			}
@@ -384,7 +387,7 @@ func (w *TransferW) treeBody(dis bool) {
 			}
 			if t.CheckChanged() {
 				on := map[string]bool{}
-				for _, k := range st.treeKeys {
+				for _, k := range st.treeKeys.Get(w.c) {
 					on[k] = true
 				}
 				for _, it := range w.items {
@@ -401,7 +404,7 @@ func (w *TransferW) treeBody(dis bool) {
 			}
 			// Clicking a leaf title toggles its check (Ant's tree transfer).
 			if t.SelectChanged() {
-				for _, k := range sel {
+				for _, k := range sel.Get(w.c) {
 					for _, it := range w.items {
 						if it.Key == k && !target[k] && !it.Disabled {
 							if st.checked[0][k] {

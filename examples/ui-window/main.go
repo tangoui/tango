@@ -35,7 +35,7 @@ var (
 
 	themeName = ui.NewSignal[string]("跟随系统") // uihost follows the system's light/dark by default
 	darkMode  = ui.NewSignal[bool](false)
-	tab       = "form"
+	tab       = ui.NewSignal[string]("form")
 
 	name       = ui.NewSignal[string]("")
 	email      = ui.NewSignal[string]("")
@@ -46,7 +46,7 @@ var (
 	level      = ui.NewSignal[float64](40)
 	stars      = ui.NewSignal[float64](4)
 	clicks     int
-	dialogOpen bool
+	dialogOpen = ui.NewSignal[bool](false)
 
 	people = []person{
 		{"张三", "北京", 28, 92.5}, {"李四", "上海", 34, 78}, {"王五", "杭州", 23, 88},
@@ -118,8 +118,8 @@ func page(c *ui.Context) {
 				stat(c, "评分", stars.Get(c))
 			}, layout.Gap(16))
 
-			ui.Tabs(c, &tab, []ui.TabItem{{Key: "form", Label: "表单"}, {Key: "table", Label: "表格"}, {Key: "misc", Label: "其他"}}).Show()
-			switch tab {
+			ui.Tabs(c, tab, []ui.TabItem{{Key: "form", Label: "表单"}, {Key: "table", Label: "表格"}, {Key: "misc", Label: "其他"}}).Show()
+			switch tab.Get(c) {
 			case "form":
 				formTab(c)
 			case "table":
@@ -201,7 +201,7 @@ func miscTab(c *ui.Context) {
 		}, layout.Gap(8))
 		ui.Row(c, func() {
 			if ui.Button(c, "打开对话框").Clicked() {
-				dialogOpen = true
+				dialogOpen.Set(true)
 			}
 			if ui.Button(c, "通知").Clicked() {
 				ui.Notification(c, "info", "你好").Description(fmt.Sprintf("已经点击了 %d 次按钮", clicks))
@@ -209,7 +209,7 @@ func miscTab(c *ui.Context) {
 		}, layout.Gap(8))
 	}, layout.Gap(16))
 
-	m := ui.Modal(c, &dialogOpen, "对话框").Body(func() {
+	m := ui.Modal(c, dialogOpen, "对话框").Body(func() {
 		ui.Text(c, "这是一个自绘的模态对话框，按 Esc 或点遮罩可以关闭。")
 	})
 	if m.Ok() {

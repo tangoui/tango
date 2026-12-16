@@ -637,7 +637,7 @@ type pickerState struct {
 type PickerW struct {
 	c         *ui.Context
 	th        *Theme
-	open      *bool
+	open      *ui.Signal[bool]
 	title     string
 	a         *ui.Box
 	st        *pickerState
@@ -654,7 +654,7 @@ type PickerW struct {
 //
 // ConfigProvider defaults ("mobile.Picker"): "closeOnMaskClick" (bool);
 // the wheels read "mobile.PickerView".
-func Picker(c *ui.Context, open *bool, title string) *PickerW {
+func Picker(c *ui.Context, open *ui.Signal[bool], title string) *PickerW {
 	w := &PickerW{c: c, th: ThemeOf(c), open: open, title: title, a: anchor(c)}
 	w.st = ui.State(c, w.a.ID(), func() pickerState {
 		return pickerState{strs: ui.NewSignal([]string(nil)), t: ui.NewSignal(time.Time{})}
@@ -663,7 +663,7 @@ func Picker(c *ui.Context, open *bool, title string) *PickerW {
 }
 
 func (w *PickerW) syncStrings(value *ui.Signal[[]string]) {
-	if *w.open && !w.st.wasOpen {
+	if w.open.Get(w.c) && !w.st.wasOpen {
 		w.st.strs.Set(slices.Clone(value.Get(w.c)))
 	}
 	w.commit = func(st *pickerState) { value.Set(slices.Clone(st.strs.Peek())) }
@@ -686,7 +686,7 @@ func (w *PickerW) Cascade(opts []ui.CascaderOption, value *ui.Signal[[]string]) 
 // Date shows date / time wheels down to precision p (optional bounds as
 // in DatePickerView).
 func (w *PickerW) Date(value *ui.Signal[time.Time], p DatePrecision, bounds ...time.Time) *PickerW {
-	if *w.open && !w.st.wasOpen {
+	if w.open.Get(w.c) && !w.st.wasOpen {
 		w.st.t.Set(value.Get(w.c))
 	}
 	w.commit = func(st *pickerState) { value.Set(st.t.Peek()) }
@@ -721,10 +721,10 @@ func (w *PickerW) Show() *PickerW {
 		w.commit(st)
 	}
 	if w.confirmed || w.cancelled {
-		*w.open = false
+		w.open.Set(false)
 		c.Invalidate()
 	}
-	st.wasOpen = *w.open
+	st.wasOpen = w.open.Get(w.c)
 	_ = th
 	return w
 }

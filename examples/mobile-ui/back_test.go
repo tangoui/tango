@@ -17,14 +17,18 @@ import (
 func TestBackClosesOverlays(t *testing.T) {
 	log.SetOutput(io.Discard)
 	defer log.SetOutput(os.Stderr)
-	t.Cleanup(func() { popupOpen, dialogOpen, sheetOpen = false, false, false })
+	t.Cleanup(func() {
+		popupOpen.Set(false)
+		dialogOpen.Set(false)
+		sheetOpen.Set(false)
+	})
 	d := phone(t, "list")
 	if d.BackHandling() {
 		t.Fatal("Back handled with nothing open")
 	}
-	popupOpen = true
+	popupOpen.Set(true)
 	d.Settle()
-	dialogOpen = true
+	dialogOpen.Set(true)
 	d.Settle()
 	frames(d, 2)
 	if !d.BackHandling() {
@@ -32,20 +36,20 @@ func TestBackClosesOverlays(t *testing.T) {
 	}
 	d.Key(input.KeyEscape, 0)
 	frames(d, 2)
-	if dialogOpen || !popupOpen {
-		t.Fatalf("first Back: dialog %v popup %v", dialogOpen, popupOpen)
+	if dialogOpen.Peek() || !popupOpen.Peek() {
+		t.Fatalf("first Back: dialog %v popup %v", dialogOpen.Peek(), popupOpen.Peek())
 	}
 	d.Key(input.KeyEscape, 0)
 	frames(d, 2)
-	if popupOpen || d.BackHandling() {
-		t.Fatalf("second Back: popup %v handling %v", popupOpen, d.BackHandling())
+	if popupOpen.Peek() || d.BackHandling() {
+		t.Fatalf("second Back: popup %v handling %v", popupOpen.Peek(), d.BackHandling())
 	}
 }
 
 // The attached overlay page draws (on a transparent background) and its
 // popup takes Back.
 func TestWebOverlayPage(t *testing.T) {
-	t.Cleanup(func() { webPopup = false })
+	t.Cleanup(func() { webPopup.Set(false) })
 	th := theme.AntDesign()
 	th.BgLayout = theme.Color{}
 	d := ui.NewDriver(webOverlay, ui.DriverOptions{Width: 390, Height: 844, Theme: th, Accessibility: true})
@@ -57,12 +61,12 @@ func TestWebOverlayPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if !webPopup || !d.BackHandling() {
-		t.Fatalf("popup %v handling %v", webPopup, d.BackHandling())
+	if !webPopup.Peek() || !d.BackHandling() {
+		t.Fatalf("popup %v handling %v", webPopup.Peek(), d.BackHandling())
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Settle()
-	if webPopup {
+	if webPopup.Peek() {
 		t.Fatal("Back did not close the popup")
 	}
 }

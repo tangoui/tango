@@ -9,13 +9,13 @@ import (
 
 func TestElementDrawerTransition(t *testing.T) {
 	for _, reduced := range []bool{false, true} {
-		open := false
+		open := NewSignal[bool](false)
 		var panel *DrawerW
 		d := NewDriver(func(c *Context) {
-			panel = Drawer(c, &open, "Drawer").Body(func() {})
+			panel = Drawer(c, open, "Drawer").Body(func() {})
 		}, DriverOptions{Theme: theme.ElementPlus(theme.ElementPlusControls()), Animations: true, ReduceMotion: reduced})
 		d.Frame()
-		open = true
+		open.Set(true)
 		d.Frame()
 		if panel.AfterOpenChanged() != reduced {
 			t.Fatalf("reduced=%v: wrong initial settled state", reduced)
@@ -32,7 +32,7 @@ func TestElementDrawerTransition(t *testing.T) {
 				t.Fatal("drawer did not settle at 300ms")
 			}
 		}
-		open = false
+		open.Set(false)
 		d.Frame()
 		if panel.AfterOpenChanged() != reduced {
 			t.Fatalf("reduced=%v: wrong initial close state", reduced)

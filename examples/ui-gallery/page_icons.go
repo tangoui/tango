@@ -18,8 +18,8 @@ import (
 var icons = struct {
 	set   *ui.Signal[string]
 	query *ui.Signal[string]
-	page  int
-}{set: ui.NewSignal[string]("lucide"), page: 1, query: ui.NewSignal[string]("")}
+	page  *ui.Signal[int]
+}{set: ui.NewSignal[string]("lucide"), page: ui.NewSignal[int](1), query: ui.NewSignal[string]("")}
 
 const iconsPerPage = 180
 
@@ -87,14 +87,14 @@ func renderIconPage(c *ui.Context) {
 			if ui.Segmented(c, icons.set, []ui.Option{
 				{Label: "Lucide (shadcn)", Value: "lucide"}, {Label: "Ant Design", Value: "antd"}, {Label: "Element Plus", Value: "element"},
 			}).Changed() {
-				icons.page = 1
+				icons.page.Set(1)
 			}
 			ui.Input(c, icons.query).Placeholder("搜索图标名").Prefix(icon.Search).AllowClear().Layout(layout.W(220))
 			ui.Text(c, strconv.Itoa(len(hits))+" 个").Secondary()
 		}, layout.Gap(12), layout.Middle())
 		pages := max(1, (len(hits)+iconsPerPage-1)/iconsPerPage)
-		icons.page = min(max(icons.page, 1), pages)
-		lo := (icons.page - 1) * iconsPerPage
+		icons.page.Set(min(max(icons.page.Get(c), 1), pages))
+		lo := (icons.page.Get(c) - 1) * iconsPerPage
 		hi := min(lo+iconsPerPage, len(hits))
 		ui.Row(c, func() {
 			for _, ic := range hits[lo:hi] {
@@ -102,7 +102,7 @@ func renderIconPage(c *ui.Context) {
 			}
 		}, layout.WrapItems(), layout.Gap(4))
 		if pages > 1 {
-			ui.Pagination(c, &icons.page, len(hits), iconsPerPage).Show()
+			ui.Pagination(c, icons.page, len(hits), iconsPerPage).Show()
 		}
 	})
 }

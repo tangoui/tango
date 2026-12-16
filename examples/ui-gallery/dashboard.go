@@ -51,10 +51,10 @@ var rules = func() []rule {
 var statusText = map[string]string{"default": "关闭", "processing": "运行中", "success": "已上线", "error": "异常"}
 
 type dashState struct {
-	selected  string
-	collapsed bool
-	page      int
-	pageSize  int
+	selected  *ui.Signal[string]
+	collapsed *ui.Signal[bool]
+	page      *ui.Signal[int]
+	pageSize  *ui.Signal[int]
 	sel       []int
 	sort      ui.SortState
 	name      *ui.Signal[string]
@@ -64,7 +64,7 @@ type dashState struct {
 var dash = newDash()
 
 func newDash() *dashState {
-	return &dashState{selected: "analysis", page: 1, pageSize: 10, sel: []int{1, 3}, status: ui.NewSignal[string](""), name: ui.NewSignal[string]("")}
+	return &dashState{collapsed: ui.NewSignal(false), selected: ui.NewSignal("analysis"), page: ui.NewSignal[int](1), pageSize: ui.NewSignal[int](10), sel: []int{1, 3}, status: ui.NewSignal[string](""), name: ui.NewSignal[string]("")}
 }
 
 func dashboard(c *ui.Context) {
@@ -73,8 +73,8 @@ func dashboard(c *ui.Context) {
 	ui.ProLayout(c, ui.ProLayoutConfig{
 		Title:      "Tango Admin",
 		Menu:       proMenu,
-		Selected:   &st.selected,
-		Collapsed:  &st.collapsed,
+		Selected:   st.selected,
+		Collapsed:  st.collapsed,
 		Breadcrumb: []string{"首页", "仪表盘", "分析页"},
 		UserName:   "曲丽丽",
 		Actions: func() {
@@ -121,8 +121,8 @@ func dashboard(c *ui.Context) {
 				ui.Button(c, "重置")
 				ui.Button(c, "查询").Primary()
 			}, layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 24}))
-			start := (st.page - 1) * st.pageSize
-			n := min(st.pageSize, len(rules)-start)
+			start := (st.page.Get(c) - 1) * st.pageSize.Get(c)
+			n := min(st.pageSize.Get(c), len(rules)-start)
 			row := func(i int) rule { return rules[start+i] }
 			ui.Table(c, []ui.TableColumn{
 				{Key: "name", Title: "规则名称", Width: 160, Render: func(i int) { ui.Link(c, row(i).name) }},
@@ -137,7 +137,7 @@ func dashboard(c *ui.Context) {
 				}},
 			}, n).Selection(&st.sel).Sort(&st.sort).Size(ui.Middle).Show()
 			ui.Row(c, func() {
-				ui.Pagination(c, &st.page, len(rules), st.pageSize).ShowTotal().SizeChanger(&st.pageSize).Show()
+				ui.Pagination(c, st.page, len(rules), st.pageSize.Get(c)).ShowTotal().SizeChanger(st.pageSize).Show()
 			}, layout.End(), layout.Margin(geom.Insets{Top: 16}))
 		})
 	})

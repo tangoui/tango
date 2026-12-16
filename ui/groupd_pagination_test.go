@@ -42,10 +42,10 @@ func TestPageListN(t *testing.T) {
 }
 
 func TestPaginationPagerCount(t *testing.T) {
-	page := 10
+	page := NewSignal[int](10)
 	var pw *PaginationW
 	d := driver(func(c *Context) {
-		Column(c, func() { pw = Pagination(c, &page, 200, 10).PagerCount(5).Show() }, layout.Pad(10))
+		Column(c, func() { pw = Pagination(c, page, 200, 10).PagerCount(5).Show() }, layout.Pad(10))
 	})
 	d.Settle()
 	if _, ok := d.Find("8"); ok {
@@ -61,8 +61,8 @@ func TestPaginationPagerCount(t *testing.T) {
 	}
 	// The ••• jump moves by count-2 (at least 5).
 	d.ClickLabel("•••")
-	if page != 5 && page != 15 {
-		t.Fatalf("jump to %d", page)
+	if page.Peek() != 5 && page.Peek() != 15 {
+		t.Fatalf("jump to %d", page.Peek())
 	}
 	// Out-of-range values are clamped to odd numbers in 5..21.
 	for in, want := range map[int]int{2: 5, 8: 9, 30: 21, 7: 7} {
@@ -73,10 +73,11 @@ func TestPaginationPagerCount(t *testing.T) {
 }
 
 func TestPaginationLayout(t *testing.T) {
-	page, size := 2, 10
+	page := NewSignal[int](2)
+	size := NewSignal[int](10)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Pagination(c, &page, 95, size).SizeChanger(&size).
+			Pagination(c, page, 95, size.Get(c)).SizeChanger(size).
 				Layout(PaginationPrev, PaginationPager, PaginationNext, PaginationJumper, PaginationSpacer, PaginationTotal).Show()
 		}, layout.Pad(10))
 	}, DriverOptions{Width: 1000, Height: 200})
@@ -105,7 +106,7 @@ func TestPaginationLayout(t *testing.T) {
 	}
 	// A layout without the pager: only total and arrows.
 	d2 := driver(func(c *Context) {
-		Pagination(c, &page, 95, 10).Layout(PaginationTotal, PaginationPrev, PaginationNext).Show()
+		Pagination(c, page, 95, 10).Layout(PaginationTotal, PaginationPrev, PaginationNext).Show()
 	})
 	d2.Settle()
 	if _, ok := d2.Find("3"); ok {

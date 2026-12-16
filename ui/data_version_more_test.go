@@ -403,12 +403,12 @@ func TestBubbleListPositionIndexExtend(t *testing.T) {
 // must be read live, and a new expanded key below the root must expose
 // its grandchildren on the next frame.
 func TestLiveTreeRootExpansion(t *testing.T) {
-	exp := []string{"root"}
+	exp := NewSignal[[]string]([]string{"root"})
 	tree := []TreeNode{{Key: "root", Children: []TreeNode{{Key: "child"}}}}
 	selectTree := []TreeSelectNode{{Value: "root", Children: []TreeSelectNode{{Value: "child"}}}}
 	for i := range 7 {
 		key := fmt.Sprintf("root-%d", i)
-		exp = append(exp, key)
+		exp.Set(append(slices.Clone(exp.Peek()), key))
 		tree = append(tree, TreeNode{Key: key})
 		selectTree = append(selectTree, TreeSelectNode{Value: key})
 	}
@@ -417,12 +417,12 @@ func TestLiveTreeRootExpansion(t *testing.T) {
 	var w *TreeW
 	var s *TreeSelectW
 	d := newPerfDriver(perfPage(func(c *Context) {
-		w = Tree(c, tree).Expanded(&exp).Height(240).Show()
+		w = Tree(c, tree).Expanded(exp).Height(240).Show()
 		s = TreeSelect(c, value, selectTree).ExpandedKeys(selectExp).Virtual(true).Open()
 	}), false)
 	check := func(want int) {
 		t.Helper()
-		selectExp.Set(append(slices.Clone(selectExp.Peek()[:0]), exp...))
+		selectExp.Set(append(slices.Clone(selectExp.Peek()[:0]), exp.Peek()...))
 		d.r.Invalidate()
 		d.Frame()
 		sb := State[scrollState](s.c, scrollStateKey(s.box.listID), nil)
@@ -437,9 +437,9 @@ func TestLiveTreeRootExpansion(t *testing.T) {
 	tree[0].Children[0].Children = []TreeNode{{Key: "grandchild"}}
 	selectTree[0].Children[0].Children = []TreeSelectNode{{Value: "grandchild"}}
 	check(10)
-	previous := exp[len(exp)-1]
-	exp[len(exp)-1] = "child"
+	previous := exp.Peek()[len(exp.Peek())-1]
+	exp.Peek()[len(exp.Peek())-1] = "child"
 	check(11)
-	exp[len(exp)-1] = previous
+	exp.Peek()[len(exp.Peek())-1] = previous
 	check(10)
 }

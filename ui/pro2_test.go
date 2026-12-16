@@ -76,14 +76,17 @@ func pro2ClickText(t *testing.T, d *Driver, label string) {
 func TestPro2PageContainer(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
-			tab, submits, backs, crumb := "a", 0, 0, -1
+			tab := NewSignal[string]("a")
+			submits := 0
+			backs := 0
+			crumb := -1
 			var pc *PageContainerW
 			d := pro2Driver(mk(), 900, 600, func(c *Context) {
 				pc = PageContainer(c, "PageTitle").SubTitle("SubTitle").Breadcrumb("Home", "List", "PageTitle").Back().
 					Extra(func() { Button(c, "ExtraAction") }).
 					Content(func() { Text(c, "HeaderContent") }).
 					ExtraContent(func() { Text(c, "RightContent") }).
-					Tabs(&tab, []TabItem{{Key: "a", Label: "TabA"}, {Key: "b", Label: "TabB"}}).
+					Tabs(tab, []TabItem{{Key: "a", Label: "TabA"}, {Key: "b", Label: "TabB"}}).
 					FooterExtra(func() { Text(c, "FooterInfo") }).
 					Footer(func() {
 						if Button(c, "Submit").Primary().Clicked() {
@@ -91,7 +94,7 @@ func TestPro2PageContainer(t *testing.T) {
 						}
 					}).
 					Fill().
-					Body(func() { Text(c, "Body-"+tab) })
+					Body(func() { Text(c, "Body-"+tab.Get(c)) })
 				if pc.BackClicked() {
 					backs++
 				}
@@ -108,8 +111,8 @@ func TestPro2PageContainer(t *testing.T) {
 			}
 			// Tabs switch the body.
 			pro2ClickText(t, d, "TabB")
-			if tab != "b" {
-				t.Fatalf("tab = %q", tab)
+			if tab.Peek() != "b" {
+				t.Fatalf("tab = %q", tab.Peek())
 			}
 			pro2MustFind(t, d, "Body-b")
 			// Footer toolbar: at the bottom of the filled container, full width.
@@ -220,10 +223,10 @@ func TestPro2ProCardCollapseAndExtra(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
 			extra := 0
-			var folded bool
+			var folded = NewSignal[bool](false)
 			toggles := 0
 			d := pro2Driver(mk(), 700, 500, func(c *Context) {
-				w := ProCard(c, "Folding").SubTitle("Sub").Tooltip("Tip").Bordered().Collapsed(&folded).
+				w := ProCard(c, "Folding").SubTitle("Sub").Tooltip("Tip").Bordered().Collapsed(folded).
 					Extra(func() {
 						if Button(c, "Act").Clicked() {
 							extra++
@@ -241,12 +244,12 @@ func TestPro2ProCardCollapseAndExtra(t *testing.T) {
 			}
 			// Clicking an action in the header does not fold.
 			pro2ClickText(t, d, "Act")
-			if extra != 1 || folded {
-				t.Fatalf("extra=%d folded=%v", extra, folded)
+			if extra != 1 || folded.Peek() {
+				t.Fatalf("extra=%d folded=%v", extra, folded.Peek())
 			}
 			pro2ClickText(t, d, "Folding")
-			if !folded || toggles != 1 {
-				t.Fatalf("not folded: %v %d", folded, toggles)
+			if !folded.Peek() || toggles != 1 {
+				t.Fatalf("not folded: %v %d", folded.Peek(), toggles)
 			}
 			if _, ok := pro2Leaf(d, "Inner body"); ok {
 				t.Fatal("folded card shows its body")
@@ -309,11 +312,11 @@ func TestPro2ProCardSplitAndSpan(t *testing.T) {
 func TestPro2ProCardTabsAndLoading(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
-			tab := "x"
+			tab := NewSignal[string]("x")
 			loading := true
 			changed := 0
 			d := pro2Driver(mk(), 700, 500, func(c *Context) {
-				w := ProCard(c, "Tabbed").Tabs(&tab, []ProCardTab{
+				w := ProCard(c, "Tabbed").Tabs(tab, []ProCardTab{
 					{Key: "x", Label: "TabX", Body: func() { Text(c, "PanelX") }},
 					{Key: "y", Label: "TabY", Body: func() { Text(c, "PanelY") }},
 				}).TabsCard().Body(nil)
@@ -324,8 +327,8 @@ func TestPro2ProCardTabsAndLoading(t *testing.T) {
 			})
 			pro2MustFind(t, d, "PanelX")
 			pro2ClickText(t, d, "TabY")
-			if tab != "y" || changed != 1 {
-				t.Fatalf("tab=%q changed=%d", tab, changed)
+			if tab.Peek() != "y" || changed != 1 {
+				t.Fatalf("tab=%q changed=%d", tab.Peek(), changed)
 			}
 			pro2MustFind(t, d, "PanelY")
 			if _, ok := pro2Leaf(d, "Ready"); ok {

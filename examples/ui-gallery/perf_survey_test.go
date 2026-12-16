@@ -158,7 +158,7 @@ func surveyCase(t *testing.T, scene string) (func(*ui.Context), func(*ui.Runner,
 	case "gallery-page":
 		dash = newDash()
 		return dashboard, func(r *ui.Runner, i int) {
-			dash.page = 1 + i%2
+			dash.page.Set(1 + i%2)
 			r.Invalidate()
 		}, empty
 	case "table-hover":

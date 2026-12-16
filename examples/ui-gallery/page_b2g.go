@@ -16,7 +16,7 @@ import (
 var (
 	b2gTagGroup  = ui.NewSignal[[]string]([]string{"Books"})
 	b2gTagGroupM = ui.NewSignal[[]string]([]string{"Movies", "Music"})
-	b2gTipOpen   = true
+	b2gTipOpen   = ui.NewSignal[bool](true)
 )
 
 func init() {
@@ -168,7 +168,7 @@ func init() {
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "受控与延迟", "Open(&v) 受控显示；延迟默认随主题（antd 0.1s/0.1s、Element 0/0.2s、shadcn 0/0）。", func() {
 				ui.Column(c, func() {
-					ui.Tooltip(c, "受控提示", func() { ui.Button(c, "受控显示") }).Open(&b2gTipOpen)
+					ui.Tooltip(c, "受控提示", func() { ui.Button(c, "受控显示") }).Open(b2gTipOpen)
 				}, layout.Pad(40))
 				row(c, func() {
 					ui.Tooltip(c, "不会显示", func() { ui.Button(c, "禁用提示") }).Disabled(true)

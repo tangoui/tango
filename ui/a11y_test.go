@@ -226,14 +226,14 @@ func TestA11yActions(t *testing.T) {
 }
 
 func TestA11yModalTrapAndReturn(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	page := func(c *Context) {
 		Button(c, "Before")
 		if Button(c, "Open").Clicked() {
-			open = true
+			open.Set(true)
 		}
 		Button(c, "After")
-		Modal(c, &open, "Dialog").Body(func() {
+		Modal(c, open, "Dialog").Body(func() {
 			Text(c, "Content")
 			Button(c, "Inside")
 		})
@@ -248,7 +248,7 @@ func TestA11yModalTrapAndReturn(t *testing.T) {
 	}
 	opener := d.A11yFocused().ID
 	d.Key(input.KeyEnter, 0)
-	if !open {
+	if !open.Peek() {
 		t.Fatal("modal not opened")
 	}
 	dlg := mustNode(t, d, a11y.RoleDialog, "Dialog")
@@ -277,7 +277,7 @@ func TestA11yModalTrapAndReturn(t *testing.T) {
 	}
 	// Escape closes it and focus returns to the opener.
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("Escape did not close the modal")
 	}
 	d.Settle()
@@ -285,11 +285,11 @@ func TestA11yModalTrapAndReturn(t *testing.T) {
 		t.Fatalf("focus not returned to the opener: %v", f)
 	}
 	// Dismiss action closes it too.
-	open = true
+	open.Set(true)
 	d.Settle()
 	dlg = mustNode(t, d, a11y.RoleDialog, "Dialog")
-	if err := d.PerformAction(dlg.ID, a11y.Dismiss, ""); err != nil || open {
-		t.Fatalf("dismiss: %v open=%v", err, open)
+	if err := d.PerformAction(dlg.ID, a11y.Dismiss, ""); err != nil || open.Peek() {
+		t.Fatalf("dismiss: %v open=%v", err, open.Peek())
 	}
 }
 
@@ -336,11 +336,11 @@ func TestA11yRadioGroupArrows(t *testing.T) {
 
 func TestA11yTabsArrows(t *testing.T) {
 	for _, shad := range []bool{false, true} {
-		act := "1"
+		act := NewSignal[string]("1")
 		items := []TabItem{{Key: "1", Label: "One"}, {Key: "2", Label: "Two", Disabled: true}, {Key: "3", Label: "Three"}}
 		page := func(c *Context) {
-			tb := Tabs(c, &act, items).Show()
-			tb.Panel(func() { Text(c, "Panel "+act) })
+			tb := Tabs(c, act, items).Show()
+			tb.Panel(func() { Text(c, "Panel "+act.Get(c)) })
 		}
 		d := NewDriver(page, DriverOptions{})
 		if shad {
@@ -352,8 +352,8 @@ func TestA11yTabsArrows(t *testing.T) {
 			t.Fatalf("shad=%v focus %v", shad, f)
 		}
 		d.Key(input.KeyRight, 0)
-		if act != "3" {
-			t.Fatalf("shad=%v: Right selected %q", shad, act)
+		if act.Peek() != "3" {
+			t.Fatalf("shad=%v: Right selected %q", shad, act.Peek())
 		}
 		tab := mustNode(t, d, a11y.RoleTab, "Three")
 		if !tab.States.Has(a11y.Selected) || tab.SetSize != 3 || tab.PosInSet != 3 {
@@ -364,8 +364,8 @@ func TestA11yTabsArrows(t *testing.T) {
 			t.Errorf("panel: %v", p)
 		}
 		d.Key(input.KeyHome, 0)
-		if act != "1" {
-			t.Errorf("Home selected %q", act)
+		if act.Peek() != "1" {
+			t.Errorf("Home selected %q", act.Peek())
 		}
 		mustNode(t, d, a11y.RoleTabList, "")
 	}

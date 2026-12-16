@@ -316,10 +316,11 @@ func TestTableSelectionsMenu(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		cols := []TableColumn{{Key: "v", Title: "V", Text: func(i int) string { return fmt.Sprint("row ", i) }}}
 		var sel []int
-		page, size := 1, 3
+		page := NewSignal[int](1)
+		size := NewSignal[int](3)
 		var custom []int
 		d := pro3Driver(th, 600, 500, func(c *Context) {
-			Table(c, cols, 7).Selection(&sel).Pagination(&page, &size).
+			Table(c, cols, 7).Selection(&sel).Pagination(page, size).
 				SelectDisabled(func(i int) bool { return i == 5 }).Selections().Show()
 		})
 		menu := func(item string) {
@@ -345,7 +346,7 @@ func TestTableSelectionsMenu(t *testing.T) {
 		if len(sel) != 0 {
 			t.Fatalf("none: %v", sel)
 		}
-		page = 2
+		page.Set(2)
 		d.Settle()
 		menu(ZhCN.Table.SelectPage)
 		slices.Sort(sel)

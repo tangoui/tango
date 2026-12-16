@@ -20,10 +20,10 @@ import (
 var shad2dDemo = struct {
 	settings    ui.ProSettings
 	followTheme string // NavTheme last set from the page's light/dark mode
-	drawerOpen  bool
-	sel         string
-	collapsed   bool
-	groupFolded bool
+	drawerOpen  *ui.Signal[bool]
+	sel         *ui.Signal[string]
+	collapsed   *ui.Signal[bool]
+	groupFolded *ui.Signal[bool]
 	vals        ui.ProValues
 	status      *ui.Signal[string]
 	ptSel       []string
@@ -31,16 +31,16 @@ var shad2dDemo = struct {
 	store       map[string]ui.TableColumnState
 	changes     int
 	appClicks   int
-}{status: ui.NewSignal[string]("")}
+}{status: ui.NewSignal[string](""), groupFolded: ui.NewSignal[bool](false), drawerOpen: ui.NewSignal[bool](false)}
 
 func shad2dReset() {
 	d := &shad2dDemo
 	d.settings = ui.DefaultProSettings()
 	d.followTheme = d.settings.NavTheme
-	d.drawerOpen = true
-	d.sel = "analysis"
-	d.collapsed = false
-	d.groupFolded = false
+	d.drawerOpen.Set(true)
+	d.sel = ui.NewSignal("analysis")
+	d.collapsed = ui.NewSignal(false)
+	d.groupFolded.Set(false)
 	d.vals = ui.ProValues{"name": "Tango", "phone": "13800000000"}
 	d.status.Set("")
 	d.ptSel = []string{"rule-1", "rule-4"}
@@ -76,7 +76,7 @@ func shad2dSettingPage(c *ui.Context) {
 	gallery.Demo(c, "页面设置抽屉", "SettingDrawer 编辑 ProSettings：整体风格、主题色、导航模式、内容宽度、固定顶栏、色弱与紧凑模式；ProSettingsProvider 与 Apply 让改动立即作用到 ProLayout。", func() {
 		ui.Column(c, func() {
 			ui.ProSettingsProvider(c, &s.settings, func() {
-				cfg := ui.ProLayoutConfig{Title: "Tango Pro", Menu: shad2dMenu(), Selected: &s.sel, Collapsed: &s.collapsed,
+				cfg := ui.ProLayoutConfig{Title: "Tango Pro", Menu: shad2dMenu(), Selected: s.sel, Collapsed: s.collapsed,
 					Breadcrumb: []string{"首页", "仪表盘", "分析页"}, UserName: "曲丽丽"}
 				s.settings.Apply(&cfg)
 				ui.ProLayout(c, cfg, func() {
@@ -85,7 +85,7 @@ func shad2dSettingPage(c *ui.Context) {
 						ui.Text(c, fmt.Sprintf("layout=%s  navTheme=%s  contentWidth=%s  fixedHeader=%v  colorWeak=%v", st.Layout, st.NavTheme, st.ContentWidth, st.FixedHeader.Get(c), st.ColorWeak.Get(c)))
 					})
 				})
-				ui.SettingDrawer(c, &s.settings).Open(&s.drawerOpen).Show()
+				ui.SettingDrawer(c, &s.settings).Open(s.drawerOpen).Show()
 			})
 		}, layout.H(560)).Border(1, c.Theme.BorderSecondary).Clip()
 	})
@@ -105,7 +105,7 @@ func shad2dGroupPage(c *ui.Context) {
 	gallery.Demo(c, "可折叠与栅格", "ProFormGroup 手动使用：Collapsible、Columns(3)、Extra；ProFormItems 构建字段。", func() {
 		fields := []ui.ProField{{Key: "a", Label: "开户行"}, {Key: "b", Label: "账号"}, {Key: "c", Label: "户名"}}
 		ui.ProForm(c, nil).Values(&s.vals).NoSubmitter().Children(func(f *ui.FormW) {
-			ui.ProFormGroup(c, "结算账户").Description("用于每月结算打款").Collapsed(&s.groupFolded).Columns(3).
+			ui.ProFormGroup(c, "结算账户").Description("用于每月结算打款").Collapsed(s.groupFolded).Columns(3).
 				Extra(func() { ui.Button(c, "校验").Small() }).
 				Body(func() { ui.ProFormItems(c, f, fields, s.vals) })
 		}).Show()
@@ -116,7 +116,7 @@ func shad2dGridPage(c *ui.Context) {
 	s := &shad2dDemo
 	gallery.Demo(c, "定宽内容与路由上下文", "ContentWidth: \"Fixed\" 时内容区在 1200px 内居中（GridContent）；RouteContext 读出外层 ProLayout 的状态。", func() {
 		ui.Column(c, func() {
-			cfg := ui.ProLayoutConfig{Title: "Tango Pro", Menu: shad2dMenu(), Selected: &s.sel, Layout: "top", ContentWidth: "Fixed", UserName: "曲丽丽"}
+			cfg := ui.ProLayoutConfig{Title: "Tango Pro", Menu: shad2dMenu(), Selected: s.sel, Layout: "top", ContentWidth: "Fixed", UserName: "曲丽丽"}
 			ui.ProLayout(c, cfg, func() {
 				rc := ui.RouteContext(c)
 				ui.ProCard(c, "RouteContext").Body(func() {

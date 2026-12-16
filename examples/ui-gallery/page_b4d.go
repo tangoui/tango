@@ -47,7 +47,7 @@ func init() {
 		ui.Text(c, "Selected: "+choice)
 	}})
 	keyword := ui.NewSignal[string]("")
-	active := "all"
+	active := ui.NewSignal[string]("all")
 	onlyActive := ui.NewSignal[bool](false)
 	refresh := 0
 	gallery.Register(gallery.Page{Name: "ListToolBar", Title: "ListToolBar · Search, filters and table settings", Group: gallery.Display, Parent: "ProTable", Order: 113, Height: 460, Render: func(c *ui.Context) {
@@ -55,12 +55,12 @@ func init() {
 			ToolBar(func() { ui.Button(c, "Create") }).
 			Toolbar(func(w *ui.ListToolBarW) {
 				w.SubTitle("List composition").Tooltip("Search and filters compose with the table settings").Search(keyword).MultipleLine(true).
-					Filter(func() { ui.Checkbox(c, "Active only", onlyActive) }).Tabs(&active, []ui.TabItem{{Key: "all", Label: "All"}, {Key: "recent", Label: "Recent"}})
+					Filter(func() { ui.Checkbox(c, "Active only", onlyActive) }).Tabs(active, []ui.TabItem{{Key: "all", Label: "All"}, {Key: "recent", Label: "Recent"}})
 			}).
 			Request(func(_ ui.ProRequest, done func(ui.ProResult[b4dPerson])) {
 				refresh++
 				done(ui.ProResult[b4dPerson]{Rows: cellRows, Total: len(cellRows)})
 			}).Show()
-		ui.Text(c, fmt.Sprintf("Keyword: %s · Active: %s · Requests: %d", keyword.Get(c), active, refresh))
+		ui.Text(c, fmt.Sprintf("Keyword: %s · Active: %s · Requests: %d", keyword.Get(c), active.Get(c), refresh))
 	}})
 }

@@ -15,9 +15,9 @@ import (
 // overlay, after which handling goes off and Back leaves the page again.
 func TestBackHandlingForwarded(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
-	shown := false
+	shown := ui.NewSignal[bool](false)
 	_, _, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
-		ui.Modal(c, &shown, "dialog").Body(func() { ui.Text(c, "body") })
+		ui.Modal(c, shown, "dialog").Body(func() { ui.Text(c, "body") })
 	})
 	for cv.FlushFrame() {
 	}
@@ -28,7 +28,7 @@ func TestBackHandlingForwarded(t *testing.T) {
 		t.Fatal("Back with nothing open should leave the page")
 	}
 
-	fb.Do(func() { shown = true })
+	fb.Do(func() { shown.Set(true) })
 	cv.Invalidate()
 	for cv.FlushFrame() {
 	}
@@ -41,7 +41,7 @@ func TestBackHandlingForwarded(t *testing.T) {
 	for cv.FlushFrame() {
 	}
 	var still bool
-	fb.Do(func() { still = shown })
+	fb.Do(func() { still = shown.Peek() })
 	if still {
 		t.Fatal("Back did not close the modal")
 	}
@@ -58,9 +58,9 @@ func TestBackHandlingForwarded(t *testing.T) {
 func TestBackHandlingAttached(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	s := webSurface(t, a, 400, 300)
-	open := true
+	open := ui.NewSignal[bool](true)
 	_, _, cv := attach(t, a, fb, s, uihost.Layer{Above: true}, func(c *ui.Context) {
-		ui.Drawer(c, &open, "drawer").Body(func() { ui.Text(c, "body") })
+		ui.Drawer(c, open, "drawer").Body(func() { ui.Text(c, "body") })
 	})
 	for cv.FlushFrame() {
 	}

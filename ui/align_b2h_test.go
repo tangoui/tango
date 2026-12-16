@@ -28,12 +28,12 @@ func b2hCenter(r geom.Rect) geom.Point { return geom.Pt(r.X+r.W/2, r.Y+r.H/2) }
 // TestTabsTabPlacementStart: TabPlacement("start") and Defaults
 // "tabPlacement" put a vertical bar at the start (Ant v6 tabPlacement).
 func TestTabsTabPlacementStart(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	var tw, tw2 *TabsW
 	d := NewDriver(func(c *Context) {
-		tw = Tabs(c, &act, b2hTabs()).TabPlacement("start").Show()
+		tw = Tabs(c, act, b2hTabs()).TabPlacement("start").Show()
 		ConfigProvider(c).Defaults("Tabs", Props{"tabPlacement": "end"}).Body(func() {
-			tw2 = Tabs(c, &act, b2hTabs()).Show()
+			tw2 = Tabs(c, act, b2hTabs()).Show()
 		})
 	}, DriverOptions{Width: 600, Height: 400})
 	d.EnableAccessibility()
@@ -71,60 +71,60 @@ func TestTabsIndicator(t *testing.T) {
 // index (rc-tabs Tabs.js), without reporting Changed.
 func TestTabsEmptyUnknownKey(t *testing.T) {
 	items := b2hTabs()
-	act := "zz"
+	act := NewSignal[string]("zz")
 	var tw *TabsW
 	d := NewDriver(func(c *Context) {
 		Tabs(c, nil, nil).Show()
 		Tabs(c, nil, b2hTabs()).Show()
-		e := ""
-		Tabs(c, &e, []TabItem{}).Show().Panel(func() {})
-		tw = Tabs(c, &act, items).Show()
+		e := NewSignal[string]("")
+		Tabs(c, e, []TabItem{}).Show().Panel(func() {})
+		tw = Tabs(c, act, items).Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Frame()
-	if act != "a" || tw.Changed() {
-		t.Fatalf("unknown key: %q changed=%v", act, tw.Changed())
+	if act.Peek() != "a" || tw.Changed() {
+		t.Fatalf("unknown key: %q changed=%v", act.Peek(), tw.Changed())
 	}
 	if err := d.ClickLabel("Gamma"); err != nil {
 		t.Fatal(err)
 	}
-	if act != "c" {
-		t.Fatalf("click: %q", act)
+	if act.Peek() != "c" {
+		t.Fatalf("click: %q", act.Peek())
 	}
 	items = items[:2] // the active tab went away: the nearest index wins
 	d.Frame()
-	if act != "b" {
-		t.Fatalf("fallback after removal: %q", act)
+	if act.Peek() != "b" {
+		t.Fatalf("fallback after removal: %q", act.Peek())
 	}
 	items = append([]TabItem{}, TabItem{Key: "x", Label: "X", Disabled: true}, TabItem{Key: "y", Label: "Y"})
-	act = "gone"
+	act.Set("gone")
 	d.Frame()
-	if act != "y" {
-		t.Fatalf("fallback skips disabled tabs: %q", act)
+	if act.Peek() != "y" {
+		t.Fatalf("fallback skips disabled tabs: %q", act.Peek())
 	}
 }
 
 // TestTabsBeforeLeave: BeforeLeave can veto a change (Element
 // before-leave); TabClicked reports clicks, also on the active tab.
 func TestTabsBeforeLeave(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	allow := false
 	var asked [2]string
 	var clicked string
 	d := NewDriver(func(c *Context) {
-		tw := Tabs(c, &act, b2hTabs()).BeforeLeave(func(n, o string) bool { asked = [2]string{n, o}; return allow }).Show()
+		tw := Tabs(c, act, b2hTabs()).BeforeLeave(func(n, o string) bool { asked = [2]string{n, o}; return allow }).Show()
 		if k := tw.TabClicked(); k != "" {
 			clicked = k
 		}
 	}, DriverOptions{Width: 600, Height: 300})
 	d.Frame()
 	_ = d.ClickLabel("Beta")
-	if act != "a" || asked != [2]string{"b", "a"} || clicked != "b" {
-		t.Fatalf("veto: act=%q asked=%v clicked=%q", act, asked, clicked)
+	if act.Peek() != "a" || asked != [2]string{"b", "a"} || clicked != "b" {
+		t.Fatalf("veto: act=%q asked=%v clicked=%q", act.Peek(), asked, clicked)
 	}
 	allow = true
 	_ = d.ClickLabel("Beta")
-	if act != "b" {
-		t.Fatalf("allowed: %q", act)
+	if act.Peek() != "b" {
+		t.Fatalf("allowed: %q", act.Peek())
 	}
 	clicked = ""
 	_ = d.ClickLabel("Beta")
@@ -136,10 +136,10 @@ func TestTabsBeforeLeave(t *testing.T) {
 // TestTabsStretchGutter: Stretch gives the tabs equal shares of the bar
 // (Element stretch); TabBarGutter sets the space between tabs.
 func TestTabsStretchGutter(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	stretch := true
 	d := NewDriver(func(c *Context) {
-		w := Tabs(c, &act, b2hTabs())
+		w := Tabs(c, act, b2hTabs())
 		if stretch {
 			w.Stretch()
 		} else {
@@ -166,11 +166,11 @@ func TestTabsStretchGutter(t *testing.T) {
 // TestTabsSizes: Ant size tokens (cardHeightSM / LG, horizontalItemPadding
 // SM / LG).
 func TestTabsSizes(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	var size ControlSize
 	card := false
 	d := NewDriver(func(c *Context) {
-		w := Tabs(c, &act, b2hTabs()).Size(size)
+		w := Tabs(c, act, b2hTabs()).Size(size)
 		if card {
 			w.Card()
 		}
@@ -197,29 +197,29 @@ func TestTabsSizes(t *testing.T) {
 // TestTabsDisabledScope: inside a disabled scope the tabs, the close and
 // the add buttons do not respond.
 func TestTabsDisabledScope(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	var tw *TabsW
 	added := false
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).ComponentDisabled(true).Body(func() {
-			tw = Tabs(c, &act, b2hTabs()).Closable().OnAdd(func() { added = true }).Show()
+			tw = Tabs(c, act, b2hTabs()).Closable().OnAdd(func() { added = true }).Show()
 		})
 	}, DriverOptions{Width: 600, Height: 300})
 	d.Frame()
 	_ = d.ClickLabel("Beta")
 	_ = d.ClickLabel(ZhCN.RemoveItem("Gamma"))
 	_ = d.ClickLabel(ZhCN.Tabs.Add)
-	if act != "a" || tw.Closed() != "" || tw.Added() || added || tw.TabClicked() != "" {
-		t.Fatalf("disabled scope responded: act=%q closed=%q added=%v", act, tw.Closed(), added)
+	if act.Peek() != "a" || tw.Closed() != "" || tw.Added() || added || tw.TabClicked() != "" {
+		t.Fatalf("disabled scope responded: act=%q closed=%q added=%v", act.Peek(), tw.Closed(), added)
 	}
 }
 
 // TestTabsA11yKeys: tab / tablist / tabpanel roles; arrows, Home and End
 // select tabs (WAI-ARIA tabs, rc-tabs TabNavList onKeyDown).
 func TestTabsA11yKeys(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Tabs(c, &act, b2hTabs()).Show().Panel(func() { Text(c, "panel "+act) })
+		Tabs(c, act, b2hTabs()).Show().Panel(func() { Text(c, "panel "+act.Get(c)) })
 	}, DriverOptions{Width: 600, Height: 300})
 	d.EnableAccessibility()
 	d.Frame()
@@ -233,16 +233,16 @@ func TestTabsA11yKeys(t *testing.T) {
 	}
 	d.Frame()
 	d.Key(input.KeyEnd, 0)
-	if act != "c" {
-		t.Fatalf("End: %q", act)
+	if act.Peek() != "c" {
+		t.Fatalf("End: %q", act.Peek())
 	}
 	d.Key(input.KeyHome, 0)
-	if act != "a" {
-		t.Fatalf("Home: %q", act)
+	if act.Peek() != "a" {
+		t.Fatalf("Home: %q", act.Peek())
 	}
 	d.Key(input.KeyRight, 0)
-	if act != "b" {
-		t.Fatalf("Right: %q", act)
+	if act.Peek() != "b" {
+		t.Fatalf("Right: %q", act.Peek())
 	}
 }
 
@@ -250,16 +250,16 @@ func TestTabsA11yKeys(t *testing.T) {
 // keeps the tabs working; the dark active trigger uses input/30 with an
 // input border (tabs.tsx).
 func TestTabsShadcnLine(t *testing.T) {
-	act := "a"
+	act := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Tabs(c, &act, b2hTabs()).Variant("line").Show()
-		Tabs(c, &act, b2hTabs()).Placement(Left).Variant("line").Show()
+		Tabs(c, act, b2hTabs()).Variant("line").Show()
+		Tabs(c, act, b2hTabs()).Placement(Left).Variant("line").Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	d.SetTheme(theme.Shadcn())
 	d.Frame()
 	_ = d.ClickLabel("Beta")
-	if act != "b" {
-		t.Fatalf("line variant click: %q", act)
+	if act.Peek() != "b" {
+		t.Fatalf("line variant click: %q", act.Peek())
 	}
 	dk := theme.Shadcn(theme.Dark()).Components.Tabs
 	if dk.ItemSelectedBorder.A == 0 || dk.ItemSelectedBg == theme.Shadcn().Components.Tabs.ItemSelectedBg {
@@ -372,17 +372,17 @@ func b2hSlide(c *Context) func(int) {
 // TestCarouselOutOfRange: Current outside [0, n) is clamped; n = 0 does
 // not panic.
 func TestCarouselOutOfRange(t *testing.T) {
-	cur := 99
-	neg := -3
-	none := 5
+	cur := NewSignal[int](99)
+	neg := NewSignal[int](-3)
+	none := NewSignal[int](5)
 	d := NewDriver(func(c *Context) {
-		Carousel(c, 3, b2hSlide(c)).Current(&cur).Show()
-		Carousel(c, 3, b2hSlide(c)).Current(&neg).Show()
-		Carousel(c, 0, b2hSlide(c)).Current(&none).Arrows("always").Show()
+		Carousel(c, 3, b2hSlide(c)).Current(cur).Show()
+		Carousel(c, 3, b2hSlide(c)).Current(neg).Show()
+		Carousel(c, 0, b2hSlide(c)).Current(none).Arrows("always").Show()
 	}, DriverOptions{Width: 400, Height: 600})
 	d.Frame()
-	if cur != 2 || neg != 0 {
-		t.Fatalf("clamp: %d %d", cur, neg)
+	if cur.Peek() != 2 || neg.Peek() != 0 {
+		t.Fatalf("clamp: %d %d", cur.Peek(), neg.Peek())
 	}
 }
 
@@ -408,17 +408,17 @@ func TestCarouselDotPlacement(t *testing.T) {
 // TestCarouselDisabledArrows: arrows and indicators do not respond in a
 // disabled scope.
 func TestCarouselDisabledArrows(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		Disabled(c, true, func() {
-			Carousel(c, 3, b2hSlide(c)).Current(&cur).Arrows("always").Show()
+			Carousel(c, 3, b2hSlide(c)).Current(cur).Arrows("always").Show()
 		})
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Frame()
 	_ = d.ClickLabel(ZhCN.Carousel.Next)
 	d.Frame()
-	if cur != 0 {
-		t.Fatalf("disabled arrow moved to %d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("disabled arrow moved to %d", cur.Peek())
 	}
 }
 
@@ -426,10 +426,10 @@ func TestCarouselDisabledArrows(t *testing.T) {
 // dot is hovered (Element trigger); PauseOnHover(false) keeps autoplay
 // running under the pointer.
 func TestCarouselHoverTriggerPause(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	pause := true
 	d := NewDriver(func(c *Context) {
-		w := Carousel(c, 3, b2hSlide(c)).Current(&cur).Trigger("hover")
+		w := Carousel(c, 3, b2hSlide(c)).Current(cur).Trigger("hover")
 		if !pause {
 			w.Autoplay(time.Second).PauseOnHover(false)
 		}
@@ -441,8 +441,8 @@ func TestCarouselHoverTriggerPause(t *testing.T) {
 	r := dot.Bounds
 	d.Move(geom.Pt(r.X+r.W/2, r.Y+r.H/2))
 	d.Frame()
-	if cur != 2 {
-		t.Fatalf("hover trigger: %d", cur)
+	if cur.Peek() != 2 {
+		t.Fatalf("hover trigger: %d", cur.Peek())
 	}
 	pause = false
 	d.Move(geom.Pt(200, 60)) // over the frame
@@ -450,8 +450,8 @@ func TestCarouselHoverTriggerPause(t *testing.T) {
 	d.Advance(1100 * time.Millisecond)
 	d.Frame()
 	d.Frame()
-	if cur != 0 {
-		t.Fatalf("autoplay paused under the pointer: %d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("autoplay paused under the pointer: %d", cur.Peek())
 	}
 }
 
@@ -680,11 +680,11 @@ func TestMasonryLayoutChangedEmpty(t *testing.T) {
 // TestTabsDockLegacy: Dock's strip ignores Defaults("Tabs", ...) and keeps
 // the card height and padding it had before batch 2 at Size(Small).
 func TestTabsDockLegacy(t *testing.T) {
-	act := "zz"
+	act := NewSignal[string]("zz")
 	var dt *TabsW
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("Tabs", Props{"stretch": true, "variant": "line", "tabBarGutter": 40, "tabPlacement": "start", "centered": true}).Body(func() {
-			dt = dockTabs(c, &act, b2hTabs()).Closable().Size(Small).Show()
+			dt = dockTabs(c, act, b2hTabs()).Closable().Size(Small).Show()
 		})
 	}, DriverOptions{Width: 600, Height: 300})
 	d.Frame()
@@ -695,8 +695,8 @@ func TestTabsDockLegacy(t *testing.T) {
 	if dt.cardH() != tk.CardHeight || dt.cardPadH() != 16 {
 		t.Fatalf("dock card %v / %v", dt.cardH(), dt.cardPadH())
 	}
-	if act != "zz" {
-		t.Fatalf("dock active key rewritten: %q", act)
+	if act.Peek() != "zz" {
+		t.Fatalf("dock active key rewritten: %q", act.Peek())
 	}
 }
 
@@ -704,10 +704,10 @@ func TestTabsDockLegacy(t *testing.T) {
 // while autoplay counts: not when hover-paused, not when stopped on the
 // last slide of Loop(false).
 func TestCarouselDotDurationIdle(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	loop := true
 	d := NewDriver(func(c *Context) {
-		Carousel(c, 3, b2hSlide(c)).Current(&cur).Autoplay(time.Second).DotDuration(true).Loop(loop).Height(160).Show()
+		Carousel(c, 3, b2hSlide(c)).Current(cur).Autoplay(time.Second).DotDuration(true).Loop(loop).Height(160).Show()
 	}, DriverOptions{Width: 400, Height: 300, Animations: true})
 	d.Move(geom.Pt(390, 290)) // outside
 	d.Frame()
@@ -720,7 +720,8 @@ func TestCarouselDotDurationIdle(t *testing.T) {
 		t.Fatal("hover-paused autoplay keeps animating")
 	}
 	d.Move(geom.Pt(390, 290))
-	loop, cur = false, 2 // stopped on the last slide
+	loop = false
+	cur.Set(2) // stopped on the last slide
 	d.Settle()
 	if d.NeedsFrame() {
 		t.Fatal("autoplay stopped at the end keeps animating")

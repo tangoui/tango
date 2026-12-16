@@ -334,12 +334,12 @@ func TestSchemaFormLayouts(t *testing.T) {
 		{Key: "amount", Label: "Amount", Group: "Money", ValueType: ValueDigit},
 	}
 	lt := SchemaLayoutForm
-	open := false
+	open := NewSignal[bool](false)
 	vals := ProValues{}
 	var sf *SchemaFormW
 	finished := 0
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 1000, 700, func(c *Context) {
-		sf = SchemaForm(c, schema).LayoutType(lt).Values(&vals).Open(&open).Title("Edit").
+		sf = SchemaForm(c, schema).LayoutType(lt).Values(&vals).Open(open).Title("Edit").
 			OnFinish(func(v ProValues, done func(error)) { finished++; done(nil) }).Show()
 	})
 	// Form: groups become ProFormGroup titles.
@@ -352,12 +352,12 @@ func TestSchemaFormLayouts(t *testing.T) {
 	if pro3HasText(d, "Edit") {
 		t.Fatal("closed modal shown")
 	}
-	open = true
+	open.Set(true)
 	d.Settle()
 	d.EnableAccessibility()
 	d.Frame()
 	mustNode(t, d, a11y.RoleDialog, "Edit")
-	open = false
+	open.Set(false)
 	// StepsForm: one step per group.
 	lt = SchemaLayoutStepsForm
 	d.Settle()
@@ -391,11 +391,11 @@ func TestProLayoutAutoBreadcrumbAndHooks(t *testing.T) {
 	for _, th := range []func() *theme.Theme{func() *theme.Theme { return theme.AntDesign() }, func() *theme.Theme { return theme.Shadcn() }} {
 		menu := []MenuItem{{Key: "home", Label: "Home"}, {Key: "sys", Label: "System", Children: []MenuItem{
 			{Key: "users", Label: "Users"}, {Key: "roles", Label: "Roles"}}}}
-		sel := "users"
+		sel := NewSignal("users")
 		hdrCalls, menuHdr := 0, 0
 		clicked := ""
 		d := NewDriver(func(c *Context) {
-			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: &sel, AutoBreadcrumb: true,
+			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: sel, AutoBreadcrumb: true,
 				MenuItemRender: func(it MenuItem) MenuItem {
 					if it.Key == "roles" {
 						it.Label = "Roles*"
@@ -435,17 +435,17 @@ func TestProLayoutAutoBreadcrumbAndHooks(t *testing.T) {
 	}
 	// Clicking an ancestor that is a menu item selects it.
 	menu := []MenuItem{{Key: "dash", Label: "Dash", Children: []MenuItem{{Key: "a", Label: "A"}}}, {Key: "b", Label: "B"}}
-	sel := "a"
+	sel := NewSignal("a")
 	d := NewDriver(func(c *Context) {
-		ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: &sel, AutoBreadcrumb: true, Layout: "top",
+		ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: sel, AutoBreadcrumb: true, Layout: "top",
 			BreadcrumbRender: func(items []BreadcrumbItem) []BreadcrumbItem {
 				// "B" as a clickable ancestor of the page.
-				return append([]BreadcrumbItem{{Label: "Back to B", OnClick: func() { sel = "b" }}}, items...)
+				return append([]BreadcrumbItem{{Label: "Back to B", OnClick: func() { sel.Set("b") }}}, items...)
 			}}, func() { Text(c, "page") })
 	}, DriverOptions{Width: 1200, Height: 600})
 	d.Settle()
-	if err := d.ClickLabel("Back to B"); err != nil || sel != "b" {
-		t.Fatalf("crumb click: %v %q", err, sel)
+	if err := d.ClickLabel("Back to B"); err != nil || sel.Peek() != "b" {
+		t.Fatalf("crumb click: %v %q", err, sel.Peek())
 	}
 }
 
@@ -457,9 +457,9 @@ func TestProLayoutNoFixSiderbar(t *testing.T) {
 			for i := 0; i < 3; i++ {
 				items = append(items, MenuItem{Key: string(rune('a' + i)), Label: "Item " + string(rune('A'+i))})
 			}
-			sel := "a"
+			sel := NewSignal("a")
 			d := NewDriver(func(c *Context) {
-				ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: items, Selected: &sel, Layout: mode, NoFixSiderbar: nofix}, func() {
+				ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: items, Selected: sel, Layout: mode, NoFixSiderbar: nofix}, func() {
 					Column(c, func() { Text(c, "tall page") }, layout.H(2000))
 				})
 			}, DriverOptions{Width: 1000, Height: 500, Theme: th()})
@@ -499,9 +499,9 @@ func TestProLayoutNoFixSiderbar(t *testing.T) {
 func TestProCardActions(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
 		hits := 0
-		folded := false
+		folded := NewSignal[bool](false)
 		d := pro2Driver(th, 600, 400, func(c *Context) {
-			ProCard(c, "Card").Collapsed(&folded).Actions(
+			ProCard(c, "Card").Collapsed(folded).Actions(
 				func() {
 					if CardAction(c, icon.Edit, "Edit").Clicked() {
 						hits++
@@ -521,7 +521,7 @@ func TestProCardActions(t *testing.T) {
 		d.EnableAccessibility()
 		d.Frame()
 		mustNode(t, d, a11y.RoleToolbar, ZhCN.A11y.Toolbar)
-		folded = true
+		folded.Set(true)
 		d.Settle()
 		if pro3HasText(d, "More") {
 			t.Fatal("actions shown while folded")

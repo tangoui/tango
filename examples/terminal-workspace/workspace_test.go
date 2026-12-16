@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"github.com/tangoui/tango/ui"
 	"testing"
 )
 
@@ -9,7 +10,7 @@ func testWorkspace() (*workspace, map[string]int) {
 	closed := map[string]int{}
 	w := &workspace{openSession: func(id string) (*session, error) {
 		return &session{id: id, closeConn: func() error { closed[id]++; return nil }}, nil
-	}}
+	}, activeTabID: ui.NewSignal[string]("")}
 	return w, closed
 }
 

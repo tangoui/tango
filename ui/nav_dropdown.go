@@ -1021,7 +1021,7 @@ type DropdownW struct {
 	id       ID
 	clicked  string
 	changed  bool
-	openPtr  *bool
+	openPtr  *Signal[bool]
 	source   string // what last opened or closed the menu ("trigger" | "menu")
 
 	enter, leave  time.Duration // hover trigger delays
@@ -1029,7 +1029,7 @@ type DropdownW struct {
 	autoFocus     bool
 	keepOpen      bool // HideOnClick(false)
 	wrap          func(menu func())
-	checks        map[string]*bool
+	checks        map[string]*Signal[bool]
 	radios        []dropdownRadio
 
 	// Button form.
@@ -1042,7 +1042,7 @@ type DropdownW struct {
 
 // dropdownRadio binds a group of Dropdown items to one value.
 type dropdownRadio struct {
-	val  *string
+	val  *Signal[string]
 	keys []string
 }
 
@@ -1108,9 +1108,9 @@ func (d *DropdownW) PopupRender(fn func(menu func())) *DropdownW { d.wrap = fn; 
 // DropdownMenuCheckboxItem): a check mark shows its state and choosing it
 // toggles *on (Clicked still reports the key). The panel reserves an
 // indicator column for it.
-func (d *DropdownW) Check(key string, on *bool) *DropdownW {
+func (d *DropdownW) Check(key string, on *Signal[bool]) *DropdownW {
 	if d.checks == nil {
-		d.checks = map[string]*bool{}
+		d.checks = map[string]*Signal[bool]{}
 	}
 	d.checks[key] = on
 	return d
@@ -1119,7 +1119,7 @@ func (d *DropdownW) Check(key string, on *bool) *DropdownW {
 // Radio makes the items keyed keys a radio group bound to value (shadcn
 // DropdownMenuRadioGroup): the item whose key equals *value shows a dot and
 // choosing an item stores its key.
-func (d *DropdownW) Radio(value *string, keys ...string) *DropdownW {
+func (d *DropdownW) Radio(value *Signal[string], keys ...string) *DropdownW {
 	d.radios = append(d.radios, dropdownRadio{val: value, keys: keys})
 	return d
 }
@@ -1138,12 +1138,12 @@ func (d *DropdownW) marks() *navMarks {
 	return &navMarks{color: tk.IndicatorColor, size: tk.IndicatorSize, width: tk.IndicatorWidth,
 		of: func(it MenuItem) (navMarkKind, bool) {
 			if v, ok := d.checks[it.Key]; ok {
-				return navMarkCheck, v != nil && *v
+				return navMarkCheck, v != nil && v.Get(d.c)
 			}
 			for _, g := range d.radios {
 				for _, k := range g.keys {
 					if k == it.Key {
-						return navMarkRadio, g.val != nil && *g.val == k
+						return navMarkRadio, g.val != nil && g.val.Get(d.c) == k
 					}
 				}
 			}
@@ -1154,13 +1154,13 @@ func (d *DropdownW) marks() *navMarks {
 // choose applies a chosen item to its check or radio binding.
 func (d *DropdownW) choose(key string) {
 	if v, ok := d.checks[key]; ok && v != nil {
-		*v = !*v
+		v.Set(!v.Get(d.c))
 		return
 	}
 	for _, g := range d.radios {
 		for _, k := range g.keys {
 			if k == key && g.val != nil {
-				*g.val = k
+				g.val.Set(k)
 				return
 			}
 		}
@@ -1190,7 +1190,7 @@ func (d *DropdownW) MinWidth(px float32) *DropdownW { d.minW = px; return d }
 func (d *DropdownW) MaxHeight(px float32) *DropdownW { d.maxH = px; return d }
 
 // Open binds the open state.
-func (d *DropdownW) Open(open *bool) *DropdownW { d.openPtr = open; return d }
+func (d *DropdownW) Open(open *Signal[bool]) *DropdownW { d.openPtr = open; return d }
 
 // Primary styles the Button form as primary.
 func (d *DropdownW) Primary() *DropdownW { d.primary = true; return d }
@@ -1244,7 +1244,7 @@ func (d *DropdownW) setOpen(v bool) {
 		}
 	}
 	if d.openPtr != nil {
-		*d.openPtr = v
+		d.openPtr.Set(v)
 	}
 }
 
@@ -1258,8 +1258,8 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 	b.Body(trigger)
 	d.id = b.n.id
 	d.st = State[dropdownState](c, b.n.id, nil)
-	if d.openPtr != nil && *d.openPtr != d.st.open {
-		d.st.open = *d.openPtr
+	if d.openPtr != nil && d.openPtr.Get(d.c) != d.st.open {
+		d.st.open = d.openPtr.Get(d.c)
 	}
 	disabled := d.disabled || b.n.disabled
 	// The trigger is announced as a popup button: a focusable control

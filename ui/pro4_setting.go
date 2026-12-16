@@ -116,14 +116,14 @@ type SettingDrawerW struct {
 
 	c         *Context
 	s         *ProSettings
-	open      *bool
+	open      *Signal[bool]
 	trigger   bool
 	colors    []theme.Color
 	hideItems map[string]bool
 	changed   bool
 }
 
-type pro4DrawerState struct{ open bool }
+type pro4DrawerState struct{ open *Signal[bool] }
 
 // SettingDrawer starts the settings drawer editing *s; chain options, then
 // Show.
@@ -141,7 +141,7 @@ func SettingDrawer(c *Context, s *ProSettings) *SettingDrawerW {
 }
 
 // Open binds the open state (otherwise the drawer keeps its own).
-func (w *SettingDrawerW) Open(v *bool) *SettingDrawerW { w.open = v; return w }
+func (w *SettingDrawerW) Open(v *Signal[bool]) *SettingDrawerW { w.open = v; return w }
 
 // NoTrigger hides the floating button (open it with Open).
 func (w *SettingDrawerW) NoTrigger() *SettingDrawerW { w.trigger = false; return w }
@@ -159,15 +159,15 @@ func (w *SettingDrawerW) Show() *SettingDrawerW {
 	t := c.Locale().SettingDrawer
 	open := w.open
 	if open == nil {
-		open = &State[pro4DrawerState](c, hashID(c.scope, "setting-drawer"), nil).open
+		open = State[pro4DrawerState](c, hashID(c.scope, "setting-drawer"), func() pro4DrawerState { return pro4DrawerState{open: NewSignal[bool](false)} }).open
 	}
 	if w.trigger {
 		if FloatButton(c).Icon(icon.Setting).A11yLabel(t.Open).Tooltip(t.Title).Clicked() {
-			*open = !*open
+			open.Set(!open.Get(w.c))
 			c.invalid = true
 		}
 	}
-	if !*open {
+	if !open.Get(w.c) {
 		return w
 	}
 	Drawer(c, open, t.Title).Size(300).Body(func() {

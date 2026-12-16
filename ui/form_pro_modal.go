@@ -12,7 +12,7 @@ type ModalFormW struct {
 	_ [0]func()
 
 	c        *Context
-	open     *bool
+	open     *Signal[bool]
 	title    string
 	fields   []ProField
 	vals     *ProValues
@@ -37,7 +37,7 @@ type modalFormState struct {
 //
 // ConfigProvider.Defaults("ModalForm" / "DrawerForm", ...) keys: "width",
 // "columns" (number).
-func ModalForm(c *Context, open *bool, title string, fields []ProField) *ModalFormW {
+func ModalForm(c *Context, open *Signal[bool], title string, fields []ProField) *ModalFormW {
 	return (needShow(c, &ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, width: 800, keep: true})).defaults("ModalForm")
 }
 
@@ -53,7 +53,7 @@ func (m *ModalFormW) defaults(comp string) *ModalFormW {
 
 // DrawerForm is ModalForm in a right-side drawer (Ant Design Pro
 // DrawerForm).
-func DrawerForm(c *Context, open *bool, title string, fields []ProField) *ModalFormW {
+func DrawerForm(c *Context, open *Signal[bool], title string, fields []ProField) *ModalFormW {
 	return (needShow(c, &ModalFormW{c: c, open: open, title: title, fields: fields, cols: 1, drawer: true, width: 800, keep: true})).defaults("DrawerForm")
 }
 
@@ -96,7 +96,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 	if m.vals == nil {
 		m.vals = State[ProValues](c, hashID(c.scope, "modal-form-vals", m.title), func() ProValues { return ProValues{} })
 	}
-	if *m.open && !st.initialized {
+	if m.open.Get(m.c) && !st.initialized {
 		st.initialized = true
 		if *m.vals == nil {
 			*m.vals = ProValues{}
@@ -104,10 +104,10 @@ func (m *ModalFormW) Show() *ModalFormW {
 		proInitial(m.fields, *m.vals)
 		st.initial = (*m.vals).Clone()
 	}
-	if !*m.open && st.wasOpen && !m.keep {
+	if !m.open.Get(m.c) && st.wasOpen && !m.keep {
 		*m.vals = st.initial.Clone()
 	}
-	st.wasOpen = *m.open
+	st.wasOpen = m.open.Get(m.c)
 	var pf *ProFormW
 	form := func() {
 		pf = ProForm(c, m.fields).Values(m.vals).Columns(m.cols).NoSubmitter().Readonly(m.readonly)
@@ -122,7 +122,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 		st.busy = pf.Submitting()
 		if pf.Finished() {
 			m.finished = true
-			*m.open = false
+			m.open.Set(false)
 			c.invalid = true
 		}
 	}
@@ -133,7 +133,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 		}
 		d.Footer(func() {
 			if Button(c, loc.Cancel).Clicked() {
-				*m.open = false
+				m.open.Set(false)
 				c.invalid = true
 			}
 			if !m.readonly && Button(c, loc.OK).Primary().Loading(st.busy).Clicked() {
@@ -151,7 +151,7 @@ func (m *ModalFormW) Show() *ModalFormW {
 	md.Body(func() { Column(c, form, layout.Padding(geom.Insets{Top: 12})) })
 	if md.Ok() {
 		if m.readonly {
-			*m.open = false
+			m.open.Set(false)
 		} else {
 			st.submit = true
 		}

@@ -11,24 +11,36 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var fb2 = struct {
-	modal, dialog, centered, full bool
-	drawer, child, top, left      bool
-	loading                       bool
-	region                        *ui.Signal[bool]
-	resize                        bool
-	resizeSize                    float32
-}{region: ui.NewSignal[bool](false)}
+type feedbackDemoState struct {
+	modal      *ui.Signal[bool]
+	dialog     *ui.Signal[bool]
+	centered   *ui.Signal[bool]
+	full       *ui.Signal[bool]
+	drawer     *ui.Signal[bool]
+	child      *ui.Signal[bool]
+	top        *ui.Signal[bool]
+	left       *ui.Signal[bool]
+	resize     *ui.Signal[bool]
+	region     *ui.Signal[bool]
+	loading    bool
+	resizeSize *ui.Signal[float32]
+}
+
+var fb2 feedbackDemoState
 
 func resetFb2() {
-	fb2 = struct {
-		modal, dialog, centered, full bool
-		drawer, child, top, left      bool
-		loading                       bool
-		region                        *ui.Signal[bool]
-		resize                        bool
-		resizeSize                    float32
-	}{region: ui.NewSignal(true), resizeSize: 420}
+	fb2 = feedbackDemoState{
+		modal:    ui.NewSignal(false),
+		dialog:   ui.NewSignal(false),
+		centered: ui.NewSignal(false),
+		full:     ui.NewSignal(false),
+		drawer:   ui.NewSignal(false),
+		child:    ui.NewSignal(false),
+		top:      ui.NewSignal(false),
+		left:     ui.NewSignal(false),
+		resize:   ui.NewSignal(false),
+		region:   ui.NewSignal(true), resizeSize: ui.NewSignal(float32(420)),
+	}
 }
 
 func init() { resetFb2() }
@@ -127,27 +139,27 @@ func modalPage(c *ui.Context) {
 	navDemo(c, "基础 / 垂直居中 / 自定义页脚", "", func() {
 		ui.Row(c, func() {
 			if ui.Button(c, "打开对话框").Clicked() {
-				fb2.modal = true
+				fb2.modal.Set(true)
 			}
 			if ui.Button(c, "垂直居中").Clicked() {
-				fb2.centered = true
+				fb2.centered.Set(true)
 			}
 		}, layout.Gap(8))
-		ui.Modal(c, &fb2.modal, "基础对话框").Body(func() {
+		ui.Modal(c, fb2.modal, "基础对话框").Body(func() {
 			ui.Text(c, "对话框的内容……")
 			ui.Text(c, "支持任意组件。")
 		})
-		ui.Modal(c, &fb2.centered, "垂直居中的对话框").Centered().Footer(func() {
+		ui.Modal(c, fb2.centered, "垂直居中的对话框").Centered().Footer(func() {
 			if ui.Button(c, "知道了").Primary().Clicked() {
-				fb2.centered = false
+				fb2.centered.Set(false)
 			}
 		}).Body(func() { ui.Text(c, "Centered() 使对话框在窗口中垂直居中。") })
 	})
 	navDemo(c, "可拖动 / 全屏切换", "拖动标题栏移动对话框；右上角按钮切换全屏。", func() {
 		if ui.Button(c, "可拖动对话框").Primary().Clicked() {
-			fb2.dialog = true
+			fb2.dialog.Set(true)
 		}
-		ui.Modal(c, &fb2.dialog, "可拖动的对话框").Draggable().FullscreenToggle().Fullscreen(&fb2.full).Body(func() {
+		ui.Modal(c, fb2.dialog, "可拖动的对话框").Draggable().FullscreenToggle().Fullscreen(fb2.full).Body(func() {
 			ui.Text(c, "按住标题栏拖动对话框。")
 			ui.Text(c, "对话框内容可以是任意组件。")
 		})
@@ -159,36 +171,36 @@ func drawerPage(c *ui.Context) {
 	navDemo(c, "四个方向与多层嵌套", "子抽屉打开时父抽屉向左推开；Extra 放置标题栏右侧操作。", func() {
 		ui.Row(c, func() {
 			if ui.Button(c, "右侧 + 嵌套").Primary().Clicked() {
-				fb2.drawer = true
+				fb2.drawer.Set(true)
 			}
 			if ui.Button(c, "左侧").Clicked() {
-				fb2.left = true
+				fb2.left.Set(true)
 			}
 			if ui.Button(c, "顶部").Clicked() {
-				fb2.top = true
+				fb2.top.Set(true)
 			}
 		}, layout.Gap(8))
-		ui.Drawer(c, &fb2.drawer, "一级抽屉").Size(460).Extra(func() { ui.Button(c, "更多").Small() }).
+		ui.Drawer(c, fb2.drawer, "一级抽屉").Size(460).Extra(func() { ui.Button(c, "更多").Small() }).
 			Footer(func() {
 				ui.Button(c, "取消")
 				ui.Button(c, "确定").Primary()
 			}).Body(func() {
 			if ui.Button(c, "打开二级抽屉").Clicked() {
-				fb2.child = true
+				fb2.child.Set(true)
 			}
-			ui.Drawer(c, &fb2.child, "二级抽屉").Size(320).Body(func() { ui.Text(c, "二级抽屉内容") })
+			ui.Drawer(c, fb2.child, "二级抽屉").Size(320).Body(func() { ui.Text(c, "二级抽屉内容") })
 		})
-		ui.Drawer(c, &fb2.left, "左侧抽屉").Placement(ui.DrawerLeft).Body(func() { ui.Text(c, "从左侧滑出") })
-		ui.Drawer(c, &fb2.top, "顶部抽屉").Placement(ui.DrawerTop).Size(200).Body(func() { ui.Text(c, "从顶部滑出") })
+		ui.Drawer(c, fb2.left, "左侧抽屉").Placement(ui.DrawerLeft).Body(func() { ui.Text(c, "从左侧滑出") })
+		ui.Drawer(c, fb2.top, "顶部抽屉").Placement(ui.DrawerTop).Size(200).Body(func() { ui.Text(c, "从顶部滑出") })
 	})
 	navDemo(c, "拖动边缘调整大小", "Resizable 让面向页面的边缘可拖动（也可聚焦后用方向键调整）；SizeLimits 限定范围，BindSize 绑定当前宽度。", func() {
 		ui.Row(c, func() {
 			if ui.Button(c, "可调整宽度的抽屉").Clicked() {
-				fb2.resize = true
+				fb2.resize.Set(true)
 			}
-			ui.Text(c, fmt.Sprintf("当前宽度 %.0fpx", fb2.resizeSize)).Secondary()
+			ui.Text(c, fmt.Sprintf("当前宽度 %.0fpx", fb2.resizeSize.Get(c))).Secondary()
 		}, layout.Gap(12), layout.Middle())
-		ui.Drawer(c, &fb2.resize, "可调整宽度").Resizable(true).SizeLimits(280, 720).BindSize(&fb2.resizeSize).
+		ui.Drawer(c, fb2.resize, "可调整宽度").Resizable(true).SizeLimits(280, 720).BindSize(fb2.resizeSize).
 			Body(func() { ui.Text(c, "拖动左侧边缘调整宽度。") })
 	})
 	ui.Gap(c, 360)

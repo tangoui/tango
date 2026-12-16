@@ -52,10 +52,10 @@ func TestDataCountdownFinishesOnce(t *testing.T) {
 }
 
 func TestDataCarouselArrowsAndAutoplay(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(&cur).Arrows("always").Autoplay(time.Second).Show()
+			Carousel(c, 3, func(i int) { Text(c, "slide") }).Current(cur).Arrows("always").Autoplay(time.Second).Show()
 		}, layout.W(400))
 	}, DriverOptions{})
 	d.Settle()
@@ -65,21 +65,21 @@ func TestDataCarouselArrowsAndAutoplay(t *testing.T) {
 		t.Fatal("next arrow missing")
 	}
 	d.Click(r.Center())
-	if cur != 1 {
-		t.Fatalf("after next: cur=%d", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("after next: cur=%d", cur.Peek())
 	}
 	r, _ = d.Find("上一张")
 	d.Click(r.Center())
 	d.Click(r.Center())
-	if cur != 2 {
-		t.Fatalf("prev should wrap to 2, got %d", cur)
+	if cur.Peek() != 2 {
+		t.Fatalf("prev should wrap to 2, got %d", cur.Peek())
 	}
 	// Autoplay: move the pointer away and let time pass.
 	d.Move(geom.Pt(900, 700))
 	d.Advance(1100 * time.Millisecond)
 	d.Frame()
-	if cur != 0 {
-		t.Fatalf("autoplay should wrap to 0, got %d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("autoplay should wrap to 0, got %d", cur.Peek())
 	}
 }
 
@@ -106,7 +106,8 @@ func TestDataPopoverClickOpenClose(t *testing.T) {
 }
 
 func TestDataTourSteps(t *testing.T) {
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var ids [2]ID
 	finished, closed := false, false
 	d := NewDriver(func(c *Context) {
@@ -114,7 +115,7 @@ func TestDataTourSteps(t *testing.T) {
 			ids[0] = Button(c, "A").ID()
 			ids[1] = Button(c, "B").ID()
 		}, layout.Pad(40), layout.Gap(8))
-		tw := Tour(c, &open, &cur, []TourStep{{Target: ids[0], Title: "一"}, {Target: ids[1], Title: "二"}}).Show()
+		tw := Tour(c, open, cur, []TourStep{{Target: ids[0], Title: "一"}, {Target: ids[1], Title: "二"}}).Show()
 		finished = finished || tw.Finished()
 		closed = closed || tw.Closed()
 	}, DriverOptions{})
@@ -124,25 +125,26 @@ func TestDataTourSteps(t *testing.T) {
 	if err := d.ClickLabel("下一步"); err != nil {
 		t.Fatal(err)
 	}
-	if cur != 1 {
-		t.Fatalf("cur=%d after next", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("cur=%d after next", cur.Peek())
 	}
 	if err := d.ClickLabel("上一步"); err != nil {
 		t.Fatal(err)
 	}
-	if cur != 0 {
-		t.Fatalf("cur=%d after prev", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("cur=%d after prev", cur.Peek())
 	}
 	d.ClickLabel("下一步")
 	d.ClickLabel("结束导览")
-	if open || !finished {
-		t.Fatalf("tour should finish: open=%v finished=%v", open, finished)
+	if open.Peek() || !finished {
+		t.Fatalf("tour should finish: open=%v finished=%v", open.Peek(), finished)
 	}
-	open, cur = true, 0
+	open.Set(true)
+	cur.Set(0)
 	d.Settle()
 	d.Key(input.KeyEscape, 0)
-	if open || !closed {
-		t.Fatalf("escape should close: open=%v closed=%v", open, closed)
+	if open.Peek() || !closed {
+		t.Fatalf("escape should close: open=%v closed=%v", open.Peek(), closed)
 	}
 }
 
@@ -184,14 +186,14 @@ func TestDataCalendarPickAndYear(t *testing.T) {
 }
 
 func TestDataTypographyCopyEditExpand(t *testing.T) {
-	s := "hello"
-	open := false
+	s := NewSignal[string]("hello")
+	open := NewSignal[bool](false)
 	long := "一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十一二三四五六七八九十"
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			Row(c, func() { Text(c, "copy me").Copyable() })
-			Row(c, func() { Text(c, s).Editable(&s) })
-			Paragraph(c, long).Lines(1).Expandable(&open)
+			Row(c, func() { Text(c, s.Get(c)).Editable(s) })
+			Paragraph(c, long).Lines(1).Expandable(open)
 		}, layout.W(300), layout.Pad(20))
 	}, DriverOptions{})
 	d.Settle()
@@ -209,8 +211,8 @@ func TestDataTypographyCopyEditExpand(t *testing.T) {
 	d.Type(" world")
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if s != "hello world" {
-		t.Fatalf("edited value %q", s)
+	if s.Peek() != "hello world" {
+		t.Fatalf("edited value %q", s.Peek())
 	}
 	// Expand: the link sits at the end of the single visible line.
 	pr, _ := d.Find(long)
@@ -219,7 +221,7 @@ func TestDataTypographyCopyEditExpand(t *testing.T) {
 	}
 	d.Click(geom.Pt(pr.Right()-10, pr.Y+pr.H/2))
 	d.Settle()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("expand link should open the paragraph")
 	}
 	pr, _ = d.Find(long)

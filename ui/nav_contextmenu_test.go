@@ -100,9 +100,9 @@ func TestMenuShortcutColumn(t *testing.T) {
 func TestMenuShortcutSubmenu(t *testing.T) {
 	th := theme.AntDesign()
 	th.Components.Menu.PopupShortcutColor = theme.Hex("#123456")
-	sel := ""
+	sel := NewSignal[string]("")
 	items := []MenuItem{{Key: "f", Label: "File", Children: []MenuItem{{Key: "s", Label: "Save", Shortcut: "Ctrl+S"}}}}
-	d := NewDriver(func(c *Context) { Menu(c, items, &sel).Mode(MenuVertical).Width(160).Show() },
+	d := NewDriver(func(c *Context) { Menu(c, items, sel).Mode(MenuVertical).Width(160).Show() },
 		DriverOptions{Width: 600, Height: 400, Theme: th})
 	d.Settle()
 	d.Move(mustFind(t, d, "File").Center())

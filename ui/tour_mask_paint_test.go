@@ -153,7 +153,8 @@ func TestTourMaskPixelEquivalenceGPU(t *testing.T) { testTourMaskEquivalence(t, 
 func tourMaskOps(t *testing.T, scale float32, target bool, holeR float32) []paint.Op {
 	t.Helper()
 	maskCol := color.NRGBA{1, 2, 3, 115}
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		var id ID
 		Column(c, func() {
@@ -165,7 +166,7 @@ func tourMaskOps(t *testing.T, scale float32, target bool, holeR float32) []pain
 		if target {
 			step.Target = id
 		}
-		Tour(c, &open, &cur, []TourStep{step}).MaskColor(maskCol).GapRadius(holeR).Gap(6.3).Show()
+		Tour(c, open, cur, []TourStep{step}).MaskColor(maskCol).GapRadius(holeR).Gap(6.3).Show()
 	}, DriverOptions{Width: 800, Height: 600, Scale: scale})
 	d.Settle()
 	d.Settle()
@@ -231,13 +232,14 @@ func TestTourMaskOpShape(t *testing.T) {
 // a geometry change rebuilds them.
 func TestTourMaskOpsCached(t *testing.T) {
 	maskCol := color.NRGBA{1, 2, 3, 115}
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	d := NewDriver(func(c *Context) {
 		var id ID
 		Column(c, func() {
 			id = Button(c, "Target").ID()
 		}, layout.Pad(37.3))
-		Tour(c, &open, &cur, []TourStep{{Target: id, Title: "one"}}).MaskColor(maskCol).GapRadius(6).Show()
+		Tour(c, open, cur, []TourStep{{Target: id, Title: "one"}}).MaskColor(maskCol).GapRadius(6).Show()
 	}, DriverOptions{Width: 800, Height: 600})
 	paths := func() []*paint.Path {
 		var ps []*paint.Path

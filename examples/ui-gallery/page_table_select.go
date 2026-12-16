@@ -12,7 +12,8 @@ func init() {
 	tbPage("TableSelect", "Table 表格 · 选择与操作", 102, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(46)
 		sel := []string{"r2", "r5", "r13"} // r13 lives on page 2: kept across pages
-		page, size := 1, 5
+		page := ui.NewSignal[int](1)
+		size := ui.NewSignal[int](5)
 		single := []int{1}
 		var clicked = -1
 		return func(c *ui.Context) {
@@ -37,7 +38,7 @@ func init() {
 						RowKey(func(i int) string { return fmt.Sprint("r", data[i].id) }).
 						SelectedKeys(&sel).
 						SelectDisabled(func(i int) bool { return data[i].status == "closed" }).
-						Pagination(&page, &size).
+						Pagination(page, size).
 						Size(ui.Middle).
 						Show()
 				})

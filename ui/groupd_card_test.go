@@ -10,14 +10,14 @@ import (
 
 func TestCardTabs(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
-		active := "a"
+		active := NewSignal[string]("a")
 		changed := 0
 		extraShown := false
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
-				cw := Card(c, "Projects").Tabs(&active, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).
+				cw := Card(c, "Projects").Tabs(active, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).
 					TabBarExtra(func() { extraShown = true; Link(c, "All") }).Body(func() {
-					Text(c, "content-"+active)
+					Text(c, "content-"+active.Get(c))
 				})
 				if cw.TabChanged() {
 					changed++
@@ -42,17 +42,17 @@ func TestCardTabs(t *testing.T) {
 			t.Fatalf("%s: body is not the tab panel", th.Name)
 		}
 		d.ClickLabel("Beta")
-		if active != "b" || changed != 1 {
-			t.Fatalf("%s: active %q changed %d", th.Name, active, changed)
+		if active.Peek() != "b" || changed != 1 {
+			t.Fatalf("%s: active %q changed %d", th.Name, active.Peek(), changed)
 		}
 		if _, ok := d.FindText("content-b"); !ok {
 			t.Fatalf("%s: content did not switch", th.Name)
 		}
 	}
 	// Without a title the tabs are the header.
-	active := "x"
+	active := NewSignal[string]("x")
 	d := driver(func(c *Context) {
-		Card(c, "").Tabs(&active, []TabItem{{Key: "x", Label: "Only"}}).Body(func() { Text(c, "body") })
+		Card(c, "").Tabs(active, []TabItem{{Key: "x", Label: "Only"}}).Body(func() { Text(c, "body") })
 	})
 	d.Settle()
 	if _, ok := d.Find("Only"); !ok {

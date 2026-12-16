@@ -362,14 +362,16 @@ func (d *DockW) group(g *DockNode, share float64) {
 		hdr.Bg(tk.HeaderBg)
 		hdr.n.ln.Align = layout.AlignEnd
 		geo.header, geo.hdrN = hdr.n.id, hdr.n
+		active := draftSignal(g.Active)
 		var tb *TabsW
 		hdr.Body(func() {
-			tb = dockTabs(c, &g.Active, items).Closable().Size(Small).NoMargin().Draggable().
+			tb = dockTabs(c, active, items).Closable().Size(Small).NoMargin().Draggable().
 				TabBarStyle(layout.Grow(1), layout.MinW(0))
 			tb.drag.hook = &dockHook{d: d, group: gid}
 			tb.drag.dim = tk.HeaderBg
 			tb.Extra(func() { d.actions(g, multi, maxed) })
 			tb.Show()
+			g.Active = active.Peek()
 		})
 		focused := multi && d.l.Focus == gid
 		hdr.PaintOver(func(l *paint.List, r geom.Rect) {

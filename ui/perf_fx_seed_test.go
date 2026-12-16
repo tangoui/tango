@@ -136,7 +136,7 @@ func init() {
 			Name:    "Modal",
 			Overlay: true,
 			Build: func(c *Context) {
-				open := State(c, perfModalID, func() bool { return true })
+				open := fixtureSignal(c, perfModalID, func() bool { return true })
 				Modal(c, open, "新建规则").Width(560).Body(func() {
 					Text(c, "对话框的内容：规则名称、类型与负责人。")
 					Text(c, "Modal supports any component inside.")
@@ -146,7 +146,7 @@ func init() {
 				if i%2 == 0 {
 					r.D.Key(input.KeyEscape, 0)
 				} else {
-					*State(r.D.r.c, perfModalID, func() bool { return true }) = true
+					fixtureSignal(r.D.r.c, perfModalID, func() bool { return true }).Set(true)
 					r.D.r.Invalidate()
 					perfSettle(r)
 				}

@@ -12,12 +12,15 @@ import (
 // dropdown and in pop-out submenus (shadcn DropdownMenuLabel + separator,
 // Ant group title, Element item-group title).
 
-var shad2cDD struct {
+var shad2cDD = struct {
 	clicked string
-	menu    string
-}
+	menu    *ui.Signal[string]
+}{menu: ui.NewSignal[string]("")}
 
-func shad2cDDReset() { shad2cDD.clicked, shad2cDD.menu = "", "profile" }
+func shad2cDDReset() {
+	shad2cDD.clicked = ""
+	shad2cDD.menu.Set("profile")
+}
 
 var shad2cGroupItems = []ui.MenuItem{
 	{Key: "account", Label: "我的账户", Group: true, Children: []ui.MenuItem{
@@ -50,7 +53,7 @@ func shad2cDropdownPage(c *ui.Context) {
 			{Key: "home", Label: "首页", Icon: icon.Home},
 			{Key: "user", Label: "用户", Icon: icon.User, Children: shad2cGroupItems[:2]},
 		}
-		ui.Column(c, func() { ui.Menu(c, items, &shad2cDD.menu).Mode(ui.MenuVertical).Width(200).Show() }, layout.W(200))
+		ui.Column(c, func() { ui.Menu(c, items, shad2cDD.menu).Mode(ui.MenuVertical).Width(200).Show() }, layout.W(200))
 		ui.Column(c, func() {}, layout.H(260))
 	})
 }

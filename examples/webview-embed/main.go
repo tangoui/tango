@@ -39,15 +39,16 @@ var (
 	listBox            *ui.ScrollBox
 	menuPanel          ui.ID
 
-	menuOpen, modalOpen bool
-	showInline          = true
-	pageClicks, sent    int
-	pageFocus           string // last element focused in the main page
-	pageKeys            int    // trusted key events seen by the main page
-	afterID, beforeID   ui.ID
-	afterFocused        bool
-	loaded              = map[string]bool{}
-	inlineClosed        bool
+	menuOpen          bool
+	modalOpen         = ui.NewSignal[bool](false)
+	showInline        = true
+	pageClicks, sent  int
+	pageFocus         string // last element focused in the main page
+	pageKeys          int    // trusted key events seen by the main page
+	afterID, beforeID ui.ID
+	afterFocused      bool
+	loaded            = map[string]bool{}
+	inlineClosed      bool
 
 	// Requests from the smoke script, applied by the page function.
 	scrollReq = -1.0
@@ -69,7 +70,7 @@ func page(c *ui.Context) {
 			}
 			ui.Tooltip(c, "自绘 Tooltip：与网页重叠时网页冻结成截图", func() { ui.Button(c, "悬停提示") })
 			if ui.Button(c, "对话框").Clicked() {
-				modalOpen = true
+				modalOpen.Set(true)
 			}
 			if ui.Button(c, "列表里的 WebView").Clicked() {
 				showInline = !showInline
@@ -143,7 +144,7 @@ func page(c *ui.Context) {
 		focusReq = 0
 	}
 
-	ui.Modal(c, &modalOpen, "自绘对话框").Body(func() {
+	ui.Modal(c, modalOpen, "自绘对话框").Body(func() {
 		ui.Text(c, "对话框和遮罩盖住两个 WebView：它们暂时换成截图，关闭后恢复原生视图。")
 	})
 }

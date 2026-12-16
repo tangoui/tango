@@ -40,10 +40,10 @@ func TestDemoSplitSharedModel(t *testing.T) {
 	if second.Model.Language() != "go" {
 		t.Fatal("language switch not shared")
 	}
-	if !st.Execute("editor.action.quickCommand", nil) || !paletteOpen || paletteTarget != st {
+	if !st.Execute("editor.action.quickCommand", nil) || !paletteOpen.Peek() || paletteTarget != st {
 		t.Fatal("palette action unavailable")
 	}
-	paletteOpen = false
+	paletteOpen.Set(false)
 }
 
 func TestDemoCommandOptions(t *testing.T) {
@@ -75,7 +75,8 @@ func TestDemoPaletteRestoresTargetFocus(t *testing.T) {
 	}
 	second.Execute("editor.action.quickCommand", nil)
 	d.Frame()
-	pendingCommand, paletteOpen = "editor.action.selectAll", false
+	pendingCommand = "editor.action.selectAll"
+	paletteOpen.Set(false)
 	for range 4 {
 		d.Frame()
 	}

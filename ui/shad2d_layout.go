@@ -43,7 +43,7 @@ func (pl *proLayout) shadSide() {
 				hdr := Row(c, func() {
 					if cfg.Collapsed != nil {
 						if shad2dTrigger(c, collapsed) {
-							*cfg.Collapsed = !*cfg.Collapsed
+							cfg.Collapsed.Set(!cfg.Collapsed.Get(pl.c))
 							c.invalid = true
 						}
 					}

@@ -592,21 +592,23 @@ func TestTooltipDelayFromTheme(t *testing.T) {
 // TestTooltipOpenControlled: Open(&v) shows the tooltip without hover and
 // hides it on v=false; Disabled never shows it.
 func TestTooltipOpenControlled(t *testing.T) {
-	open, dis := true, false
+	open := NewSignal[bool](true)
+	dis := false
 	var tip *TooltipW
 	d := NewDriver(func(c *Context) {
-		tip = Tooltip(c, "hint", func() { Text(c, "anchor") }).Open(&open).Disabled(dis)
+		tip = Tooltip(c, "hint", func() { Text(c, "anchor") }).Open(open).Disabled(dis)
 	}, DriverOptions{})
 	d.Frame()
 	if !tip.IsOpen() {
 		t.Fatal("Open(true) did not show the tooltip")
 	}
-	open = false
+	open.Set(false)
 	d.Frame()
 	if tip.IsOpen() {
 		t.Error("Open(false) did not hide the tooltip")
 	}
-	open, dis = true, true
+	open.Set(true)
+	dis = true
 	d.Frame()
 	if tip.IsOpen() {
 		t.Error("disabled tooltip shown")
@@ -635,9 +637,9 @@ func TestPopoverDelayAndWidth(t *testing.T) {
 		t.Error("Ant popover not open after the delay")
 	}
 
-	open := true
+	open := NewSignal[bool](true)
 	d = NewDriver(func(c *Context) {
-		Popover(c).Trigger("click").Open(&open).Text("x").Body(func() { Button(c, "T") })
+		Popover(c).Trigger("click").Open(open).Text("x").Body(func() { Button(c, "T") })
 	}, DriverOptions{Theme: theme.ElementPlus()})
 	d.Frame()
 	d.Frame()
@@ -721,10 +723,10 @@ func TestSkeletonSquareAvatar(t *testing.T) {
 // TestTooltipDisabledNoWrite: a disabled controlled tooltip neither shows
 // nor writes the Open value on hover.
 func TestTooltipDisabledNoWrite(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	changed := false
 	d := NewDriver(func(c *Context) {
-		tip := Tooltip(c, "hint", func() { Button(c, "Hover") }).Open(&open).Disabled(true)
+		tip := Tooltip(c, "hint", func() { Button(c, "Hover") }).Open(open).Disabled(true)
 		if tip.OpenChanged() {
 			changed = true
 		}
@@ -733,8 +735,8 @@ func TestTooltipDisabledNoWrite(t *testing.T) {
 	r, _ := d.FindText("Hover")
 	d.Move(center(r))
 	d.Frame()
-	if open || changed {
-		t.Errorf("disabled tooltip wrote open=%v changed=%v", open, changed)
+	if open.Peek() || changed {
+		t.Errorf("disabled tooltip wrote open=%v changed=%v", open.Peek(), changed)
 	}
 }
 
@@ -742,31 +744,31 @@ func TestTooltipDisabledNoWrite(t *testing.T) {
 // application's value (one click reopens after the app closed it), and
 // Escape closes an application-opened hover tooltip.
 func TestTooltipControlledClickEsc(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
-		Tooltip(c, "hint", func() { Button(c, "Click") }).Trigger("click").Open(&open)
+		Tooltip(c, "hint", func() { Button(c, "Click") }).Trigger("click").Open(open)
 	}, DriverOptions{})
 	d.Frame()
 	d.ClickLabel("Click")
-	if !open {
+	if !open.Peek() {
 		t.Fatal("click did not open")
 	}
-	open = false // the application closes it
+	open.Set(false) // the application closes it
 	d.Frame()
 	d.ClickLabel("Click")
-	if !open {
+	if !open.Peek() {
 		t.Error("one click after the app closed it did not reopen")
 	}
 
-	hopen := true
+	hopen := NewSignal[bool](true)
 	d = NewDriver(func(c *Context) {
-		Tooltip(c, "hint", func() { Button(c, "Hover") }).Open(&hopen)
+		Tooltip(c, "hint", func() { Button(c, "Hover") }).Open(hopen)
 	}, DriverOptions{})
 	d.Frame()
 	d.Frame()
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if hopen {
+	if hopen.Peek() {
 		t.Error("Escape did not close the application-opened tooltip")
 	}
 }

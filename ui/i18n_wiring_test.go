@@ -189,14 +189,14 @@ func i18nCases() []i18nCase {
 	cases = append(cases,
 		i18nCase{name: "Pagination",
 			page: func(c *Context, ids i18nIDs) {
-				p := 1
-				Pagination(c, &p, 85, 10).ShowTotal().Show()
+				p := NewSignal[int](1)
+				Pagination(c, p, 85, 10).ShowTotal().Show()
 			},
 			texts: func(l *Locale) []string { return []string{l.Total(85), l.PrevPage, l.NextPage} }},
 		i18nCase{name: "Modal",
 			page: func(c *Context, ids i18nIDs) {
-				open := true
-				Modal(c, &open, "T").Body(func() { Text(c, "body") })
+				open := NewSignal[bool](true)
+				Modal(c, open, "T").Body(func() { Text(c, "body") })
 			},
 			texts: func(l *Locale) []string { return []string{l.OK, l.Cancel} }},
 		i18nCase{name: "Popconfirm",
@@ -257,14 +257,16 @@ func i18nCases() []i18nCase {
 			texts: func(l *Locale) []string { return []string{l.Search} }},
 		i18nCase{name: "Tour",
 			page: func(c *Context, ids i18nIDs) {
-				open, cur := true, 0
-				Tour(c, &open, &cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
+				open := NewSignal[bool](true)
+				cur := NewSignal[int](0)
+				Tour(c, open, cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
 			},
 			texts: func(l *Locale) []string { return []string{l.Tour.Close, l.Tour.Next} }},
 		i18nCase{name: "Tour-last",
 			page: func(c *Context, ids i18nIDs) {
-				open, cur := true, 1
-				Tour(c, &open, &cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
+				open := NewSignal[bool](true)
+				cur := NewSignal[int](1)
+				Tour(c, open, cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
 			},
 			texts: func(l *Locale) []string { return []string{l.Tour.Close, l.Tour.Prev, l.Tour.Finish} }},
 		i18nCase{name: "Image",
@@ -352,8 +354,8 @@ func i18nCases() []i18nCase {
 			}},
 		i18nCase{name: "ProLayout",
 			page: func(c *Context, ids i18nIDs) {
-				collapsed := false
-				ProLayout(c, ProLayoutConfig{Title: "App", Collapsed: &collapsed}, func() { Text(c, "content") })
+				collapsed := NewSignal(false)
+				ProLayout(c, ProLayoutConfig{Title: "App", Collapsed: collapsed}, func() { Text(c, "content") })
 			},
 			texts: func(l *Locale) []string { return []string{l.CollapseMenu} }},
 		i18nCase{name: "FormList",
@@ -466,11 +468,12 @@ func i18nProCases() []i18nCase {
 			}},
 		{name: "Tabs-Pagination-Slider",
 			page: func(c *Context, ids i18nIDs) {
-				active := "a"
-				Tabs(c, &active, []TabItem{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}).OnAdd(func() {}).Show()
-				p, sp := 1, 3
-				Pagination(c, &p, 500, 10).ShowQuickJumper().Show()
-				Pagination(c, &sp, 500, 10).Simple().Show()
+				active := NewSignal[string]("a")
+				Tabs(c, active, []TabItem{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}).OnAdd(func() {}).Show()
+				p := NewSignal[int](1)
+				sp := NewSignal[int](3)
+				Pagination(c, p, 500, 10).ShowQuickJumper().Show()
+				Pagination(c, sp, 500, 10).Simple().Show()
 				lo := NewSignal[float64](20.0)
 				hi := NewSignal[float64](60.0)
 				SliderRange(c, lo, hi, 0, 100)
@@ -786,8 +789,8 @@ func i18nJoinPH(w *RangePickerW) string { p := w.placeholders(); return p[0] + "
 func TestI18nDefaultLocale(t *testing.T) {
 	defer SetDefaultLocale(ZhCN)
 	page := func(c *Context) {
-		p := 1
-		Pagination(c, &p, 85, 10).ShowTotal().Show()
+		p := NewSignal[int](1)
+		Pagination(c, p, 85, 10).ShowTotal().Show()
 		Empty(c)
 	}
 	for _, l := range i18nLocales {

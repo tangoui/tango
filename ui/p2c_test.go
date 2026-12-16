@@ -78,9 +78,12 @@ func p2cLuma(c color.RGBA) float64 {
 func TestP2CTabsEditable(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma", NoClose: true}}
-		active, closed, adds, added := "a", "", 0, 0
+		active := NewSignal[string]("a")
+		closed := ""
+		adds := 0
+		added := 0
 		d := p2cDriver(th, 800, 300, func(c *Context) {
-			tb := Tabs(c, &active, items).Closable().OnAdd(func() { adds++ }).Show()
+			tb := Tabs(c, active, items).Closable().OnAdd(func() { adds++ }).Show()
 			if k := tb.Closed(); k != "" {
 				closed = k
 				for i, it := range items {
@@ -101,8 +104,8 @@ func TestP2CTabsEditable(t *testing.T) {
 			t.Fatal("NoClose tab has a close button")
 		}
 		d.Click(p2cFind(t, d, ZhCN.RemoveItem("Beta")).Center())
-		if closed != "b" || len(items) != 2 || active != "a" {
-			t.Fatalf("close: closed=%q items=%d active=%q", closed, len(items), active)
+		if closed != "b" || len(items) != 2 || active.Peek() != "a" {
+			t.Fatalf("close: closed=%q items=%d active=%q", closed, len(items), active.Peek())
 		}
 		d.Click(p2cFind(t, d, ZhCN.Tabs.Add).Center())
 		if adds != 1 || added != 1 {
@@ -121,9 +124,9 @@ func TestP2CTabsPlacement(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
 		for _, p := range []Placement{Left, Right, Bottom} {
-			active := "a"
+			active := NewSignal[string]("a")
 			d := p2cDriver(th, 800, 400, func(c *Context) {
-				tb := Tabs(c, &active, items).Placement(p).Show()
+				tb := Tabs(c, active, items).Placement(p).Show()
 				tb.Panel(func() { Text(c, "Panel body") })
 			})
 			d.EnableAccessibility()
@@ -159,8 +162,8 @@ func TestP2CTabsPlacement(t *testing.T) {
 				k = input.KeyDown
 			}
 			d.Key(k, 0)
-			if active != "b" {
-				t.Fatalf("%v: arrow key -> %q", p, active)
+			if active.Peek() != "b" {
+				t.Fatalf("%v: arrow key -> %q", p, active.Peek())
 			}
 		}
 	})
@@ -169,10 +172,10 @@ func TestP2CTabsPlacement(t *testing.T) {
 func TestP2CTabsCenteredAndMargin(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
-		active := "a"
+		active := NewSignal[string]("a")
 		noMargin := false
 		d := p2cDriver(th, 800, 300, func(c *Context) {
-			tb := Tabs(c, &active, items).Centered()
+			tb := Tabs(c, active, items).Centered()
 			if noMargin {
 				tb.NoMargin()
 			}
@@ -200,11 +203,11 @@ func TestP2CTabsOverflow(t *testing.T) {
 		for i := 1; i <= 12; i++ {
 			items = append(items, TabItem{Key: fmt.Sprint("k", i), Label: fmt.Sprint("Tab number ", i)})
 		}
-		active := "k1"
+		active := NewSignal[string]("k1")
 		changed := false
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
-				if Tabs(c, &active, items).Show().Changed() {
+				if Tabs(c, active, items).Show().Changed() {
 					changed = true
 				}
 			}, layout.Pad(16))
@@ -240,8 +243,8 @@ func TestP2CTabsOverflow(t *testing.T) {
 			d.Advance(time.Second)
 			d.Settle()
 		}
-		if active != "k12" || !changed {
-			t.Fatalf("more menu pick: %q %v", active, changed)
+		if active.Peek() != "k12" || !changed {
+			t.Fatalf("more menu pick: %q %v", active.Peek(), changed)
 		}
 		tab := p2cFind(t, d, "Tab number 12")
 		if tab.Right() > 420 || tab.X < 0 {
@@ -263,22 +266,23 @@ func TestP2CTabsOverflow(t *testing.T) {
 
 func TestP2CPaginationJumperSimple(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		page, sp := 1, 3
+		page := NewSignal[int](1)
+		sp := NewSignal[int](3)
 		var changed bool
 		d := p2cDriver(th, 900, 300, func(c *Context) {
-			if Pagination(c, &page, 500, 10).ShowQuickJumper().Show().Changed() {
+			if Pagination(c, page, 500, 10).ShowQuickJumper().Show().Changed() {
 				changed = true
 			}
 			Gap(c, 16)
-			Pagination(c, &sp, 500, 10).Simple().Show()
+			Pagination(c, sp, 500, 10).Simple().Show()
 		})
 		d.EnableAccessibility()
 		jump := p2cA11y(t, d, a11y.RoleTextbox, ZhCN.Pagination.Jump)
 		d.Click(geom.Rect{X: jump.Bounds.X, Y: jump.Bounds.Y, W: jump.Bounds.W, H: jump.Bounds.H}.Center())
 		d.Type("7")
 		d.Key(input.KeyEnter, 0)
-		if page != 7 || !changed {
-			t.Fatalf("jumper: page %d", page)
+		if page.Peek() != 7 || !changed {
+			t.Fatalf("jumper: page %d", page.Peek())
 		}
 		if n := p2cA11y(t, d, a11y.RoleTextbox, ZhCN.Pagination.Jump); n.Value != "" {
 			t.Fatalf("jumper not cleared: %q", n.Value)
@@ -286,8 +290,8 @@ func TestP2CPaginationJumperSimple(t *testing.T) {
 		// Out of range clamps.
 		d.Type("999")
 		d.Key(input.KeyEnter, 0)
-		if page != 50 {
-			t.Fatalf("clamp: %d", page)
+		if page.Peek() != 50 {
+			t.Fatalf("clamp: %d", page.Peek())
 		}
 		// Simple pager: the box shows the page; typing jumps; arrows step.
 		cur := p2cA11y(t, d, a11y.RoleTextbox, ZhCN.Pagination.Current)
@@ -298,8 +302,8 @@ func TestP2CPaginationJumperSimple(t *testing.T) {
 		d.Key(input.KeyBackspace, 0)
 		d.Type("12")
 		d.Key(input.KeyEnter, 0)
-		if sp != 12 {
-			t.Fatalf("simple jump: %d", sp)
+		if sp.Peek() != 12 {
+			t.Fatalf("simple jump: %d", sp.Peek())
 		}
 		if _, ok := d.FindText("/"); !ok {
 			t.Fatal("simple pager separator")
@@ -313,21 +317,21 @@ func TestP2CPaginationJumperSimple(t *testing.T) {
 			nb = nexts[1].Bounds
 		}
 		d.Click(geom.Rect{X: nb.X, Y: nb.Y, W: nb.W, H: nb.H}.Center())
-		if sp != 13 || p2cA11y(t, d, a11y.RoleTextbox, ZhCN.Pagination.Current).Value != "13" {
-			t.Fatalf("simple next: %d", sp)
+		if sp.Peek() != 13 || p2cA11y(t, d, a11y.RoleTextbox, ZhCN.Pagination.Current).Value != "13" {
+			t.Fatalf("simple next: %d", sp.Peek())
 		}
 	})
 }
 
 func TestP2CPaginationHideDisabledBackground(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		page := 1
+		page := NewSignal[int](1)
 		hide, disabled := true, false
 		bg := false
 		total := 5
 		d := p2cDriver(th, 900, 300, func(c *Context) {
 			Column(c, func() {
-				p := Pagination(c, &page, total, 10).Disabled(disabled).Background(bg)
+				p := Pagination(c, page, total, 10).Disabled(disabled).Background(bg)
 				if hide {
 					p.HideOnSinglePage()
 				}
@@ -345,7 +349,7 @@ func TestP2CPaginationHideDisabledBackground(t *testing.T) {
 		disabled = true
 		d.Settle()
 		d.Click(p2cFind(t, d, "2").Center())
-		if page != 1 {
+		if page.Peek() != 1 {
 			t.Fatal("disabled pager changed page")
 		}
 		disabled = false
@@ -360,8 +364,8 @@ func TestP2CPaginationHideDisabledBackground(t *testing.T) {
 			t.Fatalf("background: plain %v filled %v", plain, filled)
 		}
 		d.Click(r.Center())
-		if page != 3 {
-			t.Fatalf("click page: %d", page)
+		if page.Peek() != 3 {
+			t.Fatalf("click page: %d", page.Peek())
 		}
 	})
 }
@@ -428,7 +432,7 @@ func TestP2CBreadcrumbItems(t *testing.T) {
 
 func TestP2CMenuGroups(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		sel := ""
+		sel := NewSignal[string]("")
 		items := []MenuItem{
 			{Group: true, Label: "Group One", Children: []MenuItem{{Key: "1", Label: "Option 1"}, {Key: "2", Label: "Option 2"}}},
 			{Key: "3", Label: "Option 3"},
@@ -439,8 +443,8 @@ func TestP2CMenuGroups(t *testing.T) {
 		}
 		d := p2cDriver(th, 900, 600, func(c *Context) {
 			Row(c, func() {
-				Menu(c, items, &sel).Width(220).DefaultOpen("sub").Show()
-				Menu(c, items, &sel).Mode(MenuVertical).Width(220).Show()
+				Menu(c, items, sel).Width(220).DefaultOpen("sub").Show()
+				Menu(c, items, sel).Mode(MenuVertical).Width(220).Show()
 			}, layout.Gap(40), layout.AlignItems(layout.AlignStart))
 		})
 		d.EnableAccessibility()
@@ -452,8 +456,8 @@ func TestP2CMenuGroups(t *testing.T) {
 		p2cA11y(t, d, a11y.RoleGroup, "Group One")
 		p2cText(t, d, "Inner") // inline submenu group
 		d.Click(p2cFind(t, d, "Option 2").Center())
-		if sel != "2" {
-			t.Fatalf("group item click: %q", sel)
+		if sel.Peek() != "2" {
+			t.Fatalf("group item click: %q", sel.Peek())
 		}
 		// Keyboard walks through grouped items.
 		d.Key(input.KeyUp, 0)
@@ -479,13 +483,13 @@ func TestP2CMenuGroups(t *testing.T) {
 
 func TestP2CMenuHorizontalOverflow(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		sel := "i1"
+		sel := NewSignal[string]("i1")
 		var items []MenuItem
 		for i := 1; i <= 8; i++ {
 			items = append(items, MenuItem{Key: fmt.Sprint("i", i), Label: fmt.Sprint("Item ", i)})
 		}
 		d := NewDriver(func(c *Context) {
-			Column(c, func() { Menu(c, items, &sel).Mode(MenuHorizontal).Show() }, layout.Pad(16))
+			Column(c, func() { Menu(c, items, sel).Mode(MenuHorizontal).Show() }, layout.Pad(16))
 		}, DriverOptions{Width: 420, Height: 400, Theme: th()})
 		for i := 0; i < 3; i++ {
 			d.Settle()
@@ -503,8 +507,8 @@ func TestP2CMenuHorizontalOverflow(t *testing.T) {
 		d.Settle()
 		d.Settle()
 		d.Click(p2cFind(t, d, "Item 8").Center())
-		if sel != "i8" {
-			t.Fatalf("overflow pick %q", sel)
+		if sel.Peek() != "i8" {
+			t.Fatalf("overflow pick %q", sel.Peek())
 		}
 		if n := p2cA11y(t, d, a11y.RoleMenuItem, ZhCN.More); n.States&a11y.Selected == 0 {
 			t.Fatal("overflow item should show the selection inside it")
@@ -764,10 +768,10 @@ func TestP2CDisplaySmall(t *testing.T) {
 
 func TestP2CStepsNavigationPercent(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		cur := 0
+		cur := NewSignal[int](0)
 		items := []StepItem{{Title: "First"}, {Title: "Second", SubTitle: "sub"}, {Title: "Third", Description: "desc"}}
 		d := p2cDriver(th, 900, 400, func(c *Context) {
-			Steps(c, items).Type("navigation").Clickable(&cur).Show()
+			Steps(c, items).Type("navigation").Clickable(cur).Show()
 			Gap(c, 24)
 			Steps(c, []StepItem{{Title: "Upload"}, {Title: "Check"}}).Current(1).Percent(60).Show()
 		})
@@ -777,8 +781,8 @@ func TestP2CStepsNavigationPercent(t *testing.T) {
 			t.Fatalf("navigation steps %v %v", a, b)
 		}
 		d.Click(p2cFind(t, d, "Third").Center())
-		if cur != 2 {
-			t.Fatalf("navigation click %d", cur)
+		if cur.Peek() != 2 {
+			t.Fatalf("navigation click %d", cur.Peek())
 		}
 		if n := p2cA11y(t, d, a11y.RoleButton, "Third"); n.States&a11y.Current == 0 {
 			t.Fatal("current step state")
@@ -791,11 +795,11 @@ func TestP2CStepsNavigationPercent(t *testing.T) {
 
 func TestP2CCarouselCard(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		cur := 0
+		cur := NewSignal[int](0)
 		d := p2cDriver(th, 632, 400, func(c *Context) {
 			Carousel(c, 4, func(i int) {
 				Column(c, func() { Text(c, fmt.Sprint("Card ", i)) }, layout.Grow(1), layout.Center())
-			}).Card().Height(200).Current(&cur).Show()
+			}).Card().Height(200).Current(cur).Show()
 		})
 		mid, right, left := p2cText(t, d, "Card 0"), p2cText(t, d, "Card 1"), p2cText(t, d, "Card 3")
 		if !(left.X < mid.X && mid.X < right.X) {
@@ -805,12 +809,12 @@ func TestP2CCarouselCard(t *testing.T) {
 			t.Fatal("the card opposite the current one is shown")
 		}
 		d.Click(geom.Pt(16+600-20, 16+100))
-		if cur != 1 {
-			t.Fatalf("side card click: %d", cur)
+		if cur.Peek() != 1 {
+			t.Fatalf("side card click: %d", cur.Peek())
 		}
 		d.Click(geom.Pt(16+20, 16+100))
-		if cur != 0 {
-			t.Fatalf("left card click: %d", cur)
+		if cur.Peek() != 0 {
+			t.Fatalf("left card click: %d", cur.Peek())
 		}
 	})
 }
@@ -843,41 +847,41 @@ func TestP2CGridPushPullOrder(t *testing.T) {
 
 func TestP2CSiderTriggerBreakpoint(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		collapsed := false
+		collapsed := NewSignal[bool](false)
 		var side *Box
 		var sw *SiderW
 		d := NewDriver(func(c *Context) {
 			Layout(c, func() {
-				sw = CollapsibleSider(c, 200, &collapsed).Breakpoint(LG)
+				sw = CollapsibleSider(c, 200, collapsed).Breakpoint(LG)
 				side = sw.Body(func() { Text(c, "menu") })
 				Content(c, func() { Text(c, "content") })
 			})
 		}, DriverOptions{Width: 1600, Height: 500, Theme: th(), Accessibility: true})
 		d.Settle()
-		if collapsed || side.Rect().W != 200 {
-			t.Fatalf("wide: collapsed %v width %v", collapsed, side.Rect().W)
+		if collapsed.Peek() || side.Rect().W != 200 {
+			t.Fatalf("wide: collapsed %v width %v", collapsed.Peek(), side.Rect().W)
 		}
 		trig := p2cA11y(t, d, a11y.RoleButton, ZhCN.CollapseMenu)
 		if trig.States&a11y.Expanded == 0 {
 			t.Fatal("trigger expanded state")
 		}
 		d.Click(p2cFind(t, d, ZhCN.CollapseMenu).Center())
-		if !collapsed || side.Rect().W != d.r.c.Theme.SiderCollapsed {
-			t.Fatalf("trigger: collapsed %v width %v", collapsed, side.Rect().W)
+		if !collapsed.Peek() || side.Rect().W != d.r.c.Theme.SiderCollapsed {
+			t.Fatalf("trigger: collapsed %v width %v", collapsed.Peek(), side.Rect().W)
 		}
 		d.Click(p2cFind(t, d, ZhCN.ExpandMenu).Center())
-		if collapsed {
+		if collapsed.Peek() {
 			t.Fatal("trigger did not expand")
 		}
 		// Breakpoint: narrow collapses, wide expands again.
 		d.Resize(700, 500)
 		d.Settle()
-		if !collapsed || !sw.Broken() {
+		if !collapsed.Peek() || !sw.Broken() {
 			t.Fatal("breakpoint collapse")
 		}
 		d.Resize(1600, 500)
 		d.Settle()
-		if collapsed {
+		if collapsed.Peek() {
 			t.Fatal("breakpoint expand")
 		}
 	})
@@ -886,11 +890,11 @@ func TestP2CSiderTriggerBreakpoint(t *testing.T) {
 func TestP2CProLayoutModes(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		menu := []MenuItem{{Key: "a", Label: "Dashboard"}, {Key: "b", Label: "Orders"}}
-		sel := "a"
-		collapsed := false
+		sel := NewSignal("a")
+		collapsed := NewSignal(false)
 		mode, nopad := "top", false
 		d := NewDriver(func(c *Context) {
-			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: &sel, Collapsed: &collapsed,
+			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: sel, Collapsed: collapsed,
 				Layout: mode, NoPadding: nopad, Breadcrumb: []string{"Home", "Orders"}, UserName: "Lee"}, func() { Text(c, "Page body") })
 		}, DriverOptions{Width: 1200, Height: 600, Theme: th(), Accessibility: true})
 		d.Settle()
@@ -899,8 +903,8 @@ func TestP2CProLayoutModes(t *testing.T) {
 			t.Fatalf("top layout should have one top navigation header and no sider, got %d", n)
 		}
 		d.Click(p2cFind(t, d, "Orders").Center())
-		if sel != "b" {
-			t.Fatalf("top menu click %q", sel)
+		if sel.Peek() != "b" {
+			t.Fatalf("top menu click %q", sel.Peek())
 		}
 		top := p2cText(t, d, "Page body")
 		mode = "mix"
@@ -913,11 +917,11 @@ func TestP2CProLayoutModes(t *testing.T) {
 			t.Fatalf("mix: logo %v body %v", logo, body)
 		}
 		d.Click(p2cFind(t, d, ZhCN.CollapseMenu).Center())
-		if !collapsed {
+		if !collapsed.Peek() {
 			t.Fatal("mix trigger")
 		}
 		mode = "side"
-		collapsed = false
+		collapsed.Set(false)
 		d.Settle()
 		padded := p2cText(t, d, "Page body")
 		nopad = true
@@ -932,9 +936,9 @@ func TestP2CProLayoutModes(t *testing.T) {
 
 func TestP2CPageContainerTabs(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		tab := "a"
+		tab := NewSignal[string]("a")
 		d := p2cDriver(th, 900, 500, func(c *Context) {
-			PageContainer(c, "Page title").Tabs(&tab, []TabItem{{Key: "a", Label: "Overview"}, {Key: "b", Label: "Detail"}}).
+			PageContainer(c, "Page title").Tabs(tab, []TabItem{{Key: "a", Label: "Overview"}, {Key: "b", Label: "Detail"}}).
 				Body(func() { Text(c, "Body text") })
 		})
 		tr := p2cFind(t, d, "Overview")
@@ -950,7 +954,7 @@ func TestP2CPageContainerTabs(t *testing.T) {
 			t.Fatalf("title %v and tabs %v not aligned", title, tr)
 		}
 		d.Click(p2cFind(t, d, "Detail").Center())
-		if tab != "b" {
+		if tab.Peek() != "b" {
 			t.Fatal("page container tab")
 		}
 	})
@@ -958,7 +962,8 @@ func TestP2CPageContainerTabs(t *testing.T) {
 
 func TestP2CConfigDefaults(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		active, page := "a", 1
+		active := NewSignal[string]("a")
+		page := NewSignal[int](1)
 		var tag *TagW
 		var tip *TooltipW
 		d := p2cDriver(th, 900, 700, func(c *Context) {
@@ -971,8 +976,8 @@ func TestP2CConfigDefaults(t *testing.T) {
 				Defaults("Popconfirm", Props{"okText": "Sure"}).
 				Defaults("Steps", Props{"type": "navigation"}).
 				Body(func() {
-					Tabs(c, &active, []TabItem{{Key: "a", Label: "One"}, {Key: "b", Label: "Two"}}).Show()
-					Pagination(c, &page, 100, 10).Show()
+					Tabs(c, active, []TabItem{{Key: "a", Label: "One"}, {Key: "b", Label: "Two"}}).Show()
+					Pagination(c, page, 100, 10).Show()
 					Breadcrumb(c, "x", "y")
 					tag = Tag(c, "t")
 					tip = Tooltip(c, "Tip", func() { Button(c, "Tipped") })

@@ -14,12 +14,12 @@ import (
 // the switch-back frame queued behind it.
 func TestTabsInkBarSlidesOnlyOnActiveChange(t *testing.T) {
 	width := float32(320)
-	act := "active"
+	act := NewSignal[string]("active")
 	items := []TabItem{{Key: "active", Label: "Active"}, {Key: "archived", Label: "Archived"}}
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			// As MinCode's AI sidebar scope tabs: stretched over the sidebar.
-			Tabs(c, &act, items).Size(Small).Stretch().TabBarGutter(0).Indicator(22, "start").
+			Tabs(c, act, items).Size(Small).Stretch().TabBarGutter(0).Indicator(22, "start").
 				NoMargin().TabItemHeight(30).ActiveTabFontWeight(600).TabBarStyle(layout.H(30)).Show()
 		}, layout.W(width))
 	}, DriverOptions{Animations: true})
@@ -41,7 +41,7 @@ func TestTabsInkBarSlidesOnlyOnActiveChange(t *testing.T) {
 	}
 
 	// A new active tab slides, and a reflow during the slide does not cut it.
-	act = "archived"
+	act.Set("archived")
 	frame()
 	frame()
 	if !d.Runner().Animating() {

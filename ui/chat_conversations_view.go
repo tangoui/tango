@@ -259,7 +259,7 @@ func (w *ConversationsW) buildWindow(sb *ScrollBox, th *theme.Theme, tk *theme.C
 	enabled := func(i int) bool { it := &w.items[i]; return !it.Disabled && (renaming == "" || it.Key != renaming) }
 	act := -1
 	if w.active != nil {
-		act = L.active.find(w.items, *w.active)
+		act = L.active.find(w.items, w.active.Get(w.c))
 	}
 	ren := L.renaming.find(w.items, renaming)
 	// The Tab stop: the selected row when it takes focus, else the first

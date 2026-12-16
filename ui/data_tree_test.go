@@ -90,28 +90,29 @@ func TestTreeMove(t *testing.T) {
 
 func TestTreeExpandSelectSearch(t *testing.T) {
 	nodes := treeTestNodes()
-	var exp, sel []string
+	var exp = NewSignal[[]string](nil)
+	var sel = NewSignal[[]string](nil)
 	kw := ""
 	var w *TreeW
 	d := driver(func(c *Context) {
-		w = Tree(c, nodes).Expanded(&exp).Selected(&sel).Search(kw).Show()
+		w = Tree(c, nodes).Expanded(exp).Selected(sel).Search(kw).Show()
 	})
 	d.Frame()
 	if _, ok := d.Find("child a"); ok {
 		t.Fatal("collapsed child visible")
 	}
 	d.Click(mustFind(t, d, "switch:p").Center())
-	if !reflect.DeepEqual(exp, []string{"p"}) {
-		t.Fatalf("expanded = %v", exp)
+	if !reflect.DeepEqual(exp.Peek(), []string{"p"}) {
+		t.Fatalf("expanded = %v", exp.Peek())
 	}
 	d.Click(mustFind(t, d, "child b").Center())
-	if !reflect.DeepEqual(sel, []string{"b"}) || !w.SelectChanged() && len(sel) == 0 {
-		t.Fatalf("selected = %v", sel)
+	if !reflect.DeepEqual(sel.Peek(), []string{"b"}) || !w.SelectChanged() && len(sel.Peek()) == 0 {
+		t.Fatalf("selected = %v", sel.Peek())
 	}
 	// Collapse again.
 	d.Click(mustFind(t, d, "switch:p").Center())
-	if len(exp) != 0 {
-		t.Fatalf("expanded after collapse = %v", exp)
+	if len(exp.Peek()) != 0 {
+		t.Fatalf("expanded after collapse = %v", exp.Peek())
 	}
 	d.Settle()
 	if _, ok := d.Find("child a"); ok {
@@ -120,8 +121,8 @@ func TestTreeExpandSelectSearch(t *testing.T) {
 	// Search expands the parents of matches.
 	kw = "a2"
 	d.Settle()
-	if !reflect.DeepEqual(exp, []string{"p", "a"}) {
-		t.Fatalf("search expanded = %v", exp)
+	if !reflect.DeepEqual(exp.Peek(), []string{"p", "a"}) {
+		t.Fatalf("search expanded = %v", exp.Peek())
 	}
 	if _, ok := d.Find("leaf a2"); !ok {
 		t.Fatal("match not visible")
@@ -130,18 +131,18 @@ func TestTreeExpandSelectSearch(t *testing.T) {
 
 func TestTreeCheckboxAndHalf(t *testing.T) {
 	nodes := treeTestNodes()
-	exp := []string{"p", "a"}
-	var chk []string
+	exp := NewSignal[[]string]([]string{"p", "a"})
+	var chk = NewSignal[[]string](nil)
 	var w *TreeW
 	d := driver(func(c *Context) {
-		w = Tree(c, nodes).Expanded(&exp).Checkable(&chk).Show()
+		w = Tree(c, nodes).Expanded(exp).Checkable(chk).Show()
 	})
 	d.Frame()
 	r := mustFind(t, d, "leaf a1")
 	// The checkbox sits just left of the title (16px box + 8px gap).
 	d.Click(geom.Pt(r.X-16, r.Y+r.H/2))
-	if !reflect.DeepEqual(chk, []string{"a1"}) {
-		t.Fatalf("checked = %v", chk)
+	if !reflect.DeepEqual(chk.Peek(), []string{"a1"}) {
+		t.Fatalf("checked = %v", chk.Peek())
 	}
 	d.Frame()
 	if h := w.HalfChecked(); !reflect.DeepEqual(h, []string{"p", "a"}) {
@@ -151,11 +152,11 @@ func TestTreeCheckboxAndHalf(t *testing.T) {
 
 func TestTreeLazyLoadAndDrag(t *testing.T) {
 	nodes := []TreeNode{{Key: "x", Title: "lazy"}, {Key: "y", Title: "yy"}, {Key: "z", Title: "zz"}}
-	var exp []string
+	var exp = NewSignal[[]string](nil)
 	calls := 0
 	var dropped [3]any
 	d := driver(func(c *Context) {
-		w := Tree(c, nodes).Expanded(&exp).Draggable().LoadData(func(k string) bool {
+		w := Tree(c, nodes).Expanded(exp).Draggable().LoadData(func(k string) bool {
 			calls++
 			if calls >= 3 {
 				nodes[0].Children = []TreeNode{{Key: "x1", Title: "loaded", IsLeaf: true}}
@@ -196,10 +197,11 @@ func TestTreeLazyLoadAndDrag(t *testing.T) {
 
 func TestTreeKeyboard(t *testing.T) {
 	nodes := treeTestNodes()
-	var expanded, selected []string
+	var expanded = NewSignal[[]string](nil)
+	var selected = NewSignal[[]string](nil)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		w = Tree(c, nodes).Expanded(&expanded).Selected(&selected).Show()
+		w = Tree(c, nodes).Expanded(expanded).Selected(selected).Show()
 	}, DriverOptions{})
 	d.Settle()
 	key := func(k input.Key) { d.Key(k, 0); d.Settle() }
@@ -209,8 +211,8 @@ func TestTreeKeyboard(t *testing.T) {
 		t.Fatalf("first Down should land on the first row, cursor=%q", w.st.cursor)
 	}
 	key(input.KeyRight) // expand p
-	if !contains(expanded, "p") {
-		t.Fatalf("Right should expand: %v", expanded)
+	if !contains(expanded.Peek(), "p") {
+		t.Fatalf("Right should expand: %v", expanded.Peek())
 	}
 	key(input.KeyRight) // enter first child
 	if w.st.cursor != "a" {
@@ -221,16 +223,16 @@ func TestTreeKeyboard(t *testing.T) {
 		t.Fatalf("Down should skip the collapsed subtree, cursor=%q", w.st.cursor)
 	}
 	key(input.KeyEnter)
-	if !reflect.DeepEqual(selected, []string{"b"}) {
-		t.Fatalf("Enter should select: %v", selected)
+	if !reflect.DeepEqual(selected.Peek(), []string{"b"}) {
+		t.Fatalf("Enter should select: %v", selected.Peek())
 	}
 	key(input.KeyLeft) // b is a leaf: back to parent p
 	if w.st.cursor != "p" {
 		t.Fatalf("Left on a leaf should go to the parent, cursor=%q", w.st.cursor)
 	}
 	key(input.KeyLeft) // collapse p
-	if contains(expanded, "p") {
-		t.Fatalf("Left should collapse: %v", expanded)
+	if contains(expanded.Peek(), "p") {
+		t.Fatalf("Left should collapse: %v", expanded.Peek())
 	}
 	key(input.KeyEnd)
 	if w.st.cursor != "q" {
@@ -245,18 +247,18 @@ func TestTreeKeyboard(t *testing.T) {
 		t.Fatalf("Up at top cursor=%q", w.st.cursor)
 	}
 	key(input.KeySpace) // not checkable: Space selects
-	if !reflect.DeepEqual(selected, []string{"p"}) {
-		t.Fatalf("Space should select: %v", selected)
+	if !reflect.DeepEqual(selected.Peek(), []string{"p"}) {
+		t.Fatalf("Space should select: %v", selected.Peek())
 	}
 }
 
 func TestTreeKeyboardCheck(t *testing.T) {
 	nodes := treeTestNodes()
-	expanded := []string{"p"}
-	var checked []string
+	expanded := NewSignal[[]string]([]string{"p"})
+	var checked = NewSignal[[]string](nil)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		w = Tree(c, nodes).Expanded(&expanded).Checkable(&checked).Show()
+		w = Tree(c, nodes).Expanded(expanded).Checkable(checked).Show()
 	}, DriverOptions{})
 	d.Settle()
 	d.Key(input.KeyTab, 0)
@@ -265,25 +267,25 @@ func TestTreeKeyboardCheck(t *testing.T) {
 		d.Key(k, 0)
 		d.Settle()
 	}
-	if w.st.cursor != "a" || !reflect.DeepEqual(sorted(checked), []string{"a", "a1", "a2"}) {
-		t.Fatalf("Space should check the cursor row with cascade: cursor=%q checked=%v", w.st.cursor, checked)
+	if w.st.cursor != "a" || !reflect.DeepEqual(sorted(checked.Peek()), []string{"a", "a1", "a2"}) {
+		t.Fatalf("Space should check the cursor row with cascade: cursor=%q checked=%v", w.st.cursor, checked.Peek())
 	}
 	if !contains(w.HalfChecked(), "p") {
 		t.Fatalf("parent should be half-checked: %v", w.HalfChecked())
 	}
 	d.Key(input.KeySpace, 0)
 	d.Settle()
-	if len(checked) != 0 {
-		t.Fatalf("second Space should uncheck: %v", checked)
+	if len(checked.Peek()) != 0 {
+		t.Fatalf("second Space should uncheck: %v", checked.Peek())
 	}
 }
 
 func TestTreeClickFocusesForKeys(t *testing.T) {
 	nodes := treeTestNodes()
-	var selected []string
+	var selected = NewSignal[[]string](nil)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		w = Tree(c, nodes).Selected(&selected).Show()
+		w = Tree(c, nodes).Selected(selected).Show()
 	}, DriverOptions{})
 	d.Settle()
 	if err := d.ClickLabel("other"); err != nil {

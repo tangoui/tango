@@ -181,31 +181,32 @@ func (f ColumnsStateFuncs) SaveColumnsState(key string, s TableColumnState) {
 }
 
 type proState[T any] struct {
-	page, pageSize int
-	sort           []SortState
-	filters        map[string][]string
-	query          ProValues // query form values (QueryFilter)
-	params         map[string]string
-	density        ControlSize
-	densitySet     bool
-	colState       TableColumnState
-	full           bool
-	sel            []string
-	reload         int
-	densOpen       bool
-	densFocus      bool // move focus into the density menu once
-	densPanel      ID
-	setOpen        bool
-	setPanel       ID
-	dragKey        string
-	dragOn         bool
-	extSig         string    // signature of the last Params value
-	pollPaused     bool      // PausePolling
-	lastDone       time.Time // delivery of the last result (polling)
-	silent         bool      // polling request: keep the rows, no mask
-	colSig         string    // signature of the last reported column state
-	colLoaded      bool      // persisted column state read
-	colInit        bool      // colSig holds the first built state
+	page       *Signal[int]
+	pageSize   *Signal[int]
+	sort       []SortState
+	filters    map[string][]string
+	query      ProValues // query form values (QueryFilter)
+	params     map[string]string
+	density    ControlSize
+	densitySet bool
+	colState   TableColumnState
+	full       bool
+	sel        []string
+	reload     int
+	densOpen   bool
+	densFocus  bool // move focus into the density menu once
+	densPanel  ID
+	setOpen    bool
+	setPanel   ID
+	dragKey    string
+	dragOn     bool
+	extSig     string    // signature of the last Params value
+	pollPaused bool      // PausePolling
+	lastDone   time.Time // delivery of the last result (polling)
+	silent     bool      // polling request: keep the rows, no mask
+	colSig     string    // signature of the last reported column state
+	colLoaded  bool      // persisted column state read
+	colInit    bool      // colSig holds the first built state
 
 	mu      sync.Mutex
 	seq     int
@@ -520,7 +521,7 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	root := c.box("protable", layout.Column, nil)
 	p.id = root.n.id
 	st := State[proState[T]](c, p.id, func() proState[T] {
-		return proState[T]{page: 1, pageSize: p.pageSize, query: ProValues{}, params: map[string]string{}, filters: map[string][]string{}}
+		return proState[T]{page: NewSignal[int](1), pageSize: NewSignal[int](p.pageSize), query: ProValues{}, params: map[string]string{}, filters: map[string][]string{}}
 	})
 	p.st = st
 	p.poll()
@@ -557,7 +558,7 @@ func (p *ProTableW[T]) extras() {
 	if p.extSet {
 		sig := fmt.Sprintf("%#v", p.ext)
 		if st.extSig != "" && sig != st.extSig {
-			st.page = 1
+			st.page.Set(1)
 		}
 		st.extSig = sig
 	}
@@ -629,11 +630,11 @@ func (p *ProTableW[T]) maybeRequest() {
 	if p.request == nil {
 		return
 	}
-	size := st.pageSize
+	size := st.pageSize.Get(p.c)
 	if p.noPager {
 		size = 0
 	}
-	req := proBuildRequest(st.page, size, st.sort, st.filters, st.params)
+	req := proBuildRequest(st.page.Get(p.c), size, st.sort, st.filters, st.params)
 	if p.noPager {
 		req.Page, req.PageSize = 1, 0
 	}
@@ -723,7 +724,7 @@ func (p *ProTableW[T]) queryFilter() {
 	q := QueryFilter(p.c, fields).Values(&st.query).Loading(st.loading && !st.silent).Show()
 	if q.Searched() {
 		st.params = q.Params()
-		st.page = 1
+		st.page.Set(1)
 		st.reload++
 		p.c.invalid = true
 	}
@@ -1188,7 +1189,7 @@ func (p *ProTableW[T]) tableView() {
 	t := Table(c, cols, len(rows)).
 		MultiSort(&st.sort).
 		Filters(&st.filters).
-		ServerPagination(&st.page, &st.pageSize, st.total).
+		ServerPagination(st.page, st.pageSize, st.total).
 		// ProTable shows the total by default (pro-components
 		// table/utils mergePagination showTotal); Table no longer does.
 		PaginationConfig(func(pg *PaginationW) { pg.ShowTotal() }).
@@ -1236,7 +1237,7 @@ func (p *ProTableW[T]) tableView() {
 	t.Show()
 	p.table = t
 	if t.SortChanged() || t.FilterChanged() {
-		st.page = 1
+		st.page.Set(1)
 	}
 }
 

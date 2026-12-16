@@ -16,8 +16,8 @@ import (
 var (
 	b2e2Sel    = []int{1}
 	b2e2Exp    []string
-	b2e2Page   = 1
-	b2e2Size   = 3
+	b2e2Page   = ui.NewSignal[int](1)
+	b2e2Size   = ui.NewSignal[int](3)
 	b2e2Cur    = "2"
 	b2e2Sort   ui.SortState
 	b2e2Filter map[string][]string
@@ -47,7 +47,7 @@ func init() {
 					Title(func() { ui.Text(c, "人员列表") }).Footer(func() { ui.Text(c, "点击行展开详情") }).Size(ui.Small).Show()
 			})
 			tbDemo(c, "分页位置与配置", "PaginationPlacement(topStart)，PaginationConfig 打开总数；默认无总数，小表格用小号分页（antd pagination.placement、getPaginationSize）。", func() {
-				ui.Table(c, []ui.TableColumn{name, age, city}, len(data)).Pagination(&b2e2Page, &b2e2Size).
+				ui.Table(c, []ui.TableColumn{name, age, city}, len(data)).Pagination(b2e2Page, b2e2Size).
 					PaginationPlacement(ui.PageTopStart).PaginationConfig(func(p *ui.PaginationW) { p.ShowTotal() }).Size(ui.Small).Show()
 			})
 			tbDemo(c, "当前行、合计行（Element Plus）", "CurrentRowKey 绑定 current-row-key；ShowSummary 为 show-summary 默认合计；ShowOverflowTooltip 为表级 show-overflow-tooltip。", func() {

@@ -39,14 +39,16 @@ var (
 	app    *tango.App
 	runner *ui.Runner
 
-	tab            = "list"
-	wifi, bt, dark = true, false, false
-	taps           int
-	logged         bool
-	firstFrame     = make(chan struct{})         // closed with the first frame's log line
-	qty            = ui.NewSignal[float64](1.0)  // settings page stepper
-	volume         = ui.NewSignal[float64](50.0) // settings page slider
-	memWarnings    int                           // EventMemoryWarning count
+	tab         = ui.NewSignal[string]("list")
+	wifi        = ui.NewSignal[bool](true)
+	bt          = ui.NewSignal[bool](false)
+	dark        = false
+	taps        int
+	logged      bool
+	firstFrame  = make(chan struct{})         // closed with the first frame's log line
+	qty         = ui.NewSignal[float64](1.0)  // settings page stepper
+	volume      = ui.NewSignal[float64](50.0) // settings page slider
+	memWarnings int                           // EventMemoryWarning count
 )
 
 func main() {
@@ -103,8 +105,8 @@ func page(c *ui.Context) {
 				ui.Column(c, func() {
 					// One identity scope per tab, so each page keeps its own
 					// scroll position instead of sharing the other's.
-					ui.Key(c, tab, func() {
-						switch tab {
+					ui.Key(c, tab.Get(c), func() {
+						switch tab.Get(c) {
 						case "settings":
 							settingsPage(c)
 						case "form":
@@ -121,9 +123,9 @@ func page(c *ui.Context) {
 				{Key: "list", Title: "列表", Icon: icon.Home},
 				{Key: "form", Title: "表单", Icon: icon.Edit},
 				{Key: "settings", Title: "设置", Icon: icon.Setting},
-			}, &tab)
+			}, tab)
 			if tb.Changed() {
-				log.Printf("mobile-ui: tab %q", tab)
+				log.Printf("mobile-ui: tab %q", tab.Get(c))
 			}
 		}, layout.Grow(1))
 	})
@@ -133,11 +135,11 @@ func listPage(c *ui.Context) {
 	mobile.NavBar(c, "Tango 自绘界面")
 	mobile.ScrollView(c).Layout(layout.Grow(1)).Body(func() {
 		mobile.List(c, "网络").Body(func() {
-			if mobile.Cell(c, "无线局域网").Icon(icon.Global).Switch(&wifi).Changed() {
-				log.Printf("mobile-ui: wifi %v", wifi)
+			if mobile.Cell(c, "无线局域网").Icon(icon.Global).Switch(wifi).Changed() {
+				log.Printf("mobile-ui: wifi %v", wifi.Get(c))
 			}
-			if mobile.Cell(c, "蓝牙").Icon(icon.Link).Switch(&bt).Changed() {
-				log.Printf("mobile-ui: bluetooth %v", bt)
+			if mobile.Cell(c, "蓝牙").Icon(icon.Link).Switch(bt).Changed() {
+				log.Printf("mobile-ui: bluetooth %v", bt.Get(c))
 			}
 			mobile.Cell(c, "蜂窝网络").Icon(icon.Bell).Extra("已开启").Arrow()
 		})

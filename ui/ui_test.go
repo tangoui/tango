@@ -289,13 +289,13 @@ func TestSelectOpenPickAndKeyboard(t *testing.T) {
 }
 
 func TestModalEscapeAndMask(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	behind := 0
 	d := driver(func(c *Context) {
 		if Button(c, "后面").Clicked() {
 			behind++
 		}
-		Modal(c, &open, "标题").Body(func() { Text(c, "内容") })
+		Modal(c, open, "标题").Body(func() { Text(c, "内容") })
 	})
 	d.Settle()
 	// The mask swallows clicks for widgets underneath.
@@ -303,13 +303,13 @@ func TestModalEscapeAndMask(t *testing.T) {
 	if behind != 0 {
 		t.Fatal("click went through the modal mask")
 	}
-	if open {
+	if open.Peek() {
 		t.Fatal("mask click should close (maskClosable)")
 	}
-	open = true
+	open.Set(true)
 	d.Settle()
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("escape should close")
 	}
 }

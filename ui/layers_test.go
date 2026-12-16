@@ -72,10 +72,10 @@ func TestLayerPressOnUpperIsNotOutsideLower(t *testing.T) {
 }
 
 func TestLayerModalThenConfirm(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	var ref *ConfirmRef
 	d := driver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() {
+		Modal(c, open, "对话框").Body(func() {
 			if Button(c, "删除").Clicked() {
 				ref = Confirm(c, ConfirmOptions{Title: "确认删除"})
 			}
@@ -87,11 +87,11 @@ func TestLayerModalThenConfirm(t *testing.T) {
 		t.Fatal("confirm not open")
 	}
 	d.Key(input.KeyEscape, 0)
-	if ref.IsOpen() || !open {
-		t.Fatalf("Escape: confirm open=%v modal open=%v", ref.IsOpen(), open)
+	if ref.IsOpen() || !open.Peek() {
+		t.Fatalf("Escape: confirm open=%v modal open=%v", ref.IsOpen(), open.Peek())
 	}
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("second Escape did not close the modal")
 	}
 }
@@ -210,10 +210,10 @@ func TestOverlaySidePlacementFirstFrame(t *testing.T) {
 }
 
 func TestPopoverRightCenteredWithoutExtraFrame(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			Popover(c).Trigger("click").Placement("right").Open(&open).Content(func() {
+			Popover(c).Trigger("click").Placement("right").Open(open).Content(func() {
 				Div(c, layout.Size(100, 120))
 			}).Body(func() { Button(c, "触发") })
 		}, layout.Pad(150))

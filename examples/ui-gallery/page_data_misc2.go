@@ -14,19 +14,19 @@ import (
 )
 
 var (
-	dataTypoTitle  = "这是一段可编辑的文本"
-	dataTypoEdit   = "编辑中的文本"
-	dataTypoOpen   bool
-	dataTypoOpen2  = true
+	dataTypoTitle  = ui.NewSignal[string]("这是一段可编辑的文本")
+	dataTypoEdit   = ui.NewSignal[string]("编辑中的文本")
+	dataTypoOpen   = ui.NewSignal[bool](false)
+	dataTypoOpen2  = ui.NewSignal[bool](true)
 	dataCalVal     = ui.NewSignal[time.Time](time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC))
 	dataCalVal2    = ui.NewSignal[time.Time](time.Date(2026, 1, 8, 0, 0, 0, 0, time.UTC))
 	dataCalMode    = ui.NewSignal[string]("month")
 	dataCalYear    = ui.NewSignal[string]("year")
-	dataTourOpen   = true
-	dataTourCur    = 1
+	dataTourOpen   = ui.NewSignal[bool](true)
+	dataTourCur    = ui.NewSignal[int](1)
 	dataTourTarget [3]ui.ID
-	dataCarCur     = 0
-	dataPopOpen    = true
+	dataCarCur     = ui.NewSignal[int](0)
+	dataPopOpen    = ui.NewSignal[bool](true)
 )
 
 const dataLongText = "Ant Design，一套企业级 UI 设计语言和 React 组件库。蚂蚁集团体验技术部出品，致力于提升设计者与开发者的研发体验。它提炼自企业级中后台产品的交互语言和视觉风格，开箱即用的高质量组件，共享的设计资源，以及全链路的开发工具和国际化支持。Element Plus 则是基于 Vue 3 的桌面端组件库，面向设计师和开发者。"
@@ -38,23 +38,23 @@ func init() {
 		ui.Column(c, nil, layout.H(12))
 		ui.Row(c, func() { ui.Text(c, "复制自定义内容（复制后显示对勾）").CopyText("custom payload") })
 		ui.Column(c, nil, layout.H(12))
-		ui.Row(c, func() { ui.Text(c, dataTypoTitle).Editable(&dataTypoTitle) })
+		ui.Row(c, func() { ui.Text(c, dataTypoTitle.Get(c)).Editable(dataTypoTitle) })
 		ui.Column(c, nil, layout.H(12))
-		ui.Row(c, func() { ui.Text(c, dataTypoEdit).Editable(&dataTypoEdit) })
+		ui.Row(c, func() { ui.Text(c, dataTypoEdit.Get(c)).Editable(dataTypoEdit) })
 		ui.Column(c, nil, layout.H(12))
-		ui.Row(c, func() { ui.Text(c, "可编辑且可复制").Editable(&dataTypoTitle).Copyable() })
+		ui.Row(c, func() { ui.Text(c, "可编辑且可复制").Editable(dataTypoTitle).Copyable() })
 		ui.Column(c, nil, layout.H(20))
 		ui.Title(c, "多行省略 · 展开", 5)
-		ui.Paragraph(c, dataLongText).Lines(2).Expandable(&dataTypoOpen)
+		ui.Paragraph(c, dataLongText).Lines(2).Expandable(dataTypoOpen)
 		ui.Title(c, "已展开 · 收起", 5)
-		ui.Paragraph(c, dataLongText).Lines(2).Expandable(&dataTypoOpen2)
+		ui.Paragraph(c, dataLongText).Lines(2).Expandable(dataTypoOpen2)
 		ui.Text(c, "单行省略："+dataLongText).Ellipsis().Color(th.TextSecondary)
 	}, Setup: func(d *ui.Driver) {
 		// Copy (shows the check + tooltip), then start editing a text.
 		if r, ok := d.Find("复制自定义内容（复制后显示对勾）"); ok {
 			d.Click(geom.Pt(r.Right()-8, r.Y+r.H/2))
 		}
-		if r, ok := d.Find(dataTypoEdit); ok {
+		if r, ok := d.Find(dataTypoEdit.Peek()); ok {
 			d.Click(geom.Pt(r.Right()-8, r.Y+r.H/2))
 		}
 		d.Settle()
@@ -66,7 +66,7 @@ func init() {
 			ui.Text(c, "更多信息")
 		}
 		pop := func(place string) {
-			ui.Popover(c).Title("标题").Content(content).Placement(place).Trigger("manual").Open(&dataPopOpen).Body(func() {
+			ui.Popover(c).Title("标题").Content(content).Placement(place).Trigger("manual").Open(dataPopOpen).Body(func() {
 				ui.Button(c, place).Layout(layout.W(96))
 			})
 		}
@@ -110,7 +110,7 @@ func init() {
 			{Target: dataTourTarget[2], Title: "其他操作", Description: "这一步是主色面板、没有遮罩。", Placement: "right",
 				Type: ui.TourTypePrimary, Mask: ui.TourMaskOff, PrevText: "返回"},
 		}
-		ui.Tour(c, &dataTourOpen, &dataTourCur, steps).
+		ui.Tour(c, dataTourOpen, dataTourCur, steps).
 			IndicatorsRender(func(cur, total int) {
 				ui.Text(c, fmt.Sprintf("第 %d 步，共 %d 步", cur+1, total)).Size(12).Tertiary()
 			}).
@@ -138,7 +138,7 @@ func init() {
 				ui.Text(c, string(rune('1'+i))).Size(24).Color(fg)
 			}, layout.Grow(1), layout.Center()).Bg(bg)
 		}
-		ui.Carousel(c, 4, slide).Current(&dataCarCur).Autoplay(3 * time.Second).Show()
+		ui.Carousel(c, 4, slide).Current(dataCarCur).Autoplay(3 * time.Second).Show()
 		ui.Column(c, nil, layout.H(24))
 		ui.Row(c, func() {
 			ui.Column(c, func() {

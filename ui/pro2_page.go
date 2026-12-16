@@ -235,7 +235,7 @@ type PageContainerW struct {
 	content     func()
 	extraCont   func()
 	tabs        []TabItem
-	tabActive   *string
+	tabActive   *Signal[string]
 	tabExtra    func()
 	tabsCard    bool
 	footer      func()
@@ -284,8 +284,9 @@ func (p *PageContainerW) Content(fn func()) *PageContainerW { p.content = fn; re
 func (p *PageContainerW) ExtraContent(fn func()) *PageContainerW { p.extraCont = fn; return p }
 
 // Tabs shows a tab list at the bottom of the header bound to active.
-func (p *PageContainerW) Tabs(active *string, items []TabItem) *PageContainerW {
-	p.tabActive, p.tabs = active, items
+func (p *PageContainerW) Tabs(active *Signal[string], items []TabItem) *PageContainerW {
+	p.tabActive = active
+	p.tabs = items
 	return p
 }
 

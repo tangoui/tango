@@ -102,12 +102,12 @@ func TestFieldType(t *testing.T) {
 // keyboard's height under the content, ActionSheet and Picker use the
 // larger of the safe area and the keyboard.
 func TestBottomSheetsAboveKeyboard(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	var c *ui.Context
 	var body ui.ID
 	d := phone(func(cc *ui.Context) {
 		c = cc
-		Popup(c, &open).Body(func() { body = ui.Div(c, layout.H(200)).ID() })
+		Popup(c, open).Body(func() { body = ui.Div(c, layout.H(200)).ID() })
 	}, false)
 	d.Settle()
 	r, _ := c.RectOf(body)
@@ -121,11 +121,11 @@ func TestBottomSheetsAboveKeyboard(t *testing.T) {
 		t.Fatalf("popup content %v, want its bottom at the keyboard (544)", r)
 	}
 
-	as := true
+	as := ui.NewSignal[bool](true)
 	var cancel geom.Rect
 	d2 := phone(func(cc *ui.Context) {
 		c = cc
-		ActionSheet(c, &as, []Action{{Text: "Copy"}}).Cancel("Cancel").Show()
+		ActionSheet(c, as, []Action{{Text: "Copy"}}).Cancel("Cancel").Show()
 	}, false)
 	d2.SetSafeArea(geom.Insets{Bottom: 34})
 	d2.Settle()

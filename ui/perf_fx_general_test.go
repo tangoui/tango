@@ -242,7 +242,7 @@ func init() {
 		perfFixture{
 			Name: "CollapsibleSider",
 			Build: func(c *Context) {
-				collapsed := State[bool](c, hashID("perf.general.collapsed"), nil)
+				collapsed := fixtureSignal[bool](c, hashID("perf.general.collapsed"), nil)
 				Layout(c, func() {
 					CollapsibleSider(c, 200, collapsed).Light().Body(func() { Text(c, "导航 Navigation") })
 					Content(c, func() { Text(c, "工作区 Workspace") }, layout.Pad(24))

@@ -70,8 +70,8 @@ var keyMenuItems = []MenuItem{
 }
 
 func TestMenuKeyboardInline(t *testing.T) {
-	sel := ""
-	d := navDriver(func(c *Context) { Menu(c, keyMenuItems, &sel).Width(240).Show() })
+	sel := NewSignal[string]("")
+	d := navDriver(func(c *Context) { Menu(c, keyMenuItems, sel).Width(240).Show() })
 	d.Frame()
 	press(d, input.KeyTab)
 	wantFocus(t, d, "首页")
@@ -86,8 +86,8 @@ func TestMenuKeyboardInline(t *testing.T) {
 	press(d, input.KeyDown)
 	wantFocus(t, d, "乙")
 	press(d, input.KeyEnter)
-	if sel != "b" {
-		t.Fatalf("Enter selected %q", sel)
+	if sel.Peek() != "b" {
+		t.Fatalf("Enter selected %q", sel.Peek())
 	}
 	press(d, input.KeyLeft) // back to the parent
 	wantFocus(t, d, "子菜单")
@@ -104,10 +104,10 @@ func TestMenuKeyboardInline(t *testing.T) {
 }
 
 func TestMenuKeyboardHorizontal(t *testing.T) {
-	sel := ""
+	sel := NewSignal[string]("")
 	var clicked string
 	d := navDriver(func(c *Context) {
-		if k := Menu(c, keyMenuItems, &sel).Mode(MenuHorizontal).Show().Clicked(); k != "" {
+		if k := Menu(c, keyMenuItems, sel).Mode(MenuHorizontal).Show().Clicked(); k != "" {
 			clicked = k
 		}
 	})
@@ -143,8 +143,8 @@ func TestMenuKeyboardHorizontal(t *testing.T) {
 	press(d, input.KeyDown)
 	d.Frame()
 	press(d, input.KeyEnter)
-	if sel != "a" || clicked != "a" {
-		t.Fatalf("sel=%q clicked=%q", sel, clicked)
+	if sel.Peek() != "a" || clicked != "a" {
+		t.Fatalf("sel=%q clicked=%q", sel.Peek(), clicked)
 	}
 	if _, ok := d.Find("乙"); ok {
 		t.Fatal("dropdown stayed open after choosing")
@@ -156,8 +156,8 @@ func TestMenuKeyboardHorizontal(t *testing.T) {
 }
 
 func TestMenuKeyboardVerticalPopup(t *testing.T) {
-	sel := ""
-	d := navDriver(func(c *Context) { Menu(c, keyMenuItems, &sel).Mode(MenuVertical).Width(200).Show() })
+	sel := NewSignal[string]("")
+	d := navDriver(func(c *Context) { Menu(c, keyMenuItems, sel).Mode(MenuVertical).Width(200).Show() })
 	d.Frame()
 	d.Move(geom.Pt(900, 500))
 	press(d, input.KeyTab)
@@ -175,8 +175,8 @@ func TestMenuKeyboardVerticalPopup(t *testing.T) {
 	d.Frame()
 	press(d, input.KeyDown)
 	press(d, input.KeyEnter)
-	if sel != "b" {
-		t.Fatalf("sel=%q", sel)
+	if sel.Peek() != "b" {
+		t.Fatalf("sel=%q", sel.Peek())
 	}
 }
 
@@ -393,9 +393,9 @@ func TestConfirmCloseFromGoroutine(t *testing.T) {
 }
 
 func TestMenuMouseSelectionRestoresFocusWithoutRing(t *testing.T) {
-	var sel string
+	var sel = NewSignal[string]("")
 	d := navDriver(func(c *Context) {
-		Menu(c, keyMenuItems, &sel).Mode(MenuHorizontal).TriggerSubMenuAction(TriggerClick).Show()
+		Menu(c, keyMenuItems, sel).Mode(MenuHorizontal).TriggerSubMenuAction(TriggerClick).Show()
 	})
 	d.Settle()
 	for _, label := range []string{"子菜单", "甲"} {
@@ -403,8 +403,8 @@ func TestMenuMouseSelectionRestoresFocusWithoutRing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if sel != "a" {
-		t.Fatalf("selected %q, want a", sel)
+	if sel.Peek() != "a" {
+		t.Fatalf("selected %q, want a", sel.Peek())
 	}
 	if _, ok := d.Find("甲"); ok {
 		t.Fatal("dropdown stayed open after choosing")

@@ -81,7 +81,7 @@ func TestA11yTouchableKeyboardAndPress(t *testing.T) {
 
 func TestA11yNavBarTabBar(t *testing.T) {
 	back, right := 0, 0
-	tab := "home"
+	tab := ui.NewSignal[string]("home")
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
 			nb := NavBar(c, "Title").Back("").RightIcon(icon.More).RightLabel("More")
@@ -92,7 +92,7 @@ func TestA11yNavBarTabBar(t *testing.T) {
 				right++
 			}
 			ui.Spacer(c)
-			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me", Badge: "5"}}, &tab)
+			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me", Badge: "5"}}, tab)
 		}, layout.Grow(1))
 	}, false)
 	d.EnableAccessibility()
@@ -122,26 +122,26 @@ func TestA11yNavBarTabBar(t *testing.T) {
 		t.Fatalf("tabs: %v %v", home, me)
 	}
 	perform(t, d, a11y.RoleTab, "Me", a11y.Press, "")
-	if tab != "me" {
-		t.Fatalf("press tab: %q", tab)
+	if tab.Peek() != "me" {
+		t.Fatalf("press tab: %q", tab.Peek())
 	}
 	// Arrow keys move between tabs and select.
 	tabTo(t, d, a11y.RoleTab, "Me")
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if tab != "home" || d.A11yFocused().Name != "Home" {
-		t.Fatalf("arrow: %q %v", tab, d.A11yFocused())
+	if tab.Peek() != "home" || d.A11yFocused().Name != "Home" {
+		t.Fatalf("arrow: %q %v", tab.Peek(), d.A11yFocused())
 	}
 }
 
 func TestA11yListCellsAndSwipe(t *testing.T) {
-	wifi := false
+	wifi := ui.NewSignal[bool](false)
 	clicked := 0
 	key := ""
 	d := phone(func(c *ui.Context) {
 		ScrollView(c).Layout(layout.H(800)).Body(func() {
 			List(c, "Net").Body(func() {
-				Cell(c, "Wi-Fi").Switch(&wifi)
+				Cell(c, "Wi-Fi").Switch(wifi)
 				if Cell(c, "Profile").Desc("photo").Extra("Ann").Arrow().Clicked() {
 					clicked++
 				}
@@ -162,7 +162,7 @@ func TestA11yListCellsAndSwipe(t *testing.T) {
 		t.Fatalf("switch: %v", sw)
 	}
 	perform(t, d, a11y.RoleSwitch, "Wi-Fi", a11y.Press, "")
-	if !wifi || !mustNode(t, d, a11y.RoleSwitch, "Wi-Fi").States.Has(a11y.Checked) {
+	if !wifi.Peek() || !mustNode(t, d, a11y.RoleSwitch, "Wi-Fi").States.Has(a11y.Checked) {
 		t.Fatal("press did not toggle the switch")
 	}
 	p := mustNode(t, d, a11y.RoleButton, "Profile")
@@ -184,10 +184,10 @@ func TestA11yListCellsAndSwipe(t *testing.T) {
 }
 
 func TestA11yDialogPopupActionSheet(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	ok := false
 	d := phone(func(c *ui.Context) {
-		if Dialog(c, &open, "Delete?").Content("Gone for good").Confirm("Yes", "No").Confirmed() {
+		if Dialog(c, open, "Delete?").Content("Gone for good").Confirm("Yes", "No").Confirmed() {
 			ok = true
 		}
 	}, false)
@@ -202,19 +202,19 @@ func TestA11yDialogPopupActionSheet(t *testing.T) {
 	}
 	tabTo(t, d, a11y.RoleButton, "Yes")
 	enter(d)
-	if !ok || open {
-		t.Fatalf("confirm: %v %v", ok, open)
+	if !ok || open.Peek() {
+		t.Fatalf("confirm: %v %v", ok, open.Peek())
 	}
-	open = true
+	open.Set(true)
 	d.Settle()
 	perform(t, d, a11y.RoleAlertDialog, "Delete?", a11y.Dismiss, "")
-	if open {
+	if open.Peek() {
 		t.Fatal("Dismiss did not close the dialog")
 	}
 
-	pop := true
+	pop := ui.NewSignal[bool](true)
 	d2 := phone(func(c *ui.Context) {
-		Popup(c, &pop).A11yLabel("Sheet").Body(func() { ui.Div(c, layout.H(200)) })
+		Popup(c, pop).A11yLabel("Sheet").Body(func() { ui.Div(c, layout.H(200)) })
 	}, false)
 	d2.EnableAccessibility()
 	if n := mustNode(t, d2, a11y.RoleDialog, "Sheet"); !n.States.Has(a11y.Modal) {
@@ -224,10 +224,10 @@ func TestA11yDialogPopupActionSheet(t *testing.T) {
 		t.Fatalf("popup audit: %v", rep)
 	}
 
-	as := true
+	as := ui.NewSignal[bool](true)
 	sel := -1
 	d3 := phone(func(c *ui.Context) {
-		if i, picked := ActionSheet(c, &as, []Action{{Text: "Copy", Description: "to clipboard"}, {Text: "Off", Disabled: true}}).Extra("Choose").Cancel("").Selected(); picked {
+		if i, picked := ActionSheet(c, as, []Action{{Text: "Copy", Description: "to clipboard"}, {Text: "Off", Disabled: true}}).Extra("Choose").Cancel("").Selected(); picked {
 			sel = i
 		}
 	}, false)
@@ -241,16 +241,17 @@ func TestA11yDialogPopupActionSheet(t *testing.T) {
 	}
 	mustNode(t, d3, a11y.RoleButton, ui.ZhCN.Cancel)
 	perform(t, d3, a11y.RoleButton, "Copy", a11y.Press, "")
-	if sel != 0 || as {
-		t.Fatalf("select: %d %v", sel, as)
+	if sel != 0 || as.Peek() {
+		t.Fatalf("select: %d %v", sel, as.Peek())
 	}
 }
 
 func TestA11yToast(t *testing.T) {
-	ok, fail := true, true
+	ok := ui.NewSignal[bool](true)
+	fail := ui.NewSignal[bool](true)
 	d := phone(func(c *ui.Context) {
-		Toast(c, &ok, "Saved").Duration(0).Show()
-		Toast(c, &fail, "Failed").Icon("fail").Duration(0).Show()
+		Toast(c, ok, "Saved").Duration(0).Show()
+		Toast(c, fail, "Failed").Icon("fail").Duration(0).Show()
 	}, false)
 	d.EnableAccessibility()
 	if n := mustNode(t, d, a11y.RoleStatus, "Saved"); n.Live != a11y.LivePolite {
@@ -305,11 +306,11 @@ func TestA11yPickerWheels(t *testing.T) {
 }
 
 func TestA11yPickerPopup(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	val := ui.NewSignal[[]string]([]string{"x"})
 	confirmed := false
 	d := phone(func(c *ui.Context) {
-		if Picker(c, &open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, val).Confirmed() {
+		if Picker(c, open, "Pick").Columns([][]ui.Option{ui.Opts("x", "y")}, val).Confirmed() {
 			confirmed = true
 		}
 	}, false)
@@ -318,8 +319,8 @@ func TestA11yPickerPopup(t *testing.T) {
 	mustNode(t, d, a11y.RoleHeading, "Pick")
 	perform(t, d, a11y.RoleSlider, "Pick", a11y.Increment, "")
 	perform(t, d, a11y.RoleButton, ui.ZhCN.Confirm, a11y.Press, "")
-	if !confirmed || val.Peek()[0] != "y" || open {
-		t.Fatalf("picker: %v %v %v", confirmed, val.Peek(), open)
+	if !confirmed || val.Peek()[0] != "y" || open.Peek() {
+		t.Fatalf("picker: %v %v %v", confirmed, val.Peek(), open.Peek())
 	}
 }
 
@@ -378,11 +379,12 @@ func TestA11yFormAndStepper(t *testing.T) {
 }
 
 func TestA11yTabsSwiper(t *testing.T) {
-	active, cur := 0, 0
+	active := ui.NewSignal[int](0)
+	cur := ui.NewSignal[int](0)
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
-			Tabs(c, []string{"One", "Two", "Three"}, &active).Body(func(i int) { ui.Div(c, layout.H(100)) })
-			Swiper(c, &cur).Autoplay(time.Second).Slides(3, func(i int) { ui.Div(c, layout.Grow(1)) })
+			Tabs(c, []string{"One", "Two", "Three"}, active).Body(func(i int) { ui.Div(c, layout.H(100)) })
+			Swiper(c, cur).Autoplay(time.Second).Slides(3, func(i int) { ui.Div(c, layout.Grow(1)) })
 		})
 	}, false)
 	d.EnableAccessibility()
@@ -393,8 +395,8 @@ func TestA11yTabsSwiper(t *testing.T) {
 	}
 	mustNode(t, d, a11y.RoleTabPanel, "One")
 	perform(t, d, a11y.RoleTab, "Three", a11y.Press, "")
-	if active != 2 {
-		t.Fatalf("press tab: %d", active)
+	if active.Peek() != 2 {
+		t.Fatalf("press tab: %d", active.Peek())
 	}
 	if n := mustNode(t, d, a11y.RoleTabList, ""); !n.States.Has(a11y.Focusable) {
 		t.Fatalf("tab list focus: %v", n)
@@ -402,8 +404,8 @@ func TestA11yTabsSwiper(t *testing.T) {
 	d.Runner().Context().SetFocus(ui.ID(list.ID))
 	d.Key(input.KeyHome, 0)
 	d.Settle()
-	if active != 0 {
-		t.Fatalf("home: %d", active)
+	if active.Peek() != 0 {
+		t.Fatalf("home: %d", active.Peek())
 	}
 	if l := mustNode(t, d, a11y.RoleTabList, ""); l.ActiveDescendant != a11y.NodeID(mustNode(t, d, a11y.RoleTab, "One").ID) {
 		t.Fatalf("active descendant: %v", l.ActiveDescendant)
@@ -415,27 +417,27 @@ func TestA11yTabsSwiper(t *testing.T) {
 	if err := d.PerformAction(slides, a11y.Increment, ""); err != nil {
 		t.Fatal(err)
 	}
-	if cur != 1 {
-		t.Fatalf("swiper next: %d", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("swiper next: %d", cur.Peek())
 	}
 	mustNode(t, d, a11y.RoleGroup, loc.Slide(2, 3))
 }
 
 func TestA11ySwiperAutoplayReduceMotion(t *testing.T) {
-	cur := 0
+	cur := ui.NewSignal[int](0)
 	page := func(c *ui.Context) {
-		Swiper(c, &cur).Autoplay(500*time.Millisecond).Slides(3, func(i int) { ui.Div(c, layout.Grow(1)) })
+		Swiper(c, cur).Autoplay(500*time.Millisecond).Slides(3, func(i int) { ui.Div(c, layout.Grow(1)) })
 	}
 	d := ui.NewDriver(page, ui.DriverOptions{Width: 390, Height: 844, Animations: true, ReduceMotion: true})
 	d.Frame()
 	run(d, 2*time.Second)
-	if cur != 0 {
-		t.Fatalf("autoplay ran under reduced motion: %d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("autoplay ran under reduced motion: %d", cur.Peek())
 	}
 	d2 := ui.NewDriver(page, ui.DriverOptions{Width: 390, Height: 844, Animations: true})
 	d2.Frame()
 	run(d2, 2*time.Second)
-	if cur == 0 {
+	if cur.Peek() == 0 {
 		t.Fatal("autoplay did not run")
 	}
 }
@@ -530,11 +532,13 @@ func TestA11yIndexBarBubble(t *testing.T) {
 }
 
 func TestA11yPullAndInfiniteStatus(t *testing.T) {
-	refreshing, loading, failed := true, false, true
+	refreshing := ui.NewSignal[bool](true)
+	loading := ui.NewSignal[bool](false)
+	failed := ui.NewSignal[bool](true)
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
-			PullToRefresh(c, &refreshing).Layout(layout.H(300)).Body(func() { Cell(c, "a") })
-			InfiniteList(c, &loading).Failed(&failed).Layout(layout.H(300)).Body(func() { Cell(c, "b") })
+			PullToRefresh(c, refreshing).Layout(layout.H(300)).Body(func() { Cell(c, "a") })
+			InfiniteList(c, loading).Failed(failed).Layout(layout.H(300)).Body(func() { Cell(c, "b") })
 		})
 	}, false)
 	d.EnableAccessibility()
@@ -554,18 +558,18 @@ func TestA11yPullAndInfiniteStatus(t *testing.T) {
 	if err := d.PerformAction(retry.ID, a11y.Press, ""); err != nil {
 		t.Fatal(err)
 	}
-	if failed || !loading {
-		t.Fatalf("retry: failed %v loading %v", failed, loading)
+	if failed.Peek() || !loading.Peek() {
+		t.Fatalf("retry: failed %v loading %v", failed.Peek(), loading.Peek())
 	}
 }
 
 // The tab header keeps its size whether or not its accessibility children
 // are built.
 func TestA11yTabsHeaderSize(t *testing.T) {
-	active := 0
+	active := ui.NewSignal[int](0)
 	var id ui.ID
 	page := func(c *ui.Context) {
-		Tabs(c, []string{"One", "Two"}, &active).Header()
+		Tabs(c, []string{"One", "Two"}, active).Header()
 		id = c.Focused()
 	}
 	off := phone(page, false)
@@ -583,20 +587,21 @@ func TestA11yTabsHeaderSize(t *testing.T) {
 
 func TestA11yMobileAudit(t *testing.T) {
 	q := ui.NewSignal[string]("")
-	tab, active := "home", 0
+	tab := ui.NewSignal[string]("home")
+	active := ui.NewSignal[int](0)
 	v := ui.NewSignal[float64](2.0)
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
 			NavBar(c, "Title").Back("").RightIcon(icon.More).RightLabel("More")
 			SearchBar(c, q, "", "Cancel")
-			Tabs(c, []string{"A", "B"}, &active).Header()
+			Tabs(c, []string{"A", "B"}, active).Header()
 			NoticeBar(c, "notice").Closeable()
 			Grid(c, 2, []GridItem{{Text: "g1"}, {Text: "g2"}})
 			Stepper(c, v).A11yLabel("Count")
 			Cell(c, "row").Arrow()
 			Button(c, "OK")
 			ui.Spacer(c)
-			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me"}}, &tab)
+			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me"}}, tab)
 		}, layout.Grow(1))
 	}, false)
 	if rep := d.AuditNoContrast(); len(rep.Issues) != 0 {
@@ -641,7 +646,7 @@ func TestA11yScrollViewFollowsFocus(t *testing.T) {
 func TestA11yScrollViewShowsRow(t *testing.T) {
 	var sv *ScrollViewW
 	var view geom.Rect
-	tab := "home"
+	tab := ui.NewSignal[string]("home")
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
 			SafeArea(c, Top)
@@ -656,7 +661,7 @@ func TestA11yScrollViewShowsRow(t *testing.T) {
 				})
 			})
 			view, _ = c.RectOf(sv.ID())
-			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me"}}, &tab)
+			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me"}}, tab)
 		}, layout.Grow(1))
 	}, false)
 	d.SetSafeArea(geom.Insets{Top: 52, Bottom: 48})

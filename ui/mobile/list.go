@@ -113,7 +113,7 @@ type CellW struct {
 	ic       *icon.Icon
 	arrow    bool
 	click    bool
-	sw       *bool
+	sw       *ui.Signal[bool]
 	swK      float32
 	disabled bool
 	required bool
@@ -150,7 +150,7 @@ func (w *CellW) semantics(s *a11y.Node) {
 	switch {
 	case w.sw != nil:
 		s.States |= a11y.Checkable
-		if *w.sw {
+		if w.sw.Get(w.c) {
 			s.States |= a11y.Checked
 		}
 	case !w.click:
@@ -201,7 +201,7 @@ func (w *CellW) Required() *CellW { w.required = true; return w }
 func (w *CellW) Disabled(on bool) *CellW { w.disabled = on; return w }
 
 // Switch shows a switch bound to *on; tapping it toggles.
-func (w *CellW) Switch(on *bool) *CellW {
+func (w *CellW) Switch(on *ui.Signal[bool]) *CellW {
 	w.sw = on
 	w.b.Semantics(a11y.RoleSwitch, w.title)
 	r, _ := w.c.RectOf(w.b.ID())
@@ -210,11 +210,11 @@ func (w *CellW) Switch(on *bool) *CellW {
 	// Enter / Space or a screen reader's Press toggle the switch (the row
 	// is exposed as one switch).
 	if w.pr.Tap && !w.disabled && (zone.Contains(w.pr.TapPos) || w.pr.KeyTap) {
-		*on = !*on
+		on.Set(!on.Get(w.c))
 		w.changed = true
 		w.c.Invalidate()
 	}
-	w.swK = w.c.Anim(w.b.ID(), "switch", b2f(*on), 200*time.Millisecond)
+	w.swK = w.c.Anim(w.b.ID(), "switch", b2f(on.Get(w.c)), 200*time.Millisecond)
 	return w
 }
 
@@ -294,7 +294,7 @@ func (w *CellW) paint(l *paint.List, r geom.Rect) {
 		sz := switchSize(th)
 		sr := geom.Rect{X: right - sz.W, Y: r.Y + (r.H-sz.H)/2, W: sz.W, H: sz.H}
 		w.swRect = sp.R(sr)
-		drawSwitchDir(l, th, w.swRect, *w.sw, w.swK, w.rtl)
+		drawSwitchDir(l, th, w.swRect, w.sw.Get(w.c), w.swK, w.rtl)
 		right = sr.X - 8
 	}
 	if w.extra != "" {

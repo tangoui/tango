@@ -15,25 +15,30 @@ import (
 // Element Plus 2.14.8 and shadcn/ui v4 (docs/specs/align/2-media.md).
 
 type b2hDemo struct {
-	tabSize, tabStart, tabStretch, tabGuard, tabLine string
-	guardMsg                                         string
-	carDot, carStart                                 int
-	day                                              *ui.Signal[time.Time]
-	week                                             *ui.Signal[time.Time]
-	masonryCols                                      int
-	masonryChanges                                   int
-	imgs                                             []image.Image
+	tabSize        *ui.Signal[string]
+	tabStart       *ui.Signal[string]
+	tabStretch     *ui.Signal[string]
+	tabGuard       *ui.Signal[string]
+	tabLine        *ui.Signal[string]
+	guardMsg       string
+	carDot         *ui.Signal[int]
+	carStart       *ui.Signal[int]
+	day            *ui.Signal[time.Time]
+	week           *ui.Signal[time.Time]
+	masonryCols    int
+	masonryChanges int
+	imgs           []image.Image
 }
 
-var b2h = &b2hDemo{week: ui.NewSignal[time.Time](*new(time.Time)), day: ui.NewSignal[time.Time](*new(time.Time))}
+var b2h = &b2hDemo{week: ui.NewSignal[time.Time](*new(time.Time)), day: ui.NewSignal[time.Time](*new(time.Time)), carStart: ui.NewSignal[int](0), tabSize: ui.NewSignal[string](""), tabStart: ui.NewSignal[string](""), tabStretch: ui.NewSignal[string](""), tabGuard: ui.NewSignal[string](""), tabLine: ui.NewSignal[string](""), carDot: ui.NewSignal[int](0)}
 
 func b2hReset() {
 	*b2h = b2hDemo{
-		tabSize: "a", tabStart: "b", tabStretch: "a", tabGuard: "a", tabLine: "a",
+		tabSize: ui.NewSignal[string]("a"), tabStart: ui.NewSignal[string]("b"), tabStretch: ui.NewSignal[string]("a"), tabGuard: ui.NewSignal[string]("a"), tabLine: ui.NewSignal[string]("a"),
 		day:         ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
 		week:        ui.NewSignal[time.Time](time.Date(2026, 3, 18, 0, 0, 0, 0, time.UTC)),
 		masonryCols: 3,
-	}
+		carStart:    ui.NewSignal[int](0), carDot: ui.NewSignal[int](0)}
 	b2h.imgs = []image.Image{dataImgScene(480, 320, 0), dataImgScene(480, 320, 1), dataImgScene(480, 320, 2)}
 }
 
@@ -47,21 +52,21 @@ func init() {
 		d := b2h
 		gallery.Demo(c, "尺寸", "Size(Large / Small)：线条标签上下内边距 16 / 8，卡片高度 48 / 32（antd cardHeightLG / SM）。", func() {
 			ui.Column(c, func() {
-				ui.Tabs(c, &d.tabSize, b2hTabItems()).Size(ui.Large).Show()
-				ui.Tabs(c, &d.tabSize, b2hTabItems()).Size(ui.Small).Show()
-				ui.Tabs(c, &d.tabSize, b2hTabItems()).Card().Size(ui.Large).Show()
-				ui.Tabs(c, &d.tabSize, b2hTabItems()).Card().Size(ui.Small).Show()
+				ui.Tabs(c, d.tabSize, b2hTabItems()).Size(ui.Large).Show()
+				ui.Tabs(c, d.tabSize, b2hTabItems()).Size(ui.Small).Show()
+				ui.Tabs(c, d.tabSize, b2hTabItems()).Card().Size(ui.Large).Show()
+				ui.Tabs(c, d.tabSize, b2hTabItems()).Card().Size(ui.Small).Show()
 			}, layout.Gap(8))
 		})
 		gallery.Demo(c, "TabPlacement 与 Indicator", "TabPlacement(\"start\")：标签在起始侧；Indicator(16, \"center\")：指示条固定 16px 居中。", func() {
-			ui.Tabs(c, &d.tabStart, b2hTabItems()).TabPlacement("start").Indicator(16, "center").Show().Panel(func() {
-				ui.Text(c, "当前："+d.tabStart)
+			ui.Tabs(c, d.tabStart, b2hTabItems()).TabPlacement("start").Indicator(16, "center").Show().Panel(func() {
+				ui.Text(c, "当前："+d.tabStart.Get(c))
 			})
 		})
 		gallery.Demo(c, "Stretch、TabBarGutter 与 BeforeLeave", "Stretch() 等分整行；TabBarGutter(12) 标签间距 12；BeforeLeave 拒绝离开“概览”以外的标签时保持不变。", func() {
 			ui.Column(c, func() {
-				ui.Tabs(c, &d.tabStretch, b2hTabItems()).Stretch().Show()
-				ui.Tabs(c, &d.tabGuard, b2hTabItems()).TabBarGutter(12).BeforeLeave(func(n, o string) bool {
+				ui.Tabs(c, d.tabStretch, b2hTabItems()).Stretch().Show()
+				ui.Tabs(c, d.tabGuard, b2hTabItems()).TabBarGutter(12).BeforeLeave(func(n, o string) bool {
 					if o == "b" {
 						d.guardMsg = "“成员”有未保存的修改，已拦截切换"
 						return false
@@ -75,7 +80,7 @@ func init() {
 			}, layout.Gap(8))
 		})
 		gallery.Demo(c, "Variant(\"line\")", "shadcn TabsList 的 line 变体：透明列表、选中项下方 2px 前景色下划线；Ant / Element 本来就是线条标签。", func() {
-			ui.Tabs(c, &d.tabLine, b2hTabItems()).Variant("line").Show()
+			ui.Tabs(c, d.tabLine, b2hTabItems()).Variant("line").Show()
 		})
 	}, Setup: func(d *ui.Driver) { _ = d.ClickLabel("成员") }}, b2hReset)
 
@@ -134,7 +139,7 @@ func init() {
 		ui.Row(c, func() {
 			ui.Column(c, func() {
 				gallery.Demo(c, "DotDuration 与箭头", "Autoplay + DotDuration(true)：当前指示点随播放间隔填满；Arrows(\"always\") 为 antd 16px 箭头，距边 8px。", func() {
-					ui.Carousel(c, 3, slide).Current(&b2h.carDot).Autoplay(3 * time.Second).DotDuration(true).Arrows("always").Height(180).Show()
+					ui.Carousel(c, 3, slide).Current(b2h.carDot).Autoplay(3 * time.Second).DotDuration(true).Arrows("always").Height(180).Show()
 				})
 				gallery.Demo(c, "CardScale(0.7)", "卡片模式两侧缩放到 0.7（Element cards-scale）。", func() {
 					ui.Carousel(c, 4, slide).Card().CardScale(0.7).Height(160).Show()
@@ -142,7 +147,7 @@ func init() {
 			}, layout.Grow(1), layout.Basis(0))
 			ui.Column(c, func() {
 				gallery.Demo(c, "DotPlacement(\"start\")", "指示点在起始侧，同时纵向切换（antd v6 dotPlacement）。", func() {
-					ui.Carousel(c, 3, slide).Current(&b2h.carStart).DotPlacement("start").Height(180).Show()
+					ui.Carousel(c, 3, slide).Current(b2h.carStart).DotPlacement("start").Height(180).Show()
 				})
 				gallery.Demo(c, "Trigger(\"hover\")", "悬停指示点即切换（Element 默认）。", func() {
 					ui.Carousel(c, 3, slide).Trigger("hover").DotOutside().Height(120).Show()

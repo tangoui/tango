@@ -44,7 +44,7 @@ func (w *TableDropdownW) Trigger(t Trigger) *TableDropdownW { w.d.Trigger(t); re
 func (w *TableDropdownW) Disabled(on bool) *TableDropdownW { w.d.Disabled(on); return w }
 
 // Open binds the expanded state.
-func (w *TableDropdownW) Open(on *bool) *TableDropdownW { w.d.Open(on); return w }
+func (w *TableDropdownW) Open(on *Signal[bool]) *TableDropdownW { w.d.Open(on); return w }
 
 // OnSelect receives the selected menu key.
 func (w *TableDropdownW) OnSelect(fn func(string)) *TableDropdownW { w.onSelect = fn; return w }

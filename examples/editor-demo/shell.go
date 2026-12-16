@@ -16,17 +16,19 @@ import (
 // The shell borrows the IDE layout; every control and visual token is Tango's
 // existing Ant Design UI. Presentation state never owns document text.
 type shellState struct {
-	sidebar                bool
-	explorer               fileExplorer
-	sidebarRatio           float32
-	narrow, sidebarOverlay bool
-	tab                    string
-	settings, details      bool
-	palette                *uitheme.Theme
-	themeName              string
+	sidebar        bool
+	explorer       fileExplorer
+	sidebarRatio   float32
+	narrow         bool
+	sidebarOverlay *ui.Signal[bool]
+	tab            *ui.Signal[string]
+	settings       *ui.Signal[bool]
+	details        *ui.Signal[bool]
+	palette        *uitheme.Theme
+	themeName      string
 }
 
-var shellUI = shellState{sidebar: true, tab: "document"}
+var shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 
 func (s *shellState) theme(name string) *uitheme.Theme {
 	if s.palette == nil || s.themeName != name {
@@ -80,7 +82,7 @@ func renderShell(c *ui.Context) {
 		ui.Row(c, func() {
 			ui.Column(c, func() {
 				col := th.TextTertiary
-				if shellUI.sidebar && !shellUI.narrow || shellUI.sidebarOverlay {
+				if shellUI.sidebar && !shellUI.narrow || shellUI.sidebarOverlay.Get(c) {
 					col = th.Primary.Base
 				}
 				ui.Tooltip(c, "Toggle sidebar", func() {
@@ -170,7 +172,7 @@ func runShellAction(key string) {
 		postFileAction(func() { saveAsDocument() })
 	case "sidebar":
 		if shellUI.narrow {
-			shellUI.sidebarOverlay = !shellUI.sidebarOverlay
+			shellUI.sidebarOverlay.Set(!shellUI.sidebarOverlay.Peek())
 		} else {
 			shellUI.sidebar = !shellUI.sidebar
 		}
@@ -184,11 +186,12 @@ func runShellAction(key string) {
 	case "replace":
 		showSearch(true)
 	case "palette":
-		paletteTarget, paletteOpen = active, true
+		paletteTarget = active
+		paletteOpen.Set(true)
 	case "settings":
-		shellUI.settings = true
+		shellUI.settings.Set(true)
 	case "details":
-		shellUI.details = true
+		shellUI.details.Set(true)
 	case "undo", "redo":
 		paletteTarget, pendingCommand = active, key
 		restoreEditorFocus()
@@ -266,20 +269,20 @@ func renderStatusBar(c *ui.Context) {
 		}
 		ui.Text(c, eol).Size(th.FontSizeSM).Secondary()
 		if ui.Button(c, target.Model.Language()).Text().Small().A11yLabel("Change document language").Clicked() {
-			shellUI.settings = true
+			shellUI.settings.Set(true)
 		}
 	}, layout.H(th.ControlHeightSM+th.PaddingXXS), layout.Middle(), layout.Gap(th.PaddingSM), layout.PadVH(0, th.PaddingSM)).Bg(th.BgContainer)
 }
 
 func renderShellDialogs(c *ui.Context) {
-	settingsWasOpen, detailsWasOpen, sidebarWasOpen := shellUI.settings, shellUI.details, shellUI.sidebarOverlay
-	ui.Modal(c, &shellUI.settings, "Editor settings").Width(min(380, c.Size().W-32)).NoFooter().Body(func() { renderEditorOptions(c, min(332, c.Size().W-80)) })
-	ui.Modal(c, &shellUI.details, "Editor details").Width(min(500, c.Size().W-32)).NoFooter().Body(func() { ui.Text(c, status()) })
+	settingsWasOpen, detailsWasOpen, sidebarWasOpen := shellUI.settings.Get(c), shellUI.details.Get(c), shellUI.sidebarOverlay.Get(c)
+	ui.Modal(c, shellUI.settings, "Editor settings").Width(min(380, c.Size().W-32)).NoFooter().Body(func() { renderEditorOptions(c, min(332, c.Size().W-80)) })
+	ui.Modal(c, shellUI.details, "Editor details").Width(min(500, c.Size().W-32)).NoFooter().Body(func() { ui.Text(c, status()) })
 	drawerWidth := min(c.Theme.PaddingXL*10, c.Size().W-c.Theme.PaddingLG)
-	ui.Drawer(c, &shellUI.sidebarOverlay, "Document sidebar").Placement(ui.DrawerLeft).Size(drawerWidth).Body(func() {
+	ui.Drawer(c, shellUI.sidebarOverlay, "Document sidebar").Placement(ui.DrawerLeft).Size(drawerWidth).Body(func() {
 		ui.Column(c, func() { renderExplorerContent(c, max(120, c.Size().H-240)) }, layout.Gap(c.Theme.PaddingXS))
 	})
-	if settingsWasOpen && !shellUI.settings || detailsWasOpen && !shellUI.details || sidebarWasOpen && !shellUI.sidebarOverlay {
+	if settingsWasOpen && !shellUI.settings.Peek() || detailsWasOpen && !shellUI.details.Peek() || sidebarWasOpen && !shellUI.sidebarOverlay.Peek() {
 		restoreEditorFocus()
 		ui.Invalidate(c.Window())
 	}
@@ -336,7 +339,7 @@ func renderDocumentWorkspace(c *ui.Context) {
 				label += " •"
 			}
 			ic := filetype.ForFlavor(th.Flavor).Icon(shellDocumentFilename(), false, false)
-			ui.Tabs(c, &shellUI.tab, []ui.TabItem{{Key: "document", Label: label, Icon: ic}}).Size(ui.Small).NoMargin().TabBarStyle(layout.H(workbenchHeaderHeight(c)), layout.PadVH(0, th.PaddingSM)).Extra(func() {
+			ui.Tabs(c, shellUI.tab, []ui.TabItem{{Key: "document", Label: label, Icon: ic}}).Size(ui.Small).NoMargin().TabBarStyle(layout.H(workbenchHeaderHeight(c)), layout.PadVH(0, th.PaddingSM)).Extra(func() {
 				ui.Row(c, func() {
 					ui.Disabled(c, !documents.session.dirty(), func() { shellIcon(c, icon.Save, "Save file", func() { postFileAction(func() { saveDocument() }) }) })
 					shellIcon(c, icon.SplitPane, "Split editor", func() { runShellAction("split"); ui.Invalidate(c.Window()) })

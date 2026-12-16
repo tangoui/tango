@@ -53,7 +53,7 @@ type MenuW struct {
 	c         *Context
 	th        *theme.Theme // Menu tokens (c.ThemeFor(theme.CompMenu))
 	items     []MenuItem
-	sel       *string
+	sel       *Signal[string]
 	mode      MenuMode
 	dark      bool
 	collapsed bool
@@ -64,7 +64,7 @@ type MenuW struct {
 	clicked   string
 	id        ID
 
-	openKeys    *[]string // bound inline open keys (nil: internal state)
+	openKeys    *Signal[[]string] // bound inline open keys (nil: internal state)
 	openChanged bool
 	selectable  bool
 	tooltip     bool
@@ -91,7 +91,7 @@ type MenuW struct {
 // "subMenuOpenDelay" / "subMenuCloseDelay" (time.Duration; default the
 // Menu token: Ant 100 / 100 ms, Element 300 / 300 ms, shadcn 200 / 150 ms),
 // "triggerSubMenuAction" ("hover" | "click").
-func Menu(c *Context, items []MenuItem, selected *string) *MenuW {
+func Menu(c *Context, items []MenuItem, selected *Signal[string]) *MenuW {
 	m := needShow(c, &MenuW{c: c, th: c.ThemeFor(theme.CompMenu), items: items, sel: selected, act: -1})
 	tk := &m.th.Components.Menu
 	m.mode = Prop(c, "Menu", "mode", MenuInline)
@@ -112,7 +112,7 @@ func Menu(c *Context, items []MenuItem, selected *string) *MenuW {
 // onOpenChange, Element default-openeds): the menu reads and writes
 // *keys; OpenChanged reports a change. Keys that are not submenus of the
 // menu are ignored.
-func (m *MenuW) OpenKeys(keys *[]string) *MenuW { m.openKeys = keys; return m }
+func (m *MenuW) OpenKeys(keys *Signal[[]string]) *MenuW { m.openKeys = keys; return m }
 
 // OpenChanged reports that the user opened or closed an inline submenu
 // this frame.
@@ -225,7 +225,7 @@ func (m *MenuW) Show() *MenuW {
 			st.open[k] = true
 		}
 		for _, it := range m.items {
-			if len(it.Children) > 0 && m.sel != nil && containsKey(it.Children, *m.sel) {
+			if len(it.Children) > 0 && m.sel != nil && containsKey(it.Children, m.sel.Get(m.c)) {
 				st.open[it.Key] = true
 			}
 		}
@@ -234,7 +234,7 @@ func (m *MenuW) Show() *MenuW {
 	if m.openKeys != nil {
 		// Controlled open keys: the bound slice is the truth each frame.
 		clear(m.st.open)
-		for _, k := range *m.openKeys {
+		for _, k := range m.openKeys.Get(m.c) {
 			m.st.open[k] = true
 		}
 	}
@@ -318,7 +318,7 @@ func (m *MenuW) tabStop() {
 			cur = i
 			break
 		}
-		if cur < 0 && m.sel != nil && e.key == *m.sel {
+		if cur < 0 && m.sel != nil && e.key == m.sel.Get(m.c) {
 			cur = i
 		}
 	}
@@ -361,8 +361,8 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		}
 		hasKids := len(it.Children) > 0
 		open := m.st.open[it.Key] && !m.popupMode()
-		selected := m.sel != nil && *m.sel == it.Key
-		childSel := hasKids && m.sel != nil && containsKey(it.Children, *m.sel)
+		selected := m.sel != nil && m.sel.Get(m.c) == it.Key
+		childSel := hasKids && m.sel != nil && containsKey(it.Children, m.sel.Get(m.c))
 		n := c.add("menu-item", it.Label)
 		n.setRole(a11y.RoleMenuItem).stateIf(selected, a11y.Selected|a11y.Current)
 		if hasKids {
@@ -559,7 +559,7 @@ func (m *MenuW) levelIndent(level int) float32 {
 // Selectable(false)) and reports it.
 func (m *MenuW) choose(key string) {
 	if m.sel != nil && m.selectable {
-		*m.sel = key
+		m.sel.Set(key)
 	}
 	m.clicked = key
 }
@@ -763,7 +763,7 @@ func (m *MenuW) syncOpen() {
 		}
 	}
 	walk(m.items)
-	*m.openKeys = keys
+	m.openKeys.Set(keys)
 }
 
 func (m *MenuW) horizontal() {
@@ -809,7 +809,7 @@ func (m *MenuW) horizontal() {
 		} else if ia.Clicked && hasKids && !disabled && m.clickSub && !navNonPointer(c, n.id) {
 			m.clickToggle(it.Key)
 		}
-		selected := m.sel != nil && (*m.sel == it.Key || containsKey(it.Children, *m.sel))
+		selected := m.sel != nil && (m.sel.Get(m.c) == it.Key || containsKey(it.Children, m.sel.Get(m.c)))
 		n.stateIf(selected, a11y.Selected|a11y.Current)
 		popOpen := m.st.pop == it.Key
 		id := n.id
@@ -1087,7 +1087,7 @@ func (m *MenuW) popups() {
 	a := c.AnimFrom(hashID(m.id, "pop", item.Key), "open", 0, 1, c.Theme.DurationMid)
 	pop := &navMenuPopup{c: c, th: m.th, tk: menuPopupToken(mk), menu: mk, st: &m.st.popup, dark: m.darkLook(), element: m.el(), opacity: a}
 	if m.sel != nil {
-		pop.selected = *m.sel
+		pop.selected = m.sel.Get(m.c)
 	}
 	pop.side = func(dir int) {
 		if m.mode != MenuHorizontal {

@@ -20,7 +20,8 @@ type ListToolBarW struct {
 	actions, settings, filter func()
 	multiple                  bool
 	tabs, menu                []TabItem
-	tabKey, menuKey           *string
+	tabKey                    *Signal[string]
+	menuKey                   *Signal[string]
 	menuType                  string
 	id                        ID
 	// ProTable retains its existing geometry while sharing composition.
@@ -29,8 +30,8 @@ type ListToolBarW struct {
 
 type listToolBarState struct {
 	search *Signal[string]
-	tab    string
-	menu   string
+	tab    *Signal[string]
+	menu   *Signal[string]
 }
 
 // ListToolBar starts a list toolbar; chain options, then Show.
@@ -73,15 +74,18 @@ func (w *ListToolBarW) MultipleLine(on bool) *ListToolBarW { w.multiple = on; re
 
 // Tabs sets the second-line tabs, shown only with MultipleLine(true).
 // A nil active pointer keeps the active key internally.
-func (w *ListToolBarW) Tabs(active *string, items []TabItem) *ListToolBarW {
-	w.tabKey, w.tabs = active, items
+func (w *ListToolBarW) Tabs(active *Signal[string], items []TabItem) *ListToolBarW {
+	w.tabKey = active
+	w.tabs = items
 	return w
 }
 
 // Menu sets the header menu, replacing the heading; kind is "inline"
 // (default), "tab" or "dropdown". A nil active pointer is uncontrolled.
-func (w *ListToolBarW) Menu(kind string, active *string, items []TabItem) *ListToolBarW {
-	w.menuType, w.menuKey, w.menu = kind, active, items
+func (w *ListToolBarW) Menu(kind string, active *Signal[string], items []TabItem) *ListToolBarW {
+	w.menuType = kind
+	w.menuKey = active
+	w.menu = items
 	return w
 }
 
@@ -99,7 +103,9 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 		name = c.Locale().A11y.MoreActions
 	}
 	root.Semantics(a11y.RoleToolbar, name)
-	st := State[listToolBarState](c, w.id, func() listToolBarState { return listToolBarState{search: NewSignal[string]("")} })
+	st := State[listToolBarState](c, w.id, func() listToolBarState {
+		return listToolBarState{search: NewSignal[string](""), menu: NewSignal[string](""), tab: NewSignal[string]("")}
+	})
 	if w.searchDefault {
 		w.search = st.search
 	}
@@ -147,7 +153,7 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 			if len(w.tabs) > 0 {
 				active := w.tabKey
 				if active == nil {
-					active = &st.tab
+					active = st.tab
 				}
 				Tabs(c, active, w.tabs).Extra(w.filter).Show()
 			} else if w.filter != nil {
@@ -170,12 +176,12 @@ func (w *ListToolBarW) headerMenu(st *listToolBarState) {
 	c := w.c
 	active := w.menuKey
 	if active == nil {
-		active = &st.menu
+		active = st.menu
 	}
-	if *active == "" {
+	if active.Get(w.c) == "" {
 		for _, it := range w.menu {
 			if !it.Disabled {
-				*active = it.Key
+				active.Set(it.Key)
 				break
 			}
 		}
@@ -188,12 +194,12 @@ func (w *ListToolBarW) headerMenu(st *listToolBarState) {
 	label := ""
 	for _, it := range w.menu {
 		items = append(items, MenuItem{Key: it.Key, Label: it.Label, Disabled: it.Disabled})
-		if it.Key == *active {
+		if it.Key == active.Get(w.c) {
 			label = it.Label
 		}
 	}
 	if label == "" {
 		label = w.menu[0].Label
 	}
-	TableDropdown(c, items).Button(label).Trigger(TriggerClick).OnSelect(func(k string) { *active = k; c.invalid = true }).Show()
+	TableDropdown(c, items).Button(label).Trigger(TriggerClick).OnSelect(func(k string) { active.Set(k); c.invalid = true }).Show()
 }

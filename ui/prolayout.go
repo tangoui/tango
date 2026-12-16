@@ -148,7 +148,7 @@ type SiderW struct {
 	c          *Context
 	th         *theme.Theme // Layout tokens (c.ThemeFor(theme.CompLayout))
 	width      float32
-	collapsed  *bool
+	collapsed  *Signal[bool]
 	collapsedW float32
 	bp         Breakpoint
 	trigger    bool
@@ -166,7 +166,7 @@ type siderState struct {
 // CollapsibleSider starts a sider whose collapsed state lives in
 // *collapsed: a trigger bar at the bottom toggles it and Breakpoint
 // collapses it on narrow windows. Chain options, then Body.
-func CollapsibleSider(c *Context, width float32, collapsed *bool) *SiderW {
+func CollapsibleSider(c *Context, width float32, collapsed *Signal[bool]) *SiderW {
 	th := c.ThemeFor(theme.CompLayout)
 	s := &SiderW{c: c, th: th, width: width, collapsed: collapsed, collapsedW: th.Components.Layout.SiderCollapsedWidth, trigger: true}
 	s.bp = Prop(c, "Sider", "breakpoint", XS)
@@ -201,24 +201,24 @@ func (s *SiderW) Broken() bool { return s.broken }
 // Body builds the sider with fn as its content.
 func (s *SiderW) Body(fn func(), opts ...layout.Option) *Box {
 	c, th := s.c, s.th
-	var dummy bool
+	var dummy = draftSignal[bool](false)
 	if s.collapsed == nil {
-		s.collapsed = &dummy
+		s.collapsed = dummy
 	}
 	if s.bp > XS {
 		st := State[siderState](c, hashID(c.scope, "sider-bp"), nil)
 		broken := ScreenBreakpoint(c) < s.bp
 		if !st.seen || broken != st.broken {
 			st.seen, st.broken = true, broken
-			if *s.collapsed != broken {
-				*s.collapsed = broken
+			if s.collapsed.Get(s.c) != broken {
+				s.collapsed.Set(broken)
 				s.changed = true
 				c.invalid = true
 			}
 		}
 		s.broken = broken
 	}
-	collapsed := *s.collapsed
+	collapsed := s.collapsed.Get(s.c)
 	b := siderBox(c, s.width, collapsed, s.collapsedW, func() {
 		Column(c, fn, layout.Grow(1), layout.MinH(0))
 		if s.trigger && s.collapsedW > 0 {
@@ -253,7 +253,7 @@ func (s *SiderW) triggerBar(collapsed bool) {
 	n.ln.Height = tk.TriggerHeight
 	ia := c.interact(n, true, input.CursorPointer)
 	if ia.Clicked {
-		*s.collapsed = !*s.collapsed
+		s.collapsed.Set(!s.collapsed.Get(s.c))
 		s.changed = true
 		c.invalid = true
 	}
@@ -331,8 +331,8 @@ type ProLayoutConfig struct {
 	Title      string
 	Logo       *icon.Icon
 	Menu       []MenuItem
-	Selected   *string
-	Collapsed  *bool
+	Selected   *Signal[string]
+	Collapsed  *Signal[bool]
 	LightSider bool     // explicitly request a light sider
 	NavTheme   string   // "light" (v3 default) or "dark"; LightSider still forces light
 	Breadcrumb []string // shown in the header
@@ -597,12 +597,14 @@ func (pl *proLayout) crumbs() []BreadcrumbItem {
 			items = append(items, BreadcrumbItem{Label: s})
 		}
 	case cfg.AutoBreadcrumb && cfg.Selected != nil:
-		path := MenuPath(cfg.Menu, *cfg.Selected)
+		path := MenuPath(cfg.Menu, cfg.Selected.Get(pl.c))
 		for i, it := range path {
 			bi := BreadcrumbItem{Label: it.Label, Href: it.Key}
 			if i < len(path)-1 && len(it.Children) == 0 && !it.Disabled {
-				key, sel, c := it.Key, cfg.Selected, pl.c
-				bi.OnClick = func() { *sel = key; c.invalid = true }
+				key := it.Key
+				sel := cfg.Selected
+				c := pl.c
+				bi.OnClick = func() { sel.Set(key); c.invalid = true }
 			}
 			items = append(items, bi)
 		}
@@ -676,7 +678,7 @@ func (pl *proLayout) pageScrollBody(fn func(), fallbackH float32) {
 	}, layout.Grow(1), layout.MinH(0))
 }
 
-func (pl *proLayout) collapsed() bool { return pl.cfg.Collapsed != nil && *pl.cfg.Collapsed }
+func (pl *proLayout) collapsed() bool { return pl.cfg.Collapsed != nil && pl.cfg.Collapsed.Get(pl.c) }
 
 // siderWidth is the expanded sider width: ProLayoutConfig.SiderWidth, the
 // "siderWidth" default, else the theme's.
@@ -703,8 +705,8 @@ func (pl *proLayout) breakpoint() {
 	broken := ScreenBreakpoint(c) < pl.cfg.Breakpoint
 	if !st.seen || broken != st.broken {
 		st.seen, st.broken = true, broken
-		if *pl.cfg.Collapsed != broken {
-			*pl.cfg.Collapsed = broken
+		if pl.cfg.Collapsed.Get(pl.c) != broken {
+			pl.cfg.Collapsed.Set(broken)
 			c.invalid = true
 		}
 	}
@@ -841,7 +843,7 @@ func (pl *proLayout) routeInfo() RouteInfo {
 		ri.ContentWidth = "Fluid"
 	}
 	if cfg.Selected != nil {
-		ri.Selected = *cfg.Selected
+		ri.Selected = cfg.Selected.Get(pl.c)
 	}
 	return ri
 }
@@ -899,7 +901,7 @@ func (pl *proLayout) side() {
 					ib := IconButton(c, ic, label).Size(32, 16).Color(th.Text)
 					ib.n.setState(a11y.Expandable).stateIf(!collapsed, a11y.Expanded) // the sider
 					if ib.Clicked() && cfg.Collapsed != nil {
-						*cfg.Collapsed = !*cfg.Collapsed
+						cfg.Collapsed.Set(!cfg.Collapsed.Get(pl.c))
 						c.invalid = true
 					}
 					if cfg.HeaderContentRender != nil {
@@ -996,10 +998,10 @@ func (pl *proLayout) top() {
 func (pl *proLayout) mix() {
 	c := pl.c
 	cfg := pl.cfg
-	var local bool
+	var local = draftSignal[bool](false)
 	coll := cfg.Collapsed
 	if coll == nil {
-		coll = &local
+		coll = local
 	}
 	Layout(c, func() {
 		pl.headerBar(func() {
@@ -1015,9 +1017,9 @@ func (pl *proLayout) mix() {
 				s.Breakpoint(cfg.Breakpoint)
 			}
 			s.Body(func() {
-				pl.menuArea(func() { Menu(c, cfg.Menu, cfg.Selected).Collapsed(*coll).Show() })
+				pl.menuArea(func() { Menu(c, cfg.Menu, cfg.Selected).Collapsed(coll.Get(pl.c)).Show() })
 				if cfg.MenuFooterRender != nil {
-					cfg.MenuFooterRender(*coll)
+					cfg.MenuFooterRender(coll.Get(pl.c))
 				}
 			})
 			Column(c, func() { pl.main(true) }, layout.Grow(1), layout.MinW(0))

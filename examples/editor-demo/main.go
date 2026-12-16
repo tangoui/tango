@@ -67,7 +67,7 @@ var (
 	auto            *autoRun
 	second          *editor.State
 	active          *editor.State
-	paletteOpen     bool
+	paletteOpen     = ui.NewSignal[bool](false)
 	paletteTarget   *editor.State
 	paletteCommand  = ui.NewSignal[string]("")
 	pendingCommand  string
@@ -84,7 +84,8 @@ var (
 
 func init() {
 	editor.RegisterCommand(editor.Command{ID: "editor.action.quickCommand", Label: "Command Palette", Run: func(target *editor.State, _ any) bool {
-		paletteTarget, paletteOpen = target, true
+		paletteTarget = target
+		paletteOpen.Set(true)
 		return true
 	}})
 	for _, lang := range langs.Builtin() {
@@ -361,15 +362,16 @@ func page(c *ui.Context) {
 			return
 		}
 		renderShell(c)
-		paletteWasOpen := paletteOpen
-		ui.Modal(c, &paletteOpen, "Editor commands").Width(min(720, c.Size().W-32)).NoFooter().Body(func() {
+		paletteWasOpen := paletteOpen.Get(c)
+		ui.Modal(c, paletteOpen, "Editor commands").Width(min(720, c.Size().W-32)).NoFooter().Body(func() {
 			ui.Select(c, paletteCommand, commandOptions()).Searchable().Width(min(650, c.Size().W-80)).A11yLabel("Registered editor commands")
 			if ui.Button(c, "Execute").Disabled(paletteCommand.Get(c) == "").Clicked() {
-				pendingCommand, paletteOpen = paletteCommand.Get(c), false
+				pendingCommand = paletteCommand.Get(c)
+				paletteOpen.Set(false)
 			}
 			ui.Text(c, "Commands without arguments only; preconditions/read-only rules still apply.")
 		})
-		if paletteWasOpen && !paletteOpen && pendingCommand == "" {
+		if paletteWasOpen && !paletteOpen.Peek() && pendingCommand == "" {
 			if paletteTarget != nil {
 				active = paletteTarget
 			}

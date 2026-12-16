@@ -16,7 +16,7 @@ func stepsItems() []StepItem {
 
 func TestStepsInline(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn(theme.Dark())} {
-		cur := 1
+		cur := NewSignal[int](1)
 		rtl := false
 		d := NewDriver(func(c *Context) {
 			dir := LTR
@@ -25,7 +25,7 @@ func TestStepsInline(t *testing.T) {
 			}
 			ConfigProvider(c).Direction(dir).Body(func() {
 				Column(c, func() {
-					Steps(c, stepsItems()).Type("inline").Clickable(&cur).Show()
+					Steps(c, stepsItems()).Type("inline").Clickable(cur).Show()
 				}, layout.Pad(20))
 			})
 		}, DriverOptions{Theme: th, Width: 800})
@@ -36,8 +36,8 @@ func TestStepsInline(t *testing.T) {
 			t.Fatalf("%v inline layout: %v %v %v", th.Flavor, a, b, g)
 		}
 		d.Click(g.Center())
-		if cur != 2 {
-			t.Fatalf("%v inline click: %d", th.Flavor, cur)
+		if cur.Peek() != 2 {
+			t.Fatalf("%v inline click: %d", th.Flavor, cur.Peek())
 		}
 		rtl = true
 		d.Frame()
@@ -50,10 +50,10 @@ func TestStepsInline(t *testing.T) {
 
 func TestStepsPanel(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()} {
-		cur := 0
+		cur := NewSignal[int](0)
 		d := NewDriver(func(c *Context) {
 			Column(c, func() {
-				Steps(c, stepsItems()).Panel().Clickable(&cur).Show()
+				Steps(c, stepsItems()).Panel().Clickable(cur).Show()
 			}, layout.Pad(20))
 		}, DriverOptions{Theme: th, Width: 800})
 		d.Frame()
@@ -67,8 +67,8 @@ func TestStepsPanel(t *testing.T) {
 		d.Key(input.KeyTab, 0)
 		d.Key(input.KeyTab, 0)
 		d.Key(input.KeyEnter, 0)
-		if cur != 1 {
-			t.Fatalf("%v panel keyboard: %d", th.Flavor, cur)
+		if cur.Peek() != 1 {
+			t.Fatalf("%v panel keyboard: %d", th.Flavor, cur.Peek())
 		}
 	}
 }

@@ -90,17 +90,17 @@ func b2fWalk(n *node, fn func(*node)) {
 // TestCollapseCollapsibleIcon: collapsible "icon" toggles only from the
 // arrow; the title does nothing (rc-collapse Panel.js collapsibleProps).
 func TestCollapseCollapsibleIcon(t *testing.T) {
-	var open []string
+	var open = NewSignal[[]string](nil)
 	var w *CollapseW
 	d := NewDriver(func(c *Context) {
-		w = Collapse(c, &open, b2fItems()).Collapsible("icon").Show()
+		w = Collapse(c, open, b2fItems()).Collapsible("icon").Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.EnableAccessibility()
 	d.Settle()
 	d.Click(b2fCenter(t, d, "Alpha"))
 	d.Settle()
-	if len(open) != 0 {
-		t.Fatalf("title click opened %v with collapsible=icon", open)
+	if len(open.Peek()) != 0 {
+		t.Fatalf("title click opened %v with collapsible=icon", open.Peek())
 	}
 	btn, ok := d.A11yFind(a11y.RoleButton, "Alpha")
 	if !ok {
@@ -110,28 +110,28 @@ func TestCollapseCollapsibleIcon(t *testing.T) {
 	d.Click(geom.Pt(float32(b.X+b.W/2), float32(b.Y+b.H/2)))
 	d.Settle()
 	if !w.IsOpen("a") {
-		t.Fatalf("arrow click did not open: %v", open)
+		t.Fatalf("arrow click did not open: %v", open.Peek())
 	}
 }
 
 // TestCollapseCollapsibleHeader: collapsible "header" toggles from the
 // title but not from the free space of the header.
 func TestCollapseCollapsibleHeader(t *testing.T) {
-	var open []string
+	var open = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		Collapse(c, &open, b2fItems()).Collapsible("header").Show()
+		Collapse(c, open, b2fItems()).Collapsible("header").Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	r := b2fText(t, d, "Alpha")
 	d.Click(geom.Pt(380, r.Y+r.H/2)) // empty space at the end of the header
 	d.Settle()
-	if len(open) != 0 {
-		t.Fatalf("free header space opened %v", open)
+	if len(open.Peek()) != 0 {
+		t.Fatalf("free header space opened %v", open.Peek())
 	}
 	d.Click(r.Center())
 	d.Settle()
-	if len(open) != 1 || open[0] != "a" {
-		t.Fatalf("title click: open = %v", open)
+	if len(open.Peek()) != 1 || open.Peek()[0] != "a" {
+		t.Fatalf("title click: open = %v", open.Peek())
 	}
 }
 
@@ -140,39 +140,39 @@ func TestCollapseCollapsibleHeader(t *testing.T) {
 func TestCollapseDisabledCollapsible(t *testing.T) {
 	cases := []struct {
 		name  string
-		build func(c *Context, open *[]string) *CollapseW
+		build func(c *Context, open *Signal[[]string]) *CollapseW
 	}{
-		{"group", func(c *Context, open *[]string) *CollapseW {
+		{"group", func(c *Context, open *Signal[[]string]) *CollapseW {
 			return Collapse(c, open, b2fItems()).Collapsible("disabled").Show()
 		}},
-		{"item", func(c *Context, open *[]string) *CollapseW {
+		{"item", func(c *Context, open *Signal[[]string]) *CollapseW {
 			it := b2fItems()
 			it[0].Collapsible = "disabled"
 			return Collapse(c, open, it).Show()
 		}},
-		{"icon-mode-provider", func(c *Context, open *[]string) *CollapseW {
+		{"icon-mode-provider", func(c *Context, open *Signal[[]string]) *CollapseW {
 			var w *CollapseW
 			ConfigProvider(c).ComponentDisabled(true).Body(func() { w = Collapse(c, open, b2fItems()).Collapsible("icon").Show() })
 			return w
 		}},
 	}
 	for _, tc := range cases {
-		var open []string
+		open := NewSignal([]string(nil))
 		var w *CollapseW
-		d := NewDriver(func(c *Context) { w = tc.build(c, &open) }, DriverOptions{Width: 400, Height: 300})
+		d := NewDriver(func(c *Context) { w = tc.build(c, open) }, DriverOptions{Width: 400, Height: 300})
 		d.Settle()
 		r := b2fText(t, d, "Alpha")
 		d.Click(r.Center())
 		d.Click(geom.Pt(r.X-20, r.Y+r.H/2)) // the start arrow
 		d.Settle()
-		if len(open) != 0 || w.Changed() {
-			t.Fatalf("%s: disabled panel toggled by pointer: %v", tc.name, open)
+		if len(open.Peek()) != 0 || w.Changed() {
+			t.Fatalf("%s: disabled panel toggled by pointer: %v", tc.name, open.Peek())
 		}
 		d.Key(input.KeyTab, 0) // skips the disabled header
 		d.Key(input.KeyEnter, 0)
 		d.Settle()
 		if w.IsOpen("a") {
-			t.Fatalf("%s: disabled panel toggled: %v", tc.name, open)
+			t.Fatalf("%s: disabled panel toggled: %v", tc.name, open.Peek())
 		}
 	}
 }
@@ -180,32 +180,32 @@ func TestCollapseDisabledCollapsible(t *testing.T) {
 // TestCollapseBeforeCollapse: Element before-collapse returning false
 // keeps the panel as it is.
 func TestCollapseBeforeCollapse(t *testing.T) {
-	var open []string
+	var open = NewSignal[[]string](nil)
 	allow := false
 	asked := ""
 	d := NewDriver(func(c *Context) {
-		Collapse(c, &open, b2fItems()).BeforeCollapse(func(k string) bool { asked = k; return allow }).Show()
+		Collapse(c, open, b2fItems()).BeforeCollapse(func(k string) bool { asked = k; return allow }).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	d.Click(b2fCenter(t, d, "Beta"))
 	d.Settle()
-	if asked != "b" || len(open) != 0 {
-		t.Fatalf("asked %q, open %v", asked, open)
+	if asked != "b" || len(open.Peek()) != 0 {
+		t.Fatalf("asked %q, open %v", asked, open.Peek())
 	}
 	allow = true
 	d.Click(b2fCenter(t, d, "Beta"))
 	d.Settle()
-	if len(open) != 1 || open[0] != "b" {
-		t.Fatalf("allowed toggle: open %v", open)
+	if len(open.Peek()) != 1 || open.Peek()[0] != "b" {
+		t.Fatalf("allowed toggle: open %v", open.Peek())
 	}
 }
 
 // TestCollapseA11yAccordion: rc-collapse uses tablist / tab / tabpanel in
 // accordion mode; Enter and Space toggle the focused header.
 func TestCollapseA11yAccordion(t *testing.T) {
-	open := []string{"a"}
+	open := NewSignal[[]string]([]string{"a"})
 	d := NewDriver(func(c *Context) {
-		Collapse(c, &open, []CollapseItem{
+		Collapse(c, open, []CollapseItem{
 			{Key: "a", Label: "Alpha", Body: func() { Text(c, "AA") }},
 			{Key: "b", Label: "Beta", Body: func() { Text(c, "BB") }},
 		}).Accordion().Show()
@@ -226,18 +226,18 @@ func TestCollapseA11yAccordion(t *testing.T) {
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeySpace, 0)
 	d.Settle()
-	if len(open) != 1 || open[0] != "b" {
-		t.Fatalf("Space on Beta: open = %v", open)
+	if len(open.Peek()) != 1 || open.Peek()[0] != "b" {
+		t.Fatalf("Space on Beta: open = %v", open.Peek())
 	}
 }
 
 // TestCollapseOutOfRangeActive: open keys that no item has and a nil item
 // list do not panic; the matching panels stay closed.
 func TestCollapseOutOfRangeActive(t *testing.T) {
-	open := []string{"ghost"}
+	open := NewSignal[[]string]([]string{"ghost"})
 	var w *CollapseW
 	d := NewDriver(func(c *Context) {
-		w = Collapse(c, &open, b2fItems()).Show()
+		w = Collapse(c, open, b2fItems()).Show()
 		Collapse(c, nil, nil).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
@@ -477,11 +477,11 @@ func TestListSmallPadding(t *testing.T) {
 // TestListEmptyOutOfRange: no items shows the Empty description; a page
 // beyond the last shows the last page without panicking.
 func TestListEmptyOutOfRange(t *testing.T) {
-	page := 99
+	page := NewSignal[int](99)
 	d := NewDriver(func(c *Context) {
 		List(c, 0).Item(func(i int) {})
 		List(c, -5).Item(func(i int) {})
-		List(c, 12).Pagination(&page, 5).PaginationPosition("both").Item(func(i int) { Text(c, "item"+string(rune('A'+i))) })
+		List(c, 12).Pagination(page, 5).PaginationPosition("both").Item(func(i int) { Text(c, "item"+string(rune('A'+i))) })
 	}, DriverOptions{Width: 600, Height: 800})
 	d.Settle()
 	if _, ok := d.FindText(d.r.c.Locale().NoData); !ok {
@@ -551,16 +551,16 @@ func b2fTree() []TreeNode {
 // TestTreeSelectableFalse: antd selectable={false} ignores title clicks
 // and Enter.
 func TestTreeSelectableFalse(t *testing.T) {
-	var sel []string
+	var sel = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		Tree(c, b2fTree()).Selected(&sel).Selectable(false).Show()
+		Tree(c, b2fTree()).Selected(sel).Selectable(false).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	d.Click(b2fCenter(t, d, "Parent"))
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if len(sel) != 0 {
-		t.Fatalf("unselectable tree selected %v", sel)
+	if len(sel.Peek()) != 0 {
+		t.Fatalf("unselectable tree selected %v", sel.Peek())
 	}
 }
 
@@ -568,9 +568,11 @@ func TestTreeSelectableFalse(t *testing.T) {
 // expansion, checking and focus.
 func TestTreeDisabled(t *testing.T) {
 	for _, viaProvider := range []bool{false, true} {
-		var sel, exp, chk []string
+		var sel = NewSignal[[]string](nil)
+		var exp = NewSignal[[]string](nil)
+		var chk = NewSignal[[]string](nil)
 		d := NewDriver(func(c *Context) {
-			build := func() { Tree(c, b2fTree()).Selected(&sel).Expanded(&exp).Checkable(&chk).Disabled(!viaProvider).Show() }
+			build := func() { Tree(c, b2fTree()).Selected(sel).Expanded(exp).Checkable(chk).Disabled(!viaProvider).Show() }
 			if viaProvider {
 				ConfigProvider(c).ComponentDisabled(true).Body(build)
 			} else {
@@ -586,48 +588,48 @@ func TestTreeDisabled(t *testing.T) {
 		d.Key(input.KeyRight, 0)
 		d.Key(input.KeySpace, 0)
 		d.Settle()
-		if len(sel)+len(exp)+len(chk) != 0 {
-			t.Fatalf("provider=%v: disabled tree changed sel %v exp %v chk %v", viaProvider, sel, exp, chk)
+		if len(sel.Peek())+len(exp.Peek())+len(chk.Peek()) != 0 {
+			t.Fatalf("provider=%v: disabled tree changed sel %v exp %v chk %v", viaProvider, sel.Peek(), exp.Peek(), chk.Peek())
 		}
 	}
 }
 
 // TestTreeDefaultExpandAll: every parent opens on the first show only.
 func TestTreeDefaultExpandAll(t *testing.T) {
-	var exp []string
-	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(&exp).DefaultExpandAll().Show() }, DriverOptions{Width: 400, Height: 300})
+	var exp = NewSignal[[]string](nil)
+	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(exp).DefaultExpandAll().Show() }, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
-	if len(exp) != 2 {
-		t.Fatalf("expanded %v, want p q", exp)
+	if len(exp.Peek()) != 2 {
+		t.Fatalf("expanded %v, want p q", exp.Peek())
 	}
-	exp = nil
+	exp.Set(nil)
 	d.Settle()
-	if len(exp) != 0 {
-		t.Fatalf("DefaultExpandAll re-applied: %v", exp)
+	if len(exp.Peek()) != 0 {
+		t.Fatalf("DefaultExpandAll re-applied: %v", exp.Peek())
 	}
 }
 
 // TestTreeAccordion: Element accordion collapses the siblings of the
 // expanded node.
 func TestTreeAccordion(t *testing.T) {
-	exp := []string{"p"}
-	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(&exp).Accordion().Show() }, DriverOptions{Width: 400, Height: 300})
+	exp := NewSignal[[]string]([]string{"p"})
+	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(exp).Accordion().Show() }, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	r := b2fCenter(t, d, "Other")
 	d.Click(geom.Pt(12, r.Y))
 	d.Settle()
-	if len(exp) != 1 || exp[0] != "q" {
-		t.Fatalf("expanded %v, want only q", exp)
+	if len(exp.Peek()) != 1 || exp.Peek()[0] != "q" {
+		t.Fatalf("expanded %v, want only q", exp.Peek())
 	}
 }
 
 // TestTreeCheckOnClick: Element check-on-click-node / -leaf.
 func TestTreeCheckOnClick(t *testing.T) {
-	var chk []string
-	exp := []string{"p"}
+	var chk = NewSignal[[]string](nil)
+	exp := NewSignal[[]string]([]string{"p"})
 	leafOnly := true
 	d := NewDriver(func(c *Context) {
-		w := Tree(c, b2fTree()).Expanded(&exp).Checkable(&chk)
+		w := Tree(c, b2fTree()).Expanded(exp).Checkable(chk)
 		if leafOnly {
 			w.CheckOnClickLeaf(true)
 		} else {
@@ -638,19 +640,19 @@ func TestTreeCheckOnClick(t *testing.T) {
 	d.Settle()
 	d.Click(b2fCenter(t, d, "Parent"))
 	d.Settle()
-	if len(chk) != 0 {
-		t.Fatalf("leaf-only: parent click checked %v", chk)
+	if len(chk.Peek()) != 0 {
+		t.Fatalf("leaf-only: parent click checked %v", chk.Peek())
 	}
 	d.Click(b2fCenter(t, d, "Child1"))
 	d.Settle()
-	if len(chk) != 1 || chk[0] != "c1" {
-		t.Fatalf("leaf click: checked %v", chk)
+	if len(chk.Peek()) != 1 || chk.Peek()[0] != "c1" {
+		t.Fatalf("leaf click: checked %v", chk.Peek())
 	}
 	leafOnly = false
 	d.Click(b2fCenter(t, d, "Parent"))
 	d.Settle()
-	if len(chk) != 3 {
-		t.Fatalf("node click on parent: checked %v, want p c1 c2", chk)
+	if len(chk.Peek()) != 3 {
+		t.Fatalf("node click on parent: checked %v, want p c1 c2", chk.Peek())
 	}
 }
 
@@ -697,10 +699,11 @@ func TestTreeAllowDragDrop(t *testing.T) {
 // Element empty text; selected / expanded keys that no node has do not
 // panic.
 func TestTreeEmptyUnknownKeys(t *testing.T) {
-	sel, exp := []string{"ghost"}, []string{"nope"}
+	sel := NewSignal[[]string]([]string{"ghost"})
+	exp := NewSignal[[]string]([]string{"nope"})
 	d := NewDriver(func(c *Context) {
 		Tree(c, nil).Show()
-		Tree(c, b2fTree()).Selected(&sel).Expanded(&exp).Show()
+		Tree(c, b2fTree()).Selected(sel).Expanded(exp).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	d.Key(input.KeyTab, 0)
@@ -719,8 +722,8 @@ func TestTreeEmptyUnknownKeys(t *testing.T) {
 // TestTreeA11ySwitcherIcon: tree / treeitem roles with expanded state
 // survive a custom switcher icon; Right expands from the keyboard.
 func TestTreeA11ySwitcherIcon(t *testing.T) {
-	var exp []string
-	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(&exp).SwitcherIcon(icon.Down).A11yLabel("Files").Show() }, DriverOptions{Width: 400, Height: 300})
+	var exp = NewSignal[[]string](nil)
+	d := NewDriver(func(c *Context) { Tree(c, b2fTree()).Expanded(exp).SwitcherIcon(icon.Down).A11yLabel("Files").Show() }, DriverOptions{Width: 400, Height: 300})
 	d.EnableAccessibility()
 	d.Settle()
 	if _, ok := d.A11yFind(a11y.RoleTree, "Files"); !ok {
@@ -731,8 +734,8 @@ func TestTreeA11ySwitcherIcon(t *testing.T) {
 	d.Key(input.KeyRight, 0)
 	d.Settle()
 	it, ok := d.A11yFind(a11y.RoleTreeItem, "Parent")
-	if !ok || it.States&a11y.Expanded == 0 || len(exp) != 1 {
-		t.Fatalf("Right did not expand Parent: %v %+v", exp, it)
+	if !ok || it.States&a11y.Expanded == 0 || len(exp.Peek()) != 1 {
+		t.Fatalf("Right did not expand Parent: %v %+v", exp.Peek(), it)
 	}
 }
 
@@ -741,22 +744,22 @@ func TestTreeA11ySwitcherIcon(t *testing.T) {
 
 // TestVirtualTreeAccordionLeafCheck: Accordion and CheckOnClickLeaf.
 func TestVirtualTreeAccordionLeafCheck(t *testing.T) {
-	exp := []string{"p"}
-	var chk []string
+	exp := NewSignal[[]string]([]string{"p"})
+	var chk = NewSignal[[]string](nil)
 	var w *VirtualTreeW
 	d := NewDriver(func(c *Context) {
-		w = VirtualTree(c, b2fTree()).Expanded(&exp).Checkable(&chk).Accordion().CheckOnClickLeaf(true).ExpandOnClick(true).Show()
+		w = VirtualTree(c, b2fTree()).Expanded(exp).Checkable(chk).Accordion().CheckOnClickLeaf(true).ExpandOnClick(true).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	d.Click(b2fCenter(t, d, "Child1"))
 	d.Settle()
-	if len(chk) != 1 || chk[0] != "c1" {
-		t.Fatalf("leaf click: checked %v", chk)
+	if len(chk.Peek()) != 1 || chk.Peek()[0] != "c1" {
+		t.Fatalf("leaf click: checked %v", chk.Peek())
 	}
 	d.Click(b2fCenter(t, d, "Other"))
 	d.Settle()
-	if len(exp) != 1 || exp[0] != "q" {
-		t.Fatalf("accordion: expanded %v", exp)
+	if len(exp.Peek()) != 1 || exp.Peek()[0] != "q" {
+		t.Fatalf("accordion: expanded %v", exp.Peek())
 	}
 	_ = w
 }
@@ -776,14 +779,14 @@ func TestVirtualTreeEmptyText(t *testing.T) {
 // TestTreeFilterMethod: FilterMethod replaces the title match of Search /
 // Filter (antd filterTreeNode, Element filter-node-method).
 func TestTreeFilterMethod(t *testing.T) {
-	var exp []string
+	var exp = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		Tree(c, b2fTree()).Expanded(&exp).Search("deep").Filter().
+		Tree(c, b2fTree()).Expanded(exp).Search("deep").Filter().
 			FilterMethod(func(kw string, n *TreeNode) bool { return n.Key == "d1" }).Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
-	if len(exp) != 1 || exp[0] != "q" {
-		t.Fatalf("expanded %v, want the parent of d1", exp)
+	if len(exp.Peek()) != 1 || exp.Peek()[0] != "q" {
+		t.Fatalf("expanded %v, want the parent of d1", exp.Peek())
 	}
 	if _, ok := d.FindText("Parent"); ok {
 		t.Fatal("filtered-out node still shown")
@@ -797,17 +800,17 @@ func TestTreeFilterMethod(t *testing.T) {
 // the title is the trigger (rc-collapse Panel.js gives the title span
 // role, tabIndex 0, Enter / Space and aria-expanded).
 func TestCollapseCollapsibleHeaderNoArrow(t *testing.T) {
-	var open []string
+	var open = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		Collapse(c, &open, []CollapseItem{{Key: "a", Label: "Alpha", NoArrow: true, Body: func() {}}}).Collapsible("header").Show()
+		Collapse(c, open, []CollapseItem{{Key: "a", Label: "Alpha", NoArrow: true, Body: func() {}}}).Collapsible("header").Show()
 	}, DriverOptions{Width: 400, Height: 300})
 	d.EnableAccessibility()
 	d.Settle()
 	d.Key(input.KeyTab, 0)
 	d.Key(input.KeyEnter, 0)
 	d.Settle()
-	if len(open) != 1 {
-		t.Fatalf("Tab + Enter on the title: open = %v", open)
+	if len(open.Peek()) != 1 {
+		t.Fatalf("Tab + Enter on the title: open = %v", open.Peek())
 	}
 	btn, ok := d.A11yFind(a11y.RoleButton, "Alpha")
 	if !ok || btn.States&a11y.Expanded == 0 {
@@ -819,17 +822,17 @@ func TestCollapseCollapsibleHeaderNoArrow(t *testing.T) {
 // open (rc-collapse useItems.js); the app's slice is left alone until a
 // toggle.
 func TestCollapseAccordionFirstKey(t *testing.T) {
-	open := []string{"b", "a"}
+	open := NewSignal[[]string]([]string{"b", "a"})
 	var w *CollapseW
-	d := NewDriver(func(c *Context) { w = Collapse(c, &open, b2fItems()).Accordion().Show() }, DriverOptions{Width: 400, Height: 300})
+	d := NewDriver(func(c *Context) { w = Collapse(c, open, b2fItems()).Accordion().Show() }, DriverOptions{Width: 400, Height: 300})
 	d.Settle()
-	if !w.IsOpen("b") || w.IsOpen("a") || len(open) != 2 {
-		t.Fatalf("accordion open: a=%v b=%v slice %v", w.IsOpen("a"), w.IsOpen("b"), open)
+	if !w.IsOpen("b") || w.IsOpen("a") || len(open.Peek()) != 2 {
+		t.Fatalf("accordion open: a=%v b=%v slice %v", w.IsOpen("a"), w.IsOpen("b"), open.Peek())
 	}
 	d.Click(b2fCenter(t, d, "Beta"))
 	d.Settle()
-	if len(open) != 0 {
-		t.Fatalf("closing the open panel: %v", open)
+	if len(open.Peek()) != 0 {
+		t.Fatalf("closing the open panel: %v", open.Peek())
 	}
 }
 

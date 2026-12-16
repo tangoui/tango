@@ -59,8 +59,8 @@ type Ledger struct {
 	month  *ui.Signal[string] // allMonths or YYYY-MM
 	kind   *ui.Signal[string] // "全部" | "支出" | "收入"
 	search *ui.Signal[string]
-	page   int
-	size   int
+	page   *ui.Signal[int]
+	size   *ui.Signal[int]
 	rev    uint64 // bumped on every data change so the table re-sorts
 
 	// focusSearch moves the keyboard focus to the search box on the next
@@ -68,7 +68,7 @@ type Ledger struct {
 	focusSearch bool
 
 	// editor
-	editing  bool
+	editing  *ui.Signal[bool]
 	edit     Entry // ID 0 = new
 	editDate *ui.Signal[time.Time]
 	editKind *ui.Signal[string]  // "支出" | "收入"
@@ -81,7 +81,7 @@ type Ledger struct {
 }
 
 func newLedger(s *Store) *Ledger {
-	l := &Ledger{store: s, kind: ui.NewSignal[string]("全部"), page: 1, size: 10, month: ui.NewSignal[string](allMonths), editNote: ui.NewSignal[string](""), search: ui.NewSignal[string](""), editDate: ui.NewSignal[time.Time](*new(time.Time)), editKind: ui.NewSignal[string](""), editAmt: ui.NewSignal[float64](0), amtEmpty: ui.NewSignal[bool](false), editCat: ui.NewSignal[string]("")}
+	l := &Ledger{store: s, kind: ui.NewSignal[string]("全部"), page: ui.NewSignal[int](1), size: ui.NewSignal[int](10), month: ui.NewSignal[string](allMonths), editNote: ui.NewSignal[string](""), search: ui.NewSignal[string](""), editDate: ui.NewSignal[time.Time](*new(time.Time)), editKind: ui.NewSignal[string](""), editAmt: ui.NewSignal[float64](0), amtEmpty: ui.NewSignal[bool](false), editCat: ui.NewSignal[string](""), editing: ui.NewSignal[bool](false)}
 	if ms := s.Months(); len(ms) > 0 {
 		l.month.Set(ms[0])
 	}
@@ -170,7 +170,7 @@ func (l *Ledger) header(c *ui.Context) {
 		ui.Spacer(c)
 		months := append([]string{allMonths}, l.store.Months()...)
 		if ui.Select(c, l.month, ui.Opts(months...)).Width(140).Changed() {
-			l.page = 1
+			l.page.Set(1)
 		}
 		if ui.Button(c, "导出 CSV").Icon(icon.Download).Clicked() {
 			l.export(c)
@@ -218,11 +218,11 @@ func (l *Ledger) records(c *ui.Context) {
 	ui.Card(c, "明细").Layout(layout.Grow(1)).Extra(func() {
 		ui.Row(c, func() {
 			if ui.Segmented(c, l.kind, ui.Opts("全部", "支出", "收入")).Changed() {
-				l.page = 1
+				l.page.Set(1)
 			}
 			sw := ui.Search(c, l.search).Placeholder("搜索备注或分类").AllowClear().Width(200)
 			if sw.Changed() {
-				l.page = 1
+				l.page.Set(1)
 			}
 			if l.focusSearch {
 				l.focusSearch = false
@@ -270,7 +270,7 @@ func (l *Ledger) records(c *ui.Context) {
 		ui.Table(c, cols, len(rows)).
 			RowKey(func(i int) string { return strconv.FormatInt(e(i).ID, 10) }).
 			Revision(l.rev).
-			Pagination(&l.page, &l.size).
+			Pagination(l.page, l.size).
 			PageSizes(10, 20, 50).
 			EmptyText("没有符合条件的记录").
 			Show()
@@ -338,20 +338,21 @@ func (l *Ledger) setupShortcuts(s *tango.Surface) {
 
 // newEntry opens the editor for a new record unless it is already open.
 func (l *Ledger) newEntry() {
-	if !l.editing {
+	if !l.editing.Peek() {
 		l.openEditor(Entry{})
 	}
 }
 
 // findEntries focuses the search box (not while the editor is open).
 func (l *Ledger) findEntries() {
-	if !l.editing {
+	if !l.editing.Peek() {
 		l.focusSearch = true
 	}
 }
 
 func (l *Ledger) openEditor(e Entry) {
-	l.edit, l.editing = e, true
+	l.edit = e
+	l.editing.Set(true)
 	l.editKind.Set("支出")
 	l.editCat.Set("")
 	l.editNote.Set("")
@@ -382,7 +383,7 @@ func (l *Ledger) editor(c *ui.Context) {
 		kind = Income
 	}
 	var form *ui.FormW
-	m := ui.Modal(c, &l.editing, title).Width(460).OkText("保存").Body(func() {
+	m := ui.Modal(c, l.editing, title).Width(460).OkText("保存").Body(func() {
 		form = ui.Form(c).LabelWidth(64)
 		form.Body(func() {
 			form.Item("类型").Body(func() {
@@ -420,7 +421,7 @@ func (l *Ledger) editor(c *ui.Context) {
 		msg = "已更新"
 	}
 	l.changed(l.store.Put(e), c, msg)
-	l.editing = false
+	l.editing.Set(false)
 	if l.month.Get(c) != allMonths && e.Month() != l.month.Get(c) {
 		l.month.Set(e.Month()) // jump to where the new record is
 	}

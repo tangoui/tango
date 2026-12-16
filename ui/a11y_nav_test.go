@@ -12,10 +12,11 @@ import (
 
 func TestA11yNavBreadcrumbPagination(t *testing.T) {
 	loc := ZhCN
-	page, ps := 1, 10
+	page := NewSignal[int](1)
+	ps := NewSignal[int](10)
 	d := NewDriver(func(c *Context) {
 		Breadcrumb(c, "Home", "Apps", "List")
-		Pagination(c, &page, 50, 10).SizeChanger(&ps).Show()
+		Pagination(c, page, 50, 10).SizeChanger(ps).Show()
 	}, DriverOptions{Width: 900})
 	d.EnableAccessibility()
 	d.Settle()
@@ -39,8 +40,8 @@ func TestA11yNavBreadcrumbPagination(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if page != 3 || !mustNode(t, d, a11y.RoleButton, loc.Page(3)).States.Has(a11y.Current) {
-		t.Fatalf("page %d after pressing page 3", page)
+	if page.Peek() != 3 || !mustNode(t, d, a11y.RoleButton, loc.Page(3)).States.Has(a11y.Current) {
+		t.Fatalf("page %d after pressing page 3", page.Peek())
 	}
 }
 
@@ -54,9 +55,9 @@ func navTestItems() []MenuItem {
 }
 
 func TestA11yNavMenuInline(t *testing.T) {
-	sel := "a"
+	sel := NewSignal[string]("a")
 	d := NewDriver(func(c *Context) {
-		Menu(c, navTestItems(), &sel).Width(240).Show()
+		Menu(c, navTestItems(), sel).Width(240).Show()
 		Button(c, "After")
 	}, DriverOptions{Width: 600, Height: 500})
 	d.EnableAccessibility()
@@ -94,8 +95,8 @@ func TestA11yNavMenuInline(t *testing.T) {
 		t.Fatalf("Right into submenu: %v", f)
 	}
 	d.Key(input.KeyEnter, 0)
-	if sel != "b1" {
-		t.Fatalf("Enter chose %q", sel)
+	if sel.Peek() != "b1" {
+		t.Fatalf("Enter chose %q", sel.Peek())
 	}
 	d.Key(input.KeyLeft, 0)
 	if f := d.A11yFocused(); f == nil || f.Name != "Beta" {
@@ -112,9 +113,9 @@ func TestA11yNavMenuInline(t *testing.T) {
 
 func TestA11yNavMenuPopups(t *testing.T) {
 	for _, mode := range []MenuMode{MenuHorizontal, MenuVertical} {
-		sel := "a"
+		sel := NewSignal[string]("a")
 		d := NewDriver(func(c *Context) {
-			Menu(c, navTestItems(), &sel).Mode(mode).Width(200).Show()
+			Menu(c, navTestItems(), sel).Mode(mode).Width(200).Show()
 		}, DriverOptions{Width: 800, Height: 500})
 		d.EnableAccessibility()
 		d.Settle()
@@ -157,8 +158,8 @@ func TestA11yNavMenuPopups(t *testing.T) {
 			t.Fatalf("mode %d: key focus %v", mode, f)
 		}
 		d.Key(input.KeyEnter, 0)
-		if sel != "b1" {
-			t.Fatalf("mode %d: Enter chose %q", mode, sel)
+		if sel.Peek() != "b1" {
+			t.Fatalf("mode %d: Enter chose %q", mode, sel.Peek())
 		}
 	}
 }
@@ -233,10 +234,10 @@ func TestA11yNavDropdown(t *testing.T) {
 }
 
 func TestA11yNavStepsAnchorHeader(t *testing.T) {
-	cur := 1
+	cur := NewSignal[int](1)
 	d := NewDriver(func(c *Context) {
 		PageHeader(c, "Orders").Back().Show()
-		Steps(c, []StepItem{{Title: "One"}, {Title: "Two", Description: "second"}, {Title: "Three"}}).Clickable(&cur).Show()
+		Steps(c, []StepItem{{Title: "One"}, {Title: "Two", Description: "second"}, {Title: "Three"}}).Clickable(cur).Show()
 		Steps(c, []StepItem{{Title: "Plain"}, {Title: "Bad"}}).Current(1).Status("error").Show()
 		Anchor(c, []AnchorItem{{Key: "x", Title: "Intro"}, {Key: "y", Title: "Usage", Children: []AnchorItem{{Key: "z", Title: "Deep"}}}}).Show()
 	}, DriverOptions{Width: 900, Height: 700})
@@ -255,8 +256,8 @@ func TestA11yNavStepsAnchorHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if cur != 2 {
-		t.Fatalf("clicked step: cur=%d", cur)
+	if cur.Peek() != 2 {
+		t.Fatalf("clicked step: cur=%d", cur.Peek())
 	}
 	if p := mustNode(t, d, a11y.RoleListItem, "Plain"); p.PosInSet != 1 || p.SetSize != 2 {
 		t.Fatalf("plain step %s", p)
@@ -406,10 +407,10 @@ func TestA11yNavToggle(t *testing.T) {
 }
 
 func TestA11yNavFloatAndNotification(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
 		FloatButton(c).Tooltip("Help").Right(100)
-		FloatButtonGroup(c).Trigger("click").Open(&open).Position(24, 120).Body(func() {
+		FloatButtonGroup(c).Trigger("click").Open(open).Position(24, 120).Body(func() {
 			FloatButton(c).A11yLabel("Chat")
 		})
 		if Button(c, "Notify").Clicked() {
@@ -427,7 +428,7 @@ func TestA11yNavFloatAndNotification(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if !open || !mustNode(t, d, a11y.RoleButton, ZhCN.A11y.MoreActions).States.Has(a11y.Expanded) {
+	if !open.Peek() || !mustNode(t, d, a11y.RoleButton, ZhCN.A11y.MoreActions).States.Has(a11y.Expanded) {
 		t.Fatal("Expand did not open the group")
 	}
 	mustNode(t, d, a11y.RoleButton, "Chat")

@@ -136,9 +136,9 @@ func TestMenuItemTipSurfaces(t *testing.T) {
 		}
 	})
 	t.Run("MenuSubmenu", func(t *testing.T) {
-		sel := ""
+		sel := NewSignal[string]("")
 		items := []MenuItem{{Key: "f", Label: "File", Children: tipTestItems()}}
-		d := NewDriver(func(c *Context) { Menu(c, items, &sel).Mode(MenuVertical).Width(160).Show() },
+		d := NewDriver(func(c *Context) { Menu(c, items, sel).Mode(MenuVertical).Width(160).Show() },
 			DriverOptions{Width: 800, Height: 500})
 		d.Settle()
 		d.Move(mustFind(t, d, "File").Center())

@@ -54,10 +54,10 @@ func TestPaginationPageListRc(t *testing.T) {
 // narrow the window; the ••• jump moves 3 pages (rc-pagination
 // jumpPrevPage = current - 3).
 func TestPaginationShowLessItems(t *testing.T) {
-	page := 10
+	page := NewSignal[int](10)
 	d := b3jDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("Pagination", Props{"showLessItems": true}).Body(func() {
-			Pagination(c, &page, 200, 10).Show()
+			Pagination(c, page, 200, 10).Show()
 		})
 	})
 	d.EnableAccessibility()
@@ -70,8 +70,8 @@ func TestPaginationShowLessItems(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Frame()
-	if page != 13 {
-		t.Fatalf("next-3 jump: %d", page)
+	if page.Peek() != 13 {
+		t.Fatalf("next-3 jump: %d", page.Peek())
 	}
 }
 
@@ -79,21 +79,21 @@ func TestPaginationShowLessItems(t *testing.T) {
 // 1, total 0 shows a single disabled page 1 and disabled arrows (antd
 // noPager), a negative total is 0.
 func TestPaginationOutOfRange(t *testing.T) {
-	page := 99
-	d := b3jDriver(func(c *Context) { Pagination(c, &page, 45, 10).Show() })
+	page := NewSignal[int](99)
+	d := b3jDriver(func(c *Context) { Pagination(c, page, 45, 10).Show() })
 	d.Frame()
-	if page != 5 {
-		t.Fatalf("clamped page %d", page)
+	if page.Peek() != 5 {
+		t.Fatalf("clamped page %d", page.Peek())
 	}
-	page = 3
-	d = b3jDriver(func(c *Context) { Pagination(c, &page, 3, 0).Show() })
+	page.Set(3)
+	d = b3jDriver(func(c *Context) { Pagination(c, page, 3, 0).Show() })
 	d.Frame()
-	if page != 3 {
-		t.Fatalf("pageSize 0: page %d", page)
+	if page.Peek() != 3 {
+		t.Fatalf("pageSize 0: page %d", page.Peek())
 	}
 	for _, total := range []int{0, -4} {
-		page = 1
-		d = b3jDriver(func(c *Context) { Pagination(c, &page, total, 10).Show() })
+		page.Set(1)
+		d = b3jDriver(func(c *Context) { Pagination(c, page, total, 10).Show() })
 		d.EnableAccessibility()
 		d.Frame()
 		n := mustNode(t, d, a11y.RoleButton, ZhCN.Page(1))
@@ -109,18 +109,18 @@ func TestPaginationOutOfRange(t *testing.T) {
 // TestPaginationDisabledScope: ConfigProvider.ComponentDisabled disables
 // every part: pages, arrows and the go button do not respond.
 func TestPaginationDisabledScope(t *testing.T) {
-	page := 2
+	page := NewSignal[int](2)
 	d := b3jDriver(func(c *Context) {
 		ConfigProvider(c).ComponentDisabled(true).Body(func() {
-			Pagination(c, &page, 100, 10).GoButton("").Show()
+			Pagination(c, page, 100, 10).GoButton("").Show()
 		})
 	})
 	d.Frame()
 	_ = d.ClickLabel("3")
 	_ = d.ClickLabel(ZhCN.NextPage)
 	_ = d.ClickLabel(ZhCN.Pagination.Confirm)
-	if page != 2 {
-		t.Fatalf("disabled pager moved to %d", page)
+	if page.Peek() != 2 {
+		t.Fatalf("disabled pager moved to %d", page.Peek())
 	}
 }
 
@@ -128,10 +128,10 @@ func TestPaginationDisabledScope(t *testing.T) {
 // (antd showQuickJumper.goButton); ShowTotalFunc gets the item range
 // (antd showTotal(total, range)).
 func TestPaginationGoButtonTotalFunc(t *testing.T) {
-	page := 2
+	page := NewSignal[int](2)
 	var from, to int
 	d := b3jDriver(func(c *Context) {
-		Pagination(c, &page, 95, 10).GoButton("Go").ShowTotalFunc(func(total, a, b int) string {
+		Pagination(c, page, 95, 10).GoButton("Go").ShowTotalFunc(func(total, a, b int) string {
 			from, to = a, b
 			return "range"
 		}).Show()
@@ -150,14 +150,14 @@ func TestPaginationGoButtonTotalFunc(t *testing.T) {
 	if err := d.ClickLabel("Go"); err != nil {
 		t.Fatal(err)
 	}
-	if page != 7 {
-		t.Fatalf("go button: page %d", page)
+	if page.Peek() != 7 {
+		t.Fatalf("go button: page %d", page.Peek())
 	}
 	d.Frame()
 	if from != 61 || to != 70 {
 		t.Fatalf("range %d-%d", from, to)
 	}
-	page = 10
+	page.Set(10)
 	d.Frame()
 	if from != 91 || to != 95 {
 		t.Fatalf("last range %d-%d", from, to)
@@ -168,9 +168,10 @@ func TestPaginationGoButtonTotalFunc(t *testing.T) {
 // pushes the pager to the end of its column, PageSizeOptions feeds the
 // size changer.
 func TestPaginationSizeAlignOptions(t *testing.T) {
-	page, size := 1, 10
+	page := NewSignal[int](1)
+	size := NewSignal[int](10)
 	d := b3jDriver(func(c *Context) {
-		Pagination(c, &page, 500, size).Size(Large).Align("end").SizeChanger(&size).PageSizeOptions(5, 15).Show()
+		Pagination(c, page, 500, size.Get(c)).Size(Large).Align("end").SizeChanger(size).PageSizeOptions(5, 15).Show()
 	})
 	d.Frame()
 	r, ok := d.Find("1")
@@ -188,10 +189,10 @@ func TestPaginationSizeAlignOptions(t *testing.T) {
 // TestPaginationElementDefaults: the Element theme takes pager-count 7,
 // background and its page sizes from PaginationToken (no Flavor branch).
 func TestPaginationElementDefaults(t *testing.T) {
-	page := 10
+	page := NewSignal[int](10)
 	var pw *PaginationW
 	d := b3jDriver(func(c *Context) {
-		ConfigProvider(c).Theme(theme.ElementPlus()).Body(func() { pw = Pagination(c, &page, 200, 10).Show() })
+		ConfigProvider(c).Theme(theme.ElementPlus()).Body(func() { pw = Pagination(c, page, 200, 10).Show() })
 	})
 	d.Frame()
 	if pw.pagerCount != 7 || !pw.bg || len(pw.sizeList) != 6 {
@@ -207,8 +208,8 @@ func TestPaginationElementDefaults(t *testing.T) {
 // TestPaginationA11y: navigation landmark named from Locale, the current
 // page Current, jumps named "next 5 pages".
 func TestPaginationA11y(t *testing.T) {
-	page := 10
-	d := b3jDriver(func(c *Context) { Pagination(c, &page, 200, 10).Show() })
+	page := NewSignal[int](10)
+	d := b3jDriver(func(c *Context) { Pagination(c, page, 200, 10).Show() })
 	d.EnableAccessibility()
 	d.Frame()
 	mustNode(t, d, a11y.RoleNavigation, ZhCN.A11y.Pagination)
@@ -258,10 +259,10 @@ func TestStepsV6Names(t *testing.T) {
 // the bound value; MaxCount keeps first, last and current with ellipsis
 // steps (antd useDisplaySteps).
 func TestStepsInitialMaxCount(t *testing.T) {
-	cur := 15
+	cur := NewSignal[int](15)
 	var sw *StepsW
 	d := b3jDriver(func(c *Context) {
-		sw = Steps(c, b3jSteps(10)).Initial(10).MaxCount(5).Clickable(&cur).Show()
+		sw = Steps(c, b3jSteps(10)).Initial(10).MaxCount(5).Clickable(cur).Show()
 	})
 	d.EnableAccessibility()
 	d.Frame()
@@ -276,8 +277,8 @@ func TestStepsInitialMaxCount(t *testing.T) {
 		t.Fatalf("current step number %s, want initial+index+1 = 16", got)
 	}
 	d.Click(mustFind(t, d, "SJ").Center())
-	if cur != 19 {
-		t.Fatalf("click last: %d", cur)
+	if cur.Peek() != 19 {
+		t.Fatalf("click last: %d", cur.Peek())
 	}
 }
 
@@ -303,12 +304,12 @@ func TestStepsOutOfRange(t *testing.T) {
 // TestStepsDisabledItem: a disabled step does not respond to clicks or
 // the keyboard; neither does any step under ComponentDisabled.
 func TestStepsDisabledItem(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	items := b3jSteps(3)
 	items[2].Disabled = true
 	off := false
 	d := b3jDriver(func(c *Context) {
-		ConfigProvider(c).ComponentDisabled(off).Body(func() { Steps(c, items).Clickable(&cur).Show() })
+		ConfigProvider(c).ComponentDisabled(off).Body(func() { Steps(c, items).Clickable(cur).Show() })
 	})
 	d.Frame()
 	if _, ok := d.Find("SC"); ok {
@@ -318,8 +319,8 @@ func TestStepsDisabledItem(t *testing.T) {
 	off = true
 	d.Frame()
 	d.Click(r.Center())
-	if cur != 0 {
-		t.Fatalf("ComponentDisabled step clicked: %d", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("ComponentDisabled step clicked: %d", cur.Peek())
 	}
 }
 
@@ -759,9 +760,9 @@ func TestTabsGutterAllTypes(t *testing.T) {
 		th   *theme.Theme
 		bc   bool
 	}{{"shadcn", theme.Shadcn(), false}, {"shadcn-line", theme.Shadcn(), false}, {"ant-bordercard", theme.AntDesign(), true}} {
-		act := "a"
+		act := NewSignal[string]("a")
 		d := NewDriver(func(c *Context) {
-			w := Tabs(c, &act, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).TabBarGutter(20)
+			w := Tabs(c, act, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}}).TabBarGutter(20)
 			if tc.bc {
 				w.BorderCard()
 			}
@@ -786,11 +787,11 @@ func TestTabsVariantLineNoFlavor(t *testing.T) {
 	if theme.AntDesign().Components.Tabs.SegmentedList || theme.ElementPlus().Components.Tabs.SegmentedList || !theme.Shadcn().Components.Tabs.SegmentedList {
 		t.Fatal("SegmentedList defaults")
 	}
-	act := "a"
+	act := NewSignal[string]("a")
 	line := false
 	var tw *TabsW
 	d := NewDriver(func(c *Context) {
-		tw = Tabs(c, &act, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}})
+		tw = Tabs(c, act, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}})
 		if line {
 			tw.Variant("line")
 		}

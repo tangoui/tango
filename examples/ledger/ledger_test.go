@@ -89,7 +89,7 @@ func TestAddThroughUI(t *testing.T) {
 	d.Settle()
 	must(t, d.ClickLabel("保存"))
 	d.Settle()
-	if !l.editing || len(s.Entries) != before {
+	if !l.editing.Peek() || len(s.Entries) != before {
 		t.Fatal("empty form was saved")
 	}
 	for _, msg := range []string{"请输入金额", "请选择分类"} {
@@ -123,7 +123,7 @@ func TestAddThroughUI(t *testing.T) {
 	must(t, d.ClickLabel("保存"))
 	d.Settle()
 
-	if l.editing {
+	if l.editing.Peek() {
 		_ = d.SavePNG(filepath.Join(t.TempDir(), "fail.png"))
 		t.Fatalf("editor still open: amt=%v cat=%q note=%q", l.editAmt.Peek(), l.editCat.Peek(), l.editNote.Peek())
 	}
@@ -179,7 +179,7 @@ func TestShortcutActions(t *testing.T) {
 
 	l.newEntry() // CmdOrCtrl+N
 	d.Settle()
-	if !l.editing || l.edit.ID != 0 {
+	if !l.editing.Peek() || l.edit.ID != 0 {
 		t.Fatal("editor not open for a new record")
 	}
 	if _, ok := d.FindText("记一笔"); !ok {

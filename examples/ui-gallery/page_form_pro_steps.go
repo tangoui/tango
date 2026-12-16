@@ -43,7 +43,8 @@ func init() {
 			}
 	})
 	fpPage("ModalForm", "ModalForm / DrawerForm 弹窗与抽屉表单", 34, 1080, 640, func() (func(*ui.Context), func(*ui.Driver)) {
-		open, openD := false, false
+		open := ui.NewSignal[bool](false)
+		openD := ui.NewSignal[bool](false)
 		var vals ui.ProValues
 		fields := []ui.ProField{
 			{Key: "name", Label: "规则名称", Required: true, Placeholder: "请输入名称"},
@@ -55,14 +56,14 @@ func init() {
 				tbDemo(c, "弹窗表单", "ModalForm：确认按钮提交（校验通过、OnFinish 完成后自动关闭，提交中按钮转圈）；DrawerForm 同理。", func() {
 					ui.Row(c, func() {
 						if ui.Button(c, "新建规则").Primary().Clicked() {
-							open = true
+							open.Set(true)
 						}
 						if ui.Button(c, "抽屉表单").Clicked() {
-							openD = true
+							openD.Set(true)
 						}
 					}, layout.Gap(8))
-					ui.ModalForm(c, &open, "新建规则", fields).Values(&vals).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
-					ui.DrawerForm(c, &openD, "编辑规则", fields).Width(480).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
+					ui.ModalForm(c, open, "新建规则", fields).Values(&vals).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
+					ui.DrawerForm(c, openD, "编辑规则", fields).Width(480).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 				})
 			}, func(d *ui.Driver) {
 				d.ClickLabel("新建规则")
@@ -73,14 +74,14 @@ func init() {
 			}
 	})
 	fpPage("DrawerForm", "DrawerForm 抽屉表单", 35, 1080, 640, func() (func(*ui.Context), func(*ui.Driver)) {
-		open := false
+		open := ui.NewSignal[bool](false)
 		fields := fpRuleFields()[:6]
 		return func(c *ui.Context) {
 				tbDemo(c, "抽屉表单", "DrawerForm 从右侧滑出，底部 取消 / 确定。", func() {
 					if ui.Button(c, "打开抽屉").Primary().Clicked() {
-						open = true
+						open.Set(true)
 					}
-					ui.DrawerForm(c, &open, "编辑规则", fields).Width(520).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
+					ui.DrawerForm(c, open, "编辑规则", fields).Width(520).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 				})
 			}, func(d *ui.Driver) {
 				d.ClickLabel("打开抽屉")

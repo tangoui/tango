@@ -29,8 +29,8 @@ type tfState struct {
 
 	// p2b_transfer.go: pages, tree source, virtual keyboard focus.
 	page      [2]int
-	treeExp   []string
-	treeKeys  []string
+	treeExp   *Signal[[]string]
+	treeKeys  *Signal[[]string]
 	treeInit  bool
 	focusKey  [2]string // virtual lists: keyboard item of each side
 	focusID   [2]ID     // its row node at the last build
@@ -82,7 +82,7 @@ func Transfer(c *Context, items []TransferItem, target *Signal[[]string]) *Trans
 	w.n.ln.Align = layout.AlignCenter
 	w.n.ln.NoStretch = true
 	w.st = State(c, w.n.id, func() tfState {
-		return tfState{checked: [2]map[string]bool{{}, {}}}
+		return tfState{checked: [2]map[string]bool{{}, {}}, treeKeys: NewSignal[[]string](nil), treeExp: NewSignal[[]string](nil)}
 	})
 	w.order = Prop(c, "Transfer", "targetOrder", "unshift")
 	w.noSelectAll = !Prop(c, "Transfer", "showSelectAll", true)

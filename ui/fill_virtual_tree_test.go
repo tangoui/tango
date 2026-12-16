@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/tangoui/tango/ui/geom"
@@ -32,19 +33,20 @@ func fillTreeData() []TreeNode {
 func TestVirtualTreeExpandCheckKeyboard(t *testing.T) {
 	data := fillTreeData()
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		var exp, chk []string
-		cur := ""
+		var exp = NewSignal[[]string](nil)
+		var chk = NewSignal[[]string](nil)
+		cur := NewSignal[string]("")
 		var w *VirtualTreeW
 		d := fillDriver(th, func(c *Context) {
-			w = VirtualTree(c, data).Expanded(&exp).Checkable(&chk).Current(&cur).ExpandOnClick(false).Height(300).Show()
+			w = VirtualTree(c, data).Expanded(exp).Checkable(chk).Current(cur).ExpandOnClick(false).Height(300).Show()
 		})
 		if w.VisibleCount() != 10 {
 			t.Fatalf("visible = %d", w.VisibleCount())
 		}
 		r := mustFind(t, d, "switch:0")
 		d.Click(r.Center())
-		if w.VisibleCount() != 110 || len(exp) != 1 {
-			t.Fatalf("after expand visible=%d exp=%v", w.VisibleCount(), exp)
+		if w.VisibleCount() != 110 || len(exp.Peek()) != 1 {
+			t.Fatalf("after expand visible=%d exp=%v", w.VisibleCount(), exp.Peek())
 		}
 		d.Click(mustFind(t, d, "switch:0-0").Center())
 		if _, ok := d.Find("Dev 0-0-0"); !ok {
@@ -55,8 +57,8 @@ func TestVirtualTreeExpandCheckKeyboard(t *testing.T) {
 		}
 		// Check a leaf: the parents turn half-checked.
 		d.Click(mustFind(t, d, "check:0-0-1").Center())
-		if len(chk) != 1 || chk[0] != "0-0-1" {
-			t.Fatalf("chk = %v", chk)
+		if len(chk.Peek()) != 1 || chk.Peek()[0] != "0-0-1" {
+			t.Fatalf("chk = %v", chk.Peek())
 		}
 		half := w.HalfChecked()
 		if len(half) != 2 {
@@ -64,32 +66,32 @@ func TestVirtualTreeExpandCheckKeyboard(t *testing.T) {
 		}
 		// Check the shop: every checkable child (99) plus the shop.
 		d.Click(mustFind(t, d, "check:0-0").Center())
-		if len(chk) != 100 {
-			t.Fatalf("checked %d keys", len(chk))
+		if len(chk.Peek()) != 100 {
+			t.Fatalf("checked %d keys", len(chk.Peek()))
 		}
 		// Uncheck a child: the shop drops to half-checked.
 		d.Click(mustFind(t, d, "check:0-0-2").Center())
-		if contains(chk, "0-0") || len(chk) != 98 {
-			t.Fatalf("after uncheck %d keys, has parent %v", len(chk), contains(chk, "0-0"))
+		if contains(chk.Peek(), "0-0") || len(chk.Peek()) != 98 {
+			t.Fatalf("after uncheck %d keys, has parent %v", len(chk.Peek()), contains(chk.Peek(), "0-0"))
 		}
 		// Keyboard: click a row, then move down and select with Enter.
 		d.ClickLabel("Zone 0")
-		if cur != "0" {
-			t.Fatalf("cur = %q", cur)
+		if cur.Peek() != "0" {
+			t.Fatalf("cur = %q", cur.Peek())
 		}
 		d.Key(input.KeyDown, 0)
 		d.Key(input.KeyEnter, 0)
-		if cur != "0-0" {
-			t.Fatalf("keyboard cur = %q", cur)
+		if cur.Peek() != "0-0" {
+			t.Fatalf("keyboard cur = %q", cur.Peek())
 		}
 		d.Key(input.KeyLeft, 0) // collapse 0-0
-		if contains(exp, "0-0") {
-			t.Fatalf("Left did not collapse: %v", exp)
+		if contains(exp.Peek(), "0-0") {
+			t.Fatalf("Left did not collapse: %v", exp.Peek())
 		}
 		d.Key(input.KeyEnd, 0)
 		d.Key(input.KeyEnter, 0)
-		if cur != "9" {
-			t.Fatalf("End+Enter cur = %q", cur)
+		if cur.Peek() != "9" {
+			t.Fatalf("End+Enter cur = %q", cur.Peek())
 		}
 	})
 }
@@ -97,12 +99,12 @@ func TestVirtualTreeExpandCheckKeyboard(t *testing.T) {
 func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		data := fillTreeData()
-		var chk []string
-		var exp []string
+		var chk = NewSignal[[]string](nil)
+		var exp = NewSignal[[]string](nil)
 		q := ""
 		var w *VirtualTreeW
 		d := fillDriver(th, func(c *Context) {
-			w = VirtualTree(c, data).Expanded(&exp).Checkable(&chk).CheckStrictly().Filter(q).Height(300).Show()
+			w = VirtualTree(c, data).Expanded(exp).Checkable(chk).CheckStrictly().Filter(q).Height(300).Show()
 		})
 		q = "dev 3-42-7"
 		d.Settle()
@@ -111,8 +113,8 @@ func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 			t.Fatalf("filtered rows = %d", w.VisibleCount())
 		}
 		d.Click(mustFind(t, d, "check:3-42").Center())
-		if len(chk) != 1 || chk[0] != "3-42" {
-			t.Fatalf("strict check = %v", chk)
+		if len(chk.Peek()) != 1 || chk.Peek()[0] != "3-42" {
+			t.Fatalf("strict check = %v", chk.Peek())
 		}
 		q = ""
 		d.Settle()
@@ -120,10 +122,10 @@ func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 		// Lazy loading.
 		lazy := []TreeNode{{Key: "a", Title: "A"}, {Key: "b", Title: "B", IsLeaf: true}}
 		calls := 0
-		var lexp []string
+		var lexp = NewSignal[[]string](nil)
 		var lw *VirtualTreeW
 		d2 := fillDriver(th, func(c *Context) {
-			lw = VirtualTree(c, lazy).Expanded(&lexp).LoadData(func(key string) bool {
+			lw = VirtualTree(c, lazy).Expanded(lexp).LoadData(func(key string) bool {
 				calls++
 				if calls < 3 {
 					return true
@@ -150,15 +152,15 @@ func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 // tree while scrolling.
 func BenchmarkVirtualTree100k(b *testing.B) {
 	data := fillTreeData()
-	var exp []string
+	var exp = NewSignal[[]string](nil)
 	treeWalk(data, func(n *TreeNode, _ []string) {
 		if len(n.Children) > 0 {
-			exp = append(exp, n.Key)
+			exp.Set(append(slices.Clone(exp.Peek()), n.Key))
 		}
 	})
-	var chk []string
+	var chk = NewSignal[[]string](nil)
 	d := NewDriver(func(c *Context) {
-		VirtualTree(c, data).Expanded(&exp).Checkable(&chk).Height(500).Show()
+		VirtualTree(c, data).Expanded(exp).Checkable(chk).Height(500).Show()
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
 	r := fillMustFindB(b, d, "Zone 0")

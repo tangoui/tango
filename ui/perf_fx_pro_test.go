@@ -41,9 +41,9 @@ func init() {
 		perfFixture{Name: "DefaultFooter", Build: func(c *Context) { DefaultFooter(c).Show() }},
 		perfFixture{Name: "SettingDrawer", Overlay: true, Build: func(c *Context) {
 			s := &ProSettings{Compact: NewSignal[bool](false), FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}
-			open := State(c, hashID("perf.pro.open"), func() bool { return true })
+			open := fixtureSignal(c, hashID("perf.pro.open"), func() bool { return true })
 			if Button(c, "打开页面设置").Clicked() {
-				*open = true
+				open.Set(true)
 			}
 			SettingDrawer(c, s).Open(open).NoTrigger().Show()
 		}},
@@ -106,16 +106,16 @@ func init() {
 		perfFixture{Name: "SchemaForm", Build: func(c *Context) { SchemaForm(c, perfProFields()).Show() }},
 		perfFixture{Name: "StepsForm", Build: func(c *Context) { StepsForm(c, nil).Show() }},
 		perfFixture{Name: "ModalForm", Overlay: true, Build: func(c *Context) {
-			o := State(c, hashID("modalform"), func() bool { return true })
+			o := fixtureSignal(c, hashID("modalform"), func() bool { return true })
 			if Button(c, "打开表单").Clicked() {
-				*o = true
+				o.Set(true)
 			}
 			ModalForm(c, o, "表单", perfProFields()).Show()
 		}},
 		perfFixture{Name: "DrawerForm", Overlay: true, Build: func(c *Context) {
-			o := State(c, hashID("drawerform"), func() bool { return true })
+			o := fixtureSignal(c, hashID("drawerform"), func() bool { return true })
 			if Button(c, "打开抽屉").Clicked() {
-				*o = true
+				o.Set(true)
 			}
 			DrawerForm(c, o, "表单", perfProFields()).Show()
 		}},
@@ -152,11 +152,11 @@ func init() {
 			}
 		}},
 		perfFixture{Name: "Conversations", Build: func(c *Context) {
-			a := State(c, hashID("conv"), func() string { return "1" })
+			a := fixtureSignal(c, hashID("conv"), func() string { return "1" })
 			Conversations(c, []Conversation{{Key: "1", Title: "会话一"}, {Key: "2", Title: "会话二"}}, a)
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
-				a := State(c, hashID("conv.large"), func() string { return "0" })
+				a := fixtureSignal(c, hashID("conv.large"), func() string { return "0" })
 				xs := make([]Conversation, n)
 				for i := range xs {
 					xs[i] = Conversation{Key: strconv.Itoa(i), Title: perfCollItem(i)}
@@ -166,7 +166,7 @@ func init() {
 		}, LargeVirtual: func(n int) func(*Context) {
 			// The conversations are made once: the timed steps scroll the list.
 			return func(c *Context) {
-				a := State(c, hashID("conv.virtual"), func() string { return "0" })
+				a := fixtureSignal(c, hashID("conv.virtual"), func() string { return "0" })
 				xs := State(c, hashID("conv.virtual", n), func() []Conversation {
 					xs := make([]Conversation, n)
 					for i := range xs {
@@ -428,7 +428,7 @@ func init() {
 			// It wraps no list, so it has no Large.
 			Name: "ListToolBar",
 			Build: func(c *Context) {
-				active := State(c, hashID("perf.pro.listtoolbar.menu"), func() string { return "all" })
+				active := fixtureSignal(c, hashID("perf.pro.listtoolbar.menu"), func() string { return "all" })
 				search := fixtureSignal(c, hashID("perf.pro.listtoolbar.search"), func() string { return "" })
 				ListToolBar(c).Menu("tab", active, perfProListToolBarMenu()).Search(search).
 					Actions(func() { Button(c, "新建").Primary() }).Show()
@@ -480,7 +480,7 @@ func TestPerfProInteractOutcome(t *testing.T) {
 		{"CellEditorTable", name("perf.pro.celledit"), [3]string{"项目 2,0", "项目 2X,0", "项目 2,0"}},
 		{"RowEditorTable", name("perf.pro.rowedit"), [3]string{"项目 2,0", "项目 2X,0", "项目 2,0"}},
 		{"ListToolBar", func(d *Driver) string {
-			return *State[string](d.r.c, hashID("perf.pro.listtoolbar.menu"), nil)
+			return fixtureSignal[string](d.r.c, hashID("perf.pro.listtoolbar.menu"), nil).Peek()
 		}, [3]string{"all", "doing", "all"}},
 	}
 	for _, tc := range tests {

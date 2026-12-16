@@ -74,7 +74,7 @@ func TestShadcnVirtualTreeSelectionLikeTree(t *testing.T) {
 		tk := th.Components.Tree
 		nodes := []TreeNode{{Key: "a", Title: "Alpha"}, {Key: "b", Title: "Beta"}}
 		d := NewDriver(func(c *Context) {
-			Column(c, func() { cur := "a"; VirtualTree(c, nodes).Height(200).Current(&cur).Show() }, layout.Pad(10))
+			Column(c, func() { cur := NewSignal[string]("a"); VirtualTree(c, nodes).Height(200).Current(cur).Show() }, layout.Pad(10))
 		}, DriverOptions{Width: 300, Height: 260, Theme: th})
 		d.Settle()
 		fills := fillsOf(d, tk.NodeSelectedBg)

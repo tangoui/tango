@@ -83,16 +83,16 @@ func TestG4OverlayTokenOverrides(t *testing.T) {
 		fn   func(c *Context, scoped bool)
 	}{
 		{"Modal", theme.Components{Modal: theme.ModalToken{ContentBg: g4Mark}}, func(c *Context, scoped bool) {
-			open := scoped
-			Modal(c, &open, "Modal").Body(func() { Text(c, "m") })
+			open := NewSignal[bool](scoped)
+			Modal(c, open, "Modal").Body(func() { Text(c, "m") })
 		}},
 		{"Drawer", theme.Components{Drawer: theme.DrawerToken{Bg: g4Mark}}, func(c *Context, scoped bool) {
-			open := scoped
-			Drawer(c, &open, "Drawer").Body(func() { Text(c, "d") })
+			open := NewSignal[bool](scoped)
+			Drawer(c, open, "Drawer").Body(func() { Text(c, "d") })
 		}},
 		{"Popover", theme.Components{Popover: theme.PopoverToken{Bg: g4Mark}}, func(c *Context, scoped bool) {
-			open := true
-			Popover(c).Text("p").Trigger("manual").Open(&open).Body(func() { Text(c, "trigger") })
+			open := NewSignal[bool](true)
+			Popover(c).Text("p").Trigger("manual").Open(open).Body(func() { Text(c, "trigger") })
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

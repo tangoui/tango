@@ -164,8 +164,8 @@ func TestR2MenuPopupIsolated(t *testing.T) {
 		d := NewDriver(func(c *Context) {
 			ConfigProvider(c).Components(cs).Body(func() {
 				Column(c, func() {
-					sel := ""
-					Menu(c, items, &sel).Mode(MenuHorizontal).Show()
+					sel := NewSignal[string]("")
+					Menu(c, items, sel).Mode(MenuHorizontal).Show()
 				}, layout.Pad(20))
 			})
 		}, DriverOptions{Width: 600, Height: 400})

@@ -157,13 +157,14 @@ func TestA11yPopover(t *testing.T) {
 }
 
 func TestA11yTour(t *testing.T) {
-	open, cur := true, 0
+	open := NewSignal[bool](true)
+	cur := NewSignal[int](0)
 	var loc *Locale
 	var target ID
 	page := func(c *Context) {
 		loc = c.Locale()
 		target = Button(c, "Upload").ID()
-		Tour(c, &open, &cur, []TourStep{
+		Tour(c, open, cur, []TourStep{
 			{Target: target, Title: "Step one", Description: "Upload a file"},
 			{Title: "Step two", Description: "Done"},
 		}).Show()
@@ -184,15 +185,15 @@ func TestA11yTour(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if cur != 1 {
-		t.Fatalf("next: cur=%d", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("next: cur=%d", cur.Peek())
 	}
 	mustNode(t, d, a11y.RoleDialog, "Step two")
 	if err := d.A11yPerform(a11y.RoleDialog, "Step two", a11y.Dismiss, ""); err != nil {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if open {
+	if open.Peek() {
 		t.Fatal("dismiss did not close the tour")
 	}
 }
@@ -299,9 +300,9 @@ func TestA11yResultEmptySkeleton(t *testing.T) {
 }
 
 func TestA11yListsAndTimeline(t *testing.T) {
-	page := 2
+	page := NewSignal[int](2)
 	pg := func(c *Context) {
-		List(c, 7).Pagination(&page, 3).Item(func(i int) { Text(c, "Row "+itoa64(int64(i))) })
+		List(c, 7).Pagination(page, 3).Item(func(i int) { Text(c, "Row "+itoa64(int64(i))) })
 		Timeline(c, []TimelineItem{{Content: "Created"}, {Content: "Shipped"}}).Pending("Delivering").Show()
 	}
 	d := NewDriver(pg, DriverOptions{})
@@ -367,14 +368,14 @@ func TestA11yCardDescriptions(t *testing.T) {
 
 func TestA11yTypography(t *testing.T) {
 	var loc *Locale
-	title := "Title"
-	open := false
+	title := NewSignal[string]("Title")
+	open := NewSignal[bool](false)
 	long := strings.Repeat("A long paragraph of text that wraps. ", 20)
 	pg := func(c *Context) {
 		loc = c.Locale()
 		Text(c, "Copy me").Copyable()
-		Text(c, title).Editable(&title)
-		Paragraph(c, long).Lines(2).Expandable(&open)
+		Text(c, title.Get(c)).Editable(title)
+		Paragraph(c, long).Lines(2).Expandable(open)
 	}
 	d := NewDriver(pg, DriverOptions{})
 	d.Resize(400, 600)
@@ -403,7 +404,7 @@ func TestA11yTypography(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if !open {
+	if !open.Peek() {
 		t.Fatal("expand action did not open")
 	}
 	mustNode(t, d, a11y.RoleButton, loc.Collapse)

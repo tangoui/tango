@@ -92,10 +92,11 @@ func TestT2aTokenOverridesAreScoped(t *testing.T) {
 func TestT2aTourToken(t *testing.T) {
 	th := theme.AntDesign()
 	run := func(scoped bool) *Driver {
-		open, cur := true, 0
+		open := NewSignal[bool](true)
+		cur := NewSignal[int](0)
 		d := NewDriver(func(c *Context) {
 			body := func() {
-				Tour(c, &open, &cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
+				Tour(c, open, cur, []TourStep{{Title: "one"}, {Title: "two"}}).Show()
 			}
 			if scoped {
 				ConfigProvider(c).Components(theme.Components{Tour: theme.TourToken{Bg: t2aMark, IndicatorActiveColor: t2aMark}}).Body(body)

@@ -118,7 +118,7 @@ func perfDisplayTimeline(c *Context, n int, changed bool) {
 // bounded scroll container, so it never inflates the typical damage bbox.
 func perfDisplayCollapse(n int, scroll bool) func(*Context) {
 	return func(c *Context) {
-		open := State(c, hashID("perf.display.collapse"), func() []string { return []string{"0"} })
+		open := fixtureSignal(c, hashID("perf.display.collapse"), func() []string { return []string{"0"} })
 		items := make([]CollapseItem, n)
 		for i := range items {
 			items[i] = CollapseItem{Key: strconv.Itoa(i), Label: "面板 Panel " + strconv.Itoa(i+1), Body: func() { Text(c, "折叠面板内容 Panel content") }}
@@ -133,7 +133,7 @@ func perfDisplayCollapse(n int, scroll bool) func(*Context) {
 
 func perfDisplayCarousel(n int) func(*Context) {
 	return func(c *Context) {
-		cur := State[int](c, hashID("perf.display.carousel"), nil)
+		cur := fixtureSignal[int](c, hashID("perf.display.carousel"), nil)
 		Carousel(c, n, func(i int) {
 			Column(c, func() { Text(c, "幻灯片 Slide "+strconv.Itoa(i+1)).Size(24) }, layout.Grow(1), layout.Center()).Bg(c.Theme.Primary.Bg)
 		}).Current(cur).Autoplay(3 * time.Second).Arrows("always").Height(200).Show()
@@ -425,10 +425,10 @@ func init() {
 			r.D.Frame()
 		}},
 		perfFixture{Name: "Popover", Overlay: true, Build: func(c *Context) {
-			open := State(c, hashID("perf.display.popover"), func() bool { return true })
+			open := fixtureSignal(c, hashID("perf.display.popover"), func() bool { return true })
 			Popover(c).Title("标题").Text("气泡卡片内容 More information").Trigger("manual").Open(open).Placement("bottom").Body(func() { Button(c, "气泡卡片") })
 		}, Interact: func(r *perfRun, i int) {
-			*State(r.D.r.c, hashID("perf.display.popover"), func() bool { return true }) = i%2 == 1
+			fixtureSignal(r.D.r.c, hashID("perf.display.popover"), func() bool { return true }).Set(i%2 == 1)
 			r.D.r.Invalidate()
 			r.D.Frame()
 		}},

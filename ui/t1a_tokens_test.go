@@ -55,8 +55,8 @@ var t1aCol = theme.Hex("#12ab34")
 
 func TestT1aTreeTokenOverride(t *testing.T) {
 	tree := func(c *Context, title string) {
-		sel := []string{"k"}
-		Tree(c, []TreeNode{{Key: "k", Title: title}, {Key: "o", Title: title + " other"}}).Selected(&sel).Show()
+		sel := NewSignal[[]string]([]string{"k"})
+		Tree(c, []TreeNode{{Key: "k", Title: title}, {Key: "o", Title: title + " other"}}).Selected(sel).Show()
 	}
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Tree: theme.TreeToken{NodeSelectedBg: t1aCol, TitleHeight: 40}}).Body(func() {
@@ -75,8 +75,8 @@ func TestT1aTreeTokenOverride(t *testing.T) {
 
 func TestT1aVirtualTreeTokenOverride(t *testing.T) {
 	tree := func(c *Context, title string) {
-		cur := "k"
-		VirtualTree(c, []TreeNode{{Key: "k", Title: title}}).Current(&cur).Height(60).Show()
+		cur := NewSignal[string]("k")
+		VirtualTree(c, []TreeNode{{Key: "k", Title: title}}).Current(cur).Height(60).Show()
 	}
 	d := t1aDriver(func(c *Context) {
 		ConfigProvider(c).Components(theme.Components{Tree: theme.TreeToken{NodeSelectedBg: t1aCol}}).Body(func() {
@@ -150,8 +150,8 @@ func TestT1aTransferTokenOverride(t *testing.T) {
 
 func TestT1aDropdownTokenOverride(t *testing.T) {
 	menu := func(c *Context, p string) {
-		open := true
-		Dropdown(c, []MenuItem{{Key: "s", Label: p + " sel"}, {Key: "o", Label: p + " other"}}).Trigger(TriggerClick).Open(&open).Selected("s").
+		open := NewSignal[bool](true)
+		Dropdown(c, []MenuItem{{Key: "s", Label: p + " sel"}, {Key: "o", Label: p + " other"}}).Trigger(TriggerClick).Open(open).Selected("s").
 			Body(func() { Button(c, p) })
 	}
 	d := t1aDriver(func(c *Context) {

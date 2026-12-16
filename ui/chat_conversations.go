@@ -49,7 +49,7 @@ type ConversationsW struct {
 	z        *lazy
 	loc      *Locale
 	items    []Conversation
-	active   *string
+	active   *Signal[string]
 	noGroups bool
 	noRename bool
 	noDelete bool
@@ -67,7 +67,7 @@ type ConversationsW struct {
 //	cv := ui.Conversations(c, convs, &cur)
 //	if k, t, ok := cv.Renamed(); ok { rename(k, t) }
 //	if k, ok := cv.Deleted(); ok { remove(k) }
-func Conversations(c *Context, items []Conversation, active *string) *ConversationsW {
+func Conversations(c *Context, items []Conversation, active *Signal[string]) *ConversationsW {
 	w := &ConversationsW{c: c, items: items, active: active, loc: c.Locale()}
 	w.b = c.box("conversations", layout.Column, nil)
 	w.b.n.ln.Gap = 2
@@ -191,7 +191,7 @@ func (w *ConversationsW) buildAll(th *theme.Theme, tk *theme.ChatToken) {
 			if n != nil {
 				nodes = append(nodes, n)
 				ids = append(ids, n.id)
-				if w.active != nil && *w.active == it.Key {
+				if w.active != nil && w.active.Get(w.c) == it.Key {
 					cur = len(nodes) - 1
 				}
 			}
@@ -231,7 +231,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	}
 	row := Row(c, nil, layout.Gap(8), layout.Middle(), layout.H(tk.ConvItemHeight), layout.PadVH(0, 12))
 	n := row.n
-	sel := w.active != nil && *w.active == it.Key
+	sel := w.active != nil && w.active.Get(w.c) == it.Key
 	n.label = title
 	n.setRole(a11y.RoleOption).setName(title).setState(a11y.Selectable).stateIf(sel, a11y.Selected)
 	if it.Disabled {
@@ -258,7 +258,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	}
 	if ia.Clicked && !it.Disabled && !sel {
 		if w.active != nil {
-			*w.active = it.Key
+			w.active.Set(it.Key)
 		}
 		w.selected = it.Key
 		c.invalid = true

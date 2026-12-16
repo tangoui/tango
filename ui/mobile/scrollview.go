@@ -116,13 +116,13 @@ type ScrollViewW struct {
 	content *ui.Box
 	st      *svState
 
-	refreshing *bool
+	refreshing *ui.Signal[bool]
 	refreshed  bool
 	pullTexts  [4]string
 
-	loading  *bool
+	loading  *ui.Signal[bool]
 	finished bool
-	failed   *bool
+	failed   *ui.Signal[bool]
 	loadMore bool
 	offset   float32
 	rtl      bool // the spinners lead the status texts from the right
@@ -143,14 +143,14 @@ func ScrollView(c *ui.Context) *ScrollViewW {
 // PullToRefresh creates a ScrollView with a pull-down refresh header.
 // Dragging past the threshold and releasing sets *refreshing = true and
 // Refreshed reports it; set it back to false when the data has loaded.
-func PullToRefresh(c *ui.Context, refreshing *bool) *ScrollViewW {
+func PullToRefresh(c *ui.Context, refreshing *ui.Signal[bool]) *ScrollViewW {
 	return ScrollView(c).Pull(refreshing)
 }
 
 // InfiniteList creates a ScrollView that loads more when scrolled near the
 // end: it sets *loading = true and LoadMore reports it. Set *loading back
 // to false after appending rows; call Finished(true) when nothing is left.
-func InfiniteList(c *ui.Context, loading *bool) *ScrollViewW {
+func InfiniteList(c *ui.Context, loading *ui.Signal[bool]) *ScrollViewW {
 	return ScrollView(c).Infinite(loading)
 }
 
@@ -161,7 +161,10 @@ func (w *ScrollViewW) Layout(opts ...layout.Option) *ScrollViewW { w.outer.Style
 func (w *ScrollViewW) Bg(col paintColor) *ScrollViewW { w.outer.Bg(col); return w }
 
 // Pull enables the pull-to-refresh header bound to *refreshing.
-func (w *ScrollViewW) Pull(refreshing *bool) *ScrollViewW { w.refreshing = refreshing; return w }
+func (w *ScrollViewW) Pull(refreshing *ui.Signal[bool]) *ScrollViewW {
+	w.refreshing = refreshing
+	return w
+}
 
 // PullTexts overrides the header texts (pulling, can release, refreshing,
 // complete); empty entries keep the localized defaults.
@@ -171,13 +174,13 @@ func (w *ScrollViewW) PullTexts(pulling, release, refreshing, complete string) *
 }
 
 // Infinite enables the load-more footer bound to *loading.
-func (w *ScrollViewW) Infinite(loading *bool) *ScrollViewW { w.loading = loading; return w }
+func (w *ScrollViewW) Infinite(loading *ui.Signal[bool]) *ScrollViewW { w.loading = loading; return w }
 
 // Finished marks the list complete (footer shows "no more").
 func (w *ScrollViewW) Finished(on bool) *ScrollViewW { w.finished = on; return w }
 
 // Failed binds a load error flag: the footer offers a retry tap.
-func (w *ScrollViewW) Failed(failed *bool) *ScrollViewW { w.failed = failed; return w }
+func (w *ScrollViewW) Failed(failed *ui.Signal[bool]) *ScrollViewW { w.failed = failed; return w }
 
 // Offset sets how close (px) to the end loading starts (default 50).
 func (w *ScrollViewW) Offset(px float32) *ScrollViewW { w.offset = px; return w }
@@ -222,14 +225,14 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 
 	// Pull-to-refresh: programmatic start / finish.
 	if w.refreshing != nil {
-		if *w.refreshing && st.rm.Status != RefreshRefreshing && sc.Mode != Dragging {
+		if w.refreshing.Get(w.c) && st.rm.Status != RefreshRefreshing && sc.Mode != Dragging {
 			st.rm.Start()
 			if sc.Pos > -head {
 				sc.SnapTo(-head, now)
 				st.gen++
 			}
 		}
-		if !*w.refreshing && st.rm.Status == RefreshRefreshing {
+		if !w.refreshing.Get(w.c) && st.rm.Status == RefreshRefreshing {
 			st.rm.Finish(now)
 		}
 		if next := st.rm.Tick(now); !next.IsZero() {
@@ -255,7 +258,7 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 	}
 	if g.Pan.Ended {
 		if w.refreshing != nil && st.rm.Release() {
-			*w.refreshing = true
+			w.refreshing.Set(true)
 			w.refreshed = true
 			sc.Min = -head
 		}
@@ -343,9 +346,9 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 	}
 
 	// Infinite loading.
-	if w.loading != nil && !*w.loading && !w.finished && (w.failed == nil || !*w.failed) && st.contentH > 0 {
+	if w.loading != nil && !w.loading.Get(w.c) && !w.finished && (w.failed == nil || !w.failed.Get(w.c)) && st.contentH > 0 {
 		if sc.Pos+st.viewH >= st.contentH-float64(w.offset) {
-			*w.loading = true
+			w.loading.Set(true)
 			w.loadMore = true
 		}
 	}
@@ -463,13 +466,13 @@ func (w *ScrollViewW) footer() {
 	var s string
 	spin := false
 	switch {
-	case w.failed != nil && *w.failed:
+	case w.failed != nil && w.failed.Get(w.c):
 		s = loc.LoadFailed + loc.Mobile.TapToRetry
 	case w.finished:
 		s = loc.NoMore
 	default:
 		s = loc.Loading
-		spin = *w.loading
+		spin = w.loading.Get(w.c)
 	}
 	fs := th.Font(th.FontMain, text.Regular)
 	if th.Style == Vant {
@@ -481,15 +484,15 @@ func (w *ScrollViewW) footer() {
 		ang = spinAngle(c, b.ID())
 	}
 	// A retry button after a failure, else a polite status line.
-	if w.failed != nil && *w.failed {
+	if w.failed != nil && w.failed.Get(w.c) {
 		b.Semantics(a11y.RoleButton, s)
 	} else {
 		b.Semantics(a11y.RoleStatus, s).A11yState(stateIf(spin, a11y.Busy))
 	}
 	pr := Touchable(c, b)
-	if pr.Tap && w.failed != nil && *w.failed {
-		*w.failed = false
-		*w.loading = true
+	if pr.Tap && w.failed != nil && w.failed.Get(w.c) {
+		w.failed.Set(false)
+		w.loading.Set(true)
 		w.loadMore = true
 	}
 	rtl := w.rtl

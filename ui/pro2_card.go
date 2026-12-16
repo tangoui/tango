@@ -55,7 +55,7 @@ type ProCardW struct {
 	colSpan        int
 	colWidth       float32
 	collapsible    bool
-	collapsed      *bool
+	collapsed      *Signal[bool]
 	defCollapsed   bool
 	loading        bool
 	bordered       bool
@@ -70,7 +70,7 @@ type ProCardW struct {
 	bodyPad        *geom.Insets
 	opts           []layout.Option
 	tabs           []ProCardTab
-	tabActive      *string
+	tabActive      *Signal[string]
 	tabsCard       bool
 	tabExtra       func()
 	actions        []func()
@@ -166,7 +166,11 @@ func (w *ProCardW) ColWidth(px float32) *ProCardW { w.colWidth = px; return w }
 func (w *ProCardW) Collapsible() *ProCardW { w.collapsible = true; return w }
 
 // Collapsed binds the folded state (implies Collapsible).
-func (w *ProCardW) Collapsed(v *bool) *ProCardW { w.collapsible, w.collapsed = true, v; return w }
+func (w *ProCardW) Collapsed(v *Signal[bool]) *ProCardW {
+	w.collapsible = true
+	w.collapsed = v
+	return w
+}
 
 // DefaultCollapsed starts an uncontrolled collapsible card folded.
 func (w *ProCardW) DefaultCollapsed() *ProCardW {
@@ -211,8 +215,9 @@ func (w *ProCardW) Layout(o ...layout.Option) *ProCardW { w.opts = append(w.opts
 
 // Tabs turns the card into a tab card bound to active; the active tab's
 // Body is shown as the card body.
-func (w *ProCardW) Tabs(active *string, tabs []ProCardTab) *ProCardW {
-	w.tabActive, w.tabs = active, tabs
+func (w *ProCardW) Tabs(active *Signal[string], tabs []ProCardTab) *ProCardW {
+	w.tabActive = active
+	w.tabs = tabs
 	return w
 }
 
@@ -234,7 +239,7 @@ func (w *ProCardW) Clicked() bool { return w.ia.Clicked }
 // IsCollapsed reports whether the body is folded.
 func (w *ProCardW) IsCollapsed() bool {
 	if w.collapsed != nil {
-		return *w.collapsed
+		return w.collapsed.Get(w.c)
 	}
 	if w.box != nil && w.collapsible {
 		return State[pro2CardState](w.c, w.box.n.id, nil).collapsed
@@ -356,7 +361,7 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 	folded := false
 	if w.collapsible {
 		if w.collapsed != nil {
-			folded = *w.collapsed
+			folded = w.collapsed.Get(w.c)
 		} else {
 			folded = State[pro2CardState](c, b.n.id, func() pro2CardState {
 				return pro2CardState{collapsed: w.defCollapsed}
@@ -449,7 +454,7 @@ func (w *ProCardW) header(pad geom.Insets, folded bool) bool {
 		if ia.Clicked {
 			folded = !folded
 			if w.collapsed != nil {
-				*w.collapsed = folded
+				w.collapsed.Set(folded)
 			} else {
 				State[pro2CardState](c, w.box.n.id, nil).collapsed = folded
 			}
@@ -525,7 +530,7 @@ func (w *ProCardW) tabsBody(fn func(), pad geom.Insets) {
 		}
 	}, layout.Padding(geom.Insets{Top: pad.Top / 2, Left: pad.Left, Right: pad.Right}))
 	for _, t := range w.tabs {
-		if t.Key == *w.tabActive {
+		if t.Key == w.tabActive.Get(w.c) {
 			body = t.Body
 		}
 	}

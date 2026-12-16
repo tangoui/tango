@@ -18,7 +18,7 @@ func TestConfigProviderSizeShrinksControls(t *testing.T) {
 		tm    = NewSignal[time.Time](*new(time.Time))
 		rng   = NewSignal[[2]time.Time](*new([2]time.Time))
 		col   = NewSignal[theme.Color](theme.Hex("#1677ff"))
-		page  = 1
+		page  = NewSignal[int](1)
 		opts  = Opts("甲", "乙")
 		casOp = []CascaderOption{{Value: "a", Label: "A"}}
 		tree  = []TreeSelectNode{{Value: "a", Label: "A"}}
@@ -42,7 +42,7 @@ func TestConfigProviderSizeShrinksControls(t *testing.T) {
 		{"TreeSelect", func(c *Context) { TreeSelect(c, s, tree) }},
 		{"Mentions", func(c *Context) { Mentions(c, s, opts) }},
 		{"ColorPicker", func(c *Context) { ColorPicker(c, col) }},
-		{"Pagination", func(c *Context) { Pagination(c, &page, 50, 10).Show() }},
+		{"Pagination", func(c *Context) { Pagination(c, page, 50, 10).Show() }},
 	}
 	boxes := map[bool][]*Box{}
 	d := NewDriver(func(c *Context) {

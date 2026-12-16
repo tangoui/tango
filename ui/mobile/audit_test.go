@@ -263,9 +263,9 @@ func TestMobileThemeHighContrast(t *testing.T) {
 func TestSwiperIndicatorColor(t *testing.T) {
 	blue := theme.Hex("#1677ff")
 	for _, white := range []bool{false, true} {
-		cur := 0
+		cur := ui.NewSignal[int](0)
 		d := phone(func(c *ui.Context) {
-			sw := Swiper(c, &cur)
+			sw := Swiper(c, cur)
 			if white {
 				sw.IndicatorWhite()
 			}

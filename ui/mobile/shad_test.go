@@ -77,11 +77,11 @@ func TestShadcnThemeResolution(t *testing.T) {
 }
 
 func TestShadcnDrawerHandleDrag(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	var panel ui.ID
 	closed := 0
 	d := shadPhone(func(c *ui.Context) {
-		p := Popup(c, &open).A11yLabel("sheet").Body(func() {
+		p := Popup(c, open).A11yLabel("sheet").Body(func() {
 			ui.Div(c, layout.H(300))
 		})
 		if p.panel != nil {
@@ -109,7 +109,7 @@ func TestShadcnDrawerHandleDrag(t *testing.T) {
 	f.hold(200 * time.Millisecond)
 	f.up()
 	run(d, 500*time.Millisecond)
-	if !open || closed != 0 {
+	if !open.Peek() || closed != 0 {
 		t.Fatal("a short drag must not close the drawer")
 	}
 	if c := px(d.Frame(), geom.Pt(195, top+14)); !near(c, theme.Shadcn().Shadcn.Border) {
@@ -121,16 +121,16 @@ func TestShadcnDrawerHandleDrag(t *testing.T) {
 	f.hold(200 * time.Millisecond)
 	f.up()
 	run(d, 600*time.Millisecond)
-	if open || closed != 1 {
-		t.Fatalf("a long drag must close the drawer (open=%v closed=%d)", open, closed)
+	if open.Peek() || closed != 1 {
+		t.Fatalf("a long drag must close the drawer (open=%v closed=%d)", open.Peek(), closed)
 	}
 }
 
 func TestShadcnActionSheetCards(t *testing.T) {
-	open := true
+	open := ui.NewSignal[bool](true)
 	sel := -1
 	d := shadPhone(func(c *ui.Context) {
-		w := ActionSheet(c, &open, []Action{{Text: "复制"}, {Text: "删除", Danger: true}}).Cancel("")
+		w := ActionSheet(c, open, []Action{{Text: "复制"}, {Text: "删除", Danger: true}}).Cancel("")
 		if i, ok := w.Selected(); ok {
 			sel = i
 		}
@@ -162,9 +162,9 @@ func TestShadcnActionSheetCards(t *testing.T) {
 
 func TestShadcnSonnerToast(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		show := true
+		show := ui.NewSignal[bool](true)
 		d := shadPhone(func(c *ui.Context) {
-			Toast(c, &show, "已保存").Icon("success").Duration(0).Show()
+			Toast(c, show, "已保存").Icon("success").Duration(0).Show()
 		}, false, dark)
 		d.Frame()
 		img := d.Frame()
@@ -185,9 +185,9 @@ func TestShadcnSonnerToast(t *testing.T) {
 }
 
 func TestShadcnSegmentedTabs(t *testing.T) {
-	active := 0
+	active := ui.NewSignal[int](0)
 	d := shadPhone(func(c *ui.Context) {
-		Tabs(c, []string{"一", "二", "三"}, &active).Header()
+		Tabs(c, []string{"一", "二", "三"}, active).Header()
 	}, false, false)
 	d.Frame()
 	img := d.Frame()
@@ -202,18 +202,18 @@ func TestShadcnSegmentedTabs(t *testing.T) {
 	}
 	d.Tap(geom.Pt(th.PadH+seg*2.5, 26))
 	d.Frame()
-	if active != 2 {
-		t.Fatalf("tap on the third segment: %d", active)
+	if active.Peek() != 2 {
+		t.Fatalf("tap on the third segment: %d", active.Peek())
 	}
 }
 
 func TestShadcnSwitchAndStepper(t *testing.T) {
-	on := false
+	on := ui.NewSignal[bool](false)
 	v := ui.NewSignal[float64](1.0)
 	var cell, st ui.ID
 	var cr, sr geom.Rect
 	d := shadPhone(func(c *ui.Context) {
-		cell = Cell(c, "Wi-Fi").Switch(&on).ID()
+		cell = Cell(c, "Wi-Fi").Switch(on).ID()
 		ui.Row(c, func() { st = Stepper(c, v).Max(2).A11yLabel("qty").b.ID() })
 		cr, _ = c.RectOf(cell)
 		sr, _ = c.RectOf(st)
@@ -232,7 +232,7 @@ func TestShadcnSwitchAndStepper(t *testing.T) {
 	}
 	d.Tap(geom.Pt(cr.Right()-th.PadH-20, cr.Y+cr.H/2))
 	d.Frame()
-	if !on {
+	if !on.Peek() {
 		t.Fatal("switch tap")
 	}
 	if c := px(d.Frame(), geom.Pt(cr.Right()-th.PadH-th.SwitchW+6, cr.Y+cr.H/2)); !near(c, th.Primary) {
@@ -255,7 +255,7 @@ func TestMobileConfigDefaults(t *testing.T) {
 	var step *StepperW
 	var nav *NavBarW
 	var dlg *DialogW
-	open := true
+	open := ui.NewSignal[bool](true)
 	d := shadPhone(func(c *ui.Context) {
 		ui.ConfigProvider(c).
 			Defaults("mobile.Button", ui.Props{"size": "large", "shape": "round"}).
@@ -269,7 +269,7 @@ func TestMobileConfigDefaults(t *testing.T) {
 				small, _ = c.RectOf(b2.ID())
 				step = Stepper(c, stepV)
 				nav = NavBar(c, "T")
-				dlg = Dialog(c, &open, "标题").Show()
+				dlg = Dialog(c, open, "标题").Show()
 			})
 		b3 := Button(c, "C") // outside the provider
 		plain, _ = c.RectOf(b3.ID())
@@ -309,10 +309,10 @@ func TestMobileConfigDefaultsKeepAntLook(t *testing.T) {
 func TestPopupDefaultsStayOnPopup(t *testing.T) {
 	th := NewTheme(theme.Shadcn(), Shadcn)
 	props := ui.Props{"position": "top", "handle": false}
-	open := true
+	open := ui.NewSignal[bool](true)
 	d := shadPhone(func(c *ui.Context) {
 		ui.ConfigProvider(c).Defaults("mobile.Popup", props).Body(func() {
-			Popup(c, &open).A11yLabel("p").Body(func() { ui.Div(c, layout.H(100)) })
+			Popup(c, open).A11yLabel("p").Body(func() { ui.Div(c, layout.H(100)) })
 		})
 	}, false, false)
 	d.Frame()
@@ -321,10 +321,10 @@ func TestPopupDefaultsStayOnPopup(t *testing.T) {
 		t.Fatalf("popup position default not applied: %v", c)
 	}
 	// The action sheet (built on a popup) stays at the bottom.
-	open = true
+	open.Set(true)
 	d = shadPhone(func(c *ui.Context) {
 		ui.ConfigProvider(c).Defaults("mobile.Popup", props).Body(func() {
-			ActionSheet(c, &open, []Action{{Text: "x"}}).Show()
+			ActionSheet(c, open, []Action{{Text: "x"}}).Show()
 		})
 	}, false, false)
 	d.Frame()

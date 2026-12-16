@@ -28,8 +28,8 @@ func proPatternLogin(c *ui.Context) {
 }
 
 func proPatternShell(c *ui.Context, title string, body func()) {
-	selected := ui.State(c, ui.ID(0xb401), func() string { return "workspace" })
-	collapsed := ui.State(c, ui.ID(0xb402), func() bool { return false })
+	selected := ui.UseSignal(c, "workspace")
+	collapsed := ui.UseSignal(c, false)
 	ui.ProLayout(c, ui.ProLayoutConfig{Title: "演示工作台", Selected: selected, Collapsed: collapsed, LightSider: true, UserName: "演示用户", NoPadding: true, AutoBreadcrumb: true,
 		Menu: []ui.MenuItem{{Key: "workspace", Label: "工作台"}, {Key: "projects", Label: "项目管理"}, {Key: "settings", Label: "设置"}}, Footer: "Tango · 本地演示"}, func() {
 		ui.PageContainer(c, title).Breadcrumb("首页", "工作台", title).Body(body)
@@ -137,8 +137,8 @@ func proPatternSettings(c *ui.Context) {
 		}
 		return s
 	})
-	selected := ui.State(c, ui.ID(0xb441), func() string { return "settings" })
-	open := ui.State(c, ui.ID(0xb442), func() bool { return true })
+	selected := ui.UseSignal(c, "settings")
+	open := ui.UseSignal(c, true)
 	ui.ProSettingsProvider(c, settings, func() {
 		cfg := ui.ProLayoutConfig{Title: "可配置工作台", Selected: selected, LightSider: true, UserName: "演示用户", Menu: []ui.MenuItem{{Key: "overview", Label: "概览"}, {Key: "settings", Label: "设置"}}, NoPadding: true}
 		settings.Apply(&cfg)
@@ -147,7 +147,7 @@ func proPatternSettings(c *ui.Context) {
 				ui.ProCard(c, "即时预览").Body(func() {
 					ui.Paragraph(c, "右侧设置面板直接作用于本页 ProSettingsProvider 和 ProLayout。切换主题色、导航布局、内容宽度与固定栏位即可查看真实变化。")
 					if ui.Button(c, "打开设置").Primary().Clicked() {
-						*open = true
+						open.Set(true)
 					}
 					ui.Row(c, func() {
 						ui.Tag(c, "当前布局："+settings.Layout)

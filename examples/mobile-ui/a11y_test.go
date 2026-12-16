@@ -17,8 +17,8 @@ import (
 // bar.
 func phone(t *testing.T, which string) *ui.Driver {
 	t.Helper()
-	tab = which
-	t.Cleanup(func() { tab = "list" })
+	tab.Set(which)
+	t.Cleanup(func() { tab.Set("list") })
 	d := ui.NewDriver(page, ui.DriverOptions{Width: 411, Height: 914, Accessibility: true})
 	d.SetSafeArea(geom.Insets{Top: 52, Bottom: 48})
 	frames(d, 3) // mirrored parts (tab bar, title) follow one frame behind

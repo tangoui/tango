@@ -13,11 +13,11 @@ import (
 
 func TestOverlayInSkippedScopeStaysLive(t *testing.T) {
 	tick := NewSignal(0)
-	open := true
+	open := NewSignal[bool](true)
 	d := NewDriver(func(c *Context) {
 		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
 		Scope(c, "dialog", func() {
-			Modal(c, &open, "Hello").Body(func() { Text(c, "inside") })
+			Modal(c, open, "Hello").Body(func() { Text(c, "inside") })
 		})
 	}, DriverOptions{})
 	defer d.Runner().Close()
@@ -30,14 +30,14 @@ func TestOverlayInSkippedScopeStaysLive(t *testing.T) {
 		t.Fatal("modal from skipped scope disappeared")
 	}
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("Escape must close the modal")
 	}
 }
 
 func TestFocusTrapInSkippedScope(t *testing.T) {
 	tick := NewSignal(0)
-	open := true
+	open := NewSignal[bool](true)
 	var a = NewSignal[string]("")
 	var b = NewSignal[string]("")
 	var outside = NewSignal[string]("")
@@ -46,7 +46,7 @@ func TestFocusTrapInSkippedScope(t *testing.T) {
 		Input(c, outside)
 		Scope(c, "ticker", func() { Text(c, fmt.Sprint(tick.Get(c))) })
 		Scope(c, "dialog", func() {
-			Modal(c, &open, "T").NoFooter().Closable(false).Body(func() {
+			Modal(c, open, "T").NoFooter().Closable(false).Body(func() {
 				first = Input(c, a).ID()
 				second = Input(c, b).ID()
 			})

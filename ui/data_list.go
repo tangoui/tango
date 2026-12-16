@@ -23,7 +23,7 @@ type ListW struct {
 	loading  bool
 	vertical bool
 	extra    func(i int)
-	page     *int
+	page     *Signal[int]
 	pageSize int
 	pagerPos string
 	pagerAl  string
@@ -116,8 +116,9 @@ func (w *ListW) GridAt(bp Breakpoint, columns int) *ListW {
 // Pagination shows a pager under the list and only renders the current
 // page's items; *page is 1-based and owned by the app (out-of-range pages
 // show the nearest page).
-func (w *ListW) Pagination(page *int, pageSize int) *ListW {
-	w.page, w.pageSize = page, max(1, pageSize)
+func (w *ListW) Pagination(page *Signal[int], pageSize int) *ListW {
+	w.page = page
+	w.pageSize = max(1, pageSize)
 	return w
 }
 
@@ -246,7 +247,7 @@ func (w *ListW) Item(fn func(i int)) *ListW {
 	ev, eh := w.edgePad()
 	a, b := 0, w.n
 	if w.page != nil {
-		a, b = listRange(w.n, *w.page, w.pageSize)
+		a, b = listRange(w.n, w.page.Get(w.c), w.pageSize)
 	}
 	showPager := w.page != nil && w.n > w.pageSize
 	pagerTop := showPager && (w.pagerPos == "top" || w.pagerPos == "both")

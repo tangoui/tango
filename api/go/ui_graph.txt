@@ -83,7 +83,7 @@ pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Key(any) *GitGraphW
 pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) LaneWidth(float32, int) *GitGraphW
 pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Layout(...ui/layout.Option) *GitGraphW
 pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) RowHeight(float32) *GitGraphW
-pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Selected(*string) *GitGraphW
+pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Selected(*ui.Signal[string]) *GitGraphW
 pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Show() *GitGraphView
 pkg github.com/tangoui/tango/ui/graph, method (*GitGraphW) Style(func(*Style)) *GitGraphW
 pkg github.com/tangoui/tango/ui/graph, method (*Graph) Bounds() ui/geom.Rect

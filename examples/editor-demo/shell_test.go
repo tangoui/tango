@@ -17,7 +17,7 @@ import (
 func shellDriver(t *testing.T, width float32) *ui.Driver {
 	t.Helper()
 	prev := text.UseSystemEngine(false)
-	shellUI = shellState{sidebar: true, tab: "document"}
+	shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 	search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 	setupDocument("main.go", "package main\n\nfunc main() {\n    println(\"Hello, Tango\")\n}\n", theme.Base("vs-dark"), false, false)
 	d := ui.NewDriver(page, ui.DriverOptions{Width: width, Height: 640, Accessibility: true})
@@ -27,7 +27,7 @@ func shellDriver(t *testing.T, width float32) *ui.Driver {
 		if second != nil {
 			second.Close()
 		}
-		shellUI = shellState{sidebar: true, tab: "document"}
+		shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 		search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 		text.UseSystemEngine(prev)
 	})
@@ -153,7 +153,7 @@ func TestNarrowShellKeepsCommandPaletteOnscreen(t *testing.T) {
 	if r.X < 0 || r.W > 480 || r.X+r.W > 480 {
 		t.Fatalf("palette extends beyond window: %+v", r)
 	}
-	paletteOpen = false
+	paletteOpen.Set(false)
 }
 
 func TestShellModalCancelReturnsToLastSplit(t *testing.T) {

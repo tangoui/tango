@@ -137,7 +137,7 @@ func (c *documentController) install(d *documentSession) {
 		second.Options.WordWrap = st.Options.WordWrap
 	}
 	active, focused, hlDone = st, false, false
-	paletteOpen = false
+	paletteOpen.Set(false)
 	paletteCommand.Set("")
 	pendingCommand = ""
 	paletteTarget = nil

@@ -38,8 +38,8 @@ func TestFormTabKeyboard(t *testing.T) {
 	var out bytes.Buffer
 	log.SetOutput(&out)
 	defer log.SetOutput(os.Stderr)
-	tab = "form"
-	defer func() { tab = "list" }()
+	tab.Set("form")
+	defer func() { tab.Set("list") }()
 	d := ui.NewDriver(page, ui.DriverOptions{Width: 390, Height: 844, Accessibility: true})
 	d.Settle()
 	const kb, limit = 336, 844 - 336 - 8
@@ -88,8 +88,8 @@ func TestFormTabKeyboard(t *testing.T) {
 	d.Type("tango")
 	d.Key(input.KeyEnter, 0)
 	d.Frame()
-	if form.search != "tango" || !strings.Contains(out.String(), `form search submitted "tango"`) {
-		t.Fatalf("search %q, log:\n%s", form.search, out.String())
+	if form.search.Peek() != "tango" || !strings.Contains(out.String(), `form search submitted "tango"`) {
+		t.Fatalf("search %q, log:\n%s", form.search.Peek(), out.String())
 	}
 	d.Key(input.KeyTab, 0) // leave the field
 	frames(d, 2)

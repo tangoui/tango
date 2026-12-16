@@ -10,7 +10,7 @@ import (
 )
 
 type overlayState struct {
-	modal    bool
+	modal    *ui.Signal[bool]
 	name     *ui.Signal[string]
 	kind     *ui.Signal[string]
 	owner    *ui.Signal[string]
@@ -18,14 +18,14 @@ type overlayState struct {
 	desc     *ui.Signal[string]
 	shown    bool
 	page     int
-	selected string
+	selected *ui.Signal[string]
 	open     bool
 }
 
 var ov = newOverlayState()
 
 func newOverlayState() *overlayState {
-	return &overlayState{modal: true, name: ui.NewSignal[string]("TradeCode 100"), page: 1, selected: "table-list", desc: ui.NewSignal[string](""), kind: ui.NewSignal[string](""), owner: ui.NewSignal[string]("")}
+	return &overlayState{modal: ui.NewSignal[bool](true), name: ui.NewSignal[string]("TradeCode 100"), page: 1, selected: ui.NewSignal("table-list"), desc: ui.NewSignal[string](""), kind: ui.NewSignal[string](""), owner: ui.NewSignal[string]("")}
 }
 
 // overlays shows a list page with an open Modal containing an open Select
@@ -37,12 +37,12 @@ func overlays(c *ui.Context) {
 		ui.Message(c, "success", "规则已保存")
 	}
 	ui.ProLayout(c, ui.ProLayoutConfig{
-		Title: "Tango Admin", Menu: proMenu, Selected: &st.selected,
+		Title: "Tango Admin", Menu: proMenu, Selected: st.selected,
 		Breadcrumb: []string{"首页", "列表页", "查询表格"}, UserName: "曲丽丽",
 	}, func() {
 		ui.Card(c, "规则列表").Extra(func() {
 			if ui.Button(c, "新建规则").Primary().Icon(icon.Plus).Clicked() {
-				st.modal = true
+				st.modal.Set(true)
 			}
 		}).Body(func() {
 			ui.Table(c, []ui.TableColumn{
@@ -52,7 +52,7 @@ func overlays(c *ui.Context) {
 			}, 6).Show()
 		})
 	})
-	m := ui.Modal(c, &st.modal, "新建规则").Width(560)
+	m := ui.Modal(c, st.modal, "新建规则").Width(560)
 	m.Body(func() {
 		form := ui.Form(c).LabelWidth(96)
 		form.Layout(layout.Margin(geom.Insets{Top: 16}))

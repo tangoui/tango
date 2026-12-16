@@ -159,11 +159,12 @@ func TestTableFilterDropdown(t *testing.T) {
 
 func TestTableSelectionPageAndHalf(t *testing.T) {
 	keys := []string{"k7"} // a row on page 2
-	page, size := 1, 5
+	page := NewSignal[int](1)
+	size := NewSignal[int](5)
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "n", Title: "N", Text: func(i int) string { return strconv.Itoa(i) }}}
 		Table(c, cols, 12).RowKey(func(i int) string { return "k" + strconv.Itoa(i) }).SelectedKeys(&keys).
-			SelectDisabled(func(i int) bool { return i == 3 }).Pagination(&page, &size).Show()
+			SelectDisabled(func(i int) bool { return i == 3 }).Pagination(page, size).Show()
 	})
 	// Select one row: header becomes indeterminate.
 	r := mustFind(t, d, "row:k1")
@@ -186,11 +187,11 @@ func TestTableSelectionPageAndHalf(t *testing.T) {
 	}
 	// Go to page 2: selection kept.
 	d.ClickLabel("2")
-	if page != 2 || fmt.Sprint(keys) != "[k7]" {
-		t.Fatalf("page 2: page %d keys %v", page, keys)
+	if page.Peek() != 2 || fmt.Sprint(keys) != "[k7]" {
+		t.Fatalf("page 2: page %d keys %v", page.Peek(), keys)
 	}
 	// Disabled row cannot be toggled with the keyboard either.
-	page = 1
+	page.Set(1)
 	d.Settle()
 	r = mustFind(t, d, "row:k3")
 	d.Click(geom.Pt(r.X+16, r.Y+r.H/2))

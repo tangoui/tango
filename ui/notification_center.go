@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"time"
 
 	"github.com/tangoui/tango/ui/a11y"
@@ -44,8 +45,8 @@ type NotificationCenterW struct {
 	c       *Context
 	th      *theme.Theme
 	tk      *theme.NotificationCenterToken
-	items   *[]NotificationItem
-	open    *bool
+	items   *Signal[[]NotificationItem]
+	open    *Signal[bool]
 	place   string
 	width   float32
 	title   string
@@ -56,7 +57,7 @@ type NotificationCenterW struct {
 	z       *lazy
 }
 
-type notifyCenterState struct{ open bool }
+type notifyCenterState struct{ open *Signal[bool] }
 
 // NotificationCenter adds a bell button whose badge counts the unread
 // entries of *items; it opens a panel listing them, grouped, newest
@@ -70,7 +71,7 @@ type notifyCenterState struct{ open bool }
 // panel. The header marks everything read or clears the list; each entry
 // can be dismissed on its own. Changed reports any such edit of *items.
 // The panel is a Popover: Esc or a click outside closes it.
-func NotificationCenter(c *Context, items *[]NotificationItem) *NotificationCenterW {
+func NotificationCenter(c *Context, items *Signal[[]NotificationItem]) *NotificationCenterW {
 	w := &NotificationCenterW{c: c, items: items, place: "bottomRight"}
 	w.th = c.ThemeFor(theme.CompNotificationCenter)
 	w.tk = &w.th.Components.NotificationCenter
@@ -92,7 +93,7 @@ func (w *NotificationCenterW) Width(px float32) *NotificationCenterW { w.width =
 func (w *NotificationCenterW) Title(s string) *NotificationCenterW { w.title = s; return w }
 
 // Open binds the panel's open state (controlled mode).
-func (w *NotificationCenterW) Open(v *bool) *NotificationCenterW { w.open = v; return w }
+func (w *NotificationCenterW) Open(v *Signal[bool]) *NotificationCenterW { w.open = v; return w }
 
 // Clicked reports the key of the entry activated this frame.
 func (w *NotificationCenterW) Clicked() (string, bool) {
@@ -115,7 +116,7 @@ func (w *NotificationCenterW) Changed() bool { w.z.run(); return w.changed }
 func (w *NotificationCenterW) IsOpen() bool { w.z.run(); return w.isOpen }
 
 // Unread returns the number of unread entries.
-func (w *NotificationCenterW) Unread() int { return notifyUnread(*w.items) }
+func (w *NotificationCenterW) Unread() int { return notifyUnread(w.items.Get(w.c)) }
 
 func notifyUnread(items []NotificationItem) int {
 	n := 0
@@ -132,9 +133,9 @@ func (w *NotificationCenterW) build() {
 	loc := c.Locale()
 	open := w.open
 	if open == nil {
-		open = &State[notifyCenterState](c, c.cur.id, nil).open
+		open = State[notifyCenterState](c, c.cur.id, func() notifyCenterState { return notifyCenterState{open: NewSignal[bool](false)} }).open
 	}
-	unread := notifyUnread(*w.items)
+	unread := notifyUnread(w.items.Get(w.c))
 	name := loc.A11y.Notifications
 	p := Popover(c).Trigger("click").Open(open).NoPadding().NoArrow().Placement(w.place).Width(w.width).
 		Content(w.panel)
@@ -143,9 +144,9 @@ func (w *NotificationCenterW) build() {
 			IconButton(c, icon.Bell, name).Size(tk.TriggerSize, tk.TriggerIconSize)
 		})
 	})
-	w.isOpen = *open
+	w.isOpen = open.Get(w.c)
 	if w.clicked != "" || w.action[1] != "" {
-		*open = false
+		open.Set(false)
 		c.invalid = true
 	}
 }
@@ -154,7 +155,7 @@ func (w *NotificationCenterW) build() {
 func (w *NotificationCenterW) panel() {
 	c, th, tk := w.c, w.th, w.tk
 	loc := c.Locale()
-	items := *w.items
+	items := w.items.Get(w.c)
 	unread := notifyUnread(items)
 	title := w.title
 	if title == "" {
@@ -180,13 +181,13 @@ func (w *NotificationCenterW) panel() {
 			return clicked && enabled
 		}
 		if hb(icon.CheckAll, loc.NotificationCenter.MarkAllRead, unread > 0) {
-			for i := range *w.items {
-				(*w.items)[i].Read = true
+			for i := range w.items.Get(w.c) {
+				(w.items.Get(w.c))[i].Read = true
 			}
 			w.changed = true
 		}
 		if hb(icon.Clear, loc.NotificationCenter.ClearAll, len(items) > 0) {
-			*w.items = (*w.items)[:0]
+			w.items.Set((w.items.Get(w.c))[:0])
 			w.changed = true
 		}
 	}, layout.Middle(), layout.Gap(8), layout.PadVH(tk.HeaderPaddingBlock, tk.HeaderPaddingInline))
@@ -195,14 +196,14 @@ func (w *NotificationCenterW) panel() {
 			l.Fill(geom.Rect{X: r.X, Y: r.Bottom() - 1, W: r.W, H: 1}, geom.Radii{}, tk.HeaderBorder)
 		})
 	}
-	if len(*w.items) == 0 {
+	if len(w.items.Get(w.c)) == 0 {
 		Empty(c).Simple().Description(loc.NotificationCenter.Empty).Layout(layout.PadVH(24, 16))
 		return
 	}
 	// Sections in first-appearance order.
 	var groups []string
 	seen := map[string]bool{}
-	for _, it := range *w.items {
+	for _, it := range w.items.Get(w.c) {
 		if !seen[it.Group] {
 			seen[it.Group] = true
 			groups = append(groups, it.Group)
@@ -217,8 +218,8 @@ func (w *NotificationCenterW) panel() {
 						Text(c, g).Size(tk.GroupFontSize).Color(tk.GroupColor)
 					}, layout.PadVH(tk.GroupPaddingBlock, tk.ItemPaddingInline))
 				}
-				for i := range *w.items {
-					it := &(*w.items)[i]
+				for i := range w.items.Get(w.c) {
+					it := &(w.items.Get(w.c))[i]
 					if it.Group != g {
 						continue
 					}
@@ -233,8 +234,8 @@ func (w *NotificationCenterW) panel() {
 		list.n.setRole(a11y.RoleList).setName(title)
 	}, layout.MaxH(tk.PanelMaxHeight))
 	if remove >= 0 {
-		s := *w.items
-		*w.items = append(s[:remove], s[remove+1:]...)
+		s := w.items.Get(w.c)
+		w.items.Set(append(slices.Clone(s[:remove]), s[remove+1:]...))
 		w.changed = true
 		c.invalid = true
 	}

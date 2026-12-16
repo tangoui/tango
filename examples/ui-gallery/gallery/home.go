@@ -85,7 +85,7 @@ func Find(name string) (Page, bool) {
 // demo page. Clicking a component in the menu or the catalog opens it.
 // The catalog header switches the design system (Ant Design, Element Plus,
 // shadcn/ui) and dark mode for the whole gallery.
-func Home(c *ui.Context, sel *string) {
+func Home(c *ui.Context, sel *ui.Signal[string]) {
 	if homeStyle == "" && homeDark == nil {
 		home(c, sel)
 		return
@@ -100,7 +100,7 @@ func Home(c *ui.Context, sel *string) {
 	cp.Body(func() { home(c, sel) })
 }
 
-func home(c *ui.Context, sel *string) {
+func home(c *ui.Context, sel *ui.Signal[string]) {
 	var items []ui.MenuItem
 	open := make([]string, 0, len(Groups()))
 	items = append(items, ui.MenuItem{Key: "home", Label: "全部组件"})
@@ -124,7 +124,7 @@ func home(c *ui.Context, sel *string) {
 		})
 		ui.Content(c, func() {
 			ui.Scroll(c, func() {
-				if p, ok := Find(*sel); ok {
+				if p, ok := Find(sel.Get(c)); ok {
 					Frame(c, p.Title, func() {
 						p.Render(c)
 						for _, s := range Pages() {
@@ -143,7 +143,7 @@ func home(c *ui.Context, sel *string) {
 }
 
 // catalog lists every component as a clickable card, grouped.
-func catalog(c *ui.Context, sel *string) {
+func catalog(c *ui.Context, sel *ui.Signal[string]) {
 	n := 0
 	for _, g := range Groups() {
 		n += len(ByGroup(g))
@@ -169,7 +169,7 @@ func catalog(c *ui.Context, sel *string) {
 							ui.Text(c, p.Title).Secondary()
 						})
 						if b.Clicked() {
-							*sel = p.Name
+							sel.Set(p.Name)
 							c.Invalidate()
 						}
 					})

@@ -302,7 +302,7 @@ type FloatButtonGroupW struct {
 	c       *Context
 	square  bool
 	trigger string
-	open    *bool
+	open    *Signal[bool]
 	ic      *icon.Icon
 	primary bool
 	right   float32
@@ -327,7 +327,7 @@ func (g *FloatButtonGroupW) Square() *FloatButtonGroupW { g.square = true; retur
 func (g *FloatButtonGroupW) Trigger(t string) *FloatButtonGroupW { g.trigger = t; return g }
 
 // Open binds the open state of a triggered group.
-func (g *FloatButtonGroupW) Open(open *bool) *FloatButtonGroupW { g.open = open; return g }
+func (g *FloatButtonGroupW) Open(open *Signal[bool]) *FloatButtonGroupW { g.open = open; return g }
 
 // Icon sets the menu button icon (default: a plus that turns into a cross).
 func (g *FloatButtonGroupW) Icon(ic *icon.Icon) *FloatButtonGroupW { g.ic = ic; return g }
@@ -346,14 +346,14 @@ func (g *FloatButtonGroupW) IsOpen() bool { return g.trigger == "" || g.isOpen()
 
 func (g *FloatButtonGroupW) isOpen() bool {
 	if g.open != nil {
-		return *g.open
+		return g.open.Get(g.c)
 	}
 	return g.st.open
 }
 
 func (g *FloatButtonGroupW) setOpen(v bool) {
 	if g.open != nil {
-		*g.open = v
+		g.open.Set(v)
 	}
 	g.st.open = v
 	g.c.invalid = true

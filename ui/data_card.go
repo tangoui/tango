@@ -36,7 +36,7 @@ type CardW struct {
 	ia        Interaction
 	headBg    theme.Color
 	tabs      []TabItem
-	tabActive *string
+	tabActive *Signal[string]
 	tabExtra  func()
 	tabHit    bool
 }
@@ -120,8 +120,9 @@ func (w *CardW) Layout(o ...layout.Option) *CardW { w.opts = append(w.opts, o...
 // switches *active, and the body is built as the active tab's panel, so
 // Body's fn shows the content for *active. Without a title the tab bar is
 // the whole header.
-func (w *CardW) Tabs(active *string, items []TabItem) *CardW {
-	w.tabActive, w.tabs = active, items
+func (w *CardW) Tabs(active *Signal[string], items []TabItem) *CardW {
+	w.tabActive = active
+	w.tabs = items
 	return w
 }
 

@@ -49,12 +49,12 @@ var b4cMenu = []MenuItem{
 
 func TestProBreadcrumbFromRouteContext(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		sel := "monitor"
+		sel := NewSignal("monitor")
 		var outside, inHeader *ProBreadcrumbW
 		var rc RouteInfo
 		d := b4cDriver(th(), 1200, 600, func(c *Context) {
 			outside = ProBreadcrumb(c).Show()
-			ProLayout(c, ProLayoutConfig{Title: "T", Layout: "side", Menu: b4cMenu, Selected: &sel, AutoBreadcrumb: true,
+			ProLayout(c, ProLayoutConfig{Title: "T", Layout: "side", Menu: b4cMenu, Selected: sel, AutoBreadcrumb: true,
 				HeaderContentRender: func() {
 					rc = RouteContext(c)
 					inHeader = ProBreadcrumb(c).Show()
@@ -216,10 +216,10 @@ func TestPageContainerNoEmptyHeader(t *testing.T) {
 
 func TestTopNavHeaderNavigationAndUser(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		sel := "home"
+		sel := NewSignal[string]("home")
 		headerClicks := 0
 		d := b4cDriver(th(), 1200, 300, func(c *Context) {
-			TopNavHeader(c, b4cMenu, &sel).Title("Tango Pro").UserName("Lily").
+			TopNavHeader(c, b4cMenu, sel).Title("Tango Pro").UserName("Lily").
 				Actions(func() { IconButton(c, nil, "Search").Size(32, 16) }).
 				OnMenuHeaderClick(func() { headerClicks++ }).Show()
 		})
@@ -244,8 +244,8 @@ func TestTopNavHeaderNavigationAndUser(t *testing.T) {
 			t.Fatal(err)
 		}
 		d.Settle()
-		if sel != "users" {
-			t.Fatalf("selected = %q", sel)
+		if sel.Peek() != "users" {
+			t.Fatalf("selected = %q", sel.Peek())
 		}
 		btn, ok := d.A11yFind(a11y.RoleButton, "Tango Pro")
 		if !ok {
@@ -266,11 +266,11 @@ func TestTopNavHeaderNavigationAndUser(t *testing.T) {
 
 func TestTopNavHeaderNarrowFoldsMenu(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		sel := "home"
+		sel := NewSignal[string]("home")
 		menu := append(append([]MenuItem(nil), b4cMenu...),
 			MenuItem{Key: "reports", Label: "Reports"}, MenuItem{Key: "settings", Label: "Settings"}, MenuItem{Key: "billing", Label: "Billing"})
 		d := b4cDriver(th(), 520, 300, func(c *Context) {
-			TopNavHeader(c, menu, &sel).Title("Tango").UserName("Lily").Show()
+			TopNavHeader(c, menu, sel).Title("Tango").UserName("Lily").Show()
 		})
 		d.EnableAccessibility()
 		d.Settle()
@@ -293,9 +293,9 @@ func TestTopNavHeaderNarrowFoldsMenu(t *testing.T) {
 }
 
 func TestTopNavHeaderFixedWidth(t *testing.T) {
-	sel := "home"
+	sel := NewSignal[string]("home")
 	d := b4cDriver(theme.AntDesign(), 1600, 300, func(c *Context) {
-		TopNavHeader(c, b4cMenu, &sel).Title("Wide").ContentWidth("Fixed").Show()
+		TopNavHeader(c, b4cMenu, sel).Title("Wide").ContentWidth("Fixed").Show()
 	})
 	d.Settle()
 	r, _ := d.FindText("Wide")
@@ -306,9 +306,9 @@ func TestTopNavHeaderFixedWidth(t *testing.T) {
 
 // ProLayout's top layout builds its header with TopNavHeader.
 func TestProLayoutTopUsesTopNavHeader(t *testing.T) {
-	sel := "home"
+	sel := NewSignal("home")
 	d := b4cDriver(theme.AntDesign(), 1200, 500, func(c *Context) {
-		ProLayout(c, ProLayoutConfig{Title: "Shell", Layout: "top", Menu: b4cMenu, Selected: &sel, UserName: "Ann"}, func() { Text(c, "page") })
+		ProLayout(c, ProLayoutConfig{Title: "Shell", Layout: "top", Menu: b4cMenu, Selected: sel, UserName: "Ann"}, func() { Text(c, "page") })
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -323,10 +323,10 @@ func TestProLayoutTopUsesTopNavHeader(t *testing.T) {
 
 func TestGridContentWideOnlyInTopLayout(t *testing.T) {
 	for _, lay := range []string{"top", "side", "mix"} {
-		sel := "home"
+		sel := NewSignal("home")
 		var inner *Box
 		b4cDriver(theme.AntDesign(), 1600, 600, func(c *Context) {
-			ProLayout(c, ProLayoutConfig{Title: "T", Layout: lay, ContentWidth: "Fixed", Selected: &sel, Menu: b4cMenu, NoPadding: true}, func() {
+			ProLayout(c, ProLayoutConfig{Title: "T", Layout: lay, ContentWidth: "Fixed", Selected: sel, Menu: b4cMenu, NoPadding: true}, func() {
 				inner = GridContent(c).Body(func() { Text(c, "x") })
 			})
 		})
@@ -353,9 +353,9 @@ func TestSettingDrawerV3Rules(t *testing.T) {
 	}
 	s := DefaultProSettings()
 	s.NavTheme = "dark"
-	open := true
+	open := NewSignal[bool](true)
 	d := b4cDriver(theme.AntDesign(), 1200, 800, func(c *Context) {
-		ConfigProvider(c).LocaleCode("en-US").Body(func() { SettingDrawer(c, &s).Open(&open).Show() })
+		ConfigProvider(c).LocaleCode("en-US").Body(func() { SettingDrawer(c, &s).Open(open).Show() })
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -590,9 +590,9 @@ func TestProLayoutNewEntriesDefaultsIsolation(t *testing.T) {
 }
 
 func TestTopNavHeaderOverflowNavigation(t *testing.T) {
-	sel := "home"
+	sel := NewSignal[string]("home")
 	d := b4cDriver(theme.AntDesign(), 480, 400, func(c *Context) {
-		TopNavHeader(c, []MenuItem{{Key: "home", Label: "Home"}, {Key: "projects", Label: "Projects"}, {Key: "reports", Label: "Reports"}, {Key: "billing", Label: "Billing"}}, &sel).Title("Team").UserName("Lily").Show()
+		TopNavHeader(c, []MenuItem{{Key: "home", Label: "Home"}, {Key: "projects", Label: "Projects"}, {Key: "reports", Label: "Reports"}, {Key: "billing", Label: "Billing"}}, sel).Title("Team").UserName("Lily").Show()
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -612,8 +612,8 @@ func TestTopNavHeaderOverflowNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if sel != "billing" {
-		t.Fatalf("overflow navigation selected %q", sel)
+	if sel.Peek() != "billing" {
+		t.Fatalf("overflow navigation selected %q", sel.Peek())
 	}
 }
 
@@ -634,10 +634,10 @@ func TestProLayoutExplicitFixedHeader(t *testing.T) {
 func TestProLayoutPageContainerOwnsHeader(t *testing.T) {
 	for _, mode := range []string{"top", "mix"} {
 		t.Run(mode, func(t *testing.T) {
-			sel := "monitor"
+			sel := NewSignal("monitor")
 			container := true
 			d := b4cDriver(theme.AntDesign(), 1200, 700, func(c *Context) {
-				ProLayout(c, ProLayoutConfig{Title: "Shell", Layout: mode, Menu: b4cMenu, Selected: &sel, AutoBreadcrumb: true, PageTitle: "Page title"}, func() {
+				ProLayout(c, ProLayoutConfig{Title: "Shell", Layout: mode, Menu: b4cMenu, Selected: sel, AutoBreadcrumb: true, PageTitle: "Page title"}, func() {
 					if container {
 						PageContainer(c, "").Body(func() { Text(c, "body") })
 					} else {

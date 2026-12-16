@@ -50,11 +50,11 @@ func TestRefreshMachine(t *testing.T) {
 }
 
 func TestPullToRefreshGesture(t *testing.T) {
-	refreshing := false
+	refreshing := ui.NewSignal[bool](false)
 	pulled := 0
 	var sv *ScrollViewW
 	d := phone(func(c *ui.Context) {
-		sv = PullToRefresh(c, &refreshing).Layout(layout.H(600)).Body(func() {
+		sv = PullToRefresh(c, refreshing).Layout(layout.H(600)).Body(func() {
 			for i := 0; i < 5; i++ {
 				ui.Key(c, i, func() { Cell(c, fmt.Sprint("row ", i)) })
 			}
@@ -87,14 +87,14 @@ func TestPullToRefreshGesture(t *testing.T) {
 	f.hold(200 * time.Millisecond)
 	f.up()
 	run(d, time.Second)
-	if pulled != 1 || !refreshing || sv.Status() != RefreshRefreshing {
-		t.Fatalf("refresh: %d %v %v", pulled, refreshing, sv.Status())
+	if pulled != 1 || !refreshing.Peek() || sv.Status() != RefreshRefreshing {
+		t.Fatalf("refresh: %d %v %v", pulled, refreshing.Peek(), sv.Status())
 	}
 	if off := sv.ScrollOffset(); off != -sv.headHeight() {
 		t.Fatalf("header held at %v", off)
 	}
 	// Data loaded: complete, then the header closes.
-	refreshing = false
+	refreshing.Set(false)
 	d.Frame()
 	if sv.Status() != RefreshComplete {
 		t.Fatalf("complete: %v", sv.Status())
@@ -159,11 +159,11 @@ func TestScrollViewInertia(t *testing.T) {
 }
 
 func TestInfiniteListLoads(t *testing.T) {
-	loading := false
+	loading := ui.NewSignal[bool](false)
 	rows := 10
 	loads := 0
 	d := phone(func(c *ui.Context) {
-		l := InfiniteList(c, &loading).Finished(rows >= 30).Layout(layout.H(600)).Body(func() {
+		l := InfiniteList(c, loading).Finished(rows >= 30).Layout(layout.H(600)).Body(func() {
 			for i := 0; i < rows; i++ {
 				ui.Key(c, i, func() { Cell(c, fmt.Sprint("row ", i)) })
 			}
@@ -182,10 +182,11 @@ func TestInfiniteListLoads(t *testing.T) {
 	f.move(geom.Pt(200, 50), 5, 16*time.Millisecond)
 	f.up()
 	d.Settle()
-	if loads != 1 || !loading {
-		t.Fatalf("load more: %d %v", loads, loading)
+	if loads != 1 || !loading.Peek() {
+		t.Fatalf("load more: %d %v", loads, loading.Peek())
 	}
-	rows, loading = 30, false
+	rows = 30
+	loading.Set(false)
 	d.Settle()
 	f.down(geom.Pt(200, 550))
 	f.move(geom.Pt(200, 50), 5, 16*time.Millisecond)
@@ -363,30 +364,31 @@ func TestCascadeAndDatePicker(t *testing.T) {
 }
 
 func TestPopupActionSheetDialog(t *testing.T) {
-	open, dlg := true, true
+	open := ui.NewSignal[bool](true)
+	dlg := ui.NewSignal[bool](true)
 	sel := -1
 	ok := false
 	d := phone(func(c *ui.Context) {
 		Provider(c, Options{Style: Vant}, func() {
-			if i, picked := ActionSheet(c, &open, []Action{{Text: "复制"}, {Text: "删除", Danger: true}}).Cancel("").Selected(); picked {
+			if i, picked := ActionSheet(c, open, []Action{{Text: "复制"}, {Text: "删除", Danger: true}}).Cancel("").Selected(); picked {
 				sel = i
 			}
 		})
 	}, false)
 	d.Settle()
 	d.Click(geom.Pt(195, 844-25)) // 取消 (bottom item)
-	if sel != -1 || open {
-		t.Fatalf("cancel: selected %d open=%v", sel, open)
+	if sel != -1 || open.Peek() {
+		t.Fatalf("cancel: selected %d open=%v", sel, open.Peek())
 	}
-	open = true
+	open.Set(true)
 	d.Settle()
 	d.Click(geom.Pt(195, 844-50-8-25))
-	if sel != 1 || open {
-		t.Fatalf("select: %d open=%v", sel, open)
+	if sel != 1 || open.Peek() {
+		t.Fatalf("select: %d open=%v", sel, open.Peek())
 	}
 	var dialogPanel ui.ID
 	d2 := phone(func(c *ui.Context) {
-		w := Dialog(c, &dlg, "提示").Content("确定删除？").Confirm("", "")
+		w := Dialog(c, dlg, "提示").Content("确定删除？").Confirm("", "")
 		if w.Confirmed() {
 			ok = true
 		}
@@ -396,32 +398,32 @@ func TestPopupActionSheetDialog(t *testing.T) {
 	// Confirm is the right half of the button row at the dialog bottom.
 	dr, _ := d2.Runner().Context().RectOf(dialogPanel)
 	d2.Click(geom.Pt(dr.X+dr.W*3/4, dr.Bottom()-20))
-	if !ok || dlg {
-		t.Fatalf("dialog confirm: %v %v", ok, dlg)
+	if !ok || dlg.Peek() {
+		t.Fatalf("dialog confirm: %v %v", ok, dlg.Peek())
 	}
 	// Mask tap closes a popup.
-	pop := true
+	pop := ui.NewSignal[bool](true)
 	d3 := phone(func(c *ui.Context) {
-		Popup(c, &pop).Body(func() { ui.Div(c, layout.H(200)) })
+		Popup(c, pop).Body(func() { ui.Div(c, layout.H(200)) })
 	}, false)
 	d3.Settle()
 	d3.Click(geom.Pt(195, 100))
-	if pop {
+	if pop.Peek() {
 		t.Fatal("mask tap did not close the popup")
 	}
 }
 
 func TestStepperTabsTabBar(t *testing.T) {
 	v := ui.NewSignal[float64](1.0)
-	active := 0
-	tab := "home"
+	active := ui.NewSignal[int](0)
+	tab := ui.NewSignal[string]("home")
 	var bar ui.ID
 	d := phone(func(c *ui.Context) {
 		Stepper(c, v).Min(0).Max(3)
-		Tabs(c, []string{"一", "二", "三"}, &active).Swipeable().Body(func(i int) {
+		Tabs(c, []string{"一", "二", "三"}, active).Swipeable().Body(func(i int) {
 			ui.Div(c, layout.H(300)).Body(func() { ui.Text(c, fmt.Sprint("pane ", i)) })
 		})
-		bar = TabBar(c, []TabItem{{Key: "home", Title: "首页"}, {Key: "me", Title: "我的"}}, &tab).ID()
+		bar = TabBar(c, []TabItem{{Key: "home", Title: "首页"}, {Key: "me", Title: "我的"}}, tab).ID()
 	}, true)
 	d.Settle()
 	th := NewTheme(nil, AntMobile)
@@ -442,18 +444,18 @@ func TestStepperTabsTabBar(t *testing.T) {
 	f.move(geom.Pt(150, 44+th.TabsHeight+100), 4, 16*time.Millisecond)
 	f.up()
 	run(d, time.Second)
-	if active != 1 {
-		t.Fatalf("tabs swipe: %d", active)
+	if active.Peek() != 1 {
+		t.Fatalf("tabs swipe: %d", active.Peek())
 	}
 	// Tap the third title.
 	d.Click(geom.Pt(390*5/6, 44+th.TabsHeight/2))
 	d.Settle()
-	if active != 2 {
-		t.Fatalf("tabs tap: %d", active)
+	if active.Peek() != 2 {
+		t.Fatalf("tabs tap: %d", active.Peek())
 	}
 	br, _ := d.Runner().Context().RectOf(bar)
 	d.Click(geom.Pt(300, br.Y+20))
-	if tab != "me" {
-		t.Fatalf("tabbar: %q", tab)
+	if tab.Peek() != "me" {
+		t.Fatalf("tabbar: %q", tab.Peek())
 	}
 }

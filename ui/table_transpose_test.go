@@ -173,7 +173,8 @@ func TestTableTransposeDisabled(t *testing.T) {
 	var sort SortState
 	filt := map[string][]string{}
 	exp := []string{"0"}
-	page, size := 1, 2
+	page := NewSignal[int](1)
+	size := NewSignal[int](2)
 	cs := TableColumnState{}
 	var tw *TableW
 	d := g6Driver(LTR, func(c *Context) {
@@ -189,7 +190,7 @@ func TestTableTransposeDisabled(t *testing.T) {
 			Span(func(TableSpan) (int, int) { return 2, 2 }).
 			Summary(func(string, []int) string { return "SUM" }).
 			DragSort(func(int, int) {}).Resizable().ColumnState(&cs).
-			Pagination(&page, &size).Virtual().ScrollY(300).Show()
+			Pagination(page, size).Virtual().ScrollY(300).Show()
 	})
 	d.EnableAccessibility()
 	for _, role := range []a11y.Role{a11y.RoleCheckbox, a11y.RoleRadio, a11y.RoleTextbox} {

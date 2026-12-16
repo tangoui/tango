@@ -94,7 +94,7 @@ func demoHistory(n int, now time.Time) []graph.Commit {
 
 var (
 	gitCommits []graph.Commit
-	gitSel     string
+	gitSel     = ui.NewSignal[string]("")
 	gitView    *graph.GitGraphView
 )
 
@@ -105,7 +105,7 @@ func init() {
 				gitCommits = demoHistory(10000, c.Now())
 			}
 			ui.Card(c, "").Layout(layout.Margin(geom.Insets{})).Body(func() {
-				gitView = graph.GitGraph(c, gitCommits).Selected(&gitSel).Height(560).Show()
+				gitView = graph.GitGraph(c, gitCommits).Selected(gitSel).Height(560).Show()
 			})
 		},
 		Setup: func(d *ui.Driver) {

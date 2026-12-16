@@ -139,7 +139,7 @@ func (w *TreeW) rowsNow() []treeFlatRow {
 	if w.visible != nil {
 		gen = vc.visGen
 	}
-	if vc.rowsOK && vc.rowsVis == gen && slices.Equal(vc.exp, *w.expanded) {
+	if vc.rowsOK && vc.rowsVis == gen && slices.Equal(vc.exp, w.expanded.Get(w.c)) {
 		return vc.rows
 	}
 	rows := w.flattenWithExpandedSet(nil)
@@ -150,7 +150,7 @@ func (w *TreeW) rowsNow() []treeFlatRow {
 		}
 	}
 	vc.rowsOK, vc.rowsVis, vc.rows, vc.rowIdx = true, gen, rows, idx
-	vc.exp = append(vc.exp[:0], *w.expanded...)
+	vc.exp = append(vc.exp[:0], w.expanded.Get(w.c)...)
 	return rows
 }
 
@@ -162,9 +162,9 @@ func (w *TreeW) flattenWithExpandedSet(dst []treeFlatRow) []treeFlatRow {
 }
 
 func (w *TreeW) indexExpanded() {
-	if len(*w.expanded) >= 8 {
-		w.expIdx = make(map[string]bool, len(*w.expanded))
-		for _, k := range *w.expanded {
+	if len(w.expanded.Get(w.c)) >= 8 {
+		w.expIdx = make(map[string]bool, len(w.expanded.Get(w.c)))
+		for _, k := range w.expanded.Get(w.c) {
 			w.expIdx[k] = true
 		}
 	}
@@ -173,7 +173,7 @@ func (w *TreeW) indexExpanded() {
 // indexSpanExpansion checks the live expansion keys before sharing the
 // membership index across builds. The tree nodes themselves are read live.
 func (w *TreeW) indexSpanExpansion() {
-	keys := *w.expanded
+	keys := w.expanded.Get(w.c)
 	if len(keys) < 8 {
 		return
 	}
@@ -210,18 +210,18 @@ func (w *TreeW) rowIndex(rows []treeFlatRow, key string) int {
 // cachedChecks returns treeConduct's (or CheckStrictly's) check states for
 // the checked keys, reusing them while the keys and strict are unchanged.
 func (w *TreeW) cachedChecks(vc *treeVerCache) (full, half map[string]bool) {
-	if vc.chkOK && vc.strict == w.strict && slices.Equal(vc.chk, *w.checked) {
+	if vc.chkOK && vc.strict == w.strict && slices.Equal(vc.chk, w.checked.Get(w.c)) {
 		return vc.full, vc.half
 	}
 	if w.strict {
 		full, half = map[string]bool{}, map[string]bool{}
-		for _, k := range *w.checked {
+		for _, k := range w.checked.Get(w.c) {
 			full[k] = true
 		}
 	} else {
-		full, half = treeConduct(w.nodes, *w.checked)
+		full, half = treeConduct(w.nodes, w.checked.Get(w.c))
 	}
 	vc.chkOK, vc.strict, vc.full, vc.half = true, w.strict, full, half
-	vc.chk = append(vc.chk[:0], *w.checked...)
+	vc.chk = append(vc.chk[:0], w.checked.Get(w.c)...)
 	return full, half
 }

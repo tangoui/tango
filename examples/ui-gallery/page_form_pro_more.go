@@ -64,7 +64,7 @@ func init() {
 
 	fpPage("SchemaForm", "SchemaForm 统一入口（layoutType、formList）", 37, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		lt := ui.NewSignal[string](string(ui.SchemaLayoutForm))
-		open := false
+		open := ui.NewSignal[bool](false)
 		vals := ui.ProValues{"members": []ui.ProValues{{"name": "曲丽丽", "role": "owner"}}}
 		schema := []ui.ProField{
 			{Key: "name", Label: "规则名称", Group: "基本信息", Required: true, Span: 12},
@@ -89,11 +89,11 @@ func init() {
 					ui.Segmented(c, lt, opts)
 					t := ui.SchemaLayoutType(lt.Get(c))
 					if (t == ui.SchemaLayoutModalForm || t == ui.SchemaLayoutDrawerForm) && ui.Button(c, "打开表单").Primary().Clicked() {
-						open = true
+						open.Set(true)
 					}
 				}, layout.Gap(12), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16}))
 				ui.SchemaForm(c, schema).LayoutType(ui.SchemaLayoutType(lt.Get(c))).Columns(2).Values(&vals).
-					Open(&open).Title("编辑规则").Width(720).Show()
+					Open(open).Title("编辑规则").Width(720).Show()
 			})
 		}, nil
 	})

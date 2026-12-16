@@ -17,11 +17,12 @@ import (
 // Only directories the user expands are read. Directory symlinks stay leaves,
 // so aliases cannot introduce cycles into the navigation tree.
 type fileExplorer struct {
-	revision           uint64
-	root               string
-	nodes              []ui.TreeNode
-	expanded, selected []string
-	err                string
+	revision uint64
+	root     string
+	nodes    []ui.TreeNode
+	expanded *ui.Signal[[]string]
+	selected *ui.Signal[[]string]
+	err      string
 }
 
 func (e *fileExplorer) openFolder(path string) error {
@@ -33,7 +34,19 @@ func (e *fileExplorer) openFolder(path string) error {
 	if err != nil {
 		return err
 	}
-	e.root, e.nodes, e.expanded, e.selected, e.err = path, nodes, nil, nil, ""
+	e.root = path
+	e.nodes = nodes
+	if e.expanded == nil {
+		e.expanded = ui.NewSignal([]string(nil))
+	} else {
+		e.expanded.Set(nil)
+	}
+	if e.selected == nil {
+		e.selected = ui.NewSignal([]string(nil))
+	} else {
+		e.selected.Set(nil)
+	}
+	e.err = ""
 	e.revision++
 	return nil
 }
@@ -83,11 +96,11 @@ func (e *fileExplorer) load(path string) bool {
 }
 
 func (e *fileExplorer) restoreSelection() {
-	e.selected = nil
+	e.selected.Set(nil)
 	if documents != nil && documents.session != nil && documents.session.path != "" {
 		path, err := filepath.Abs(documents.session.path)
 		if err == nil {
-			e.selected = []string{path}
+			e.selected.Set([]string{path})
 		}
 	}
 }
@@ -106,7 +119,7 @@ func (e *fileExplorer) selectFile(path string) bool {
 		current, _ := filepath.Abs(documents.session.path)
 		target, _ := filepath.Abs(path)
 		if current == target {
-			e.selected = []string{target}
+			e.selected.Set([]string{target})
 			restoreEditorFocus()
 			return true
 		}
@@ -120,12 +133,12 @@ func (e *fileExplorer) selectFile(path string) bool {
 }
 
 func (e *fileExplorer) refresh() {
-	expanded := slices.Clone(e.expanded)
+	expanded := slices.Clone(e.expanded.Peek())
 	if err := e.openFolder(e.root); err != nil {
 		e.err = err.Error()
 		return
 	}
-	e.expanded = expanded
+	e.expanded.Set(expanded)
 	e.restoreSelection()
 }
 
@@ -175,7 +188,7 @@ func renderExplorerContent(c *ui.Context, treeHeight float32) {
 		}, layout.H(th.ControlHeight), layout.Middle(), layout.Gap(th.PaddingXS), layout.PadVH(0, th.PaddingSM)).Bg(th.Primary.Bg)
 		if row.Clicked() {
 			restoreEditorFocus()
-			shellUI.sidebarOverlay = false
+			shellUI.sidebarOverlay.Set(false)
 		}
 		ui.Div(c, layout.H(th.PaddingXS))
 		if shellUI.explorer.root == "" {
@@ -193,9 +206,9 @@ func renderExplorerContent(c *ui.Context, treeHeight float32) {
 			ui.Text(c, strings.ToUpper(filepath.Base(e.root))).Size(th.FontSizeSM).Strong().Secondary().NoWrap().Ellipsis().Layout(layout.Grow(1), layout.MinW(0))
 		}, layout.Middle(), layout.Gap(th.PaddingXXS), layout.PadVH(th.PaddingXXS, th.PaddingXS))
 		ui.Key(c, fmt.Sprintf("folder-%d", e.revision), func() {
-			tree := ui.Tree(c, e.nodes).Expanded(&e.expanded).Selected(&e.selected).ShowIcon().BlockNode().ExpandOnClick(true).LoadData(e.load).Height(max(120, treeHeight)).A11yLabel("Folder files").Show()
-			if tree.SelectChanged() && len(e.selected) > 0 {
-				path := e.selected[0]
+			tree := ui.Tree(c, e.nodes).Expanded(e.expanded).Selected(e.selected).ShowIcon().BlockNode().ExpandOnClick(true).LoadData(e.load).Height(max(120, treeHeight)).A11yLabel("Folder files").Show()
+			if tree.SelectChanged() && len(e.selected.Get(c)) > 0 {
+				path := e.selected.Get(c)[0]
 				postFileAction(func() { e.selectFile(path) })
 			}
 		})

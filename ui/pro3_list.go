@@ -67,7 +67,7 @@ type ProListW[T any] struct {
 }
 
 type pro3ListState struct {
-	page                 int
+	page                 *Signal[int]
 	expanded             map[string]bool
 	expansionInitialized bool
 
@@ -223,7 +223,7 @@ func (p *ProListW[T]) Page() int {
 	if p.st == nil {
 		return 1
 	}
-	return p.st.page
+	return p.st.page.Peek()
 }
 
 // ID returns the widget ID (valid after Show).
@@ -259,13 +259,13 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 	c, th := p.c, p.c.Theme
 	root := c.box("pro-list", layout.Column, nil)
 	p.id = root.n.id
-	st := State[pro3ListState](c, p.id, func() pro3ListState { return pro3ListState{page: 1, expanded: map[string]bool{}} })
+	st := State[pro3ListState](c, p.id, func() pro3ListState { return pro3ListState{page: NewSignal[int](1), expanded: map[string]bool{}} })
 	p.st = st
 	if p.request != nil {
 		p.remoteData()
 	} else if p.pageSize > 0 {
 		pages := max(1, (len(p.rows)+p.pageSize-1)/p.pageSize)
-		st.page = max(1, min(st.page, pages))
+		st.page.Set(max(1, min(st.page.Get(p.c), pages)))
 	}
 	if !st.expansionInitialized {
 		st.expansionInitialized = true
@@ -330,7 +330,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 			w.Grid(p.grid, 16)
 		}
 		if p.pageSize > 0 && p.request == nil {
-			w.Pagination(&st.page, p.pageSize)
+			w.Pagination(st.page, p.pageSize)
 		}
 		if p.height > 0 {
 			w.Height(p.height)
@@ -358,7 +358,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				size = 10
 			}
 			Row(c, func() {
-				if Pagination(c, &st.page, st.total, size).Show().Changed() {
+				if Pagination(c, st.page, st.total, size).Show().Changed() {
 					c.invalid = true
 				}
 			}, layout.End(), layout.Margin(geom.Insets{Top: 24}))
@@ -395,13 +395,13 @@ func (p *ProListW[T]) remoteData() {
 		size = 10
 	}
 	if st.total > 0 {
-		st.page = max(1, min(st.page, (st.total+size-1)/size))
+		st.page.Set(max(1, min(st.page.Peek(), (st.total+size-1)/size)))
 	}
-	if st.reqPage != st.page || st.reqSize != size || st.reqReload != st.reload {
-		st.reqPage, st.reqSize, st.reqReload = st.page, size, st.reload
+	if st.reqPage != st.page.Peek() || st.reqSize != size || st.reqReload != st.reload {
+		st.reqPage, st.reqSize, st.reqReload = st.page.Peek(), size, st.reload
 		st.seq++
 		st.loading = true
-		seq, page, fn, ch, inv := st.seq, st.page, p.request, st.res.chInit(), c.Invalidator()
+		seq, page, fn, ch, inv := st.seq, st.page.Peek(), p.request, st.res.chInit(), c.Invalidator()
 		go func() {
 			rows, total, err := fn(page, size)
 			ch <- pro3ListRes{seq: seq, rows: rows, total: total, err: err}

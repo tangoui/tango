@@ -9,14 +9,14 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var pro2CardDemo struct {
-	folded bool
-	tab    string
-}
+var pro2CardDemo = struct {
+	folded *ui.Signal[bool]
+	tab    *ui.Signal[string]
+}{folded: ui.NewSignal[bool](false), tab: ui.NewSignal[string]("")}
 
 func pro2CardReset() {
-	pro2CardDemo.folded = false
-	pro2CardDemo.tab = "t1"
+	pro2CardDemo.folded.Set(false)
+	pro2CardDemo.tab.Set("t1")
 }
 
 func pro2CardPage(c *ui.Context) {
@@ -68,11 +68,11 @@ func pro2CardPage(c *ui.Context) {
 	gallery.Demo(c, "可折叠与标签页", "点击标题栏折叠；tabs 卡片切换内容。", func() {
 		pro2Canvas(c, func() {
 			ui.Row(c, func() {
-				ui.ProCard(c, "可折叠").Collapsed(&s.folded).Bordered().
+				ui.ProCard(c, "可折叠").Collapsed(s.folded).Bordered().
 					Extra(func() { ui.Button(c, "提交").Small() }).
 					Layout(layout.Grow(1), layout.Basis(0)).
 					Body(func() { ui.Text(c, "折叠后只保留标题栏。") })
-				ui.ProCard(c, "").Tabs(&s.tab, []ui.ProCardTab{
+				ui.ProCard(c, "").Tabs(s.tab, []ui.ProCardTab{
 					{Key: "t1", Label: "产品一", Body: func() { ui.Text(c, "内容一") }},
 					{Key: "t2", Label: "产品二", Body: func() { ui.Text(c, "内容二") }},
 					{Key: "t3", Label: "产品三", Body: func() { ui.Text(c, "内容三") }},

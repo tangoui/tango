@@ -8,6 +8,7 @@ package ui
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -57,17 +58,17 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	type twin struct {
 		d   *Driver
 		w   *TreeW
-		exp []string
-		chk []string
-		sel []string
+		exp *Signal[[]string]
+		chk *Signal[[]string]
+		sel *Signal[[]string]
 		q   string
 	}
 	mk := func(cached bool) *twin {
-		tw := &twin{exp: []string{"g0", "g2", "g3", "g7"}}
+		tw := &twin{chk: NewSignal([]string(nil)), exp: NewSignal[[]string]([]string{"g0", "g2", "g3", "g7"}), sel: NewSignal[[]string](nil)}
 		nodes := treeCacheNodes(30, 20)
 		tw.d = NewDriver(func(c *Context) {
 			Column(c, func() {
-				tr := Tree(c, nodes).Expanded(&tw.exp).Checkable(&tw.chk).Selected(&tw.sel).Height(300).ShowLine()
+				tr := Tree(c, nodes).Expanded(tw.exp).Checkable(tw.chk).Selected(tw.sel).Height(300).ShowLine()
 				if tw.q != "" {
 					tr.Search(tw.q).Filter()
 				}
@@ -112,7 +113,7 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 		}},
 		{"scroll", func(tw *twin) { tw.d.Scroll(geom.Pt(150, 150), 400) }},
 		{"bound expanded edited by the app", func(tw *twin) {
-			tw.exp = append(tw.exp, "g12", "g13")
+			tw.exp.Set(append(slices.Clone(tw.exp.Peek()), "g12", "g13"))
 			tw.d.Settle()
 		}},
 		{"filter", func(tw *twin) { tw.q = "leaf 1"; tw.d.Settle() }},
@@ -122,7 +123,7 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	}
 	for _, s := range steps {
 		both(s.do)
-		perfDebtFrame(t, plain.d, s.name, plain.exp, plain.chk, plain.sel)
+		perfDebtFrame(t, plain.d, s.name, plain.exp.Peek(), plain.chk.Peek(), plain.sel.Peek())
 		pa, pp := treeCacheSnap(plain.d, plain.w)
 		ca, cp := treeCacheSnap(cached.d, cached.w)
 		if pa != ca {
@@ -131,11 +132,11 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 		if !bytes.Equal(pp, cp) {
 			t.Fatalf("%s: pixels differ", s.name)
 		}
-		if fmt.Sprint(plain.exp, plain.chk, plain.sel) != fmt.Sprint(cached.exp, cached.chk, cached.sel) {
-			t.Fatalf("%s: state differs: %v %v %v vs %v %v %v", s.name, plain.exp, plain.chk, plain.sel, cached.exp, cached.chk, cached.sel)
+		if fmt.Sprint(plain.exp.Peek(), plain.chk.Peek(), plain.sel.Peek()) != fmt.Sprint(cached.exp.Peek(), cached.chk.Peek(), cached.sel.Peek()) {
+			t.Fatalf("%s: state differs: %v %v %v vs %v %v %v", s.name, plain.exp.Peek(), plain.chk.Peek(), plain.sel.Peek(), cached.exp.Peek(), cached.chk.Peek(), cached.sel.Peek())
 		}
 	}
-	if len(cached.chk) == 0 {
+	if len(cached.chk.Peek()) == 0 {
 		t.Fatal("the script checked nothing")
 	}
 }
@@ -145,11 +146,11 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 // DataVersion change, and the steady state reuses the flattened rows.
 func TestTreeDataVersionInPlace(t *testing.T) {
 	nodes := treeCacheNodes(40, 3)
-	exp := []string{"g0"}
+	exp := NewSignal[[]string]([]string{"g0"})
 	ver := 0
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { w = Tree(c, nodes).Expanded(&exp).Height(300).DataVersion(ver).Show() }, layout.W(360))
+		Column(c, func() { w = Tree(c, nodes).Expanded(exp).Height(300).DataVersion(ver).Show() }, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
 	rows := &w.st.vc.rows[0]
@@ -185,16 +186,16 @@ func TestTreeDataVersionInPlace(t *testing.T) {
 // to match joins the filtered rows after a DataVersion change.
 func TestTreeDataVersionFilterRename(t *testing.T) {
 	nodes := treeCacheNodes(40, 10)
-	exp := []string{}
+	exp := NewSignal[[]string]([]string{})
 	ver := 0
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { Tree(c, nodes).Expanded(&exp).Search("leaf 3-").Filter().Height(300).DataVersion(ver).Show() }, layout.W(360))
+		Column(c, func() { Tree(c, nodes).Expanded(exp).Search("leaf 3-").Filter().Height(300).DataVersion(ver).Show() }, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
 	if _, ok := d.Find("leaf 3-0"); !ok {
 		t.Fatal("filtered match not shown")
 	}
-	exp = append(exp, "g1") // g1 has no match yet: still filtered out
+	exp.Set(append(slices.Clone(exp.Peek()), "g1")) // g1 has no match yet: still filtered out
 	d.Frame()
 	if _, ok := d.Find("group 1"); ok {
 		t.Fatal("group 1 shown under the filter")

@@ -139,10 +139,10 @@ func TestG4DrawerSidesRTL(t *testing.T) {
 		set   bool
 		left  bool
 	}{{0, false, true}, {DrawerEnd, true, true}, {DrawerStart, true, false}, {DrawerRight, true, false}, {DrawerLeft, true, true}} {
-		open := true
+		open := NewSignal[bool](true)
 		d := NewDriver(func(c *Context) {
 			g4Dir(c, RTL, func() {
-				dr := Drawer(c, &open, "Side")
+				dr := Drawer(c, open, "Side")
 				if tc.set {
 					dr.Placement(tc.place)
 				}
@@ -163,14 +163,14 @@ func TestG4DrawerSidesRTL(t *testing.T) {
 // TestG4DrawerSlidesTowardsItsEdge: while opening, the RTL default drawer
 // slides in from the left edge.
 func TestG4DrawerSlidesTowardsItsEdge(t *testing.T) {
-	open := false
+	open := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
 		g4Dir(c, RTL, func() {
-			Drawer(c, &open, "Side").Body(func() { Text(c, "drawer body") })
+			Drawer(c, open, "Side").Body(func() { Text(c, "drawer body") })
 		})
 	}, DriverOptions{Width: 1000, Height: 600, Animations: true})
 	d.Settle()
-	open = true
+	open.Set(true)
 	d.Frame()
 	d.Advance(60e6)
 	d.Frame()
@@ -268,8 +268,8 @@ func TestG4PopoverLogicalPlacement(t *testing.T) {
 		d := NewDriver(func(c *Context) {
 			g4Dir(c, dir, func() {
 				Column(c, func() {
-					o := true
-					anchor = Popover(c).Text("pop content").Placement("left").Trigger("manual").Open(&o).Body(func() { Text(c, "trigger") })
+					o := NewSignal[bool](true)
+					anchor = Popover(c).Text("pop content").Placement("left").Trigger("manual").Open(o).Body(func() { Text(c, "trigger") })
 				}, layout.Pad(200))
 			})
 		}, DriverOptions{Width: 800, Height: 600})
@@ -297,11 +297,11 @@ func TestG4PopoverLogicalPlacement(t *testing.T) {
 // TestG4CarouselKeysRTL: with the frame focused, Left shows the next slide
 // in RTL.
 func TestG4CarouselKeysRTL(t *testing.T) {
-	cur := 0
+	cur := NewSignal[int](0)
 	var box *Box
 	d := NewDriver(func(c *Context) {
 		g4Dir(c, RTL, func() {
-			box = Carousel(c, 3, func(i int) { Text(c, "slide") }).Dots(false).Current(&cur).Show()
+			box = Carousel(c, 3, func(i int) { Text(c, "slide") }).Dots(false).Current(cur).Show()
 		})
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Settle()
@@ -310,13 +310,13 @@ func TestG4CarouselKeysRTL(t *testing.T) {
 	d.Settle()
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if cur != 1 {
-		t.Fatalf("Left in RTL: slide %d, want 1", cur)
+	if cur.Peek() != 1 {
+		t.Fatalf("Left in RTL: slide %d, want 1", cur.Peek())
 	}
 	d.Key(input.KeyRight, 0)
 	d.Settle()
-	if cur != 0 {
-		t.Fatalf("Right in RTL: slide %d, want 0", cur)
+	if cur.Peek() != 0 {
+		t.Fatalf("Right in RTL: slide %d, want 0", cur.Peek())
 	}
 }
 

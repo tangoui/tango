@@ -143,28 +143,28 @@ func TestIndexBarRTL(t *testing.T) {
 }
 
 func TestTabsRTL(t *testing.T) {
-	active := 0
+	active := ui.NewSignal[int](0)
 	var tabs *TabsW
 	d := rtlPhone(ui.RTL, func(c *ui.Context) {
-		tabs = Tabs(c, []string{"一", "二", "三"}, &active).Header()
+		tabs = Tabs(c, []string{"一", "二", "三"}, active).Header()
 	}, false)
 	d.Settle()
 	// Titles stretch over the width: the first is at the right.
 	d.Tap(geom.Pt(30, 22))
 	d.Settle()
-	if active != 2 {
-		t.Fatalf("tap on the left title: active %d, want 2", active)
+	if active.Peek() != 2 {
+		t.Fatalf("tap on the left title: active %d, want 2", active.Peek())
 	}
 	d.Tap(geom.Pt(360, 22))
 	d.Settle()
-	if active != 0 {
-		t.Fatalf("tap on the right title: active %d, want 0", active)
+	if active.Peek() != 0 {
+		t.Fatalf("tap on the right title: active %d, want 0", active.Peek())
 	}
 	// Left moves to the next title (on the left) in RTL.
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if active != 1 {
-		t.Fatalf("Left: active %d, want 1", active)
+	if active.Peek() != 1 {
+		t.Fatalf("Left: active %d, want 1", active.Peek())
 	}
 	_ = tabs
 }
@@ -174,9 +174,9 @@ func TestTabsRTL(t *testing.T) {
 func TestTabsPanesRTL(t *testing.T) {
 	cols := []paintColor{{R: 255, A: 255}, {G: 255, A: 255}, {B: 255, A: 255}}
 	for act := 0; act < 3; act++ {
-		active := act
+		active := ui.NewSignal[int](act)
 		d := rtlPhone(ui.RTL, func(c *ui.Context) {
-			Tabs(c, []string{"一", "二", "三"}, &active).Swipeable().Body(func(i int) {
+			Tabs(c, []string{"一", "二", "三"}, active).Swipeable().Body(func(i int) {
 				col := cols[i]
 				ui.Custom(c, func(maxW, _ float32) geom.Size { return geom.Size{W: maxW, H: 200} },
 					func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, col) })

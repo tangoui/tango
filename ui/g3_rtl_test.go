@@ -97,9 +97,9 @@ func g3IconPath(ic *icon.Icon, r geom.Rect, rtl bool) *paint.Path {
 
 func TestG3MenuInlineRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		sel := "home"
+		sel := NewSignal[string]("home")
 		d := NewDriver(g3Dir(rtl, func(c *Context) {
-			Menu(c, g3Menu(), &sel).DefaultOpen("sub").Width(240).Show()
+			Menu(c, g3Menu(), sel).DefaultOpen("sub").Width(240).Show()
 		}), DriverOptions{Width: 400, Height: 500, Theme: theme.AntDesign()})
 		d.Settle()
 		r, ok := d.Find("Settings")
@@ -131,9 +131,9 @@ func TestG3MenuInlineRTL(t *testing.T) {
 }
 
 func TestG3MenuKeysRTL(t *testing.T) {
-	sel := "home"
+	sel := NewSignal[string]("home")
 	d := NewDriver(g3Dir(true, func(c *Context) {
-		Menu(c, g3Menu(), &sel).Width(240).Show()
+		Menu(c, g3Menu(), sel).Width(240).Show()
 	}), DriverOptions{Width: 400, Height: 500})
 	d.Settle()
 	d.ClickLabel("Settings") // opens it and focuses it
@@ -155,11 +155,11 @@ func TestG3MenuKeysRTL(t *testing.T) {
 
 func TestG3MenuPopupRTL(t *testing.T) {
 	for _, rtl := range []bool{false, true} {
-		sel := "home"
+		sel := NewSignal[string]("home")
 		var id ID
 		d := NewDriver(g3Dir(rtl, func(c *Context) {
 			Row(c, func() {
-				id = Menu(c, g3Menu(), &sel).Collapsed(true).Show().id
+				id = Menu(c, g3Menu(), sel).Collapsed(true).Show().id
 			}, layout.Pad(300))
 		}), DriverOptions{Width: 900, Height: 600})
 		d.Settle()
@@ -224,10 +224,10 @@ func TestG3MenuPopupRTL(t *testing.T) {
 }
 
 func TestG3TabsRTL(t *testing.T) {
-	act := "t2"
+	act := NewSignal[string]("t2")
 	items := []TabItem{{Key: "t1", Label: "First"}, {Key: "t2", Label: "Second"}, {Key: "t3", Label: "Third"}}
 	d := NewDriver(g3Dir(true, func(c *Context) {
-		Column(c, func() { Tabs(c, &act, items).Show() }, layout.W(600))
+		Column(c, func() { Tabs(c, act, items).Show() }, layout.W(600))
 	}), DriverOptions{Width: 700, Height: 300, Theme: theme.AntDesign()})
 	d.Settle()
 	r1, _ := d.Find("First")
@@ -249,18 +249,18 @@ func TestG3TabsRTL(t *testing.T) {
 	d.Click(r2.Center())
 	d.Key(input.KeyLeft, 0)
 	d.Settle()
-	if act != "t3" {
-		t.Fatalf("Left in RTL: active %q want t3", act)
+	if act.Peek() != "t3" {
+		t.Fatalf("Left in RTL: active %q want t3", act.Peek())
 	}
 }
 
 func TestG3TabsVerticalRTL(t *testing.T) {
-	act := "t1"
+	act := NewSignal[string]("t1")
 	items := []TabItem{{Key: "t1", Label: "First"}, {Key: "t2", Label: "Second"}}
 	var panel *Box
 	d := NewDriver(g3Dir(true, func(c *Context) {
 		Column(c, func() {
-			panel = Tabs(c, &act, items).Placement(Left).Show().Panel(func() { Text(c, "panel") })
+			panel = Tabs(c, act, items).Placement(Left).Show().Panel(func() { Text(c, "panel") })
 		}, layout.W(600))
 	}), DriverOptions{Width: 700, Height: 300, Theme: theme.AntDesign()})
 	d.Settle()
@@ -300,9 +300,9 @@ func TestG3BreadcrumbRTL(t *testing.T) {
 }
 
 func TestG3PaginationRTL(t *testing.T) {
-	page := 3
+	page := NewSignal[int](3)
 	d := NewDriver(g3Dir(true, func(c *Context) {
-		Pagination(c, &page, 100, 10).Show()
+		Pagination(c, page, 100, 10).Show()
 	}), DriverOptions{Width: 700, Height: 100, Theme: theme.AntDesign()})
 	d.Settle()
 	loc := ZhCN
@@ -315,8 +315,8 @@ func TestG3PaginationRTL(t *testing.T) {
 		t.Fatal("pager arrows should be mirrored")
 	}
 	d.Click(prev.Center())
-	if page != 2 {
-		t.Fatalf("prev: page %d", page)
+	if page.Peek() != 2 {
+		t.Fatalf("prev: page %d", page.Peek())
 	}
 }
 
@@ -400,11 +400,11 @@ func TestG3SplitterRTL(t *testing.T) {
 }
 
 func TestG3SiderRTL(t *testing.T) {
-	coll := false
+	coll := NewSignal[bool](false)
 	var sid, cid ID
 	d := NewDriver(g3Dir(true, func(c *Context) {
 		Layout(c, func() {
-			sid = CollapsibleSider(c, 160, &coll).Light().Body(func() {}).ID()
+			sid = CollapsibleSider(c, 160, coll).Light().Body(func() {}).ID()
 			cid = Content(c, func() {}).ID()
 		}, layout.W(500), layout.H(300))
 	}), DriverOptions{Width: 600, Height: 400, Theme: theme.AntDesign()})
@@ -446,11 +446,11 @@ func TestG3FloatButtonRTL(t *testing.T) {
 }
 
 func TestG3DropdownSubmenuRTL(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	items := []MenuItem{{Key: "a", Label: "Alpha"}, {Key: "s", Label: "More", Children: []MenuItem{{Key: "x", Label: "Inner"}}}}
 	d := NewDriver(g3Dir(true, func(c *Context) {
 		Row(c, func() {
-			Dropdown(c, items).Trigger(TriggerClick).Open(&open).Body(func() { Button(c, "Open") })
+			Dropdown(c, items).Trigger(TriggerClick).Open(open).Body(func() { Button(c, "Open") })
 		}, layout.Pad(300))
 	}), DriverOptions{Width: 900, Height: 600})
 	d.Settle()

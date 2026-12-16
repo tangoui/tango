@@ -20,9 +20,10 @@ var ddItems = []ui.MenuItem{
 }
 
 var menuState = struct {
-	sel, hsel string
+	sel       *ui.Signal[string]
+	hsel      *ui.Signal[string]
 	collapsed bool
-}{sel: "monitor", hsel: "form", collapsed: true}
+}{sel: ui.NewSignal[string]("monitor"), hsel: ui.NewSignal[string]("form"), collapsed: true}
 
 func dropdownPage(c *ui.Context) {
 	navDemo(c, "触发方式与多级子菜单", "悬停（默认）、点击、右键（长按 500ms 或后端上报右键）三种触发；子菜单向右弹出；方向键导航。", func() {
@@ -51,23 +52,23 @@ func dropdownPage(c *ui.Context) {
 func menuPage(c *ui.Context) {
 	items := proMenu[:6]
 	navDemo(c, "水平菜单（下拉子菜单）", "Mode(ui.MenuHorizontal)；←/→ 切换，↓ 或回车展开下拉。", func() {
-		ui.Menu(c, items, &menuState.hsel).Mode(ui.MenuHorizontal).Show()
+		ui.Menu(c, items, menuState.hsel).Mode(ui.MenuHorizontal).Show()
 	})
 	navDemo(c, "内嵌模式（手风琴）/ 暗色", "↑/↓ 移动，→ 展开并进入子菜单，← 收起或返回上级，回车选中。", func() {
 		ui.Row(c, func() {
-			ui.Menu(c, items, &menuState.sel).Accordion().Width(240).Show()
-			ui.Column(c, func() { ui.Menu(c, items, &menuState.sel).Dark().Width(240).Show() }).Bg(c.Theme.SiderBg)
+			ui.Menu(c, items, menuState.sel).Accordion().Width(240).Show()
+			ui.Column(c, func() { ui.Menu(c, items, menuState.sel).Dark().Width(240).Show() }).Bg(c.Theme.SiderBg)
 		}, layout.Gap(24), layout.AlignItems(layout.AlignStart))
 	})
 	navDemo(c, "垂直弹出 / 折叠图标模式", "子菜单从右侧弹出，折叠后叶子项显示提示；Esc 关闭弹出的子菜单。", func() {
 		ui.Row(c, func() {
-			ui.Menu(c, items, &menuState.sel).Mode(ui.MenuVertical).Width(200).Show()
+			ui.Menu(c, items, menuState.sel).Mode(ui.MenuVertical).Width(200).Show()
 			ui.Gap(c, 40)
 			ui.Column(c, func() {
-				ui.Menu(c, items, &menuState.sel).Collapsed(true).Dark().Show()
+				ui.Menu(c, items, menuState.sel).Collapsed(true).Dark().Show()
 			}).Bg(c.Theme.SiderBg)
 			ui.Gap(c, 40)
-			ui.Menu(c, items, &menuState.sel).Collapsed(menuState.collapsed).Show()
+			ui.Menu(c, items, menuState.sel).Collapsed(menuState.collapsed).Show()
 		}, layout.AlignItems(layout.AlignStart), layout.H(330))
 	})
 }
@@ -93,5 +94,8 @@ func init() {
 				d.Move(r.Center())
 				d.Settle()
 			}
-		}}, func() { menuState.sel, menuState.hsel = "monitor", "form" })
+		}}, func() {
+		menuState.sel.Set("monitor")
+		menuState.hsel.Set("form")
+	})
 }

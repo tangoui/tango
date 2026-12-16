@@ -11,13 +11,13 @@ import (
 )
 
 var (
-	b3iSel      = "home"
-	b3iSideSel  = "inbox"
-	b3iOpenKeys = []string{"team"}
-	b3iBold     = true
-	b3iAlign    = "left"
+	b3iSel      = ui.NewSignal[string]("home")
+	b3iSideSel  = ui.NewSignal[string]("inbox")
+	b3iOpenKeys = ui.NewSignal[[]string]([]string{"team"})
+	b3iBold     = ui.NewSignal[bool](true)
+	b3iAlign    = ui.NewSignal[string]("left")
 	b3iCmdVal   = ui.NewSignal[string]("")
-	b3iMenuSel  = "docs"
+	b3iMenuSel  = ui.NewSignal[string]("docs")
 )
 
 var b3iNavItems = []ui.MenuItem{
@@ -39,10 +39,10 @@ func init() {
 	gallery.Register(gallery.Page{Name: "MenuAlign", Parent: "Menu", Title: "Menu 受控展开、危险项与 NavigationMenu 外观", Group: gallery.Navigation, Order: 1,
 		Render: func(c *ui.Context) {
 			gallery.Demo(c, "侧栏（shadcn Sidebar 外观）", "OpenKeys 受控展开；Danger 危险项；Shortcut 显示为 antd item extra；shadcn 下子项 h-7 挂在左侧导线上，分组标签 text-xs font-medium /70。", func() {
-				ui.Menu(c, b3iSideItems, &b3iSideSel).Width(256).OpenKeys(&b3iOpenKeys).Show()
+				ui.Menu(c, b3iSideItems, b3iSideSel).Width(256).OpenKeys(b3iOpenKeys).Show()
 			})
 			gallery.Demo(c, "横向（shadcn NavigationMenu 外观）", "shadcn：h-9 px-4 font-medium 触发器、gap-1、hover bg-accent、chevron 打开时翻转；ItemPanel 放任意面板内容（NavigationMenuContent）。", func() {
-				ui.Menu(c, b3iNavItems, &b3iMenuSel).Mode(ui.MenuHorizontal).
+				ui.Menu(c, b3iNavItems, b3iMenuSel).Mode(ui.MenuHorizontal).
 					ItemPanel("blog", func() {
 						ui.Column(c, func() {
 							ui.Text(c, "Latest posts").Strong()
@@ -52,9 +52,9 @@ func init() {
 			})
 			gallery.Demo(c, "点击展开、收起无提示", "TriggerSubMenuAction(TriggerClick)；Collapsed + Tooltip(false)；InlineIndent(16)。", func() {
 				row(c, func() {
-					ui.Menu(c, b3iNavItems, &b3iSel).Mode(ui.MenuVertical).Width(200).TriggerSubMenuAction(ui.TriggerClick).Show()
-					ui.Menu(c, b3iSideItems, &b3iSideSel).Collapsed(true).Tooltip(false).Show()
-					ui.Menu(c, b3iNavItems, &b3iSel).Width(200).InlineIndent(16).DefaultOpen("docs").Show()
+					ui.Menu(c, b3iNavItems, b3iSel).Mode(ui.MenuVertical).Width(200).TriggerSubMenuAction(ui.TriggerClick).Show()
+					ui.Menu(c, b3iSideItems, b3iSideSel).Collapsed(true).Tooltip(false).Show()
+					ui.Menu(c, b3iNavItems, b3iSel).Width(200).InlineIndent(16).DefaultOpen("docs").Show()
 				})
 			})
 		}})
@@ -70,7 +70,7 @@ func init() {
 			}
 			gallery.Demo(c, "勾选与单选项（shadcn CheckboxItem / RadioGroup）", "Check(key, &on)、Radio(&value, keys...)；HideOnClick(false) 选后不关；PopupRender 在菜单下方加内容。", func() {
 				row(c, func() {
-					ui.Dropdown(c, items).Trigger(ui.TriggerClick).Check("bold", &b3iBold).Radio(&b3iAlign, "left", "right").HideOnClick(false).
+					ui.Dropdown(c, items).Trigger(ui.TriggerClick).Check("bold", b3iBold).Radio(b3iAlign, "left", "right").HideOnClick(false).
 						PopupRender(func(menu func()) {
 							menu()
 							ui.Row(c, func() { ui.Text(c, "Formatting").Secondary() }, layout.PadVH(5, 12))

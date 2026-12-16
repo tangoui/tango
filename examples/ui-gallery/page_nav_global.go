@@ -13,8 +13,8 @@ import (
 var cfgState = struct {
 	page  int
 	open  bool
-	group bool
-}{page: 2}
+	group *ui.Signal[bool]
+}{page: 2, group: ui.NewSignal[bool](false)}
 
 func configPage(c *ui.Context) {
 	th := c.Theme
@@ -75,7 +75,7 @@ func floatPage(c *ui.Context) {
 		ui.FloatButton(c).Icon(icon.Message).Badge(-1).A11yLabel("消息")
 		ui.FloatButton(c).Icon(icon.Setting).A11yLabel("设置")
 	})
-	ui.FloatButtonGroup(c).Trigger("click").Open(&cfgState.group).Primary().Position(216, 40).Body(func() {
+	ui.FloatButtonGroup(c).Trigger("click").Open(cfgState.group).Primary().Position(216, 40).Body(func() {
 		ui.FloatButton(c).Icon(icon.Message).A11yLabel("消息")
 		ui.FloatButton(c).Icon(icon.Edit).A11yLabel("编辑")
 	})
@@ -126,7 +126,7 @@ func init() {
 			if r, ok := d.Find("float"); ok {
 				_ = r
 			}
-		}}, func() { cfgState.group = true })
+		}}, func() { cfgState.group.Set(true) })
 	navPage(gallery.Page{Name: "Scroll", Title: "Scroll 滚动容器", Group: gallery.Layout, Order: 14, Render: scrollPage,
 		Setup: func(d *ui.Driver) {
 			// Hover the vertical thumb so the wider hover state shows.

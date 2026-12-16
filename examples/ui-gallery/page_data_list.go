@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	listPage  = 1
+	listPage  = ui.NewSignal[int](1)
 	listCount = 3
 	listNames = []string{"Ant Design Title 1", "Ant Design Title 2", "Ant Design Title 3", "Ant Design Title 4", "Ant Design Title 5", "Ant Design Title 6", "Ant Design Title 7", "Ant Design Title 8"}
 	listColor = []string{"#f56a00", "#7265e6", "#ffbf00", "#00a2ae", "#87d068", "#1677ff", "#eb2f96", "#fa8c16"}
@@ -20,7 +20,7 @@ const listDesc = "Ant Design, a design language for background applications, is 
 func init() {
 	dataPage(gallery.Page{Name: "List", Title: "List 列表", Order: 23, Render: func(c *ui.Context) {
 		gallery.Demo(c, "头像元信息 + 操作 + 分页", "ListItemMeta、ListActions 与 Pagination。", func() {
-			ui.List(c, len(listNames)).Pagination(&listPage, 3).Item(func(i int) {
+			ui.List(c, len(listNames)).Pagination(listPage, 3).Item(func(i int) {
 				ui.ListItemMeta(c, func() { ui.Avatar(c, listNames[i][:1]).Bg(theme.Hex(listColor[i])) }, listNames[i], listDesc)
 				ui.ListActions(c, func() { ui.Link(c, "edit"); ui.Link(c, "more") })
 			})

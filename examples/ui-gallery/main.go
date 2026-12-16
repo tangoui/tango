@@ -193,8 +193,8 @@ func white(t *theme.Theme) *theme.Theme { t.BgLayout = t.BgContainer; return t }
 func runPasses(passes []themePass) error {
 	for _, ps := range passes {
 		if want("index" + ps.suffix) {
-			sel := "home"
-			home := func(c *ui.Context) { gallery.Home(c, &sel) }
+			sel := ui.NewSignal("home")
+			home := func(c *ui.Context) { gallery.Home(c, sel) }
 			if err := shot("index"+ps.suffix, 1440, 0, ps.th(), home, nil); err != nil {
 				return err
 			}
@@ -241,8 +241,8 @@ func runPasses(passes []themePass) error {
 
 func runAnt() error {
 	if want("index") {
-		sel := "home"
-		home := func(c *ui.Context) { gallery.Home(c, &sel) }
+		sel := ui.NewSignal("home")
+		home := func(c *ui.Context) { gallery.Home(c, sel) }
 		if err := shot("index", 1440, 0, theme.AntDesign(), home, nil); err != nil {
 			return err
 		}

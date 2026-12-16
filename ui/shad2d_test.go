@@ -278,10 +278,10 @@ func TestShad2dProTableDefaults(t *testing.T) {
 func TestShad2dRouteContextGridContent(t *testing.T) {
 	var in, out RouteInfo
 	var inner *Box
-	sel := "a"
+	sel := NewSignal("a")
 	shad2dDriver(theme.AntDesign(), 1600, 600, func(c *Context) {
 		out = RouteContext(c)
-		ProLayout(c, ProLayoutConfig{Title: "T", Layout: "top", ContentWidth: "Fixed", Selected: &sel,
+		ProLayout(c, ProLayoutConfig{Title: "T", Layout: "top", ContentWidth: "Fixed", Selected: sel,
 			Menu: []MenuItem{{Key: "a", Label: "A"}}}, func() {
 			in = RouteContext(c)
 			inner = GridContent(c).Body(func() { Text(c, "x") })
@@ -299,10 +299,10 @@ func TestShad2dRouteContextGridContent(t *testing.T) {
 }
 
 func TestShad2dProLayoutShadcnSidebar(t *testing.T) {
-	collapsed := false
-	sel := "a"
+	collapsed := NewSignal(false)
+	sel := NewSignal("a")
 	d := shad2dDriver(theme.Shadcn(), 1200, 600, func(c *Context) {
-		ProLayout(c, ProLayoutConfig{Title: "Acme", UserName: "Ann", Collapsed: &collapsed, Selected: &sel,
+		ProLayout(c, ProLayoutConfig{Title: "Acme", UserName: "Ann", Collapsed: collapsed, Selected: sel,
 			Menu: []MenuItem{{Key: "a", Label: "Alpha"}}}, func() { Text(c, "page") })
 	})
 	d.EnableAccessibility()
@@ -318,7 +318,7 @@ func TestShad2dProLayoutShadcnSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if !collapsed {
+	if !collapsed.Peek() {
 		t.Fatal("trigger should collapse the sidebar")
 	}
 	if _, ok := d.FindText("Acme"); ok {
@@ -328,10 +328,10 @@ func TestShad2dProLayoutShadcnSidebar(t *testing.T) {
 
 func TestShad2dSettingDrawer(t *testing.T) {
 	s := DefaultProSettings()
-	open := true
+	open := NewSignal[bool](true)
 	d := shad2dDriver(theme.AntDesign(), 1200, 800, func(c *Context) {
 		ConfigProvider(c).LocaleCode("en-US").Body(func() {
-			SettingDrawer(c, &s).Open(&open).Show()
+			SettingDrawer(c, &s).Open(open).Show()
 		})
 	})
 	d.EnableAccessibility()
@@ -382,12 +382,12 @@ func TestShad2dSettingTextsComplete(t *testing.T) {
 
 func TestShad2dProFormGroup(t *testing.T) {
 	vals := ProValues{}
-	folded := false
+	folded := NewSignal[bool](false)
 	fields := []ProField{{Key: "a", Label: "FieldA", Group: "G1"}, {Key: "b", Label: "FieldB", Group: "G1"}, {Key: "c", Label: "FieldC"}}
 	d := shad2dDriver(theme.AntDesign(), 900, 600, func(c *Context) {
 		ProForm(c, fields).Values(&vals).Show()
 		ProForm(c, nil).NoSubmitter().Children(func(f *FormW) {
-			ProFormGroup(c, "Folding").Collapsed(&folded).Columns(2).Body(func() {
+			ProFormGroup(c, "Folding").Collapsed(folded).Columns(2).Body(func() {
 				ProFormItems(c, f, []ProField{{Key: "x", Label: "FieldX"}, {Key: "y", Label: "FieldY"}}, vals)
 			})
 		}).Show()
@@ -406,7 +406,7 @@ func TestShad2dProFormGroup(t *testing.T) {
 	}
 	d.Click(fr.Center())
 	d.Settle()
-	if !folded {
+	if !folded.Peek() {
 		t.Fatal("collapsible group did not fold")
 	}
 	if _, ok := d.FindText("FieldX"); ok {

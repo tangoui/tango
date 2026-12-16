@@ -11,13 +11,13 @@ import (
 	"github.com/tangoui/tango/ui/theme"
 )
 
-var pro2PageDemo struct {
-	tab    string
+var pro2PageDemo = struct {
+	tab    *ui.Signal[string]
 	clicks int
-}
+}{tab: ui.NewSignal[string]("")}
 
 func pro2PageReset() {
-	pro2PageDemo.tab = "base"
+	pro2PageDemo.tab.Set("base")
 	pro2PageDemo.clicks = 0
 }
 
@@ -47,7 +47,7 @@ func pro2PageContainerDemo(c *ui.Context) {
 					ui.Statistic(c, "订单金额", 568.08, 2).Prefix("¥")
 				}, layout.Gap(32))
 			}).
-			Tabs(&s.tab, []ui.TabItem{{Key: "base", Label: "基本信息"}, {Key: "info", Label: "详细信息"}, {Key: "log", Label: "操作日志", Disabled: true}}).
+			Tabs(s.tab, []ui.TabItem{{Key: "base", Label: "基本信息"}, {Key: "info", Label: "详细信息"}, {Key: "log", Label: "操作日志", Disabled: true}}).
 			Footer(func() {
 				ui.Button(c, "重置")
 				if ui.Button(c, "提交").Primary().Clicked() {
@@ -57,7 +57,7 @@ func pro2PageContainerDemo(c *ui.Context) {
 			FooterExtra(func() { ui.Text(c, "已选择 2 项").Secondary() }).
 			Fill().
 			Body(func() {
-				ui.ProCard(c, "页面内容").SubTitle("当前标签：" + s.tab).Body(func() {
+				ui.ProCard(c, "页面内容").SubTitle("当前标签：" + s.tab.Get(c)).Body(func() {
 					ui.Text(c, "PageContainer 由页头（面包屑、返回、标题、副标题、标签、操作区、内容与右侧内容、标签页）、内容区与底部 FooterToolbar 组成。")
 				})
 				ui.Gap(c, 16)

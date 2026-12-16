@@ -249,21 +249,21 @@ func TestV4TabsMoreLazyIdentical(t *testing.T) {
 			}
 			run := func(eager bool) []step {
 				tabsMoreEager = eager
-				act := "k3"
+				act := NewSignal[string]("k3")
 				var items []TabItem
 				for i := 1; i <= 16; i++ {
 					items = append(items, TabItem{Key: fmt.Sprint("k", i), Label: fmt.Sprint("Tab number ", i), Disabled: i == 13})
 				}
 				d := NewDriver(func(c *Context) {
 					Column(c, func() {
-						Tabs(c, &act, items).Placement(pl).Height(220).Show().Panel(func() { Text(c, "panel "+act) })
+						Tabs(c, act, items).Placement(pl).Height(220).Show().Panel(func() { Text(c, "panel "+act.Get(c)) })
 					}, layout.W(420), layout.Pad(16))
 				}, DriverOptions{Width: 600, Height: 500, Theme: mk(), Animations: true})
 				d.EnableAccessibility()
 				var out []step
 				snap := func() {
 					img := d.Settle()
-					out = append(out, step{act, bytes.Clone(img.Pix), d.AccessibilityTree().Dump()})
+					out = append(out, step{act.Peek(), bytes.Clone(img.Pix), d.AccessibilityTree().Dump()})
 				}
 				settleFrames(d, 4)
 				snap()

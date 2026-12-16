@@ -77,14 +77,14 @@ func TestClaimEscapeReachesWidget(t *testing.T) {
 }
 
 func TestClaimEscapeKeepsModalOpen(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	w := &escWidget{claim: true}
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() { w.build(c) })
+		Modal(c, open, "对话框").Body(func() { w.build(c) })
 	}, DriverOptions{Width: 800, Height: 600})
 	focusWidget(t, d, w)
 	d.Key(input.KeyEscape, 0)
-	if !open {
+	if !open.Peek() {
 		t.Fatal("claimed Esc closed the modal")
 	}
 	if w.keys != 1 {
@@ -93,11 +93,11 @@ func TestClaimEscapeKeepsModalOpen(t *testing.T) {
 }
 
 func TestEscapeWithoutClaimClosesModal(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	var val = NewSignal[string]("")
 	var in ID
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() { in = Input(c, val).ID() })
+		Modal(c, open, "对话框").Body(func() { in = Input(c, val).ID() })
 	}, DriverOptions{Width: 800, Height: 600})
 	d.Settle()
 	d.r.c.SetFocus(in)
@@ -106,7 +106,7 @@ func TestEscapeWithoutClaimClosesModal(t *testing.T) {
 		t.Fatal("input not focused")
 	}
 	d.Key(input.KeyEscape, 0)
-	if open {
+	if open.Peek() {
 		t.Fatal("Esc in a plain Input did not close the modal")
 	}
 }
@@ -133,10 +133,10 @@ func TestClaimEscapeCtrlTabLeaves(t *testing.T) {
 }
 
 func TestClaimEscapeKeepsWantBack(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	w := &escWidget{}
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() { w.build(c) })
+		Modal(c, open, "对话框").Body(func() { w.build(c) })
 	}, DriverOptions{Width: 800, Height: 600})
 	focusWidget(t, d, w)
 	without := d.r.c.WantBack()
@@ -150,11 +150,11 @@ func TestClaimEscapeKeepsWantBack(t *testing.T) {
 	}
 	// Keyboard Esc goes to the widget, the system Back closes the modal.
 	d.Key(input.KeyEscape, 0)
-	if !open || w.keys != 1 {
-		t.Fatalf("keyboard Esc: open=%v widget Esc=%d", open, w.keys)
+	if !open.Peek() || w.keys != 1 {
+		t.Fatalf("keyboard Esc: open=%v widget Esc=%d", open.Peek(), w.keys)
 	}
 	back(d)
-	if open {
+	if open.Peek() {
 		t.Fatal("Back did not close the modal under a widget claiming Esc")
 	}
 	if w.backs != 0 {
@@ -216,11 +216,11 @@ func TestBackKeepsCode(t *testing.T) {
 // claimer sees no KeyBack event at all, while a keyboard Esc reaches it
 // both down and up.
 func TestClaimEscapeDropsBackRelease(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	var id ID
 	var keys, evs []input.KeyEvent
 	d := NewDriver(func(c *Context) {
-		Modal(c, &open, "对话框").Body(func() {
+		Modal(c, open, "对话框").Body(func() {
 			b := Div(c, layout.Size(200, 40))
 			b.Focusable(input.CursorText)
 			id = b.ID()
@@ -237,12 +237,12 @@ func TestClaimEscapeDropsBackRelease(t *testing.T) {
 	d.r.c.SetFocus(id)
 	d.Settle()
 	d.Key(input.KeyEscape, 0)
-	if !open || len(keys) != 2 || !keys[0].Down || keys[1].Down || len(evs) != 2 {
-		t.Fatalf("keyboard Esc: open=%v keys %+v evs %+v, want press and release", open, keys, evs)
+	if !open.Peek() || len(keys) != 2 || !keys[0].Down || keys[1].Down || len(evs) != 2 {
+		t.Fatalf("keyboard Esc: open=%v keys %+v evs %+v, want press and release", open.Peek(), keys, evs)
 	}
 	keys, evs = nil, nil
 	back(d)
-	if open {
+	if open.Peek() {
 		t.Fatal("Back did not close the modal")
 	}
 	for _, k := range append(keys, evs...) {

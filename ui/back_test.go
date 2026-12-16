@@ -19,14 +19,14 @@ func (w *countingBack) SetBackHandling(on bool) { w.calls = append(w.calls, on) 
 // WantBack follows what is open: on with a Confirm over a Modal, still on
 // after Escape closed the Confirm, off after the Modal closed too.
 func TestWantBackFollowsLayers(t *testing.T) {
-	modal := false
+	modal := NewSignal[bool](false)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			if Button(c, "打开").Clicked() {
-				modal = true
+				modal.Set(true)
 			}
 		}, layout.Pad(20))
-		Modal(c, &modal, "对话框").Body(func() {
+		Modal(c, modal, "对话框").Body(func() {
 			if Button(c, "再确认").Clicked() {
 				Confirm(c, ConfirmOptions{Title: "二次确认"})
 			}
@@ -42,8 +42,8 @@ func TestWantBackFollowsLayers(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if !modal || !d.r.c.WantBack() {
-		t.Fatalf("modal open=%v WantBack=%v", modal, d.r.c.WantBack())
+	if !modal.Peek() || !d.r.c.WantBack() {
+		t.Fatalf("modal open=%v WantBack=%v", modal.Peek(), d.r.c.WantBack())
 	}
 	if err := d.ClickLabel("再确认"); err != nil {
 		t.Fatal(err)
@@ -53,14 +53,14 @@ func TestWantBackFollowsLayers(t *testing.T) {
 		t.Fatal("confirm not open")
 	}
 	d.Key(input.KeyEscape, 0)
-	if OpenDialogs(d.r.c) != 0 || !modal {
-		t.Fatalf("first Back: confirm open=%d modal=%v", OpenDialogs(d.r.c), modal)
+	if OpenDialogs(d.r.c) != 0 || !modal.Peek() {
+		t.Fatalf("first Back: confirm open=%d modal=%v", OpenDialogs(d.r.c), modal.Peek())
 	}
 	if !d.r.c.WantBack() {
 		t.Fatal("WantBack off while the modal is still open")
 	}
 	d.Key(input.KeyEscape, 0)
-	if modal {
+	if modal.Peek() {
 		t.Fatal("second Back did not close the modal")
 	}
 	if d.r.c.WantBack() {
@@ -79,9 +79,9 @@ func TestWantBackFollowsLayers(t *testing.T) {
 
 // Drawers count as well; the Driver window reports the state.
 func TestWantBackDrawerDriver(t *testing.T) {
-	open := true
+	open := NewSignal[bool](true)
 	d := driver(func(c *Context) {
-		Drawer(c, &open, "抽屉").Body(func() { Text(c, "内容") })
+		Drawer(c, open, "抽屉").Body(func() { Text(c, "内容") })
 	})
 	d.Settle()
 	d.Frame()
@@ -89,15 +89,16 @@ func TestWantBackDrawerDriver(t *testing.T) {
 		t.Fatal("open drawer: BackHandling off")
 	}
 	d.Key(input.KeyEscape, 0)
-	if open || d.BackHandling() {
-		t.Fatalf("after Back: open=%v BackHandling=%v", open, d.BackHandling())
+	if open.Peek() || d.BackHandling() {
+		t.Fatalf("after Back: open=%v BackHandling=%v", open.Peek(), d.BackHandling())
 	}
 }
 
 // ClaimBack lets the page take Back; the page reads it with Escape, and
 // an overlay above the page still takes it first.
 func TestClaimBack(t *testing.T) {
-	depth, modal := 2, false
+	depth := 2
+	modal := NewSignal[bool](false)
 	d := driver(func(c *Context) {
 		if depth > 0 {
 			c.ClaimBack()
@@ -105,18 +106,18 @@ func TestClaimBack(t *testing.T) {
 				depth--
 			}
 		}
-		Modal(c, &modal, "对话框").Body(func() { Text(c, "内容") })
+		Modal(c, modal, "对话框").Body(func() { Text(c, "内容") })
 	})
 	d.Settle()
 	if !d.BackHandling() {
 		t.Fatal("ClaimBack: BackHandling off")
 	}
-	modal = true
+	modal.Set(true)
 	d.Settle()
 	d.Frame()
 	d.Key(input.KeyEscape, 0)
-	if modal || depth != 2 {
-		t.Fatalf("Back with modal: modal=%v depth=%d", modal, depth)
+	if modal.Peek() || depth != 2 {
+		t.Fatalf("Back with modal: modal=%v depth=%d", modal.Peek(), depth)
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Key(input.KeyEscape, 0)

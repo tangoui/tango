@@ -98,7 +98,7 @@ func (p *ProTableW[T]) shadFooter() {
 		if p.noPager {
 			return
 		}
-		size := max(1, st.pageSize)
+		size := max(1, st.pageSize.Get(p.c))
 		pages := max(1, (st.total+size-1)/size)
 		Row(c, func() {
 			cur := draftSignal[string](strconv.Itoa(size))
@@ -109,17 +109,18 @@ func (p *ProTableW[T]) shadFooter() {
 			sw := Select(c, cur, opts).Size(Small).Width(112).A11yLabel(loc.PageSizeLabel(size))
 			if sw.Changed() {
 				if n, err := strconv.Atoi(cur.Get(p.c)); err == nil && n > 0 {
-					st.pageSize, st.page = n, 1
+					st.pageSize.Set(n)
+					st.page.Set(1)
 					c.invalid = true
 				}
 			}
-			Text(c, locFmt(loc.A11y.PageFmt, st.page)+" / "+strconv.Itoa(pages)).Weight(text.Medium).NoWrap()
-			if Button(c, loc.PrevPage).Small().Disabled(st.page <= 1).Clicked() && st.page > 1 {
-				st.page--
+			Text(c, locFmt(loc.A11y.PageFmt, st.page.Get(p.c))+" / "+strconv.Itoa(pages)).Weight(text.Medium).NoWrap()
+			if Button(c, loc.PrevPage).Small().Disabled(st.page.Get(p.c) <= 1).Clicked() && st.page.Get(p.c) > 1 {
+				st.page.Set(st.page.Get(p.c) - 1)
 				c.invalid = true
 			}
-			if Button(c, loc.NextPage).Small().Disabled(st.page >= pages).Clicked() && st.page < pages {
-				st.page++
+			if Button(c, loc.NextPage).Small().Disabled(st.page.Get(p.c) >= pages).Clicked() && st.page.Get(p.c) < pages {
+				st.page.Set(st.page.Get(p.c) + 1)
 				c.invalid = true
 			}
 		}, layout.Gap(8), layout.Middle()).Semantics(a11y.RoleNavigation, loc.A11y.Pagination)

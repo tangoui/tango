@@ -109,8 +109,8 @@ type p2eEditState[T any] struct {
 	saveErr  map[string]string
 	async    pro3Async[p2eAsyncResult]
 	saveRes  pro3Async[p2eSaveResult]
-	page     int
-	pageSz   int
+	page     *Signal[int]
+	pageSz   *Signal[int]
 
 	// Presets: the edited column (cell mode), focus the editor on the
 	// next frame, the editor had focus (blur saves).
@@ -347,9 +347,9 @@ func (e *EditableProTableW[T]) AddRow() string {
 		st.focusCol, st.fresh, st.hadFocus = "", true, false
 	}
 	if e.pageSize > 0 && !e.top {
-		st.page = max(1, (len(*e.rows)+len(st.newOrder)+e.pageSize-1)/e.pageSize)
+		st.page.Set(max(1, (len(*e.rows)+len(st.newOrder)+e.pageSize-1)/e.pageSize))
 	} else if e.top {
-		st.page = 1
+		st.page.Set(1)
 	}
 	return k
 }
@@ -467,11 +467,11 @@ func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
 	st := State[p2eEditState[T]](c, e.id, func() p2eEditState[T] {
 		return p2eEditState[T]{drafts: map[string]ProValues{}, errs: map[string]map[string]string{},
 			pending: map[string]T{}, gen: map[string]int{}, waiting: map[string]int{}, saving: map[string]bool{},
-			saveErr: map[string]string{}, page: 1, pageSz: max(1, e.pageSize)}
+			saveErr: map[string]string{}, page: NewSignal[int](1), pageSz: NewSignal[int](max(1, e.pageSize))}
 	})
 	e.st = st
 	if e.pageSize > 0 {
-		st.pageSz = e.pageSize
+		st.pageSz.Set(e.pageSize)
 	}
 	e.lazy = e.scrollY > 0
 	e.buildView()
@@ -874,7 +874,7 @@ func (e *EditableProTableW[T]) tableView() {
 	if e.pageSize > 0 {
 		// EditableProTable is a ProTable: the total shows by default
 		// (pro-components table/utils mergePagination showTotal).
-		t.Pagination(&st.page, &st.pageSz).PaginationConfig(func(pg *PaginationW) { pg.ShowTotal() })
+		t.Pagination(st.page, st.pageSz).PaginationConfig(func(pg *PaginationW) { pg.ShowTotal() })
 	}
 	if e.sortable {
 		t.DragSort(func(from, to int) {

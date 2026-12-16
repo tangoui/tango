@@ -441,10 +441,10 @@ func (f *tblFrame) clickSort(col *TableColumn) {
 
 func (f *tblFrame) resetPage() {
 	if f.t.page != nil && !f.t.serverPage {
-		*f.t.page = 1
+		f.t.page.Set(1)
 	}
 	if f.t.page != nil && f.t.serverPage {
-		*f.t.page = 1
+		f.t.page.Set(1)
 		f.t.pageCh = true
 	}
 }
@@ -548,7 +548,9 @@ func (f *tblFrame) view() {
 		f.allN = len(rs)
 		a, b := 0, len(rs)
 		if t.page != nil && !t.serverPage {
-			a, b, *t.page = tblPage(len(rs), *t.page, f.pageSize())
+			var page int
+			a, b, page = tblPage(len(rs), t.page.Get(f.c), f.pageSize())
+			t.page.Set(page)
 		}
 		has := t.treeHas
 		f.tree = tblTree(rs[a:b], t.treeKids, has, func(id int) bool { return f.openSet[tblKey(t.rowKey, id)] }, func(id int) string { return tblKey(t.rowKey, id) }, prep)
@@ -574,17 +576,17 @@ func (f *tblFrame) view() {
 	}
 	f.start, f.n = 0, f.allN
 	if t.page != nil && !t.serverPage {
-		a, b, p := tblPage(f.allN, *t.page, f.pageSize())
-		*t.page = p
+		a, b, p := tblPage(f.allN, t.page.Get(f.c), f.pageSize())
+		t.page.Set(p)
 		f.start, f.n = a, b-a
 	}
 }
 
 func (f *tblFrame) pageSize() int {
-	if f.t.pageSize == nil || *f.t.pageSize <= 0 {
+	if f.t.pageSize == nil || f.t.pageSize.Get(f.c) <= 0 {
 		return 10
 	}
-	return *f.t.pageSize
+	return f.t.pageSize.Get(f.c)
 }
 
 // row returns the displayed row at position i of the page.
@@ -1098,8 +1100,8 @@ func (f *tblFrame) pager(place string) {
 		return
 	}
 	if t.pageSize == nil {
-		ps := 10
-		t.pageSize = &ps
+		ps := draftSignal[int](10)
+		t.pageSize = ps
 	}
 	just := layout.End()
 	switch place {
@@ -1113,7 +1115,7 @@ func (f *tblFrame) pager(place string) {
 		m = geom.Insets{Bottom: 16}
 	}
 	Row(c, func() {
-		before, beforeSize := *t.page, *t.pageSize
+		before, beforeSize := t.page.Get(f.c), t.pageSize.Get(f.c)
 		p := Pagination(c, t.page, total, f.pageSize())
 		if t.sizeSet && (t.size == Small || t.size == Middle) {
 			p.Small()
@@ -1125,7 +1127,7 @@ func (f *tblFrame) pager(place string) {
 			t.pageCfg(p)
 		}
 		p.Show()
-		if *t.page != before || *t.pageSize != beforeSize {
+		if t.page.Get(f.c) != before || t.pageSize.Get(f.c) != beforeSize {
 			t.pageCh = true
 			f.st.actOn = false
 			c.invalid = true

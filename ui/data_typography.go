@@ -271,7 +271,7 @@ func (t *Label) Copied() bool {
 
 // Editable adds an edit icon; clicking it swaps the text for an input.
 // Enter or losing focus commits into *val, Escape cancels.
-func (t *Label) Editable(val *string) *Label {
+func (t *Label) Editable(val *Signal[string]) *Label {
 	c, th := t.c, t.c.Theme
 	st := t.typo()
 	if st.editing {
@@ -298,7 +298,7 @@ func (t *Label) Editable(val *string) *Label {
 				return
 			}
 			if commit || (c.Focused() != in.ID() && st.started && c.pressedAny) {
-				*val = st.draft
+				val.Set(st.draft)
 				st.editing, st.edited = false, true
 				c.invalid = true
 			}
@@ -311,7 +311,7 @@ func (t *Label) Editable(val *string) *Label {
 	if t.suffixClicked(st, ia, "edit") || bia.Clicked {
 		st.editing = true
 		st.started = false
-		st.draft = *val
+		st.draft = val.Get(t.c)
 		c.invalid = true
 	}
 	if r, ok := t.suffixHovered(st, ia, "edit"); ok {
@@ -325,7 +325,7 @@ func (t *Label) Editing() bool { return t.typo().editing }
 
 // Expandable adds an "展开" link when the text is cut by Lines(n); open
 // is toggled by the link ("收起" collapses when open).
-func (t *Label) Expandable(open *bool) *Label {
+func (t *Label) Expandable(open *Signal[bool]) *Label {
 	c := t.c
 	tk := &c.ThemeFor(theme.CompTypography).Components.Typography
 	n := t.opt.MaxLines
@@ -337,15 +337,15 @@ func (t *Label) Expandable(open *bool) *Label {
 	var bia Interaction
 	if !st.linkR.Empty() {
 		name := c.Locale().Expand
-		if *open {
+		if open.Get(t.c) {
 			name = c.Locale().Collapse
 		}
 		var bn *node
 		bn, bia = t.typoButton(st, "expand", name, st.linkR)
-		bn.setState(a11y.Expandable).stateIf(*open, a11y.Expanded)
+		bn.setState(a11y.Expandable).stateIf(open.Get(t.c), a11y.Expanded)
 	}
 	if (ia.Clicked && st.linkR.Expand(2).Contains(c.pointerPos())) || bia.Clicked {
-		*open = !*open
+		open.Set(!open.Get(t.c))
 		c.invalid = true
 	}
 	expand, collapse := c.Locale().Expand, c.Locale().Collapse
@@ -354,7 +354,7 @@ func (t *Label) Expandable(open *bool) *Label {
 	lw := text.Width(expand, linkSt) + 8
 	t.n.ln.Measure = func(maxW, _ float32) geom.Size {
 		lay := full(maxW)
-		if *open {
+		if open.Get(t.c) {
 			h := lay.Height
 			if len(lay.Lines) > 0 && lay.Lines[len(lay.Lines)-1].Width+lw > maxW {
 				h += lay.LineHeight
@@ -397,7 +397,7 @@ func (t *Label) Expandable(open *bool) *Label {
 			}
 			l.Glyphs(geom.Pt(x, y), ll.Glyphs, lc)
 		}
-		if len(lay.Lines) <= n && !*open {
+		if len(lay.Lines) <= n && !open.Get(t.c) {
 			draw(lay, r.Y, lay.Glyphs)
 			if !st.linkR.Empty() {
 				c.animating = true
@@ -405,7 +405,7 @@ func (t *Label) Expandable(open *bool) *Label {
 			st.linkR = geom.Rect{}
 			return
 		}
-		if *open {
+		if open.Get(t.c) {
 			draw(lay, r.Y, lay.Glyphs)
 			last := lay.Lines[len(lay.Lines)-1]
 			x, y := r.X+last.Width+8, r.Y+last.Top

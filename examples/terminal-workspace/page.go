@@ -106,7 +106,7 @@ func (a *terminalApp) content(c *ui.Context) {
 			items = append(items, ui.TabItem{Key: tab.id, Label: label})
 		}
 		if len(items) > 0 {
-			tabs := ui.Tabs(c, &a.workspace.activeTabID, items).Closable().Show()
+			tabs := ui.Tabs(c, a.workspace.activeTabID, items).Closable().Show()
 			if tabs.Changed() {
 				a.focusPending = true
 			}

@@ -83,8 +83,8 @@ func TestTabsSwitchPanel(t *testing.T) {
 	if err := d.ClickLabel("Events"); err != nil {
 		t.Fatal(err)
 	}
-	if s.tab != "events" {
-		t.Fatalf("tab=%q", s.tab)
+	if s.tab.Peek() != "events" {
+		t.Fatalf("tab=%q", s.tab.Peek())
 	}
 	if _, ok := d.FindText("Calls, events and streams"); !ok {
 		t.Fatal("events panel not rendered")

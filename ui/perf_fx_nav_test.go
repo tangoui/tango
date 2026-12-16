@@ -238,14 +238,14 @@ func init() {
 		perfFixture{
 			Name: "Menu",
 			Build: func(c *Context) {
-				sel := State(c, perfNavID("menu"), func() string { return "profile" })
+				sel := fixtureSignal(c, perfNavID("menu"), func() string { return "profile" })
 				Menu(c, perfNavMenuItems, sel).Width(240).Show()
 			},
 			Interact: perfNavSwitch("表单页", "详情页"),
 			Large: func(n int) func(*Context) {
 				items := perfNavLargeItems(n)
 				return func(c *Context) {
-					sel := State(c, perfNavID("menu.large"), func() string { return "m1" })
+					sel := fixtureSignal(c, perfNavID("menu.large"), func() string { return "m1" })
 					Scroll(c, func() { Menu(c, items, sel).Width(240).Show() }, layout.Size(280, 760))
 				}
 			},
@@ -259,7 +259,7 @@ func init() {
 		perfFixture{
 			Name: "Tabs",
 			Build: func(c *Context) {
-				tab := State(c, perfNavID("tabs"), func() string { return "1" })
+				tab := fixtureSignal(c, perfNavID("tabs"), func() string { return "1" })
 				Tabs(c, tab, []TabItem{{Key: "1", Label: "基本信息"}, {Key: "2", Label: "安全设置", Icon: icon.Lock}, {Key: "3", Label: "消息通知"}, {Key: "4", Label: "禁用", Disabled: true}}).Show()
 			},
 			Interact: perfNavSwitch("安全设置", "基本信息"),
@@ -268,7 +268,7 @@ func init() {
 			Large: func(n int) func(*Context) {
 				tabs := perfNavLargeTabs(n)
 				return func(c *Context) {
-					tab := State(c, perfNavID("tabs.large"), func() string { return "t1" })
+					tab := fixtureSignal(c, perfNavID("tabs.large"), func() string { return "t1" })
 					Tabs(c, tab, tabs).Show()
 				}
 			},
@@ -316,14 +316,14 @@ func init() {
 		perfFixture{
 			Name: "Pagination",
 			Build: func(c *Context) {
-				Pagination(c, State(c, perfNavID("page"), func() int { return 1 }), 500, 10).Show()
+				Pagination(c, fixtureSignal(c, perfNavID("page"), func() int { return 1 }), 500, 10).Show()
 			},
 			Interact: perfNavSwitch("2", "1"),
 		},
 		perfFixture{
 			Name: "Steps",
 			Build: func(c *Context) {
-				cur := State(c, perfNavID("steps"), func() int { return 1 })
+				cur := fixtureSignal(c, perfNavID("steps"), func() int { return 1 })
 				Steps(c, []StepItem{{Title: "已完成", Description: "这是一段描述"}, {Title: "进行中", SubTitle: "剩余 00:00:08", Description: "这是一段描述"}, {Title: "待处理", Description: "这是一段描述"}}).Clickable(cur).Show()
 			},
 			Interact: perfNavSwitch("待处理", "进行中"),
@@ -405,7 +405,7 @@ func init() {
 		perfFixture{
 			Name: "FloatButtonGroup",
 			Build: func(c *Context) {
-				open := State[bool](c, perfNavID("floatgroup"), nil)
+				open := fixtureSignal[bool](c, perfNavID("floatgroup"), nil)
 				FloatButtonGroup(c).Trigger("click").Open(open).Primary().Body(func() {
 					FloatButton(c).Icon(icon.Message).A11yLabel("消息")
 					FloatButton(c).Icon(icon.Edit).A11yLabel("编辑")
@@ -464,9 +464,9 @@ func init() {
 		perfFixture{
 			Name: "Drawer", Overlay: true,
 			Build: func(c *Context) {
-				open := State(c, perfNavID("drawer"), func() bool { return true })
+				open := fixtureSignal(c, perfNavID("drawer"), func() bool { return true })
 				if Button(c, "打开抽屉").Clicked() {
-					*open = true
+					open.Set(true)
 				}
 				Drawer(c, open, "基础抽屉").Size(420).Body(func() {
 					Text(c, "抽屉内容 Drawer content")
@@ -538,7 +538,7 @@ func init() {
 		perfFixture{
 			Name: "NotificationCenter",
 			Build: func(c *Context) {
-				items := State(c, perfNavID("notify.items"), func() []NotificationItem {
+				items := fixtureSignal(c, perfNavID("notify.items"), func() []NotificationItem {
 					now := c.Now()
 					return []NotificationItem{
 						{Key: "build", Group: "今天", Level: "error", Title: "构建失败", Body: "go build ./...：未定义的标识符 frame。", Time: now.Add(-2 * time.Minute)},
@@ -604,8 +604,8 @@ func init() {
 			// Next / previous step through the tour's own buttons.
 			Name: "Tour", Overlay: true,
 			Build: func(c *Context) {
-				open := State(c, perfNavID("tour.open"), func() bool { return true })
-				cur := State[int](c, perfNavID("tour.cur"), nil)
+				open := fixtureSignal(c, perfNavID("tour.open"), func() bool { return true })
+				cur := fixtureSignal[int](c, perfNavID("tour.cur"), nil)
 				var ids [3]ID
 				Row(c, func() {
 					ids[0] = Button(c, "上传").ID()
@@ -771,7 +771,7 @@ func init() {
 		perfFixture{
 			Name: "TopNavHeader",
 			Build: func(c *Context) {
-				sel := State(c, perfNavID("topnav"), func() string { return "workplace" })
+				sel := fixtureSignal(c, perfNavID("topnav"), func() string { return "workplace" })
 				TopNavHeader(c, perfNavTopMenu, sel).Title("Tango").UserName("管理员").Show()
 			},
 			Interact: perfNavSwitch("分析页", "工作台"),
@@ -857,10 +857,10 @@ func TestPerfNavOverlayOpenClose(t *testing.T) {
 // rest, after step 0 and after step 1.
 func TestPerfNavInteractOutcome(t *testing.T) {
 	str := func(key string) func(*Driver) string {
-		return func(d *Driver) string { return *State[string](d.r.c, perfNavID(key), nil) }
+		return func(d *Driver) string { return fixtureSignal[string](d.r.c, perfNavID(key), nil).Peek() }
 	}
 	num := func(key string) func(*Driver) string {
-		return func(d *Driver) string { return strconv.Itoa(*State[int](d.r.c, perfNavID(key), nil)) }
+		return func(d *Driver) string { return strconv.Itoa(fixtureSignal[int](d.r.c, perfNavID(key), nil).Peek()) }
 	}
 	has := func(text string) func(*Driver) string { return func(d *Driver) string { return perfNavHas(d, text) } }
 	tests := []struct {

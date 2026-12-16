@@ -8,7 +8,12 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 )
 
-var stepsState = struct{ cur, vcur, icur, pcur int }{cur: 1, vcur: 1, icur: 1, pcur: 1}
+var stepsState = struct {
+	cur  *ui.Signal[int]
+	vcur *ui.Signal[int]
+	icur *ui.Signal[int]
+	pcur *ui.Signal[int]
+}{cur: ui.NewSignal[int](1), vcur: ui.NewSignal[int](1), icur: ui.NewSignal[int](1), pcur: ui.NewSignal[int](1)}
 
 func stepsPage(c *ui.Context) {
 	three := []ui.StepItem{{Title: "已完成", Description: "这是一段描述"}, {Title: "进行中", SubTitle: "剩余 00:00:08", Description: "这是一段描述"}, {Title: "待处理", Description: "这是一段描述"}}
@@ -23,7 +28,7 @@ func stepsPage(c *ui.Context) {
 		ui.Steps(c, []ui.StepItem{{Title: "提交"}, {Title: "审核", Description: "审核未通过"}, {Title: "完成"}}).Current(1).Status("error").Show()
 	})
 	navDemo(c, "可点击 / 点状 / 标签竖排", "点击任意步骤切换当前步骤。", func() {
-		ui.Steps(c, three).Clickable(&stepsState.cur).Show()
+		ui.Steps(c, three).Clickable(stepsState.cur).Show()
 		ui.Gap(c, 24)
 		ui.Steps(c, three).Current(1).Dot().Show()
 		ui.Gap(c, 24)
@@ -31,7 +36,7 @@ func stepsPage(c *ui.Context) {
 	})
 	navDemo(c, "竖直方向", "", func() {
 		navCols(c, func() {
-			ui.Steps(c, three).Vertical().Clickable(&stepsState.vcur).Show()
+			ui.Steps(c, three).Vertical().Clickable(stepsState.vcur).Show()
 		}, func() {
 			ui.Steps(c, three).Vertical().Small().Current(1).Show()
 		}, func() {
@@ -40,9 +45,9 @@ func stepsPage(c *ui.Context) {
 	})
 	navDemo(c, "内联 / 面板 / 自定义点", "Inline 为紧凑的点状步骤，适合放进列表行；Panel 为箭头面板；DotRender 回调拿到序号与状态自绘节点。", func() {
 		order := []ui.StepItem{{Title: "填写信息", Description: "姓名与地址"}, {Title: "确认订单", Description: "核对商品"}, {Title: "完成支付", Description: "选择支付方式"}}
-		ui.Steps(c, order).Inline().Clickable(&stepsState.icur).Show()
+		ui.Steps(c, order).Inline().Clickable(stepsState.icur).Show()
 		ui.Gap(c, 24)
-		ui.Steps(c, order).Panel().Clickable(&stepsState.pcur).Show()
+		ui.Steps(c, order).Panel().Clickable(stepsState.pcur).Show()
 		ui.Gap(c, 24)
 		ui.Steps(c, []ui.StepItem{{Title: "提交"}, {Title: "审核", Description: "审核未通过"}, {Title: "完成"}}).Panel().Current(1).Status("error").Show()
 		ui.Gap(c, 24)
@@ -56,7 +61,7 @@ func stepsPage(c *ui.Context) {
 	})
 }
 
-var phState = struct{ tab string }{tab: "1"}
+var phState = struct{ tab *ui.Signal[string] }{tab: ui.NewSignal[string]("1")}
 
 func pageHeaderPage(c *ui.Context) {
 	navDemo(c, "基础页头", "", func() {
@@ -77,7 +82,7 @@ func pageHeaderPage(c *ui.Context) {
 				}, layout.Gap(48))
 			}).
 			Footer(func() {
-				ui.Tabs(c, &phState.tab, []ui.TabItem{{Key: "1", Label: "详情"}, {Key: "2", Label: "规则"}}).Show()
+				ui.Tabs(c, phState.tab, []ui.TabItem{{Key: "1", Label: "详情"}, {Key: "2", Label: "规则"}}).Show()
 			}).Bordered().Show()
 	})
 }
@@ -88,6 +93,11 @@ func init() {
 			if r, ok := d.Find("待处理"); ok {
 				d.Move(r.Center())
 			}
-		}}, func() { stepsState.cur, stepsState.vcur, stepsState.icur, stepsState.pcur = 1, 1, 1, 1 })
+		}}, func() {
+		stepsState.cur.Set(1)
+		stepsState.vcur.Set(1)
+		stepsState.icur.Set(1)
+		stepsState.pcur.Set(1)
+	})
 	navPage(gallery.Page{Name: "PageHeader", Title: "PageHeader 页头", Group: gallery.Navigation, Order: 22, Render: pageHeaderPage}, nil)
 }
