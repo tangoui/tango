@@ -45,7 +45,25 @@ func TestUnconsumedWheelDoesNotBuild(t *testing.T) {
 	}
 }
 
+func TestWheelScrollBuildsOnceWithUpdatedOffset(t *testing.T) {
+	builds := 0
+	var offset float64
+	d := NewDriver(func(c *Context) {
+		builds++
+		scroller := Scroll(c, func() { Div(c, layout.H(400)) }, layout.Size(160, 120))
+		_, offset = scroller.Offset()
+	}, DriverOptions{Width: 200, Height: 180})
+	defer d.r.Close()
+	d.Frame()
+	before := builds
+	d.Scroll(geom.Pt(30, 30), 80)
+	if builds-before != 1 || offset != 80 {
+		t.Fatalf("scroll builds=%d offset=%v, want 1 and 80", builds-before, offset)
+	}
+}
+
 func TestInputReaderScopeReceivesWheelAndKeys(t *testing.T) {
+	tick := NewSignal(0)
 	var rootRuns, readerRuns, siblingRuns, keys int
 	var wheel float32
 	var target ID
@@ -64,7 +82,10 @@ func TestInputReaderScopeReceivesWheelAndKeys(t *testing.T) {
 		Scope(c, "target", func() {
 			target = Button(c, "target").ID()
 		})
-		Scope(c, "sibling", func() { siblingRuns++ })
+		Scope(c, "sibling", func() {
+			siblingRuns++
+			tick.Get(c)
+		})
 	}, DriverOptions{})
 	defer d.r.Close()
 	d.Frame()
@@ -75,6 +96,8 @@ func TestInputReaderScopeReceivesWheelAndKeys(t *testing.T) {
 		t.Fatal("wheel target missing")
 	}
 	before := readerRuns
+	tick.Set(1)
+	d.Frame()
 	d.Inject(input.Scroll{Pos: rect.Center(), DY: 120})
 	d.Frame()
 	d.Inject(input.KeyEvent{Key: input.KeyA, Down: true})
@@ -82,8 +105,28 @@ func TestInputReaderScopeReceivesWheelAndKeys(t *testing.T) {
 	if wheel != 120 || keys != 1 || readerRuns <= before {
 		t.Fatalf("wheel=%v keys=%d reader runs=%d (was %d)", wheel, keys, readerRuns, before)
 	}
-	if rootRuns != 2 || siblingRuns != 2 {
+	if rootRuns != 2 || siblingRuns != 3 {
 		t.Fatalf("root and sibling should only run during setup: root=%d sibling=%d", rootRuns, siblingRuns)
+	}
+}
+
+func TestUnconsumedWheelSkipsWheelListener(t *testing.T) {
+	var listenerRuns int
+	d := NewDriver(func(c *Context) {
+		Scope(c, "wheel", func() {
+			listenerRuns++
+			b := Div(c, layout.Size(80, 60))
+			b.Interact(input.CursorDefault)
+			c.WheelFor(b.ID())
+		})
+	}, DriverOptions{Width: 200, Height: 180})
+	defer d.r.Close()
+	d.Frame()
+	d.Move(geom.Pt(150, 130))
+	before := listenerRuns
+	d.Scroll(geom.Pt(150, 130), 60)
+	if listenerRuns != before {
+		t.Fatalf("wheel listener rebuilt %d times for input outside its bounds", listenerRuns-before)
 	}
 }
 

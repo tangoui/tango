@@ -263,23 +263,7 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 		}
 		t.Run(p.Name, func(t *testing.T) {
 			dash, ov = newDash(), newOverlayState()
-			if p.Name == "CodeEditorLarge" {
-				// Compare visual frames after model work has caught up. The
-				// demo normally processes only a small batch per build.
-				old := codeEditorLarge
-				codeEditorLarge = newCodeEditorDemo(true)
-				t.Cleanup(func() {
-					codeEditorLarge.close()
-					codeEditorLarge = old
-				})
-				st := codeEditorLarge.activeState()
-				if hl := st.Highlighter(); hl != nil {
-					snap := st.Snapshot()
-					if !hl.Highlight(snap, snap.LineCount(), 10*time.Second) {
-						t.Fatal("large preview highlighting did not finish")
-					}
-				}
-			}
+			prepareCodeEditorHighlighting(t, p.Name)
 			d := ui.NewDriver(p.Render, ui.DriverOptions{Width: 1440, Height: 900})
 			defer d.Runner().Close()
 			for range 3 {
@@ -287,6 +271,19 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 			}
 			if p.Name == "ProListRequest" && p.Setup != nil {
 				p.Setup(d)
+			}
+			if p.Name == "ProDescriptions" {
+				deadline := time.Now().Add(5 * time.Second)
+				for {
+					if _, ok := d.Find("编辑负责人"); ok {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("description request did not finish")
+					}
+					time.Sleep(time.Millisecond)
+					d.Frame()
+				}
 			}
 			check := func(label string) {
 				t.Helper()
@@ -324,5 +321,26 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 			d.Frame()
 			check("press")
 		})
+	}
+}
+
+func prepareCodeEditorHighlighting(t *testing.T, page string) {
+	t.Helper()
+	if page == "CodeEditorLarge" {
+		// Compare visual frames after model work has caught up. The
+		// demo normally processes only a small batch per build.
+		old := codeEditorLarge
+		codeEditorLarge = newCodeEditorDemo(true)
+		t.Cleanup(func() {
+			codeEditorLarge.close()
+			codeEditorLarge = old
+		})
+		st := codeEditorLarge.activeState()
+		if hl := st.Highlighter(); hl != nil {
+			snap := st.Snapshot()
+			if !hl.Highlight(snap, snap.LineCount(), 10*time.Second) {
+				t.Fatal("large preview highlighting did not finish")
+			}
+		}
 	}
 }

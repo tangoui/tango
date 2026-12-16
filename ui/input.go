@@ -697,7 +697,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 	w.ed.paint = func(l *paint.List, r geom.Rect) {
 		if w.wheel && !w.readOnly && !w.box.disabled {
 			if c.focus == w.ed.id {
-				c.wheel().listen[w.box.id] = c.pass
+				c.wheel().register(w.box.id, w.box.rs)
 			} else {
 				delete(c.wheel().listen, w.box.id)
 			}

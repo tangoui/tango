@@ -646,6 +646,10 @@ func (r *Runner) processEvents() bool {
 		r.dirtyForEvent(e, old)
 		switch ev := e.(type) {
 		case input.WindowFocus:
+		case input.Scroll:
+			// Scroll offsets persist after the frame. Only a raw wheel
+			// delta delivered to WheelFor needs an input-clearing build.
+			had = had || c.wheel().pending
 		case input.KeyEvent:
 			had = had || ev.Key != input.KeyTab || old.keys != len(c.keys)
 		case input.Pointer:

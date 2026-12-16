@@ -82,6 +82,19 @@ func (v ProValues) DigitRange(k string) [2]float64 {
 	return [2]float64{math.NaN(), math.NaN()}
 }
 
+func equalProFieldValue(a, b any) bool {
+	if x, ok := a.([2]float64); ok {
+		y, ok := b.([2]float64)
+		// A digit range uses NaN for an empty endpoint.
+		return ok && equalDigitEndpoint(x[0], y[0]) && equalDigitEndpoint(x[1], y[1])
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+func equalDigitEndpoint(a, b float64) bool {
+	return a == b || (math.IsNaN(a) && math.IsNaN(b))
+}
+
 // Clone copies the map (slices are copied too).
 func (v ProValues) Clone() ProValues {
 	out := make(ProValues, len(v))
@@ -665,7 +678,7 @@ func (w *ProFieldW) Show() *ProFieldW {
 		}
 	})
 	after := vals[fd.Key]
-	if !reflect.DeepEqual(before, after) {
+	if !equalProFieldValue(before, after) {
 		*w.val = after
 		w.changed = true
 	}

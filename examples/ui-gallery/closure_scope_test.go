@@ -44,6 +44,7 @@ func TestGalleryScopedFramesMatchFullRebuild(t *testing.T) {
 			continue
 		}
 		t.Run(p.Name, func(t *testing.T) {
+			prepareCodeEditorHighlighting(t, p.Name)
 			r, _ := newGalleryRunner(p)
 			defer r.Close()
 			r.EnableAccessibility(true)

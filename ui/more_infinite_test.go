@@ -38,20 +38,20 @@ func moreBuilt(c *Context, s string) bool {
 }
 
 func TestMoreInfiniteScrollLoads(t *testing.T) {
-	items := 3
+	items := NewSignal(3)
 	fires := 0
 	loading, done, sync := NewSignal(false), NewSignal(false), true
 	d := driver(func(c *Context) {
 		Column(c, func() {
 			inf := InfiniteScroll(c, func() {
-				for i := 0; i < items; i++ {
+				for i := range items.Get(c) {
 					Key(c, i, func() { Text(c, fmt.Sprintf("条目 %d", i)).Layout(layout.H(40)) })
 				}
 			}).Height(200).Distance(20).Loading(loading.Get(c)).Done(done.Get(c))
 			if inf.NeedMore() {
 				fires++
 				if sync {
-					items += 10
+					items.Update(func(n int) int { return n + 10 })
 				} else {
 					loading.Set(true)
 				}
@@ -61,8 +61,8 @@ func TestMoreInfiniteScrollLoads(t *testing.T) {
 	// Frame 1 has no geometry yet; frame 2 sees an unfilled viewport.
 	d.Frame()
 	d.Frame()
-	if fires != 1 || items != 13 {
-		t.Fatalf("initial fill: fires=%d items=%d", fires, items)
+	if fires != 1 || items.Peek() != 13 {
+		t.Fatalf("initial fill: fires=%d items=%d", fires, items.Peek())
 	}
 	d.Frame()
 	d.Frame()
@@ -71,8 +71,8 @@ func TestMoreInfiniteScrollLoads(t *testing.T) {
 	}
 	in := geom.Pt(100, 100)
 	d.Scroll(in, 1000)
-	if fires != 2 || items != 23 {
-		t.Fatalf("bottom: fires=%d items=%d", fires, items)
+	if fires != 2 || items.Peek() != 23 {
+		t.Fatalf("bottom: fires=%d items=%d", fires, items.Peek())
 	}
 	// Async: NeedMore flips loading on; the footer shows a spinner and no
 	// further requests are made while loading.

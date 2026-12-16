@@ -2,7 +2,6 @@ package ui
 
 import (
 	"maps"
-	"reflect"
 	"sync"
 
 	"github.com/tangoui/tango/ui/geom"
@@ -202,7 +201,7 @@ func (p *ProFormW) ID() ID { return p.id }
 // publishProValues applies just the changed fields, retaining unrelated
 // writes made to the bound signal while this form was being built.
 func publishProValues(binding *Signal[ProValues], before, after ProValues) {
-	if before != nil && maps.EqualFunc(before, after, reflect.DeepEqual) {
+	if before != nil && maps.EqualFunc(before, after, equalProFieldValue) {
 		return
 	}
 	binding.Update(func(current ProValues) ProValues {
@@ -216,7 +215,7 @@ func publishProValues(binding *Signal[ProValues], before, after ProValues) {
 			}
 		}
 		for key, value := range after {
-			if old, ok := before[key]; !ok || !reflect.DeepEqual(old, value) {
+			if old, ok := before[key]; !ok || !equalProFieldValue(old, value) {
 				next[key] = value
 			}
 		}

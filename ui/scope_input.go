@@ -29,6 +29,7 @@ const (
 	readPointerEvents
 	readTouch
 	readCapture
+	readWheel
 	inputReadCount = iota
 )
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"time"
+	"weak"
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
@@ -216,17 +217,35 @@ type scrollTarget struct {
 // wheelState routes wheel input that no scroll container consumed to
 // widgets that asked for it with WheelFor.
 type wheelState struct {
-	listen  map[ID]uint64 // id -> build pass that last called WheelFor
+	listen  map[ID]wheelListener
 	target  ID
 	dx, dy  float32
 	queued  uint64 // pass at which the pending delta was queued
 	pending bool
 }
 
+type wheelListener struct {
+	scope weak.Pointer[rscope]
+	run   uint64
+}
+
+func (l wheelListener) current() *rscope {
+	if scope := l.scope.Value(); scope != nil && !scope.disposed && scope.runs == l.run {
+		return scope
+	}
+	return nil
+}
+
 var wheelKey = hashID("ui.wheel")
 
 func (c *Context) wheel() *wheelState {
-	return state[wheelState](c, wheelKey, func() wheelState { return wheelState{listen: map[ID]uint64{}} })
+	return state[wheelState](c, wheelKey, func() wheelState {
+		return wheelState{listen: map[ID]wheelListener{}}
+	})
+}
+
+func (w *wheelState) register(id ID, scope *rscope) {
+	w.listen[id] = wheelListener{scope: weak.Make(scope), run: scope.runs}
 }
 
 // wheelLayer is the lowest layer that may receive wheel input at p: the
@@ -251,7 +270,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 	}
 	low := c.wheelLayer(ev.Pos)
 	w := c.wheel()
-	w.prune(c.pass)
+	w.prune()
 	// Walk the hits top-most/innermost first (paint order reversed): the
 	// first scroll area that can move in the wheel direction, or the first
 	// WheelFor listener, takes the event.
@@ -260,13 +279,14 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		if h.layer < low || !h.rect.Contains(ev.Pos) {
 			continue
 		}
-		if seen, ok := w.listen[h.id]; ok && seen == c.pass {
+		if listener := w.listen[h.id].current(); listener != nil {
 			if w.pending && w.target != h.id {
 				w.dx, w.dy = 0, 0
 			}
 			w.target, w.pending, w.queued = h.id, true, c.pass
 			w.dx += dx
 			w.dy += dy
+			listener.obs.MarkDirty()
 			c.dirtyOwners(h.id)
 			c.dirtySubtreeInput(h.id, false)
 			return
@@ -310,9 +330,11 @@ func (c *Context) scrollTargetOf(hitID ID) *scrollState {
 // the frame after the first call. Wheel over a widget that never asks
 // keeps scrolling the containers around it.
 func (c *Context) WheelFor(id ID) (dx, dy float32, ok bool) {
-	c.readInput(readScroll)
+	c.readInput(readWheel)
 	w := c.wheel()
-	w.listen[id] = c.pass
+	if c.recording != nil || c.renderingGlobals {
+		w.register(id, c.rs)
+	}
 	if !w.pending || w.target != id {
 		return 0, 0, false
 	}
@@ -326,12 +348,12 @@ func (c *Context) WheelFor(id ID) (dx, dy float32, ok bool) {
 }
 
 // pruneWheel forgets listeners that stopped asking.
-func (w *wheelState) prune(pass uint64) {
+func (w *wheelState) prune() {
 	if len(w.listen) < 64 {
 		return
 	}
-	for id, p := range w.listen {
-		if pass-p > 2 {
+	for id, listener := range w.listen {
+		if listener.current() == nil {
 			delete(w.listen, id)
 		}
 	}

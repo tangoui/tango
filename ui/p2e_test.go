@@ -434,6 +434,26 @@ func TestProFieldValueTypesReadOnly(t *testing.T) {
 	})
 }
 
+func TestProFormIdleDigitRangeDoesNotRepublish(t *testing.T) {
+	values := NewSignal(ProValues{"price": [2]float64{10, math.NaN()}})
+	builds := 0
+	d := NewDriver(func(c *Context) {
+		builds++
+		ProForm(c, []ProField{{Key: "price", Label: "Price", ValueType: ValueDigitRange}}).
+			Values(values).NoReset().Show()
+	}, DriverOptions{})
+	defer d.r.Close()
+	d.Frame()
+	before := builds
+	d.Frame()
+	if builds != before {
+		t.Fatalf("idle frame rebuilt the form %d times", builds-before)
+	}
+	if got := values.Peek().DigitRange("price"); got[0] != 10 || !math.IsNaN(got[1]) {
+		t.Fatalf("digit range changed: %v", got)
+	}
+}
+
 func TestProFieldValueTypesEdit(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		vals := NewSignal[ProValues](p2eTypeValues())
