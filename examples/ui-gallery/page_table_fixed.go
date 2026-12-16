@@ -11,7 +11,7 @@ import (
 func init() {
 	tbPage("TableFixed", "Table 表格 · 固定列与表头分组", 104, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(30)
-		sel := []int{2}
+		sel := ui.NewSignal[[]int]([]int{2})
 		return func(c *ui.Context) {
 				cols := []ui.TableColumn{
 					{Key: "name", Title: "姓名", Width: 110, Fixed: ui.FixedLeft, Text: func(i int) string { return data[i].name }},
@@ -25,7 +25,7 @@ func init() {
 				}
 				cols = append(cols, ui.TableColumn{Key: "op", Title: "操作", Width: 100, Fixed: ui.FixedRight, Render: func(i int) { ui.Link(c, "编辑") }})
 				tbDemo(c, "左右固定列 · 固定表头 · 横纵滚动 · 列宽拖拽", "ScrollX 设置内容宽度，ScrollY 限制表体高度；滚动时固定列出现阴影。拖动表头右边缘可调整列宽。", func() {
-					ui.Table(c, cols, len(data)).RowKey(func(i int) string { return fmt.Sprint("f", i) }).Selection(&sel).ScrollX(1500).ScrollY(240).Resizable().Size(ui.Middle).Show()
+					ui.Table(c, cols, len(data)).RowKey(func(i int) string { return fmt.Sprint("f", i) }).Selection(sel).ScrollX(1500).ScrollY(240).Resizable().Size(ui.Middle).Show()
 				})
 				tbDemo(c, "表头分组", "Children 组成多级表头。", func() {
 					g := []ui.TableColumn{

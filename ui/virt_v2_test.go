@@ -277,13 +277,13 @@ func TestV2ProListWindow(t *testing.T) {
 	for i := range rows {
 		rows[i] = i
 	}
-	var sel []string
+	var sel = NewSignal[[]string](nil)
 	page := false
 	var w *ProListW[int]
 	d := driver(func(c *Context) {
 		Column(c, func() {
 			w = ProList[int](c, rows, ProListMetas[int]{Title: func(i int) string { return v2Item(i) }}).
-				RowKey(func(i int) string { return "r" + strconv.Itoa(i) }).Selection(&sel).Height(300).Virtual()
+				RowKey(func(i int) string { return "r" + strconv.Itoa(i) }).Selection(sel).Height(300).Virtual()
 			if page {
 				w.Pagination(100)
 			}

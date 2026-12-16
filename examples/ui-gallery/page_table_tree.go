@@ -17,7 +17,7 @@ type tbNode struct {
 func init() {
 	tbPage("TableTree", "Table 表格 · 展开行与树形数据", 105, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(5)
-		expanded := []string{"1"}
+		expanded := ui.NewSignal[[]string]([]string{"1"})
 		nodes := []tbNode{
 			{name: "src", size: "-", kind: "目录", kids: []int{1, 2, 5}},
 			{name: "main.go", size: "4 KB", kind: "Go 源文件"},
@@ -29,7 +29,7 @@ func init() {
 			{name: "logo.png", size: "12 KB", kind: "图片"},
 			{name: "icon.svg", size: "3 KB", kind: "图片"},
 		}
-		open := []string{"0", "2"}
+		open := ui.NewSignal[[]string]([]string{"0", "2"})
 		loads := 0
 		return func(c *ui.Context) {
 				cols := []ui.TableColumn{
@@ -46,7 +46,7 @@ func init() {
 								{Label: "住址", Value: data[i].addr, Span: 2}, {Label: "金额", Value: tbMoney(data[i].amount)},
 							})
 						}).
-						ExpandedKeys(&expanded).
+						ExpandedKeys(expanded).
 						RowExpandable(func(i int) bool { return i != 2 }).
 						Size(ui.Middle).Show()
 				})
@@ -64,7 +64,7 @@ func init() {
 								nodes[i].kids = []int{7, 8}
 							}
 						}).
-						TreeOpenKeys(&open).
+						TreeOpenKeys(open).
 						Size(ui.Middle).Show()
 				})
 				_ = layout.Grow

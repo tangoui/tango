@@ -441,13 +441,13 @@ func TestTableKeepMissNotRescanned(t *testing.T) {
 	for i := range keys {
 		keys[i] = "k" + strconv.Itoa(i)
 	}
-	edit := []string{"gone"}
+	edit := NewSignal[[]string]([]string{"gone"})
 	var rev uint64
 	calls := 0
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "name", Title: "Name", Width: 200, Text: func(i int) string { return keys[i] }}}
 		tw := Table(c, cols, len(keys)).RowKey(func(i int) string { calls++; return keys[i] }).
-			EditableRows(&edit).Revision(rev).ScrollY(300)
+			EditableRows(edit).Revision(rev).ScrollY(300)
 		tw.keepEdit = true // as EditableProTable's ScrollY sets it
 		tw.Show()
 	})
@@ -464,7 +464,7 @@ func TestTableKeepMissNotRescanned(t *testing.T) {
 		t.Fatal("the edited row was not found once it was added")
 	}
 	// Re-keyed in place at the same row count: found after Revision.
-	edit = []string{"renamed"}
+	edit.Set([]string{"renamed"})
 	d.Frame()
 	keys[len(keys)-1] = "renamed"
 	d.Frame()

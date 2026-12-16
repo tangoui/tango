@@ -69,7 +69,7 @@ func pipelineGraph() *graph.Graph {
 var (
 	diagFlow     = flowGraph()
 	diagPipeline = pipelineGraph()
-	diagSel      []string
+	diagSel      = ui.NewSignal[[]string](nil)
 	diagView     *graph.DiagramView
 )
 
@@ -79,7 +79,7 @@ func init() {
 			ui.Card(c, "服务拓扑（分层自动布局 · 贝塞尔连线 · 小地图 · 网格吸附）").Layout(layout.Margin(geom.Insets{Bottom: 16})).Body(func() {
 				diagView = graph.Diagram(c, diagFlow).Height(460).Grid(16).Snap().MiniMap().
 					AutoLayout(graph.LayoutOptions{Direction: graph.LeftRight, RankSep: 72, NodeSep: 24}).
-					Selection(&diagSel).Show()
+					Selection(diagSel).Show()
 			})
 			ui.Card(c, "流水线（自上而下 · 正交折线 · 框选拖动）").Body(func() {
 				graph.Diagram(c, diagPipeline).Height(420).Edges(graph.EdgeOrthogonal).MarqueeDrag().

@@ -50,33 +50,33 @@ func TestTblNextOrderIn(t *testing.T) {
 // sortDirections, EP sort-orders) and the sorter tooltip that follows them.
 func TestTableSortDirections(t *testing.T) {
 	ages := []int{30, 10, 20}
-	var s SortState
+	var s = NewSignal[SortState](*new(SortState))
 	var tb *TableW
 	colDirs := []SortOrder(nil)
 	tipOn := true
 	d := tblDriver(func(c *Context) {
 		cols := e2Cols(ages)
 		cols[1].SortDirections = colDirs
-		tb = Table(c, cols, 3).Sort(&s).SortDirections(SortDesc, SortAsc).ShowSorterTooltip(tipOn).Show()
+		tb = Table(c, cols, 3).Sort(s).SortDirections(SortDesc, SortAsc).ShowSorterTooltip(tipOn).Show()
 	})
 	col := tb.fr.colByKey("age")
 	if tip, ok := tb.fr.sorterTip(col); !ok || tip != tb.c.Locale().SortDesc {
 		t.Fatalf("tip before first click = %q %v, want the descending action", tip, ok)
 	}
 	d.ClickLabel("年龄")
-	if s.Order != SortDesc {
-		t.Fatalf("table SortDirections: first click %v, want desc", s.Order)
+	if s.Peek().Order != SortDesc {
+		t.Fatalf("table SortDirections: first click %v, want desc", s.Peek().Order)
 	}
 	d.ClickLabel("年龄")
 	d.ClickLabel("年龄")
-	if s.Order != SortNone {
-		t.Fatalf("after desc, asc: %v, want none", s.Order)
+	if s.Peek().Order != SortNone {
+		t.Fatalf("after desc, asc: %v, want none", s.Peek().Order)
 	}
 	colDirs = []SortOrder{SortAsc}
 	d.Settle()
 	d.ClickLabel("年龄")
-	if s.Order != SortAsc {
-		t.Fatalf("column SortDirections wins: %v", s.Order)
+	if s.Peek().Order != SortAsc {
+		t.Fatalf("column SortDirections wins: %v", s.Peek().Order)
 	}
 	col = tb.fr.colByKey("age")
 	if tip, _ := tb.fr.sorterTip(col); tip != tb.c.Locale().CancelSort {
@@ -95,7 +95,7 @@ func TestTableDefaultFilter(t *testing.T) {
 	ages := []int{30, 10, 20, 10}
 	var rows []int
 	var tb *TableW
-	filters := map[string][]string{}
+	filters := NewSignal[map[string][]string](map[string][]string{})
 	bound := false
 	d := tblDriver(func(c *Context) {
 		cols := e2Cols(ages)
@@ -105,7 +105,7 @@ func TestTableDefaultFilter(t *testing.T) {
 		cols[1].FilterResetToDefault = true
 		tb = Table(c, cols, len(ages))
 		if bound {
-			tb.Filters(&filters)
+			tb.Filters(filters)
 		}
 		tb.Show()
 		rows = append(rows[:0], tb.DisplayedRows()...)
@@ -117,19 +117,19 @@ func TestTableDefaultFilter(t *testing.T) {
 		t.Fatalf("reset to default = %v", got)
 	}
 	// Controlled: an existing entry is kept.
-	filters["age"] = []string{"20"}
+	filters.Peek()["age"] = []string{"20"}
 	bound = true
 	d2 := tblDriver(func(c *Context) {
 		cols := e2Cols(ages)
 		cols[1].OnFilter = func(r int, v string) bool { return strconv.Itoa(ages[r]) == v }
 		cols[1].DefaultFilter = []string{"10"}
-		tb = Table(c, cols, len(ages)).Filters(&filters).Show()
+		tb = Table(c, cols, len(ages)).Filters(filters).Show()
 		rows = append(rows[:0], tb.DisplayedRows()...)
 	})
 	_ = d
 	d2.Settle()
-	if fmt.Sprint(rows) != "[2]" || fmt.Sprint(filters["age"]) != "[20]" {
-		t.Fatalf("controlled entry overwritten: rows %v filters %v", rows, filters)
+	if fmt.Sprint(rows) != "[2]" || fmt.Sprint(filters.Peek()["age"]) != "[20]" {
+		t.Fatalf("controlled entry overwritten: rows %v filters %v", rows, filters.Peek())
 	}
 	if got := tb.fr.filterResetValues(tb.fr.colByKey("age")); got != nil {
 		t.Fatalf("reset without FilterResetToDefault = %v, want nil", got)
@@ -139,14 +139,14 @@ func TestTableDefaultFilter(t *testing.T) {
 // TestTableCheckStrictlyDefault: antd rowSelection.checkStrictly defaults
 // to true (useSelection.js:77); CheckLinked and Defaults turn linkage on.
 func TestTableCheckStrictlyDefault(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
 	defaults := false
 	d := tblDriver(func(c *Context) {
 		build := func() {
 			cols := []TableColumn{{Key: "name", Title: "名称", Text: func(i int) string { return tcNodes[i].name }}}
 			tb = Table(c, cols, len(tcNodes)).Tree([]int{0}, func(i int) []int { return tcNodes[i].kids }).
-				TreeOpenKeys(&[]string{"0", "1"}).Selection(&sel).Show()
+				TreeOpenKeys(NewSignal[[]string]([]string{"0", "1"})).Selection(sel).Show()
 		}
 		if defaults {
 			ConfigProvider(c).Defaults("Table", Props{"checkStrictly": false}).Body(build)
@@ -158,11 +158,11 @@ func TestTableCheckStrictlyDefault(t *testing.T) {
 		t.Fatal("tree selection is linked by default")
 	}
 	clickRowCheck(t, d, "1")
-	if fmt.Sprint(sel) != "[1]" {
-		t.Fatalf("strict click: %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[1]" {
+		t.Fatalf("strict click: %v", sel.Peek())
 	}
 	defaults = true
-	sel = nil
+	sel.Set(nil)
 	d.Settle()
 	if !tb.fr.linked {
 		t.Fatal(`Defaults("Table", checkStrictly: false) did not link`)
@@ -175,25 +175,25 @@ func TestTableCheckStrictlyDefault(t *testing.T) {
 // stay until the selection changes.
 func TestTablePreserveSelectedRowKeys(t *testing.T) {
 	for _, preserve := range []bool{false, true} {
-		keys := []string{"zz", "1"}
+		keys := NewSignal[[]string]([]string{"zz", "1"})
 		var tb *TableW
 		d := tblDriver(func(c *Context) {
-			tb = Table(c, e2Cols([]int{1, 2, 3}), 3).SelectedKeys(&keys)
+			tb = Table(c, e2Cols([]int{1, 2, 3}), 3).SelectedKeys(keys)
 			if preserve {
 				tb.PreserveSelectedRowKeys()
 			}
 			tb.Show()
 		})
-		if len(keys) != 2 {
-			t.Fatalf("keys changed without a selection change: %v", keys)
+		if len(keys.Peek()) != 2 {
+			t.Fatalf("keys changed without a selection change: %v", keys.Peek())
 		}
 		clickRowCheck(t, d, "2")
 		want := "[1 2]"
 		if preserve {
 			want = "[zz 1 2]"
 		}
-		if fmt.Sprint(keys) != want {
-			t.Fatalf("preserve=%v: keys %v, want %s", preserve, keys, want)
+		if fmt.Sprint(keys.Peek()) != want {
+			t.Fatalf("preserve=%v: keys %v, want %s", preserve, keys.Peek(), want)
 		}
 		_ = tb
 	}
@@ -203,9 +203,9 @@ func TestTablePreserveSelectedRowKeys(t *testing.T) {
 // checked row and the clicked one (antd useMultipleSelect); a second
 // Shift+click over a fully checked range unchecks it.
 func TestTableShiftRangeSelect(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := tblDriver(func(c *Context) {
-		Table(c, e2Cols([]int{1, 2, 3, 4, 5}), 5).Selection(&sel).SelectDisabled(func(r int) bool { return r == 2 }).Show()
+		Table(c, e2Cols([]int{1, 2, 3, 4, 5}), 5).Selection(sel).SelectDisabled(func(r int) bool { return r == 2 }).Show()
 	})
 	clickRowCheck(t, d, "0")
 	shiftClick := func(key string) {
@@ -217,53 +217,53 @@ func TestTableShiftRangeSelect(t *testing.T) {
 		d.Settle()
 	}
 	shiftClick("3")
-	if fmt.Sprint(sel) != "[0 1 3]" {
-		t.Fatalf("range 0..3 (row 2 disabled): %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[0 1 3]" {
+		t.Fatalf("range 0..3 (row 2 disabled): %v", sel.Peek())
 	}
 	clickRowCheck(t, d, "4") // plain click: 4 becomes the anchor
 	shiftClick("0")
-	if len(sel) != 0 {
-		t.Fatalf("range over checked rows should uncheck: %v", sel)
+	if len(sel.Peek()) != 0 {
+		t.Fatalf("range over checked rows should uncheck: %v", sel.Peek())
 	}
 }
 
 // TestTableExpandRowByClick: antd expandable.expandRowByClick, and
 // showExpandColumn false.
 func TestTableExpandRowByClick(t *testing.T) {
-	var keys []string
-	var sel []int
+	var keys = NewSignal[[]string](nil)
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
 	hide := false
 	d := tblDriver(func(c *Context) {
-		tb = Table(c, e2Cols([]int{1, 2, 3}), 3).Selection(&sel).
-			Expandable(func(r int) { Text(c, "detail"+strconv.Itoa(r)) }).ExpandedKeys(&keys).ExpandRowByClick()
+		tb = Table(c, e2Cols([]int{1, 2, 3}), 3).Selection(sel).
+			Expandable(func(r int) { Text(c, "detail"+strconv.Itoa(r)) }).ExpandedKeys(keys).ExpandRowByClick()
 		if hide {
 			tb.HideExpandColumn()
 		}
 		tb.Show()
 	})
 	d.Click(mustFindText(t, d, "n1").Center())
-	if fmt.Sprint(keys) != "[1]" {
-		t.Fatalf("row click did not expand: %v", keys)
+	if fmt.Sprint(keys.Peek()) != "[1]" {
+		t.Fatalf("row click did not expand: %v", keys.Peek())
 	}
 	if _, ok := d.FindText("detail1"); !ok {
 		t.Fatal("detail panel not shown")
 	}
 	d.Click(mustFindText(t, d, "n1").Center())
-	if len(keys) != 0 {
-		t.Fatalf("second click did not collapse: %v", keys)
+	if len(keys.Peek()) != 0 {
+		t.Fatalf("second click did not collapse: %v", keys.Peek())
 	}
 	// The selection checkbox (centred in the 32px column after the 48px expand column) does not
 	// toggle the row.
 	r0 := mustFind(t, d, "row:0")
 	d.Click(geom.Pt(r0.X+48+16, r0.Y+r0.H/2))
-	if len(keys) != 0 || fmt.Sprint(sel) != "[0]" {
-		t.Fatalf("checkbox click: keys %v sel %v", keys, sel)
+	if len(keys.Peek()) != 0 || fmt.Sprint(sel.Peek()) != "[0]" {
+		t.Fatalf("checkbox click: keys %v sel %v", keys.Peek(), sel.Peek())
 	}
 	// The expand icon toggles once (the row click does not toggle again).
 	d.Click(mustFind(t, d, "expand:2").Center())
-	if fmt.Sprint(keys) != "[2]" {
-		t.Fatalf("expand icon click: %v", keys)
+	if fmt.Sprint(keys.Peek()) != "[2]" {
+		t.Fatalf("expand icon click: %v", keys.Peek())
 	}
 	hide = true
 	d.Settle()
@@ -292,13 +292,13 @@ func TestTableDefaultExpandAllRows(t *testing.T) {
 	if tb.fr.n != len(tcNodes) {
 		t.Fatalf("tree rows shown %d, want all %d", tb.fr.n, len(tcNodes))
 	}
-	controlled := []string{}
+	controlled := NewSignal[[]string]([]string{})
 	d2 := tblDriver(func(c *Context) {
 		tb = Table(c, e2Cols([]int{1, 2}), 2).Expandable(func(r int) { Text(c, "d"+strconv.Itoa(r)) }).
-			ExpandedKeys(&controlled).DefaultExpandAllRows().Show()
+			ExpandedKeys(controlled).DefaultExpandAllRows().Show()
 	})
-	if len(controlled) != 0 {
-		t.Fatalf("controlled expansion changed: %v", controlled)
+	if len(controlled.Peek()) != 0 {
+		t.Fatalf("controlled expansion changed: %v", controlled.Peek())
 	}
 	d3 := tblDriver(func(c *Context) {
 		ConfigProvider(c).Defaults("Table", Props{"defaultExpandAllRows": true}).Body(func() {
@@ -385,27 +385,27 @@ func TestTablePaginationDefaults(t *testing.T) {
 
 // TestTableCurrentRowKey: EP current-row-key / current-change.
 func TestTableCurrentRowKey(t *testing.T) {
-	cur := ""
+	cur := NewSignal[string]("")
 	changed := 0
 	var tb *TableW
 	d := tblDriver(func(c *Context) {
-		tb = Table(c, e2Cols([]int{1, 2, 3}), 3).CurrentRowKey(&cur).Show()
+		tb = Table(c, e2Cols([]int{1, 2, 3}), 3).CurrentRowKey(cur).Show()
 		if tb.CurrentChanged() {
 			changed++
 		}
 	})
 	d.Click(mustFindText(t, d, "n1").Center())
-	if cur != "1" || changed != 1 {
-		t.Fatalf("click: cur %q changed %d", cur, changed)
+	if cur.Peek() != "1" || changed != 1 {
+		t.Fatalf("click: cur %q changed %d", cur.Peek(), changed)
 	}
-	cur = "2"
+	cur.Set("2")
 	d.Settle()
 	if tb.st.cur != "2" || !tb.st.curOn || changed != 1 {
 		t.Fatalf("app-set current row: %q %v changed %d", tb.st.cur, tb.st.curOn, changed)
 	}
-	cur = "zz" // unknown key: nothing highlighted, no panic
+	cur.Set("zz") // unknown key: nothing highlighted, no panic
 	d.Settle()
-	cur = ""
+	cur.Set("")
 	d.Settle()
 	if tb.st.curOn {
 		t.Fatal(`"" should clear the current row`)
@@ -468,11 +468,11 @@ func TestTableCurrentChangedUnbound(t *testing.T) {
 // column widths (antd 32, +16 bordered; Element 48), the Element Table V2
 // row and header heights (50) and the tree indent (Element 16).
 func TestTableThemeMetrics(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
 	bordered := false
 	d := tblDriver(func(c *Context) {
-		tb = Table(c, e2Cols([]int{1, 2}), 2).Selection(&sel).Expandable(func(int) {})
+		tb = Table(c, e2Cols([]int{1, 2}), 2).Selection(sel).Expandable(func(int) {})
 		if bordered {
 			tb.Bordered()
 		}
@@ -505,10 +505,10 @@ func TestTableThemeMetrics(t *testing.T) {
 
 // TestTableSelectionColumnOptions: rowSelection.columnWidth and fixed.
 func TestTableSelectionColumnOptions(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
 	tblDriver(func(c *Context) {
-		tb = Table(c, e2Cols([]int{1, 2}), 2).Selection(&sel).SelectionColumnWidth(32).SelectionFixed().Show()
+		tb = Table(c, e2Cols([]int{1, 2}), 2).Selection(sel).SelectionColumnWidth(32).SelectionFixed().Show()
 	})
 	lf := tb.fr.leaves[0]
 	if lf.kind != tkSelect || lf.w != 32 || lf.fixed != tfLeft {
@@ -544,19 +544,19 @@ func TestTableScrollToFirstRowOnChange(t *testing.T) {
 // TestTableEmptyAndUnknownKeys (Review Focus 2): no rows, nil bindings and
 // keys that match no row render the empty state without panicking.
 func TestTableEmptyAndUnknownKeys(t *testing.T) {
-	var sel []int
-	keys := []string{"ghost"}
-	exp := []string{"ghost"}
-	open := []string{"ghost"}
-	cur := "ghost"
+	var sel = NewSignal[[]int](nil)
+	keys := NewSignal[[]string]([]string{"ghost"})
+	exp := NewSignal[[]string]([]string{"ghost"})
+	open := NewSignal[[]string]([]string{"ghost"})
+	cur := NewSignal[string]("ghost")
 	page := NewSignal[int](5)
 	size := NewSignal[int](10)
 	for _, rows := range []int{0, 2} {
 		d := tblDriver(func(c *Context) {
-			Table(c, e2Cols([]int{1, 2}), rows).Selection(&sel).Expandable(func(int) {}).ExpandedKeys(&exp).
-				CurrentRowKey(&cur).Pagination(page, size).ShowSummary().DefaultExpandAllRows().Show()
-			Table(c, e2Cols([]int{1, 2}), rows).SelectedKeys(&keys).Tree(nil, func(int) []int { return nil }).
-				TreeOpenKeys(&open).Show()
+			Table(c, e2Cols([]int{1, 2}), rows).Selection(sel).Expandable(func(int) {}).ExpandedKeys(exp).
+				CurrentRowKey(cur).Pagination(page, size).ShowSummary().DefaultExpandAllRows().Show()
+			Table(c, e2Cols([]int{1, 2}), rows).SelectedKeys(keys).Tree(nil, func(int) []int { return nil }).
+				TreeOpenKeys(open).Show()
 			Table(c, nil, rows).Show()
 		})
 		if rows == 0 {
@@ -566,8 +566,8 @@ func TestTableEmptyAndUnknownKeys(t *testing.T) {
 			t.Fatalf("rows=%d: page not clamped: %d", rows, page.Peek())
 		}
 	}
-	if fmt.Sprint(keys) != "[ghost]" || fmt.Sprint(exp) != "[ghost]" {
-		t.Fatalf("unknown keys dropped without a change: %v %v", keys, exp)
+	if fmt.Sprint(keys.Peek()) != "[ghost]" || fmt.Sprint(exp.Peek()) != "[ghost]" {
+		t.Fatalf("unknown keys dropped without a change: %v %v", keys.Peek(), exp.Peek())
 	}
 }
 
@@ -575,15 +575,15 @@ func TestTableEmptyAndUnknownKeys(t *testing.T) {
 // ConfigProvider.ComponentDisabled sorting, selection and row-click
 // expansion do not respond.
 func TestTableDisabledInteractions(t *testing.T) {
-	var s SortState
-	var sel []int
-	var keys []string
+	var s = NewSignal[SortState](*new(SortState))
+	var sel = NewSignal[[]int](nil)
+	var keys = NewSignal[[]string](nil)
 	var tb *TableW
 	for _, viaProvider := range []bool{false, true} {
 		d := tblDriver(func(c *Context) {
 			build := func() {
-				tb = Table(c, e2Cols([]int{3, 1, 2}), 3).Sort(&s).Selection(&sel).
-					Expandable(func(int) {}).ExpandedKeys(&keys).ExpandRowByClick().Show()
+				tb = Table(c, e2Cols([]int{3, 1, 2}), 3).Sort(s).Selection(sel).
+					Expandable(func(int) {}).ExpandedKeys(keys).ExpandRowByClick().Show()
 			}
 			if viaProvider {
 				ConfigProvider(c).ComponentDisabled(true).Body(build)
@@ -594,8 +594,8 @@ func TestTableDisabledInteractions(t *testing.T) {
 		d.ClickLabel("年龄")
 		clickRowCheck(t, d, "1")
 		d.Click(mustFindText(t, d, "n2").Center())
-		if s.Order != SortNone || len(sel) != 0 || len(keys) != 0 || tb.SelectionChanged() || tb.SortChanged() || tb.ExpandChanged() {
-			t.Fatalf("provider=%v: disabled table responded: sort %+v sel %v keys %v", viaProvider, s, sel, keys)
+		if s.Peek().Order != SortNone || len(sel.Peek()) != 0 || len(keys.Peek()) != 0 || tb.SelectionChanged() || tb.SortChanged() || tb.ExpandChanged() {
+			t.Fatalf("provider=%v: disabled table responded: sort %+v sel %v keys %v", viaProvider, s.Peek(), sel.Peek(), keys.Peek())
 		}
 	}
 }
@@ -603,10 +603,10 @@ func TestTableDisabledInteractions(t *testing.T) {
 // TestTableA11ySelection (Review Focus 4): grid, column headers with sort
 // state, selection checkboxes named from the Locale.
 func TestTableA11ySelection(t *testing.T) {
-	var sel []int
-	s := SortState{"age", SortAsc}
+	var sel = NewSignal[[]int](nil)
+	s := NewSignal[SortState](SortState{"age", SortAsc})
 	d := tblDriver(func(c *Context) {
-		Table(c, e2Cols([]int{3, 1, 2}), 3).Selection(&sel).Sort(&s).A11yLabel("people").Show()
+		Table(c, e2Cols([]int{3, 1, 2}), 3).Selection(sel).Sort(s).A11yLabel("people").Show()
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -627,7 +627,7 @@ func TestTableA11ySelection(t *testing.T) {
 	if err := d.A11yPerform(a11y.RoleCheckbox, row1, a11y.Press, ""); err != nil {
 		t.Fatal(err)
 	}
-	if len(sel) != 1 {
-		t.Fatalf("Press on the row checkbox: %v", sel)
+	if len(sel.Peek()) != 1 {
+		t.Fatalf("Press on the row checkbox: %v", sel.Peek())
 	}
 }

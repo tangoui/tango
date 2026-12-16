@@ -97,12 +97,10 @@ func (f *tblFrame) keys() {
 			}
 			switch {
 			case f.tree != nil && r.kids:
-				ks := f.openKeys()
-				*ks = tblToggle(*ks, r.key, !r.open)
+				f.toggleOpenKey(r.key, !r.open)
 				t.expCh = true
 			case t.expRender != nil && f.canExpand(r):
-				ks := f.expKeys()
-				*ks = tblToggle(*ks, r.key, !f.expSet[r.key])
+				f.toggleExpKey(r.key, !f.expSet[r.key])
 				t.expCh = true
 			default:
 				t.clickRow = r.data

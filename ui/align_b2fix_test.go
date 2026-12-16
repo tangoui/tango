@@ -180,9 +180,9 @@ func TestAlignB2FixProgressShowInfoToken(t *testing.T) {
 // clicked row (antd useSelection.js updatePrevSelectedIndex), not the
 // range's far end.
 func TestAlignB2FixShiftAnchor(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := tblDriver(func(c *Context) {
-		Table(c, e2Cols([]int{1, 2, 3, 4, 5, 6}), 6).Selection(&sel).Show()
+		Table(c, e2Cols([]int{1, 2, 3, 4, 5, 6}), 6).Selection(sel).Show()
 	})
 	shiftClick := func(key string) {
 		r := mustFind(t, d, "row:"+key)
@@ -194,18 +194,18 @@ func TestAlignB2FixShiftAnchor(t *testing.T) {
 	}
 	clickRowCheck(t, d, "5")
 	shiftClick("2")
-	if fmt.Sprint(sortedInts(sel)) != "[2 3 4 5]" {
-		t.Fatalf("range 2..5: %v", sel)
+	if fmt.Sprint(sortedInts(sel.Peek())) != "[2 3 4 5]" {
+		t.Fatalf("range 2..5: %v", sel.Peek())
 	}
 	shiftClick("4") // anchor 2: 2..4 are all checked, so they uncheck
-	if fmt.Sprint(sortedInts(sel)) != "[5]" {
-		t.Fatalf("range from anchor 2 to 4 should uncheck 2..4: %v", sel)
+	if fmt.Sprint(sortedInts(sel.Peek())) != "[5]" {
+		t.Fatalf("range from anchor 2 to 4 should uncheck 2..4: %v", sel.Peek())
 	}
 	// Row 4 was checked before that click: the anchor is cleared, so the
 	// next Shift+click checks a single row, not a range.
 	shiftClick("0")
-	if fmt.Sprint(sortedInts(sel)) != "[0 5]" {
-		t.Fatalf("after a range uncheck there is no anchor: %v, want [0 5]", sel)
+	if fmt.Sprint(sortedInts(sel.Peek())) != "[0 5]" {
+		t.Fatalf("after a range uncheck there is no anchor: %v, want [0 5]", sel.Peek())
 	}
 }
 

@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"maps"
+	"reflect"
 	"sync"
 
 	"github.com/tangoui/tango/ui/geom"
@@ -22,7 +24,7 @@ type ProFormW struct {
 
 	c          *Context
 	fields     []ProField
-	vals       *ProValues
+	vals       *Signal[ProValues]
 	cols       int
 	horizontal bool
 	labelWidth float32
@@ -107,7 +109,7 @@ func ProForm(c *Context, fields []ProField) *ProFormW {
 }
 
 // Values binds the values (otherwise the form keeps its own).
-func (p *ProFormW) Values(v *ProValues) *ProFormW { p.vals = v; return p }
+func (p *ProFormW) Values(v *Signal[ProValues]) *ProFormW { p.vals = v; return p }
 
 // Columns lays fields out in a grid of n equal columns (ProField.Span
 // overrides a field's width out of 24).
@@ -197,15 +199,29 @@ func (p *ProFormW) Form() *FormW { return p.form }
 // ID returns the widget ID (valid after Show).
 func (p *ProFormW) ID() ID { return p.id }
 
-// valsRef returns the bound or own values.
-func (p *ProFormW) valsRef() ProValues {
-	if p.vals != nil {
-		if *p.vals == nil {
-			*p.vals = ProValues{}
-		}
-		return *p.vals
+// publishProValues applies just the changed fields, retaining unrelated
+// writes made to the bound signal while this form was being built.
+func publishProValues(binding *Signal[ProValues], before, after ProValues) {
+	if before != nil && maps.EqualFunc(before, after, reflect.DeepEqual) {
+		return
 	}
-	return p.st.vals
+	binding.Update(func(current ProValues) ProValues {
+		next := maps.Clone(current)
+		if next == nil {
+			next = ProValues{}
+		}
+		for key := range before {
+			if _, ok := after[key]; !ok {
+				delete(next, key)
+			}
+		}
+		for key, value := range after {
+			if old, ok := before[key]; !ok || !reflect.DeepEqual(old, value) {
+				next[key] = value
+			}
+		}
+		return next
+	})
 }
 
 // Show builds the form.
@@ -216,7 +232,12 @@ func (p *ProFormW) Show() *ProFormW {
 	p.id = root.n.id
 	st := State[proFormState](c, p.id, func() proFormState { return proFormState{vals: ProValues{}} })
 	p.st = st
-	vals := p.valsRef()
+	vals := st.vals
+	if p.vals != nil {
+		before := p.vals.Get(c)
+		vals = before.Clone()
+		defer publishProValues(p.vals, before, vals)
+	}
 	p.poll(vals)
 	if !st.requested {
 		st.requested = true

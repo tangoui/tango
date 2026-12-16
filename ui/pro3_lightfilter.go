@@ -22,7 +22,7 @@ type LightFilterW struct {
 
 	c        *Context
 	fields   []ProField
-	vals     *ProValues
+	vals     *Signal[ProValues]
 	bordered bool
 	size     ControlSize
 	sizeSet  bool
@@ -60,7 +60,7 @@ func LightFilter(c *Context, fields []ProField) *LightFilterW {
 }
 
 // Values binds the values (otherwise the filter keeps its own).
-func (f *LightFilterW) Values(v *ProValues) *LightFilterW { f.vals = v; return f }
+func (f *LightFilterW) Values(v *Signal[ProValues]) *LightFilterW { f.vals = v; return f }
 
 // Bordered draws an outline around every pill.
 func (f *LightFilterW) Bordered() *LightFilterW { f.bordered = true; return f }
@@ -91,10 +91,7 @@ func (f *LightFilterW) ID() ID { return f.id }
 
 func (f *LightFilterW) valsRef() ProValues {
 	if f.vals != nil {
-		if *f.vals == nil {
-			*f.vals = ProValues{}
-		}
-		return *f.vals
+		return f.vals.Peek()
 	}
 	return f.st.vals
 }
@@ -113,7 +110,12 @@ func (f *LightFilterW) Show() *LightFilterW {
 	f.id = root.n.id
 	st := State[pro3LightState](c, f.id, func() pro3LightState { return pro3LightState{vals: ProValues{}} })
 	f.st = st
-	vals := f.valsRef()
+	vals := st.vals
+	if f.vals != nil {
+		before := f.vals.Get(c)
+		vals = before.Clone()
+		defer publishProValues(f.vals, before, vals)
+	}
 	if !st.init {
 		st.init = true
 		proInitial(f.fields, vals)

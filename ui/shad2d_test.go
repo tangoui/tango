@@ -194,16 +194,16 @@ func TestShad2dProTableColumnsState(t *testing.T) {
 		{Key: "key", Title: "KeyCol", Value: func(r shad2dRow) any { return r.key }, HideInSearch: true},
 	}
 	store := shad2dMapStore{"t": {Hidden: map[string]bool{"key": true}}}
-	var bound TableColumnState
+	var bound = NewSignal[TableColumnState](*new(TableColumnState))
 	changes := 0
 	var pt *ProTableW[shad2dRow]
 	d := shad2dDriver(theme.AntDesign(), 900, 500, func(c *Context) {
-		pt = ProTable(c, cols).NoSearch().ColumnsState(&bound).PersistColumnsState("t", store).
+		pt = ProTable(c, cols).NoSearch().ColumnsState(bound).PersistColumnsState("t", store).
 			OnColumnsStateChange(func(TableColumnState) { changes++ }).
 			Request(func(req ProRequest, done func(ProResult[shad2dRow])) { done(shad2dServer(all, req)) })
 		pt.Show()
 	})
-	if !bound.Hidden["key"] {
+	if !bound.Peek().Hidden["key"] {
 		t.Fatal("persisted state not loaded into the bound state")
 	}
 	if _, ok := d.FindText("KeyCol"); ok {
@@ -212,7 +212,7 @@ func TestShad2dProTableColumnsState(t *testing.T) {
 	if changes != 0 {
 		t.Fatalf("loading is not a change, got %d", changes)
 	}
-	bound.Hidden["key"] = false
+	bound.Peek().Hidden["key"] = false
 	d.Settle()
 	if changes != 1 || store["t"].Hidden["key"] {
 		t.Fatalf("change not reported / saved: changes=%d store=%v", changes, store["t"])
@@ -226,10 +226,10 @@ func TestShad2dProTableAlertRender(t *testing.T) {
 	for name, th := range map[string]*theme.Theme{"ant": theme.AntDesign(), "shadcn": theme.Shadcn()} {
 		t.Run(name, func(t *testing.T) {
 			all := shad2dRows(5)
-			sel := []string{"k1", "k2"}
+			sel := NewSignal[[]string]([]string{"k1", "k2"})
 			var got []string
 			d := shad2dDriver(th, 900, 500, func(c *Context) {
-				ProTable(c, shad2dCols()).NoSearch().RowKey(func(r shad2dRow) string { return r.key }).Selection(&sel).
+				ProTable(c, shad2dCols()).NoSearch().RowKey(func(r shad2dRow) string { return r.key }).Selection(sel).
 					TableAlertRender(func(keys []string, clear func()) { got = keys; Text(c, "custom-alert") }).
 					TableAlertOptionRender(func(keys []string, clear func()) {
 						if Button(c, "wipe").Clicked() {
@@ -248,8 +248,8 @@ func TestShad2dProTableAlertRender(t *testing.T) {
 				t.Fatal(err)
 			}
 			d.Settle()
-			if len(sel) != 0 {
-				t.Fatalf("clear() should empty the selection, got %v", sel)
+			if len(sel.Peek()) != 0 {
+				t.Fatalf("clear() should empty the selection, got %v", sel.Peek())
 			}
 		})
 	}
@@ -327,11 +327,11 @@ func TestShad2dProLayoutShadcnSidebar(t *testing.T) {
 }
 
 func TestShad2dSettingDrawer(t *testing.T) {
-	s := DefaultProSettings()
+	s := NewSignal[ProSettings](DefaultProSettings())
 	open := NewSignal[bool](true)
 	d := shad2dDriver(theme.AntDesign(), 1200, 800, func(c *Context) {
 		ConfigProvider(c).LocaleCode("en-US").Body(func() {
-			SettingDrawer(c, &s).Open(open).Show()
+			SettingDrawer(c, s).Open(open).Show()
 		})
 	})
 	d.EnableAccessibility()
@@ -345,12 +345,12 @@ func TestShad2dSettingDrawer(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if s.Layout != "top" {
-		t.Fatalf("layout = %q", s.Layout)
+	if s.Peek().Layout != "top" {
+		t.Fatalf("layout = %q", s.Peek().Layout)
 	}
 	var cfg ProLayoutConfig
-	s.FixedHeader.Set(false)
-	s.Apply(&cfg)
+	s.Update(func(settings ProSettings) ProSettings { settings.FixedHeader = false; return settings })
+	s.Peek().Apply(&cfg)
 	if cfg.Layout != "top" || !cfg.NoFixedHeader {
 		t.Fatalf("Apply: %+v", cfg)
 	}
@@ -381,14 +381,14 @@ func TestShad2dSettingTextsComplete(t *testing.T) {
 }
 
 func TestShad2dProFormGroup(t *testing.T) {
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	folded := NewSignal[bool](false)
 	fields := []ProField{{Key: "a", Label: "FieldA", Group: "G1"}, {Key: "b", Label: "FieldB", Group: "G1"}, {Key: "c", Label: "FieldC"}}
 	d := shad2dDriver(theme.AntDesign(), 900, 600, func(c *Context) {
-		ProForm(c, fields).Values(&vals).Show()
+		ProForm(c, fields).Values(vals).Show()
 		ProForm(c, nil).NoSubmitter().Children(func(f *FormW) {
 			ProFormGroup(c, "Folding").Collapsed(folded).Columns(2).Body(func() {
-				ProFormItems(c, f, []ProField{{Key: "x", Label: "FieldX"}, {Key: "y", Label: "FieldY"}}, vals)
+				ProFormItems(c, f, []ProField{{Key: "x", Label: "FieldX"}, {Key: "y", Label: "FieldY"}}, vals.Get(c))
 			})
 		}).Show()
 	})
@@ -454,9 +454,9 @@ func TestShad2dLoginFormShadcnLabels(t *testing.T) {
 }
 
 func TestShad2dLightFilterShadcn(t *testing.T) {
-	vals := ProValues{"s": "a"}
+	vals := NewSignal[ProValues](ProValues{"s": "a"})
 	d := shad2dDriver(theme.Shadcn(), 900, 400, func(c *Context) {
-		LightFilter(c, []ProField{{Key: "s", Label: "Status", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "a", Label: "Alpha"}}}}).Values(&vals).Show()
+		LightFilter(c, []ProField{{Key: "s", Label: "Status", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "a", Label: "Alpha"}}}}).Values(vals).Show()
 	})
 	if _, ok := d.FindText("Alpha"); !ok {
 		t.Fatal("value badge missing")
@@ -471,7 +471,7 @@ func TestShad2dLightFilterShadcn(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	if _, has := vals["s"]; has {
+	if _, has := vals.Peek()["s"]; has {
 		t.Fatal("clear did not remove the value")
 	}
 }

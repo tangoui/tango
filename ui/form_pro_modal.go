@@ -15,7 +15,7 @@ type ModalFormW struct {
 	open     *Signal[bool]
 	title    string
 	fields   []ProField
-	vals     *ProValues
+	vals     *Signal[ProValues]
 	onFinish func(vals ProValues, done func(error))
 	width    float32
 	cols     int
@@ -58,7 +58,7 @@ func DrawerForm(c *Context, open *Signal[bool], title string, fields []ProField)
 }
 
 // Values binds the values.
-func (m *ModalFormW) Values(v *ProValues) *ModalFormW { m.vals = v; return m }
+func (m *ModalFormW) Values(v *Signal[ProValues]) *ModalFormW { m.vals = v; return m }
 
 // OnFinish receives the validated values; call done (from any goroutine)
 // when saved. A nil error closes the dialog.
@@ -94,18 +94,18 @@ func (m *ModalFormW) Show() *ModalFormW {
 	loc := c.Locale()
 	st := State[modalFormState](c, hashID(c.scope, "modal-form", m.title), nil)
 	if m.vals == nil {
-		m.vals = State[ProValues](c, hashID(c.scope, "modal-form-vals", m.title), func() ProValues { return ProValues{} })
+		m.vals = *State(c, hashID(c.scope, "modal-form-vals", m.title), func() *Signal[ProValues] { return NewSignal(ProValues{}) })
 	}
 	if m.open.Get(m.c) && !st.initialized {
 		st.initialized = true
-		if *m.vals == nil {
-			*m.vals = ProValues{}
-		}
-		proInitial(m.fields, *m.vals)
-		st.initial = (*m.vals).Clone()
+		before := m.vals.Get(c)
+		initial := before.Clone()
+		proInitial(m.fields, initial)
+		publishProValues(m.vals, before, initial)
+		st.initial = initial
 	}
 	if !m.open.Get(m.c) && st.wasOpen && !m.keep {
-		*m.vals = st.initial.Clone()
+		m.vals.Set(st.initial.Clone())
 	}
 	st.wasOpen = m.open.Get(m.c)
 	var pf *ProFormW

@@ -55,8 +55,8 @@ type dashState struct {
 	collapsed *ui.Signal[bool]
 	page      *ui.Signal[int]
 	pageSize  *ui.Signal[int]
-	sel       []int
-	sort      ui.SortState
+	sel       *ui.Signal[[]int]
+	sort      *ui.Signal[ui.SortState]
 	name      *ui.Signal[string]
 	status    *ui.Signal[string]
 }
@@ -64,7 +64,7 @@ type dashState struct {
 var dash = newDash()
 
 func newDash() *dashState {
-	return &dashState{collapsed: ui.NewSignal(false), selected: ui.NewSignal("analysis"), page: ui.NewSignal[int](1), pageSize: ui.NewSignal[int](10), sel: []int{1, 3}, status: ui.NewSignal[string](""), name: ui.NewSignal[string]("")}
+	return &dashState{collapsed: ui.NewSignal(false), selected: ui.NewSignal("analysis"), page: ui.NewSignal[int](1), pageSize: ui.NewSignal[int](10), sel: ui.NewSignal[[]int]([]int{1, 3}), status: ui.NewSignal[string](""), name: ui.NewSignal[string](""), sort: ui.NewSignal[ui.SortState](*new(ui.SortState))}
 }
 
 func dashboard(c *ui.Context) {
@@ -135,7 +135,7 @@ func dashboard(c *ui.Context) {
 					ui.VDivider(c)
 					ui.Link(c, "订阅警报")
 				}},
-			}, n).Selection(&st.sel).Sort(&st.sort).Size(ui.Middle).Show()
+			}, n).Selection(st.sel).Sort(st.sort).Size(ui.Middle).Show()
 			ui.Row(c, func() {
 				ui.Pagination(c, st.page, len(rules), st.pageSize.Get(c)).ShowTotal().SizeChanger(st.pageSize).Show()
 			}, layout.End(), layout.Margin(geom.Insets{Top: 16}))

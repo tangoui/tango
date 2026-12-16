@@ -11,9 +11,9 @@ import (
 func init() {
 	tbPage("TableSortFilter", "Table 表格 · 排序与筛选", 103, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(8)
-		var sort1 ui.SortState // controlled single sort
-		var multi []ui.SortState
-		filters := map[string][]string{}
+		var sort1 = ui.NewSignal[ui.SortState](*new(ui.SortState)) // controlled single sort
+		var multi = ui.NewSignal[[]ui.SortState](nil)
+		filters := ui.NewSignal[map[string][]string](map[string][]string{})
 		minAge := ui.NewSignal[string]("")
 		return func(c *ui.Context) {
 				cityOpts := []ui.Option{}
@@ -57,14 +57,14 @@ func init() {
 					{Key: "addr", Title: "住址", Text: func(i int) string { return data[i].addr }},
 				}
 				tbDemo(c, "单列排序（受控）· 下拉筛选 · 搜索 · 自定义筛选面板", "点击表头循环 升序 → 降序 → 取消；城市列带搜索，状态列单选，年龄列为自定义面板。", func() {
-					t := ui.Table(c, cols, len(data)).Sort(&sort1).Filters(&filters).Size(ui.Middle).Show()
+					t := ui.Table(c, cols, len(data)).Sort(sort1).Filters(filters).Size(ui.Middle).Show()
 					rows := t.DisplayedRows()
 					names := make([]string, len(rows))
 					for i, r := range rows {
 						names[i] = data[r].name
 					}
 					tbGap(c, 8)
-					ui.Text(c, fmt.Sprintf("排序：%s %d；筛选：%v；显示 %d 行", sort1.Column, sort1.Order, filters, len(rows))).Tertiary()
+					ui.Text(c, fmt.Sprintf("排序：%s %d；筛选：%v；显示 %d 行", sort1.Get(c).Column, sort1.Get(c).Order, filters.Get(c), len(rows))).Tertiary()
 				})
 				tbDemo(c, "多列排序", "SortMultiple 越大优先级越高：语文 > 数学 > 英语。", func() {
 					score := func(key, title string, prio int, v func(p tbPerson) int) ui.TableColumn {
@@ -78,9 +78,9 @@ func init() {
 						score("math", "数学", 2, func(p tbPerson) int { return p.math / 10 * 10 }),
 						score("english", "英语", 1, func(p tbPerson) int { return p.english }),
 					}
-					ui.Table(c, mc, len(data)).MultiSort(&multi).Size(ui.Small).Show()
+					ui.Table(c, mc, len(data)).MultiSort(multi).Size(ui.Small).Show()
 					var parts []string
-					for _, s := range multi {
+					for _, s := range multi.Get(c) {
 						parts = append(parts, fmt.Sprintf("%s:%d", s.Column, s.Order))
 					}
 					tbGap(c, 8)

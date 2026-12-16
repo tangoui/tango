@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,7 +30,7 @@ type tblState struct {
 	treeOpen     []string
 	loadReq      map[string]bool
 	panelH       map[string]float32
-	colState     TableColumnState
+	colState     *Signal[TableColumnState]
 
 	// Filter dropdown.
 	fOpen   string
@@ -91,7 +93,7 @@ type tblDrag struct {
 }
 
 func newTblState() tblState {
-	return tblState{widths: map[string]float32{}, loadReq: map[string]bool{}, panelH: map[string]float32{}, fQuery: NewSignal[string]("")}
+	return tblState{widths: map[string]float32{}, loadReq: map[string]bool{}, panelH: map[string]float32{}, fQuery: NewSignal[string](""), colState: NewSignal[TableColumnState](*new(TableColumnState))}
 }
 
 // tblFrame is the per-Show working set.
@@ -289,11 +291,13 @@ func (f *tblFrame) font(w text.Weight) text.Style {
 // columns resolves leaves and widths for the viewport width.
 func (f *tblFrame) columns() {
 	t, st := f.t, f.st
-	cs := t.colState
-	if cs == nil {
-		cs = &st.colState
+	var cs TableColumnState
+	if t.colState != nil {
+		cs = t.colState.Get(f.c)
+	} else if st.colState != nil {
+		cs = st.colState.Get(f.c)
 	}
-	f.cols = tblArrange(t.cols, cs)
+	f.cols = tblArrange(t.cols, &cs)
 	if t.ellipsisAll {
 		f.cols = tblEllipsisAll(f.cols)
 	}
@@ -369,10 +373,10 @@ func (f *tblFrame) loadSorts() {
 	t, st := f.t, f.st
 	switch {
 	case t.multiSort != nil:
-		f.sorts = *t.multiSort
+		f.sorts = t.multiSort.Get(f.c)
 	case t.sort != nil:
-		if t.sort.Order != SortNone && t.sort.Column != "" {
-			f.sorts = []SortState{*t.sort}
+		if sort := t.sort.Get(f.c); sort.Order != SortNone && sort.Column != "" {
+			f.sorts = []SortState{sort}
 		}
 	default:
 		if !st.sortInit {
@@ -390,10 +394,7 @@ func (f *tblFrame) loadSorts() {
 		f.sortOf[s.Column] = s.Order
 	}
 	if t.filters != nil {
-		if *t.filters == nil {
-			*t.filters = map[string][]string{}
-		}
-		f.filterOf = *t.filters
+		f.filterOf = t.filters.Get(f.c)
 	} else {
 		if st.filters == nil {
 			st.filters = map[string][]string{}
@@ -423,9 +424,9 @@ func (f *tblFrame) clickSort(col *TableColumn) {
 	}
 	switch {
 	case t.multiSort != nil:
-		*t.multiSort = list
+		t.multiSort.Set(list)
 	case t.sort != nil:
-		t.sort.Column, t.sort.Order = col.Key, next
+		t.sort.Set(SortState{Column: col.Key, Order: next})
 	default:
 		st.sort = list
 	}
@@ -502,28 +503,45 @@ func keySet(s []string) map[string]bool {
 	return m
 }
 
-func (f *tblFrame) openKeys() *[]string {
+func (f *tblFrame) openKeys() []string {
 	if f.t.treeOpen != nil {
-		return f.t.treeOpen
+		return f.t.treeOpen.Get(f.c)
 	}
-	return &f.st.treeOpen
+	return f.st.treeOpen
 }
 
-func (f *tblFrame) expKeys() *[]string {
+func (f *tblFrame) expKeys() []string {
 	if f.t.expKeys != nil {
-		return f.t.expKeys
+		return f.t.expKeys.Get(f.c)
 	}
-	return &f.st.expanded
+	return f.st.expanded
+}
+
+func (f *tblFrame) toggleOpenKey(key string, on bool) {
+	if f.t.treeOpen != nil {
+		f.t.treeOpen.Update(func(keys []string) []string { return tblToggle(slices.Clone(keys), key, on) })
+	} else {
+		f.st.treeOpen = tblToggle(f.st.treeOpen, key, on)
+	}
+}
+
+func (f *tblFrame) toggleExpKey(key string, on bool) {
+	if f.t.expKeys != nil {
+		f.t.expKeys.Update(func(keys []string) []string { return tblToggle(slices.Clone(keys), key, on) })
+	} else {
+		f.st.expanded = tblToggle(f.st.expanded, key, on)
+	}
+	f.expSet[key] = on
 }
 
 // view computes the displayed rows (cached across frames).
 func (f *tblFrame) view() {
 	t, st := f.t, f.st
 	specs, filters, sig := f.localSpecs()
-	f.openSet = keySet(*f.openKeys())
-	f.expSet = keySet(*f.expKeys())
+	f.openSet = keySet(f.openKeys())
+	f.expSet = keySet(f.expKeys())
 	if t.editRows != nil {
-		f.editSet = keySet(*t.editRows)
+		f.editSet = keySet(t.editRows.Get(f.c))
 	}
 	prep := func(ids []int) []int {
 		ids = tblFilterRows(ids, filters)
@@ -533,7 +551,7 @@ func (f *tblFrame) view() {
 	if t.treeKids != nil {
 		roots := t.treeRoots
 		var ob strings.Builder
-		for _, k := range *f.openKeys() {
+		for _, k := range f.openKeys() {
 			ob.WriteString(k)
 			ob.WriteByte(0)
 		}
@@ -621,22 +639,15 @@ func (f *tblFrame) dataRows() []int {
 // ---------------------------------------------------------------------------
 // Selection.
 
-func (f *tblFrame) selKeyList() *[]string {
-	if f.t.selKeys != nil {
-		return f.t.selKeys
-	}
-	return &f.st.sel
-}
-
 func (f *tblFrame) loadSelection() {
 	t := f.t
 	if t.selection != nil {
-		f.selInts = make(map[int]bool, len(*t.selection))
-		for _, v := range *t.selection {
+		f.selInts = make(map[int]bool, len(t.selection.Get(f.c)))
+		for _, v := range t.selection.Get(f.c) {
 			f.selInts[v] = true
 		}
 	} else if t.selKeys != nil {
-		f.selKeys = keySet(*t.selKeys)
+		f.selKeys = keySet(t.selKeys.Get(f.c))
 	}
 }
 
@@ -669,7 +680,7 @@ func (f *tblFrame) setSelected(r tblRow, on bool) {
 		}
 	}
 	if t.selection != nil {
-		s := *t.selection
+		s := slices.Clone(t.selection.Peek())
 		if t.single {
 			s = s[:0]
 			if on {
@@ -686,20 +697,21 @@ func (f *tblFrame) setSelected(r tblRow, on bool) {
 			}
 			s = out
 		}
-		*t.selection = s
+		t.selection.Set(s)
 		f.selInts = make(map[int]bool, len(s))
 		for _, v := range s {
 			f.selInts[v] = true
 		}
 	} else if t.selKeys != nil {
+		keys := slices.Clone(t.selKeys.Peek())
 		if t.single {
-			*t.selKeys = (*t.selKeys)[:0]
+			keys = keys[:0]
 		}
-		*t.selKeys = tblToggle(*t.selKeys, r.key, on)
-		f.selKeys = keySet(*t.selKeys)
+		keys = tblToggle(keys, r.key, on)
+		t.selKeys.Set(keys)
+		f.selKeys = keySet(keys)
 	}
 	t.selCh = true
-	f.c.invalid = true
 }
 
 // pageSelState counts the selectable and selected rows of the page; huge
@@ -708,9 +720,9 @@ func (f *tblFrame) pageSelState() (all, some bool) {
 	t, st := f.t, f.st
 	ln := 0
 	if t.selection != nil {
-		ln = len(*t.selection)
+		ln = len(t.selection.Get(f.c))
 	} else if t.selKeys != nil {
-		ln = len(*t.selKeys)
+		ln = len(t.selKeys.Get(f.c))
 	}
 	sig := strconv.Itoa(ln) + "|" + strconv.Itoa(f.start) + "|" + strconv.Itoa(f.n) + "|" + st.cacheSig
 	if f.n > 2000 && sig == st.selSig {
@@ -755,7 +767,7 @@ func (f *tblFrame) selectPage(on bool) {
 		return
 	}
 	if t.selection != nil {
-		s := *t.selection
+		s := slices.Clone(t.selection.Peek())
 		if on {
 			for i := 0; i < f.n; i++ {
 				r := f.row(i)
@@ -780,9 +792,9 @@ func (f *tblFrame) selectPage(on bool) {
 			}
 			s = out
 		}
-		*t.selection = s
+		t.selection.Set(s)
 	} else if t.selKeys != nil {
-		s := *t.selKeys
+		s := slices.Clone(t.selKeys.Peek())
 		set := keySet(s)
 		if on {
 			for i := 0; i < f.n; i++ {
@@ -808,7 +820,7 @@ func (f *tblFrame) selectPage(on bool) {
 			}
 			s = out
 		}
-		*t.selKeys = s
+		t.selKeys.Set(s)
 	}
 	f.loadSelection()
 	t.selCh = true
@@ -868,7 +880,7 @@ func (f *tblFrame) linkedCheck(ids []int, on bool) {
 	if t.selection != nil {
 		var out []int
 		have := map[int]bool{}
-		for _, v := range *t.selection {
+		for _, v := range t.selection.Get(f.c) {
 			if _, inTree := f.treePar[v]; (!inTree || sel[v]) && !have[v] {
 				out = append(out, v)
 				have[v] = true
@@ -880,7 +892,7 @@ func (f *tblFrame) linkedCheck(ids []int, on bool) {
 				have[id] = true
 			}
 		}
-		*t.selection = out
+		t.selection.Set(out)
 	} else if t.selKeys != nil {
 		idOf := map[string]int{}
 		keyOf := map[int]string{}
@@ -890,7 +902,7 @@ func (f *tblFrame) linkedCheck(ids []int, on bool) {
 		}
 		var out []string
 		have := map[string]bool{}
-		for _, k := range *t.selKeys {
+		for _, k := range t.selKeys.Get(f.c) {
 			if have[k] {
 				continue
 			}
@@ -906,7 +918,7 @@ func (f *tblFrame) linkedCheck(ids []int, on bool) {
 				have[k] = true
 			}
 		}
-		*t.selKeys = out
+		t.selKeys.Set(out)
 	}
 	f.loadSelection()
 	f.half = tblTreeHalf(t.treeRoots, t.treeKids, f.linkSel())
@@ -960,7 +972,7 @@ func (f *tblFrame) build() {
 		t.summary = append(t.summary, f.defaultSummary)
 	}
 	if t.curKey != nil {
-		st.cur, st.curOn = *t.curKey, *t.curKey != ""
+		st.cur, st.curOn = t.curKey.Get(f.c), t.curKey.Get(f.c) != ""
 	}
 	prevCur, prevCurOn := st.cur, st.curOn
 	f.view()
@@ -1074,7 +1086,7 @@ func (f *tblFrame) build() {
 		// Enter), bound or not.
 		t.curCh = true
 		if t.curKey != nil {
-			*t.curKey = st.cur
+			t.curKey.Set(st.cur)
 		}
 	}
 	if t.selCh {
@@ -1429,13 +1441,24 @@ func (f *tblFrame) initFilters() {
 		return
 	}
 	st.filterInit = true
+	modified := false
 	for _, lf := range f.leaves {
 		if lf.col == nil || len(lf.col.DefaultFilter) == 0 {
 			continue
 		}
 		if _, ok := f.filterOf[lf.key]; !ok {
-			f.filterOf[lf.key] = append([]string(nil), lf.col.DefaultFilter...)
+			if !modified && f.t.filters != nil {
+				f.filterOf = maps.Clone(f.filterOf)
+			}
+			if f.filterOf == nil {
+				f.filterOf = map[string][]string{}
+			}
+			modified = true
+			f.filterOf[lf.key] = slices.Clone(lf.col.DefaultFilter)
 		}
+	}
+	if modified && f.t.filters != nil {
+		f.t.filters.Set(f.filterOf)
 	}
 }
 
@@ -1531,7 +1554,7 @@ func (f *tblFrame) rangeSelect(r tblRow) bool {
 func (f *tblFrame) setRows(rows []tblRow, on bool) {
 	t := f.t
 	if t.selection != nil {
-		s := *t.selection
+		s := slices.Clone(t.selection.Peek())
 		if on {
 			for _, r := range rows {
 				if !f.selInts[r.data] {
@@ -1552,13 +1575,13 @@ func (f *tblFrame) setRows(rows []tblRow, on bool) {
 			}
 			s = out
 		}
-		*t.selection = s
+		t.selection.Set(s)
 	} else if t.selKeys != nil {
-		s := *t.selKeys
+		s := slices.Clone(t.selKeys.Peek())
 		for _, r := range rows {
 			s = tblToggle(s, r.key, on)
 		}
-		*t.selKeys = s
+		t.selKeys.Set(s)
 	}
 	f.loadSelection()
 	t.selCh = true
@@ -1594,14 +1617,16 @@ func (f *tblFrame) pruneSelection() {
 		return row >= 0 && row < t.rows
 	}
 	if t.selection != nil {
-		s := *t.selection
-		out := s[:0]
+		s := t.selection.Peek()
+		var out []int
 		for _, v := range s {
 			if valid(v) {
 				out = append(out, v)
 			}
 		}
-		*t.selection = out
+		if len(out) != len(s) {
+			t.selection.Set(out)
+		}
 	} else {
 		keys := map[string]bool{}
 		if inTree != nil {
@@ -1613,14 +1638,16 @@ func (f *tblFrame) pruneSelection() {
 				keys[tblKey(t.rowKey, i)] = true
 			}
 		}
-		s := *t.selKeys
-		out := s[:0]
+		s := t.selKeys.Peek()
+		var out []string
 		for _, k := range s {
 			if keys[k] {
 				out = append(out, k)
 			}
 		}
-		*t.selKeys = out
+		if len(out) != len(s) {
+			t.selKeys.Set(out)
+		}
 	}
 	f.loadSelection()
 }
@@ -1640,12 +1667,9 @@ func (f *tblFrame) expandClicked() {
 	r := f.row(pos)
 	switch {
 	case f.tree != nil && r.kids:
-		ks := f.openKeys()
-		*ks = tblToggle(*ks, r.key, !r.open)
+		f.toggleOpenKey(r.key, !r.open)
 	case t.expRender != nil && f.canExpand(r):
-		ks := f.expKeys()
-		*ks = tblToggle(*ks, r.key, !f.expSet[r.key])
-		f.expSet = keySet(*ks)
+		f.toggleExpKey(r.key, !f.expSet[r.key])
 	default:
 		return
 	}

@@ -21,7 +21,7 @@ type QueryFilterW struct {
 
 	c          *Context
 	fields     []ProField
-	vals       *ProValues
+	vals       *Signal[ProValues]
 	labelWidth float32
 	expanded   bool
 	searchText string
@@ -57,7 +57,7 @@ func QueryFilter(c *Context, fields []ProField) *QueryFilterW {
 }
 
 // Values binds the values (otherwise the filter keeps its own).
-func (q *QueryFilterW) Values(v *ProValues) *QueryFilterW { q.vals = v; return q }
+func (q *QueryFilterW) Values(v *Signal[ProValues]) *QueryFilterW { q.vals = v; return q }
 
 // LabelWidth sets the label width (default 80).
 func (q *QueryFilterW) LabelWidth(px float32) *QueryFilterW { q.labelWidth = px; return q }
@@ -89,10 +89,7 @@ func (q *QueryFilterW) ID() ID { return q.id }
 
 func (q *QueryFilterW) valsRef() ProValues {
 	if q.vals != nil {
-		if *q.vals == nil {
-			*q.vals = ProValues{}
-		}
-		return *q.vals
+		return q.vals.Peek()
 	}
 	return q.st.vals
 }
@@ -123,7 +120,12 @@ func (q *QueryFilterW) Show() *QueryFilterW {
 	q.id = root.n.id
 	st := State[queryState](c, q.id, func() queryState { return queryState{vals: ProValues{}, open: q.expanded} })
 	q.st = st
-	vals := q.valsRef()
+	vals := st.vals
+	if q.vals != nil {
+		before := q.vals.Get(c)
+		vals = before.Clone()
+		defer publishProValues(q.vals, before, vals)
+	}
 	if !st.init {
 		st.init = true
 		proInitial(q.fields, vals)

@@ -43,29 +43,29 @@ func p2eFieldValues() ui.ProValues {
 
 func init() {
 	p2ePage("ProFieldTypes", "ProField 值类型（级联、树选择、上传、时间、颜色、数字范围）", gallery.Form, "ProForm", 35, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		vals := p2eFieldValues()
-		view := p2eFieldValues()
+		vals := ui.NewSignal[ui.ProValues](p2eFieldValues())
+		view := ui.NewSignal[ui.ProValues](p2eFieldValues())
 		return func(c *ui.Context) {
 			tbDemo(c, "编辑模式", "ProForm 按 valueType 选用 Cascader、TreeSelect、TimePicker、ColorPicker、InputNumber 区间与 Upload（拖拽区）。", func() {
 				fields := p2eFields()
 				fields[6].Pick = func(done func([]ui.UploadFile)) { done([]ui.UploadFile{{Name: "截图.png", Status: "done"}}) }
-				ui.ProForm(c, fields).Columns(2).Values(&vals).NoReset().Show()
+				ui.ProForm(c, fields).Columns(2).Values(vals).NoReset().Show()
 			})
 			tbDemo(c, "只读模式", "ProDescriptions 用同一组 valueType 渲染只读值；空值显示为“-”。", func() {
 				var items []ui.ProDescItem
 				for _, fd := range p2eFields() {
 					items = append(items, ui.ProDescItem{Key: fd.Key, Label: fd.Label, ValueType: fd.ValueType, ValueEnum: fd.ValueEnum})
 				}
-				ui.ProDescriptions(c, items).Column(2).Bordered().DataSource(&view).Show()
+				ui.ProDescriptions(c, items).Column(2).Bordered().DataSource(view).Show()
 			})
 			tbDemo(c, "金额的货币符号随 Locale", "valueType money 默认取当前语言的货币符号（zh-CN ¥、en-US $、zh-TW NT$、ja ¥），ProColumn.Currency 可单独指定。", func() {
-				amt := ui.ProValues{"amount": 12800.5}
+				amt := ui.UseSignal[ui.ProValues](c, ui.ProValues{"amount": 12800.5})
 				ui.Row(c, func() {
 					for _, l := range []*ui.Locale{ui.ZhCN, ui.EnUS, ui.ZhTW, ui.Ja} {
 						ui.Key(c, l.Code, func() {
 							ui.Column(c, func() {
 								ui.ConfigProvider(c).Locale(l).Body(func() {
-									ui.ProDescriptions(c, []ui.ProDescItem{{Key: "amount", Label: l.Code, ValueType: ui.ValueMoney}}).Column(1).Bordered().DataSource(&amt).Show()
+									ui.ProDescriptions(c, []ui.ProDescItem{{Key: "amount", Label: l.Code, ValueType: ui.ValueMoney}}).Column(1).Bordered().DataSource(amt).Show()
 								})
 							}, layout.Grow(1), layout.MinW(0))
 						})
@@ -77,7 +77,7 @@ func init() {
 
 	p2ePage("TableRowClass", "Table 行样式与选择菜单", gallery.Display, "Table", 120, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(8)
-		var sel []int
+		var sel = ui.NewSignal[[]int](nil)
 		page := ui.NewSignal[int](1)
 		size := ui.NewSignal[int](5)
 		return func(c *ui.Context) {
@@ -87,7 +87,7 @@ func init() {
 						{Key: "age", Title: "年龄", Width: 100, Text: func(i int) string { return fmt.Sprint(data[i].age) }},
 						{Key: "addr", Title: "住址", Text: func(i int) string { return data[i].addr }},
 					}
-					ui.Table(c, cols, len(data)).Selection(&sel).Selections().Pagination(page, size).
+					ui.Table(c, cols, len(data)).Selection(sel).Selections().Pagination(page, size).
 						RowClass(func(i int) ui.RowStyle {
 							switch {
 							case i == 1:
@@ -106,10 +106,10 @@ func init() {
 	})
 
 	p2ePage("LightFilterCollapse", "LightFilter 折叠更多筛选", gallery.Form, "LightFilter", 36, 960, 560, func() (func(*ui.Context), func(*ui.Driver)) {
-		vals := ui.ProValues{"status": "running", "amount": 300.0}
+		vals := ui.NewSignal[ui.ProValues](ui.ProValues{"status": "running", "amount": 300.0})
 		return func(c *ui.Context) {
 				tbDemo(c, "Collapse(2)", "超过 2 个字段时，其余字段收进“更多筛选”，在一个浮层里一起编辑、确认或清除；按钮上显示已设置的个数。", func() {
-					ui.LightFilter(c, p3FilterFields()).Values(&vals).Collapse(2).Show()
+					ui.LightFilter(c, p3FilterFields()).Values(vals).Collapse(2).Show()
 				})
 			}, func(d *ui.Driver) {
 				d.ClickLabel("更多筛选")

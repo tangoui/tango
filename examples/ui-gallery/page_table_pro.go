@@ -90,7 +90,7 @@ func tbRules(n int) []tbRule {
 func init() {
 	tbPage("ProTable", "ProTable 高级表格 · 查询列表", 109, 1200, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		all := tbRules(57)
-		sel := []string{"rule-2", "rule-3"}
+		sel := ui.NewSignal([]string{"rule-2", "rule-3"})
 		return func(c *ui.Context) {
 				enum := []ui.ProEnum{{Value: "running", Label: "运行中", Status: "processing"}, {Value: "online", Label: "已上线", Status: "success"},
 					{Value: "closed", Label: "关闭", Status: "default"}, {Value: "error", Label: "异常", Status: "error"}}
@@ -110,7 +110,7 @@ func init() {
 						ui.Link(c, "订阅")
 					}},
 				}
-				ui.Column(c, func() { tbPro(c, cols, all, &sel) }, layout.Pad(16)).Bg(c.Theme.FillTertiary).Radius(8)
+				ui.Column(c, func() { tbPro(c, cols, all, sel) }, layout.Pad(16)).Bg(c.Theme.FillTertiary).Radius(8)
 			}, func(d *ui.Driver) {
 				if r, ok := d.Find("调用次数"); ok {
 					d.Click(r.Center())
@@ -119,7 +119,7 @@ func init() {
 	})
 }
 
-func tbPro(c *ui.Context, cols []ui.ProColumn[tbRule], all []tbRule, sel *[]string) {
+func tbPro(c *ui.Context, cols []ui.ProColumn[tbRule], all []tbRule, sel *ui.Signal[[]string]) {
 	ui.ProTable(c, cols).
 		Title("查询表格").
 		RowKey(func(r tbRule) string { return r.key }).

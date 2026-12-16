@@ -101,7 +101,7 @@ func (f *tblFrame) varOffsets() {
 		sb.WriteString(st.cacheSig)
 	}
 	if t.expRender != nil {
-		for _, k := range *f.expKeys() {
+		for _, k := range f.expKeys() {
 			fmt.Fprintf(&sb, "|%s:%g", k, f.panelH(k))
 		}
 	}
@@ -626,7 +626,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 		if st.actOn && st.actPos == pos {
 			f.maybeStartEdit(r, st.actCol)
 		}
-		c.invalid = true
+		c.touch()
 	}
 	return n
 }
@@ -862,10 +862,8 @@ func (f *tblFrame) expandCell(r tblRow) {
 	n.ln.Width, n.ln.Height = f.tk.ExpandIconSize, f.tk.ExpandIconSize
 	ia := c.interact(n, false, input.CursorPointer)
 	if ia.Clicked {
-		ks := f.expKeys()
-		*ks = tblToggle(*ks, r.key, !open)
+		f.toggleExpKey(r.key, !open)
 		open = !open
-		f.expSet = keySet(*ks)
 		t.expCh = true
 		c.invalid = true
 	}
@@ -904,8 +902,7 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 	if r.kids {
 		ia := c.interact(n, false, input.CursorPointer)
 		if ia.Clicked {
-			ks := f.openKeys()
-			*ks = tblToggle(*ks, r.key, !open)
+			f.toggleOpenKey(r.key, !open)
 			open = !open
 			t.expCh = true
 			c.invalid = true

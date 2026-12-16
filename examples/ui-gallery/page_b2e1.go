@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	b2e1Sort = ui.SortState{Column: "age", Order: ui.SortAsc}
-	b2e1Open = []string{"p0"}
+	b2e1Sort = ui.NewSignal[ui.SortState](ui.SortState{Column: "age", Order: ui.SortAsc})
+	b2e1Open = ui.NewSignal[[]string]([]string{"p0"})
 )
 
 func init() {
@@ -32,7 +32,7 @@ func init() {
 			amount := ui.TableColumn{Key: "amount", Title: "金额", Width: 120, Align: ui.AlignRight, Text: func(i int) string { return tbMoney(data[i].amount) }}
 
 			gallery.Demo(c, "排序与筛选表头", "已排序列表头与单元格着色（Element / shadcn 不着色）；悬停可排序表头着色、未激活的排序箭头变深；筛选按钮悬停底色与圆角取令牌。", func() {
-				ui.Table(c, []ui.TableColumn{name, age, city, addr}, len(data)).Sort(&b2e1Sort).Show()
+				ui.Table(c, []ui.TableColumn{name, age, city, addr}, len(data)).Sort(b2e1Sort).Show()
 			})
 			gallery.Demo(c, "分组表头（无边框）", "antd：只有叶子列且不是本行最后一格时画短分隔线，分组单元格（非最后一行）不画下边线；Element 分组表头整体用 fill-color-light。", func() {
 				ui.Table(c, []ui.TableColumn{name, {Key: "info", Title: "其他", Children: []ui.TableColumn{age, city}}, addr}, 2).Size(ui.Middle).Show()
@@ -41,7 +41,7 @@ func init() {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
 						ui.Table(c, []ui.TableColumn{name, age, amount}, 2).RowKey(func(i int) string { return fmt.Sprint("p", i) }).
-							ExpandedKeys(&b2e1Open).Expandable(func(i int) { ui.Text(c, data[i].addr) }).Size(ui.Middle).Show()
+							ExpandedKeys(b2e1Open).Expandable(func(i int) { ui.Text(c, data[i].addr) }).Size(ui.Middle).Show()
 					}, layout.Grow(1), layout.MinW(0))
 					ui.Column(c, func() {
 						ui.Table(c, []ui.TableColumn{name, age, amount}, 3).Bordered().Size(ui.Small).

@@ -102,10 +102,10 @@ func TestLogViewSearchAndNavigate(t *testing.T) {
 func TestLogViewLevelFilter(t *testing.T) {
 	buf := NewLogBuffer(0)
 	buf.Append("DEBUG a", "INFO b", "WARN c", "  continuation of c", "ERROR d", "untagged")
-	lv := LogWarn
+	lv := NewSignal[LogLevel](LogWarn)
 	var v *txView
 	d := NewDriver(func(c *Context) {
-		w := LogView(c, buf).Height(300).MinLevel(&lv)
+		w := LogView(c, buf).Height(300).MinLevel(lv)
 		w.z.run()
 		v = w.v
 	}, DriverOptions{Width: 800, Height: 400})
@@ -117,7 +117,7 @@ func TestLogViewLevelFilter(t *testing.T) {
 	if strings.Join(got, "|") != "WARN c|  continuation of c|ERROR d|untagged" {
 		t.Errorf("filtered: %q", got)
 	}
-	lv = LogNone
+	lv.Set(LogNone)
 	d.Frame()
 	if v.count != 6 {
 		t.Errorf("unfiltered: %d", v.count)

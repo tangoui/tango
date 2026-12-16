@@ -35,7 +35,7 @@ type EditableProTableW[T any] struct {
 	top      bool
 	maxLen   int
 	multiple bool
-	keys     *[]string
+	keys     *Signal[[]string]
 	canEdit  func(row T) bool
 	onSave   func(row T, index int, done func(error))
 	onDelete func(row T, index int)
@@ -182,7 +182,7 @@ func (e *EditableProTableW[T]) MaxLength(n int) *EditableProTableW[T] { e.maxLen
 func (e *EditableProTableW[T]) Multiple() *EditableProTableW[T] { e.multiple = true; return e }
 
 // EditableKeys binds the keys of the rows being edited (controlled).
-func (e *EditableProTableW[T]) EditableKeys(keys *[]string) *EditableProTableW[T] {
+func (e *EditableProTableW[T]) EditableKeys(keys *Signal[[]string]) *EditableProTableW[T] {
 	e.keys = keys
 	return e
 }
@@ -278,7 +278,7 @@ func (e *EditableProTableW[T]) ID() ID { return e.id }
 
 // Editing reports whether the row with key k is in edit mode.
 func (e *EditableProTableW[T]) Editing(k string) bool {
-	return e.st != nil && slices.Contains(*e.editKeys(), k)
+	return e.st != nil && slices.Contains(e.editKeys(), k)
 }
 
 // Errors returns the validation messages of the row with key k by column
@@ -308,7 +308,7 @@ func (e *EditableProTableW[T]) Edit(k string) {
 // Save validates the edited row k and writes it back (as its save action
 // does; valid after Show).
 func (e *EditableProTableW[T]) Save(k string) {
-	if e.st != nil && slices.Contains(*e.editKeys(), k) {
+	if e.st != nil && slices.Contains(e.editKeys(), k) {
 		e.save(k)
 	}
 }
@@ -329,7 +329,7 @@ func (e *EditableProTableW[T]) AddRow() string {
 	}
 	st := e.st
 	if !e.multiple {
-		if ks := *e.editKeys(); len(ks) > 0 {
+		if ks := e.editKeys(); len(ks) > 0 {
 			return ""
 		}
 	}
@@ -354,11 +354,11 @@ func (e *EditableProTableW[T]) AddRow() string {
 	return k
 }
 
-func (e *EditableProTableW[T]) editKeys() *[]string {
+func (e *EditableProTableW[T]) editKeys() []string {
 	if e.keys != nil {
-		return e.keys
+		return e.keys.Get(e.c)
 	}
-	return &e.st.keys
+	return e.st.keys
 }
 
 func (e *EditableProTableW[T]) key(row T, i int) string {
@@ -425,9 +425,10 @@ func (e *EditableProTableW[T]) startEdit(r p2eEditRow[T]) {
 	}
 	st.drafts[r.key] = d
 	delete(st.errs, r.key)
-	keys := e.editKeys()
-	if !slices.Contains(*keys, r.key) {
-		*keys = append(*keys, r.key)
+	if e.keys != nil {
+		e.keys.Update(func(keys []string) []string { return tblToggle(slices.Clone(keys), r.key, true) })
+	} else {
+		e.st.keys = tblToggle(e.st.keys, r.key, true)
 	}
 	e.table.revealRow(r.key) // bounded table: show the row (Edit, AddRow)
 	e.c.invalid = true
@@ -436,9 +437,10 @@ func (e *EditableProTableW[T]) startEdit(r p2eEditRow[T]) {
 // stopEdit leaves edit mode (a new row is dropped).
 func (e *EditableProTableW[T]) stopEdit(k string) {
 	st := e.st
-	keys := e.editKeys()
-	if i := slices.Index(*keys, k); i >= 0 {
-		*keys = slices.Delete(*keys, i, i+1)
+	if e.keys != nil {
+		e.keys.Update(func(keys []string) []string { return tblToggle(slices.Clone(keys), k, false) })
+	} else {
+		e.st.keys = tblToggle(e.st.keys, k, false)
 	}
 	delete(st.drafts, k)
 	delete(st.errs, k)
@@ -770,7 +772,7 @@ func (e *EditableProTableW[T]) addButton() {
 	if e.newRow == nil || (e.maxLen > 0 && e.viewLen() >= e.maxLen) {
 		return
 	}
-	busy := !e.multiple && len(*e.editKeys()) > 0
+	busy := !e.multiple && len(e.editKeys()) > 0
 	m := geom.Insets{Top: 8}
 	if e.top {
 		m = geom.Insets{Bottom: 8}
@@ -847,7 +849,7 @@ func (e *EditableProTableW[T]) tableView() {
 	}
 	t := Table(c, cols, e.viewLen()).
 		RowKey(keyAt).
-		EditableRows(e.editKeys())
+		EditableRows(draftSignal(e.editKeys()))
 	if e.title != "" {
 		t.A11yLabel(e.title)
 	}
@@ -990,7 +992,7 @@ func (e *EditableProTableW[T]) actionColumn(key, title string, width float32, at
 		}
 		st := e.st
 		loc := c.Locale()
-		if slices.Contains(*e.editKeys(), r.key) {
+		if slices.Contains(e.editKeys(), r.key) {
 			busy := st.waiting[r.key] > 0 || st.saving[r.key]
 			if busy {
 				Icon(c, icon.Loading).Spin().Size(14).Color(c.Theme.Primary.Base)
@@ -1009,7 +1011,7 @@ func (e *EditableProTableW[T]) actionColumn(key, title string, width float32, at
 			return
 		}
 		allowed := e.canEdit == nil || e.canEdit(r.row)
-		other := !e.multiple && len(*e.editKeys()) > 0
+		other := !e.multiple && len(e.editKeys()) > 0
 		Disabled(c, !allowed || other, func() {
 			if Link(c, loc.Edit).Clicked() {
 				e.startEdit(r)

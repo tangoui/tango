@@ -104,7 +104,7 @@ func TestEditableProTableAddEditDelete(t *testing.T) {
 		// Edit an existing row and cancel: nothing changes.
 		p2eClickInRow(t, d, "a", ZhCN.Edit)
 		if !e.Editing("a") {
-			t.Fatalf("edit: keys %v", *e.editKeys())
+			t.Fatalf("edit: keys %v", e.editKeys())
 		}
 		eds = pro3TextEditors(d)
 		d.Click(eds[0].Center())
@@ -150,10 +150,10 @@ func p2eClickInRow(t *testing.T, d *Driver, key, label string) {
 func TestEditableProTableSingleRowAndCrossFieldValidate(t *testing.T) {
 	rows := []p2eRow{{"a", "Alice", 30}, {"b", "Bob", 40}}
 	var e *EditableProTableW[p2eRow]
-	keys := []string{"a"}
+	keys := NewSignal[[]string]([]string{"a"})
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 400, func(c *Context) {
 		e = EditableProTable(c, p2eEditCols(), &rows).RowKey(func(r p2eRow) string { return r.ID }).
-			EditableKeys(&keys).Show()
+			EditableKeys(keys).Show()
 	})
 	if !e.Editing("a") {
 		t.Fatal("controlled keys")
@@ -188,10 +188,10 @@ func TestEditableProTableSingleRowAndCrossFieldValidate(t *testing.T) {
 
 func TestEditableProTableA11y(t *testing.T) {
 	rows := []p2eRow{{"a", "Alice", 30}}
-	keys := []string{"a"}
+	keys := NewSignal[[]string]([]string{"a"})
 	d := pro3Driver(func() *theme.Theme { return theme.ElementPlus() }, 900, 400, func(c *Context) {
 		EditableProTable(c, p2eEditCols(), &rows).Title("People").RowKey(func(r p2eRow) string { return r.ID }).
-			EditableKeys(&keys).NewRow(func() p2eRow { return p2eRow{ID: "x"} }).Show()
+			EditableKeys(keys).NewRow(func() p2eRow { return p2eRow{ID: "x"} }).Show()
 	})
 	d.EnableAccessibility()
 	d.Frame()
@@ -315,12 +315,12 @@ func p2eDiff(a, b uint8) int {
 func TestTableSelectionsMenu(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		cols := []TableColumn{{Key: "v", Title: "V", Text: func(i int) string { return fmt.Sprint("row ", i) }}}
-		var sel []int
+		var sel = NewSignal[[]int](nil)
 		page := NewSignal[int](1)
 		size := NewSignal[int](3)
 		var custom []int
 		d := pro3Driver(th, 600, 500, func(c *Context) {
-			Table(c, cols, 7).Selection(&sel).Pagination(page, size).
+			Table(c, cols, 7).Selection(sel).Pagination(page, size).
 				SelectDisabled(func(i int) bool { return i == 5 }).Selections().Show()
 		})
 		menu := func(item string) {
@@ -333,42 +333,43 @@ func TestTableSelectionsMenu(t *testing.T) {
 			}
 		}
 		menu(ZhCN.SelectionAll)
-		slices.Sort(sel)
-		if !slices.Equal(sel, []int{0, 1, 2, 3, 4, 6}) {
-			t.Fatalf("all: %v", sel)
+		slices.Sort(sel.Peek())
+		if !slices.Equal(sel.Peek(), []int{0, 1, 2, 3, 4, 6}) {
+			t.Fatalf("all: %v", sel.Peek())
 		}
 		menu(ZhCN.SelectionInvert)
-		slices.Sort(sel)
-		if !slices.Equal(sel, []int{3, 4, 6}) {
-			t.Fatalf("invert: %v", sel)
+		slices.Sort(sel.Peek())
+		if !slices.Equal(sel.Peek(), []int{3, 4, 6}) {
+			t.Fatalf("invert: %v", sel.Peek())
 		}
 		menu(ZhCN.Table.SelectNone)
-		if len(sel) != 0 {
-			t.Fatalf("none: %v", sel)
+		if len(sel.Peek()) != 0 {
+			t.Fatalf("none: %v", sel.Peek())
 		}
 		page.Set(2)
 		d.Settle()
 		menu(ZhCN.Table.SelectPage)
-		slices.Sort(sel)
-		if !slices.Equal(sel, []int{3, 4}) {
-			t.Fatalf("page: %v", sel)
+		slices.Sort(sel.Peek())
+		if !slices.Equal(sel.Peek(), []int{3, 4}) {
+			t.Fatalf("page: %v", sel.Peek())
 		}
 		// Custom items get the page rows.
 		d2 := pro3Driver(th, 600, 500, func(c *Context) {
-			Table(c, cols, 4).Selection(&sel).Selections(TableSelection{Key: "odd", Text: "Odd rows", OnSelect: func(rows []int) {
+			Table(c, cols, 4).Selection(sel).Selections(TableSelection{Key: "odd", Text: "Odd rows", OnSelect: func(rows []int) {
 				custom = rows
-				sel = sel[:0]
+				var odd []int
 				for _, r := range rows {
 					if r%2 == 1 {
-						sel = append(sel, r)
+						odd = append(odd, r)
 					}
 				}
+				sel.Set(odd)
 			}}).Show()
 		})
 		d2.ClickLabel(ZhCN.Table.Selections)
 		d2.ClickLabel("Odd rows")
-		if !slices.Equal(custom, []int{0, 1, 2, 3}) || !slices.Equal(sel, []int{1, 3}) {
-			t.Fatalf("custom: %v %v", custom, sel)
+		if !slices.Equal(custom, []int{0, 1, 2, 3}) || !slices.Equal(sel.Peek(), []int{1, 3}) {
+			t.Fatalf("custom: %v %v", custom, sel.Peek())
 		}
 	})
 }
@@ -408,13 +409,13 @@ func p2eTypeValues() ProValues {
 
 func TestProFieldValueTypesReadOnly(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		vals := p2eTypeValues()
+		vals := NewSignal[ProValues](p2eTypeValues())
 		var items []ProDescItem
 		for _, fd := range p2eTypeFields() {
 			items = append(items, ProDescItem{Key: fd.Key, Label: fd.Label, ValueType: fd.ValueType, ValueEnum: fd.ValueEnum})
 		}
 		d := pro3Driver(th, 1000, 500, func(c *Context) {
-			ProDescriptions(c, items).Column(2).DataSource(&vals).Show()
+			ProDescriptions(c, items).Column(2).DataSource(vals).Show()
 		})
 		for _, s := range []string{"Zhejiang / Hangzhou / West Lake", "Nanjing", "a.png, b.pdf", "09:30:00",
 			"09:30:00 " + ZhCN.RangeSeparator + " 11:00:00", "#1677FF", "10 " + ZhCN.RangeSeparator + " -"} {
@@ -435,7 +436,7 @@ func TestProFieldValueTypesReadOnly(t *testing.T) {
 
 func TestProFieldValueTypesEdit(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		vals := p2eTypeValues()
+		vals := NewSignal[ProValues](p2eTypeValues())
 		picks := 0
 		fields := p2eTypeFields()
 		fields[2].Pick = func(done func([]UploadFile)) {
@@ -443,7 +444,7 @@ func TestProFieldValueTypesEdit(t *testing.T) {
 			go done([]UploadFile{{Name: "c.txt", Status: "done"}})
 		}
 		d := pro3Driver(th, 900, 1100, func(c *Context) {
-			ProForm(c, fields).Values(&vals).Show()
+			ProForm(c, fields).Values(vals).Show()
 		})
 		d.EnableAccessibility()
 		d.Frame()
@@ -458,9 +459,9 @@ func TestProFieldValueTypesEdit(t *testing.T) {
 		if err := d.ClickLabel(ZhCN.Upload.Button); err != nil {
 			t.Fatal(err)
 		}
-		pro3Wait(t, d, func() bool { return len(vals.Files("files")) == 3 })
-		if picks != 1 || vals.Files("files")[2].Name != "c.txt" {
-			t.Fatalf("upload: %v", vals.Files("files"))
+		pro3Wait(t, d, func() bool { return len(vals.Peek().Files("files")) == 3 })
+		if picks != 1 || vals.Peek().Files("files")[2].Name != "c.txt" {
+			t.Fatalf("upload: %v", vals.Peek().Files("files"))
 		}
 		// Digit range: typing the max fills the NaN end.
 		var maxBox geom.Rect
@@ -470,7 +471,7 @@ func TestProFieldValueTypesEdit(t *testing.T) {
 		d.Type("99")
 		d.Key(input.KeyEnter, 0)
 		d.Key(input.KeyTab, 0)
-		if r := vals.DigitRange("price"); r[0] != 10 || r[1] != 99 {
+		if r := vals.Peek().DigitRange("price"); r[0] != 10 || r[1] != 99 {
 			t.Fatalf("digit range: %v", r)
 		}
 		if rep := d.AuditNoContrast(); rep.Count(AuditMissingName) != 0 {
@@ -515,7 +516,7 @@ func TestProFieldValueTypeHelpers(t *testing.T) {
 
 func TestProDescriptionsAsyncValidate(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		vals := ProValues{"name": "abc"}
+		vals := NewSignal[ProValues](ProValues{"name": "abc"})
 		var saves int
 		var calls atomic.Int32
 		items := []ProDescItem{{Key: "name", Label: "Name", Field: &ProField{AsyncValidate: func(v any, done func(string)) {
@@ -530,7 +531,7 @@ func TestProDescriptionsAsyncValidate(t *testing.T) {
 		}}}}
 		var p *ProDescriptionsW
 		d := pro3Driver(th, 700, 300, func(c *Context) {
-			p = ProDescriptions(c, items).DataSource(&vals).
+			p = ProDescriptions(c, items).DataSource(vals).
 				Editable(func(key string, v any, all ProValues, done func(error)) { saves++; done(nil) }).Show()
 		})
 		d.ClickLabel(locFmt(ZhCN.ProDescriptions.EditFmt, "Name"))
@@ -539,15 +540,15 @@ func TestProDescriptionsAsyncValidate(t *testing.T) {
 		d.Type("X")
 		d.ClickLabel(ZhCN.Save)
 		pro3Wait(t, d, func() bool { return pro3HasText(d, "Name taken") })
-		if saves != 0 || vals.String("name") != "abc" || !p.Editing("name") {
+		if saves != 0 || vals.Peek().String("name") != "abc" || !p.Editing("name") {
 			t.Fatal("saved despite the async error")
 		}
 		d.Click(eds[0].Center())
 		d.Type("Y")
 		d.ClickLabel(ZhCN.Save)
 		pro3Wait(t, d, func() bool { return !p.Editing("name") })
-		if saves != 1 || vals.String("name") != "abcXY" || calls.Load() != 2 {
-			t.Fatalf("saves %d vals %v calls %d", saves, vals, calls.Load())
+		if saves != 1 || vals.Peek().String("name") != "abcXY" || calls.Load() != 2 {
+			t.Fatalf("saves %d vals %v calls %d", saves, vals.Peek(), calls.Load())
 		}
 	})
 }
@@ -562,11 +563,11 @@ func TestLightFilterCollapse(t *testing.T) {
 			{Key: "c", Label: "Gamma", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "x", Label: "Ex"}}},
 			{Key: "d", Label: "Delta", ValueType: ValueSwitch},
 		}
-		vals := ProValues{}
+		vals := NewSignal[ProValues](ProValues{})
 		var lf *LightFilterW
 		changed := 0
 		d := pro3Driver(th, 900, 500, func(c *Context) {
-			lf = LightFilter(c, fields).Values(&vals).Collapse(2).Show()
+			lf = LightFilter(c, fields).Values(vals).Collapse(2).Show()
 			if lf.Changed() {
 				changed++
 			}
@@ -588,15 +589,15 @@ func TestLightFilterCollapse(t *testing.T) {
 		n := mustNode(t, d, a11y.RoleSwitch, "Delta")
 		d.Click(geom.Rect{X: n.Bounds.X, Y: n.Bounds.Y, W: n.Bounds.W, H: n.Bounds.H}.Center())
 		d.ClickLabel(ZhCN.Confirm)
-		if !vals.Bool("d") || lf.OpenKey() != "" || changed != 1 {
-			t.Fatalf("confirm: %v open %q changed %d", vals, lf.OpenKey(), changed)
+		if !vals.Peek().Bool("d") || lf.OpenKey() != "" || changed != 1 {
+			t.Fatalf("confirm: %v open %q changed %d", vals.Peek(), lf.OpenKey(), changed)
 		}
 		if !pro3HasText(d, locFmt(ZhCN.LightFilter.MoreFmt, 1)) {
 			t.Fatal("count not shown")
 		}
 		d.ClickLabel(ZhCN.LightFilter.More)
 		d.ClickLabel(ZhCN.Clear)
-		if _, ok := vals["d"]; ok {
+		if _, ok := vals.Peek()["d"]; ok {
 			t.Fatal("clear")
 		}
 		if rep := d.AuditNoContrast(); rep.Count(AuditMissingName) != 0 {

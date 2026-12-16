@@ -21,10 +21,10 @@ func benchVirtualTable(scale float32) *Driver {
 			Text: func(i int) string { return strconv.Itoa((i*31 + k*17) % 100000) }})
 	}
 	cols = append(cols, TableColumn{Key: "op", Title: "操作", Width: 90, Fixed: FixedRight, Text: func(i int) string { return "查看" }})
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Table(c, cols, 100000).Selection(&sel).ScrollY(760).Virtual().Show()
+			Table(c, cols, 100000).Selection(sel).ScrollY(760).Virtual().Show()
 		}, layout.Pad(24))
 	}, DriverOptions{Width: 1440, Height: 900, Scale: scale})
 	d.Settle()
@@ -106,10 +106,10 @@ func benchVirtualWrapTable(scale float32) *Driver {
 			Text: func(i int) string { return strconv.Itoa((i*31 + k*17) % 100000) }})
 	}
 	cols = append(cols, TableColumn{Key: "op", Title: "操作", Width: 90, Fixed: FixedRight, Text: func(i int) string { return "查看" }})
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Table(c, cols, 100000).Selection(&sel).ScrollY(760).Virtual().Show()
+			Table(c, cols, 100000).Selection(sel).ScrollY(760).Virtual().Show()
 		}, layout.Pad(24))
 	}, DriverOptions{Width: 1440, Height: 900, Scale: scale})
 	d.Settle()

@@ -9,8 +9,8 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var tableSel = []int{1}
-var tableSort = ui.SortState{Column: "age", Order: ui.SortAsc}
+var tableSel = ui.NewSignal[[]int]([]int{1})
+var tableSort = ui.NewSignal[ui.SortState](ui.SortState{Column: "age", Order: ui.SortAsc})
 
 func init() {
 	gallery.Register(gallery.Page{Name: "Table", Title: "Table 表格", Group: gallery.Display, Order: 1, Width: 1000, Render: func(c *ui.Context) {
@@ -34,7 +34,7 @@ func init() {
 			}},
 			{Key: "op", Title: "操作", Width: 140, Render: func(i int) { ui.Link(c, "邀请"); ui.Link(c, "删除") }},
 		}
-		ui.Table(c, cols, 5).Selection(&tableSel).Sort(&tableSort).Show()
+		ui.Table(c, cols, 5).Selection(tableSel).Sort(tableSort).Show()
 		ui.Column(c, func() {}, layout.H(24))
 		ui.Table(c, cols[:3], 3).Bordered().Striped().Size(ui.Small).Show()
 		ui.Column(c, func() {}, layout.H(24))

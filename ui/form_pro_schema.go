@@ -27,7 +27,7 @@ type SchemaFormW struct {
 	c        *Context
 	schema   []ProField
 	lt       SchemaLayoutType
-	vals     *ProValues
+	vals     *Signal[ProValues]
 	onFinish func(vals ProValues, done func(error))
 	cols     int
 	readonly bool
@@ -56,7 +56,7 @@ func SchemaForm(c *Context, schema []ProField) *SchemaFormW {
 func (s *SchemaFormW) LayoutType(t SchemaLayoutType) *SchemaFormW { s.lt = t; return s }
 
 // Values binds the values (otherwise the shell keeps its own).
-func (s *SchemaFormW) Values(v *ProValues) *SchemaFormW { s.vals = v; return s }
+func (s *SchemaFormW) Values(v *Signal[ProValues]) *SchemaFormW { s.vals = v; return s }
 
 // OnFinish receives the validated values of the form shells; call done
 // (from any goroutine) when saved.

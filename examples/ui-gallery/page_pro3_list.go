@@ -54,13 +54,13 @@ func p3Metas() ui.ProListMetas[p3Project] {
 func init() {
 	pro3Page("ProList", "ProList 高级列表", gallery.Display, 61, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		rows := p3Projects()
-		var sel = []string{"p1"}
-		var sel2 = []string{"p2"}
+		var sel = ui.NewSignal[[]string]([]string{"p1"})
+		var sel2 = ui.NewSignal[[]string]([]string{"p2"})
 		return func(c *ui.Context) {
 				tbDemo(c, "列表模式", "metas 描述标题、副标题、描述、头像、内容和操作；工具栏、可选择、可展开、分页。", func() {
 					ui.ProList(c, rows, p3Metas()).HeaderTitle("项目列表").RowKey(func(r p3Project) string { return r.key }).
 						ToolBar(func() { ui.Button(c, "新建项目").Primary().Icon(icon.Plus) }).
-						Selection(&sel).Pagination(4).
+						Selection(sel).Pagination(4).
 						Expandable(func(c *ui.Context, r p3Project) {
 							ui.Text(c, fmt.Sprintf("%s · 星标 %d · 负责人 %s", r.desc, r.stars, r.owner)).Tertiary()
 						}).Show()
@@ -72,7 +72,7 @@ func init() {
 						Avatar:      func(c *ui.Context, r p3Project) { ui.Avatar(c, string([]rune(r.name)[:1])) },
 						Actions:     func(c *ui.Context, r p3Project) { ui.Link(c, "详情") },
 						Extra:       func(c *ui.Context, r p3Project) { ui.Text(c, fmt.Sprintf("★ %d", r.stars)).Tertiary() },
-					}).Grid(3).RowKey(func(r p3Project) string { return r.key }).Selection(&sel2).Show()
+					}).Grid(3).RowKey(func(r p3Project) string { return r.key }).Selection(sel2).Show()
 				})
 			}, func(d *ui.Driver) {
 				d.ClickLabel("展开")

@@ -42,8 +42,8 @@ func TestProFormCaptchaSendCountdown(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		var cb b4bCaptcha
 		fields := []ProField{cb.field(ProField{})} // CaptchaSeconds 0: Pro countDown default 60
-		vals := ProValues{}
-		d := pro3Driver(th, 700, 400, func(c *Context) { ProForm(c, fields).Values(&vals).Show() })
+		vals := NewSignal[ProValues](ProValues{})
+		d := pro3Driver(th, 700, 400, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
 		if err := d.ClickLabel(ZhCN.LoginForm.GetCode); err != nil {
 			t.Fatal(err)
 		}
@@ -172,12 +172,12 @@ func TestProFormCaptchaTextTimingDefaults(t *testing.T) {
 }
 
 func TestProFormSegmentedConfiguration(t *testing.T) {
-	vals := ProValues{"mode": "a"}
+	vals := NewSignal[ProValues](ProValues{"mode": "a"})
 	fields := []ProField{{Key: "mode", Label: "Mode", ValueType: ValueSegmented,
 		ValueEnum: []ProEnum{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta", Disabled: true}, {Value: "c", Label: "Gamma"}},
 		Segmented: func(w *SegmentedW) { w.ItemRender(func(o Option, _ bool) { Text(w.c, "custom "+o.Label) }) },
 	}}
-	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 400, func(c *Context) { ProForm(c, fields).Values(&vals).Show() })
+	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 400, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
 	d.EnableAccessibility()
 	d.Frame()
 	g := mustNode(t, d, a11y.RoleRadioGroup, "Mode")
@@ -185,16 +185,16 @@ func TestProFormSegmentedConfiguration(t *testing.T) {
 		t.Fatal("custom content missing")
 	}
 	d.ClickLabel("custom Beta")
-	if vals.String("mode") != "a" {
+	if vals.Peek().String("mode") != "a" {
 		t.Fatal("disabled option selected")
 	}
 	d.PerformAction(g.ID, a11y.Focus, "")
 	d.Frame()
 	d.Key(input.KeyRight, 0)
-	if vals.String("mode") != "c" {
-		t.Fatalf("keyboard did not skip disabled: %v", vals)
+	if vals.Peek().String("mode") != "c" {
+		t.Fatalf("keyboard did not skip disabled: %v", vals.Peek())
 	}
-	vals["mode"] = "a"
+	vals.Peek()["mode"] = "a"
 	d.Settle()
 	if mustNode(t, d, a11y.RoleRadio, "Alpha").States&a11y.Checked == 0 {
 		t.Fatal("external value not reflected")
@@ -204,7 +204,7 @@ func TestProFormSegmentedConfiguration(t *testing.T) {
 	if !pro3HasText(d, "Alpha") {
 		t.Fatal("readonly did not map label")
 	}
-	vals["mode"] = "unknown"
+	vals.Peek()["mode"] = "unknown"
 	d.Settle()
 	if !pro3HasText(d, "unknown") {
 		t.Fatal("unknown readonly value lost")
@@ -241,14 +241,14 @@ func TestProFormQueryNarrowKeepsOneField(t *testing.T) {
 
 func TestProFormCaptchaPhoneValidation(t *testing.T) {
 	var cb b4bCaptcha
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	fields := []ProField{{Key: "phone", Label: "Phone", Required: true}, cb.field(ProField{Captcha: &ProFieldCaptcha{PhoneKey: "phone"}})}
-	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(&vals).Show() })
+	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
 	d.ClickLabel(ZhCN.LoginForm.GetCode)
 	if len(cb.sent) != 0 {
 		t.Fatal("sent without valid phone")
 	}
-	vals["phone"] = "13800000000"
+	vals.Peek()["phone"] = "13800000000"
 	d.Settle()
 	d.ClickLabel(ZhCN.LoginForm.GetCode)
 	if len(cb.sent) != 1 || cb.sent[0].String("phone") != "13800000000" {
@@ -267,19 +267,19 @@ func TestProFormV3SubmitterOrder(t *testing.T) {
 
 func TestProFormModalPreservesValues(t *testing.T) {
 	open := NewSignal[bool](true)
-	vals := ProValues{"a": "original"}
+	vals := NewSignal[ProValues](ProValues{"a": "original"})
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
-		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).Show()
+		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(vals).Show()
 	})
-	if vals.String("a") != "original" {
+	if vals.Peek().String("a") != "original" {
 		t.Fatal("initial controlled values discarded")
 	}
-	vals["a"] = "edited"
+	vals.Peek()["a"] = "edited"
 	open.Set(false)
 	d.Settle()
 	open.Set(true)
 	d.Settle()
-	if vals.String("a") != "edited" {
+	if vals.Peek().String("a") != "edited" {
 		t.Fatal("reopening discarded values")
 	}
 }
@@ -296,10 +296,10 @@ func TestProFormB4ThemesAndLocales(t *testing.T) {
 		t.Run(th.name, func(t *testing.T) {
 			for _, loc := range []*Locale{EnUS, ZhCN, ZhTW, Ja} {
 				var cb b4bCaptcha
-				vals := ProValues{"mode": "a"}
+				vals := NewSignal[ProValues](ProValues{"mode": "a"})
 				fields := []ProField{cb.field(ProField{}), {Key: "mode", Label: "Mode", ValueType: ValueSegmented, ValueEnum: []ProEnum{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta"}}}}
 				d := pro3Driver(th.f, 700, 500, func(c *Context) {
-					ConfigProvider(c).Locale(loc).Body(func() { ProForm(c, fields).Values(&vals).Show() })
+					ConfigProvider(c).Locale(loc).Body(func() { ProForm(c, fields).Values(vals).Show() })
 				})
 				d.EnableAccessibility()
 				d.Frame()
@@ -336,25 +336,25 @@ func TestProFormCaptchaGlobalDisabledAndReadonly(t *testing.T) {
 
 func TestProFormModalDestroyOnHidden(t *testing.T) {
 	open := NewSignal[bool](true)
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
-		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(&vals).DestroyOnHidden(true).Show()
+		ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}}).Values(vals).DestroyOnHidden(true).Show()
 	})
-	vals["a"] = "edited"
+	vals.Peek()["a"] = "edited"
 	open.Set(false)
 	d.Settle()
 	open.Set(true)
 	d.Settle()
-	if vals.String("a") != "" {
+	if vals.Peek().String("a") != "" {
 		t.Fatal("destroyOnHidden did not reset")
 	}
 }
 
 func TestProFormCaptchaPhoneAfterCaptcha(t *testing.T) {
 	var cb b4bCaptcha
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	fields := []ProField{cb.field(ProField{Captcha: &ProFieldCaptcha{PhoneKey: "phone"}}), {Key: "phone", Label: "Phone", Required: true}}
-	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(&vals).Show() })
+	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
 	d.ClickLabel(ZhCN.LoginForm.GetCode)
 	if len(cb.sent) != 0 {
 		t.Fatal("sent before later phone field validated")
@@ -365,16 +365,16 @@ func TestProFormCaptchaAsyncPhoneIntent(t *testing.T) {
 	for _, mode := range []string{"success", "failure", "changed"} {
 		t.Run(mode, func(t *testing.T) {
 			var cb b4bCaptcha
-			vals := ProValues{"phone": "first"}
+			vals := NewSignal[ProValues](ProValues{"phone": "first"})
 			var checks []func(string)
 			fields := []ProField{cb.field(ProField{Captcha: &ProFieldCaptcha{PhoneKey: "phone"}}), {Key: "phone", Label: "Phone", AsyncValidate: func(_ any, done func(string)) { checks = append(checks, done) }}}
-			d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(&vals).Show() })
+			d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 500, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
 			d.ClickLabel(ZhCN.LoginForm.GetCode)
 			if len(cb.sent) != 0 || len(checks) == 0 {
 				t.Fatal("did not await phone validation")
 			}
 			if mode == "changed" {
-				vals["phone"] = "second"
+				vals.Peek()["phone"] = "second"
 				d.Settle()
 			}
 			msg := ""
@@ -397,7 +397,7 @@ func TestProFormCaptchaAsyncPhoneIntent(t *testing.T) {
 func TestProFormModalDestroyRestoresInitial(t *testing.T) {
 	for _, drawer := range []bool{false, true} {
 		open := NewSignal[bool](true)
-		vals := ProValues{"a": "original"}
+		vals := NewSignal[ProValues](ProValues{"a": "original"})
 		d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
 			var m *ModalFormW
 			if drawer {
@@ -405,19 +405,19 @@ func TestProFormModalDestroyRestoresInitial(t *testing.T) {
 			} else {
 				m = ModalForm(c, open, "Edit", []ProField{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta", Initial: "default"}})
 			}
-			m.Values(&vals).DestroyOnHidden(true).Show()
+			m.Values(vals).DestroyOnHidden(true).Show()
 		})
-		if vals.String("a") != "original" {
+		if vals.Peek().String("a") != "original" {
 			t.Fatal("first open discarded controlled initial values")
 		}
-		vals["a"] = "edited"
-		vals["b"] = "changed"
+		vals.Peek()["a"] = "edited"
+		vals.Peek()["b"] = "changed"
 		open.Set(false)
 		d.Settle()
 		open.Set(true)
 		d.Settle()
-		if vals.String("a") != "original" || vals.String("b") != "default" {
-			t.Fatalf("destroy failed to restore initial values: %v", vals)
+		if vals.Peek().String("a") != "original" || vals.Peek().String("b") != "default" {
+			t.Fatalf("destroy failed to restore initial values: %v", vals.Peek())
 		}
 	}
 }

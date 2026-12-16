@@ -48,16 +48,16 @@ func fpMoreValues(now time.Time) ui.ProValues {
 func init() {
 	fpPage("ProFormReadonly", "ProForm 只读模式", 31, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		readonly := ui.NewSignal[bool](true)
-		vals := ui.ProValues{"name": "TradeCode 99", "owner": "qll", "amount": 12800.0, "province": "zj", "city": "hz",
+		vals := ui.NewSignal[ui.ProValues](ui.ProValues{"name": "TradeCode 99", "owner": "qll", "amount": 12800.0, "province": "zj", "city": "hz",
 			"deadline": time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), "tags": []string{"core", "beta"}, "status": "online",
-			"budgetMax": 20000.0, "notify": true, "desc": "灰度期间每日巡检。"}
+			"budgetMax": 20000.0, "notify": true, "desc": "灰度期间每日巡检。"})
 		return func(c *ui.Context) {
 			tbDemo(c, "Readonly 整表只读 · ProField.Readonly 单字段只读", "只读时每个字段按 valueType 显示格式化后的值（金额、日期、选项标签、开关文字…），不做校验、不显示提交按钮；取消勾选回到编辑态，其中“规则名称”设了 Readonly 仍保持只读。", func() {
 				ui.Checkbox(c, "只读", readonly)
 				ui.Gap(c, 12)
 				fields := fpRuleFields()
 				fields[0].Readonly = true
-				ui.ProForm(c, fields).Columns(2).Values(&vals).Readonly(readonly.Get(c)).Show()
+				ui.ProForm(c, fields).Columns(2).Values(vals).Readonly(readonly.Get(c)).Show()
 			})
 		}, nil
 	})
@@ -65,7 +65,7 @@ func init() {
 	fpPage("SchemaForm", "SchemaForm 统一入口（layoutType、formList）", 37, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
 		lt := ui.NewSignal[string](string(ui.SchemaLayoutForm))
 		open := ui.NewSignal[bool](false)
-		vals := ui.ProValues{"members": []ui.ProValues{{"name": "曲丽丽", "role": "owner"}}}
+		vals := ui.NewSignal[ui.ProValues](ui.ProValues{"members": []ui.ProValues{{"name": "曲丽丽", "role": "owner"}}})
 		schema := []ui.ProField{
 			{Key: "name", Label: "规则名称", Group: "基本信息", Required: true, Span: 12},
 			{Key: "status", Label: "状态", Group: "基本信息", ValueType: ui.ValueSelect, ValueEnum: fpStatus, Span: 12},
@@ -92,14 +92,15 @@ func init() {
 						open.Set(true)
 					}
 				}, layout.Gap(12), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16}))
-				ui.SchemaForm(c, schema).LayoutType(ui.SchemaLayoutType(lt.Get(c))).Columns(2).Values(&vals).
+				ui.SchemaForm(c, schema).LayoutType(ui.SchemaLayoutType(lt.Get(c))).Columns(2).Values(vals).
 					Open(open).Title("编辑规则").Width(720).Show()
 			})
 		}, nil
 	})
 
 	p2ePage("ProFieldMore", "ProField 更多值类型与单独渲染", gallery.Form, "ProForm", 36, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		var vals, view ui.ProValues
+		var vals = ui.NewSignal[ui.ProValues](nil)
+		var view = ui.NewSignal[ui.ProValues](nil)
 		mode := ui.NewSignal[string](string(ui.ProFieldRead))
 		var price, quarter, seen any = 12800.5, time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), nil
 		type job struct {
@@ -109,17 +110,18 @@ func init() {
 		}
 		jobs := []job{{"构建", 95, "go build ./..."}, {"测试", 1840, "go test ./ui/"}, {"截图", 7260, "go run ./examples/ui-gallery"}}
 		return func(c *ui.Context) {
-			if vals == nil {
-				vals, view = fpMoreValues(c.Now()), fpMoreValues(c.Now())
+			if vals.Get(c) == nil {
+				vals.Set(fpMoreValues(c.Now()))
+				view.Set(fpMoreValues(c.Now()))
 				seen = c.Now().Add(-3 * time.Hour)
 			}
 			tbDemo(c, "新增 valueType：编辑与只读", "dateWeek / dateMonth / dateQuarter / dateYear 用对应粒度的 DatePicker；dateTimeRange 带时间；image / avatar 用单图上传卡；second 时长；fromNow 相对时间；code / jsonCode 用多行输入（JSON 自动校验）；captcha 带“获取验证码”倒计时。下方是同一组值在 ProDescriptions 里的只读展示。", func() {
-				ui.ProForm(c, fpMoreFields()).Columns(2).Values(&vals).NoReset().Show()
+				ui.ProForm(c, fpMoreFields()).Columns(2).Values(vals).NoReset().Show()
 				var items []ui.ProDescItem
 				for _, fd := range fpMoreFields() {
 					items = append(items, ui.ProDescItem{Key: fd.Key, Label: fd.Label, ValueType: fd.ValueType})
 				}
-				ui.ProDescriptions(c, items).Column(2).Bordered().DataSource(&view).Show()
+				ui.ProDescriptions(c, items).Column(2).Bordered().DataSource(view).Show()
 			})
 			tbDemo(c, "ProFieldOf 单独渲染", "不放进表单也能按 valueType 渲染一个值；Mode 在 read / edit 之间切换。", func() {
 				ui.Segmented(c, mode, []ui.Option{{Label: "只读 read", Value: string(ui.ProFieldRead)}, {Label: "编辑 edit", Value: string(ui.ProFieldEdit)}})

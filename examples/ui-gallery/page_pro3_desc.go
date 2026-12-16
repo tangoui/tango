@@ -41,7 +41,7 @@ func init() {
 				})
 				tbDemo(c, "无边框 · 中等尺寸", "未设 Column 时：xs 1 列、sm 2 列、md 起 3 列。", func() {
 					ui.ProDescriptions(c, p3DescItems()[:6]).Size(ui.Middle).
-						DataSource(ptrVals(ui.ProValues(p3DescData()))).Show()
+						DataSource(ui.NewSignal(ui.ProValues(p3DescData()))).Show()
 				})
 			}, func(d *ui.Driver) {
 				for i := 0; i < 50; i++ {
@@ -56,5 +56,3 @@ func init() {
 			}
 	})
 }
-
-func ptrVals(v ui.ProValues) *ui.ProValues { return &v }

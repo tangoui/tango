@@ -78,12 +78,12 @@ func localeDataPage(l *ui.Locale) func(c *ui.Context) {
 				}, layout.Gap(24), layout.AlignItems(layout.AlignStart))
 				items := []ui.TransferItem{{Key: "k1", Title: "Alpha"}, {Key: "k2", Title: "Beta"}, {Key: "k3", Title: "Gamma"}}
 				ui.Transfer(c, items, s.target).Searchable()
-				filters := map[string][]string{}
+				filters := ui.UseSignal[map[string][]string](c, map[string][]string{})
 				cols := []ui.TableColumn{
 					{Key: "name", Title: "Name", Sortable: true, Text: func(int) string { return "" }},
 					{Key: "city", Title: "City", Filters: ui.Opts("Paris", "Tokyo"), Text: func(int) string { return "" }},
 				}
-				ui.Column(c, func() { ui.Table(c, cols, 0).Filters(&filters).Show() }, layout.W(560))
+				ui.Column(c, func() { ui.Table(c, cols, 0).Filters(filters).Show() }, layout.W(560))
 				ui.Row(c, func() {
 					ui.Empty(c)
 					ui.Empty(c).Simple()

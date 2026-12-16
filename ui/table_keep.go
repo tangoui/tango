@@ -36,7 +36,7 @@ func (f *tblFrame) keepRows() []int {
 	}
 	var keys []string
 	if f.t.editRows != nil {
-		keys = append(keys, *f.t.editRows...)
+		keys = append(keys, f.t.editRows.Get(f.c)...)
 	}
 	if e := &f.st.edit; e.on {
 		keys = append(keys, e.key)

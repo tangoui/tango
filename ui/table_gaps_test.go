@@ -196,11 +196,11 @@ type tcNode struct {
 
 var tcNodes = []tcNode{{"root", []int{1, 2}}, {"a", []int{3, 4}}, {"b", nil}, {"a1", nil}, {"a2", nil}}
 
-func tcTable(sel *[]int, strict bool, out **TableW) func(c *Context) {
+func tcTable(sel *Signal[[]int], strict bool, out **TableW) func(c *Context) {
 	return func(c *Context) {
 		cols := []TableColumn{{Key: "name", Title: "名称", Text: func(i int) string { return tcNodes[i].name }}}
 		tb := Table(c, cols, len(tcNodes)).Tree([]int{0}, func(i int) []int { return tcNodes[i].kids }).
-			TreeOpenKeys(&[]string{"0", "1"}).Selection(sel)
+			TreeOpenKeys(NewSignal[[]string]([]string{"0", "1"})).Selection(sel)
 		if strict {
 			tb.CheckStrictly()
 		} else {
@@ -218,38 +218,38 @@ func clickRowCheck(t *testing.T, d *Driver, key string) {
 }
 
 func TestTableTreeCheckLinked(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
-	d := tblDriver(tcTable(&sel, false, &tb))
+	d := tblDriver(tcTable(sel, false, &tb))
 	clickRowCheck(t, d, "3") // a1
-	if fmt.Sprint(sel) != "[3]" {
-		t.Fatalf("a1: %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[3]" {
+		t.Fatalf("a1: %v", sel.Peek())
 	}
 	st := tb.fr
 	if !st.half[1] || !st.half[0] {
 		t.Fatalf("parents not half-checked: %v", st.half)
 	}
 	clickRowCheck(t, d, "4") // a2: a becomes checked
-	if !hasInt(sel, 1) || hasInt(sel, 0) {
-		t.Fatalf("a not checked by its children: %v", sel)
+	if !hasInt(sel.Peek(), 1) || hasInt(sel.Peek(), 0) {
+		t.Fatalf("a not checked by its children: %v", sel.Peek())
 	}
 	clickRowCheck(t, d, "0") // root checks everything
-	if len(sel) != 5 {
-		t.Fatalf("root: %v", sel)
+	if len(sel.Peek()) != 5 {
+		t.Fatalf("root: %v", sel.Peek())
 	}
 	clickRowCheck(t, d, "1") // uncheck a: a, a1, a2 and root go
-	if fmt.Sprint(sel) != "[2]" {
-		t.Fatalf("uncheck a: %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[2]" {
+		t.Fatalf("uncheck a: %v", sel.Peek())
 	}
 }
 
 func TestTableTreeCheckStrictly(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	var tb *TableW
-	d := tblDriver(tcTable(&sel, true, &tb))
+	d := tblDriver(tcTable(sel, true, &tb))
 	clickRowCheck(t, d, "1")
-	if fmt.Sprint(sel) != "[1]" {
-		t.Fatalf("strict: %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[1]" {
+		t.Fatalf("strict: %v", sel.Peek())
 	}
 	if tb.fr.linked {
 		t.Fatal("linkage active with CheckStrictly")

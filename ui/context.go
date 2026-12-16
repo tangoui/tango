@@ -551,7 +551,7 @@ func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interactio
 func (c *Context) SetFocus(id ID) {
 	c.checkThread()
 	if c.changeFocus(id) {
-		c.invalid = true
+		c.touch()
 	}
 }
 

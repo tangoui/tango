@@ -199,7 +199,7 @@ func TestProDescriptionsResponsiveColumns(t *testing.T) {
 				t.Run(themeCase.name, func(t *testing.T) {
 					d := pro3Driver(func() *theme.Theme { return themeCase.th }, tc.width, 300, func(c *Context) {
 						ProDescriptions(c, []ProDescItem{{Key: "one", Label: "One"}, {Key: "two", Label: "Two"}}).
-							DataSource(&ProValues{"one": "A", "two": "B"}).
+							DataSource(NewSignal[ProValues](ProValues{"one": "A", "two": "B"})).
 							Column(3).ColumnAt(XS, 1).ColumnAt(MD, 3).Show()
 					})
 					one, _ := d.FindText("A")
@@ -231,14 +231,14 @@ func pro3SameRow(t *testing.T, d *Driver, a, b string) bool {
 func TestDescriptionsDefaultColumnMap(t *testing.T) {
 	items := []DescItem{{Label: "L1", Value: "A"}, {Label: "L2", Value: "B"}, {Label: "L3", Value: "C"}}
 	pitems := []ProDescItem{{Key: "a", Label: "L1"}, {Key: "b", Label: "L2"}, {Key: "c", Label: "L3"}}
-	src := ProValues{"a": "A", "b": "B", "c": "C"}
+	src := NewSignal[ProValues](ProValues{"a": "A", "b": "B", "c": "C"})
 	for _, tc := range []struct {
 		width  float32
 		ab, bc bool // A/B and B/C on one row
 	}{{500, false, false}, {700, true, false}, {1300, true, true}} {
 		for name, page := range map[string]func(c *Context){
 			"base": func(c *Context) { Descriptions(c, items) },
-			"pro":  func(c *Context) { ProDescriptions(c, pitems).DataSource(&src).Show() },
+			"pro":  func(c *Context) { ProDescriptions(c, pitems).DataSource(src).Show() },
 		} {
 			d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, tc.width, 400, page)
 			if ab, bc := pro3SameRow(t, d, "A", "B"), pro3SameRow(t, d, "B", "C"); ab != tc.ab || bc != tc.bc {
@@ -249,7 +249,7 @@ func TestDescriptionsDefaultColumnMap(t *testing.T) {
 	mapDef := Props{"column": map[Breakpoint]int{XS: 1, MD: 2}}
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 1300, 400, func(c *Context) {
 		ConfigProvider(c).Defaults("ProDescriptions", mapDef).Body(func() {
-			ProDescriptions(c, pitems).DataSource(&src).Show()
+			ProDescriptions(c, pitems).DataSource(src).Show()
 		})
 	})
 	if !pro3SameRow(t, d, "A", "B") || pro3SameRow(t, d, "B", "C") {
@@ -257,7 +257,7 @@ func TestDescriptionsDefaultColumnMap(t *testing.T) {
 	}
 	d = pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 1300, 400, func(c *Context) {
 		ConfigProvider(c).Defaults("ProDescriptions", mapDef).Body(func() {
-			ProDescriptions(c, pitems).DataSource(&src).Column(3).Show()
+			ProDescriptions(c, pitems).DataSource(src).Column(3).Show()
 		})
 	})
 	if !pro3SameRow(t, d, "B", "C") {
@@ -273,7 +273,7 @@ func TestProDescriptionsA11y(t *testing.T) {
 		t.Run(themeCase.name, func(t *testing.T) {
 			d := pro3Driver(func() *theme.Theme { return themeCase.th }, 800, 300, func(c *Context) {
 				ProDescriptions(c, []ProDescItem{{Key: "name", Label: "Name"}, {Key: "state", Label: "State", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "on", Label: "Online"}}}}).
-					Title("Details").DataSource(&ProValues{"name": "Ada", "state": "on"}).Show()
+					Title("Details").DataSource(NewSignal[ProValues](ProValues{"name": "Ada", "state": "on"})).Show()
 			})
 			d.EnableAccessibility()
 			d.Frame()
@@ -312,12 +312,12 @@ func pro3Metas() ProListMetas[pro3Row] {
 func TestProListSelectExpandPaginate(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		rows := pro3Rows(7)
-		var sel []string
+		var sel = NewSignal[[]string](nil)
 		var p *ProListW[pro3Row]
 		d := pro3Driver(th, 900, 900, func(c *Context) {
 			p = ProList(c, rows, pro3Metas()).HeaderTitle("Projects").RowKey(func(r pro3Row) string { return r.id }).
 				ToolBar(func() { Button(c, "New").Primary() }).
-				Selection(&sel).Pagination(3).
+				Selection(sel).Pagination(3).
 				Expandable(func(c *Context, r pro3Row) { Text(c, "detail of "+r.name) }).Show()
 		})
 		for _, s := range []string{"Projects", "New", "Item 0", "Desc 2", "tag-k1", "open-k2"} {
@@ -330,8 +330,8 @@ func TestProListSelectExpandPaginate(t *testing.T) {
 		}
 		// The checkbox sits left of the title block.
 		d.Click(pro3CheckboxLeftOf(d, "Item 1").Center())
-		if len(sel) != 1 || sel[0] != "k1" {
-			t.Fatalf("selection %v", sel)
+		if len(sel.Peek()) != 1 || sel.Peek()[0] != "k1" {
+			t.Fatalf("selection %v", sel.Peek())
 		}
 		if !pro3HasText(d, ZhCN.Selected(1)) {
 			t.Fatal("selection bar missing")
@@ -349,7 +349,7 @@ func TestProListSelectExpandPaginate(t *testing.T) {
 			t.Fatalf("page %d", p.Page())
 		}
 		d.ClickLabel(ZhCN.ProTable.ClearSelection)
-		if len(sel) != 0 {
+		if len(sel.Peek()) != 0 {
 			t.Fatal("clear selection")
 		}
 	})
@@ -358,10 +358,10 @@ func TestProListSelectExpandPaginate(t *testing.T) {
 func TestProListGridAndLoading(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		rows := pro3Rows(4)
-		var sel []string
+		var sel = NewSignal[[]string](nil)
 		loading := true
 		d := pro3Driver(th, 900, 700, func(c *Context) {
-			ProList(c, rows, pro3Metas()).Grid(2).Selection(&sel).Loading(loading).
+			ProList(c, rows, pro3Metas()).Grid(2).Selection(sel).Loading(loading).
 				RowKey(func(r pro3Row) string { return r.id }).Show()
 		})
 		r0, _ := d.FindText("Item 0")
@@ -375,12 +375,12 @@ func TestProListGridAndLoading(t *testing.T) {
 		// Clicking the card body (its description) toggles the selection.
 		r, _ := d.FindText("Desc 2")
 		d.Click(r.Center())
-		if len(sel) != 1 || sel[0] != "k2" {
-			t.Fatalf("card selection %v", sel)
+		if len(sel.Peek()) != 1 || sel.Peek()[0] != "k2" {
+			t.Fatalf("card selection %v", sel.Peek())
 		}
 		d.Click(r.Center())
-		if len(sel) != 0 {
-			t.Fatalf("card deselect %v", sel)
+		if len(sel.Peek()) != 0 {
+			t.Fatalf("card deselect %v", sel.Peek())
 		}
 	})
 }
@@ -412,11 +412,11 @@ var pro3FilterFields = []ProField{
 
 func TestLightFilterPickConfirmClear(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		var vals ProValues
+		var vals = NewSignal[ProValues](nil)
 		changes := 0
 		var lf *LightFilterW
 		d := pro3Driver(th, 900, 500, func(c *Context) {
-			lf = LightFilter(c, pro3FilterFields).Values(&vals).Show()
+			lf = LightFilter(c, pro3FilterFields).Values(vals).Show()
 			if lf.Changed() {
 				changes++
 			}
@@ -436,12 +436,12 @@ func TestLightFilterPickConfirmClear(t *testing.T) {
 		if lf.OpenKey() != "status" {
 			t.Fatal("picking an option closed the popup")
 		}
-		if vals.String("status") != "" {
+		if vals.Peek().String("status") != "" {
 			t.Fatal("value applied before confirm")
 		}
 		d.ClickLabel(ZhCN.Confirm)
-		if vals.String("status") != "b" || lf.OpenKey() != "" || changes != 1 {
-			t.Fatalf("confirm: %v open=%q changes=%d", vals, lf.OpenKey(), changes)
+		if vals.Peek().String("status") != "b" || lf.OpenKey() != "" || changes != 1 {
+			t.Fatalf("confirm: %v open=%q changes=%d", vals.Peek(), lf.OpenKey(), changes)
 		}
 		if !pro3HasText(d, "Beta") || lf.Params()["status"] != "b" {
 			t.Fatal("pill value")
@@ -452,23 +452,23 @@ func TestLightFilterPickConfirmClear(t *testing.T) {
 		d.Click(eds2[len(eds2)-1].Center())
 		d.Type("foo")
 		d.Click(geom.Pt(880, 480))
-		if lf.OpenKey() != "" || vals.String("name") != "" {
-			t.Fatalf("dismiss: %v", vals)
+		if lf.OpenKey() != "" || vals.Peek().String("name") != "" {
+			t.Fatalf("dismiss: %v", vals.Peek())
 		}
 		// The clear icon on a filled pill removes its value.
 		if err := d.ClickLabel(locFmt(ZhCN.LightFilter.ClearFmt, "State")); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := vals["status"]; ok || changes != 2 {
-			t.Fatalf("clear: %v", vals)
+		if _, ok := vals.Peek()["status"]; ok || changes != 2 {
+			t.Fatalf("clear: %v", vals.Peek())
 		}
 		// Clear inside the popup.
-		vals["name"] = "bar"
+		vals.Peek()["name"] = "bar"
 		d.Settle()
 		d.ClickLabel("Keyword")
 		d.ClickLabel(ZhCN.Clear)
-		if _, ok := vals["name"]; ok || lf.OpenKey() != "" {
-			t.Fatalf("popup clear: %v", vals)
+		if _, ok := vals.Peek()["name"]; ok || lf.OpenKey() != "" {
+			t.Fatalf("popup clear: %v", vals.Peek())
 		}
 	})
 }
@@ -667,7 +667,7 @@ func TestLoginFormPage(t *testing.T) {
 
 func TestProFormFieldSetInProForm(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		var vals ProValues
+		var vals = NewSignal[ProValues](nil)
 		var pf *ProFormW
 		var done ProValues
 		d := pro3Driver(th, 800, 500, func(c *Context) {
@@ -683,7 +683,7 @@ func TestProFormFieldSetInProForm(t *testing.T) {
 						return ""
 					}}),
 			}
-			pf = ProForm(c, fields).Values(&vals).Horizontal().
+			pf = ProForm(c, fields).Values(vals).Horizontal().
 				OnFinish(func(v ProValues, d func(error)) { done = v; d(nil) }).Show()
 		})
 		if !pro3HasText(d, "~") {
@@ -706,7 +706,7 @@ func TestProFormFieldSetInProForm(t *testing.T) {
 		pf.Submit()
 		d.Settle()
 		if done != nil || !pro3HasText(d, "min must not exceed max") {
-			t.Fatalf("cross check: %v", vals)
+			t.Fatalf("cross check: %v", vals.Peek())
 		}
 		d.Click(eds[1].Center())
 		d.Type("0") // 50
@@ -826,10 +826,10 @@ func TestPro3LocaleKeys(t *testing.T) {
 // Enter opens the popup with focus inside, Esc closes it and focus returns
 // to the pill.
 func TestPro3A11yLightFilterKeyboard(t *testing.T) {
-	vals := ProValues{"status": "b"}
+	vals := NewSignal[ProValues](ProValues{"status": "b"})
 	var lf *LightFilterW
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 500, func(c *Context) {
-		lf = LightFilter(c, pro3FilterFields).Values(&vals).Show()
+		lf = LightFilter(c, pro3FilterFields).Values(vals).Show()
 	})
 	d.EnableAccessibility()
 	if _, ok := d.A11yFind(a11y.RoleButton, locFmt(ZhCN.LightFilter.PillFmt, "State", "Beta")); !ok {
@@ -876,12 +876,13 @@ func TestPro3A11yProList(t *testing.T) {
 	type row struct{ k, name string }
 	rows := []row{{"a", "Alpha"}, {"b", "Beta"}}
 	metas := ProListMetas[row]{Title: func(r row) string { return r.name }}
-	var sel, sel2 []string
+	var sel = NewSignal[[]string](nil)
+	var sel2 = NewSignal[[]string](nil)
 	var clicked []string
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 700, func(c *Context) {
-		ProList(c, rows, metas).RowKey(func(r row) string { return r.k }).Selection(&sel).
+		ProList(c, rows, metas).RowKey(func(r row) string { return r.k }).Selection(sel).
 			OnItemClick(func(r row) { clicked = append(clicked, r.k) }).Show()
-		ProList(c, rows, metas).RowKey(func(r row) string { return r.k }).Selection(&sel2).Grid(2).Show()
+		ProList(c, rows, metas).RowKey(func(r row) string { return r.k }).Selection(sel2).Grid(2).Show()
 	})
 	d.EnableAccessibility()
 	if got := len(d.A11yFindAll(a11y.RoleCheckbox, "Alpha")); got != 2 {
@@ -917,8 +918,8 @@ func TestPro3A11yProList(t *testing.T) {
 		t.Fatalf("card focus: %+v", f)
 	}
 	d.Key(input.KeySpace, 0)
-	if len(sel2) != 1 || sel2[0] != "a" {
-		t.Fatalf("Space on card: %v", sel2)
+	if len(sel2.Peek()) != 1 || sel2.Peek()[0] != "a" {
+		t.Fatalf("Space on card: %v", sel2.Peek())
 	}
 	if n := d.A11yFindAll(a11y.RoleListItem, "Alpha")[1]; !n.States.Has(a11y.Selected) {
 		t.Fatalf("card not selected: %+v", n)

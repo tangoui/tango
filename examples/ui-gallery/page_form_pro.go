@@ -45,11 +45,11 @@ func fpRuleFields() []ui.ProField {
 
 func init() {
 	fpPage("ProForm", "ProForm 高级表单", 30, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		var vals ui.ProValues
+		var vals = ui.NewSignal[ui.ProValues](nil)
 		var saved int
 		return func(c *ui.Context) {
 				tbDemo(c, "根据字段定义渲染", "值类型与 ProTable 共用一套（text/select/money/date/radioButton/checkbox/switch/textarea…）；两列栅格；Request 异步初始值；OnFinish 异步提交时按钮转圈；提交失败自动滚动到第一个错误字段。", func() {
-					pf := ui.ProForm(c, fpRuleFields()).Columns(2).Values(&vals).
+					pf := ui.ProForm(c, fpRuleFields()).Columns(2).Values(vals).
 						Request(func(done func(ui.ProValues, error)) {
 							done(ui.ProValues{"name": "TradeCode 99", "owner": "qll", "amount": 12800.0, "province": "zj", "city": "hz",
 								"deadline": time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), "tags": []string{"core"}, "budgetMax": 8000.0}, nil)

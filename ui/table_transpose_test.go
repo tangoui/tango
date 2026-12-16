@@ -169,13 +169,13 @@ func TestTableTransposeA11y(t *testing.T) {
 // TestTableTransposeDisabled: features addressing records as rows render
 // nothing on a transposed table and report no change.
 func TestTableTransposeDisabled(t *testing.T) {
-	var sel []int
-	var sort SortState
-	filt := map[string][]string{}
-	exp := []string{"0"}
+	var sel = NewSignal[[]int](nil)
+	var sort = NewSignal[SortState](*new(SortState))
+	filt := NewSignal[map[string][]string](map[string][]string{})
+	exp := NewSignal[[]string]([]string{"0"})
 	page := NewSignal[int](1)
 	size := NewSignal[int](2)
-	cs := TableColumnState{}
+	cs := NewSignal[TableColumnState](TableColumnState{})
 	var tw *TableW
 	d := g6Driver(LTR, func(c *Context) {
 		cols := tpCols(c)
@@ -184,12 +184,12 @@ func TestTableTransposeDisabled(t *testing.T) {
 		cols[1].Editor = &TableEditor{Set: func(int, string) {}}
 		cols[0].Wrap = true
 		tw = Table(c, cols, 5).Transposed().TransposedHeader(tpRecTitle).
-			Selection(&sel).Sort(&sort).Filters(&filt).
-			Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(&exp).
+			Selection(sel).Sort(sort).Filters(filt).
+			Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(exp).
 			Tree([]int{0}, func(int) []int { return nil }).
 			Span(func(TableSpan) (int, int) { return 2, 2 }).
 			Summary(func(string, []int) string { return "SUM" }).
-			DragSort(func(int, int) {}).Resizable().ColumnState(&cs).
+			DragSort(func(int, int) {}).Resizable().ColumnState(cs).
 			Pagination(page, size).Virtual().ScrollY(300).Show()
 	})
 	d.EnableAccessibility()
@@ -219,7 +219,7 @@ func TestTableTransposeDisabled(t *testing.T) {
 	// Clicking a header title does not sort.
 	d.Click(g6Rect(t, d, "R1").Center())
 	d.Settle()
-	if tw.SortChanged() || sort.Order != SortNone || tw.SelectionChanged() || tw.PageChanged() {
+	if tw.SortChanged() || sort.Peek().Order != SortNone || tw.SelectionChanged() || tw.PageChanged() {
 		t.Fatal("disabled feature reported a change")
 	}
 	if got := tw.DisplayedRows(); len(got) != 5 || got[4] != 4 {

@@ -545,7 +545,7 @@ pkg github.com/tangoui/tango/ui, func ProFormat(string, []ProEnum, any) string
 pkg github.com/tangoui/tango/ui, func ProFormatLocale(*Locale, string, []ProEnum, any) string
 pkg github.com/tangoui/tango/ui, func ProLayout(*Context, ProLayoutConfig, func())
 pkg github.com/tangoui/tango/ui, func ProList[T any](*Context, []T, ProListMetas[T]) *ProListW[T]
-pkg github.com/tangoui/tango/ui, func ProSettingsProvider(*Context, *ProSettings, func())
+pkg github.com/tangoui/tango/ui, func ProSettingsProvider(*Context, *Signal[ProSettings], func())
 pkg github.com/tangoui/tango/ui, func ProSkeleton(*Context, string) *ProSkeletonW
 pkg github.com/tangoui/tango/ui, func ProStatistic(*Context, string) *ProStatisticW
 pkg github.com/tangoui/tango/ui, func ProTable[T any](*Context, []ProColumn[T]) *ProTableW[T]
@@ -586,7 +586,7 @@ pkg github.com/tangoui/tango/ui, func SetCodeHighlighter(CodeHighlighter)
 pkg github.com/tangoui/tango/ui, func SetDefaultDirection(Direction)
 pkg github.com/tangoui/tango/ui, func SetDefaultLocale(*Locale)
 pkg github.com/tangoui/tango/ui, func SetHoverOpen(*Context, ID, bool)
-pkg github.com/tangoui/tango/ui, func SettingDrawer(*Context, *ProSettings) *SettingDrawerW
+pkg github.com/tangoui/tango/ui, func SettingDrawer(*Context, *Signal[ProSettings]) *SettingDrawerW
 pkg github.com/tangoui/tango/ui, func ShortcutKeys(string) []string
 pkg github.com/tangoui/tango/ui, func ShortcutLabel(string) string
 pkg github.com/tangoui/tango/ui, func Sider(*Context, float32, bool, func(), ...ui/layout.Option) *SiderBoxW
@@ -1513,7 +1513,7 @@ pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) Deleted() bool
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) DragSort(func(int, int)) *EditableProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) Edit(string)
-pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) EditableKeys(*[]string) *EditableProTableW[T]
+pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) EditableKeys(*Signal[[]string]) *EditableProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) Editing(string) bool
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) Errors(string) map[string]string
 pkg github.com/tangoui/tango/ui, method (*EditableProTableW[T]) ID() ID
@@ -1876,7 +1876,7 @@ pkg github.com/tangoui/tango/ui, method (*LightFilterW) OpenKey() string
 pkg github.com/tangoui/tango/ui, method (*LightFilterW) Params() map[string]string
 pkg github.com/tangoui/tango/ui, method (*LightFilterW) Show() *LightFilterW
 pkg github.com/tangoui/tango/ui, method (*LightFilterW) Size(ControlSize) *LightFilterW
-pkg github.com/tangoui/tango/ui, method (*LightFilterW) Values(*ProValues) *LightFilterW
+pkg github.com/tangoui/tango/ui, method (*LightFilterW) Values(*Signal[ProValues]) *LightFilterW
 pkg github.com/tangoui/tango/ui, method (*LinkW) Clicked() bool
 pkg github.com/tangoui/tango/ui, method (*LinkW) Color(ui/theme.Color) *LinkW
 pkg github.com/tangoui/tango/ui, method (*LinkW) Hovered() bool
@@ -1987,7 +1987,7 @@ pkg github.com/tangoui/tango/ui, method (*LogViewW) ID() ID
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Layout(...ui/layout.Option) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) LineNumbers(bool) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Matches() int
-pkg github.com/tangoui/tango/ui, method (*LogViewW) MinLevel(*LogLevel) *LogViewW
+pkg github.com/tangoui/tango/ui, method (*LogViewW) MinLevel(*Signal[LogLevel]) *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) NoLevelColors() *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) NoToolbar() *LogViewW
 pkg github.com/tangoui/tango/ui, method (*LogViewW) Query(*Signal[string]) *LogViewW
@@ -2140,7 +2140,7 @@ pkg github.com/tangoui/tango/ui, method (*ModalFormW) KeepValues() *ModalFormW
 pkg github.com/tangoui/tango/ui, method (*ModalFormW) OnFinish(func(ProValues, func(error))) *ModalFormW
 pkg github.com/tangoui/tango/ui, method (*ModalFormW) Readonly(bool) *ModalFormW
 pkg github.com/tangoui/tango/ui, method (*ModalFormW) Show() *ModalFormW
-pkg github.com/tangoui/tango/ui, method (*ModalFormW) Values(*ProValues) *ModalFormW
+pkg github.com/tangoui/tango/ui, method (*ModalFormW) Values(*Signal[ProValues]) *ModalFormW
 pkg github.com/tangoui/tango/ui, method (*ModalFormW) Width(float32) *ModalFormW
 pkg github.com/tangoui/tango/ui, method (*ModalW) AfterOpenChanged() bool
 pkg github.com/tangoui/tango/ui, method (*ModalW) Body(func()) *ModalW
@@ -2399,7 +2399,7 @@ pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Bordered() *ProDescr
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Column(int) *ProDescriptionsW
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) ColumnAt(Breakpoint, int) *ProDescriptionsW
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Columns(map[Breakpoint]int) *ProDescriptionsW
-pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) DataSource(*ProValues) *ProDescriptionsW
+pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) DataSource(*Signal[ProValues]) *ProDescriptionsW
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Editable(func(string, any, ProValues, func(error))) *ProDescriptionsW
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Editing(string) bool
 pkg github.com/tangoui/tango/ui, method (*ProDescriptionsW) Err() error
@@ -2451,7 +2451,7 @@ pkg github.com/tangoui/tango/ui, method (*ProFormW) Submit()
 pkg github.com/tangoui/tango/ui, method (*ProFormW) SubmitText(string) *ProFormW
 pkg github.com/tangoui/tango/ui, method (*ProFormW) Submitter(func(*ProSubmitter)) *ProFormW
 pkg github.com/tangoui/tango/ui, method (*ProFormW) Submitting() bool
-pkg github.com/tangoui/tango/ui, method (*ProFormW) Values(*ProValues) *ProFormW
+pkg github.com/tangoui/tango/ui, method (*ProFormW) Values(*Signal[ProValues]) *ProFormW
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Bordered() *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) DefaultExpandAllRows(bool) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) EmptyText(string) *ProListW[T]
@@ -2459,7 +2459,7 @@ pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Err() error
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) EstimatedItemHeight(float32) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) ExpandRowByClick() *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Expandable(func(*Context, T)) *ProListW[T]
-pkg github.com/tangoui/tango/ui, method (*ProListW[T]) ExpandedRowKeys(*[]string) *ProListW[T]
+pkg github.com/tangoui/tango/ui, method (*ProListW[T]) ExpandedRowKeys(*Signal[[]string]) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Grid(int) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) HeaderTitle(string) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Height(float32) *ProListW[T]
@@ -2474,7 +2474,7 @@ pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Reload()
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Request(func(int, int) ([]T, int, error)) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) RowExpandable(func(T) bool) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) RowKey(func(T) string) *ProListW[T]
-pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Selection(*[]string) *ProListW[T]
+pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Selection(*Signal[[]string]) *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) SelectionChanged() bool
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Show() *ProListW[T]
 pkg github.com/tangoui/tango/ui, method (*ProListW[T]) Split(bool) *ProListW[T]
@@ -2506,7 +2506,7 @@ pkg github.com/tangoui/tango/ui, method (*ProSubmitter) Loading() bool
 pkg github.com/tangoui/tango/ui, method (*ProSubmitter) Reset()
 pkg github.com/tangoui/tango/ui, method (*ProSubmitter) Submit()
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Bordered() *ProTableW[T]
-pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) ColumnsState(*TableColumnState) *ProTableW[T]
+pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) ColumnsState(*Signal[TableColumnState]) *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) DragSort(func(int, int)) *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Expandable(func(T)) *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) FullScreen(bool) *ProTableW[T]
@@ -2532,7 +2532,7 @@ pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) RowKey(func(T) string) *
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Rows() []T
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) ScrollX(float32) *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) ScrollY(float32) *ProTableW[T]
-pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Selection(*[]string) *ProTableW[T]
+pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Selection(*Signal[[]string]) *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Show() *ProTableW[T]
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) Table() *TableW
 pkg github.com/tangoui/tango/ui, method (*ProTableW[T]) TableAlertOptionRender(func([]string, func())) *ProTableW[T]
@@ -2598,7 +2598,7 @@ pkg github.com/tangoui/tango/ui, method (*QueryFilterW) ResetText(string) *Query
 pkg github.com/tangoui/tango/ui, method (*QueryFilterW) SearchText(string) *QueryFilterW
 pkg github.com/tangoui/tango/ui, method (*QueryFilterW) Searched() bool
 pkg github.com/tangoui/tango/ui, method (*QueryFilterW) Show() *QueryFilterW
-pkg github.com/tangoui/tango/ui, method (*QueryFilterW) Values(*ProValues) *QueryFilterW
+pkg github.com/tangoui/tango/ui, method (*QueryFilterW) Values(*Signal[ProValues]) *QueryFilterW
 pkg github.com/tangoui/tango/ui, method (*RadioGroupW) A11yLabel(string) *RadioGroupW
 pkg github.com/tangoui/tango/ui, method (*RadioGroupW) Block() *RadioGroupW
 pkg github.com/tangoui/tango/ui, method (*RadioGroupW) Border() *RadioGroupW
@@ -2744,7 +2744,7 @@ pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Readonly(bool) *SchemaFor
 pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Searched() bool
 pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Show() *SchemaFormW
 pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Title(string) *SchemaFormW
-pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Values(*ProValues) *SchemaFormW
+pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Values(*Signal[ProValues]) *SchemaFormW
 pkg github.com/tangoui/tango/ui, method (*SchemaFormW) Width(float32) *SchemaFormW
 pkg github.com/tangoui/tango/ui, method (*ScrollBox) Always() *ScrollBox
 pkg github.com/tangoui/tango/ui, method (*ScrollBox) Both() *ScrollBox
@@ -2996,7 +2996,7 @@ pkg github.com/tangoui/tango/ui, method (*StepsFormW) Finished() bool
 pkg github.com/tangoui/tango/ui, method (*StepsFormW) OnFinish(func(ProValues, func(error))) *StepsFormW
 pkg github.com/tangoui/tango/ui, method (*StepsFormW) SetCurrent(int) *StepsFormW
 pkg github.com/tangoui/tango/ui, method (*StepsFormW) Show() *StepsFormW
-pkg github.com/tangoui/tango/ui, method (*StepsFormW) Values(*ProValues) *StepsFormW
+pkg github.com/tangoui/tango/ui, method (*StepsFormW) Values(*Signal[ProValues]) *StepsFormW
 pkg github.com/tangoui/tango/ui, method (*StepsFormW) Width(float32) *StepsFormW
 pkg github.com/tangoui/tango/ui, method (*StepsW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*StepsW) Clickable(*Signal[int]) *StepsW
@@ -3052,22 +3052,22 @@ pkg github.com/tangoui/tango/ui, method (*TableW) Bordered() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Cancel(int)
 pkg github.com/tangoui/tango/ui, method (*TableW) CheckLinked() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) CheckStrictly() *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) ColumnState(*TableColumnState) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) ColumnState(*Signal[TableColumnState]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) CurrentChanged() bool
-pkg github.com/tangoui/tango/ui, method (*TableW) CurrentRowKey(*string) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) CurrentRowKey(*Signal[string]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) DefaultExpandAllRows() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) DisplayedRows() []int
 pkg github.com/tangoui/tango/ui, method (*TableW) DragSort(func(int, int)) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Edit(int)
-pkg github.com/tangoui/tango/ui, method (*TableW) EditableRows(*[]string) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) EditableRows(*Signal[[]string]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Edited() bool
 pkg github.com/tangoui/tango/ui, method (*TableW) EmptyText(string) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) ExpandChanged() bool
 pkg github.com/tangoui/tango/ui, method (*TableW) ExpandRowByClick() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Expandable(func(int)) *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) ExpandedKeys(*[]string) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) ExpandedKeys(*Signal[[]string]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) FilterChanged() bool
-pkg github.com/tangoui/tango/ui, method (*TableW) Filters(*map[string][]string) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) Filters(*Signal[map[string][]string]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Footer(func()) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) HeaderHeight(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) HideExpandColumn() *TableW
@@ -3079,7 +3079,7 @@ pkg github.com/tangoui/tango/ui, method (*TableW) Indent(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) IsEditing(int) bool
 pkg github.com/tangoui/tango/ui, method (*TableW) Loading(bool) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Moved() bool
-pkg github.com/tangoui/tango/ui, method (*TableW) MultiSort(*[]SortState) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) MultiSort(*Signal[[]SortState]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) NoHover() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) PageChanged() bool
 pkg github.com/tangoui/tango/ui, method (*TableW) PageSizes(...int) *TableW
@@ -3101,8 +3101,8 @@ pkg github.com/tangoui/tango/ui, method (*TableW) ScrollToFirstRowOnChange(bool)
 pkg github.com/tangoui/tango/ui, method (*TableW) ScrollX(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) ScrollY(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) SelectDisabled(func(int) bool) *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) SelectedKeys(*[]string) *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) Selection(*[]int) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) SelectedKeys(*Signal[[]string]) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) Selection(*Signal[[]int]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) SelectionChanged() bool
 pkg github.com/tangoui/tango/ui, method (*TableW) SelectionColumnWidth(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) SelectionFixed() *TableW
@@ -3114,7 +3114,7 @@ pkg github.com/tangoui/tango/ui, method (*TableW) ShowSorterTooltip(bool) *Table
 pkg github.com/tangoui/tango/ui, method (*TableW) ShowSummary() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) SingleSelect() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Size(ControlSize) *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) Sort(*SortState) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) Sort(*Signal[SortState]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) SortChanged() bool
 pkg github.com/tangoui/tango/ui, method (*TableW) SortDirections(...SortOrder) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Span(func(TableSpan) (int, int)) *TableW
@@ -3132,7 +3132,7 @@ pkg github.com/tangoui/tango/ui, method (*TableW) TransposedHeaderFixed(bool) *T
 pkg github.com/tangoui/tango/ui, method (*TableW) TransposedHeaderWidth(float32) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Tree([]int, func(int) []int) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) TreeLazy(func(int) bool, func(int)) *TableW
-pkg github.com/tangoui/tango/ui, method (*TableW) TreeOpenKeys(*[]string) *TableW
+pkg github.com/tangoui/tango/ui, method (*TableW) TreeOpenKeys(*Signal[[]string]) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Virtual() *TableW
 pkg github.com/tangoui/tango/ui, method (*TabsW) ActiveTabFontWeight(int) *TabsW
 pkg github.com/tangoui/tango/ui, method (*TabsW) AddIcon(*ui/icon.Icon) *TabsW
@@ -5394,11 +5394,11 @@ pkg github.com/tangoui/tango/ui, type ProResult struct, Total int
 pkg github.com/tangoui/tango/ui, type ProResult struct, noncomparable
 pkg github.com/tangoui/tango/ui, type ProResult[T any] struct
 pkg github.com/tangoui/tango/ui, type ProSettings struct
-pkg github.com/tangoui/tango/ui, type ProSettings struct, ColorWeak *Signal[bool]
-pkg github.com/tangoui/tango/ui, type ProSettings struct, Compact *Signal[bool]
+pkg github.com/tangoui/tango/ui, type ProSettings struct, ColorWeak bool
+pkg github.com/tangoui/tango/ui, type ProSettings struct, Compact bool
 pkg github.com/tangoui/tango/ui, type ProSettings struct, ContentWidth string
-pkg github.com/tangoui/tango/ui, type ProSettings struct, FixSiderbar *Signal[bool]
-pkg github.com/tangoui/tango/ui, type ProSettings struct, FixedHeader *Signal[bool]
+pkg github.com/tangoui/tango/ui, type ProSettings struct, FixSiderbar bool
+pkg github.com/tangoui/tango/ui, type ProSettings struct, FixedHeader bool
 pkg github.com/tangoui/tango/ui, type ProSettings struct, Layout string
 pkg github.com/tangoui/tango/ui, type ProSettings struct, NavTheme string
 pkg github.com/tangoui/tango/ui, type ProSettings struct, PrimaryColor ui/theme.Color

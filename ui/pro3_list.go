@@ -41,10 +41,10 @@ type ProListW[T any] struct {
 	title         string
 	toolbar       func()
 	rowKey        func(T) string
-	sel           *[]string
+	sel           *Signal[[]string]
 	expand        func(c *Context, row T)
 	defaultExpand bool
-	expandedKeys  *[]string
+	expandedKeys  *Signal[[]string]
 	expandByClick bool
 	rowExpandable func(T) bool
 	vertical      bool
@@ -122,7 +122,7 @@ func (p *ProListW[T]) ToolBar(fn func()) *ProListW[T] { p.toolbar = fn; return p
 func (p *ProListW[T]) RowKey(f func(T) string) *ProListW[T] { p.rowKey = f; return p }
 
 // Selection adds a checkbox per item bound to the selected keys.
-func (p *ProListW[T]) Selection(keys *[]string) *ProListW[T] { p.sel = keys; return p }
+func (p *ProListW[T]) Selection(keys *Signal[[]string]) *ProListW[T] { p.sel = keys; return p }
 
 // Expandable adds an expand toggle per item showing fn below it.
 func (p *ProListW[T]) Expandable(fn func(c *Context, row T)) *ProListW[T] { p.expand = fn; return p }
@@ -131,7 +131,10 @@ func (p *ProListW[T]) Expandable(fn func(c *Context, row T)) *ProListW[T] { p.ex
 func (p *ProListW[T]) DefaultExpandAllRows(on bool) *ProListW[T] { p.defaultExpand = on; return p }
 
 // ExpandedRowKeys binds the expanded keys to application-owned state.
-func (p *ProListW[T]) ExpandedRowKeys(keys *[]string) *ProListW[T] { p.expandedKeys = keys; return p }
+func (p *ProListW[T]) ExpandedRowKeys(keys *Signal[[]string]) *ProListW[T] {
+	p.expandedKeys = keys
+	return p
+}
 
 // ExpandRowByClick toggles expansion when the row body is activated.
 func (p *ProListW[T]) ExpandRowByClick() *ProListW[T] { p.expandByClick = true; return p }
@@ -237,17 +240,17 @@ func (p *ProListW[T]) key(i int) string {
 }
 
 func (p *ProListW[T]) selected(k string) bool {
-	return p.sel != nil && slices.Contains(*p.sel, k)
+	return p.sel != nil && slices.Contains(p.sel.Get(p.c), k)
 }
 
 func (p *ProListW[T]) toggle(k string) {
 	if p.sel == nil {
 		return
 	}
-	if i := slices.Index(*p.sel, k); i >= 0 {
-		*p.sel = slices.Delete(*p.sel, i, i+1)
+	if i := slices.Index(p.sel.Get(p.c), k); i >= 0 {
+		p.sel.Set(slices.Delete(p.sel.Get(p.c), i, i+1))
 	} else {
-		*p.sel = append(*p.sel, k)
+		p.sel.Set(append(slices.Clone(p.sel.Get(p.c)), k))
 	}
 	p.changed = true
 	p.c.invalid = true
@@ -292,17 +295,17 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				}
 			}, layout.Middle(), layout.MinH(56)).Semantics(a11y.RoleToolbar, p.title)
 		}
-		if p.sel != nil && len(*p.sel) > 0 && shad2d(c) {
-			if shad2dSelectionBar(c, len(*p.sel), nil, nil) {
-				*p.sel = (*p.sel)[:0]
+		if p.sel != nil && len(p.sel.Get(p.c)) > 0 && shad2d(c) {
+			if shad2dSelectionBar(c, len(p.sel.Get(p.c)), nil, nil) {
+				p.sel.Set((p.sel.Get(p.c))[:0])
 				p.changed = true
 				c.invalid = true
 			}
-		} else if p.sel != nil && len(*p.sel) > 0 {
+		} else if p.sel != nil && len(p.sel.Get(p.c)) > 0 {
 			Row(c, func() {
-				Text(c, c.Locale().Selected(len(*p.sel)))
+				Text(c, c.Locale().Selected(len(p.sel.Get(p.c))))
 				if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
-					*p.sel = (*p.sel)[:0]
+					p.sel.Set((p.sel.Get(p.c))[:0])
 					p.changed = true
 					c.invalid = true
 				}
@@ -432,7 +435,7 @@ func (p *ProListW[T]) expander(k string) {
 
 func (p *ProListW[T]) isExpanded(k string) bool {
 	if p.expandedKeys != nil {
-		return slices.Contains(*p.expandedKeys, k)
+		return slices.Contains(p.expandedKeys.Get(p.c), k)
 	}
 	return p.st.expanded[k]
 }
@@ -441,10 +444,10 @@ func (p *ProListW[T]) canExpand(row T) bool {
 }
 func (p *ProListW[T]) toggleExpanded(k string) {
 	if p.expandedKeys != nil {
-		if i := slices.Index(*p.expandedKeys, k); i >= 0 {
-			*p.expandedKeys = slices.Delete(*p.expandedKeys, i, i+1)
+		if i := slices.Index(p.expandedKeys.Get(p.c), k); i >= 0 {
+			p.expandedKeys.Set(slices.Delete(p.expandedKeys.Get(p.c), i, i+1))
 		} else {
-			*p.expandedKeys = append(*p.expandedKeys, k)
+			p.expandedKeys.Set(append(slices.Clone(p.expandedKeys.Get(p.c)), k))
 		}
 	} else {
 		p.st.expanded[k] = !p.st.expanded[k]

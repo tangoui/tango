@@ -128,10 +128,10 @@ func i18nCases() []i18nCase {
 				}},
 			i18nCase{name: "Table", el: el,
 				page: func(c *Context, ids i18nIDs) {
-					filters := map[string][]string{}
+					filters := NewSignal[map[string][]string](map[string][]string{})
 					cols := []TableColumn{{Key: "city", Title: "City", Filters: Opts("A", "B"),
 						OnFilter: func(int, string) bool { return true }, Text: func(int) string { return "" }}}
-					Table(c, cols, 0).Filters(&filters).Show()
+					Table(c, cols, 0).Filters(filters).Show()
 				},
 				setup: func(d *Driver, _ i18nIDs) { d.ClickLabel("city") },
 				texts: func(l *Locale) []string {
@@ -514,9 +514,9 @@ func i18nProCases() []i18nCase {
 			}},
 		{name: "ProDescriptions",
 			page: func(c *Context, ids i18nIDs) {
-				vals := ProValues{"name": "abc", "on": true, "off": false}
+				vals := NewSignal[ProValues](ProValues{"name": "abc", "on": true, "off": false})
 				ProDescriptions(c, []ProDescItem{{Key: "name", Label: "Name"}, {Key: "on", Label: "S1", ValueType: ValueSwitch},
-					{Key: "off", Label: "S2", ValueType: ValueSwitch}}).DataSource(&vals).
+					{Key: "off", Label: "S2", ValueType: ValueSwitch}}).DataSource(vals).
 					Editable(func(string, any, ProValues, func(error)) {}).Show()
 			},
 			texts: func(l *Locale) []string {
@@ -535,9 +535,9 @@ func i18nProCases() []i18nCase {
 			}},
 		{name: "LightFilter",
 			page: func(c *Context, ids i18nIDs) {
-				vals := ProValues{"a": "x"}
+				vals := NewSignal[ProValues](ProValues{"a": "x"})
 				LightFilter(c, []ProField{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}, {Key: "c", Label: "C"}}).
-					Values(&vals).Collapse(1).Show()
+					Values(vals).Collapse(1).Show()
 			},
 			texts: func(l *Locale) []string { return []string{l.LightFilter.More} },
 			check: func(t *testing.T, l *Locale, d *Driver, ids i18nIDs) {
@@ -578,8 +578,8 @@ func i18nProCases() []i18nCase {
 		{name: "Table-Selections",
 			page: func(c *Context, ids i18nIDs) {
 				cols := []TableColumn{{Key: "v", Title: "V", Text: func(int) string { return "row" }}}
-				var sel []int
-				Table(c, cols, 3).Selection(&sel).Selections().Show()
+				var sel = NewSignal[[]int](nil)
+				Table(c, cols, 3).Selection(sel).Selections().Show()
 			},
 			setup: func(d *Driver, _ i18nIDs) {
 				for _, l := range i18nLocales {

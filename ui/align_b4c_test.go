@@ -351,11 +351,11 @@ func TestSettingDrawerV3Rules(t *testing.T) {
 	if ProSettingsPresetColors[1] != theme.Hex("#1890ff") {
 		t.Fatalf("daybreak = %v", ProSettingsPresetColors[1])
 	}
-	s := DefaultProSettings()
-	s.NavTheme = "dark"
+	s := NewSignal[ProSettings](DefaultProSettings())
+	s.Update(func(settings ProSettings) ProSettings { settings.NavTheme = "dark"; return settings })
 	open := NewSignal[bool](true)
 	d := b4cDriver(theme.AntDesign(), 1200, 800, func(c *Context) {
-		ConfigProvider(c).LocaleCode("en-US").Body(func() { SettingDrawer(c, &s).Open(open).Show() })
+		ConfigProvider(c).LocaleCode("en-US").Body(func() { SettingDrawer(c, s).Open(open).Show() })
 	})
 	d.EnableAccessibility()
 	d.Settle()
@@ -372,15 +372,15 @@ func TestSettingDrawerV3Rules(t *testing.T) {
 		d.Settle()
 	}
 	press(a11y.RoleRadio, tx.Top)
-	if s.Layout != "top" || s.ContentWidth != "Fixed" {
-		t.Fatalf("top layout should switch to Fixed width: %+v", s)
+	if s.Peek().Layout != "top" || s.Peek().ContentWidth != "Fixed" {
+		t.Fatalf("top layout should switch to Fixed width: %+v", s.Peek())
 	}
 	if n, ok := d.A11yFind(a11y.RoleSwitch, tx.FixSiderbar); !ok || n.States&a11y.Disabled == 0 {
 		t.Fatal("fixed sider switch should be disabled in the top layout")
 	}
 	press(a11y.RoleRadio, tx.Mix)
-	if s.Layout != "mix" || s.ContentWidth != "Fluid" || s.NavTheme != "light" {
-		t.Fatalf("mix layout: %+v", s)
+	if s.Peek().Layout != "mix" || s.Peek().ContentWidth != "Fluid" || s.Peek().NavTheme != "light" {
+		t.Fatalf("mix layout: %+v", s.Peek())
 	}
 	dr, ok := d.A11yFind(a11y.RoleDialog, tx.Title)
 	if !ok {
@@ -406,9 +406,9 @@ func b4cListMetas() ProListMetas[pro3Row] {
 func TestProListV3ExpandDefaults(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		rows := pro3Rows(3)
-		var sel []string
+		var sel = NewSignal[[]string](nil)
 		d := b4cDriver(th(), 900, 700, func(c *Context) {
-			ProList(c, rows, b4cListMetas()).RowKey(func(r pro3Row) string { return r.id }).Selection(&sel).
+			ProList(c, rows, b4cListMetas()).RowKey(func(r pro3Row) string { return r.id }).Selection(sel).
 				Expandable(func(c *Context, r pro3Row) { Text(c, "detail-"+r.id) }).Show()
 		})
 		// defaultExpandAllRows = true.
@@ -445,11 +445,11 @@ func TestProListV3ExpandDefaults(t *testing.T) {
 
 func TestProListV3ExpandOptions(t *testing.T) {
 	rows := pro3Rows(3)
-	keys := []string{"k1"}
+	keys := NewSignal[[]string]([]string{"k1"})
 	d := b4cDriver(theme.AntDesign(), 900, 700, func(c *Context) {
 		ProList(c, rows, b4cListMetas()).RowKey(func(r pro3Row) string { return r.id }).
 			Expandable(func(c *Context, r pro3Row) { Text(c, "detail-"+r.id) }).
-			ExpandedRowKeys(&keys).ExpandRowByClick().
+			ExpandedRowKeys(keys).ExpandRowByClick().
 			RowExpandable(func(r pro3Row) bool { return r.id != "k2" }).Show()
 	})
 	if pro3HasText(d, "detail-k0") || !pro3HasText(d, "detail-k1") {
@@ -465,21 +465,21 @@ func TestProListV3ExpandOptions(t *testing.T) {
 	r, _ := d.FindText("Item 0")
 	d.Click(r.Center())
 	d.Settle()
-	if len(keys) != 2 || !pro3HasText(d, "detail-k0") {
-		t.Fatalf("ExpandRowByClick: keys %v", keys)
+	if len(keys.Peek()) != 2 || !pro3HasText(d, "detail-k0") {
+		t.Fatalf("ExpandRowByClick: keys %v", keys.Peek())
 	}
 }
 
 func TestProListV3LayoutStates(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		rows := pro3Rows(5)
-		var sel []string
+		var sel = NewSignal[[]string](nil)
 		loading := true
 		page := 0
 		var p *ProListW[pro3Row]
 		d := b4cDriver(th(), 900, 900, func(c *Context) {
 			p = ProList(c, rows, b4cListMetas()).RowKey(func(r pro3Row) string { return r.id }).
-				ItemLayout("vertical").Selection(&sel).Pagination(2).Loading(loading).Show()
+				ItemLayout("vertical").Selection(sel).Pagination(2).Loading(loading).Show()
 			page = p.Page()
 		})
 		d.EnableAccessibility()
@@ -504,8 +504,8 @@ func TestProListV3LayoutStates(t *testing.T) {
 		}
 		d.Click(pro3CheckboxLeftOf(d, "Item 3").Center())
 		d.Settle()
-		if len(sel) != 1 || sel[0] != "k3" {
-			t.Fatalf("selection %v", sel)
+		if len(sel.Peek()) != 1 || sel.Peek()[0] != "k3" {
+			t.Fatalf("selection %v", sel.Peek())
 		}
 		items := d.A11yFindAll(a11y.RoleListItem, "Item 3")
 		if len(items) == 0 || items[0].States&a11y.Selected == 0 {
@@ -552,7 +552,7 @@ func b4cHits(d *Driver, label string) int {
 
 func TestProLayoutV3Defaults(t *testing.T) {
 	s := DefaultProSettings()
-	if s.NavTheme != "light" || s.FixedHeader.Peek() {
+	if s.NavTheme != "light" || s.FixedHeader {
 		t.Fatalf("v3 defaults: %+v", s)
 	}
 	var ri RouteInfo
@@ -619,7 +619,7 @@ func TestTopNavHeaderOverflowNavigation(t *testing.T) {
 
 func TestProLayoutExplicitFixedHeader(t *testing.T) {
 	s := DefaultProSettings()
-	s.FixedHeader.Set(true)
+	s.FixedHeader = true
 	var got RouteInfo
 	b4cDriver(theme.AntDesign(), 800, 400, func(c *Context) {
 		cfg := ProLayoutConfig{Title: "Fixed"}

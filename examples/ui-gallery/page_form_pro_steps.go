@@ -8,7 +8,7 @@ import (
 
 func init() {
 	fpPage("StepsForm", "StepsForm 分步表单", 33, 1080, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		var vals ui.ProValues
+		var vals = ui.NewSignal[ui.ProValues](nil)
 		steps := []ui.StepsFormStep{
 			{Title: "填写转账信息", Description: "付款与收款账户", Fields: []ui.ProField{
 				{Key: "from", Label: "付款账户", ValueType: ui.ValueSelect, Required: true, ValueEnum: []ui.ProEnum{{Value: "a", Label: "ant-design@alipay.com"}, {Value: "b", Label: "tango@example.com"}}, Initial: "a"},
@@ -26,7 +26,7 @@ func init() {
 		}
 		return func(c *ui.Context) {
 				tbDemo(c, "分步表单", "每一步的字段先校验再进入下一步；上一步保留已填的值；最后一步提交全部步骤的值。", func() {
-					ui.StepsForm(c, steps).Values(&vals).Width(560).
+					ui.StepsForm(c, steps).Values(vals).Width(560).
 						OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 				})
 				_ = layout.Grow
@@ -35,7 +35,7 @@ func init() {
 					_ = r
 				}
 				// Fill the first step and go on.
-				vals["to"], vals["payee"], vals["amount"] = "tango@example.com", "曲丽丽", 500.0
+				vals.Peek()["to"], vals.Peek()["payee"], vals.Peek()["amount"] = "tango@example.com", "曲丽丽", 500.0
 				d.Settle()
 				d.ClickLabel("下一步")
 				d.Settle()
@@ -45,7 +45,7 @@ func init() {
 	fpPage("ModalForm", "ModalForm / DrawerForm 弹窗与抽屉表单", 34, 1080, 640, func() (func(*ui.Context), func(*ui.Driver)) {
 		open := ui.NewSignal[bool](false)
 		openD := ui.NewSignal[bool](false)
-		var vals ui.ProValues
+		var vals = ui.NewSignal[ui.ProValues](nil)
 		fields := []ui.ProField{
 			{Key: "name", Label: "规则名称", Required: true, Placeholder: "请输入名称"},
 			{Key: "owner", Label: "负责人", ValueType: ui.ValueSelect, ValueEnum: fpOwners, Required: true},
@@ -62,13 +62,13 @@ func init() {
 							openD.Set(true)
 						}
 					}, layout.Gap(8))
-					ui.ModalForm(c, open, "新建规则", fields).Values(&vals).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
+					ui.ModalForm(c, open, "新建规则", fields).Values(vals).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 					ui.DrawerForm(c, openD, "编辑规则", fields).Width(480).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 				})
 			}, func(d *ui.Driver) {
 				d.ClickLabel("新建规则")
 				d.Settle()
-				vals["name"] = "TradeCode 100"
+				vals.Peek()["name"] = "TradeCode 100"
 				d.Settle()
 				d.ClickLabel("确定")
 			}
@@ -89,7 +89,8 @@ func init() {
 			}
 	})
 	fpPage("QueryFilter", "QueryFilter 查询表单", 36, 1200, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		var q1, q2 ui.ProValues
+		var q1 = ui.NewSignal[ui.ProValues](nil)
+		var q2 = ui.NewSignal[ui.ProValues](nil)
 		fields := []ui.ProField{
 			{Key: "name", Label: "规则名称"},
 			{Key: "status", Label: "状态", ValueType: ui.ValueSelect, ValueEnum: fpStatus},
@@ -101,7 +102,7 @@ func init() {
 		var last string
 		return func(c *ui.Context) {
 				tbDemo(c, "收起状态", "按宽度每行 1–4 个字段，按钮固定在最后一格；超过一行时折叠，「展开」显示全部。ProTable 顶部查询表单即复用此组件。", func() {
-					q := ui.QueryFilter(c, fields).Values(&q1).Show()
+					q := ui.QueryFilter(c, fields).Values(q1).Show()
 					if q.Searched() {
 						last = ""
 						for k, v := range q.Params() {
@@ -110,10 +111,10 @@ func init() {
 					}
 				})
 				tbDemo(c, "展开状态", "", func() {
-					ui.QueryFilter(c, fields).Values(&q2).DefaultExpanded().Show()
+					ui.QueryFilter(c, fields).Values(q2).DefaultExpanded().Show()
 				})
 			}, func(d *ui.Driver) {
-				q1 = ui.ProValues{"name": "TradeCode", "status": "online"}
+				q1.Set(ui.ProValues{"name": "TradeCode", "status": "online"})
 				d.Settle()
 			}
 	})

@@ -29,7 +29,7 @@ func TestSettingDrawerPreviewFollowsDarkTheme(t *testing.T) {
 			d := ui.NewDriver(page.Render, ui.DriverOptions{Width: 1200, Height: 800, Theme: tc.th})
 			defer d.Runner().Close()
 			d.Settle()
-			if got := shad2dDemo.settings.NavTheme; got != tc.want {
+			if got := shad2dDemo.settings.Peek().NavTheme; got != tc.want {
 				t.Fatalf("NavTheme = %q, want %q", got, tc.want)
 			}
 		})
@@ -52,13 +52,13 @@ func TestSettingDrawerPreviewFollowsThemeToggle(t *testing.T) {
 		t.Helper()
 		d.SetTheme(th)
 		d.Settle()
-		if got := shad2dDemo.settings.NavTheme; got != want {
+		if got := shad2dDemo.settings.Peek().NavTheme; got != want {
 			t.Fatalf("NavTheme = %q, want %q", got, want)
 		}
 	}
 	step(theme.AntDesign(theme.Dark()), "realDark")
 	step(theme.AntDesign(), "light")
-	shad2dDemo.settings.NavTheme = "dark" // the user picks the dark menu
+	shad2dDemo.settings.Peek().NavTheme = "dark" // the user picks the dark menu
 	step(theme.AntDesign(theme.Dark()), "dark")
 	step(theme.AntDesign(), "dark")
 }

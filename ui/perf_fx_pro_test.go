@@ -40,7 +40,7 @@ func init() {
 		perfFixture{Name: "FooterToolbar", Build: func(c *Context) { FooterToolbar(c).Body(func() { Button(c, "保存") }) }},
 		perfFixture{Name: "DefaultFooter", Build: func(c *Context) { DefaultFooter(c).Show() }},
 		perfFixture{Name: "SettingDrawer", Overlay: true, Build: func(c *Context) {
-			s := &ProSettings{Compact: NewSignal[bool](false), FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}
+			s := NewSignal[ProSettings](ProSettings{Compact: false, FixedHeader: false, FixSiderbar: false, ColorWeak: false})
 			open := fixtureSignal(c, hashID("perf.pro.open"), func() bool { return true })
 			if Button(c, "打开页面设置").Clicked() {
 				open.Set(true)
@@ -48,7 +48,7 @@ func init() {
 			SettingDrawer(c, s).Open(open).NoTrigger().Show()
 		}},
 		perfFixture{Name: "ProSettingsProvider", Build: func(c *Context) {
-			ProSettingsProvider(c, &ProSettings{Compact: NewSignal[bool](false), FixedHeader: NewSignal[bool](false), FixSiderbar: NewSignal[bool](false), ColorWeak: NewSignal[bool](false)}, func() { Button(c, "设置") })
+			ProSettingsProvider(c, NewSignal[ProSettings](ProSettings{Compact: false, FixedHeader: false, FixSiderbar: false, ColorWeak: false}), func() { Button(c, "设置") })
 		}},
 		perfFixture{Name: "RouteContext", Build: func(c *Context) { _ = RouteContext(c); Button(c, "路由") }},
 		perfFixture{Name: "ProTable", Build: func(c *Context) {

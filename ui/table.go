@@ -205,12 +205,12 @@ type TableW struct {
 	rowKey            func(int) string
 	revision          uint64
 
-	sort      *SortState
-	multiSort *[]SortState
-	filters   *map[string][]string
+	sort      *Signal[SortState]
+	multiSort *Signal[[]SortState]
+	filters   *Signal[map[string][]string]
 
-	selection   *[]int
-	selKeys     *[]string
+	selection   *Signal[[]int]
+	selKeys     *Signal[[]string]
 	single      bool
 	selDisabled func(int) bool
 	hideAll     bool
@@ -223,20 +223,20 @@ type TableW struct {
 	stickyIn  ID
 
 	expRender  func(row int)
-	expKeys    *[]string
+	expKeys    *Signal[[]string]
 	expAllow   func(row int) bool
 	treeRoots  []int
 	treeKids   func(row int) []int
 	treeHas    func(row int) bool
 	treeLoad   func(row int)
-	treeOpen   *[]string
+	treeOpen   *Signal[[]string]
 	indent     float32
 	span       func(TableSpan) (rowSpan, colSpan int)
 	summary    []func(col string, rows []int) string
 	sumFixed   bool
 	dragSort   func(from, to int)
-	editRows   *[]string
-	colState   *TableColumnState
+	editRows   *Signal[[]string]
+	colState   *Signal[TableColumnState]
 	a11yName   string
 	page       *Signal[int]
 	pageSize   *Signal[int]
@@ -261,7 +261,7 @@ type TableW struct {
 	title, footer func()
 	pagePlace     []string
 	pageCfg       func(p *PaginationW)
-	curKey        *string
+	curKey        *Signal[string]
 	showSum       bool
 	ellipsisAll   bool
 	sortTip       bool
@@ -354,11 +354,11 @@ func (t *TableW) Striped() *TableW { t.striped = true; return t }
 func (t *TableW) Size(s ControlSize) *TableW { t.size, t.sizeSet = s, true; return t }
 
 // Selection binds a multi-select column to data indices.
-func (t *TableW) Selection(sel *[]int) *TableW { t.selection = sel; return t }
+func (t *TableW) Selection(sel *Signal[[]int]) *TableW { t.selection = sel; return t }
 
 // SelectedKeys binds the selection to row keys (RowKey). Keys survive
 // paging, sorting and server-side data replacement.
-func (t *TableW) SelectedKeys(keys *[]string) *TableW { t.selKeys = keys; return t }
+func (t *TableW) SelectedKeys(keys *Signal[[]string]) *TableW { t.selKeys = keys; return t }
 
 // SingleSelect turns the selection column into radios.
 func (t *TableW) SingleSelect() *TableW { t.single = true; return t }
@@ -408,13 +408,13 @@ func (t *TableW) StickySummary(offsetBottom float32) *TableW {
 func (t *TableW) StickyContainer(id ID) *TableW { t.stickyIn = id; return t }
 
 // Sort binds single-column sorting (controlled).
-func (t *TableW) Sort(s *SortState) *TableW { t.sort = s; return t }
+func (t *TableW) Sort(s *Signal[SortState]) *TableW { t.sort = s; return t }
 
 // MultiSort binds multi-column sorting (columns with SortMultiple > 0).
-func (t *TableW) MultiSort(s *[]SortState) *TableW { t.multiSort = s; return t }
+func (t *TableW) MultiSort(s *Signal[[]SortState]) *TableW { t.multiSort = s; return t }
 
 // Filters binds the filter state: column key → selected values.
-func (t *TableW) Filters(f *map[string][]string) *TableW { t.filters = f; return t }
+func (t *TableW) Filters(f *Signal[map[string][]string]) *TableW { t.filters = f; return t }
 
 // ScrollY bounds the body height; the header (and a fixed summary) stay in
 // place and only the visible rows are built, so huge tables stay fast.
@@ -462,7 +462,7 @@ func (t *TableW) A11yLabel(s string) *TableW { t.a11yName = s; return t }
 func (t *TableW) Expandable(render func(row int)) *TableW { t.expRender = render; return t }
 
 // ExpandedKeys binds the expanded rows (controlled).
-func (t *TableW) ExpandedKeys(keys *[]string) *TableW { t.expKeys = keys; return t }
+func (t *TableW) ExpandedKeys(keys *Signal[[]string]) *TableW { t.expKeys = keys; return t }
 
 // RowExpandable limits which rows can expand.
 func (t *TableW) RowExpandable(f func(row int) bool) *TableW { t.expAllow = f; return t }
@@ -483,7 +483,7 @@ func (t *TableW) TreeLazy(has func(row int) bool, load func(row int)) *TableW {
 }
 
 // TreeOpenKeys binds the expanded tree nodes (controlled).
-func (t *TableW) TreeOpenKeys(keys *[]string) *TableW { t.treeOpen = keys; return t }
+func (t *TableW) TreeOpenKeys(keys *Signal[[]string]) *TableW { t.treeOpen = keys; return t }
 
 // Indent sets the per-level tree indent (default TableToken.IndentSize:
 // 15, Element Plus 16).
@@ -509,10 +509,10 @@ func (t *TableW) DragSort(fn func(from, to int)) *TableW { t.dragSort = fn; retu
 
 // EditableRows binds the keys of rows in row-edit mode (every column with
 // an Editor shows an input; use Save/Cancel from an action column).
-func (t *TableW) EditableRows(keys *[]string) *TableW { t.editRows = keys; return t }
+func (t *TableW) EditableRows(keys *Signal[[]string]) *TableW { t.editRows = keys; return t }
 
 // ColumnState binds column order, visibility and widths.
-func (t *TableW) ColumnState(s *TableColumnState) *TableW { t.colState = s; return t }
+func (t *TableW) ColumnState(s *Signal[TableColumnState]) *TableW { t.colState = s; return t }
 
 // Pagination paginates locally: rows are all data; page is 1-based.
 func (t *TableW) Pagination(page *Signal[int], pageSize *Signal[int]) *TableW {
@@ -697,7 +697,11 @@ func (t *TableW) PaginationConfig(fn func(p *PaginationW)) *TableW { t.pageCfg =
 // CurrentRowKey binds the highlighted current row by key (Element Plus
 // current-row-key / setCurrentRow); "" means none. It turns on
 // HighlightCurrentRow; CurrentChanged reports clicks that moved it.
-func (t *TableW) CurrentRowKey(key *string) *TableW { t.curKey, t.highlight = key, true; return t }
+func (t *TableW) CurrentRowKey(key *Signal[string]) *TableW {
+	t.curKey = key
+	t.highlight = true
+	return t
+}
 
 // CurrentChanged reports that the current row moved in the last Show
 // (Element Plus current-change).

@@ -18,33 +18,33 @@ import (
 // state / alert render) and Ant dark variants of the pro2 pages.
 
 var shad2dDemo = struct {
-	settings    ui.ProSettings
+	settings    *ui.Signal[ui.ProSettings]
 	followTheme string // NavTheme last set from the page's light/dark mode
 	drawerOpen  *ui.Signal[bool]
 	sel         *ui.Signal[string]
 	collapsed   *ui.Signal[bool]
 	groupFolded *ui.Signal[bool]
-	vals        ui.ProValues
+	vals        *ui.Signal[ui.ProValues]
 	status      *ui.Signal[string]
-	ptSel       []string
-	cols        ui.TableColumnState
+	ptSel       *ui.Signal[[]string]
+	cols        *ui.Signal[ui.TableColumnState]
 	store       map[string]ui.TableColumnState
 	changes     int
 	appClicks   int
-}{status: ui.NewSignal[string](""), groupFolded: ui.NewSignal[bool](false), drawerOpen: ui.NewSignal[bool](false)}
+}{status: ui.NewSignal[string](""), groupFolded: ui.NewSignal[bool](false), drawerOpen: ui.NewSignal[bool](false), cols: ui.NewSignal[ui.TableColumnState](*new(ui.TableColumnState)), settings: ui.NewSignal[ui.ProSettings](*new(ui.ProSettings)), sel: ui.NewSignal[string](""), collapsed: ui.NewSignal[bool](false), vals: ui.NewSignal[ui.ProValues](*new(ui.ProValues)), ptSel: ui.NewSignal[[]string](nil)}
 
 func shad2dReset() {
 	d := &shad2dDemo
-	d.settings = ui.DefaultProSettings()
-	d.followTheme = d.settings.NavTheme
+	d.settings.Set(ui.DefaultProSettings())
+	d.followTheme = d.settings.Peek().NavTheme
 	d.drawerOpen.Set(true)
 	d.sel = ui.NewSignal("analysis")
 	d.collapsed = ui.NewSignal(false)
 	d.groupFolded.Set(false)
-	d.vals = ui.ProValues{"name": "Tango", "phone": "13800000000"}
+	d.vals.Set(ui.ProValues{"name": "Tango", "phone": "13800000000"})
 	d.status.Set("")
-	d.ptSel = []string{"rule-1", "rule-4"}
-	d.cols = ui.TableColumnState{}
+	d.ptSel.Set([]string{"rule-1", "rule-4"})
+	d.cols.Set(ui.TableColumnState{})
 	d.store = map[string]ui.TableColumnState{}
 	d.changes = 0
 	d.appClicks = 0
@@ -69,23 +69,23 @@ func shad2dSettingPage(c *ui.Context) {
 	if c.Theme.Dark {
 		want = "realDark"
 	}
-	if s.settings.NavTheme == s.followTheme && s.settings.NavTheme != want {
-		s.settings.NavTheme = want
+	if s.settings.Get(c).NavTheme == s.followTheme && s.settings.Get(c).NavTheme != want {
+		s.settings.Update(func(settings ui.ProSettings) ui.ProSettings { settings.NavTheme = want; return settings })
 	}
 	s.followTheme = want
 	gallery.Demo(c, "页面设置抽屉", "SettingDrawer 编辑 ProSettings：整体风格、主题色、导航模式、内容宽度、固定顶栏、色弱与紧凑模式；ProSettingsProvider 与 Apply 让改动立即作用到 ProLayout。", func() {
 		ui.Column(c, func() {
-			ui.ProSettingsProvider(c, &s.settings, func() {
+			ui.ProSettingsProvider(c, s.settings, func() {
 				cfg := ui.ProLayoutConfig{Title: "Tango Pro", Menu: shad2dMenu(), Selected: s.sel, Collapsed: s.collapsed,
 					Breadcrumb: []string{"首页", "仪表盘", "分析页"}, UserName: "曲丽丽"}
-				s.settings.Apply(&cfg)
+				s.settings.Get(c).Apply(&cfg)
 				ui.ProLayout(c, cfg, func() {
 					ui.ProCard(c, "当前设置").Body(func() {
-						st := s.settings
-						ui.Text(c, fmt.Sprintf("layout=%s  navTheme=%s  contentWidth=%s  fixedHeader=%v  colorWeak=%v", st.Layout, st.NavTheme, st.ContentWidth, st.FixedHeader.Get(c), st.ColorWeak.Get(c)))
+						st := s.settings.Get(c)
+						ui.Text(c, fmt.Sprintf("layout=%s  navTheme=%s  contentWidth=%s  fixedHeader=%v  colorWeak=%v", st.Layout, st.NavTheme, st.ContentWidth, st.FixedHeader, st.ColorWeak))
 					})
 				})
-				ui.SettingDrawer(c, &s.settings).Open(s.drawerOpen).Show()
+				ui.SettingDrawer(c, s.settings).Open(s.drawerOpen).Show()
 			})
 		}, layout.H(560)).Border(1, c.Theme.BorderSecondary).Clip()
 	})
@@ -100,14 +100,14 @@ func shad2dGroupPage(c *ui.Context) {
 			{Key: "city", Label: "城市", Group: "地址", ValueType: ui.ValueSelect, ValueEnum: []ui.ProEnum{{Value: "bj", Label: "北京"}, {Value: "sh", Label: "上海"}, {Value: "sz", Label: "深圳"}}},
 			{Key: "street", Label: "街道", Group: "地址"},
 		}
-		ui.ProForm(c, fields).Values(&s.vals).Columns(2).Show()
+		ui.ProForm(c, fields).Values(s.vals).Columns(2).Show()
 	})
 	gallery.Demo(c, "可折叠与栅格", "ProFormGroup 手动使用：Collapsible、Columns(3)、Extra；ProFormItems 构建字段。", func() {
 		fields := []ui.ProField{{Key: "a", Label: "开户行"}, {Key: "b", Label: "账号"}, {Key: "c", Label: "户名"}}
-		ui.ProForm(c, nil).Values(&s.vals).NoSubmitter().Children(func(f *ui.FormW) {
+		ui.ProForm(c, nil).Values(s.vals).NoSubmitter().Children(func(f *ui.FormW) {
 			ui.ProFormGroup(c, "结算账户").Description("用于每月结算打款").Collapsed(s.groupFolded).Columns(3).
 				Extra(func() { ui.Button(c, "校验").Small() }).
-				Body(func() { ui.ProFormItems(c, f, fields, s.vals) })
+				Body(func() { ui.ProFormItems(c, f, fields, s.vals.Get(c)) })
 		}).Show()
 	})
 }
@@ -181,10 +181,10 @@ func shad2dTablePage(c *ui.Context) {
 		var pt *ui.ProTableW[tbRule]
 		pt = ui.ProTable(c, cols).Title("规则列表").NoSearch().
 			RowKey(func(r tbRule) string { return r.key }).
-			Selection(&s.ptSel).
+			Selection(s.ptSel).
 			Params(map[string]string{"status": s.status.Get(c)}).
 			Polling(5*time.Second).
-			ColumnsState(&s.cols).
+			ColumnsState(s.cols).
 			OnColumnsStateChange(func(ui.TableColumnState) { s.changes++ }).
 			PersistColumnsState("rules", shad2dStore(s.store)).
 			TableAlertRender(func(keys []string, clear func()) {

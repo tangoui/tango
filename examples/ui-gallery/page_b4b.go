@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	vals := ui.ProValues{"phone": "13800000000", "mode": "sms"}
+	vals := ui.NewSignal[ui.ProValues](ui.ProValues{"phone": "13800000000", "mode": "sms"})
 	failed := ui.NewSignal[bool](false)
 	gallery.Register(gallery.Page{
 		Name: "ProFormAlign", Title: "ProForm v3 Captcha / Segmented", Parent: "ProForm",
@@ -37,11 +37,11 @@ func init() {
 						}},
 				}
 				ui.Checkbox(c, "Simulate delivery failure", failed)
-				ui.ProForm(c, fields).Values(&vals).Show()
+				ui.ProForm(c, fields).Values(vals).Show()
 			})
 			tbDemo(c, "Readonly", "The selected enum label is displayed, not the editor.", func() {
 				ui.ProForm(c, []ui.ProField{{Key: "mode", Label: "Delivery", ValueType: ui.ValueSegmented,
-					ValueEnum: []ui.ProEnum{{Value: "sms", Label: "SMS"}, {Value: "voice", Label: "Voice"}}}}).Values(&vals).Readonly(true).Show()
+					ValueEnum: []ui.ProEnum{{Value: "sms", Label: "SMS"}, {Value: "voice", Label: "Voice"}}}}).Values(vals).Readonly(true).Show()
 			})
 		},
 	})

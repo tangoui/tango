@@ -52,7 +52,7 @@ var (
 		{"张三", "北京", 28, 92.5}, {"李四", "上海", 34, 78}, {"王五", "杭州", 23, 88},
 		{"赵六", "深圳", 41, 65.5}, {"孙七", "成都", 30, 99}, {"周八", "南京", 26, 71},
 	}
-	selected []int
+	selected = ui.NewSignal[[]int](nil)
 )
 
 // themeFor builds the chosen design system, light or dark.
@@ -114,7 +114,7 @@ func page(c *ui.Context) {
 
 			ui.Row(c, func() {
 				stat(c, "按钮点击", float64(clicks))
-				stat(c, "已选人数", float64(len(selected)))
+				stat(c, "已选人数", float64(len(selected.Get(c))))
 				stat(c, "评分", stars.Get(c))
 			}, layout.Gap(16))
 
@@ -184,7 +184,7 @@ func tableTab(c *ui.Context) {
 		{Key: "score", Title: "分数", Width: 220, Sortable: true,
 			Compare: func(a, b int) int { return int(people[a].score - people[b].score) },
 			Render:  func(i int) { ui.Progress(c, people[i].score) }},
-	}, len(people)).Selection(&selected).Show()
+	}, len(people)).Selection(selected).Show()
 }
 
 func miscTab(c *ui.Context) {

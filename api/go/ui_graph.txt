@@ -65,7 +65,7 @@ pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) MarqueeDrag() *Diagram
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) MiniMap() *DiagramW
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) NoToolbar() *DiagramW
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) ReadOnly() *DiagramW
-pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) Selection(*[]string) *DiagramW
+pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) Selection(*ui.Signal[[]string]) *DiagramW
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) Show() *DiagramView
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) Sides(Side) *DiagramW
 pkg github.com/tangoui/tango/ui/graph, method (*DiagramW) Snap() *DiagramW

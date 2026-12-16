@@ -51,7 +51,7 @@ type ProDescriptionsW struct {
 	size     ControlSize
 	sizeSet  bool
 	vertical bool
-	data     *ProValues
+	data     *Signal[ProValues]
 	request  func() (map[string]any, error)
 	editable bool
 	onSave   func(key string, v any, all ProValues, done func(error))
@@ -150,7 +150,7 @@ func (p *ProDescriptionsW) Size(s ControlSize) *ProDescriptionsW {
 func (p *ProDescriptionsW) Vertical() *ProDescriptionsW { p.vertical = true; return p }
 
 // DataSource binds the values (inline edits are written into it).
-func (p *ProDescriptionsW) DataSource(v *ProValues) *ProDescriptionsW { p.data = v; return p }
+func (p *ProDescriptionsW) DataSource(v *Signal[ProValues]) *ProDescriptionsW { p.data = v; return p }
 
 // Request loads the values on a background goroutine; the list shows a
 // loading mask meanwhile and an error banner when it fails.
@@ -212,10 +212,7 @@ func (p *ProDescriptionsW) ID() ID { return p.id }
 
 func (p *ProDescriptionsW) valsRef() ProValues {
 	if p.data != nil {
-		if *p.data == nil {
-			*p.data = ProValues{}
-		}
-		return *p.data
+		return p.data.Peek()
 	}
 	return p.st.vals
 }
@@ -230,7 +227,12 @@ func (p *ProDescriptionsW) Show() *ProDescriptionsW {
 		return pro3DescState{vals: ProValues{}, editing: map[string]ProValues{}, errs: map[string]string{}, saving: map[string]bool{}}
 	})
 	p.st = st
-	vals := p.valsRef()
+	vals := st.vals
+	if p.data != nil {
+		before := p.data.Get(c)
+		vals = before.Clone()
+		defer publishProValues(p.data, before, vals)
+	}
 	p.poll(vals)
 	if !st.requested && p.request != nil {
 		st.requested = true

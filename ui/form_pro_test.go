@@ -352,26 +352,26 @@ func proTestFields() []ProField {
 }
 
 func TestProFormRequestSubmitReset(t *testing.T) {
-	var vals ProValues
+	var vals = NewSignal[ProValues](nil)
 	var initDone func(ProValues, error)
 	var subDone func(error)
 	var got ProValues
 	var pf *ProFormW
 	d := formDriver(func(c *Context) {
-		pf = ProForm(c, proTestFields()).Columns(2).Values(&vals).
+		pf = ProForm(c, proTestFields()).Columns(2).Values(vals).
 			Request(func(done func(ProValues, error)) { initDone = done }).
 			OnFinish(func(v ProValues, done func(error)) { got, subDone = v, done }).Show()
 	})
 	if !pf.Loading() || initDone == nil {
 		t.Fatal("initial request not pending")
 	}
-	if vals.String("status") != "on" {
-		t.Fatalf("Initial not applied: %v", vals)
+	if vals.Peek().String("status") != "on" {
+		t.Fatalf("Initial not applied: %v", vals.Peek())
 	}
 	initDone(ProValues{"name": "规则", "amount": 100.0, "max": 50.0, "province": "zj", "city": "hz"}, nil)
 	d.Settle()
-	if pf.Loading() || vals.String("name") != "规则" {
-		t.Fatalf("initial values: %v", vals)
+	if pf.Loading() || vals.Peek().String("name") != "规则" {
+		t.Fatalf("initial values: %v", vals.Peek())
 	}
 	// Cross-field rule: submit fails on 上限 < 金额.
 	d.ClickLabel(ZhCN.Form.Submit)
@@ -379,7 +379,7 @@ func TestProFormRequestSubmitReset(t *testing.T) {
 	if subDone != nil || pf.Form().Errors()["max"] != "上限过小" {
 		t.Fatalf("cross-field: %v", pf.Form().Errors())
 	}
-	vals["max"] = 200.0
+	vals.Peek()["max"] = 200.0
 	d.Settle()
 	d.ClickLabel(ZhCN.Form.Submit)
 	d.Settle()
@@ -395,33 +395,33 @@ func TestProFormRequestSubmitReset(t *testing.T) {
 		t.Fatal("error alert missing")
 	}
 	// Reset restores the loaded values.
-	vals["name"] = "改了"
+	vals.Peek()["name"] = "改了"
 	d.ClickLabel(ZhCN.Reset)
 	d.Settle()
-	if vals.String("name") != "规则" || pf.Err() != nil {
-		t.Fatalf("reset: %v", vals)
+	if vals.Peek().String("name") != "规则" || pf.Err() != nil {
+		t.Fatalf("reset: %v", vals.Peek())
 	}
 }
 
 func TestProFormLinkage(t *testing.T) {
-	vals := ProValues{"name": "n", "province": "zj", "city": "hz"}
+	vals := NewSignal[ProValues](ProValues{"name": "n", "province": "zj", "city": "hz"})
 	var pf *ProFormW
 	d := formDriver(func(c *Context) {
-		pf = ProForm(c, proTestFields()).Values(&vals).Show()
+		pf = ProForm(c, proTestFields()).Values(vals).Show()
 	})
 	if _, ok := tblNode(d, "备注"); !ok {
 		t.Fatal("备注 missing")
 	}
-	vals["plain"] = true
+	vals.Peek()["plain"] = true
 	d.Settle()
 	if _, ok := tblNode(d, "备注"); ok {
 		t.Fatal("hidden field still built")
 	}
 	// The province changes: the city option is gone and the value dropped.
-	vals["province"] = "js"
+	vals.Peek()["province"] = "js"
 	d.Settle()
-	if _, ok := vals["city"]; ok {
-		t.Fatalf("stale option kept: %v", vals)
+	if _, ok := vals.Peek()["city"]; ok {
+		t.Fatalf("stale option kept: %v", vals.Peek())
 	}
 	if !pf.Form().Validate() {
 		t.Fatalf("errors: %v", pf.Form().Errors())
@@ -430,14 +430,14 @@ func TestProFormLinkage(t *testing.T) {
 }
 
 func TestStepsFormValidatesEachStep(t *testing.T) {
-	var vals ProValues
+	var vals = NewSignal[ProValues](nil)
 	var sf *StepsFormW
 	var final ProValues
 	d := formDriver(func(c *Context) {
 		sf = StepsForm(c, []StepsFormStep{
 			{Title: "一", Fields: []ProField{{Key: "a", Label: "甲", Required: true}}},
 			{Title: "二", Fields: []ProField{{Key: "b", Label: "乙", Required: true}}},
-		}).Values(&vals).OnFinish(func(v ProValues, done func(error)) { final = v; done(nil) }).Show()
+		}).Values(vals).OnFinish(func(v ProValues, done func(error)) { final = v; done(nil) }).Show()
 	})
 	loc := ZhCN.Form
 	d.ClickLabel(loc.NextStep)
@@ -445,7 +445,7 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 	if sf.Current() != 0 {
 		t.Fatal("moved on with an invalid step")
 	}
-	vals["a"] = "1"
+	vals.Peek()["a"] = "1"
 	d.Settle()
 	d.ClickLabel(loc.NextStep)
 	d.Settle()
@@ -453,12 +453,12 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 		t.Fatalf("not on step 2: %d", sf.Current())
 	}
 	d.ClickLabel(loc.PrevStep)
-	if sf.Current() != 0 || vals.String("a") != "1" {
+	if sf.Current() != 0 || vals.Peek().String("a") != "1" {
 		t.Fatal("prev lost values")
 	}
 	d.ClickLabel(loc.NextStep)
 	d.Settle()
-	vals["b"] = "2"
+	vals.Peek()["b"] = "2"
 	d.Settle()
 	d.ClickLabel(loc.Submit)
 	d.Settle()
@@ -469,13 +469,13 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 
 func TestModalFormClosesAfterSubmit(t *testing.T) {
 	open := NewSignal[bool](false)
-	var vals ProValues
+	var vals = NewSignal[ProValues](nil)
 	finished := 0
 	d := NewDriver(func(c *Context) {
 		if Button(c, "打开").Clicked() {
 			open.Set(true)
 		}
-		if ModalForm(c, open, "新建", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
+		if ModalForm(c, open, "新建", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(vals).
 			OnFinish(func(v ProValues, done func(error)) { done(nil) }).Show().Finished() {
 			finished++
 		}
@@ -488,7 +488,7 @@ func TestModalFormClosesAfterSubmit(t *testing.T) {
 	if !open.Peek() {
 		t.Fatal("closed with an invalid form")
 	}
-	vals["name"] = "x"
+	vals.Peek()["name"] = "x"
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
@@ -498,21 +498,21 @@ func TestModalFormClosesAfterSubmit(t *testing.T) {
 	// Pro v3 preserves values unless destroyOnHidden is enabled.
 	d.ClickLabel("打开")
 	d.Settle()
-	if vals.String("name") != "x" {
-		t.Fatalf("values not kept: %v", vals)
+	if vals.Peek().String("name") != "x" {
+		t.Fatalf("values not kept: %v", vals.Peek())
 	}
 }
 
 func TestDrawerFormSubmit(t *testing.T) {
 	open := NewSignal[bool](true)
-	var vals ProValues
+	var vals = NewSignal[ProValues](nil)
 	var got ProValues
 	d := NewDriver(func(c *Context) {
-		DrawerForm(c, open, "编辑", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(&vals).
+		DrawerForm(c, open, "编辑", []ProField{{Key: "name", Label: "名称", Required: true}}).Values(vals).
 			OnFinish(func(v ProValues, done func(error)) { got = v; done(nil) }).Show()
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
-	vals["name"] = "y"
+	vals.Peek()["name"] = "y"
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
@@ -523,12 +523,12 @@ func TestDrawerFormSubmit(t *testing.T) {
 
 func TestQueryFilterSearchResetCollapse(t *testing.T) {
 	var q *QueryFilterW
-	var vals ProValues
+	var vals = NewSignal[ProValues](nil)
 	searches := 0
 	var params map[string]string
 	fields := []ProField{{Key: "a", Label: "甲"}, {Key: "b", Label: "乙"}, {Key: "c", Label: "丙"}, {Key: "d", Label: "丁", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "1", Label: "一"}}}}
 	d := NewDriver(func(c *Context) {
-		q = QueryFilter(c, fields).Values(&vals).Show()
+		q = QueryFilter(c, fields).Values(vals).Show()
 		if q.Searched() {
 			searches++
 			params = q.Params()
@@ -546,13 +546,13 @@ func TestQueryFilterSearchResetCollapse(t *testing.T) {
 		t.Fatal("expand did not show all fields")
 	}
 	typeAfterLabel(t, d, "甲：", "abc")
-	vals["d"] = "1"
+	vals.Peek()["d"] = "1"
 	d.ClickLabel(ZhCN.Form.Query)
 	if searches != 1 || params["a"] != "abc" || params["d"] != "1" {
 		t.Fatalf("search: %d %v", searches, params)
 	}
 	d.ClickLabel(ZhCN.Reset)
-	if searches != 2 || len(params) != 0 || vals.String("a") != "" {
-		t.Fatalf("reset: %d %v %v", searches, params, vals)
+	if searches != 2 || len(params) != 0 || vals.Peek().String("a") != "" {
+		t.Fatalf("reset: %d %v %v", searches, params, vals.Peek())
 	}
 }

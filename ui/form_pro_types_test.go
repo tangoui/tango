@@ -79,8 +79,8 @@ func TestProTypesText(t *testing.T) {
 
 func TestProFormReadonly(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		vals := ProValues{"name": "Alpha", "amount": 12800.0, "month": time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
-			"cfg": `{"x":1}`, "photo": proTestImage(), "dur": 65.0}
+		vals := NewSignal[ProValues](ProValues{"name": "Alpha", "amount": 12800.0, "month": time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+			"cfg": `{"x":1}`, "photo": proTestImage(), "dur": 65.0})
 		readonly := true
 		fields := []ProField{
 			{Key: "name", Label: "Name", Required: true},
@@ -93,7 +93,7 @@ func TestProFormReadonly(t *testing.T) {
 		}
 		var pf *ProFormW
 		d := pro3Driver(th, 900, 900, func(c *Context) {
-			pf = ProForm(c, fields).Values(&vals).Readonly(readonly).Show()
+			pf = ProForm(c, fields).Values(vals).Readonly(readonly).Show()
 		})
 		d.EnableAccessibility()
 		d.Frame()
@@ -194,7 +194,7 @@ func TestProFieldOfEditEnum(t *testing.T) {
 
 func TestProFormNewTypesEdit(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
-		vals := ProValues{"cfg": "{bad"}
+		vals := NewSignal[ProValues](ProValues{"cfg": "{bad"})
 		sent := 0
 		fields := []ProField{
 			{Key: "week", Label: "Week", ValueType: ValueDateWeek},
@@ -207,7 +207,7 @@ func TestProFormNewTypesEdit(t *testing.T) {
 			}},
 		}
 		var pf *ProFormW
-		d := pro3Driver(th, 900, 1000, func(c *Context) { pf = ProForm(c, fields).Values(&vals).Show() })
+		d := pro3Driver(th, 900, 1000, func(c *Context) { pf = ProForm(c, fields).Values(vals).Show() })
 		d.EnableAccessibility()
 		d.Frame()
 		mustNode(t, d, a11y.RoleCombobox, "Week")
@@ -237,12 +237,12 @@ func TestProFormNewTypesEdit(t *testing.T) {
 		if err := d.ClickLabel(ZhCN.Upload.Trigger); err != nil {
 			t.Fatal(err)
 		}
-		pro3Wait(t, d, func() bool { _, ok := vals["photo"].(image.Image); return ok })
+		pro3Wait(t, d, func() bool { _, ok := vals.Peek()["photo"].(image.Image); return ok })
 	})
 }
 
 func TestProFormListField(t *testing.T) {
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	fields := []ProField{{Key: "members", Label: "Members", ValueType: ValueFormList, Required: true,
 		List: &ProFieldList{Max: 2, Fields: []ProField{
 			{Key: "name", Label: "Name", Required: true},
@@ -251,7 +251,7 @@ func TestProFormListField(t *testing.T) {
 	var pf *ProFormW
 	readonly := false
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 900, 600, func(c *Context) {
-		pf = ProForm(c, fields).Values(&vals).Readonly(readonly).Show()
+		pf = ProForm(c, fields).Values(vals).Readonly(readonly).Show()
 	})
 	if pf.Form().Validate() {
 		t.Fatal("empty required list passed")
@@ -260,9 +260,9 @@ func TestProFormListField(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Settle()
-	rows, _ := vals["members"].([]ProValues)
+	rows, _ := vals.Peek()["members"].([]ProValues)
 	if len(rows) != 1 || rows[0].String("role") != "dev" {
-		t.Fatalf("add row: %v", vals["members"])
+		t.Fatalf("add row: %v", vals.Peek()["members"])
 	}
 	if pf.Form().Validate() {
 		t.Fatal("empty row name passed")
@@ -272,7 +272,7 @@ func TestProFormListField(t *testing.T) {
 	if !pf.Form().Validate() {
 		t.Fatalf("valid list failed: %v", pf.Form().Errors())
 	}
-	c := vals.Clone()
+	c := vals.Peek().Clone()
 	c["members"].([]ProValues)[0]["name"] = "Bob"
 	if rows[0].String("name") != "Ann" {
 		t.Fatal("Clone shares list rows")
@@ -335,11 +335,11 @@ func TestSchemaFormLayouts(t *testing.T) {
 	}
 	lt := SchemaLayoutForm
 	open := NewSignal[bool](false)
-	vals := ProValues{}
+	vals := NewSignal[ProValues](ProValues{})
 	var sf *SchemaFormW
 	finished := 0
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 1000, 700, func(c *Context) {
-		sf = SchemaForm(c, schema).LayoutType(lt).Values(&vals).Open(open).Title("Edit").
+		sf = SchemaForm(c, schema).LayoutType(lt).Values(vals).Open(open).Title("Edit").
 			OnFinish(func(v ProValues, done func(error)) { finished++; done(nil) }).Show()
 	})
 	// Form: groups become ProFormGroup titles.
@@ -366,7 +366,7 @@ func TestSchemaFormLayouts(t *testing.T) {
 	}
 	// QueryFilter: search reports the params.
 	lt = SchemaLayoutQueryFilter
-	vals = ProValues{"name": "x"}
+	vals.Set(ProValues{"name": "x"})
 	d.Settle()
 	if err := d.ClickLabel(ZhCN.Form.Query); err != nil {
 		t.Fatal(err)
@@ -486,7 +486,7 @@ func TestProLayoutNoFixSiderbar(t *testing.T) {
 	}
 	var cfg ProLayoutConfig
 	s := DefaultProSettings()
-	s.FixSiderbar.Set(false)
+	s.FixSiderbar = false
 	s.Apply(&cfg)
 	if !cfg.NoFixSiderbar {
 		t.Fatal("Apply FixSiderbar")

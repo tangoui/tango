@@ -62,7 +62,7 @@ type LogViewW struct {
 	wrapP     *Signal[bool]
 	followP   *Signal[bool]
 	queryP    *Signal[string]
-	levelP    *LogLevel
+	levelP    *Signal[LogLevel]
 	label     string
 	v         *txView
 	st        *logViewState
@@ -81,7 +81,7 @@ type logViewState struct {
 	layout uint64 // txView ver: bumps when lines change other than by appending
 
 	// Level filter: absolute indexes of the lines that pass.
-	minLevel LogLevel
+	minLevel *Signal[LogLevel]
 	vis      []int64
 	visTo    int64 // lines before this absolute index were considered
 
@@ -138,7 +138,7 @@ func (w *LogViewW) Query(q *Signal[string]) *LogViewW { w.queryP = q; return w }
 
 // MinLevel binds the level filter to *lv: lines below it are hidden
 // (LogNone shows everything; lines without a level always show).
-func (w *LogViewW) MinLevel(lv *LogLevel) *LogViewW { w.levelP = lv; return w }
+func (w *LogViewW) MinLevel(lv *Signal[LogLevel]) *LogViewW { w.levelP = lv; return w }
 
 // A11yLabel sets the accessible name of the log area.
 func (w *LogViewW) A11yLabel(s string) *LogViewW { w.label = s; return w }
@@ -170,7 +170,7 @@ func (w *LogViewW) build() {
 	tk := &th.Components.LogView
 	loc := &c.Locale().LogView
 	st := State(c, w.b.n.id, func() logViewState {
-		return logViewState{cur: -1, follow: NewSignal[bool](true), levelSel: NewSignal[string](""), query: NewSignal[string](""), wrap: NewSignal[bool](false)}
+		return logViewState{cur: -1, follow: NewSignal[bool](true), levelSel: NewSignal[string](""), query: NewSignal[string](""), wrap: NewSignal[bool](false), minLevel: NewSignal[LogLevel](0)}
 	})
 	w.st = st
 	wrap := st.wrap
@@ -185,9 +185,9 @@ func (w *LogViewW) build() {
 	if w.queryP != nil {
 		qv = w.queryP.Get(w.c)
 	}
-	lv := st.minLevel
+	lv := st.minLevel.Get(w.c)
 	if w.levelP != nil {
-		lv = *w.levelP
+		lv = w.levelP.Get(w.c)
 	}
 	v := newTxView(c, hashID(w.b.n.id, "view"))
 	w.v = v
@@ -214,11 +214,11 @@ func (w *LogViewW) build() {
 		qv = st.query.Peek()
 	}
 	if w.levelP != nil {
-		lv = *w.levelP
+		lv = w.levelP.Get(w.c)
 	} else {
-		lv = st.minLevel
+		lv = st.minLevel.Get(w.c)
 	}
-	if qv != st.query.Peek() || lv != st.minLevel {
+	if qv != st.query.Peek() || lv != st.minLevel.Get(w.c) {
 		w.sync(snap, lv, qv)
 	}
 	w.search(snap)
@@ -369,7 +369,7 @@ func (w *LogViewW) sync(snap logSnap, lv LogLevel, q string) {
 	}
 	if d := snap.base - st.base; d > 0 {
 		st.base = snap.base
-		if st.minLevel != LogNone {
+		if st.minLevel.Get(w.c) != LogNone {
 			k := sort.Search(len(st.vis), func(k int) bool { return st.vis[k] >= snap.base })
 			st.vis = append(st.vis[:0], st.vis[k:]...)
 			v.st.dropFront(k)
@@ -384,8 +384,8 @@ func (w *LogViewW) sync(snap logSnap, lv LogLevel, q string) {
 		st.visTo = max(st.visTo, snap.base)
 		st.searchedTo = max(st.searchedTo, snap.base)
 	}
-	if lv != st.minLevel {
-		st.minLevel = lv
+	if lv != st.minLevel.Get(w.c) {
+		st.minLevel.Set(lv)
 		st.vis, st.visTo = st.vis[:0], snap.base
 		st.layout++
 		v.st.anc, v.st.cur = txvPos{}, txvPos{}
@@ -420,7 +420,7 @@ func (w *LogViewW) search(snap logSnap) {
 	n := 0
 	for a := st.searchedTo; a < end; a++ {
 		ln := &snap.lines[a-snap.base]
-		if st.minLevel != LogNone && !(ln.level == LogNone || ln.level >= st.minLevel) {
+		if st.minLevel.Get(w.c) != LogNone && !(ln.level == LogNone || ln.level >= st.minLevel.Get(w.c)) {
 			st.searchedTo = a + 1
 			continue
 		}
@@ -486,7 +486,7 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 				w.step(1)
 			}
 		}
-		lv := &st.minLevel
+		lv := st.minLevel
 		if w.levelP != nil {
 			lv = w.levelP
 		}
@@ -494,13 +494,13 @@ func (w *LogViewW) toolbarRow(snap logSnap, tk *theme.LogViewToken, loc *LogView
 		for i, name := range loc.Levels {
 			opts = append(opts, Option{Label: name, Value: itoaEnt(i + 1)})
 		}
-		st.levelSel.Set(itoaEnt(int(*lv)))
+		st.levelSel.Set(itoaEnt(int(lv.Get(w.c))))
 		if Select(c, st.levelSel, opts).Size(Small).Width(120).A11yLabel(loc.Level).Changed() {
 			n := 0
 			for _, ch := range st.levelSel.Peek() {
 				n = n*10 + int(ch-'0')
 			}
-			*lv = LogLevel(n)
+			lv.Set(LogLevel(n))
 			c.invalid = true
 		}
 		Spacer(c)

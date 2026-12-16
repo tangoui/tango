@@ -72,7 +72,7 @@ func (p *ProTableW[T]) shadFooter() {
 	c, st := p.c, p.st
 	loc := c.Locale()
 	_, muted := shad2dMuted(c.Theme)
-	sel := p.selection != nil && len(*p.selection) > 0 && !p.noAlert
+	sel := p.selection != nil && len(p.selection.Get(p.c)) > 0 && !p.noAlert
 	if p.noPager && !sel {
 		return
 	}
@@ -80,7 +80,7 @@ func (p *ProTableW[T]) shadFooter() {
 		Row(c, func() {
 			switch {
 			case sel:
-				keys := append([]string(nil), *p.selection...)
+				keys := append([]string(nil), p.selection.Get(p.c)...)
 				if p.alertFn != nil {
 					p.alertFn(keys, p.clearSelection)
 				} else {

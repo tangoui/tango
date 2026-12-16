@@ -7,7 +7,7 @@ import (
 
 func init() {
 	pro3Page("ProFormFieldSet", "ProFormFieldSet 组合字段", gallery.Form, 39, 960, 0, func() (func(*ui.Context), func(*ui.Driver)) {
-		vals := ui.ProValues{"phone": []any{"86", nil}}
+		vals := ui.NewSignal[ui.ProValues](ui.ProValues{"phone": []any{"86", nil}})
 		var pf *ui.ProFormW
 		return func(c *ui.Context) {
 				tbDemo(c, "多个控件组合为一个值", "值为 []any，每段一个元素；统一标签与校验（必填要求每段都有值，Validate 做跨段校验）。", func() {
@@ -29,7 +29,7 @@ func init() {
 						ui.ProFormFieldSet(c, ui.ProFieldSet{Key: "period", Label: "执行周期",
 							Parts: []ui.ProField{{ValueType: ui.ValueDate}, {ValueType: ui.ValueSelect, Width: 120, ValueEnum: []ui.ProEnum{{Value: "d", Label: "每天"}, {Value: "w", Label: "每周"}}}}}),
 					}
-					pf = ui.ProForm(c, fields).Values(&vals).Horizontal().Show()
+					pf = ui.ProForm(c, fields).Values(vals).Horizontal().Show()
 				})
 			}, func(d *ui.Driver) {
 				if pf != nil {

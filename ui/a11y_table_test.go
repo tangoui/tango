@@ -42,9 +42,9 @@ func childRoles(tr *a11y.Tree, n *a11y.Node, role a11y.Role) []*a11y.Node {
 
 func TestA11yTableGrid(t *testing.T) {
 	names := []string{"Carol", "Alice", "Bob"}
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := NewDriver(func(c *Context) {
-		Table(c, a11yTableCols(names), len(names)).Selection(&sel).A11yLabel("People").Show()
+		Table(c, a11yTableCols(names), len(names)).Selection(sel).A11yLabel("People").Show()
 	}, DriverOptions{Width: 800, Height: 600})
 	tr := d.EnableAccessibility()
 	g := mustNode(t, d, a11y.RoleGrid, "People")
@@ -107,8 +107,8 @@ func TestA11yTableGrid(t *testing.T) {
 	}
 	d.Key(input.KeySpace, 0)
 	d.Settle()
-	if len(sel) != 1 {
-		t.Fatalf("space: selection %v", sel)
+	if len(sel.Peek()) != 1 {
+		t.Fatalf("space: selection %v", sel.Peek())
 	}
 	rows = childRoles(d.AccessibilityTree(), mustNode(t, d, a11y.RoleGrid, "People"), a11y.RoleRow)
 	if !rows[3].States.Has(a11y.Selected) {
@@ -123,9 +123,9 @@ func TestA11yTableGrid(t *testing.T) {
 }
 
 func TestA11yTableRowCheckboxNotTabStop(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := NewDriver(func(c *Context) {
-		Table(c, []TableColumn{{Key: "a", Title: "A", Text: func(i int) string { return "x" + strconv.Itoa(i) }}}, 3).Selection(&sel).Show()
+		Table(c, []TableColumn{{Key: "a", Title: "A", Text: func(i int) string { return "x" + strconv.Itoa(i) }}}, 3).Selection(sel).Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	d.EnableAccessibility()
 	seen := map[a11y.Role]int{}
@@ -194,11 +194,11 @@ func TestA11yTableFilterAndResize(t *testing.T) {
 }
 
 func TestA11yTableExpandTreeDrag(t *testing.T) {
-	var keys []string
+	var keys = NewSignal[[]string](nil)
 	moved := [2]int{-1, -1}
 	cols := []TableColumn{{Key: "a", Title: "A", Text: func(i int) string { return "r" + strconv.Itoa(i) }}}
 	d := NewDriver(func(c *Context) {
-		Table(c, cols, 3).Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(&keys).
+		Table(c, cols, 3).Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(keys).
 			DragSort(func(from, to int) { moved = [2]int{from, to} }).Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	tr := d.EnableAccessibility()
@@ -215,8 +215,8 @@ func TestA11yTableExpandTreeDrag(t *testing.T) {
 	if err := d.PerformAction(r.ID, a11y.Expand, ""); err != nil {
 		t.Fatal(err)
 	}
-	if len(keys) != 1 {
-		t.Fatalf("expand action: %v", keys)
+	if len(keys.Peek()) != 1 {
+		t.Fatalf("expand action: %v", keys.Peek())
 	}
 	rows = childRoles(d.AccessibilityTree(), mustNode(t, d, a11y.RoleGrid, ""), a11y.RoleRow)
 	if !rows[1].States.Has(a11y.Expanded) {
@@ -244,17 +244,17 @@ func TestA11yTableExpandTreeDrag(t *testing.T) {
 		}
 		return nil
 	}
-	open := []string{"0"}
+	open := NewSignal[[]string]([]string{"0"})
 	d2 := NewDriver(func(c *Context) {
-		Table(c, cols, 3).Tree(roots, kids).TreeOpenKeys(&open).Show()
+		Table(c, cols, 3).Tree(roots, kids).TreeOpenKeys(open).Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	tr2 := d2.EnableAccessibility()
 	rows = childRoles(tr2, mustNode(t, d2, a11y.RoleGrid, ""), a11y.RoleRow)
 	if len(rows) != 4 || rows[1].Level != 1 || !rows[1].States.Has(a11y.Expandable|a11y.Expanded) || rows[2].Level != 2 {
 		t.Fatalf("tree rows:\n%s", tr2.Dump())
 	}
-	if err := d2.PerformAction(rows[1].ID, a11y.Collapse, ""); err != nil || len(open) != 0 {
-		t.Fatalf("collapse: %v %v", err, open)
+	if err := d2.PerformAction(rows[1].ID, a11y.Collapse, ""); err != nil || len(open.Peek()) != 0 {
+		t.Fatalf("collapse: %v %v", err, open.Peek())
 	}
 }
 

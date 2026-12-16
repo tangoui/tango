@@ -27,10 +27,10 @@ func tbVirtualColumns(c *ui.Context, n int) []ui.TableColumn {
 
 func init() {
 	tbPage("TableVirtual", "Table 表格 · 虚拟滚动（10 万行 × 50 列）", 108, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
-		var sel []int
+		var sel = ui.NewSignal[[]int](nil)
 		return func(c *ui.Context) {
 				tbDemo(c, "Table V2：10 万行 × 50 列", "ScrollY 后只构建可见行与可见列；固定列、选择、键盘导航照常工作。拖动滚动条或滚轮浏览。", func() {
-					ui.Table(c, tbVirtualColumns(c, 50), 100000).Selection(&sel).ScrollY(440).Virtual().Size(ui.Small).Show()
+					ui.Table(c, tbVirtualColumns(c, 50), 100000).Selection(sel).ScrollY(440).Virtual().Size(ui.Small).Show()
 				})
 			}, func(d *ui.Driver) {
 				if r, ok := d.Find("row:0"); ok {

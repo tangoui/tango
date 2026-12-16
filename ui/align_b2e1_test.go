@@ -92,14 +92,14 @@ func TestAlignB2E1BorderedGroupBottom(t *testing.T) {
 // a hovered sortable header HeaderSortHoverBg (antd sorter.js).
 func TestAlignB2E1SortHeaderBg(t *testing.T) {
 	act, hov := theme.Hex("#aa0000"), theme.Hex("#00aa00")
-	st := SortState{Column: "a", Order: SortAsc}
+	st := NewSignal[SortState](SortState{Column: "a", Order: SortAsc})
 	txt := func(int) string { return "x" }
 	cols := []TableColumn{
 		{Key: "a", Title: "A", Width: 100, Sortable: true, Text: txt},
 		{Key: "b", Title: "B", Width: 100, Sortable: true, Text: txt},
 	}
 	d := b2e1Driver(theme.TableToken{HeaderSortActiveBg: act, HeaderSortHoverBg: hov}, func(c *Context) {
-		Table(c, cols, 1).Sort(&st).Show()
+		Table(c, cols, 1).Sort(st).Show()
 	})
 	if len(b2e1Fills(d, act)) == 0 {
 		t.Fatal("sorted header not tinted with HeaderSortActiveBg")
@@ -118,10 +118,10 @@ func TestAlignB2E1SortHeaderBg(t *testing.T) {
 // RowExpandedBg (antd colorFillAlter); Element's is not.
 func TestAlignB2E1ExpandedPanelBg(t *testing.T) {
 	bg := theme.Hex("#123456")
-	open := []string{"0"}
+	open := NewSignal[[]string]([]string{"0"})
 	cols := []TableColumn{{Key: "a", Title: "A", Text: func(int) string { return "x" }}}
 	d := b2e1Driver(theme.TableToken{RowExpandedBg: bg}, func(c *Context) {
-		Table(c, cols, 1).ExpandedKeys(&open).Expandable(func(int) { Text(c, "detail") }).Show()
+		Table(c, cols, 1).ExpandedKeys(open).Expandable(func(int) { Text(c, "detail") }).Show()
 	})
 	if len(b2e1Fills(d, bg)) == 0 {
 		t.Fatal("expanded panel not tinted with RowExpandedBg")
@@ -248,10 +248,10 @@ func TestAlignB2E1SelectAllCentred(t *testing.T) {
 	themes := []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn()}
 	for _, th := range themes {
 		for _, bordered := range []bool{false, true} {
-			var keys []string
+			var keys = NewSignal[[]string](nil)
 			d := NewDriver(func(c *Context) {
 				cols := []TableColumn{{Key: "n", Title: "N", Text: func(i int) string { return "x" }}}
-				tb := Table(c, cols, 3).RowKey(func(i int) string { return string(rune('a' + i)) }).SelectedKeys(&keys)
+				tb := Table(c, cols, 3).RowKey(func(i int) string { return string(rune('a' + i)) }).SelectedKeys(keys)
 				if bordered {
 					tb.Bordered()
 				}
@@ -266,13 +266,13 @@ func TestAlignB2E1SelectAllCentred(t *testing.T) {
 			}
 			// Body checkbox centred in its cell.
 			d.Click(geom.Pt(row.X+w/2, row.Y+row.H/2))
-			if len(keys) != 1 {
-				t.Fatalf("%v bordered=%v: body checkbox at the column centre not hit: %v", th.Flavor, bordered, keys)
+			if len(keys.Peek()) != 1 {
+				t.Fatalf("%v bordered=%v: body checkbox at the column centre not hit: %v", th.Flavor, bordered, keys.Peek())
 			}
 			// Header select-all at the column centre.
 			d.Click(geom.Pt(row.X+w/2, row.Y-row.H/2)) // header row above the first row
-			if len(keys) != 3 {
-				t.Fatalf("%v bordered=%v: select-all at the column centre: %v", th.Flavor, bordered, keys)
+			if len(keys.Peek()) != 3 {
+				t.Fatalf("%v bordered=%v: select-all at the column centre: %v", th.Flavor, bordered, keys.Peek())
 			}
 		}
 	}

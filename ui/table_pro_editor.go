@@ -64,7 +64,7 @@ func (e *EditableProTableW[T]) preset(t *TableW, enter bool) {
 		return
 	}
 	c, st := e.c, e.st
-	if ks := *e.editKeys(); len(ks) > 0 {
+	if ks := e.editKeys(); len(ks) > 0 {
 		k := ks[0]
 		within := false
 		submit := false
@@ -123,7 +123,7 @@ func (e *EditableProTableW[T]) preset(t *TableW, enter bool) {
 		return
 	}
 	// Leave the open editor first (saved); stay when it cannot be saved.
-	for _, k := range slices.Clone(*e.editKeys()) {
+	for _, k := range slices.Clone(e.editKeys()) {
 		e.save(k)
 		if e.Editing(k) {
 			return
@@ -287,7 +287,7 @@ func (w *CellEditorTableW[T]) Edit(k, col string) {
 	if pc == nil || pc.Editor == nil || pc.Set == nil || pc.HideInTable || !ok || (e.canEdit != nil && !e.canEdit(r.row)) {
 		return
 	}
-	for _, ek := range slices.Clone(*e.editKeys()) {
+	for _, ek := range slices.Clone(e.editKeys()) {
 		e.save(ek)
 		if e.Editing(ek) {
 			return
@@ -319,7 +319,7 @@ func (w *CellEditorTableW[T]) EditingCell() (key, col string) {
 	if e.st == nil {
 		return "", ""
 	}
-	if ks := *e.editKeys(); len(ks) > 0 {
+	if ks := e.editKeys(); len(ks) > 0 {
 		return ks[0], e.st.cellCol
 	}
 	return "", ""
@@ -441,7 +441,7 @@ func (w *RowEditorTableW[T]) Edit(k string) {
 	if e.st == nil || e.disabled || !ok || e.Editing(k) || (e.canEdit != nil && !e.canEdit(r.row)) {
 		return
 	}
-	for _, ek := range slices.Clone(*e.editKeys()) {
+	for _, ek := range slices.Clone(e.editKeys()) {
 		e.save(ek)
 		if e.Editing(ek) {
 			return
@@ -476,7 +476,7 @@ func (w *RowEditorTableW[T]) EditingKey() string {
 	if w.e.st == nil {
 		return ""
 	}
-	if ks := *w.e.editKeys(); len(ks) > 0 {
+	if ks := w.e.editKeys(); len(ks) > 0 {
 		return ks[0]
 	}
 	return ""

@@ -40,8 +40,8 @@ func TestShad2bTableLook(t *testing.T) {
 		{Key: "name", Title: "Name", Text: func(i int) string { return []string{"b", "a", "c"}[i] }, Width: 200},
 		{Key: "age", Title: "Age", Sortable: true, Compare: func(a, b int) int { return a - b }, Text: func(i int) string { return []string{"2", "1", "3"}[i] }, Width: 200},
 	}
-	sort := SortState{Column: "age", Order: SortAsc}
-	page := func(c *Context) { Table(c, cols, 3).Sort(&sort).Show() }
+	sort := NewSignal[SortState](SortState{Column: "age", Order: SortAsc})
+	page := func(c *Context) { Table(c, cols, 3).Sort(sort).Show() }
 	d := NewDriver(page, DriverOptions{Width: 600, Height: 300})
 	d.SetTheme(theme.Shadcn())
 	d.Settle()

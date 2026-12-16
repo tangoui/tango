@@ -64,32 +64,32 @@ func ageCols(ages []int) []TableColumn {
 func TestTableSortClickLocalAndControlled(t *testing.T) {
 	ages := []int{30, 10, 20}
 	var rows []int
-	var s SortState
+	var s = NewSignal[SortState](*new(SortState))
 	changed := 0
 	d := tblDriver(func(c *Context) {
-		tb := Table(c, ageCols(ages), 3).Sort(&s).Show()
+		tb := Table(c, ageCols(ages), 3).Sort(s).Show()
 		rows = append(rows[:0], tb.DisplayedRows()...)
 		if tb.SortChanged() {
 			changed++
 		}
 	})
 	d.ClickLabel("年龄")
-	if s.Column != "age" || s.Order != SortAsc || fmt.Sprint(rows) != "[1 2 0]" {
-		t.Fatalf("asc: %+v rows %v", s, rows)
+	if s.Peek().Column != "age" || s.Peek().Order != SortAsc || fmt.Sprint(rows) != "[1 2 0]" {
+		t.Fatalf("asc: %+v rows %v", s.Peek(), rows)
 	}
 	d.ClickLabel("年龄")
-	if s.Order != SortDesc || fmt.Sprint(rows) != "[0 2 1]" {
-		t.Fatalf("desc: %+v rows %v", s, rows)
+	if s.Peek().Order != SortDesc || fmt.Sprint(rows) != "[0 2 1]" {
+		t.Fatalf("desc: %+v rows %v", s.Peek(), rows)
 	}
 	d.ClickLabel("年龄")
-	if s.Order != SortNone || fmt.Sprint(rows) != "[0 1 2]" {
-		t.Fatalf("none: %+v rows %v", s, rows)
+	if s.Peek().Order != SortNone || fmt.Sprint(rows) != "[0 1 2]" {
+		t.Fatalf("none: %+v rows %v", s.Peek(), rows)
 	}
 	if changed != 3 {
 		t.Fatalf("SortChanged %d times", changed)
 	}
 	// Controlled from outside: the app sets the order.
-	s = SortState{"age", SortDesc}
+	s.Set(SortState{"age", SortDesc})
 	d.Settle()
 	if fmt.Sprint(rows) != "[0 2 1]" {
 		t.Fatalf("controlled rows %v", rows)
@@ -117,12 +117,12 @@ func TestTableUncontrolledMultiSort(t *testing.T) {
 
 func TestTableFilterDropdown(t *testing.T) {
 	city := []string{"杭州", "上海", "杭州", "北京"}
-	filters := map[string][]string{}
+	filters := NewSignal[map[string][]string](map[string][]string{})
 	var rows []int
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "city", Title: "城市", Filters: Opts("杭州", "上海", "北京"), FilterSearch: true,
 			OnFilter: func(i int, v string) bool { return city[i] == v }, Text: func(i int) string { return city[i] }}}
-		rows = append(rows[:0], Table(c, cols, 4).Filters(&filters).Show().DisplayedRows()...)
+		rows = append(rows[:0], Table(c, cols, 4).Filters(filters).Show().DisplayedRows()...)
 	})
 	if err := d.ClickLabel("city"); err != nil {
 		t.Fatal(err)
@@ -136,8 +136,8 @@ func TestTableFilterDropdown(t *testing.T) {
 		t.Fatal("filter applied before confirm")
 	}
 	d.ClickLabel("确定")
-	if fmt.Sprint(rows) != "[0 2 3]" || len(filters["city"]) != 2 {
-		t.Fatalf("filtered rows %v filters %v", rows, filters)
+	if fmt.Sprint(rows) != "[0 2 3]" || len(filters.Peek()["city"]) != 2 {
+		t.Fatalf("filtered rows %v filters %v", rows, filters.Peek())
 	}
 	if _, ok := d.Find("确定"); ok {
 		t.Fatal("dropdown still open")
@@ -145,93 +145,93 @@ func TestTableFilterDropdown(t *testing.T) {
 	// Reset clears the draft only; confirmation applies it.
 	d.ClickLabel("city")
 	d.ClickLabel("重置")
-	if fmt.Sprint(rows) != "[0 2 3]" || len(filters["city"]) != 2 {
-		t.Fatalf("reset applied before confirm: rows %v filters %v", rows, filters)
+	if fmt.Sprint(rows) != "[0 2 3]" || len(filters.Peek()["city"]) != 2 {
+		t.Fatalf("reset applied before confirm: rows %v filters %v", rows, filters.Peek())
 	}
 	if _, ok := d.Find("确定"); !ok {
 		t.Fatal("reset closed the dropdown")
 	}
 	d.ClickLabel("确定")
-	if len(rows) != 4 || len(filters) != 0 {
-		t.Fatalf("after reset rows %v filters %v", rows, filters)
+	if len(rows) != 4 || len(filters.Peek()) != 0 {
+		t.Fatalf("after reset rows %v filters %v", rows, filters.Peek())
 	}
 }
 
 func TestTableSelectionPageAndHalf(t *testing.T) {
-	keys := []string{"k7"} // a row on page 2
+	keys := NewSignal[[]string]([]string{"k7"}) // a row on page 2
 	page := NewSignal[int](1)
 	size := NewSignal[int](5)
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "n", Title: "N", Text: func(i int) string { return strconv.Itoa(i) }}}
-		Table(c, cols, 12).RowKey(func(i int) string { return "k" + strconv.Itoa(i) }).SelectedKeys(&keys).
+		Table(c, cols, 12).RowKey(func(i int) string { return "k" + strconv.Itoa(i) }).SelectedKeys(keys).
 			SelectDisabled(func(i int) bool { return i == 3 }).Pagination(page, size).Show()
 	})
 	// Select one row: header becomes indeterminate.
 	r := mustFind(t, d, "row:k1")
 	d.Click(geom.Pt(r.X+16, r.Y+r.H/2))
-	if fmt.Sprint(keys) != "[k7 k1]" {
-		t.Fatalf("keys %v", keys)
+	if fmt.Sprint(keys.Peek()) != "[k7 k1]" {
+		t.Fatalf("keys %v", keys.Peek())
 	}
 	f := d.r.c
 	_ = f
 	// Header checkbox selects the 4 selectable rows of page 1 (row 3 disabled).
 	hdr := mustFind(t, d, "row:k0")
 	d.Click(geom.Pt(hdr.X+16, hdr.Y-hdr.H/2))
-	if len(keys) != 5 || tblHas(keys, "k3") || !tblHas(keys, "k7") {
-		t.Fatalf("select all page: %v", keys)
+	if len(keys.Peek()) != 5 || tblHas(keys.Peek(), "k3") || !tblHas(keys.Peek(), "k7") {
+		t.Fatalf("select all page: %v", keys.Peek())
 	}
 	// Clicking it again clears page 1 but keeps page 2's selection.
 	d.Click(geom.Pt(hdr.X+16, hdr.Y-hdr.H/2))
-	if fmt.Sprint(keys) != "[k7]" {
-		t.Fatalf("clear page: %v", keys)
+	if fmt.Sprint(keys.Peek()) != "[k7]" {
+		t.Fatalf("clear page: %v", keys.Peek())
 	}
 	// Go to page 2: selection kept.
 	d.ClickLabel("2")
-	if page.Peek() != 2 || fmt.Sprint(keys) != "[k7]" {
-		t.Fatalf("page 2: page %d keys %v", page.Peek(), keys)
+	if page.Peek() != 2 || fmt.Sprint(keys.Peek()) != "[k7]" {
+		t.Fatalf("page 2: page %d keys %v", page.Peek(), keys.Peek())
 	}
 	// Disabled row cannot be toggled with the keyboard either.
 	page.Set(1)
 	d.Settle()
 	r = mustFind(t, d, "row:k3")
 	d.Click(geom.Pt(r.X+16, r.Y+r.H/2))
-	if tblHas(keys, "k3") {
+	if tblHas(keys.Peek(), "k3") {
 		t.Fatal("disabled row selected")
 	}
 }
 
 func TestTableExpandAndTree(t *testing.T) {
-	var exp []string
+	var exp = NewSignal[[]string](nil)
 	detail := 0
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "n", Title: "N", Text: func(i int) string { return "r" + strconv.Itoa(i) }}}
-		Table(c, cols, 3).Expandable(func(i int) { detail++; Text(c, "详情"+strconv.Itoa(i)) }).ExpandedKeys(&exp).
+		Table(c, cols, 3).Expandable(func(i int) { detail++; Text(c, "详情"+strconv.Itoa(i)) }).ExpandedKeys(exp).
 			RowExpandable(func(i int) bool { return i != 2 }).Show()
 	})
 	if _, ok := d.Find("expand:2"); ok {
 		t.Fatal("row 2 should not be expandable")
 	}
 	d.ClickLabel("expand:1")
-	if fmt.Sprint(exp) != "[1]" {
-		t.Fatalf("expanded %v", exp)
+	if fmt.Sprint(exp.Peek()) != "[1]" {
+		t.Fatalf("expanded %v", exp.Peek())
 	}
 	if _, ok := tblNode(d, "详情1"); !ok {
 		t.Fatal("detail panel missing")
 	}
 	d.ClickLabel("expand:1")
-	if len(exp) != 0 {
-		t.Fatalf("collapse: %v", exp)
+	if len(exp.Peek()) != 0 {
+		t.Fatalf("collapse: %v", exp.Peek())
 	}
 
 	kids := map[int][]int{0: {1, 2}}
 	loaded := 0
-	var open []string
+	var open = NewSignal[[]string](nil)
 	var rows []int
 	d = tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "n", Title: "N", Text: func(i int) string { return "t" + strconv.Itoa(i) }}}
 		tb := Table(c, cols, 5).Tree([]int{0, 3}, func(i int) []int { return kids[i] }).
 			TreeLazy(func(i int) bool { return i == 3 }, func(i int) { loaded++; kids[3] = []int{4} }).
-			TreeOpenKeys(&open).Show()
+			TreeOpenKeys(open).Show()
 		rows = append(rows[:0], tb.DisplayedRows()...)
 	})
 	if fmt.Sprint(rows) != "[0 3]" {
@@ -322,14 +322,14 @@ func TestTableFixedColumnsStick(t *testing.T) {
 }
 
 func TestTableVirtualBuildsOnlyVisibleRows(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "id", Title: "ID", Width: 80, Text: func(i int) string { return "id" + strconv.Itoa(i) }}}
 		for k := 0; k < 50; k++ {
 			k := k
 			cols = append(cols, TableColumn{Key: strconv.Itoa(k), Title: strconv.Itoa(k), Width: 100, Text: func(i int) string { return strconv.Itoa(i + k) }})
 		}
-		Table(c, cols, 100000).Selection(&sel).ScrollY(400).Size(Small).Show()
+		Table(c, cols, 100000).Selection(sel).ScrollY(400).Size(Small).Show()
 	})
 	rows := countKind(d.r.c.root, "row:")
 	if rows < 10 || rows > 20 {
@@ -393,7 +393,7 @@ func TestTableCellEditCommitCancelValidate(t *testing.T) {
 
 func TestTableRowEditSaveCancel(t *testing.T) {
 	names := []string{"甲", "乙"}
-	editing := []string{"0"}
+	editing := NewSignal[[]string]([]string{"0"})
 	var tb *TableW
 	saved := false
 	d := tblDriver(func(c *Context) {
@@ -404,24 +404,24 @@ func TestTableRowEditSaveCancel(t *testing.T) {
 					saved = tb.Save(i)
 				}
 			}}}
-		tb = Table(c, cols, 2).EditableRows(&editing)
+		tb = Table(c, cols, 2).EditableRows(editing)
 		tb.Show()
 	})
 	r := mustFind(t, d, "row:0")
 	d.Click(geom.Pt(r.X+40, r.Y+r.H/2)) // focus the row editor
 	d.Type("改")
 	d.ClickLabel("保存0")
-	if !saved || names[0] != "甲改" || len(editing) != 0 {
-		t.Fatalf("save: %v %q %v", saved, names[0], editing)
+	if !saved || names[0] != "甲改" || len(editing.Peek()) != 0 {
+		t.Fatalf("save: %v %q %v", saved, names[0], editing.Peek())
 	}
 }
 
 func TestTableKeyboardNavigationSelectCopy(t *testing.T) {
-	var sel []int
+	var sel = NewSignal[[]int](nil)
 	d := tblDriver(func(c *Context) {
 		cols := []TableColumn{{Key: "a", Title: "A", Text: func(i int) string { return "a" + strconv.Itoa(i) }},
 			{Key: "b", Title: "B", Text: func(i int) string { return "b" + strconv.Itoa(i) }}}
-		Table(c, cols, 5).Selection(&sel).Show()
+		Table(c, cols, 5).Selection(sel).Show()
 	})
 	r := mustFind(t, d, "row:0")
 	d.Click(geom.Pt(r.X+200, r.Y+r.H/2)) // column a of row 0
@@ -433,8 +433,8 @@ func TestTableKeyboardNavigationSelectCopy(t *testing.T) {
 		t.Fatalf("copied %q, want b2", got)
 	}
 	d.Key(input.KeySpace, 0)
-	if fmt.Sprint(sel) != "[2]" {
-		t.Fatalf("space selected %v", sel)
+	if fmt.Sprint(sel.Peek()) != "[2]" {
+		t.Fatalf("space selected %v", sel.Peek())
 	}
 	d.Key(input.KeyEnd, input.ModCtrl)
 	d.Key(input.KeyC, input.ModMeta)

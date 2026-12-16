@@ -232,11 +232,11 @@ func TestDiagramMarqueeSelects(t *testing.T) {
 }
 
 func TestDiagramKeyboard(t *testing.T) {
-	var sel []string
-	h := newHarness(t, threeNodes(), func(w *DiagramW) *DiagramW { return w.Selection(&sel) })
+	var sel = ui.NewSignal[[]string](nil)
+	h := newHarness(t, threeNodes(), func(w *DiagramW) *DiagramW { return w.Selection(sel) })
 	h.click(h.center(t, "a"), 0)
-	if len(sel) != 1 || sel[0] != "a" {
-		t.Fatalf("bound selection = %v", sel)
+	if len(sel.Peek()) != 1 || sel.Peek()[0] != "a" {
+		t.Fatalf("bound selection = %v", sel.Peek())
 	}
 	h.d.Key(input.KeyRight, 0)
 	if p := h.g.Node("a").Pos; p.X != 8 {
@@ -247,8 +247,8 @@ func TestDiagramKeyboard(t *testing.T) {
 		t.Fatalf("shift+arrow moved a to %v, want y=40", p)
 	}
 	h.d.Key(input.KeyA, input.ModCtrl|input.ModMeta)
-	if len(h.v.Selected()) != 3 || len(sel) != 3 {
-		t.Fatalf("select all: %v / %v", h.v.Selected(), sel)
+	if len(h.v.Selected()) != 3 || len(sel.Peek()) != 3 {
+		t.Fatalf("select all: %v / %v", h.v.Selected(), sel.Peek())
 	}
 	h.d.Key(input.KeyDelete, 0)
 	if !h.del {
@@ -269,7 +269,7 @@ func TestDiagramKeyboard(t *testing.T) {
 		t.Fatalf("0 should fit again: %v, want %v", h.v.Zoom(), z)
 	}
 	// Bound selection set by the app is picked up.
-	sel = []string{"c"}
+	sel.Set([]string{"c"})
 	h.d.Settle()
 	if s := h.v.Selected(); len(s) != 1 || s[0] != "c" {
 		t.Fatalf("app selection not read: %v", s)

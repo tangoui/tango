@@ -256,7 +256,7 @@ func (t *TableW) state() *tblState {
 
 // IsEditing reports whether row is in row-edit mode.
 func (t *TableW) IsEditing(row int) bool {
-	return t.editRows != nil && tblHas(*t.editRows, tblKey(t.rowKey, row))
+	return t.editRows != nil && tblHas(t.editRows.Get(t.c), tblKey(t.rowKey, row))
 }
 
 // Edit puts row into row-edit mode.
@@ -265,7 +265,7 @@ func (t *TableW) Edit(row int) {
 		return
 	}
 	k := tblKey(t.rowKey, row)
-	*t.editRows = tblToggle(*t.editRows, k, true)
+	t.editRows.Set(tblToggle(t.editRows.Get(t.c), k, true))
 	if st := t.state(); st != nil {
 		delete(st.rowDrafts, k)
 	}
@@ -302,7 +302,7 @@ func (t *TableW) Save(row int) bool {
 		}
 	}
 	delete(st.rowDrafts, k)
-	*t.editRows = tblToggle(*t.editRows, k, false)
+	t.editRows.Set(tblToggle(t.editRows.Get(t.c), k, false))
 	t.editedCh = true
 	return true
 }
@@ -313,7 +313,7 @@ func (t *TableW) Cancel(row int) {
 		return
 	}
 	k := tblKey(t.rowKey, row)
-	*t.editRows = tblToggle(*t.editRows, k, false)
+	t.editRows.Set(tblToggle(t.editRows.Get(t.c), k, false))
 	if st := t.state(); st != nil {
 		delete(st.rowDrafts, k)
 	}

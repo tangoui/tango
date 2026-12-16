@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -351,20 +352,25 @@ func (f *tblFrame) closeFilter(col *TableColumn, apply bool) {
 }
 
 func (f *tblFrame) applyFilter(key string, vals []string) {
-	old := f.filterOf[key]
-	same := len(old) == len(vals)
-	for i := 0; same && i < len(vals); i++ {
-		same = old[i] == vals[i]
+	if slices.Equal(f.filterOf[key], vals) {
+		return
+	}
+	if f.t.filters != nil {
+		f.filterOf = maps.Clone(f.filterOf)
+		if f.filterOf == nil {
+			f.filterOf = map[string][]string{}
+		}
 	}
 	if len(vals) == 0 {
 		delete(f.filterOf, key)
 	} else {
-		f.filterOf[key] = append([]string(nil), vals...)
+		f.filterOf[key] = slices.Clone(vals)
 	}
-	if !same {
-		f.t.filterCh = true
-		f.resetPage()
+	if f.t.filters != nil {
+		f.t.filters.Set(f.filterOf)
 	}
+	f.t.filterCh = true
+	f.resetPage()
 }
 
 func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
@@ -607,10 +613,15 @@ func (f *tblFrame) resizeHandle(col *TableColumn, li int, w, h float32) {
 		if nw != st.widths[col.Key] {
 			st.widths[col.Key] = nw
 			if t.colState != nil {
-				if t.colState.Widths == nil {
-					t.colState.Widths = map[string]float32{}
-				}
-				t.colState.Widths[col.Key] = nw
+				t.colState.Update(func(cs TableColumnState) TableColumnState {
+					if cs.Widths == nil {
+						cs.Widths = map[string]float32{}
+					} else {
+						cs.Widths = maps.Clone(cs.Widths)
+					}
+					cs.Widths[col.Key] = nw
+					return cs
+				})
 			}
 			t.resizedCh = true
 			c.invalid = true
@@ -694,9 +705,9 @@ func (f *tblFrame) applySelection(it TableSelection) {
 		f.selectRows(f.allRows(), true)
 	case it.Key == SelectionNone:
 		if t.selection != nil {
-			*t.selection = (*t.selection)[:0]
+			t.selection.Set((t.selection.Get(f.c))[:0])
 		} else if t.selKeys != nil {
-			*t.selKeys = (*t.selKeys)[:0]
+			t.selKeys.Set((t.selKeys.Get(f.c))[:0])
 		}
 		f.loadSelection()
 		t.selCh = true
@@ -761,7 +772,7 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 	switch {
 	case t.selection != nil:
 		set := map[int]bool{}
-		for _, v := range *t.selection {
+		for _, v := range t.selection.Get(f.c) {
 			set[v] = true
 		}
 		for _, r := range rows {
@@ -769,9 +780,9 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 				set[r.data] = on
 			}
 		}
-		out := (*t.selection)[:0]
+		out := (t.selection.Get(f.c))[:0]
 		seen := map[int]bool{}
-		for _, v := range *t.selection {
+		for _, v := range t.selection.Get(f.c) {
 			if set[v] && !seen[v] {
 				out, seen[v] = append(out, v), true
 			}
@@ -781,10 +792,10 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 				out, seen[r.data] = append(out, r.data), true
 			}
 		}
-		*t.selection = out
+		t.selection.Set(out)
 	case t.selKeys != nil:
 		set := map[string]bool{}
-		for _, v := range *t.selKeys {
+		for _, v := range t.selKeys.Get(f.c) {
 			set[v] = true
 		}
 		for _, r := range rows {
@@ -792,9 +803,9 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 				set[r.key] = on
 			}
 		}
-		out := (*t.selKeys)[:0]
+		out := (t.selKeys.Get(f.c))[:0]
 		seen := map[string]bool{}
-		for _, v := range *t.selKeys {
+		for _, v := range t.selKeys.Get(f.c) {
 			if set[v] && !seen[v] {
 				out, seen[v] = append(out, v), true
 			}
@@ -804,7 +815,7 @@ func (f *tblFrame) selectRows(rows []tblRow, on bool) {
 				out, seen[r.key] = append(out, r.key), true
 			}
 		}
-		*t.selKeys = out
+		t.selKeys.Set(out)
 	}
 	f.loadSelection()
 	t.selCh = true

@@ -22,7 +22,7 @@ type StepsFormW struct {
 
 	c        *Context
 	steps    []StepsFormStep
-	vals     *ProValues
+	vals     *Signal[ProValues]
 	onFinish func(vals ProValues, done func(error))
 	width    float32
 	finished bool
@@ -31,7 +31,7 @@ type StepsFormW struct {
 
 type stepsFormState struct {
 	cur  int
-	vals ProValues
+	vals *Signal[ProValues]
 }
 
 // StepsForm starts a step form; chain options, then Show.
@@ -45,7 +45,7 @@ func StepsForm(c *Context, steps []StepsFormStep) *StepsFormW {
 }
 
 // Values binds the values of all steps.
-func (s *StepsFormW) Values(v *ProValues) *StepsFormW { s.vals = v; return s }
+func (s *StepsFormW) Values(v *Signal[ProValues]) *StepsFormW { s.vals = v; return s }
 
 // OnFinish receives the values after the last step validated; call done
 // (from any goroutine) when saved.
@@ -83,10 +83,10 @@ func (s *StepsFormW) Show() *StepsFormW {
 	c := s.c
 	loc := c.Locale()
 	root := c.box("steps-form", layout.Column, nil)
-	st := State[stepsFormState](c, root.n.id, func() stepsFormState { return stepsFormState{vals: ProValues{}} })
+	st := State[stepsFormState](c, root.n.id, func() stepsFormState { return stepsFormState{vals: NewSignal[ProValues](ProValues{})} })
 	s.st = st
 	if s.vals == nil {
-		s.vals = &st.vals
+		s.vals = st.vals
 	}
 	if len(s.steps) == 0 {
 		return s

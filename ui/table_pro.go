@@ -2,7 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -117,7 +120,7 @@ type ProTableW[T any] struct {
 	toolbar       func()
 	toolbarConfig func(*ListToolBarW)
 	search        bool
-	selection     *[]string
+	selection     *Signal[[]string]
 	pageSize      int
 	scrollX       float32
 	scrollY       float32
@@ -136,7 +139,7 @@ type ProTableW[T any] struct {
 	ext        any
 	extSet     bool
 	polling    time.Duration
-	colRef     *TableColumnState
+	colRef     *Signal[TableColumnState]
 	onColState func(TableColumnState)
 	persistKey string
 	persist    ColumnsStateStore
@@ -183,9 +186,9 @@ func (f ColumnsStateFuncs) SaveColumnsState(key string, s TableColumnState) {
 type proState[T any] struct {
 	page       *Signal[int]
 	pageSize   *Signal[int]
-	sort       []SortState
-	filters    map[string][]string
-	query      ProValues // query form values (QueryFilter)
+	sort       *Signal[[]SortState]
+	filters    *Signal[map[string][]string]
+	query      *Signal[ProValues] // query form values (QueryFilter)
 	params     map[string]string
 	density    ControlSize
 	densitySet bool
@@ -279,7 +282,10 @@ func (p *ProTableW[T]) PollingPaused() bool { return p.st != nil && p.st.pollPau
 
 // ColumnsState binds the column state (order, visibility, widths, pinned
 // side) to *s, so the application controls it (Ant columnsState.value).
-func (p *ProTableW[T]) ColumnsState(s *TableColumnState) *ProTableW[T] { p.colRef = s; return p }
+func (p *ProTableW[T]) ColumnsState(s *Signal[TableColumnState]) *ProTableW[T] {
+	p.colRef = s
+	return p
+}
 
 // OnColumnsStateChange is called with the new column state after the user
 // changes it in the column settings or by resizing (Ant
@@ -326,16 +332,13 @@ func (p *ProTableW[T]) NoPagination() *ProTableW[T] { p.noPager = true; return p
 
 // colState returns the column state in use (bound or internal).
 func (p *ProTableW[T]) colState() *TableColumnState {
-	if p.colRef != nil {
-		return p.colRef
-	}
 	return &p.st.colState
 }
 
 // clearSelection empties the bound selection.
 func (p *ProTableW[T]) clearSelection() {
 	if p.selection != nil {
-		*p.selection = (*p.selection)[:0]
+		p.selection.Set((p.selection.Get(p.c))[:0])
 		p.c.invalid = true
 	}
 }
@@ -369,7 +372,7 @@ func (p *ProTableW[T]) Toolbar(fn func(*ListToolBarW)) *ProTableW[T] {
 func (p *ProTableW[T]) NoSearch() *ProTableW[T] { p.search = false; return p }
 
 // Selection binds selected row keys (kept across pages).
-func (p *ProTableW[T]) Selection(keys *[]string) *ProTableW[T] { p.selection = keys; return p }
+func (p *ProTableW[T]) Selection(keys *Signal[[]string]) *ProTableW[T] { p.selection = keys; return p }
 
 // PageSize sets the initial page size (default 10).
 func (p *ProTableW[T]) PageSize(n int) *ProTableW[T] { p.pageSize = n; return p }
@@ -521,9 +524,18 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	root := c.box("protable", layout.Column, nil)
 	p.id = root.n.id
 	st := State[proState[T]](c, p.id, func() proState[T] {
-		return proState[T]{page: NewSignal[int](1), pageSize: NewSignal[int](p.pageSize), query: ProValues{}, params: map[string]string{}, filters: map[string][]string{}}
+		return proState[T]{page: NewSignal[int](1), pageSize: NewSignal[int](p.pageSize), query: NewSignal[ProValues](ProValues{}), params: map[string]string{}, filters: NewSignal[map[string][]string](map[string][]string{}), sort: NewSignal[[]SortState](nil)}
 	})
 	p.st = st
+	if p.colRef != nil {
+		before := p.colRef.Get(c)
+		st.colState = TableColumnState{Order: slices.Clone(before.Order), Hidden: maps.Clone(before.Hidden), Fixed: maps.Clone(before.Fixed), Widths: maps.Clone(before.Widths)}
+		defer func() {
+			if !reflect.DeepEqual(before, st.colState) {
+				p.colRef.Set(st.colState)
+			}
+		}()
+	}
 	p.poll()
 	p.extras()
 	if st.full {
@@ -634,7 +646,7 @@ func (p *ProTableW[T]) maybeRequest() {
 	if p.noPager {
 		size = 0
 	}
-	req := proBuildRequest(st.page.Get(p.c), size, st.sort, st.filters, st.params)
+	req := proBuildRequest(st.page.Get(p.c), size, st.sort.Get(p.c), st.filters.Get(p.c), st.params)
 	if p.noPager {
 		req.Page, req.PageSize = 1, 0
 	}
@@ -676,7 +688,7 @@ func (p *ProTableW[T]) content() {
 	}
 	Column(c, func() {
 		p.toolbarRow()
-		if p.selection != nil && len(*p.selection) > 0 && !p.noAlert {
+		if p.selection != nil && len(p.selection.Get(p.c)) > 0 && !p.noAlert {
 			p.alertBar()
 		}
 		if st.err != nil {
@@ -721,7 +733,7 @@ func (p *ProTableW[T]) queryFilter() {
 			fields = append(fields, proFieldFromColumn(col))
 		}
 	}
-	q := QueryFilter(p.c, fields).Values(&st.query).Loading(st.loading && !st.silent).Show()
+	q := QueryFilter(p.c, fields).Values(st.query).Loading(st.loading && !st.silent).Show()
 	if q.Searched() {
 		st.params = q.Params()
 		st.page.Set(1)
@@ -1156,18 +1168,18 @@ func (p *ProTableW[T]) moveColumn(k string, down bool) {
 // alertBar shows the selection count with a clear action.
 func (p *ProTableW[T]) alertBar() {
 	c, th := p.c, p.c.Theme
-	keys := append([]string(nil), *p.selection...)
+	keys := append([]string(nil), p.selection.Get(p.c)...)
 	Row(c, func() {
 		if p.alertFn != nil {
 			Row(c, func() { p.alertFn(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
 		} else {
-			Text(c, c.Locale().Selected(len(*p.selection)))
+			Text(c, c.Locale().Selected(len(p.selection.Get(p.c))))
 		}
 		if p.alertOpt != nil {
 			Spacer(c)
 			Row(c, func() { p.alertOpt(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
 		} else if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
-			*p.selection = (*p.selection)[:0]
+			p.selection.Set((p.selection.Get(p.c))[:0])
 			c.invalid = true
 		}
 	}, layout.PadVH(9, 24), layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16})).
@@ -1186,16 +1198,17 @@ func (p *ProTableW[T]) tableView() {
 		cols = append(cols, p.tableColumn(pc, func(i int) (T, bool) { return rows[i], true }))
 	}
 	p.colState().Order = p.columnOrder()
+	columns := draftSignal(*p.colState())
 	t := Table(c, cols, len(rows)).
-		MultiSort(&st.sort).
-		Filters(&st.filters).
+		MultiSort(st.sort).
+		Filters(st.filters).
 		ServerPagination(st.page, st.pageSize, st.total).
 		// ProTable shows the total by default (pro-components
 		// table/utils mergePagination showTotal); Table no longer does.
 		PaginationConfig(func(pg *PaginationW) { pg.ShowTotal() }).
 		Loading(st.loading && !st.silent).
 		Size(p.density()).
-		ColumnState(p.colState()).
+		ColumnState(columns).
 		EmptyText(map[bool]string{true: c.Locale().LoadFailed, false: ""}[st.err != nil])
 	if p.title != "" {
 		t.A11yLabel(p.title)
@@ -1235,6 +1248,7 @@ func (p *ProTableW[T]) tableView() {
 		t.ServerPagination(nil, nil, 0)
 	}
 	t.Show()
+	*p.colState() = columns.Peek()
 	p.table = t
 	if t.SortChanged() || t.FilterChanged() {
 		st.page.Set(1)

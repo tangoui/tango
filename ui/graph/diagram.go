@@ -32,7 +32,7 @@ type DiagramW struct {
 	auto     *LayoutOptions
 	readOnly bool
 	marquee  bool
-	sel      *[]string
+	sel      *ui.Signal[[]string]
 	minZ     float32
 	maxZ     float32
 	tweaks   []func(*Style)
@@ -92,7 +92,7 @@ func (w *DiagramW) MarqueeDrag() *DiagramW { w.marquee = true; return w }
 
 // Selection binds the selected node IDs to *ids: the diagram reads it
 // every frame and writes it on change.
-func (w *DiagramW) Selection(ids *[]string) *DiagramW { w.sel = ids; return w }
+func (w *DiagramW) Selection(ids *ui.Signal[[]string]) *DiagramW { w.sel = ids; return w }
 
 // ZoomRange limits the zoom factor (default 0.1 – 4).
 func (w *DiagramW) ZoomRange(lo, hi float32) *DiagramW {
@@ -879,7 +879,7 @@ func (w *DiagramW) toolbar(st *diagState, r geom.Rect, sty *Style, loc *ui.Local
 }
 
 func (w *DiagramW) syncSelIn(st *diagState) {
-	ids := *w.sel
+	ids := w.sel.Get(w.c)
 	same := len(ids) == len(st.sel)
 	if same {
 		for _, id := range ids {
@@ -902,7 +902,7 @@ func (w *DiagramW) syncSelOut(st *diagState) {
 	if w.sel == nil {
 		return
 	}
-	if cur := *w.sel; len(cur) == len(st.sel) {
+	if cur := w.sel.Get(w.c); len(cur) == len(st.sel) {
 		same := true
 		for _, id := range cur {
 			if !st.sel[id] {
@@ -914,13 +914,13 @@ func (w *DiagramW) syncSelOut(st *diagState) {
 			return
 		}
 	}
-	out := (*w.sel)[:0:0]
+	out := (w.sel.Get(w.c))[:0:0]
 	for i := range w.g.Nodes {
 		if st.sel[w.g.Nodes[i].ID] {
 			out = append(out, w.g.Nodes[i].ID)
 		}
 	}
-	*w.sel = out
+	w.sel.Set(out)
 }
 
 // Selected returns the selected node IDs in graph order.

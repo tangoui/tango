@@ -13,7 +13,7 @@ import (
 func init() {
 	tbPage("TableEdit", "Table 表格 · 可编辑与拖拽排序", 107, 1080, 0, false, func() (func(*ui.Context), func(*ui.Driver)) {
 		data := tbPeople(5)
-		editing := []string{"e1"}
+		editing := ui.NewSignal[[]string]([]string{"e1"})
 		order := []int{0, 1, 2, 3, 4}
 		deptOpts := ui.Opts(tbDepts...)
 		return func(c *ui.Context) {
@@ -55,7 +55,7 @@ func init() {
 					}},
 				}
 				tbDemo(c, "单元格编辑 · 整行编辑", "点击单元格进入编辑：回车提交、Esc 取消、失焦提交，校验失败显示提示；第二行处于整行编辑模式（保存/取消）。", func() {
-					tbl = ui.Table(c, cols, len(data)).RowKey(func(i int) string { return fmt.Sprint("e", i) }).EditableRows(&editing).Bordered()
+					tbl = ui.Table(c, cols, len(data)).RowKey(func(i int) string { return fmt.Sprint("e", i) }).EditableRows(editing).Bordered()
 					tbl.Show()
 				})
 				tbDemo(c, "拖拽排序", "按住左侧把手拖动行，松开后通过回调重排数据。", func() {

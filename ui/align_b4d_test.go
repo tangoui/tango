@@ -546,11 +546,11 @@ func TestCellEditorTableSelectEnterDoesNotSubmit(t *testing.T) {
 
 func TestTableFilterResetOnlyDraftV3(t *testing.T) {
 	for _, toDefault := range []bool{true, false} {
-		filters := map[string][]string{"a": {"y"}}
+		filters := NewSignal[map[string][]string](map[string][]string{"a": {"y"}})
 		var tb *TableW
 		vals := []string{"x", "y"}
 		cols := []TableColumn{{Key: "a", Title: "A", Width: 200, Text: func(i int) string { return vals[i] }, Filters: []Option{{Label: "X", Value: "x"}, {Label: "Y", Value: "y"}}, FilterSearch: true, DefaultFilter: []string{"x"}, FilterResetToDefault: toDefault, OnFilter: func(i int, v string) bool { return vals[i] == v }}}
-		d := pro3Driver(b4dAnt, 700, 450, func(c *Context) { tb = Table(c, cols, 2).Filters(&filters).Show() })
+		d := pro3Driver(b4dAnt, 700, 450, func(c *Context) { tb = Table(c, cols, 2).Filters(filters).Show() })
 		d.Click(g6Rect(t, d, "a").Center())
 		eds := pro3TextEditors(d)
 		if len(eds) == 0 {
@@ -565,8 +565,8 @@ func TestTableFilterResetOnlyDraftV3(t *testing.T) {
 		if tb.st.fOpen == "" || tb.st.fQuery.Peek() != "" {
 			t.Fatalf("reset closed panel or retained search: %q %q", tb.st.fOpen, tb.st.fQuery.Peek())
 		}
-		if len(filters["a"]) != 1 || filters["a"][0] != "y" || len(tb.DisplayedRows()) != 1 || tb.DisplayedRows()[0] != 1 {
-			t.Fatalf("reset committed: %v rows %v", filters, tb.DisplayedRows())
+		if len(filters.Peek()["a"]) != 1 || filters.Peek()["a"][0] != "y" || len(tb.DisplayedRows()) != 1 || tb.DisplayedRows()[0] != 1 {
+			t.Fatalf("reset committed: %v rows %v", filters.Peek(), tb.DisplayedRows())
 		}
 		if toDefault {
 			if len(tb.st.fDraft) != 1 || tb.st.fDraft[0] != "x" {

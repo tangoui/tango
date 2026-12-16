@@ -112,9 +112,9 @@ func TestExternalSetWhileEditing(t *testing.T) {
 }
 
 func TestFormDraftBindingsReleaseAfterRebuild(t *testing.T) {
-	values := ProValues{"name": "a"}
+	values := NewSignal[ProValues](ProValues{"name": "a"})
 	fields := []ProField{{Key: "name", Label: "Name"}}
-	d := NewDriver(func(c *Context) { ProForm(c, fields).Values(&values).Show() }, DriverOptions{})
+	d := NewDriver(func(c *Context) { ProForm(c, fields).Values(values).Show() }, DriverOptions{})
 	defer d.Runner().Close()
 	d.Frame()
 	g := d.Runner().c.graph

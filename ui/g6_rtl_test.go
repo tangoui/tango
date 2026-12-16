@@ -67,8 +67,8 @@ func g6Rect(t *testing.T, d *Driver, label string) geom.Rect {
 // TestG6TableMirrorCheck: every node of several table configurations sits
 // at the mirror image of its LTR position inside its parent.
 func TestG6TableMirrorCheck(t *testing.T) {
-	open := []string{"0"}
-	exp := []string{"1"}
+	open := NewSignal[[]string]([]string{"0"})
+	exp := NewSignal[[]string]([]string{"1"})
 	pages := map[string]func(c *Context){
 		"plain": func(c *Context) {
 			cols := g6TableCols()
@@ -78,8 +78,8 @@ func TestG6TableMirrorCheck(t *testing.T) {
 			Table(c, cols, 4).Bordered().Show()
 		},
 		"fixed-scroll": func(c *Context) {
-			sel := []int{1}
-			Table(c, g6TableCols(), 8).ScrollX(1400).ScrollY(200).Selection(&sel).Resizable().Show()
+			sel := NewSignal[[]int]([]int{1})
+			Table(c, g6TableCols(), 8).ScrollX(1400).ScrollY(200).Selection(sel).Resizable().Show()
 		},
 		"tree-expand-summary": func(c *Context) {
 			cols := g6TableCols()[:3]
@@ -89,8 +89,8 @@ func TestG6TableMirrorCheck(t *testing.T) {
 					return []int{1, 2}
 				}
 				return nil
-			}).TreeOpenKeys(&open).Summary(func(col string, _ []int) string { return "S" + col }).Show()
-			Table(c, cols, 3).Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(&exp).DragSort(func(int, int) {}).Show()
+			}).TreeOpenKeys(open).Summary(func(col string, _ []int) string { return "S" + col }).Show()
+			Table(c, cols, 3).Expandable(func(int) { Text(c, "detail") }).ExpandedKeys(exp).DragSort(func(int, int) {}).Show()
 		},
 		"grouped": func(c *Context) {
 			Table(c, []TableColumn{
@@ -274,7 +274,7 @@ func g6TextIn(d *Driver, r geom.Rect) geom.Rect {
 
 // TestG6TableRTLTreeIndent: tree rows indent from the right in RTL.
 func TestG6TableRTLTreeIndent(t *testing.T) {
-	open := []string{"0"}
+	open := NewSignal[[]string]([]string{"0"})
 	page := func(c *Context) {
 		cols := g6TableCols()[:2]
 		cols[0].Fixed = ""
@@ -283,7 +283,7 @@ func TestG6TableRTLTreeIndent(t *testing.T) {
 				return []int{1}
 			}
 			return nil
-		}).TreeOpenKeys(&open).Show()
+		}).TreeOpenKeys(open).Show()
 	}
 	for _, dir := range []Direction{LTR, RTL} {
 		d := g6Driver(dir, page)

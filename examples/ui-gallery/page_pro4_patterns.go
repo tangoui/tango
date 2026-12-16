@@ -39,7 +39,7 @@ func proPatternShell(c *ui.Context, title string, body func()) {
 func proPatternList(c *ui.Context) {
 	proPatternShell(c, "查询列表", func() {
 		rows := ui.State(c, ui.ID(0xb410), func() []tbRule { return tbRules(18) })
-		selected := ui.State(c, ui.ID(0xb411), func() []string { return nil })
+		selected := ui.UseSignal[[]string](c, nil)
 		cols := []ui.ProColumn[tbRule]{
 			{Key: "name", Title: "规则名称", Value: func(r tbRule) any { return r.name }},
 			{Key: "owner", Title: "负责人", Value: func(r tbRule) any { return r.owner }},
@@ -58,10 +58,10 @@ func proPatternList(c *ui.Context) {
 				rs, total, err := tbRuleServer(*rows, req)
 				done(ui.ProResult[tbRule]{Rows: rs, Total: total, Err: err})
 			}).Show()
-		if len(*selected) > 0 {
-			ui.FooterToolbar(c).Extra(func() { ui.Text(c, fmt.Sprintf("已选择 %d 项", len(*selected))) }).Body(func() {
+		if len(selected.Get(c)) > 0 {
+			ui.FooterToolbar(c).Extra(func() { ui.Text(c, fmt.Sprintf("已选择 %d 项", len(selected.Get(c)))) }).Body(func() {
 				if ui.Button(c, "清空选择").Clicked() {
-					*selected = nil
+					selected.Set(nil)
 				}
 			})
 		}
@@ -70,7 +70,7 @@ func proPatternList(c *ui.Context) {
 
 func proPatternForm(c *ui.Context) {
 	proPatternShell(c, "基础表单", func() {
-		values := ui.State(c, ui.ID(0xb420), func() ui.ProValues { return ui.ProValues{"visibility": "team", "weight": 100.0} })
+		values := ui.UseSignal[ui.ProValues](c, ui.ProValues{"visibility": "team", "weight": 100.0})
 		ui.ProCard(c, "").Body(func() {
 			ui.Paragraph(c, "表单页用于收集或验证信息。填写项目目标后提交；公开范围决定可选成员字段。")
 			fields := []ui.ProField{
@@ -94,9 +94,7 @@ func proPatternForm(c *ui.Context) {
 
 func proPatternDetail(c *ui.Context) {
 	proPatternShell(c, "基础详情", func() {
-		data := ui.State(c, ui.ID(0xb430), func() ui.ProValues {
-			return ui.ProValues{"number": "TK-20261115", "state": "待审核", "creator": "演示用户", "date": "2026-11-15", "name": "演示项目", "phone": "13800000000", "remark": "本地示例记录"}
-		})
+		data := ui.UseSignal(c, ui.ProValues{"number": "TK-20261115", "state": "待审核", "creator": "演示用户", "date": "2026-11-15", "name": "演示项目", "phone": "13800000000", "remark": "本地示例记录"})
 		ui.ProCard(c, "").Body(func() {
 			ui.ProDescriptions(c, []ui.ProDescItem{{Key: "number", Label: "申请单号"}, {Key: "state", Label: "状态"}, {Key: "creator", Label: "创建人"}, {Key: "date", Label: "申请日期"}}).Title("退款申请").DataSource(data).Show()
 			ui.Divider(c)
@@ -130,18 +128,18 @@ func proPatternResult(c *ui.Context) {
 }
 
 func proPatternSettings(c *ui.Context) {
-	settings := ui.State(c, ui.ID(0xb440), func() ui.ProSettings {
+	settings := ui.UseSignal(c, (func() ui.ProSettings {
 		s := ui.DefaultProSettings()
 		if c.Theme.Dark {
 			s.NavTheme = "realDark"
 		}
 		return s
-	})
+	})())
 	selected := ui.UseSignal(c, "settings")
 	open := ui.UseSignal(c, true)
 	ui.ProSettingsProvider(c, settings, func() {
 		cfg := ui.ProLayoutConfig{Title: "可配置工作台", Selected: selected, LightSider: true, UserName: "演示用户", Menu: []ui.MenuItem{{Key: "overview", Label: "概览"}, {Key: "settings", Label: "设置"}}, NoPadding: true}
-		settings.Apply(&cfg)
+		settings.Get(c).Apply(&cfg)
 		ui.ProLayout(c, cfg, func() {
 			ui.PageContainer(c, "布局设置").Body(func() {
 				ui.ProCard(c, "即时预览").Body(func() {
@@ -150,8 +148,8 @@ func proPatternSettings(c *ui.Context) {
 						open.Set(true)
 					}
 					ui.Row(c, func() {
-						ui.Tag(c, "当前布局："+settings.Layout)
-						ui.Tag(c, "内容宽度："+settings.ContentWidth)
+						ui.Tag(c, "当前布局："+settings.Get(c).Layout)
+						ui.Tag(c, "内容宽度："+settings.Get(c).ContentWidth)
 					}, layout.Gap(12))
 				})
 			})
