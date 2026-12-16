@@ -121,7 +121,7 @@ func (f *LightFilterW) Show() *LightFilterW {
 		proInitial(f.fields, vals)
 	}
 	root.Semantics(a11y.RoleToolbar, c.Locale().LightFilter.Name)
-	root.Body(func() {
+	root.inline(func() {
 		var rest []*ProField
 		shown := 0
 		for i := range f.fields {
@@ -166,7 +166,7 @@ func (f *LightFilterW) pill(fd *ProField, vals ProValues) {
 		vt = pro3ValueText(c, fd.ValueType, proOptions(fd, vals), v)
 	}
 	shad := shad2d(c)
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		if shad {
 			// data-table faceted filter: dashed outline button, circled
 			// plus, the title, then a separator and a secondary badge with
@@ -291,13 +291,13 @@ func (f *LightFilterW) popup(fd *ProField, vals ProValues, anchor ID) {
 		width = fd.Width + 32
 	}
 	var ok, clr bool
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, Flip: true}, func() {
-		Column(c, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, Flip: true}, func() {
+		inlineColumn(c, func() {
 			efd := *fd
 			efd.Width = 0
-			Row(c, func() { proFieldControl(c, &efd, draft) }, layout.Middle())
+			inlineRow(c, func() { proFieldControl(c, &efd, draft) }, layout.Middle())
 		}, layout.PadVH(16, 16), layout.W(width))
-		Row(c, func() {
+		inlineRow(c, func() {
 			if Link(c, loc.Clear).Clicked() {
 				clr = true
 			}
@@ -372,7 +372,7 @@ func (f *LightFilterW) morePill(rest []*ProField, vals ProValues) {
 	fs := c.controlFont(f.size)
 	rad := c.controlRadius(f.size)
 	shad := shad2d(c)
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		Icon(c, icon.Filter).Size(fs).Color(th.TextSecondary)
 		Text(c, label).Size(fs).NoWrap().Color(th.Text)
 		Icon(c, icon.Down).Size(12).Color(th.TextTertiary)
@@ -444,22 +444,22 @@ func (f *LightFilterW) morePopup(rest []*ProField, vals ProValues, anchor ID, ti
 		st.draft = draft
 	}
 	var ok, clr bool
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, Flip: true}, func() {
-		Column(c, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, Flip: true}, func() {
+		inlineColumn(c, func() {
 			for _, fd := range rest {
 				fd := fd
 				Key(c, fd.Key, func() {
-					Row(c, func() {
+					inlineRow(c, func() {
 						t := Text(c, loc.WithColon(fd.Label)).NoWrap().Color(th.Text).Layout(layout.W(88))
 						efd := *fd
 						efd.Width = 0
-						b := Row(c, func() { proFieldControl(c, &efd, draft) }, layout.Grow(1), layout.MinW(0), layout.Middle())
+						b := inlineRow(c, func() { proFieldControl(c, &efd, draft) }, layout.Grow(1), layout.MinW(0), layout.Middle())
 						b.n.fill(qfField{label: fd.Label, id: t.n.id})
 					}, layout.Gap(8), layout.Middle())
 				})
 			}
 		}, layout.PadVH(16, 16), layout.W(360), layout.Gap(12))
-		Row(c, func() {
+		inlineRow(c, func() {
 			if Link(c, loc.Clear).Clicked() {
 				clr = true
 			}

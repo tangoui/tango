@@ -83,15 +83,18 @@ func (w *CompactW) Body(fn func()) *Box {
 		inner := fn
 		fn = func() { ConfigProvider(c).Size(w.size).Body(inner) }
 	}
-	b.Body(fn)
 	n := b.n
-	// Children may finish (and attach painters) in deferred passes; wrap
-	// after everything built so far has run.
-	if w.vertical {
-		c.deferred = append(c.deferred, func() { cmpJoinV(c, n.kids) })
-	} else {
-		c.deferred = append(c.deferred, func() { cmpJoin(c, n) })
-	}
+	b.Body(func() {
+		if fn != nil {
+			fn()
+		}
+		// Children may finish (and attach painters) in deferred passes.
+		if w.vertical {
+			c.deferred = append(c.deferred, func() { cmpJoinV(c, n.kids) })
+		} else {
+			c.deferred = append(c.deferred, func() { cmpJoin(c, n) })
+		}
+	})
 	return b
 }
 

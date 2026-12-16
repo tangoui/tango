@@ -359,31 +359,33 @@ func (f *frame) finish(sp plotSpec) View {
 	if pos == LegendLeft || pos == LegendRight {
 		f.root.Style(layout.Dir(layout.Row), layout.Gap(16))
 	}
-	f.root.Body(func() {
-		legend := func() {
-			if pos != LegendNone && len(sp.items) > 0 {
-				f.legend(sp.items, pos)
-			}
-		}
-		if pos == LegendTop || pos == LegendLeft {
-			legend()
-		}
-		if sp.empty {
-			ui.Div(c, layout.Grow(1), layout.Center()).Body(func() {
-				if !sp.loading {
-					ui.Empty(c).Simple()
+	scopewake.Assemble(c, func() {
+		f.root.Body(func() {
+			legend := func() {
+				if pos != LegendNone && len(sp.items) > 0 {
+					f.legend(sp.items, pos)
 				}
-			})
-		} else {
-			f.plot(sp, &v)
-		}
-		if pos == LegendBottom || pos == LegendRight {
-			legend()
-		}
-		if sp.loading {
-			bg := theme.Fade(st.Surface, 0.6)
-			ui.Div(c, layout.Abs(0, 0, 0, 0), layout.Center()).Bg(bg).Body(func() { ui.Spin(c) })
-		}
+			}
+			if pos == LegendTop || pos == LegendLeft {
+				legend()
+			}
+			if sp.empty {
+				ui.Div(c, layout.Grow(1), layout.Center()).Body(func() {
+					if !sp.loading {
+						ui.Empty(c).Simple()
+					}
+				})
+			} else {
+				f.plot(sp, &v)
+			}
+			if pos == LegendBottom || pos == LegendRight {
+				legend()
+			}
+			if sp.loading {
+				bg := theme.Fade(st.Surface, 0.6)
+				ui.Div(c, layout.Abs(0, 0, 0, 0), layout.Center()).Bg(bg).Body(func() { ui.Spin(c) })
+			}
+		})
 	})
 	return v
 }

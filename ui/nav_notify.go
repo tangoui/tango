@@ -455,7 +455,7 @@ func renderMessageGroup(c *Context, pl MessagePlacement, off float32, g []*toast
 		off = tk.Top
 	}
 	if pl == MessageTop {
-		ov := Overlay(c, OverlayOptions{Place: ScreenTop, Margin: off}, func() {
+		ov := inlineOverlay(c, OverlayOptions{Place: ScreenTop, Margin: off}, func() {
 			for _, m := range g {
 				c.withEnv(m.env, func() { messageRow(c, m, layout.AlignCenter, false) })
 			}
@@ -470,7 +470,7 @@ func renderMessageGroup(c *Context, pl MessagePlacement, off float32, g []*toast
 		pad = geom.Insets{Bottom: off, Left: tk.MarginInline, Right: tk.MarginInline}
 		just = layout.JustifyEnd
 	}
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		// Bottom stacks grow upwards: the oldest stays at the edge.
 		for i := range g {
 			m := g[i]
@@ -891,7 +891,7 @@ func renderNoteGroup(c *Context, ns *navNotes, pl NotifyPlacement, group []*navN
 	width := c.ThemeFor(theme.CompNotification).Components.Notification.Width
 	rtl := c.IsRTL() // direction of the group container
 	var col *node
-	holder := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	holder := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		b := Column(c, func() {
 			for i, n := range order {
 				n := n
@@ -1207,7 +1207,7 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 		}
 	}
 	var col *node
-	holder := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	holder := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		var b *Box
 		if expanded {
 			b = Column(c, func() {

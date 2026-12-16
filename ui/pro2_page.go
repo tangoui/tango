@@ -120,7 +120,7 @@ func (f *FooterToolbarW) fixedBar(fn func()) {
 	tk := &c.ThemeFor(theme.CompFooterToolbar).Components.FooterToolbar
 	marker := c.box("footer-toolbar-marker", layout.Column, []layout.Option{layout.MinH(tk.MinHeight)})
 	var clip *node
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		clip = c.add("footer-toolbar-clip", "")
 		clip.ln.Absolute = true
 		clip.clip = true
@@ -356,9 +356,10 @@ func (p *PageContainerW) Body(fn func()) *PageContainerW {
 	}
 	root := pro2Box(c, "pro2-page-container", p.title, layout.Column, opts)
 	root.Semantics(a11y.RoleGroup, p.title)
-	root.Body(func() {
+	root.inline(func() {
 		if p.fill {
-			sb := Scroll(c, func() { p.main(fn) }, layout.Grow(1), layout.MinH(0))
+			sb := Scroll(c, nil, layout.Grow(1), layout.MinH(0))
+			sb.inline(func() { p.main(fn) })
 			p.scrollID = sb.ID()
 		} else {
 			p.main(fn)
@@ -385,7 +386,7 @@ func (p *PageContainerW) main(fn func()) {
 		p.noHeader = true
 	}
 	if !p.noHeader {
-		hdr := Column(c, func() { p.buildHeader() })
+		hdr := inlineColumn(c, p.buildHeader)
 		if !p.ghost {
 			hdr.Bg(tk.PageBg)
 		}
@@ -447,10 +448,10 @@ func (p *PageContainerW) buildHeader() {
 		headerPad = geom.Insets{}
 	}
 	ph.Padding(headerPad)
-	Column(c, func() { ph.Show() })
+	inlineColumn(c, func() { ph.Show() })
 	p.header = ph
 	if tabs {
-		Column(c, func() {
+		inlineColumn(c, func() {
 			tb := Tabs(c, p.tabActive, p.tabs).NoMargin()
 			if p.tabsCard {
 				tb.Card()

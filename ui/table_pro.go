@@ -539,14 +539,14 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	p.poll()
 	p.extras()
 	if st.full {
-		root.Body(func() {
-			ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+		root.inline(func() {
+			ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 				Scroll(c, func() { p.content() }, layout.Grow(1), layout.Pad(24))
 			})
 			ov.Bg(c.Theme.BgLayout)
 		})
 	} else {
-		root.Body(func() { p.content() })
+		root.inline(func() { p.content() })
 	}
 	p.maybeRequest()
 	p.reportColumns()
@@ -684,19 +684,19 @@ func (p *ProTableW[T]) content() {
 		return
 	}
 	if p.search && p.hasSearch() {
-		Column(c, func() { p.queryFilter() }, layout.PadVH(24, 24), layout.Margin(geom.Insets{Bottom: 16})).Bg(th.BgContainer).Radius(th.RadiusLG)
+		inlineColumn(c, func() { p.queryFilter() }, layout.PadVH(24, 24), layout.Margin(geom.Insets{Bottom: 16})).Bg(th.BgContainer).Radius(th.RadiusLG)
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		p.toolbarRow()
 		if p.selection != nil && len(p.selection.Get(p.c)) > 0 && !p.noAlert {
 			p.alertBar()
 		}
 		if st.err != nil {
-			Row(c, func() {
+			inlineRow(c, func() {
 				a := Alert(c, "error", locFmt(c.Locale().ProTable.LoadErrorFmt, st.err.Error()))
 				a.ShowIcon(true).Show()
 			}, layout.Margin(geom.Insets{Bottom: 16}))
-			Row(c, func() {
+			inlineRow(c, func() {
 				if Button(c, c.Locale().Retry).Small().Icon(icon.Reload).Clicked() {
 					p.Reload()
 				}
@@ -765,7 +765,7 @@ func (p *ProTableW[T]) toolbarRow() {
 // toolbarSettings retains ProTable's existing setting state and menus.
 func (p *ProTableW[T]) toolbarSettings() {
 	c, st := p.c, p.st
-	Row(c, func() {
+	inlineRow(c, func() {
 		if ok, _ := p.tool(c.Locale().ProTable.Reload, icon.Reload, false, false); ok {
 			p.Reload()
 		}
@@ -857,13 +857,13 @@ func (p *ProTableW[T]) densityMenu(anchor ID) {
 	var items []*node
 	var ids []ID
 	curIdx := 0
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomEnd, Offset: 4, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomEnd, Offset: 4, Flip: true}, func() {
 		for i, it := range []struct {
 			label string
 			size  ControlSize
 		}{{c.Locale().ProTable.DensityDefault, Large}, {c.Locale().ProTable.DensityMiddle, Middle}, {c.Locale().ProTable.DensityCompact, Small}} {
 			it := it
-			b := Row(c, func() { Text(c, it.label) }, layout.PadVH(5, 12), layout.MinW(96), layout.Middle())
+			b := inlineRow(c, func() { Text(c, it.label) }, layout.PadVH(5, 12), layout.MinW(96), layout.Middle())
 			b.Semantics(a11y.RoleMenuItem, it.label).A11yState(a11y.Checkable)
 			ia := b.Focusable(input.CursorPointer)
 			items, ids = append(items, b.n), append(ids, b.n.id)
@@ -976,8 +976,8 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 	titles := [3]string{loc.Table.FixedLeft, loc.Table.NoFixed, loc.Table.FixedRight}
 	var shown []string // display order (drag targets)
 	var rowIDs []ID
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomEnd, Offset: 4, Flip: true}, func() {
-		Row(c, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomEnd, Offset: 4, Flip: true}, func() {
+		inlineRow(c, func() {
 			vis := 0
 			for _, k := range order {
 				if !p.colHidden(byKey[k]) {
@@ -997,7 +997,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 			}
 		}, layout.PadVH(8, 12), layout.MinW(240), layout.Middle())
 		Div(c, layout.H(1)).Bg(th.Split)
-		Column(c, func() {
+		inlineColumn(c, func() {
 			for gi, keys := range groups {
 				if len(keys) == 0 {
 					continue
@@ -1069,7 +1069,7 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 	loc := c.Locale()
 	k := col.Key
 	const itemH = 32
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		h := c.add("col-drag", "drag:"+k)
 		h.ln.Width, h.ln.Height = 16, 16
 		// Focusable: Up / Down move the column (keyboard drag).
@@ -1169,15 +1169,15 @@ func (p *ProTableW[T]) moveColumn(k string, down bool) {
 func (p *ProTableW[T]) alertBar() {
 	c, th := p.c, p.c.Theme
 	keys := append([]string(nil), p.selection.Get(p.c)...)
-	Row(c, func() {
+	inlineRow(c, func() {
 		if p.alertFn != nil {
-			Row(c, func() { p.alertFn(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
+			inlineRow(c, func() { p.alertFn(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
 		} else {
 			Text(c, c.Locale().Selected(len(p.selection.Get(p.c))))
 		}
 		if p.alertOpt != nil {
 			Spacer(c)
-			Row(c, func() { p.alertOpt(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
+			inlineRow(c, func() { p.alertOpt(keys, p.clearSelection) }, layout.Gap(8), layout.Middle())
 		} else if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
 			p.selection.Set((p.selection.Get(p.c))[:0])
 			c.touch()

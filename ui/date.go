@@ -382,7 +382,7 @@ func (w *DatePickerW) finish() {
 	th, tk := dtTheme(c)
 	loc := c.Locale()
 	a := c.AnimFrom(w.n.id, "open", 0, 1, th.DurationMid)
-	ov := Overlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: 4, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: 4, Flip: true}, func() {
 		Row(c, func() {
 			if len(w.presets) > 0 {
 				w.presetList(commit)

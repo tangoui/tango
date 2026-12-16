@@ -23,7 +23,7 @@ func codeHeader(c *Context, title string, copyable, copied bool, style CodeHeade
 	th, loc := c.Theme, c.Locale()
 	pad := style.Padding
 	pad.Bottom += b2f(style.Divider.A > 0)
-	hd := Row(c, func() {
+	hd := inlineRow(c, func() {
 		label := Text(c, title).Size(12).LineHeight(20).Color(th.TextSecondary).Ellipsis().Layout(layout.Grow(1))
 		if style.Mono {
 			label.st.Mono, label.st.FontFamily = true, ""
@@ -50,7 +50,7 @@ func codeHeader(c *Context, title string, copyable, copied bool, style CodeHeade
 			button.Bg(th.FillSecondary)
 			fg = th.Text
 		}
-		button.Body(func() { Text(c, name).Size(12).LineHeight(20).NoWrap().Color(fg) })
+		button.inline(func() { Text(c, name).Size(12).LineHeight(20).NoWrap().Color(fg) })
 		if ia.Clicked {
 			copyNow()
 		}

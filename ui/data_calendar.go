@@ -285,7 +285,7 @@ func (w *CalendarW) antHeader(st *calViewState, mode *Signal[string], nav func(t
 		size = Small
 	}
 	loc := c.Locale()
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		w.ymSelects(st, nav, size, mode.Get(w.c) == "month")
 		mv := draftSignal[string](mode.Get(w.c))
 		g := RadioGroup(c, mv, []Option{{Label: loc.Calendar.Month, Value: "month"}, {Label: loc.Calendar.Year, Value: "year"}}).Buttons().Size(size)
@@ -349,9 +349,9 @@ func (w *CalendarW) ymSelects(st *calViewState, nav func(time.Time), size Contro
 func (w *CalendarW) elSelectHeader(st *calViewState, nav func(time.Time), pick func(time.Time)) {
 	c, th, tk := w.c, w.th, w.tk
 	loc := c.Locale()
-	Row(c, func() {
+	inlineRow(c, func() {
 		Text(c, dtMonthTitle(loc, st.view)).Color(th.Text).Layout(layout.Grow(1))
-		Row(c, func() {
+		inlineRow(c, func() {
 			w.ymSelects(st, nav, Small, true)
 			// select-controller.vue: a small "Today" button after the
 			// selects.
@@ -376,7 +376,7 @@ func (w *CalendarW) rangeHeader() {
 	if th.Flavor != theme.Element {
 		pad = layout.PadVH(12, 8)
 	}
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		t := Text(c, title).Color(th.Text).Layout(layout.Grow(1))
 		t.n.setRole(a11y.RoleHeading)
 	}, pad, layout.Middle())
@@ -388,9 +388,9 @@ func (w *CalendarW) rangeHeader() {
 func (w *CalendarW) elHeader(st *calViewState, nav func(time.Time), pick func(time.Time)) {
 	c, th, tk := w.c, w.th, w.tk
 	loc := c.Locale()
-	Row(c, func() {
+	inlineRow(c, func() {
 		Text(c, dtMonthTitle(loc, st.view)).Color(th.Text).Layout(layout.Grow(1))
-		Row(c, func() {
+		inlineRow(c, func() {
 			if Button(c, loc.PrevMonth).Small().Disabled(!w.validMonth(st.view.AddDate(0, -1, 0))).Clicked() {
 				nav(st.view.AddDate(0, -1, 0))
 			}
@@ -461,7 +461,7 @@ func (w *CalendarW) monthGrid(st *calViewState, pick func(time.Time)) {
 	case inView(c.now):
 		active = c.now
 	}
-	grid := Column(c, func() {
+	grid := inlineColumn(c, func() {
 		// weekCell adds the week number cell of a row (ShowWeek): the ISO
 		// week of the row's Thursday; an empty cell in the header.
 		weekW := tk.WeekColumnWidth
@@ -491,7 +491,7 @@ func (w *CalendarW) monthGrid(st *calViewState, pick func(time.Time)) {
 			wl.n.setRole(a11y.RoleRowHeader).setName(p2aWeekLabel(c.Locale(), thu))
 		}
 		// Weekday header.
-		Row(c, func() {
+		inlineRow(c, func() {
 			weekCell(time.Time{}, true)
 			for _, nm := range names {
 				t := Text(c, nm).Layout(layout.Grow(1), layout.Basis(0))
@@ -510,7 +510,7 @@ func (w *CalendarW) monthGrid(st *calViewState, pick func(time.Time)) {
 			}
 		}).n.setRole(a11y.RoleRow)
 		for r := 0; r < rows; r++ {
-			Row(c, func() {
+			inlineRow(c, func() {
 				weekCell(gridStart.AddDate(0, 0, r*7), false)
 				for col := 0; col < 7; col++ {
 					day := gridStart.AddDate(0, 0, r*7+col)
@@ -758,12 +758,12 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 	}
 	if w.cellRender != nil && (w.full || el) {
 		cell.Clip()
-		cell.Body(func() {
+		cell.inline(func() {
 			top := float32(24)
 			if el {
 				top = 26
 			}
-			Column(c, func() { w.cellRender(day) }, layout.Margin(geom.Insets{Top: top}), layout.Gap(4), layout.Grow(1))
+			inlineColumn(c, func() { w.cellRender(day) }, layout.Margin(geom.Insets{Top: top}), layout.Gap(4), layout.Grow(1))
 		})
 	}
 	_ = rows
@@ -783,9 +783,9 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(ti
 	thisMonth := dtMonthUTC(c.now)
 	loc := c.Locale()
 	var cells [12]ID
-	grid := Column(c, func() {
+	grid := inlineColumn(c, func() {
 		for r := 0; r < 4; r++ {
-			Row(c, func() {
+			inlineRow(c, func() {
 				for col := 0; col < 3; col++ {
 					m := time.Date(st.view.Year(), time.Month(r*3+col+1), 1, 0, 0, 0, 0, time.UTC)
 					Key(c, m.Format("200601"), func() {
@@ -871,8 +871,8 @@ func (w *CalendarW) yearGrid(st *calViewState, mode *Signal[string], nav func(ti
 							l.Glyphs(geom.Pt(in.X+8, in.Y+(24-lay.Height)/2), lay.Glyphs, col)
 						}
 						if w.monthCell != nil && w.full {
-							cell.Clip().Body(func() {
-								Column(c, func() { w.monthCell(m) }, layout.Margin(geom.Insets{Top: 24}), layout.Gap(4))
+							cell.Clip().inline(func() {
+								inlineColumn(c, func() { w.monthCell(m) }, layout.Margin(geom.Insets{Top: 24}), layout.Gap(4))
 							})
 						}
 					})

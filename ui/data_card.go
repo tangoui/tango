@@ -242,7 +242,7 @@ func (w *CardW) Body(fn func()) *CardW {
 	if w.pad != nil {
 		pad = *w.pad
 	}
-	b.Body(func() {
+	c.inlineBody(b.n, func() {
 		if w.cover != nil {
 			Column(c, w.cover)
 		}
@@ -285,7 +285,7 @@ func (w *CardW) Body(fn func()) *CardW {
 		if w.loading {
 			Column(c, func() { Skeleton(c).Active().NoTitle().Rows(4).Show() }, layout.Padding(pad))
 		} else if tb != nil && fn != nil {
-			Column(c, func() { tb.Panel(fn) }, layout.Padding(pad), layout.Grow(1))
+			inlineColumn(c, func() { tb.Panel(fn) }, layout.Padding(pad), layout.Grow(1))
 		} else if fn != nil {
 			Column(c, fn, layout.Padding(pad), layout.Grow(1))
 		}
@@ -337,13 +337,13 @@ func (w *CardW) tabBar(tk *theme.CardToken, border theme.Color) *TabsW {
 		h, fs, pv, ph = tk.HeaderHeightSM, tk.HeaderFontSizeSM, tk.HeaderPaddingBlockSM, tk.HeaderPaddingInlineSM
 	}
 	var tb *TabsW
-	hd := Column(c, func() {
+	hd := inlineColumn(c, func() {
 		if w.title != "" || w.extra != nil {
 			ropts := []layout.Option{layout.Padding(geom.Insets{Top: pv, Left: ph, Right: ph}), layout.Middle(), layout.Gap(8)}
 			if h > 0 {
 				ropts = append(ropts, layout.MinH(h-pv))
 			}
-			Row(c, func() {
+			inlineRow(c, func() {
 				t := Text(c, w.title).Size(fs).Ellipsis().Layout(layout.Grow(1)).Color(tk.HeaderColor)
 				if tk.HeaderFontWeight != 0 {
 					t.Weight(text.Weight(tk.HeaderFontWeight))
@@ -360,7 +360,7 @@ func (w *CardW) tabBar(tk *theme.CardToken, border theme.Color) *TabsW {
 		if shad {
 			bopts = []layout.Option{layout.Padding(geom.Insets{Top: pv / 2, Left: ph, Right: ph, Bottom: pv / 2})}
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			tb = Tabs(c, w.tabActive, w.tabs).NoMargin()
 			if w.small {
 				tb.Size(Small)

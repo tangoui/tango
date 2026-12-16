@@ -356,7 +356,7 @@ func (d *DockW) group(g *DockNode, share float64) {
 	gid := g.ID
 	multi := len(d.l.Groups()) > 1
 	maxed := d.l.Maximized == gid
-	c.body(box.n, func() {
+	c.inlineBody(box.n, func() {
 		// Stable identities: the group's widgets by group ID, a tab's
 		// content by its key, wherever they sit in the tree.
 		c.scope = hashID(d.root.n.id, "dock-group", gid)
@@ -366,7 +366,7 @@ func (d *DockW) group(g *DockNode, share float64) {
 		geo.header, geo.hdrN = hdr.n.id, hdr.n
 		active := draftSignal(g.Active)
 		var tb *TabsW
-		hdr.Body(func() {
+		c.inlineBody(hdr.n, func() {
 			tb = dockTabs(c, active, items).Closable().Size(Small).NoMargin().Draggable().
 				TabBarStyle(layout.Grow(1), layout.MinW(0))
 			tb.drag.hook = &dockHook{d: d, group: gid}

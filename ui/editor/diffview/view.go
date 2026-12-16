@@ -48,27 +48,29 @@ func View(c *ui.Context, d *State) *ViewW {
 	d.applyOptions(mode)
 	d.apply(mode)
 
-	w.box = ui.Row(c, func() {
-		if mode == SideBySide {
-			ui.Splitter(c).Style(layout.Grow(1), layout.Physical()).Body(func() {
-				ui.SplitterPanel(c).Min(80).Body(func() {
-					w.ed[diff.Original] = w.editor(diff.Original)
+	scopewake.Assemble(c, func() {
+		w.box = ui.Row(c, func() {
+			if mode == SideBySide {
+				ui.Splitter(c).Style(layout.Grow(1), layout.Physical()).Body(func() {
+					ui.SplitterPanel(c).Min(80).Body(func() {
+						w.ed[diff.Original] = w.editor(diff.Original)
+					})
+					ui.SplitterPanel(c).Min(80).Body(func() {
+						ui.Row(c, func() {
+							w.revertColumn()
+							w.ed[diff.Modified] = w.editor(diff.Modified)
+						}, layout.Grow(1), layout.Physical())
+					})
 				})
-				ui.SplitterPanel(c).Min(80).Body(func() {
-					ui.Row(c, func() {
-						w.revertColumn()
-						w.ed[diff.Modified] = w.editor(diff.Modified)
-					}, layout.Grow(1), layout.Physical())
-				})
-			})
-			if d.Options.RenderOverviewRuler {
-				w.overviewRuler()
+				if d.Options.RenderOverviewRuler {
+					w.overviewRuler()
+				}
+				return
 			}
-			return
-		}
-		w.revertColumn()
-		w.ed[diff.Modified] = w.editor(diff.Modified)
-	}, layout.Grow(1), layout.Physical())
+			w.revertColumn()
+			w.ed[diff.Modified] = w.editor(diff.Modified)
+		}, layout.Grow(1), layout.Physical())
+	})
 	if d.Options.UseInlineWhenSpaceIsLimited {
 		width := d.width
 		w.box.Paint(func(_ *paint.List, r geom.Rect) {

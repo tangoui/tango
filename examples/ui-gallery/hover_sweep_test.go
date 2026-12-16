@@ -285,6 +285,9 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 			for range 3 {
 				d.Frame()
 			}
+			if p.Name == "ProListRequest" && p.Setup != nil {
+				p.Setup(d)
+			}
 			check := func(label string) {
 				t.Helper()
 				for i := 0; i < 8 && d.NeedsFrame(); i++ {

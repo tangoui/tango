@@ -174,104 +174,111 @@ func (w *PopupW) Body(fn func()) *PopupW {
 	}
 	drawer := w.handle && pos == PosBottom && !w.bare
 	var root *ui.Box
-	root = screenLayer(c, func() {
-		p := ui.Div(c, w.opts...)
-		w.panel = p
-		bg := th.Box
-		if w.bgSet {
-			bg = w.bg
-		}
-		p.Bg(bg).Clip()
-		var rr geom.Radii
-		if w.round {
-			r := th.PopupRad
-			switch pos {
-			case PosBottom:
-				rr = geom.Radii{TL: r, TR: r}
-			case PosTop:
-				rr = geom.Radii{BL: r, BR: r}
-			case PosCenter:
-				rr = geom.Rad(r)
+	inline := scopewake.Assembling(c)
+	scopewake.Assemble(c, func() {
+		root = screenLayer(c, func() {
+			p := ui.Div(c, w.opts...)
+			w.panel = p
+			bg := th.Box
+			if w.bgSet {
+				bg = w.bg
 			}
-			p.Radii(rr)
-		}
-		if bc := th.CardBorder; bc.A > 0 && !w.bare {
-			// shadcn: outlined sheets (the edges at the screen border are
-			// pushed off screen) and a shadow-lg dialog.
-			p.PaintOver(func(l *paint.List, r geom.Rect) {
+			p.Bg(bg).Clip()
+			var rr geom.Radii
+			if w.round {
+				r := th.PopupRad
 				switch pos {
 				case PosBottom:
-					r = geom.Rect{X: r.X - 1, Y: r.Y, W: r.W + 2, H: r.H + 2}
+					rr = geom.Radii{TL: r, TR: r}
 				case PosTop:
-					r = geom.Rect{X: r.X - 1, Y: r.Y - 2, W: r.W + 2, H: r.H + 2}
-				case PosLeft:
-					r = geom.Rect{X: r.X - 2, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
-				case PosRight:
-					r = geom.Rect{X: r.X, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
+					rr = geom.Radii{BL: r, BR: r}
+				case PosCenter:
+					rr = geom.Rad(r)
 				}
-				l.Stroke(r, rr, 1, bc)
+				p.Radii(rr)
+			}
+			if bc := th.CardBorder; bc.A > 0 && !w.bare {
+				// shadcn: outlined sheets (the edges at the screen border are
+				// pushed off screen) and a shadow-lg dialog.
+				p.PaintOver(func(l *paint.List, r geom.Rect) {
+					switch pos {
+					case PosBottom:
+						r = geom.Rect{X: r.X - 1, Y: r.Y, W: r.W + 2, H: r.H + 2}
+					case PosTop:
+						r = geom.Rect{X: r.X - 1, Y: r.Y - 2, W: r.W + 2, H: r.H + 2}
+					case PosLeft:
+						r = geom.Rect{X: r.X - 2, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
+					case PosRight:
+						r = geom.Rect{X: r.X, Y: r.Y - 1, W: r.W + 2, H: r.H + 2}
+					}
+					l.Stroke(r, rr, 1, bc)
+				})
+				if pos == PosCenter {
+					p.Shadow(th.Base.ShadowSecondary)
+				}
+			}
+			sink(c, p)
+			// A dialog for screen readers; with a mask it is modal (Tab stays
+			// inside, the page below is hidden) and Dismiss closes it.
+			role := w.role
+			if role == a11y.RoleNone {
+				role = a11y.RoleDialog
+			}
+			p.Semantics(role, w.label).A11yState(stateIf(w.mask, a11y.Modal))
+			if c.A11yEnabled() {
+				desc := w.desc
+				p.A11y(func(s *a11y.Node) {
+					s.Actions |= a11y.Dismiss
+					if s.Description == "" {
+						s.Description = desc
+					}
+				})
+			}
+			p.Body(func() {
+				if drawer {
+					w.grabHandle(st)
+				}
+				if inline {
+					fn()
+				} else {
+					scopewake.Child(p, fn)
+				}
+				if pos == PosBottom && !w.ownBottom {
+					// Lift the sheet's content above the soft keyboard.
+					if kb := c.KeyboardInset().Bottom; kb > 0 {
+						ui.Key(c, "keyboard-inset", func() { ui.Div(c, layout.H(kb)) })
+					}
+				}
 			})
+			// Placement (after the content: a handle drag of this frame moves
+			// the sheet right away).
 			if pos == PosCenter {
-				p.Shadow(th.Base.ShadowSecondary)
-			}
-		}
-		sink(c, p)
-		// A dialog for screen readers; with a mask it is modal (Tab stays
-		// inside, the page below is hidden) and Dismiss closes it.
-		role := w.role
-		if role == a11y.RoleNone {
-			role = a11y.RoleDialog
-		}
-		p.Semantics(role, w.label).A11yState(stateIf(w.mask, a11y.Modal))
-		if c.A11yEnabled() {
-			desc := w.desc
-			p.A11y(func(s *a11y.Node) {
-				s.Actions |= a11y.Dismiss
-				if s.Description == "" {
-					s.Description = desc
+				p.Opacity(v).Scale(0.9 + 0.1*v)
+			} else {
+				k := 1 - v
+				sz := st.size
+				if sz.W == 0 {
+					sz = geom.Size{W: 400, H: 400}
 				}
-			})
-		}
-		p.Body(func() {
-			if drawer {
-				w.grabHandle(st)
-			}
-			fn()
-			if pos == PosBottom && !w.ownBottom {
-				// Lift the sheet's content above the soft keyboard.
-				if kb := c.KeyboardInset().Bottom; kb > 0 {
-					ui.Div(c).Style(layout.H(kb))
+				var m geom.Affine
+				switch pos {
+				case PosBottom:
+					dur := 250 * time.Millisecond
+					if st.held {
+						dur = 0
+					}
+					m = geom.Translate(0, max(sz.H*k, c.Anim(id, "drag", st.drag, dur)))
+				case PosTop:
+					m = geom.Translate(0, -sz.H*k)
+				case PosLeft:
+					m = geom.Translate(-sz.W*k, 0)
+				case PosRight:
+					m = geom.Translate(sz.W*k, 0)
 				}
+				p.Transform(m)
 			}
-		})
-		// Placement (after the content: a handle drag of this frame moves
-		// the sheet right away).
-		if pos == PosCenter {
-			p.Opacity(v).Scale(0.9 + 0.1*v)
-		} else {
-			k := 1 - v
-			sz := st.size
-			if sz.W == 0 {
-				sz = geom.Size{W: 400, H: 400}
-			}
-			var m geom.Affine
-			switch pos {
-			case PosBottom:
-				dur := 250 * time.Millisecond
-				if st.held {
-					dur = 0
-				}
-				m = geom.Translate(0, max(sz.H*k, c.Anim(id, "drag", st.drag, dur)))
-			case PosTop:
-				m = geom.Translate(0, -sz.H*k)
-			case PosLeft:
-				m = geom.Translate(-sz.W*k, 0)
-			case PosRight:
-				m = geom.Translate(sz.W*k, 0)
-			}
-			p.Transform(m)
-		}
-	}, rootOpts...)
+		}, rootOpts...)
+	})
 	if w.mask && w.open.Get(w.c) {
 		c.TrapFocus(root.ID())
 	}
@@ -395,40 +402,42 @@ func (w *ActionSheetW) Show() *ActionSheetW {
 		w.showCards(p)
 		return w
 	}
-	p.Body(func() {
-		if w.extra != "" {
-			fs := th.Font(th.FontMain, text.Regular)
-			pad := geom.Insets{Top: 18, Bottom: 18, Left: 12, Right: 12}
-			if vant {
-				fs = th.Font(14, text.Regular)
-				pad = geom.Insets{Top: 20, Bottom: 20, Left: 16, Right: 16}
-			}
-			b := ui.Custom(c, func(maxW, _ float32) geom.Size {
-				lay := text.Shape(w.extra, fs, text.Options{MaxWidth: maxW - pad.Left - pad.Right})
-				return geom.Size{W: maxW, H: lay.Height + pad.Top + pad.Bottom}
-			}, nop)
-			b.Semantics(a11y.RoleText, w.extra)
-			b.Paint(func(l *paint.List, r geom.Rect) {
-				lay := text.Shape(w.extra, fs, text.Options{MaxWidth: r.W - pad.Left - pad.Right})
-				l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+pad.Top), lay.Glyphs, th.TextWeak)
-				hairline(l, r, r.X, th.Border)
-			})
-		}
-		for i, a := range w.actions {
-			i, a := i, a
-			ui.Key(c, i, func() {
-				if w.item(a.Text, a.Description, a.Danger, a.Bold, a.Disabled, i > 0 || w.extra != "") {
-					w.selected, w.done = i, true
+	scopewake.Assemble(c, func() {
+		p.Body(func() {
+			if w.extra != "" {
+				fs := th.Font(th.FontMain, text.Regular)
+				pad := geom.Insets{Top: 18, Bottom: 18, Left: 12, Right: 12}
+				if vant {
+					fs = th.Font(14, text.Regular)
+					pad = geom.Insets{Top: 20, Bottom: 20, Left: 16, Right: 16}
 				}
-			})
-		}
-		if w.cancel != "" {
-			ui.Div(c, layout.H(8)).Bg(th.PageBg)
-			if w.item(w.cancel, "", false, false, false, false) {
-				w.done = true
+				b := ui.Custom(c, func(maxW, _ float32) geom.Size {
+					lay := text.Shape(w.extra, fs, text.Options{MaxWidth: maxW - pad.Left - pad.Right})
+					return geom.Size{W: maxW, H: lay.Height + pad.Top + pad.Bottom}
+				}, nop)
+				b.Semantics(a11y.RoleText, w.extra)
+				b.Paint(func(l *paint.List, r geom.Rect) {
+					lay := text.Shape(w.extra, fs, text.Options{MaxWidth: r.W - pad.Left - pad.Right})
+					l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+pad.Top), lay.Glyphs, th.TextWeak)
+					hairline(l, r, r.X, th.Border)
+				})
 			}
-		}
-		bottomInset(c)
+			for i, a := range w.actions {
+				i, a := i, a
+				ui.Key(c, i, func() {
+					if w.item(a.Text, a.Description, a.Danger, a.Bold, a.Disabled, i > 0 || w.extra != "") {
+						w.selected, w.done = i, true
+					}
+				})
+			}
+			if w.cancel != "" {
+				ui.Div(c, layout.H(8)).Bg(th.PageBg)
+				if w.item(w.cancel, "", false, false, false, false) {
+					w.done = true
+				}
+			}
+			bottomInset(c)
+		})
 	})
 	if w.done {
 		w.open.Set(false)
@@ -446,38 +455,40 @@ func (w *ActionSheetW) showCards(p *PopupW) {
 	card := func(fn func()) {
 		ui.Column(c, fn).Bg(th.Box).Radius(th.RadiusLarge).Clip().Border(1, th.CardBorder)
 	}
-	p.Body(func() {
-		card(func() {
-			if w.extra != "" {
-				fs := th.Font(th.FontSmall, text.Medium)
-				pad := geom.Insets{Top: 14, Bottom: 14, Left: 16, Right: 16}
-				b := ui.Custom(c, func(maxW, _ float32) geom.Size {
-					lay := text.Shape(w.extra, fs, text.Options{MaxWidth: maxW - pad.Left - pad.Right})
-					return geom.Size{W: maxW, H: lay.Height + pad.Top + pad.Bottom}
-				}, nop)
-				b.Semantics(a11y.RoleText, w.extra)
-				b.Paint(func(l *paint.List, r geom.Rect) {
-					lay := text.Shape(w.extra, fs, text.Options{MaxWidth: r.W - pad.Left - pad.Right})
-					l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+pad.Top), lay.Glyphs, th.TextWeak)
-				})
-			}
-			for i, a := range w.actions {
-				i, a := i, a
-				ui.Key(c, i, func() {
-					if w.item(a.Text, a.Description, a.Danger, a.Bold, a.Disabled, i > 0 || w.extra != "") {
-						w.selected, w.done = i, true
+	scopewake.Assemble(c, func() {
+		p.Body(func() {
+			card(func() {
+				if w.extra != "" {
+					fs := th.Font(th.FontSmall, text.Medium)
+					pad := geom.Insets{Top: 14, Bottom: 14, Left: 16, Right: 16}
+					b := ui.Custom(c, func(maxW, _ float32) geom.Size {
+						lay := text.Shape(w.extra, fs, text.Options{MaxWidth: maxW - pad.Left - pad.Right})
+						return geom.Size{W: maxW, H: lay.Height + pad.Top + pad.Bottom}
+					}, nop)
+					b.Semantics(a11y.RoleText, w.extra)
+					b.Paint(func(l *paint.List, r geom.Rect) {
+						lay := text.Shape(w.extra, fs, text.Options{MaxWidth: r.W - pad.Left - pad.Right})
+						l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+pad.Top), lay.Glyphs, th.TextWeak)
+					})
+				}
+				for i, a := range w.actions {
+					i, a := i, a
+					ui.Key(c, i, func() {
+						if w.item(a.Text, a.Description, a.Danger, a.Bold, a.Disabled, i > 0 || w.extra != "") {
+							w.selected, w.done = i, true
+						}
+					})
+				}
+			})
+			if w.cancel != "" {
+				card(func() {
+					if w.item(w.cancel, "", false, true, false, false) {
+						w.done = true
 					}
 				})
 			}
+			bottomInset(c)
 		})
-		if w.cancel != "" {
-			card(func() {
-				if w.item(w.cancel, "", false, true, false, false) {
-					w.done = true
-				}
-			})
-		}
-		bottomInset(c)
 	})
 	if w.done {
 		w.open.Set(false)
@@ -638,13 +649,15 @@ func (w *DialogW) Show() *DialogW {
 	if w.title != "" {
 		p.desc = w.content
 	}
-	if th.shad() {
-		w.shadBody(p)
-	} else {
-		p.Body(func() {
-			w.classicBody(vant)
-		})
-	}
+	scopewake.Assemble(c, func() {
+		if th.shad() {
+			w.shadBody(p)
+		} else {
+			p.Body(func() {
+				w.classicBody(vant)
+			})
+		}
+	})
 	if p.panel != nil {
 		w.panel = p.panel.ID()
 	}

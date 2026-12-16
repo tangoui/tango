@@ -110,6 +110,10 @@ func (r *Runner) expandTouches(q []input.Event) []input.Event {
 		f := &ts.live[i]
 		f.pos = ev.Pos
 		ts.frame = append(ts.frame, routedTouch{ev: ev, to: f.to})
+		c.dirtyOwners(f.to...)
+		for _, target := range f.to {
+			c.dirtySubtreeInput(target, false)
+		}
 		if f.primary {
 			switch ev.Phase {
 			case input.TouchBegan:

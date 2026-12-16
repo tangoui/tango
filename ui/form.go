@@ -30,22 +30,23 @@ const (
 type FormW struct {
 	_ [0]func()
 
-	c          *Context
-	n          *node
-	st         *formState
-	items      []*FormItemW
-	layout     FormLayout
-	labelWidth float32
-	labelAlign TextAlign
-	colon      bool
-	scrollErr  bool
-	size       ControlSize
-	hasSize    bool
-	trigger    FormTrigger
-	hiddenKeys []string
-	disabled   bool // Disabled: every control in the form
-	noStar     bool // RequiredMark(false): hide the required asterisk
-	optional   bool // RequiredMarkOptional: "(optional)" after optional labels
+	c              *Context
+	n              *node
+	st             *formState
+	items          []*FormItemW
+	layout         FormLayout
+	labelWidth     float32
+	labelAlign     TextAlign
+	colon          bool
+	scrollErr      bool
+	size           ControlSize
+	hasSize        bool
+	trigger        FormTrigger
+	hiddenKeys     []string
+	finishedReader *rscope
+	disabled       bool // Disabled: every control in the form
+	noStar         bool // RequiredMark(false): hide the required asterisk
+	optional       bool // RequiredMarkOptional: "(optional)" after optional labels
 }
 
 // Form adds a form container; build items with Item(...).Body.
@@ -121,8 +122,16 @@ func (f *FormW) Body(fn func()) *FormW {
 		inner := fn
 		fn = func() { Disabled(f.c, true, inner) }
 	}
-	f.c.body(f.n, fn)
-	f.finish()
+	f.c.body(f.n, func() {
+		f.c.observeSubtreeInput(f.n, false)
+		clear(f.items)
+		f.items = f.items[:0]
+		f.hiddenKeys = f.hiddenKeys[:0]
+		if fn != nil {
+			fn()
+		}
+		f.finish()
+	})
 	return f
 }
 
@@ -159,6 +168,9 @@ func (f *FormW) finish() {
 			st.submit = false
 			if ok {
 				st.finished = true
+				if f.finishedReader != nil && f.finishedReader != f.c.rs {
+					f.finishedReader.obs.MarkDirty()
+				}
 				f.c.touch()
 			}
 		}
@@ -187,6 +199,10 @@ func (f *FormW) Submit() {
 
 // Finished reports (once) that a Submit passed validation.
 func (f *FormW) Finished() bool {
+	f.c.observeSubtreeInput(f.n, false)
+	if f.c.recording != nil {
+		f.finishedReader = f.c.rs
+	}
 	if f.st.finished {
 		f.st.finished = false
 		return true
@@ -299,6 +315,7 @@ func (it *FormItemW) key() string {
 // live once the value changed (see ValidateTrigger), and on
 // FormW.Validate. The value is restored by FormW.ResetFields.
 func (it *FormItemW) Rules(val *Signal[string], rules ...Rule) *FormItemW {
+	val.Get(it.f.c)
 	it.RulesFunc(func() string { return val.Peek() }, rules...)
 	it.snap = func() any { return val.Peek() }
 	it.restore = func(v any) { val.Set(v.(string)) }
@@ -617,7 +634,7 @@ func (it *FormItemW) Body(fn func()) {
 				}
 			}
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			fn()
 			msg, col := it.err, tk.ErrorColor
 			if msg == "" && it.warn != "" {

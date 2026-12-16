@@ -268,6 +268,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 			w.dx += dx
 			w.dy += dy
 			c.dirtyOwners(h.id)
+			c.dirtySubtreeInput(h.id, false)
 			return
 		}
 		s := c.scrollTargetOf(h.id)
@@ -287,6 +288,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		s.off.Y += float64(dy)
 		s.clampOffset()
 		c.dirtyOwners(h.id)
+		c.dirtySubtreeInput(h.id^scrollTag, false)
 		return
 	}
 }
@@ -353,14 +355,18 @@ type ScrollBox struct {
 func Scroll(c *Context, fn func(), opts ...layout.Option) *ScrollBox {
 	b := c.box("scroll", layout.Column, opts)
 	b.n.ln.ScrollY = true
-	return c.finishScroll(b, fn)
+	sb := c.finishScroll(b, nil)
+	b.Body(fn)
+	return sb
 }
 
 // ScrollH creates a horizontally scrolling row.
 func ScrollH(c *Context, fn func(), opts ...layout.Option) *ScrollBox {
 	b := c.box("scrollh", layout.Row, opts)
 	b.n.ln.ScrollX = true
-	return c.finishScroll(b, fn)
+	sb := c.finishScroll(b, nil)
+	b.Body(fn)
+	return sb
 }
 
 func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
@@ -374,7 +380,7 @@ func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
 	c.dragScrollbars(id, s)
 	c.touchScroll(b, s) // scroll_touch.go
 	b.n.over = func(l *paint.List, r geom.Rect) { c.paintScrollbars(l, id, s, r) }
-	b.Body(fn)
+	c.inlineBody(b.n, fn)
 	return &ScrollBox{Box: b, s: s}
 }
 

@@ -226,7 +226,7 @@ func (w *ConversationsW) buildView(th *theme.Theme, tk *theme.ChatToken) {
 			L, view := w.relayout(th, tk), fillViewH(sb, w.height)
 			w.scroll(sb, L, view)
 		}
-		sb.Body(func() { w.buildAll(th, tk) })
+		sb.inline(func() { w.buildAll(th, tk) })
 		return
 	}
 	sb := fillViewport(c, "conversations-view", opts)

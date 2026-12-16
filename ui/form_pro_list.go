@@ -134,47 +134,49 @@ func (l *FormListW[T]) Body(fn func(row *FormListRow[T])) *FormListW[T] {
 		rule := l.rule
 		it.Name(l.label+".__list").RulesFunc(func() string { return strconv.Itoa(len(*l.items)) }, Check(func(string) string { return rule(n) }))
 	}
-	it.Body(func() {
-		Column(c, func() {
-			for i := range items {
-				i := i
-				row := &FormListRow[T]{Index: i, Value: &items[i], Key: st.keys[i], list: l, op: op}
-				Key(c, row.Key, func() {
-					Row(c, func() {
-						prev := f.layout
-						f.layout = FormInline
-						Row(c, func() { fn(row) }, layout.Grow(1), layout.MinW(0), layout.WrapItems(), layout.Gap(16))
-						f.layout = prev
-						if l.noActions {
-							return
-						}
-						Row(c, func() {
-							act := func(ic *icon.Icon, label string, enabled bool, kind int8) {
-								b := IconButton(c, ic, label).Size(28, 16)
-								if !enabled {
-									b.Color(th.TextDisabled).NoHoverBg()
-									b.n.setState(a11y.Disabled) // looks disabled; stays focusable
-								}
-								if enabled && b.Clicked() {
-									*op = formListOp{kind, i}
-								}
+	c.assembleInline(func() {
+		it.Body(func() {
+			inlineColumn(c, func() {
+				for i := range items {
+					i := i
+					row := &FormListRow[T]{Index: i, Value: &items[i], Key: st.keys[i], list: l, op: op}
+					Key(c, row.Key, func() {
+						inlineRow(c, func() {
+							prev := f.layout
+							f.layout = FormInline
+							inlineRow(c, func() { fn(row) }, layout.Grow(1), layout.MinW(0), layout.WrapItems(), layout.Gap(16))
+							f.layout = prev
+							if l.noActions {
+								return
 							}
-							act(icon.ArrowUp, loc.Form.MoveUp, i > 0, 2)
-							act(icon.ArrowDown, loc.Form.MoveDown, i < len(items)-1, 3)
-							act(icon.Delete, loc.Delete, len(items) > l.min, 1)
-						}, layout.Gap(2), layout.H(th.ControlHeight), layout.Middle())
-					}, layout.Gap(8), layout.AlignItems(layout.AlignStart))
-				})
-			}
-			txt := l.addText
-			if txt == "" {
-				txt = loc.Form.AddRow
-			}
-			full := l.max >= 0 && len(items) >= l.max
-			if Button(c, txt).Dashed().Icon(icon.Plus).Block().Disabled(full).Clicked() {
-				add = true
-			}
-		}, layout.Grow(1), layout.MinW(0))
+							inlineRow(c, func() {
+								act := func(ic *icon.Icon, label string, enabled bool, kind int8) {
+									b := IconButton(c, ic, label).Size(28, 16)
+									if !enabled {
+										b.Color(th.TextDisabled).NoHoverBg()
+										b.n.setState(a11y.Disabled) // looks disabled; stays focusable
+									}
+									if enabled && b.Clicked() {
+										*op = formListOp{kind, i}
+									}
+								}
+								act(icon.ArrowUp, loc.Form.MoveUp, i > 0, 2)
+								act(icon.ArrowDown, loc.Form.MoveDown, i < len(items)-1, 3)
+								act(icon.Delete, loc.Delete, len(items) > l.min, 1)
+							}, layout.Gap(2), layout.H(th.ControlHeight), layout.Middle())
+						}, layout.Gap(8), layout.AlignItems(layout.AlignStart))
+					})
+				}
+				txt := l.addText
+				if txt == "" {
+					txt = loc.Form.AddRow
+				}
+				full := l.max >= 0 && len(items) >= l.max
+				if Button(c, txt).Dashed().Icon(icon.Plus).Block().Disabled(full).Clicked() {
+					add = true
+				}
+			}, layout.Grow(1), layout.MinW(0))
+		})
 	})
 	switch {
 	case add && (l.max < 0 || len(*l.items) < l.max):

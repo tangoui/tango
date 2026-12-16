@@ -124,12 +124,12 @@ func (w *ColorPickerPanelW) build() {
 	tk := cp.tk
 	body := func() {
 		if el {
-			Column(c, w.element, layout.Pad(tk.PanelPadding), layout.Gap(8), layout.W(tk.PanelWidth))
+			inlineColumn(c, w.element, layout.Pad(tk.PanelPadding), layout.Gap(8), layout.W(tk.PanelWidth))
 		} else {
-			Column(c, cp.panelAnt, layout.Pad(tk.PanelPadding), layout.Gap(12), layout.W(tk.PanelWidth))
+			inlineColumn(c, cp.panelAnt, layout.Pad(tk.PanelPadding), layout.Gap(12), layout.W(tk.PanelWidth))
 		}
 	}
-	c.body(n, func() { Disabled(c, w.off, body) })
+	c.inlineBody(n, func() { Disabled(c, w.off, body) })
 	if w.off {
 		w.box.Opacity(0.55)
 	}
@@ -162,7 +162,7 @@ func (w *ColorPickerPanelW) element() {
 	if st.ids[0] == 0 || !c.focusedOn(st.ids[0]) {
 		st.bufs[0] = cp.formatHSVA(st.hsva)
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		in := draftInput(c, &st.bufs[0]).Size(Small).Layout(layout.Grow(1))
 		st.ids[0] = in.ID()
 		fillSem(c, in.ed, a11y.RoleTextbox, c.Locale().ColorPicker.Value)

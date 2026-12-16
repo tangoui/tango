@@ -67,7 +67,7 @@ func OTP(c *Context, val *Signal[string], n int) *OTPW {
 	w.sync()
 	w.ias = make([]Interaction, n)
 	loc := c.Locale()
-	c.body(w.n, func() {
+	c.inlineBody(w.n, func() {
 		for i := 0; i < n; i++ {
 			i := i
 			cell := c.add("otp-cell", "otp-"+itoaEnt(i))

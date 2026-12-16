@@ -314,9 +314,9 @@ func (w *LogViewW) build() {
 		v.st.shift, shifted = 0, 0
 	}
 	// The log reads left to right in RTL layouts too.
-	ConfigProvider(c).Direction(LTR).Body(func() {
+	ConfigProvider(c).Direction(LTR).buildBody(func() {
 		v.show("logview-view", []layout.Option{layout.Grow(1), layout.MinH(0)})
-	})
+	}, false)
 	// Following: stop when the user scrolls up, resume at the bottom.
 	s := v.sb.s
 	if s.view.H == 0 && !st.woke {

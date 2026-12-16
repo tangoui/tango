@@ -478,7 +478,7 @@ func (m *LoadingW) Fullscreen() *LoadingW {
 		return m
 	}
 	bg, fg := m.look()
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() { m.spin().indicator(fg) }, layout.Center())
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() { m.spin().indicator(fg) }, layout.Center())
 	ov.Bg(bg).Opacity(a)
 	return m
 }
@@ -797,7 +797,7 @@ func (a *AlertW) Show() *AlertW {
 	if big {
 		pad = geom.VH(tk.WithDescriptionPaddingBlock, tk.WithDescriptionPaddingInline)
 	}
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		a.leadSpacer()
 		if a.iconShown() {
 			is, mr := tk.IconSize, tk.IconMarginInlineEnd
@@ -1253,7 +1253,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	if m.full != nil {
 		full = m.full.Get(m.c)
 	}
-	mask := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
+	mask := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 	if m.mask {
 		mask.Bg(theme.Fade(tk.MaskBg, mo.mask()))
 		if !c.noBlur {
@@ -1331,7 +1331,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 				// First in Tab order, as in the header before.
 				m.cancel = true
 			}
-			body := Column(c, func() {
+			body := Column(c, nil).Body(func() {
 				if m.skeleton {
 					Skeleton(c).Active().Show()
 					return
@@ -1697,7 +1697,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		size = max(lo, min(size, hi))
 	}
 	if d.mask {
-		mask := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
+		mask := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		mask.Bg(theme.Fade(tk.MaskBg, float64(a)))
 		if !c.noBlur {
 			mask.blur = d.maskBlur * a
@@ -1707,21 +1707,32 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		}
 	}
 	ctx := &drawerCtx{}
+	wakeParent := c.wakeScope()
+	contentBuilt := false
 	var panel *node
-	holder := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
-		p := Column(c, func() {
+	holder := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
+		p := inlineColumn(c, func() {
 			if !d.noHeader {
 				d.header()
 			}
-			*stack = append(*stack, ctx)
-			content := fn
-			if d.skeleton {
-				content = func() { Skeleton(c).Active().Show() }
-			}
-			body := Scroll(c, content, layout.Grow(1), layout.Pad(tk.Padding))
+			body := Scroll(c, nil, layout.Grow(1), layout.Pad(tk.Padding))
+			body.Body(func() {
+				active := state[[]*drawerCtx](c, drawerStackKey, nil)
+				before := ctx.childOpen
+				ctx.childOpen = false
+				*active = append(*active, ctx)
+				if d.skeleton {
+					Skeleton(c).Active().Show()
+				} else if fn != nil {
+					fn()
+				}
+				*active = (*active)[:len(*active)-1]
+				if contentBuilt && before != ctx.childOpen {
+					wakeParent()
+				}
+				contentBuilt = true
+			})
 			body.n.ln.Padding.Top = tk.BodyPaddingTop
-			stack = state[[]*drawerCtx](c, drawerStackKey, nil)
-			*stack = (*stack)[:len(*stack)-1]
 			if d.footer != nil {
 				f := Row(c, d.footer, layout.Gap(8), layout.End(), layout.Padding(geom.Insets{
 					Top: tk.FooterPaddingTop, Right: tk.FooterPaddingInline, Bottom: tk.FooterPaddingBlock, Left: tk.FooterPaddingInline}))
@@ -2178,7 +2189,7 @@ func (p *PopconfirmW) build() {
 	if p.arrow {
 		off = tk.Offset
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
 		Row(c, func() {
 			switch {
 			case !p.icSet:

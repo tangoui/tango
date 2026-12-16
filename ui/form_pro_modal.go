@@ -148,7 +148,10 @@ func (m *ModalFormW) Show() *ModalFormW {
 	if m.width > 0 {
 		md.Width(m.width)
 	}
-	md.Body(func() { Column(c, form, layout.Padding(geom.Insets{Top: 12})) })
+	// The footer and the form exchange submit status in the same build.
+	c.assembleInline(func() {
+		md.Body(func() { inlineColumn(c, form, layout.Padding(geom.Insets{Top: 12})) })
+	})
 	if md.Ok() {
 		if m.readonly {
 			m.open.Set(false)

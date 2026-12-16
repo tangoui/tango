@@ -537,24 +537,26 @@ func (m *mirror) part(rel geom.Rect, role a11y.Role, name string, st a11y.State,
 	}
 	c := m.c
 	m.use(rel)
-	m.frame.Body(func() {
-		x := rel.X
-		if m.rtl {
-			x = m.ownerW - rel.X - rel.W // the RTL frame mirrors it back
-		}
-		b := ui.Div(c, layout.Abs(x, rel.Y, layout.Unset, layout.Unset), layout.Size(max(0, rel.W), max(0, rel.H)))
-		b.Semantics(role, name).A11yState(st)
-		p.id, p.box = b.ID(), b
-		if m.focus && focus && !st.Has(a11y.Disabled) {
-			ia := b.Focusable(input.CursorPointer)
-			p.tap = ia.Clicked
-			m.rings = append(m.rings, mirrorRing{ia, rel})
-		} else if c.A11yEnabled() {
-			b.A11y(pressSem)
-		}
-		if act, _, ok := c.A11yAction(p.id); ok && act == a11y.Press {
-			p.tap = true
-		}
+	scopewake.Assemble(c, func() {
+		m.frame.Body(func() {
+			x := rel.X
+			if m.rtl {
+				x = m.ownerW - rel.X - rel.W // the RTL frame mirrors it back
+			}
+			b := ui.Div(c, layout.Abs(x, rel.Y, layout.Unset, layout.Unset), layout.Size(max(0, rel.W), max(0, rel.H)))
+			b.Semantics(role, name).A11yState(st)
+			p.id, p.box = b.ID(), b
+			if m.focus && focus && !st.Has(a11y.Disabled) {
+				ia := b.Focusable(input.CursorPointer)
+				p.tap = ia.Clicked
+				m.rings = append(m.rings, mirrorRing{ia, rel})
+			} else if c.A11yEnabled() {
+				b.A11y(pressSem)
+			}
+			if act, _, ok := c.A11yAction(p.id); ok && act == a11y.Press {
+				p.tap = true
+			}
+		})
 	})
 	return p
 }

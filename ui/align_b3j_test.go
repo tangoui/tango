@@ -307,16 +307,16 @@ func TestStepsDisabledItem(t *testing.T) {
 	cur := NewSignal[int](0)
 	items := b3jSteps(3)
 	items[2].Disabled = true
-	off := false
+	off := NewSignal(false)
 	d := b3jDriver(func(c *Context) {
-		ConfigProvider(c).ComponentDisabled(off).Body(func() { Steps(c, items).Clickable(cur).Show() })
+		ConfigProvider(c).ComponentDisabled(off.Get(c)).Body(func() { Steps(c, items).Clickable(cur).Show() })
 	})
 	d.Frame()
 	if _, ok := d.Find("SC"); ok {
 		t.Fatal("disabled step is interactive")
 	}
 	r := mustFind(t, d, "SB")
-	off = true
+	off.Set(true)
 	d.Frame()
 	d.Click(r.Center())
 	if cur.Peek() != 0 {

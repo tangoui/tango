@@ -30,7 +30,7 @@ func collMotion(c *Context, kind string, open bool, fn func(), opts ...layout.Op
 		return nil
 	}
 	var inner *Box
-	outer.Body(func() { inner = Column(c, fn, opts...) })
+	outer.inline(func() { inner = Column(c, fn, opts...) })
 	if a < 1 {
 		outer.Clip()
 		h := float32(0)
@@ -255,7 +255,7 @@ func (w *CollapseW) Show() *CollapseW {
 	}
 	ant := !el && !shad // shadcn Accordion: no frame, items split by lines
 	bordered := ant && !w.borderless && !w.ghost
-	w.box = Column(c, func() {
+	w.box = inlineColumn(c, func() {
 		for i, it := range w.items {
 			it := it
 			last := i == len(w.items)-1
@@ -385,7 +385,7 @@ func (w *CollapseW) panel(it CollapseItem, last, iconEnd, bordered bool) {
 			}
 		}
 	}
-	hdr.Body(func() {
+	hdr.inline(func() {
 		if !iconEnd {
 			arrowNode()
 		}

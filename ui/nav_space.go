@@ -174,21 +174,30 @@ func (s *SpaceW) Body(fn func()) *Box {
 		}
 		s.b.n.ln.Gap, s.b.n.ln.LineGap = g, g
 	}
-	s.b.Body(fn)
-	if s.split == nil || len(s.b.n.kids) < 2 {
-		return s.b
-	}
-	items := append([]*node(nil), s.b.n.kids...)
-	s.b.n.kids = s.b.n.kids[:0]
-	out := make([]*node, 0, 2*len(items))
-	for i, k := range items {
-		if i > 0 {
-			before := len(s.b.n.kids)
-			Key(c, i, func() { c.body(s.b.n, s.split) })
-			out = append(out, s.b.n.kids[before:]...)
+	s.b.Body(func() {
+		n := s.b.n
+		start := len(n.kids)
+		firstSlot := len(n.slots)
+		if fn != nil {
+			fn()
 		}
-		out = append(out, k)
-	}
-	s.b.n.kids = out
+		if s.split == nil || len(n.kids)-start < 2 {
+			return
+		}
+		items := append([]*node(nil), n.kids[start:]...)
+		n.kids = n.kids[:start]
+		nextSlot := firstSlot
+		for i, k := range items {
+			if i > 0 {
+				Key(c, i, s.split)
+			}
+			for nextSlot < len(n.slots) && n.slots[nextSlot].at == start+i {
+				n.slots[nextSlot].at = len(n.kids)
+				nextSlot++
+			}
+			k.ordinal = len(n.kids)
+			n.kids = append(n.kids, k)
+		}
+	})
 	return s.b
 }

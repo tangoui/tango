@@ -863,7 +863,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			sb.s.extent.Y = total
 			sb.s.base.Y = float64(first) * float64(rh)
 		}
-		sb.Body(func() {
+		sb.inline(func() {
 			for i := first; i < end; {
 				g := rows[i].group
 				if g < 0 || w.groupTitle(g) == "" {
@@ -881,7 +881,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 				Key(c, "fill-vs-g\x00"+title, func() {
 					gb := c.box("fill-vs-grp", layout.Column, nil)
 					gb.n.setRole(a11y.RoleGroup).setName(title)
-					gb.Body(func() {
+					gb.inline(func() {
 						for k := from; k < to; k++ {
 							w.row(k, rows[k], sel, rh)
 						}

@@ -688,7 +688,7 @@ func (w *CommandW) buildVirtual(pad float32) {
 			win.place(grp.n, keep, geom.Insets{})
 		})
 	}
-	sb.Body(func() {
+	sb.inline(func() {
 		lb := Column(c, func() {
 			if keep >= 0 && keep < win.first {
 				keepRow()

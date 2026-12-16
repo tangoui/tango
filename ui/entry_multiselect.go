@@ -233,7 +233,7 @@ func (w *MultiSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.nodeState(nodeFocus, 0) { // presses inside the panel keep focus
+	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
 		c.SetFocus(b.ed.id)
 	}
 	opts := w.filtered()
@@ -399,7 +399,7 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 		}
 		return it
 	})
-	sb.Body(func() { fillStrut(c, wd) })
+	sb.inline(func() { fillStrut(c, wd) })
 	followRow(c, sb, idx, *active, 0, rowH)
 	follow = listFollowState(c, sb)
 }

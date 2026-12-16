@@ -82,12 +82,44 @@ func (c *Context) hovered(id ID) bool {
 
 // clickedWithin reports a click this frame on n or any of its descendants
 // (a trigger wrapping arbitrary content: Dropdown, Popover, Popconfirm).
+type activationReader struct {
+	root       *node
+	scope      *rscope
+	activation bool
+}
+
 func (c *Context) clickedWithin(n *node) bool {
-	if c.clicked[n.id] > 0 {
+	c.observeSubtreeInput(n, true)
+	return clickedWithinTree(c.clicked, n)
+}
+
+func (c *Context) observeSubtreeInput(n *node, activation bool) {
+	if c.recording != nil {
+		reader := activationReader{n, c.rs, activation}
+		c.activations = append(c.activations, reader)
+		c.record(logEntry{apply: func(c *Context) {
+			c.activations = append(c.activations, reader)
+		}})
+	}
+}
+
+func (c *Context) dirtySubtreeInput(id ID, activated bool) {
+	if id == 0 {
+		return
+	}
+	for _, reader := range c.activations {
+		if (!reader.activation || activated) && navHasNode(reader.root, id) {
+			reader.scope.obs.MarkDirty()
+		}
+	}
+}
+
+func clickedWithinTree(clicked map[ID]int, n *node) bool {
+	if clicked[n.id] > 0 {
 		return true
 	}
 	for _, k := range n.kids {
-		if c.clickedWithin(k) {
+		if clickedWithinTree(clicked, k) {
 			return true
 		}
 	}

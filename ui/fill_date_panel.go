@@ -346,7 +346,7 @@ func (w *DatePickerPanelW) build() {
 	if !w.off {
 		w.keys()
 	}
-	c.body(w.n, func() {
+	c.inlineBody(w.n, func() {
 		if w.off {
 			Disabled(c, true, w.content)
 		} else {
@@ -375,7 +375,7 @@ func (w *DatePickerPanelW) content() {
 	if w.ranged {
 		panels = 2
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		for i := 0; i < panels; i++ {
 			Key(c, i, func() {
 				anchor := fillAnchorStep(st.view, st.mode, i)
@@ -576,7 +576,7 @@ func (w *DatePickerPanelW) header(anchor time.Time, prev, next bool, titles func
 	if st.mode == PickerYear {
 		bigPrev, bigNext = loc.DatePicker.PrevDecade, loc.DatePicker.NextDecade
 	}
-	hdr := Row(c, func() {
+	hdr := inlineRow(c, func() {
 		nav(icon.DoubleLeft, bigPrev, -big, prev)
 		if st.mode == PickerDate {
 			nav(icon.Left, loc.PrevMonth, -1, prev)
@@ -661,7 +661,7 @@ func (w *DatePickerPanelW) titles(anchor time.Time) func() {
 			g := c.add("fill-dp-titles", title)
 			g.ln.Dir, g.ln.Gap, g.ln.Align, g.ln.NoStretch = layout.Row, 4, layout.AlignCenter, true
 			fillSem(c, g, a11y.RoleGroup, title)
-			c.body(g, func() {
+			c.inlineBody(g, func() {
 				if strings.HasPrefix(title, fmt.Sprint(y)) {
 					yearBtn()
 					monthBtn()
@@ -750,10 +750,10 @@ func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover map[
 			}
 		}
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		w.header(month, prev, next, w.titles(month))
-		grid := Column(c, func() {
-			wk := Row(c, func() {
+		grid := inlineColumn(c, func() {
+			wk := inlineRow(c, func() {
 				if weekCol {
 					Gap(c, cw)
 				}
@@ -770,7 +770,7 @@ func (w *DatePickerPanelW) dayPanel(month time.Time, prev, next bool, hover map[
 			}
 			first := dtGridStart(month, ws)
 			for row := 0; row < 6; row++ {
-				Row(c, func() {
+				inlineRow(c, func() {
 					if weekCol {
 						// ISO week number of the row's Thursday.
 						var thu time.Time
@@ -889,11 +889,11 @@ func (w *DatePickerPanelW) gridPanel(anchor time.Time, prev, next bool, hover ma
 	if level == PickerYear {
 		gridName = fmt.Sprintf("%d-%d", anchor.Year(), anchor.Year()+9)
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		w.header(anchor, prev, next, w.titles(anchor))
-		grid := Column(c, func() {
+		grid := inlineColumn(c, func() {
 			for r := 0; r < rows; r++ {
-				Row(c, func() {
+				inlineRow(c, func() {
 					for k := 0; k < cols; k++ {
 						i := r*cols + k
 						if i >= len(cells) {

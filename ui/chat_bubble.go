@@ -283,7 +283,7 @@ func (w *BubbleW) build() {
 		if w.noAvatar {
 			return
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			switch {
 			case w.avatar != nil:
 				w.avatar()
@@ -301,7 +301,7 @@ func (w *BubbleW) build() {
 	if !user {
 		avatar()
 	}
-	body := Column(c, func() { w.buildBody(th, tk) }, layout.Grow(1), layout.Basis(0), layout.MinW(0))
+	body := inlineColumn(c, func() { w.buildBody(th, tk) }, layout.Grow(1), layout.Basis(0), layout.MinW(0))
 	body.n.ln.Gap = 4
 	if user {
 		body.n.ln.Align = layout.AlignEnd
@@ -315,7 +315,7 @@ func (w *BubbleW) build() {
 func (w *BubbleW) buildSystem(th *theme.Theme, tk *theme.ChatToken) {
 	c := w.c
 	w.b.n.ln.Justify = layout.JustifyCenter
-	pill := Row(c, func() {
+	pill := inlineRow(c, func() {
 		RichText(c, Span{Text: w.content}).Size(th.FontSizeSM).Color(tk.SystemColor).Align(AlignCenter)
 	}, layout.PadVH(2, 10))
 	pill.Bg(tk.SystemBg).Radius(th.RadiusLG + 8)
@@ -376,7 +376,7 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 	}
 	n.ln.MinW = 0
 	n.ln.Shrink = 1
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		if w.loading && w.content == "" {
 			chatDots(c, tk.DotColor, w.loc.Chat.Thinking)
 			return
@@ -414,7 +414,7 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 	c, st := w.c, w.st
 	loc := w.loc
-	Column(c, func() {
+	inlineColumn(c, func() {
 		ta := TextArea(c, st.draft).AutoSize(1, 10).A11yLabel(loc.Chat.EditPlaceholder).Placeholder(loc.Chat.EditPlaceholder)
 		id := ta.ID()
 		save := false
@@ -424,7 +424,7 @@ func (w *BubbleW) buildEditor(th *theme.Theme, tk *theme.ChatToken) {
 			save = true
 		}
 		cancel := c.focusedOn(id) && c.Escape()
-		Row(c, func() {
+		inlineRow(c, func() {
 			if Button(c, loc.Cancel).Small().Clicked() {
 				cancel = true
 			}
@@ -454,7 +454,7 @@ func (w *BubbleW) buildActions(th *theme.Theme, tk *theme.ChatToken, user bool) 
 		l.Opacity(max(alpha, 0.0001))
 	})
 	row.PaintOver(func(l *paint.List, _ geom.Rect) { l.Pop() })
-	c.body(row.n, func() {
+	c.inlineBody(row.n, func() {
 		act := func(ic *icon.Icon, label string) bool {
 			var clicked bool
 			Tooltip(c, label, func() {

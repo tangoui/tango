@@ -52,13 +52,14 @@ type lazy struct {
 	rs          *rscope
 	cfg         navConfig
 	hasCfg      bool
+	assembly    int
 	done        bool
 	wasDeferred bool
 	log         scopeLog
 }
 
 func (c *Context) lazy(n *node, fn func()) *lazy {
-	z := &lazy{c: c, n: n, fn: fn, ov: c.curOverlay, env: c.env, rs: c.rs}
+	z := &lazy{c: c, n: n, fn: fn, ov: c.curOverlay, env: c.env, rs: c.rs, assembly: c.inlineAssembly}
 	if cf := c.navConfig(); cf != nil {
 		z.cfg, z.hasCfg = *cf, true
 	}
@@ -90,6 +91,9 @@ func (z *lazy) observeDeferred(fn func()) {
 func (z *lazy) replay() { z.log.replay(z.c) }
 
 func (z *lazy) run() {
+	if !z.wasDeferred {
+		z.c.observeSubtreeInput(z.n, false)
+	}
 	if z.done {
 		return
 	}
@@ -97,6 +101,9 @@ func (z *lazy) run() {
 	c := z.c
 	prev, prevScope, prevOv := c.cur, c.scope, c.curOverlay
 	prevRunScope := c.rs
+	assembly := c.inlineAssembly
+	c.inlineAssembly = z.assembly
+	defer func() { c.inlineAssembly = assembly }()
 	c.rs = z.rs
 	c.cur, c.scope, c.curOverlay = z.n, z.n.id, z.ov
 	if z.env != nil && z.env != c.env {

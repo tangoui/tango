@@ -109,14 +109,14 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 	if w.searchDefault {
 		w.search = st.search
 	}
-	root.Body(func() {
+	root.inline(func() {
 		opts := []layout.Option{layout.Middle(), layout.Gap(8)}
 		if w.minH > 0 {
 			opts = append(opts, layout.MinH(w.minH))
 		} else {
 			opts = append(opts, layout.PadVH(16, 8))
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			if len(w.menu) > 0 {
 				w.headerMenu(st)
 			} else {
@@ -146,7 +146,7 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 				Row(c, w.actions, layout.Gap(8), layout.Middle())
 			}
 			if w.settings != nil {
-				Row(c, w.settings, layout.Gap(4), layout.Middle())
+				inlineRow(c, w.settings, layout.Gap(4), layout.Middle())
 			}
 		}, opts...)
 		if w.multiple {

@@ -48,7 +48,7 @@ func (f *tblFrame) header() {
 	hr := f.tk.HeaderBorderRadius
 	rad := geom.Radii{TL: hr, TR: hr}
 	hdr.Paint(func(l *paint.List, r geom.Rect) { l.Fill(r, rad, f.headerBg()) })
-	hdr.Body(func() {
+	c.inlineBody(hdr.n, func() {
 		for pass := int8(0); pass < 3; pass++ {
 			for i := range f.heads {
 				hd := &f.heads[i]
@@ -105,11 +105,9 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			f.clickSort(col)
 			order = f.sortOf[col.Key]
 		}
-		if ia.Hovered() {
-			// Next click's direction (SortDirections), ShowSorterTooltip.
-			if tip, ok := f.sorterTip(col); ok {
-				f.tip(n.id, tip, false)
-			}
+		// Next click's direction (SortDirections), ShowSorterTooltip.
+		if tip, ok := f.sorterTip(col); ok && ia.Hovered() {
+			f.tip(n.id, tip, false)
 		}
 	}
 	if c.a11yOn {
@@ -242,11 +240,11 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			tblDrawSorter(th, tk, l, s.Rect(so, r.Y+(r.H-16)/2, w, 16), order, ia.Hovered())
 		}
 	}
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		switch {
 		case hd.kind == tkSelect && !t.single && !t.hideAll:
 			all, some := f.pageSelState()
-			Row(c, func() {
+			inlineRow(c, func() {
 				if cb := checkbox(c, "", all).Indeterminate(some).Disabled(f.n == 0).A11yLabel(c.Locale().SelectAll); cb.Changed() {
 					f.selectPage(cb.checked)
 				}
@@ -381,10 +379,10 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 	}
 	a := c.AnimFrom(anchor, "fdrop", 0, 1, th.DurationMid)
 	var apply, reset bool
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8, Flip: true}, func() {
 		if col.FilterPanel != nil {
 			p := &TableFilterPanel{c: c, Values: &st.fDraft}
-			Column(c, func() { col.FilterPanel(p) }, layout.Pad(8))
+			inlineColumn(c, func() { col.FilterPanel(p) }, layout.Pad(8))
 			apply, reset = p.confirm, p.reset
 			if p.close {
 				st.fOpen = ""
@@ -396,14 +394,14 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 			return
 		}
 		if col.FilterSearch {
-			Row(c, func() {
+			inlineRow(c, func() {
 				Input(c, st.fQuery).Placeholder(c.Locale().Table.FilterSearch).Prefix(icon.Search).AllowClear().Layout(layout.Grow(1))
 			}, layout.Pad(8), layout.MinW(200))
 			Div(c, layout.H(1)).Bg(th.Split)
 		}
 		q := strings.ToLower(st.fQuery.Get(f.c))
 		shown := 0
-		list := Column(c, func() {
+		list := inlineColumn(c, func() {
 			for _, o := range col.Filters {
 				if q != "" && !strings.Contains(strings.ToLower(o.Label), q) {
 					continue
@@ -412,7 +410,7 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 				f.filterItem(col, o)
 			}
 			if shown == 0 {
-				Row(c, func() { Text(c, c.Locale().NoData).Color(th.TextQuaternary) }, layout.PadVH(12, 12), layout.Center())
+				inlineRow(c, func() { Text(c, c.Locale().NoData).Color(th.TextQuaternary) }, layout.PadVH(12, 12), layout.Center())
 			}
 		}, layout.PadVH(4, 4), layout.MaxH(264), layout.MinW(120))
 		list.Semantics(a11y.RoleListbox, col.Title)
@@ -420,7 +418,7 @@ func (f *tblFrame) filterDropdown(col *TableColumn, anchor ID) {
 			list.A11yState(a11y.Multiselectable)
 		}
 		// Footer.
-		Row(c, func() {
+		inlineRow(c, func() {
 			if f.el {
 				if Button(c, c.Locale().Table.Filter).Text().Small().Disabled(len(st.fDraft) == 0).Clicked() {
 					apply = true

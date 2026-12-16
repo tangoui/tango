@@ -206,7 +206,7 @@ func (p *CascaderPanelW) buildPanel() {
 		}
 	}
 	w.loadExpanded()
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		Disabled(c, off, func() { w.columnsView(name) })
 	})
 	if w.multi == nil && w.val != nil {

@@ -631,7 +631,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
 		w.handleKeys(keys)
 	}
-	w.box.Body(w.build)
+	c.inlineBody(w.box.n, w.build)
 	return w
 }
 
@@ -675,7 +675,7 @@ func (w *VirtualTreeW) build() {
 	fillClampOff(w.sb, total, view)
 	w.first, w.end = fillSpan(w.sb.s.off.Y, view, rh, len(rows), 3)
 	w.sb.s.base.Y = float64(w.first) * rh
-	w.sb.Body(func() {
+	c.inlineBody(w.sb.n, func() {
 		for r := w.first; r < w.end; r++ {
 			w.row(rows[r])
 		}
@@ -799,7 +799,7 @@ func (w *VirtualTreeW) row(item int32) {
 		fillKeyboard(c, rb.n)
 		var swIA, cbIA Interaction
 		var title *node
-		rb.Body(func() {
+		c.inlineBody(rb.n, func() {
 			sn := c.add("fill-vtree-switch", "switch:"+key)
 			sn.ln.Width, sn.ln.Height, sn.ln.Shrink = w.switchW, w.rowH, 0
 			if expandable && !loading {

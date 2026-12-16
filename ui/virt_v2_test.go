@@ -42,6 +42,7 @@ type v2List struct {
 	d     *Driver
 	w     *ListW
 	built int
+	pass  uint64
 }
 
 func newV2List(n int, cfg func(w *ListW), item func(c *Context, i int)) *v2List {
@@ -50,13 +51,15 @@ func newV2List(n int, cfg func(w *ListW), item func(c *Context, i int)) *v2List 
 		item = func(c *Context, i int) { ListItemMeta(c, nil, v2Item(i), "desc") }
 	}
 	t.d = driver(func(c *Context) {
-		t.built = 0
 		Column(c, func() {
 			w := List(c, n)
 			if cfg != nil {
 				cfg(w)
 			}
 			t.w = w.Item(func(i int) {
+				if t.pass != c.pass {
+					t.pass, t.built = c.pass, 0
+				}
 				t.built++
 				item(c, i)
 			})

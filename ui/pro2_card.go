@@ -390,7 +390,7 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 	if len(w.actions) > 0 && w.inSplit == "" && !w.ghost {
 		b.Clip() // the action bar follows the rounded corners
 	}
-	b.Body(func() {
+	b.inline(func() {
 		if hasHead {
 			folded = w.header(headPad, folded)
 		}
@@ -401,7 +401,7 @@ func (w *ProCardW) Body(fn func()) *ProCardW {
 		case len(w.tabs) > 0 && w.tabActive != nil:
 			w.tabsBody(fn, bodyPad)
 		case w.loading:
-			Column(c, func() { pro2CardLoading(c) }, layout.Padding(bodyPad))
+			inlineColumn(c, func() { pro2CardLoading(c) }, layout.Padding(bodyPad))
 		default:
 			w.content(fn, bodyPad)
 		}
@@ -418,7 +418,7 @@ func (w *ProCardW) actionBar(border theme.Color) {
 	c := w.c
 	tk := &c.ThemeFor(theme.CompCard).Components.Card
 	n := len(w.actions)
-	bar := Row(c, func() {
+	bar := inlineRow(c, func() {
 		for i, a := range w.actions {
 			cell := Row(c, a, layout.Grow(1), layout.Basis(0), layout.MinW(0), layout.Center(), layout.Gap(6), layout.MinH(22))
 			if i < n-1 {
@@ -481,11 +481,11 @@ func (w *ProCardW) header(pad geom.Insets, folded bool) bool {
 		if w.sub != "" {
 			flexbox.Apply(&hd.n.ln.Style, layout.AlignItems(layout.AlignStart))
 		}
-		hd.Body(func() { w.shadHeader(hd, folded) })
+		hd.inline(func() { w.shadHeader(hd, folded) })
 		return folded
 	}
-	hd.Body(func() {
-		Row(c, func() {
+	hd.inline(func() {
+		inlineRow(c, func() {
 			if w.collapsible {
 				rot := c.Anim(hd.n.id, "rot", map[bool]float32{true: 0, false: 90}[folded], th.DurationMid)
 				Icon(c, icon.Right).Size(12).Color(th.Text).Rotate(float64(rot))
@@ -521,7 +521,7 @@ func (w *ProCardW) tabsBody(fn func(), pad geom.Insets) {
 	for i, t := range w.tabs {
 		items[i] = TabItem{Key: t.Key, Label: t.Label, Icon: t.Icon, Disabled: t.Disabled}
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		tb := Tabs(c, w.tabActive, items)
 		if w.tabsCard {
 			tb.Card()
@@ -544,7 +544,7 @@ func (w *ProCardW) tabsBody(fn func(), pad geom.Insets) {
 		body = fn
 	}
 	if w.loading {
-		Column(c, func() { pro2CardLoading(c) }, layout.Padding(pad))
+		inlineColumn(c, func() { pro2CardLoading(c) }, layout.Padding(pad))
 		return
 	}
 	w.content(body, pad)
@@ -649,9 +649,9 @@ func pro2CardOwnDividerBefore(n *node) bool {
 // blocks with varied widths.
 func pro2CardLoading(c *Context) {
 	rows := [][]int{{22}, {8, 15}, {6, 18}, {13, 9}, {4, 3, 16}}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		for _, spans := range rows {
-			Row(c, func() {
+			inlineRow(c, func() {
 				total := 0
 				for _, s := range spans {
 					b := skelBlock(c, true, 0, 14, false, false, layout.Grow(float32(s)), layout.Basis(0))

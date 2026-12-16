@@ -200,7 +200,7 @@ func (w *CarouselW) Show() *Box {
 	c := w.c
 	outer := c.box("carousel-outer", layout.Column, nil)
 	var box *Box
-	c.body(outer.n, func() { box = c.box("carousel", layout.Stack, []layout.Option{layout.H(w.height)}) })
+	c.inlineBody(outer.n, func() { box = c.box("carousel", layout.Stack, []layout.Option{layout.H(w.height)}) })
 	box.Clip().Radius(0)
 	if !w.card {
 		box.Radius(w.tk.Radius) // shadcn carousel items sit in rounded cards
@@ -307,7 +307,7 @@ func (w *CarouselW) Show() *Box {
 	if size == 0 {
 		c.touch()
 	}
-	box.Body(func() {
+	c.inlineBody(box.n, func() {
 		if w.card && !w.vertical {
 			w.cards(pos, size, st.seq, goTo)
 		} else if w.fade {
@@ -328,7 +328,7 @@ func (w *CarouselW) Show() *Box {
 					continue
 				}
 				Key(c, i, func() {
-					sl := Column(c, func() { w.slide(i) }, layout.Abs(0, 0, 0, 0)).Opacity(op)
+					sl := inlineColumn(c, func() { w.slide(i) }, layout.Abs(0, 0, 0, 0)).Opacity(op)
 					sl.n.setRole(a11y.RoleGroup).setName(loc.Slide(i+1, w.n))
 				})
 			}
@@ -351,7 +351,7 @@ func (w *CarouselW) Show() *Box {
 					if w.vertical {
 						opt = layout.Abs(0, off, 0, -off)
 					}
-					sl := Column(c, func() { w.slide(w.mod(k)) }, opt)
+					sl := inlineColumn(c, func() { w.slide(w.mod(k)) }, opt)
 					sl.n.setRole(a11y.RoleGroup).setName(loc.Slide(w.mod(k)+1, w.n))
 				})
 			}
@@ -362,13 +362,13 @@ func (w *CarouselW) Show() *Box {
 		}
 	})
 	if w.dots && w.dotPos == "outside" {
-		c.body(outer.n, func() { w.indicators(w.mod(st.seq), goTo, st.seq, dur) })
+		c.inlineBody(outer.n, func() { w.indicators(w.mod(st.seq), goTo, st.seq, dur) })
 	}
 	// The arrows sit in the outer box, so a negative ArrowOffset (shadcn's
 	// -left-12) can put them outside the clipped frame.
 	show := w.arrows == "always" || (w.arrows == "hover" && (hover || st.focusIn))
 	if show && w.n > 1 && !w.card {
-		c.body(outer.n, func() {
+		c.inlineBody(outer.n, func() {
 			w.arrow(true, w.noLoop && st.seq <= 0, func() { goTo(st.seq - 1) })
 			w.arrow(false, w.noLoop && st.seq >= w.n-1, func() { goTo(st.seq + 1) })
 		})
@@ -513,7 +513,7 @@ func (w *CarouselW) cards(pos, size float32, seq int, goTo func(int)) {
 		}
 		left := cx - cw/2
 		Key(c, cd.i, func() {
-			sl := Column(c, func() { w.slide(cd.i) }, layout.Abs(left, 0, layout.Unset, 0), layout.W(cw))
+			sl := inlineColumn(c, func() { w.slide(cd.i) }, layout.Abs(left, 0, layout.Unset, 0), layout.W(cw))
 			sl.Scale(scale).Clip()
 			if op < 1 {
 				sl.Opacity(op)
@@ -583,7 +583,7 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 	b.n.setRole(a11y.RoleTabList).setState(orient)
 	loc := c.Locale()
 	var nodes []*node
-	b.Body(func() {
+	c.inlineBody(b.n, func() {
 		for i := 0; i < w.n; i++ {
 			i := i
 			n := c.add("carousel-dot", "")

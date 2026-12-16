@@ -532,7 +532,7 @@ func (w *MentionsW) dropdown(pos int, q string, opts msView, busy bool) {
 	if top {
 		place = TopStart
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: w.ed.id, Place: place, Offset: 4, ShiftX: sx, ShiftY: sy}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: w.ed.id, Place: place, Offset: 4, ShiftX: sx, ShiftY: sy}, func() {
 		if busy {
 			entLoadingRow(c, loc.Loading, entOptionH(c))
 			return

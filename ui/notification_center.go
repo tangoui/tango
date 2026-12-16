@@ -268,7 +268,7 @@ func (w *NotificationCenterW) entry(it *NotificationItem) (dismiss bool) {
 			l.Path(paint.NewPath().Circle(x+d/2, cy, d/2), tk.UnreadDot)
 		}
 	})
-	row.Body(func() {
+	row.inline(func() {
 		if ic, col := notifyLevelIcon(th, it.Level); ic != nil {
 			iw := Icon(c, ic).Size(tk.IconSize).Color(col)
 			iw.n.ln.AlignSelf = layout.AlignStart
@@ -297,7 +297,7 @@ func (w *NotificationCenterW) entry(it *NotificationItem) (dismiss bool) {
 					drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 				}
 			}
-			content.Body(func() {
+			content.inline(func() {
 				Row(c, func() {
 					t := Text(c, it.Title).Size(tk.TitleFontSize).Color(tk.TitleColor).Ellipsis().
 						Layout(layout.Grow(1), layout.MinW(0))

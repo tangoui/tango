@@ -453,7 +453,7 @@ func selPanel(c *Context, anchor ID, p *entPopup, match bool, place Placement, f
 	if placeAbove(place) {
 		shift = -shift // slide in from the trigger side
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 4, MatchWidth: match, Flip: true, ShiftY: shift}, fn)
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 4, MatchWidth: match, Flip: true, ShiftY: shift}, fn)
 	entStylePanel(c, ov)
 	ov.Opacity(a)
 	p.panel = ov.n.id

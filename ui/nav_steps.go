@@ -463,7 +463,7 @@ func (s *StepsW) Show() *StepsW {
 			b.Bg(s.tk.NavBg).Radius(s.tk.NavRadius)
 		}
 	}
-	b.Body(func() {
+	b.inline(func() {
 		for i := range s.items {
 			switch {
 			case s.vertical:

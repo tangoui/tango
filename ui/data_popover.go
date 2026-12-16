@@ -349,7 +349,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 	if p.noPadding {
 		pad = layout.Pad(0)
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
 		if p.title != "" {
 			t := Text(c, p.title).Color(tk.TitleColor)
 			if tk.TitleFontSize != c.Theme.FontSize {
@@ -763,7 +763,7 @@ func (t *TourW) Show() *TourW {
 	// blocked (the hole stays clickable unless DisabledInteraction);
 	// without one the page stays interactive when there is a target and
 	// interaction is allowed, else a transparent layer blocks it all.
-	mask := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	mask := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		hole := hasTarget && !t.noInteract
 		if showMask || !hole {
 			tourBlockers(c, tr.Expand(t.gap), hole)
@@ -805,11 +805,11 @@ func (t *TourW) Show() *TourW {
 	}
 	n := len(t.steps)
 	loc := c.Locale()
-	ov := Overlay(c, opts, func() {
+	ov := inlineOverlay(c, opts, func() {
 		if step.Cover != nil {
 			Column(c, step.Cover, layout.Margin(geom.Insets{Bottom: 12}), layout.Center())
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			tt := Text(c, step.Title).Color(fg).Layout(layout.Grow(1)).Size(tk.TitleFontSize)
 			if tk.TitleFontWeight != 0 {
 				tt.Weight(text.Weight(tk.TitleFontWeight))
@@ -823,7 +823,7 @@ func (t *TourW) Show() *TourW {
 		if step.Description != "" {
 			Text(c, step.Description).Color(fg2)
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			switch {
 			case t.dots != nil:
 				t.dots(t.cur.Get(t.c), n)

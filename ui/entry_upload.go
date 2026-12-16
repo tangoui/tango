@@ -242,7 +242,7 @@ func (w *UploadW) build() {
 	switch w.kind {
 	case upCard:
 		w.n.ln.NoStretch = true
-		Row(c, func() {
+		inlineRow(c, func() {
 			for i := range w.files.Get(w.c) {
 				if w.noList {
 					break
@@ -273,7 +273,7 @@ func (w *UploadW) build() {
 	}
 	w.rejections()
 	if w.kind != upCard && len(w.files.Get(w.c)) > 0 && !w.noList {
-		Column(c, func() {
+		inlineColumn(c, func() {
 			for i := range w.files.Get(w.c) {
 				i := i
 				if w.kind == upPicture {
@@ -325,7 +325,7 @@ func (w *UploadW) listItem(i int) {
 	var del, retry Interaction
 	canRetry := w.canRetry(f)
 	if !w.isDisabled() {
-		c.body(n, func() {
+		c.inlineBody(n, func() {
 			if canRetry {
 				retry = w.upAction("up-retry", w.loc.Retry, layout.Abs(layout.Unset, 0, 26+rp, layout.Unset), 26, lineH)
 			}
@@ -441,7 +441,7 @@ func (w *UploadW) pictureItem(i int) {
 	const act = 26
 	var del, retry, prev Interaction
 	canRetry := w.canRetry(f) && !w.isDisabled()
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		prev = w.upAction("up-preview", w.loc.Upload.Preview, layout.Abs(pad, (h-ts)/2, layout.Unset, layout.Unset), ts, ts)
 		if canRetry {
 			retry = w.upAction("up-retry", w.loc.Retry, layout.Abs(layout.Unset, (h-act)/2, pad+act, layout.Unset), act, act)
@@ -640,7 +640,7 @@ func (w *UploadW) card(i int) {
 		}
 		ics := upCardIconRow(geom.Rect{W: s, H: s}, max(2, cnt))
 		at := func(r geom.Rect) layout.Option { return layout.Abs(r.X-2, r.Y-2, layout.Unset, layout.Unset) }
-		c.body(n, func() {
+		c.inlineBody(n, func() {
 			k := 0
 			eyeIA = w.upAction("up-preview", w.loc.Upload.Preview, at(ics[k]), ics[k].W+4, ics[k].H+4)
 			k++

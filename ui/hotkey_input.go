@@ -81,7 +81,7 @@ func HotkeyInput(c *Context, accel *Signal[string]) *HotkeyInputW {
 	w.width = w.tk.MinWidth
 	w.wrap = c.box("hotkey-input", layout.Column, []layout.Option{layout.Gap(4)})
 	w.wrap.n.ln.NoStretch = true
-	w.wrap.Body(func() {
+	w.wrap.inline(func() {
 		w.frame = c.box("hotkey-field", layout.Row, []layout.Option{layout.Middle(), layout.Gap(w.tk.KeyGap)})
 	})
 	// Esc that cancels recording is taken now, before an enclosing dialog
@@ -220,7 +220,7 @@ func (w *HotkeyInputW) build() {
 		promptCol = w.th.TextDisabled
 		w.frame.Opacity(0.6) // the caps fade with the frame
 	}
-	w.frame.Body(func() {
+	w.frame.inline(func() {
 		if len(caps) > 0 {
 			// Shortcuts read left to right in every language.
 			ConfigProvider(c).Direction(LTR).Body(func() {

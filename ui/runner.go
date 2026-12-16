@@ -887,6 +887,8 @@ func (r *Runner) resetBuild() {
 	c.deferred = c.deferred[:0]
 	clear(c.layoutUpdates)
 	c.layoutUpdates = c.layoutUpdates[:0]
+	clear(c.activations)
+	c.activations = c.activations[:0]
 }
 
 func (r *Runner) buildRoot() {

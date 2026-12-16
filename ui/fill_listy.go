@@ -335,10 +335,10 @@ func (w *ListyW) Show() *ListyW {
 	}
 	if w.height <= 0 {
 		w.first, w.end = 0, len(w.rows)
-		Column(c, func() { w.buildRows(0, len(w.rows)) })
+		inlineColumn(c, func() { w.buildRows(0, len(w.rows)) })
 		return w
 	}
-	StackBox(c, func() {
+	inlineStack(c, func() {
 		if w.virtual {
 			w.sb = fillViewport(c, "fill-listy", []layout.Option{layout.H(w.height), layout.Grow(1)})
 		} else {
@@ -364,7 +364,7 @@ func (w *ListyW) Show() *ListyW {
 			w.first, w.end = 0, len(w.rows)
 		}
 		w.sb.Semantics(a11y.RoleList, "")
-		w.sb.Body(func() { w.buildRows(w.first, w.end) })
+		c.inlineBody(w.sb.n, func() { w.buildRows(w.first, w.end) })
 		w.nearEnd = w.more && w.hasMore && !w.loading && off+view >= total-100
 		if w.sticky && len(w.groups) > 0 && off > 0 {
 			w.stickyHeader(offs, off)

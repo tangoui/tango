@@ -77,6 +77,9 @@ func (o *Observer) Dirty() bool {
 	return !o.disposed && !o.graph.Closed() && o.state != stateClean
 }
 
+// HasSources reports whether the observer recorded dependencies.
+func (o *Observer) HasSources() bool { return len(o.sources) != 0 }
+
 // MarkDirty schedules the observer for another run.
 func (o *Observer) MarkDirty() {
 	if o.disposed || o.graph.Closed() {

@@ -40,20 +40,20 @@ func moreBuilt(c *Context, s string) bool {
 func TestMoreInfiniteScrollLoads(t *testing.T) {
 	items := 3
 	fires := 0
-	loading, done, sync := false, false, true
+	loading, done, sync := NewSignal(false), NewSignal(false), true
 	d := driver(func(c *Context) {
 		Column(c, func() {
 			inf := InfiniteScroll(c, func() {
 				for i := 0; i < items; i++ {
 					Key(c, i, func() { Text(c, fmt.Sprintf("条目 %d", i)).Layout(layout.H(40)) })
 				}
-			}).Height(200).Distance(20).Loading(loading).Done(done)
+			}).Height(200).Distance(20).Loading(loading.Get(c)).Done(done.Get(c))
 			if inf.NeedMore() {
 				fires++
 				if sync {
 					items += 10
 				} else {
-					loading = true
+					loading.Set(true)
 				}
 			}
 		}, layout.Pad(20))
@@ -79,8 +79,8 @@ func TestMoreInfiniteScrollLoads(t *testing.T) {
 	sync = false
 	d.Scroll(in, 1000)
 	d.Frame()
-	if fires != 3 || !loading {
-		t.Fatalf("async: fires=%d loading=%v", fires, loading)
+	if fires != 3 || !loading.Peek() {
+		t.Fatalf("async: fires=%d loading=%v", fires, loading.Peek())
 	}
 	if !moreBuilt(d.r.c, "加载中...") {
 		t.Fatal("loading footer missing")
@@ -90,7 +90,8 @@ func TestMoreInfiniteScrollLoads(t *testing.T) {
 		t.Fatal("fired while loading")
 	}
 	// Done: "no more" footer, no requests.
-	loading, done = false, true
+	loading.Set(false)
+	done.Set(true)
 	d.Frame()
 	d.Scroll(in, 1000)
 	if fires != 3 || !moreBuilt(d.r.c, "没有更多了") || moreBuilt(d.r.c, "加载中...") {

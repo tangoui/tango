@@ -321,7 +321,7 @@ func (w *TreeSelectW) virtualList(rows tsDropdownRows, set map[string]bool) {
 	}
 	first, end := fillSpan(sb.s.off.Y, view, float64(rh), rows.count, 3)
 	sb.s.base.Y = float64(first) * float64(rh)
-	sb.Body(func() {
+	sb.inline(func() {
 		rows.visit(first, end, func(i int, row tsRow) {
 			Key(c, row.nd.Value, func() { w.row(i, row, set) })
 		})

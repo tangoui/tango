@@ -310,34 +310,36 @@ func FloatingBubble(c *ui.Context, ic *icon.Icon, axis Axis, magnetic bool) *Flo
 	if rtl {
 		sgn = -1
 	}
-	ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenTop, ShiftX: st.disp.X - (vw-size)/2, ShiftY: st.disp.Y}, func() {
-		detached(c, func() {
-			b := ui.Div(c, layout.Size(size, size)).Radius(size / 2).Bg(th.Primary).Shadow([]paint.Shadow{{Y: 4, Blur: 12, Color: theme.RGBA(0, 0, 0, .2)}})
-			g = Area(c, b, axis, nil)
-			// A button for the keyboard and screen readers (name it with
-			// A11yLabel); dragging stays pointer-only.
-			w.b = b
-			ia := b.Focusable(input.CursorPointer)
-			b.Semantics(a11y.RoleButton, "")
-			if ia.Clicked && ia.FocusVisible() {
-				pr.Tap = true
-			}
-			if act, _, ok := c.A11yAction(b.ID()); ok && act == a11y.Press {
-				pr.Tap = true
-			}
-
-			pressed := c.Dragging(b.ID()) && !g.Pan.Active
-			pr.Pressed = pressed
-			b.Paint(func(l *paint.List, r geom.Rect) {
-				ring := ia.FocusVisible()
-
-				if pressed {
-					l.Fill(r, geom.Rad(size/2), theme.RGBA(0, 0, 0, .1))
+	scopewake.Assemble(c, func() {
+		ui.Overlay(c, ui.OverlayOptions{Place: ui.ScreenTop, ShiftX: st.disp.X - (vw-size)/2, ShiftY: st.disp.Y}, func() {
+			detached(c, func() {
+				b := ui.Div(c, layout.Size(size, size)).Radius(size / 2).Bg(th.Primary).Shadow([]paint.Shadow{{Y: 4, Blur: 12, Color: theme.RGBA(0, 0, 0, .2)}})
+				g = Area(c, b, axis, nil)
+				// A button for the keyboard and screen readers (name it with
+				// A11yLabel); dragging stays pointer-only.
+				w.b = b
+				ia := b.Focusable(input.CursorPointer)
+				b.Semantics(a11y.RoleButton, "")
+				if ia.Clicked && ia.FocusVisible() {
+					pr.Tap = true
 				}
-				spanOf(r, rtl).icon(l, ic, r.X+(r.W-24)/2, r.Y+(r.H-24)/2, 24, th.OnPrimary)
-				if ring {
-					drawFocusRing(l, th, r)
+				if act, _, ok := c.A11yAction(b.ID()); ok && act == a11y.Press {
+					pr.Tap = true
 				}
+
+				pressed := c.Dragging(b.ID()) && !g.Pan.Active
+				pr.Pressed = pressed
+				b.Paint(func(l *paint.List, r geom.Rect) {
+					ring := ia.FocusVisible()
+
+					if pressed {
+						l.Fill(r, geom.Rad(size/2), theme.RGBA(0, 0, 0, .1))
+					}
+					spanOf(r, rtl).icon(l, ic, r.X+(r.W-24)/2, r.Y+(r.H-24)/2, 24, th.OnPrimary)
+					if ring {
+						drawFocusRing(l, th, r)
+					}
+				})
 			})
 		})
 	})

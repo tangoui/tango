@@ -370,7 +370,7 @@ func (f *tblFrame) body() {
 	f.bodyRect = c.rects[b.n.id]
 	f.dragUpdate()
 	f.window()
-	b.Body(func() {
+	c.inlineBody(b.n, func() {
 		if f.n == 0 {
 			f.empty()
 			return
@@ -430,7 +430,7 @@ func (f *tblFrame) body() {
 // empty draws the empty state across the visible width.
 func (f *tblFrame) empty() {
 	c, th, t := f.c, f.th, f.t
-	box := Column(c, func() {
+	box := inlineColumn(c, func() {
 		if f.el {
 			desc := t.emptyText
 			if desc == "" {
@@ -578,7 +578,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 	// order. Reuse the row scratch space for those paths.
 	recordCells := ia.PressedNow || f.keeping()
 	cellIDs, cellLeaf := f.rowIDs[:0], f.rowLeaf[:0]
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		for pass := int8(0); pass < 3; pass++ {
 			for _, ce := range cells {
 				fx := f.leaves[ce.col].fixed
@@ -700,7 +700,7 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 	var txtX float32 // extra start offset for painted text (tree prefix)
 	painted := false
 	editing := false
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		switch lf.kind {
 		case tkSelect:
 			f.selectCell(r, pos)
@@ -1183,7 +1183,7 @@ func (f *tblFrame) summaryBar() {
 		bar.n.ln.Height = f.rh
 		bar.n.clip = true
 		top := si == 0
-		bar.Body(func() {
+		bar.inline(func() {
 			for pass := int8(0); pass < 3; pass++ {
 				for li := range f.leaves {
 					lf := &f.leaves[li]

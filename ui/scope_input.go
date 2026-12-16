@@ -339,22 +339,27 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 		c.dirtyHoverReaders()
 		if event.Kind == input.Move || event.Kind == input.Leave {
 			c.dirtyOwners(old.active, c.active)
+			c.dirtySubtreeInput(c.active, false)
 			c.dirtyReaders(readPointerPos)
 		} else {
 			c.dirtyOwners(c.hot, old.active, c.active)
 			c.dirtyReaders(readPointers | readPointerPos)
+			c.dirtySubtreeInput(c.hot, c.clicked[c.hot] != 0)
+			c.dirtySubtreeInput(old.active, false)
 		}
 	case input.KeyEvent:
 		if event.Key == input.KeyTab && old.keys == len(c.keys) {
 			return
 		}
 		c.dirtyOwners(c.focus)
+		c.dirtySubtreeInput(c.focus, false)
 		c.dirtyReaders(readKeys)
 		if event.Key == input.KeyEscape {
 			c.dirtyReaders(readEscape)
 		}
 	case input.TextInput, input.Composition, input.TextEdit, input.SelectionChange:
 		c.dirtyOwners(c.focus)
+		c.dirtySubtreeInput(c.focus, false)
 		c.dirtyReaders(readText)
 	case input.Scroll:
 		c.dirtyHoverReaders()

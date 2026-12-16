@@ -172,7 +172,7 @@ func (w *fillWin) span(sb *ScrollBox, n int) {
 func (w *fillWin) build(c *Context, sb *ScrollBox, n, keep int, row func(i int) *node) {
 	w.span(sb, n)
 	pad := sb.n.ln.Padding
-	sb.Body(func() {
+	sb.inline(func() {
 		if keep >= 0 && keep < w.first && keep < n {
 			w.place(row(keep), keep, pad)
 		}
@@ -199,7 +199,7 @@ func (w *fillWin) buildKeeps(c *Context, sb *ScrollBox, n int, keeps []int, row 
 		}
 	}
 	slices.Sort(ks)
-	sb.Body(func() {
+	sb.inline(func() {
 		for _, k := range ks {
 			if k < w.first {
 				w.place(row(k), k, pad)

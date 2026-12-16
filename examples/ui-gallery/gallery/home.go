@@ -13,8 +13,8 @@ import (
 // Theme switch of the interactive home: "" follows the window theme until
 // the user picks a design system or toggles dark mode.
 var (
-	homeStyle string
-	homeDark  *bool
+	homeStyle = ui.NewSignal("")
+	homeDark  = ui.NewSignal[*bool](nil)
 )
 
 var homeStyles = []ui.Option{{Label: "Ant Design", Value: "antd"}, {Label: "Element Plus", Value: "element-plus"}, {Label: "shadcn/ui", Value: "shadcn"}}
@@ -32,19 +32,19 @@ func flavorOf(s string) theme.Flavor {
 // themeBar is the design-system switch shown above the catalog.
 func themeBar(c *ui.Context) {
 	cur := ui.UseSignal[string](c, c.Theme.Flavor.String())
-	if homeStyle != "" {
-		cur.Set(homeStyle)
+	if current := homeStyle.Get(c); current != "" {
+		cur.Set(current)
 	}
 	dark := ui.UseSignal[bool](c, c.Theme.Dark)
 	ui.Row(c, func() {
 		ui.Text(c, "设计风格").Tertiary()
 		if ui.Segmented(c, cur, homeStyles).Changed() {
-			homeStyle = cur.Peek()
+			homeStyle.Set(cur.Peek())
 		}
 		ui.Text(c, "暗色").Tertiary()
 		if ui.Switch(c, dark).Changed() {
 			on := dark.Peek()
-			homeDark = &on
+			homeDark.Set(&on)
 		}
 	}, layout.Gap(12), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16}))
 }
@@ -86,16 +86,17 @@ func Find(name string) (Page, bool) {
 // The catalog header switches the design system (Ant Design, Element Plus,
 // shadcn/ui) and dark mode for the whole gallery.
 func Home(c *ui.Context, sel *ui.Signal[string]) {
-	if homeStyle == "" && homeDark == nil {
+	style, dark := homeStyle.Get(c), homeDark.Get(c)
+	if style == "" && dark == nil {
 		home(c, sel)
 		return
 	}
 	cp := ui.ConfigProvider(c)
-	if homeStyle != "" {
-		cp.Flavor(flavorOf(homeStyle))
+	if style != "" {
+		cp.Flavor(flavorOf(style))
 	}
-	if homeDark != nil {
-		cp.Dark(*homeDark)
+	if dark != nil {
+		cp.Dark(*dark)
 	}
 	cp.Body(func() { home(c, sel) })
 }

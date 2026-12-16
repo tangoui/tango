@@ -32,5 +32,6 @@ func TestHomeThemeSwitch(t *testing.T) {
 			t.Errorf("after %s: flavor %v", step.label, cur.Flavor)
 		}
 	}
-	homeStyle, homeDark = "", nil
+	homeStyle.Set("")
+	homeDark.Set(nil)
 }

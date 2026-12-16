@@ -265,22 +265,22 @@ func (w *CheckCardW) Show() *CheckCardW {
 
 	pad := th.Padding
 	padding := geom.Insets{Top: pad, Bottom: pad, Left: th.PaddingSM, Right: th.PaddingSM}
-	b.Body(func() {
+	b.inline(func() {
 		if w.loading {
-			Column(c, func() {
+			inlineColumn(c, func() {
 				Skeleton(c).Active().NoTitle().Rows(checkCardLoadingRows).Show().Label("pro2-checkcard-loading")
 			}, layout.Pad(th.PaddingMD))
 		} else if w.cover != nil {
 			Column(c, w.cover, layout.Pad(th.PaddingXXS))
 		} else {
-			Row(c, func() {
+			inlineRow(c, func() {
 				if w.avatar != "" || w.avIcon != nil {
 					w.avatarBox(disabled)
 				}
-				Column(c, func() {
+				inlineColumn(c, func() {
 					hasTitle := w.title != "" || w.extra != nil
 					if hasTitle {
-						Row(c, func() {
+						inlineRow(c, func() {
 							t := Text(c, w.title).Weight(text.Medium).Color(th.TextHeading).Ellipsis().Layout(layout.MinW(0))
 							if disabled {
 								t.Color(th.TextDisabled)
@@ -325,7 +325,7 @@ func (w *CheckCardW) Show() *CheckCardW {
 func (w *CheckCardW) avatarBox(disabled bool) {
 	c, th := w.c, w.c.Theme
 	sz := float32(48)
-	b := Column(c, func() {
+	b := inlineColumn(c, func() {
 		if w.avIcon != nil {
 			ic := w.avIcon
 			col := th.Primary.Base
@@ -408,6 +408,7 @@ type CheckCardGroupW struct {
 	layout    []layout.Option
 	order     []string
 	pending   *checkCardToggle
+	node      *node
 }
 
 // CheckCardGroup starts a group. Value / Values bind application state;
@@ -495,7 +496,12 @@ func (g *CheckCardGroupW) Layout(opts ...layout.Option) *CheckCardGroupW {
 }
 
 // Changed reports a user selection change this frame.
-func (g *CheckCardGroupW) Changed() bool { return g.changed }
+func (g *CheckCardGroupW) Changed() bool {
+	if g.node != nil {
+		g.c.observeSubtreeInput(g.node, false)
+	}
+	return g.changed
+}
 func (g *CheckCardGroupW) isMulti() bool { return g.multiple || g.values != nil }
 func (g *CheckCardGroupW) contains(v string) bool {
 	if !g.isMulti() {
@@ -564,7 +570,7 @@ func (g *CheckCardGroupW) render(opts []CheckCardOption) {
 				title = o.Value
 			}
 			if len(o.Children) > 0 {
-				Column(c, func() {
+				inlineColumn(c, func() {
 					n := c.add("checkcard-subgroup", title)
 					st := state[struct{ collapsed bool }](c, n.id, nil)
 					n.ln.Dir = layout.Row
@@ -593,7 +599,7 @@ func (g *CheckCardGroupW) render(opts []CheckCardOption) {
 						Text(c, title)
 					})
 					if !st.collapsed {
-						Row(c, func() { g.render(o.Children) }, layout.Gap(16), layout.WrapItems())
+						inlineRow(c, func() { g.render(o.Children) }, layout.Gap(16), layout.WrapItems())
 					}
 				}, layout.Gap(8))
 				return
@@ -625,20 +631,25 @@ func (g *CheckCardGroupW) Body(fn func()) *CheckCardGroupW {
 	c := g.c
 	opts := append([]layout.Option{layout.Gap(16), layout.WrapItems(), layout.AlignItems(layout.AlignStart)}, g.layout...)
 	b := pro2Box(c, "pro2-checkcard-group", "", layout.Row, opts)
+	g.node = b.n
 	g.st = state[checkCardGroupState](c, b.n.id, func() checkCardGroupState {
 		return checkCardGroupState{value: g.defValue, values: append([]string(nil), g.defValues...)}
 	})
-	g.changed = false
-	g.pending = nil
-	g.order = nil
-	g.collect(g.opts)
-	stack := state[checkCardGroupStack](c, checkCardGroupStackID, nil)
-	stack.groups = append(stack.groups, g)
-	b.Body(fn)
-	if g.pending != nil {
-		g.toggle(g.pending.value, g.pending.on)
-	}
-	stack.groups = stack.groups[:len(stack.groups)-1]
+	b.Body(func() {
+		g.changed = false
+		g.pending = nil
+		g.order = nil
+		g.collect(g.opts)
+		stack := state[checkCardGroupStack](c, checkCardGroupStackID, nil)
+		stack.groups = append(stack.groups, g)
+		if fn != nil {
+			fn()
+		}
+		if g.pending != nil {
+			g.toggle(g.pending.value, g.pending.on)
+		}
+		stack.groups = stack.groups[:len(stack.groups)-1]
+	})
 	if g.isMulti() {
 		b.Semantics(a11y.RoleGroup, "")
 	} else {

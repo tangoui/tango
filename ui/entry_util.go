@@ -45,7 +45,7 @@ func (p *entPopup) dismiss(c *Context, anchor ID, extra ...ID) bool {
 func entPanel(c *Context, anchor ID, p *entPopup, match bool, fn func()) *Box {
 	th := c.Theme
 	a := c.AnimFrom(anchor, "ent-open", 0, 1, th.DurationMid)
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, MatchWidth: match, Flip: true, ShiftY: (1 - a) * -4}, fn)
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: 4, MatchWidth: match, Flip: true, ShiftY: (1 - a) * -4}, fn)
 	entStylePanel(c, ov)
 	ov.Opacity(a)
 	p.panel = ov.n.id

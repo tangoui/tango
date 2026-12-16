@@ -288,7 +288,7 @@ func (w *LoginFormW) build() {
 	}
 	w.poll()
 	root.Semantics(a11y.RoleForm, w.title)
-	root.Body(func() {
+	root.inline(func() {
 		w.header()
 		if !w.noMobile && !w.noAccount {
 			Row(c, func() {

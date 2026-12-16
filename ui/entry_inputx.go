@@ -271,11 +271,12 @@ func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 	w.n = c.add("textarea-x", "")
 	w.n.ln.Dir = layout.Column
 	w.st = state[ixTAState](c, w.n.id, func() ixTAState { return ixTAState{lastCur: -1} })
-	c.body(w.n, func() {
+	c.inlineBody(w.n, func() {
 		w.box = c.add("textarea-box", "")
 		w.box.ln.Dir = layout.Column
-		c.body(w.box, func() {
-			w.sb = Scroll(c, func() {
+		c.inlineBody(w.box, func() {
+			w.sb = Scroll(c, nil)
+			w.sb.inline(func() {
 				w.ed = c.add("textarea-editor", "")
 				w.ed.ln.Measure = w.measureText
 			})

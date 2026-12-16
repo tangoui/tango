@@ -245,11 +245,11 @@ func (p *ProDescriptionsW) Show() *ProDescriptionsW {
 			inv()
 		}()
 	}
-	root.Body(func() {
+	root.inline(func() {
 		if st.err != nil {
-			Row(c, func() { Alert(c, "error", st.err.Error()).ShowIcon(true).Show() }, layout.Margin(geom.Insets{Bottom: 16}))
+			inlineRow(c, func() { Alert(c, "error", st.err.Error()).ShowIcon(true).Show() }, layout.Margin(geom.Insets{Bottom: 16}))
 		}
-		Loading(c, st.loading).Body(func() { p.list(vals) })
+		c.assembleInline(func() { Loading(c, st.loading).Body(func() { p.list(vals) }) })
 	})
 	return p
 }
@@ -388,8 +388,8 @@ func (p *ProDescriptionsW) cell(it *ProDescItem, vals ProValues) {
 	loc := c.Locale()
 	draft, editing := st.editing[it.Key]
 	if !editing {
-		Row(c, func() {
-			Row(c, func() {
+		inlineRow(c, func() {
+			inlineRow(c, func() {
 				if it.Render != nil {
 					it.Render(c, vals[it.Key], vals)
 				} else {
@@ -417,9 +417,9 @@ func (p *ProDescriptionsW) cell(it *ProDescItem, vals ProValues) {
 	fd := p.field(it)
 	fd.Key = it.Key
 	saving := st.saving[it.Key] || st.checking[it.Key]
-	Column(c, func() {
-		Row(c, func() {
-			b := Row(c, func() {
+	inlineColumn(c, func() {
+		inlineRow(c, func() {
+			b := inlineRow(c, func() {
 				Disabled(c, saving, func() { proFieldControl(c, &fd, draft) })
 			}, layout.Grow(1), layout.MinW(120), layout.Middle())
 			b.Semantics(a11y.RoleGroup, fd.Label)

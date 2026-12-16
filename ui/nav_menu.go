@@ -304,7 +304,7 @@ func (m *MenuW) Show() *MenuW {
 			b.Paint(func(l *paint.List, r geom.Rect) { navVLine(l, c.inline(r).X(r.W-1, 1), r.Y, r.H, th.Split) })
 		}
 	}
-	b.Body(func() {
+	c.inlineBody(b.n, func() {
 		if m.mode == MenuHorizontal {
 			m.horizontal()
 		} else {
@@ -533,7 +533,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 			// SidebarMenuSub); the column's margin takes back the items'
 			// own inline margin so they start SubMenuItemInset from the
 			// menu edge.
-			sub := Column(c, func() { m.list(it.Children, level+1, idx) })
+			sub := inlineColumn(c, func() { m.list(it.Children, level+1, idx) })
 			m.subSem(n, sub, it.Label)
 			in := tk.SubMenuItemInset - mi
 			pb := tk.SubMenuPaddingBlock
@@ -546,7 +546,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 			continue
 		}
 		if hasKids && open {
-			sub := Column(c, func() { m.list(it.Children, level+1, idx) })
+			sub := inlineColumn(c, func() { m.list(it.Children, level+1, idx) })
 			m.subSem(n, sub, it.Label)
 			if subBg.A > 0 {
 				sub.Bg(subBg)
@@ -580,7 +580,7 @@ func (m *MenuW) group(it MenuItem, level, parent int) {
 	c, th := m.c, m.th
 	tk := &th.Components.Menu
 	_, fg, _, _, _, _, _ := m.colors()
-	g := Column(c, func() {
+	g := inlineColumn(c, func() {
 		if !(m.collapsed && level == 0) {
 			t := c.add("menu-group-title", it.Label)
 			t.aHidden = true // the group carries the name
@@ -1142,7 +1142,7 @@ func (m *MenuW) popups() {
 func (m *MenuW) itemPanel(fn func(), anchor ID, mk *theme.MenuToken) {
 	c := m.c
 	a := c.AnimFrom(hashID(m.id, "pop", m.st.pop), "open", 0, 1, c.Theme.DurationMid)
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: mk.HorizontalPopupOffset, Flip: true}, fn,
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: BottomStart, Offset: mk.HorizontalPopupOffset, Flip: true}, fn,
 		layout.Pad(8))
 	ov.Bg(mk.PopupBg).Radius(mk.PopupRadius).Shadow(mk.PopupShadow).Opacity(a)
 	if mk.PopupBorderColor.A > 0 {

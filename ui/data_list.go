@@ -269,7 +269,7 @@ func (w *ListW) Item(fn func(i int)) *ListW {
 		case "center":
 			just = layout.JustifyCenter
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			pw := Pagination(c, w.page, w.n, w.pageSize).Show()
 			if w.pager == nil || pw.Changed() {
 				w.pager = pw
@@ -298,7 +298,7 @@ func (w *ListW) Item(fn func(i int)) *ListW {
 		}
 		body := func() {
 			if w.n == 0 {
-				Column(c, func() { Empty(c).Simple().Description(w.empty) }, layout.PadVH(tk.EmptyTextPadding, 0), layout.Center())
+				inlineColumn(c, func() { Empty(c).Simple().Description(w.empty) }, layout.PadVH(tk.EmptyTextPadding, 0), layout.Center())
 				return
 			}
 			if w.grid > 0 {
@@ -340,14 +340,14 @@ func (w *ListW) Item(fn func(i int)) *ListW {
 			list()
 		}
 		if w.more != "" && w.n > 0 {
-			Row(c, func() {
+			inlineRow(c, func() {
 				if Button(c, w.more).Loading(w.moreBusy).Clicked() {
 					w.moreHit = true
 				}
 			}, layout.Center(), layout.Margin(geom.Insets{Top: 12, Bottom: 12}))
 		}
 		if w.footer != nil {
-			fb := Column(c, func() {
+			fb := inlineColumn(c, func() {
 				Column(c, w.footer)
 			}, layout.PadVH(ev, eh))
 			if tk.FooterBg.A > 0 {
@@ -362,7 +362,7 @@ func (w *ListW) Item(fn func(i int)) *ListW {
 			pager(false)
 		}
 	}
-	w.box = Column(c, inner)
+	w.box = inlineColumn(c, inner)
 	if w.bordered {
 		w.box.Border(1, tk.BorderColor).Radius(tk.Radius)
 	}
@@ -392,7 +392,7 @@ func (w *ListW) itemScope(fn func()) {
 func (w *ListW) gridItems(a, b int, fn func(i int)) {
 	c := w.c
 	cols := w.gridAt.resolve(c, w.grid)
-	Column(c, func() {
+	inlineColumn(c, func() {
 		for r := a; r < b; r += cols {
 			w.gridRow(r, b, cols, fn)
 		}
@@ -413,14 +413,14 @@ func (w *ListW) itemRow(i int, fn func(i int), lastRow, after bool) *node {
 		if w.vertical {
 			// antd vertical: item-main (content + actions) and
 			// item-extra side by side, aligned to the top.
-			row = Row(c, func() {
-				Column(c, func() { fn(i) }, layout.Grow(1), layout.MinW(0))
+			row = inlineRow(c, func() {
+				inlineColumn(c, func() { fn(i) }, layout.Grow(1), layout.MinW(0))
 				if w.extra != nil {
-					Column(c, func() { w.extra(i) }, layout.Margin(geom.Insets{Left: tk.VerticalExtraMarginInlineStart}))
+					inlineColumn(c, func() { w.extra(i) }, layout.Margin(geom.Insets{Left: tk.VerticalExtraMarginInlineStart}))
 				}
 			}, append([]layout.Option{layout.PadVH(pv, ph), layout.AlignItems(layout.AlignStart)}, hopt...)...)
 		} else {
-			row = Row(c, func() {
+			row = inlineRow(c, func() {
 				fn(i)
 				if w.extra != nil {
 					w.extra(i)
@@ -444,7 +444,7 @@ func (w *ListW) gridRow(r, b, cols int, fn func(i int)) *node {
 	if w.itemH > 0 {
 		hopt = []layout.Option{layout.H(w.itemH)}
 	}
-	return Row(c, func() {
+	return inlineRow(c, func() {
 		for i := r; i < r+cols; i++ {
 			i := i
 			if i >= b {
@@ -452,7 +452,7 @@ func (w *ListW) gridRow(r, b, cols int, fn func(i int)) *node {
 				continue
 			}
 			Key(c, i, func() {
-				w.itemSem(Column(c, func() { fn(i) }, append([]layout.Option{layout.Grow(1), layout.MinW(0)}, hopt...)...).n, i)
+				w.itemSem(inlineColumn(c, func() { fn(i) }, append([]layout.Option{layout.Grow(1), layout.MinW(0)}, hopt...)...).n, i)
 			})
 		}
 	}, layout.Gap(w.gridGap), layout.AlignItems(layout.AlignStretch), layout.Margin(geom.Insets{Bottom: w.tk.GridItemMarginBottom})).n
@@ -488,11 +488,11 @@ func ListItemMeta(c *Context, avatar func(), title, desc string) *ListItemMetaW 
 	if vertical {
 		opts = []layout.Option{layout.MinW(0), layout.AlignItems(layout.AlignStart), layout.Margin(geom.Insets{Bottom: tk.VerticalMetaMarginBottom})}
 	}
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		if avatar != nil {
 			Row(c, avatar, layout.Margin(geom.Insets{Right: tk.AvatarMarginInlineEnd}))
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			if title != "" {
 				t := Text(c, title).Color(tk.TitleColor)
 				if tk.TitleFontWeight != 0 {

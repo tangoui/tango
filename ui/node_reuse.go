@@ -21,6 +21,13 @@ func (c *Context) takeNode(id ID) *node {
 		s.nextNodes[id] = n
 		return n
 	}
+	if s.closure {
+		if n := s.parent.nodes[id]; n != nil {
+			delete(s.parent.nodes, id)
+			s.nextNodes[id] = n
+			return n
+		}
+	}
 	n := c.allocNode()
 	s.nextNodes[id] = n
 	return n

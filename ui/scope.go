@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/tangoui/tango/ui/internal/reactive"
+	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/theme"
 )
 
@@ -38,6 +39,9 @@ type rscope struct {
 	modelWakes       map[ID]modelWake
 	wakeRetired      atomic.Bool
 	inline           bool
+	closure          bool
+	interactive      bool
+	usesState        bool
 	disposed         bool
 }
 
@@ -56,6 +60,8 @@ type scopeEntry struct {
 	overlay        ID
 	navCfg         navConfig
 	hasNavCfg      bool
+	external       any
+	proLayout      *proLayoutCtx
 }
 
 func (c *Context) scopeEntry() scopeEntry {
@@ -65,6 +71,15 @@ func (c *Context) scopeEntry() scopeEntry {
 	}
 	if cfg := c.navConfig(); cfg != nil {
 		e.navCfg, e.hasNavCfg = *cfg, true
+	}
+	if capture := scopewake.Capture; capture != nil {
+		e.external = capture(c)
+	}
+	if entry := c.states[proLayoutCtxKey]; entry != nil {
+		if route := entry.v.(*proLayoutCtx); route.depth != 0 {
+			snapshot := *route
+			e.proLayout = &snapshot
+		}
 	}
 	return e
 }
@@ -79,7 +94,8 @@ func (e scopeEntry) equal(other scopeEntry) bool {
 	return e.env == other.env && e.th == other.th && e.rtl == other.rtl &&
 		(e.disabledDepth > 0) == (other.disabledDepth > 0) &&
 		e.itemStatus == other.itemStatus && e.avatarOverflow == other.avatarOverflow &&
-		e.overlay == other.overlay && e.hasNavCfg == other.hasNavCfg &&
+		e.overlay == other.overlay && e.hasNavCfg == other.hasNavCfg && reflect.DeepEqual(e.external, other.external) &&
+		reflect.DeepEqual(e.proLayout, other.proLayout) &&
 		(!e.hasNavCfg || reflect.DeepEqual(e.navCfg, other.navCfg))
 }
 
@@ -109,6 +125,51 @@ func (c *Context) mountScope(s *rscope, entry scopeEntry) {
 	c.record(logEntry{child: s})
 }
 
+func (c *Context) closureScope(n *node, fn func()) {
+	id := n.id
+	if prior := c.rs.kidByID[id]; prior != nil && prior.mountedAt == c.rs.runs {
+		id = hashID(id, "body", len(n.slots))
+	}
+	c.mountClosure(n, id, fn)
+}
+
+func (c *Context) mountClosure(n *node, id ID, fn func()) {
+	if fn == nil {
+		return
+	}
+	if c.recording == nil || c.inlineAssembly != 0 {
+		c.inlineBody(n, fn)
+		return
+	}
+	prev := c.cur
+	c.cur = n
+	defer func() { c.cur = prev }()
+	s := c.childScope(id)
+	s.body, s.closure, s.inline = fn, true, true
+	log := c.recording
+	c.mountScope(s, c.scopeEntry())
+	s.obs.Run()
+	if s.canFoldClosure() {
+		// Nothing queued a deferred build and no reader or registration
+		// survived. Fold the output before building the next sibling.
+		tail := len(c.ranScopes) - 1
+		entry := len(log.entries) - 1
+		if tail >= 0 && c.ranScopes[tail] == s && entry >= 0 && log.entries[entry].child == s {
+			c.ranScopes[tail] = nil
+			c.ranScopes = c.ranScopes[:tail]
+			tail = len(c.roundScopes) - 1
+			c.roundScopes[tail] = nil
+			c.roundScopes = c.roundScopes[:tail]
+			parent := s.parent
+			parent.kids[len(parent.kids)-1] = nil
+			parent.kids = parent.kids[:len(parent.kids)-1]
+			log.entries[entry] = logEntry{}
+			log.entries = log.entries[:entry]
+			c.foldClosure(s)
+		}
+	}
+}
+
 func (s *rscope) retainOutput(oldHost *node, offset int) {
 	host := s.host
 	host.kids = append(host.kids, s.tops...)
@@ -134,6 +195,7 @@ func (c *Context) beginScope(s *rscope) {
 	c.clearInputReads(s)
 	c.clearNodeReads(s)
 	s.hookIndex = 0
+	s.interactive, s.usesState = false, false
 	s.runs++
 	s.log.clear()
 	c.recording = &s.log
@@ -154,11 +216,14 @@ func (c *Context) runScope(s *rscope) {
 	inline := s.inline
 	s.inline = false
 	prev, cur, id := c.rs, c.cur, c.scope
+	assembly := c.inlineAssembly
 	recording := c.recording
 	c.cur, c.scope = s.host, s.ns
+	c.inlineAssembly = 0
 	defer func() {
 		c.rs, c.cur, c.scope = prev, cur, id
 		c.recording = recording
+		c.inlineAssembly = assembly
 	}()
 	if inline {
 		c.beginScope(s)
@@ -171,6 +236,15 @@ func (c *Context) runScope(s *rscope) {
 	entry := c.scopeEntry()
 	c.useScopeEntry(s.entry)
 	defer c.useScopeEntry(entry)
+	if restore := scopewake.Restore; restore != nil {
+		defer restore(s.entry.external)()
+	}
+	if s.entry.proLayout != nil {
+		route := proLayoutContext(c)
+		saved := *route
+		*route = *s.entry.proLayout
+		defer func() { *route = saved }()
+	}
 	if s.entry.hasNavCfg {
 		stack := c.navConfigs()
 		depth := len(stack.frames)
@@ -325,6 +399,27 @@ func (s *rscope) dispose(c *Context) {
 	s.host, s.slot, s.body = nil, nil, nil
 }
 
+func (s *rscope) canFoldClosure() bool {
+	return s.closure && !s.interactive && !s.usesState && s.wake == nil &&
+		len(s.hooks) == 0 && len(s.kidByID) == 0 &&
+		len(s.nodeReads) == 0 && s.inputReads == 0 && s.schedule == (scopeSchedule{}) &&
+		!s.obs.HasSources() && !s.obs.Dirty() &&
+		!slices.ContainsFunc(s.log.entries, func(entry logEntry) bool {
+			return entry.child == nil || !entry.child.disposed
+		})
+}
+
+func (c *Context) foldClosure(s *rscope) {
+	parent := s.parent
+	for id, n := range s.nextNodes {
+		n.rs = parent
+		parent.nextNodes[id] = n
+	}
+	s.host.slots = slices.DeleteFunc(s.host.slots, func(slot *scopeSlot) bool { return slot == s.slot })
+	delete(parent.kidByID, s.ns)
+	s.dispose(c)
+}
+
 func (s *rscope) markDirty() {
 	s.obs.MarkDirty()
 	for _, child := range s.kids {
@@ -384,7 +479,29 @@ func (r *Runner) walkRound() bool {
 			}
 		}
 	}
+	var folded map[*rscope]struct{}
+	for i := len(c.ranScopes) - 1; i >= 0; i-- {
+		s := c.ranScopes[i]
+		if s.canFoldClosure() {
+			if folded == nil {
+				folded = make(map[*rscope]struct{})
+			}
+			folded[s.parent] = struct{}{}
+			c.foldClosure(s)
+		}
+	}
+	for parent := range folded {
+		if parent.disposed {
+			continue
+		}
+		parent.kids = slices.DeleteFunc(parent.kids, func(child *rscope) bool { return child.disposed })
+		parent.log.pruneDisposedChildren()
+	}
+	c.roundScopes = slices.DeleteFunc(c.roundScopes, func(scope *rscope) bool { return scope.disposed })
 	clear(c.ranScopes)
 	c.ranScopes = c.ranScopes[:0]
+	if !c.hasChildScopes() {
+		c.owner = nil
+	}
 	return true
 }

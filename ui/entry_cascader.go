@@ -811,7 +811,7 @@ func (w *CascaderW) virtualColumn(ci int, list []CascaderOption, prefix []string
 		}
 		return it
 	})
-	sb.Body(func() { fillStrut(c, wd) })
+	sb.inline(func() { fillStrut(c, wd) })
 	return sb
 }
 

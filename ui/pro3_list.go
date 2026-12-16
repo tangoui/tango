@@ -280,9 +280,9 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 		}
 	}
 	root.Semantics(a11y.RoleList, p.title)
-	root.Body(func() {
+	root.inline(func() {
 		if p.title != "" || p.toolbar != nil {
-			Row(c, func() {
+			inlineRow(c, func() {
 				if p.title != "" {
 					t := Text(c, p.title).Size(th.FontSizeLG).Weight(text.Medium).Color(th.TextHeading)
 					if shad2d(c) {
@@ -302,7 +302,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				c.touch()
 			}
 		} else if p.sel != nil && len(p.sel.Get(p.c)) > 0 {
-			Row(c, func() {
+			inlineRow(c, func() {
 				Text(c, c.Locale().Selected(len(p.sel.Get(p.c))))
 				if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
 					p.sel.Set((p.sel.Get(p.c))[:0])
@@ -313,10 +313,10 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				Bg(th.Primary.Bg).Border(1, th.Primary.Border).Radius(th.RadiusLG)
 		}
 		if p.request != nil && st.err != nil {
-			Row(c, func() {
+			inlineRow(c, func() {
 				Alert(c, "error", locFmt(c.Locale().ProTable.LoadErrorFmt, st.err.Error())).ShowIcon(true).Show()
 			}, layout.Margin(geom.Insets{Bottom: 12}))
-			Row(c, func() {
+			inlineRow(c, func() {
 				if Button(c, c.Locale().Retry).Small().Icon(icon.Reload).Clicked() {
 					p.Reload()
 				}
@@ -360,7 +360,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 			if size <= 0 {
 				size = 10
 			}
-			Row(c, func() {
+			inlineRow(c, func() {
 				if Pagination(c, st.page, st.total, size).Show().Changed() {
 					c.touch()
 				}
@@ -463,19 +463,19 @@ func (p *ProListW[T]) meta(row T, grow bool, showDesc bool) {
 	if grow {
 		opts = append(opts, layout.Grow(1), layout.Basis(0))
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		if m.Avatar != nil {
-			Row(c, func() { m.Avatar(c, row) }, layout.Margin(geom.Insets{Right: 16}))
+			inlineRow(c, func() { m.Avatar(c, row) }, layout.Margin(geom.Insets{Right: 16}))
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			if m.Title != nil || m.SubTitle != nil {
-				Row(c, func() {
+				inlineRow(c, func() {
 					if m.Title != nil {
 						t := Text(c, m.Title(row)).Color(th.Text).Weight(text.Medium).Ellipsis()
 						t.Layout(layout.MinW(0), layout.Shrink(1))
 					}
 					if m.SubTitle != nil {
-						Row(c, func() { m.SubTitle(c, row) }, layout.Gap(4), layout.Middle())
+						inlineRow(c, func() { m.SubTitle(c, row) }, layout.Gap(4), layout.Middle())
 					}
 				}, layout.Gap(8), layout.Middle(), layout.MinW(0))
 			}
@@ -496,10 +496,10 @@ func (p *ProListW[T]) item(i int) {
 	m := p.metas
 	can := p.canExpand(row)
 	open := !can || p.isExpanded(k)
-	col := Column(c, func() {
-		Row(c, func() {
-			Column(c, func() {
-				Row(c, func() {
+	col := inlineColumn(c, func() {
+		inlineRow(c, func() {
+			inlineColumn(c, func() {
+				inlineRow(c, func() {
 					if p.sel != nil {
 						if checkbox(c, "", p.selected(k)).A11yLabel(p.selectName(i, row)).Changed() {
 							p.toggle(k)
@@ -511,7 +511,7 @@ func (p *ProListW[T]) item(i int) {
 					p.meta(row, true, open)
 				}, layout.Gap(12), layout.Middle())
 				if open && (m.Content != nil || can) {
-					Column(c, func() {
+					inlineColumn(c, func() {
 						if m.Content != nil {
 							m.Content(c, row)
 						}
@@ -521,14 +521,14 @@ func (p *ProListW[T]) item(i int) {
 					}, layout.Padding(geom.Insets{Top: 12}), layout.Gap(8))
 				}
 				if p.vertical && m.Actions != nil {
-					Row(c, func() { ListActions(c, func() { m.Actions(c, row) }) }, layout.Margin(geom.Insets{Top: 16}))
+					inlineRow(c, func() { ListActions(c, func() { m.Actions(c, row) }) }, layout.Margin(geom.Insets{Top: 16}))
 				}
 			}, layout.Grow(1), layout.MinW(0))
 			if !p.vertical && m.Actions != nil {
 				ListActions(c, func() { m.Actions(c, row) })
 			}
 			if m.Extra != nil {
-				Row(c, func() { m.Extra(c, row) }, layout.Margin(geom.Insets{Left: 24}))
+				inlineRow(c, func() { m.Extra(c, row) }, layout.Margin(geom.Insets{Left: 24}))
 			}
 		}, layout.Gap(12), layout.Middle())
 	}, layout.Grow(1), layout.MinW(0))
@@ -597,11 +597,11 @@ func (p *ProListW[T]) card(i int) {
 	case theme.StyleShadcn:
 		rad, pad = shad2dCardRadius(th), 24 // Card: rounded-xl, p-6
 	}
-	b := Column(c, func() {
-		Row(c, func() {
+	b := inlineColumn(c, func() {
+		inlineRow(c, func() {
 			p.meta(row, true, true)
 			if m.Actions != nil {
-				Row(c, func() { m.Actions(c, row) }, layout.Gap(12), layout.Middle())
+				inlineRow(c, func() { m.Actions(c, row) }, layout.Gap(12), layout.Middle())
 			}
 			if p.sel != nil {
 				if checkbox(c, "", on).A11yLabel(p.selectName(i, row)).Changed() {
@@ -610,16 +610,16 @@ func (p *ProListW[T]) card(i int) {
 			}
 		}, layout.Gap(8), layout.AlignItems(layout.AlignStart))
 		if m.Content != nil {
-			Column(c, func() { m.Content(c, row) }, layout.Margin(geom.Insets{Top: 12}))
+			inlineColumn(c, func() { m.Content(c, row) }, layout.Margin(geom.Insets{Top: 12}))
 		}
 		if p.canExpand(row) {
-			Row(c, func() { p.expander(k) }, layout.Margin(geom.Insets{Top: 8}))
+			inlineRow(c, func() { p.expander(k) }, layout.Margin(geom.Insets{Top: 8}))
 			if p.isExpanded(k) {
-				Column(c, func() { p.expand(c, row) }, layout.Margin(geom.Insets{Top: 8}))
+				inlineColumn(c, func() { p.expand(c, row) }, layout.Margin(geom.Insets{Top: 8}))
 			}
 		}
 		if m.Extra != nil {
-			Row(c, func() {
+			inlineRow(c, func() {
 
 				Spacer(c)
 				if m.Extra != nil {

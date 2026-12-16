@@ -764,7 +764,7 @@ func (w *SliderW) tooltips() {
 // handles); it ignores the pointer.
 func p2bTip(c *Context, anchor ID, tip string, place Placement) {
 	th := c.Theme
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8}, func() {
 		t := Text(c, tip).Color(th.TextOnSpotlight).NoWrap()
 		t.n.aHidden = true
 	}, layout.PadVH(6, 8))

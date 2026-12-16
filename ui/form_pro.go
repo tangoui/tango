@@ -261,8 +261,10 @@ func (p *ProFormW) Show() *ProFormW {
 			p.poll(vals)
 		}
 	}
-	root.Body(func() {
-		Loading(c, st.loading).Body(func() { p.content(vals) })
+	root.inline(func() {
+		c.assembleInline(func() {
+			Loading(c, st.loading).Body(func() { p.content(vals) })
+		})
 	})
 	return p
 }
@@ -313,7 +315,7 @@ func (p *ProFormW) content(vals ProValues) {
 	f.Body(func() {
 		p.fieldsGrid(f, vals)
 		if p.children != nil {
-			p.children(f)
+			c.closureScope(c.cur, func() { p.children(f) })
 		}
 		if st.err != nil {
 			Row(c, func() {

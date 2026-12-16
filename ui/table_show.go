@@ -220,7 +220,7 @@ func (t *TableW) Show() *TableW {
 	t.st = st
 	th := c.ThemeFor(theme.CompTable)
 	f := &tblFrame{t: t, c: c, th: th, tk: &th.Components.Table, st: st, rtl: c.IsRTL()}
-	root.Body(func() { f.build() })
+	c.inlineBody(root.n, f.build)
 	return t
 }
 
@@ -997,7 +997,7 @@ func (f *tblFrame) build() {
 	f.pendingReveal()
 	f.frameN = frame.n
 	f.stickyShift(frame.n)
-	frame.Body(func() {
+	c.inlineBody(frame.n, func() {
 		if t.sticky {
 			// The header paints above the rows it covers: build it last,
 			// absolutely positioned, with a spacer keeping its place.
@@ -1130,7 +1130,7 @@ func (f *tblFrame) pager(place string) {
 	if strings.HasPrefix(place, "top") {
 		m = geom.Insets{Bottom: 16}
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		before, beforeSize := t.page.Get(f.c), t.pageSize.Get(f.c)
 		p := Pagination(c, t.page, total, f.pageSize())
 		if t.sizeSet && (t.size == Small || t.size == Middle) {
@@ -1359,7 +1359,7 @@ func (f *tblFrame) flushTips() {
 		if tp.err {
 			place = Bottom
 		}
-		ov := Overlay(c, OverlayOptions{Anchor: tp.anchor, Place: place, Offset: 6, Flip: true}, func() {
+		ov := inlineOverlay(c, OverlayOptions{Anchor: tp.anchor, Place: place, Offset: 6, Flip: true}, func() {
 			col := th.TextOnSpotlight
 			if tp.err {
 				col = th.Error.Base

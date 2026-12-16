@@ -98,7 +98,7 @@ func BubbleList(c *Context, n int, key func(i int) string, item func(i int), opt
 		w.st.init, w.st.follow = true, true
 		w.st.h = map[string]float32{}
 	}
-	c.body(w.outer.n, func() {
+	c.inlineBody(w.outer.n, func() {
 		b := c.box("bubble-scroll", layout.Column, []layout.Option{layout.Grow(1), layout.Basis(0), layout.MinH(0)})
 		b.n.ln.ScrollY = true
 		b.n.setRole(a11y.RoleList).setName(w.loc.Chat.Messages).fill(w)
@@ -505,7 +505,7 @@ func (w *BubbleListW) bottomButton() {
 	c := w.c
 	th := c.ThemeFor(theme.CompChat)
 	tk := &th.Components.Chat
-	Row(c, func() {
+	inlineRow(c, func() {
 		Tooltip(c, w.loc.Chat.ScrollToBottom, func() {
 			const size = 32
 			b := Row(c, nil, layout.Size(size, size))

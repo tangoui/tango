@@ -102,7 +102,7 @@ func (w *PromptsW) build() {
 		}
 	}
 	w.cardW = cw
-	c.body(list.n, func() {
+	c.inlineBody(list.n, func() {
 		for i := range w.items {
 			it := w.items[i]
 			k := it.Key
@@ -153,7 +153,7 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 	if ia.Clicked && !it.Disabled {
 		w.clicked = k
 	}
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		if it.Icon != nil {
 			ic := c.add("prompt-icon", "")
 			ic.aHidden = true
@@ -162,7 +162,7 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 			glyph := it.Icon
 			ic.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, glyph, r, tk.PromptIconColor, 0) }
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			Text(c, it.Label).Strong().n.aHidden = true
 			if it.Description != "" {
 				Text(c, it.Description).Size(th.FontSizeSM).Color(tk.PromptDescColor).n.aHidden = true

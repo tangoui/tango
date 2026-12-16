@@ -135,7 +135,7 @@ func (w *TransferW) pager(side int, dis bool) {
 	st := w.st
 	total := len(w.list(side, true))
 	st.page[side] = max(1, min(st.page[side], w.pages(side)))
-	bar := Row(c, func() {
+	bar := inlineRow(c, func() {
 		Spacer(c)
 		page := draftSignal(st.page[side])
 		Pagination(c, page, total, w.pageSize).Simple().Small().Disabled(dis).Show()
@@ -240,7 +240,7 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 		tab = -1
 	}
 	st.focusID[side] = 0
-	sb.Body(func() {
+	sb.inline(func() {
 		for i := first; i < end; i++ {
 			i, it := i, shown[i]
 			keyString(c, it.Key, func() {
@@ -376,7 +376,7 @@ func (w *TransferW) treeBody(dis bool) {
 	st.treeKeys.Set(keys)
 	var sel = draftSignal[[]string](nil)
 	Scroll(c, func() {
-		Div(c, layout.Padding(geom.VH(4, 8))).Body(func() {
+		Div(c, layout.Padding(geom.VH(4, 8))).inline(func() {
 			t := Tree(c, nodes).Checkable(st.treeKeys).Expanded(st.treeExp).Selected(sel).BlockNode().A11yLabel(w.titles[0])
 			if q := st.query[0]; q != "" {
 				t.Search(q).Filter()

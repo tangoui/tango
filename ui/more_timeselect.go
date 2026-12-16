@@ -357,7 +357,7 @@ func (w *TimeSelectW) dropdown() {
 	if placeAbove(w.place) {
 		shift = -shift
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: 4, MatchWidth: true, Flip: true, ShiftY: shift}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: 4, MatchWidth: true, Flip: true, ShiftY: shift}, func() {
 		if len(w.items) == 0 {
 			Empty(c).Simple().Description(c.Locale().NoData)
 			return

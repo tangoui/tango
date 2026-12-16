@@ -216,7 +216,7 @@ func (w *ConversationsW) header(th *theme.Theme, tk *theme.ChatToken, g string, 
 		if i == 0 {
 			in.Top = 0
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			Text(c, g).Size(th.FontSizeSM).Color(tk.ConvGroupColor).NoWrap()
 		}, layout.Padding(in))
 	})
@@ -292,7 +292,7 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 	case sel:
 		col = tk.ConvActiveColor
 	}
-	c.body(n, func() {
+	c.inlineBody(n, func() {
 		if it.Running || it.Icon != nil {
 			ic := c.add("conv-icon", "")
 			ic.aHidden = true

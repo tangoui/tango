@@ -457,7 +457,7 @@ func Area(c *ui.Context, b *ui.Box, axis Axis, accept func(Direction) bool) Gest
 func Within(c *ui.Context, id ui.ID, fn func()) {
 	a := arenaOf(c)
 	a.stack = append(a.stack, id)
-	fn()
+	scopewake.Content(c, "mobile-gesture-content", fn)
 	a.stack = a.stack[:len(a.stack)-1]
 }
 

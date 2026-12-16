@@ -164,7 +164,7 @@ func (w *ThoughtChainW) build() {
 			return
 		}
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		for i := range w.items {
 			Key(c, w.key(i), func() { w.step(th, tk, i) })
 		}
@@ -193,14 +193,14 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 		bot := r.Bottom() + off - 3 // the next row's icon
 		l.Fill(s.Rect(iconW/2-0.5, top, 1, bot-top), geom.Radii{}, tk.LineColor)
 	}
-	c.body(row.n, func() {
+	c.inlineBody(row.n, func() {
 		ic := c.add("chain-icon", "")
 		ic.aHidden = true
 		ic.ln.Width, ic.ln.Height = iconW, iconW
 		ic.ln.Margin = geom.Insets{Top: 6 + (lh-iconW)/2}
 		ic.paint = func(l *paint.List, r geom.Rect) { chatStatusIcon(c, l, r, th, tk, it.Status) }
-		Column(c, func() {
-			head := Row(c, func() {
+		inlineColumn(c, func() {
+			head := inlineRow(c, func() {
 				Text(c, it.Title).Color(tk.StepTitleColor).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).n.aHidden = true
 				if d := chatElapsed(c, it.Status, it.Duration, it.Started); d != "" {
 					Text(c, d).Size(th.FontSizeSM).Color(tk.DurationColor).NoWrap().n.aHidden = true
@@ -244,7 +244,7 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 				Text(c, it.Description).Size(th.FontSizeSM).Color(tk.StepDescColor)
 			}
 			if open {
-				Column(c, func() {
+				inlineColumn(c, func() {
 					if it.Content != nil {
 						it.Content()
 						return
@@ -312,7 +312,7 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
 	}
-	c.body(b.n, func() {
+	c.inlineBody(b.n, func() {
 		chev := c.add("chat-chevron", "")
 		chev.aHidden = true
 		chev.ln.Width, chev.ln.Height = 14, 14
@@ -466,7 +466,7 @@ func (w *ToolCallW) build() {
 	if !st.open {
 		return
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		if w.args != "" {
 			chatSection(c, th, w.loc.Chat.Arguments, w.args, w.argsLang)
 		}
@@ -481,7 +481,7 @@ func (w *ToolCallW) build() {
 
 // chatSection is a labelled code block (scrolls past 240 px).
 func chatSection(c *Context, th *theme.Theme, label, body, lang string) {
-	Column(c, func() {
+	inlineColumn(c, func() {
 		Text(c, label).Size(th.FontSizeSM).Color(th.TextTertiary)
 		Scroll(c, func() {
 			Markdown(c, chatFence(body, lang)).Size(th.FontSizeSM)

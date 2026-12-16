@@ -121,7 +121,7 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	if !a.st.affixed {
 		// In flow: content scrolls with the page until it reaches the edge.
 		navBodyScoped(c, ph, ph.id, fn)
-		ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
+		ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		ov.n.hit, ov.n.blocks = false, false
 		ov.n.paint = func(l *paint.List, _ geom.Rect) {
 			if on, _ := a.want(navAbsRect(ph)); on && !a.st.affixed {
@@ -134,7 +134,7 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	}
 	// Pinned: a placeholder keeps the space; the content lives in a layer.
 	var clip, inner *node
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		clip = c.add("affix-clip", "")
 		clip.ln.Absolute, clip.ln.Pos = true, flexbox.Pos{Left: 0, Top: 0, Right: layout.Unset, Bottom: layout.Unset}
 		clip.ln.Width, clip.ln.Height = 1, 1
@@ -445,7 +445,7 @@ func (a *AnchorW) Show() *AnchorW {
 	} else {
 		b.n.ln.Padding = geom.Insets{Top: tk.PaddingBlock, Bottom: tk.PaddingBlock}
 	}
-	b.Body(func() {
+	b.inline(func() {
 		for _, f := range flat {
 			link(f)
 		}

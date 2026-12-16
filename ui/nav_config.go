@@ -31,7 +31,11 @@ func (c *Context) navConfigs() *navConfigStack {
 }
 
 func (c *Context) navConfig() *navConfig {
-	s := c.navConfigs()
+	entry := c.states[navConfigKey]
+	if entry == nil {
+		return nil
+	}
+	s := entry.v.(*navConfigStack)
 	if len(s.frames) == 0 {
 		return nil
 	}
@@ -368,6 +372,10 @@ func (p *ConfigProviderW) resolveTheme(key ID) *theme.Theme {
 
 // Body builds fn inside the configuration scope.
 func (p *ConfigProviderW) Body(fn func()) {
+	p.buildBody(fn, true)
+}
+
+func (p *ConfigProviderW) buildBody(fn func(), scoped bool) {
 	c := p.c
 	key := c.newID("config-provider", "")
 	s := c.navConfigs()
@@ -398,7 +406,11 @@ func (p *ConfigProviderW) Body(fn func()) {
 	}
 	s.frames = append(s.frames, p.cfg)
 	depth := len(s.frames)
-	Disabled(c, p.cfg.disabled, fn)
+	if scoped {
+		Disabled(c, p.cfg.disabled, func() { c.mountClosure(c.cur, key, fn) })
+	} else {
+		Disabled(c, p.cfg.disabled, fn)
+	}
 	s = c.navConfigs()
 	if len(s.frames) >= depth {
 		s.frames = s.frames[:depth-1]

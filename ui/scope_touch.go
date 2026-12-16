@@ -72,6 +72,28 @@ func init() {
 	scopewake.RetainBox = func(context any, identity uint64) *any {
 		return state[any](context.(*Context), ID(identity), nil)
 	}
+	scopewake.ExistingBox = func(context any, identity uint64) any {
+		c := context.(*Context)
+		if entry, ok := c.states[ID(identity)]; ok {
+			if slot, ok := entry.v.(*any); ok {
+				return *slot
+			}
+		}
+		return nil
+	}
+	scopewake.Content = func(context any, kind string, fn func()) {
+		c := context.(*Context)
+		c.mountClosure(c.cur, c.newID(kind, ""), fn)
+	}
+	scopewake.Assemble = func(context any, fn func()) { context.(*Context).assembleInline(fn) }
+	scopewake.Assembling = func(context any) bool { return context.(*Context).inlineAssembly != 0 }
+	scopewake.Child = func(box any, fn func()) {
+		b := box.(*Box)
+		depth := b.c.inlineAssembly
+		b.c.inlineAssembly = 0
+		defer func() { b.c.inlineAssembly = depth }()
+		b.Body(fn)
+	}
 }
 
 func (c *Context) observeModel(id ID, model any, subscribe func(func()) func()) func() {

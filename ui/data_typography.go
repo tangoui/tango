@@ -223,7 +223,7 @@ func typoTip(c *Context, anchor ID, r geom.Rect, tip string) {
 	if !ok {
 		return
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: Top, Offset: 8, ShiftX: r.X + r.W/2 - (ar.X + ar.W/2)}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: Top, Offset: 8, ShiftX: r.X + r.W/2 - (ar.X + ar.W/2)}, func() {
 		tx := Text(c, tip).Color(tk.Color).NoWrap()
 		if tk.ContentFontSize != c.Theme.FontSize {
 			tx.Size(tk.ContentFontSize)

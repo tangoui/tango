@@ -268,43 +268,45 @@ func (w *GitGraphW) show() *GitGraphView {
 
 	now := c.Now()
 	graphW := float32(min(max(lay.Lanes, 1), w.maxLane))*w.laneW + 8
-	outer.Body(func() {
-		vl := ui.VirtualList(c, n, w.rowH, func(i int) {
-			row := ui.Div(c, layout.Grow(1))
-			ria := row.Interact(input.CursorPointer)
-			v.rows = append(v.rows, gitHoverRow{index: i, state: ria})
-			if ria.PressedNow {
-				c.SetFocus(outer.ID())
-			}
-			if ria.Clicked {
-				setSel(i)
-				v.clicked = i
-				if ria.Clicks >= 2 {
-					v.dbl = i
+	scopewake.Assemble(c, func() {
+		outer.Body(func() {
+			vl := ui.VirtualList(c, n, w.rowH, func(i int) {
+				row := ui.Div(c, layout.Grow(1))
+				ria := row.Interact(input.CursorPointer)
+				v.rows = append(v.rows, gitHoverRow{index: i, state: ria})
+				if ria.PressedNow {
+					c.SetFocus(outer.ID())
 				}
+				if ria.Clicked {
+					setSel(i)
+					v.clicked = i
+					if ria.Clicks >= 2 {
+						v.dbl = i
+					}
+				}
+				cm := &w.commits[i]
+				row.Semantics(a11y.RoleOption, cm.Subject).A11yKeyboard()
+				if i == selIdx {
+					row.A11yState(a11y.Selected)
+				}
+				if c.A11yEnabled() {
+					desc := cm.Author + " · " + fmtWhen(cm.Time, now, loc) + " · " + shortHash(cm.Hash)
+					row.A11y(func(s *a11y.Node) { s.Description = desc })
+				}
+				gr := &lay.Rows[i]
+				sel := i == selIdx
+				row.Paint(func(l *paint.List, r geom.Rect) {
+					w.paintRow(l, r, cm, gr, sty, th, loc, now, graphW, sel, ria.Hovered())
+				})
+			}, layout.Grow(1))
+			vl.A11yLabel(name)
+			if st.scrollTo >= 0 {
+				vl.ScrollIntoView(min(st.scrollTo, n-1))
+				st.scrollTo = -1
 			}
-			cm := &w.commits[i]
-			row.Semantics(a11y.RoleOption, cm.Subject).A11yKeyboard()
-			if i == selIdx {
-				row.A11yState(a11y.Selected)
-			}
-			if c.A11yEnabled() {
-				desc := cm.Author + " · " + fmtWhen(cm.Time, now, loc) + " · " + shortHash(cm.Hash)
-				row.A11y(func(s *a11y.Node) { s.Description = desc })
-			}
-			gr := &lay.Rows[i]
-			sel := i == selIdx
-			row.Paint(func(l *paint.List, r geom.Rect) {
-				w.paintRow(l, r, cm, gr, sty, th, loc, now, graphW, sel, ria.Hovered())
-			})
-		}, layout.Grow(1))
-		vl.A11yLabel(name)
-		if st.scrollTo >= 0 {
-			vl.ScrollIntoView(min(st.scrollTo, n-1))
-			st.scrollTo = -1
-		}
-		vl.Range() // build the rows now, so row clicks are reported by Show
+			vl.Range() // build the rows now, so row clicks are reported by Show
 
+		})
 	})
 	outer.PaintOver(func(l *paint.List, r geom.Rect) {
 		if ia.FocusVisible() {

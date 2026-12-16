@@ -95,7 +95,7 @@ func (s *ProSkeletonW) Show() *Box {
 	opts := append([]layout.Option{layout.Gap(24), layout.MinW(0)}, s.opts...)
 	b := pro2Box(c, "pro2-skeleton", s.kind, layout.Column, opts)
 	b.Semantics(a11y.RoleStatus, c.Locale().Loading).A11yState(a11y.Busy)
-	b.Body(func() {
+	b.inline(func() {
 		switch s.kind {
 		case SkeletonResult:
 			if s.pageHeader {

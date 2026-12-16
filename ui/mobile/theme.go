@@ -338,7 +338,7 @@ func (s *providerStack) themeFor(base *theme.Theme, style Style) *Theme {
 func Provider(c *ui.Context, o Options, fn func()) {
 	s := providers(c)
 	s.frames = append(s.frames, providerFrame{th: s.themeFor(c.Theme, o.Style), style: o.Style, safe: o.SafeArea})
-	fn()
+	scopewake.Content(c, "mobile-provider-content", fn)
 	renderToasts(c)
 	s.frames = s.frames[:len(s.frames)-1]
 }

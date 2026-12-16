@@ -280,7 +280,7 @@ func moreRenderBoxIn(c *Context, d *ConfirmRef, top bool) {
 	tk := &c.ThemeFor(theme.CompModal).Components.Modal
 	el := th.Flavor == theme.Element
 	mo, _ := modalMotion(c, d.id, !d.closed.Load())
-	mask := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
+	mask := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 	mask.Bg(theme.Fade(tk.MaskBg, mo.mask()))
 	if !mo.leaving && d.o.MaskClosable && c.clicked[mask.n.id] > 0 {
 		d.cancel(c, true)

@@ -115,7 +115,13 @@ func (g *ButtonGroupW) Body(fn func()) *ButtonGroupW {
 	b.n.paint = nil
 	b.n.over = g.paintOver
 	state[btnGroupLink](c, hashID(b.n.id, "buttongroup"), nil).g = g
-	b.Body(fn)
+	b.Body(func() {
+		clear(g.btns)
+		g.btns = g.btns[:0]
+		if fn != nil {
+			fn()
+		}
+	})
 	return g
 }
 

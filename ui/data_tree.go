@@ -745,7 +745,7 @@ func (w *TreeW) show() *TreeW {
 	switch {
 	case empty != "" && w.noRows():
 		// Element el-tree__empty-block: the text centered in 60px.
-		w.box.Body(func() {
+		w.box.inline(func() {
 			Row(c, func() { Text(c, empty).Color(tk.EmptyTextColor) }, layout.MinH(60), layout.Center())
 		})
 	case w.height > 0:
@@ -760,7 +760,7 @@ func (w *TreeW) show() *TreeW {
 			}
 		}
 	default:
-		w.box.Body(func() { w.level(w.nodes, 0, nil) })
+		c.inlineBody(w.box.n, func() { w.level(w.nodes, 0, nil) })
 	}
 	st.targets, st.rows = w.targets, w.rows
 	return w
@@ -1069,7 +1069,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 	var title *node
 	var titleIA Interaction
 	var sIA Interaction
-	rb.Body(func() {
+	c.inlineBody(rb.n, func() {
 		if depth > 0 {
 			ind := c.add("tree-indent", "")
 			ind.ln.Width, ind.ln.Height = float32(depth)*indent, 1

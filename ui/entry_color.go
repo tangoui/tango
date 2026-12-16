@@ -438,7 +438,7 @@ func (w *ColorPickerW) panelAnt() {
 		w.gradientEditor()
 	}
 	if w.allowClear {
-		Row(c, func() {
+		inlineRow(c, func() {
 			Spacer(c)
 			n := c.add("cp-clear", w.loc.ColorPicker.ClearColor)
 			n.ln.Width, n.ln.Height = 24, 24
@@ -459,8 +459,8 @@ func (w *ColorPickerW) panelAnt() {
 		})
 	}
 	w.svPanel(tk.PanelWidth-2*tk.PanelPadding, tk.PaletteHeight)
-	Row(c, func() {
-		Column(c, func() {
+	inlineRow(c, func() {
+		inlineColumn(c, func() {
 			w.bar("hue", false, 0, tk.BarHeight)
 			if !w.noAlpha {
 				w.bar("alpha", false, 0, tk.BarHeight)
@@ -478,8 +478,8 @@ func (w *ColorPickerW) panelAnt() {
 	if len(w.groups) > 0 {
 		w.presetGroupsAnt()
 	} else if len(w.presets) > 0 {
-		Column(c, func() {
-			Row(c, func() {
+		inlineColumn(c, func() {
+			inlineRow(c, func() {
 				Icon(c, icon.Down).Size(12).Color(th.TextTertiary)
 				Text(c, w.presetName).Size(th.FontSizeSM).Color(th.TextTertiary)
 			}, layout.Gap(4), layout.Middle())
@@ -495,12 +495,12 @@ func (w *ColorPickerW) panelAnt() {
 func (w *ColorPickerW) presetGroupsAnt() {
 	c, th, tk := w.c, w.th, w.tk
 	st := w.st
-	Column(c, func() {
+	inlineColumn(c, func() {
 		for gi, g := range w.groups {
 			gi, g := gi, g
 			Key(c, gi, func() {
 				open := !g.Closed != st.groupFlip[gi]
-				hd := Row(c, func() {
+				hd := inlineRow(c, func() {
 					ic := icon.Down
 					if !open {
 						ic = icon.Right // mirrored in RTL
@@ -547,7 +547,7 @@ func (w *ColorPickerW) presetsElement() {
 	for gi, g := range w.groups {
 		gi, g := gi, g
 		Key(c, gi, func() {
-			Column(c, func() {
+			inlineColumn(c, func() {
 				if g.Label != "" {
 					Text(c, g.Label).Size(th.FontSizeSM).Color(th.TextSecondary)
 				}
@@ -578,7 +578,7 @@ func (w *ColorPickerW) inputsAnt() {
 		refresh(3, strconv.Itoa(int(col.B)))
 	}
 	refresh(4, strconv.Itoa(int(math.Round(st.hsva.A*100))))
-	Row(c, func() {
+	inlineRow(c, func() {
 		// Format names are color notation, not interface text.
 		third := Option{Label: "HSB", Value: "hsb"}
 		if st.format.Peek() == "hsv" {
@@ -684,7 +684,7 @@ func (w *ColorPickerW) panelElement() {
 	if st.ids[0] == 0 || !c.focusedOn(st.ids[0]) {
 		st.bufs[0] = w.formatHSVA(st.hsva)
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		in := draftInput(c, &st.bufs[0]).Size(Small).Width(160).A11yLabel(w.loc.A11y.Color)
 		st.ids[0] = in.ID()
 		if in.Submitted() || in.Changed() {
@@ -731,7 +731,7 @@ func (w *ColorPickerW) clear(close bool) {
 // bar beside it, 8px apart.
 func (w *ColorPickerW) elPalette() {
 	tk := w.tk
-	Row(w.c, func() {
+	inlineRow(w.c, func() {
 		w.svPanel(tk.PanelWidth-2*tk.PanelPadding-tk.BarHeight-8, tk.PaletteHeight)
 		w.bar("hue", true, tk.BarHeight, tk.PaletteHeight)
 	}, layout.Gap(8))
@@ -970,7 +970,7 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 	// named by its hex value; arrow keys move and pick (roving Tab stop).
 	cur := theme.FromHSVA(st.hsva)
 	nodes := make([]*node, 0, len(presets))
-	g := Row(c, func() {
+	g := inlineRow(c, func() {
 		for i, col := range presets {
 			col := col
 			Key(c, i, func() {
@@ -1304,7 +1304,7 @@ func (w *ColorPickerW) markColor() theme.Color {
 func (w *ColorPickerW) gradientEditor() {
 	c, th := w.c, w.th
 	w.gradBar()
-	Row(c, func() {
+	inlineRow(c, func() {
 		Text(c, w.loc.ColorPicker.Angle).Size(th.FontSizeSM).Color(th.TextSecondary)
 		a := draftSignal(w.gradient.Angle)
 		if InputNumber(c, a).Min(0).Max(360).Step(1).Size(Small).Width(84).A11yLabel(w.loc.ColorPicker.Angle).Changed() && a.Peek() != w.gradient.Angle {

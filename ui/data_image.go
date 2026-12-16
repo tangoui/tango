@@ -501,7 +501,7 @@ func (w *ImageW) previewOverlay() {
 			c.touch()
 		}
 	}
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		// Left / Right switch images. Read before the toolbar buttons are
 		// built: the focused button takes the frame's keys (Enter / Space).
 		if st.open && len(imgs) > 1 {
@@ -645,7 +645,7 @@ func (w *ImageW) previewOverlay() {
 			}
 		}
 		if el {
-			Row(c, func() {
+			inlineRow(c, func() {
 				if btn(loc.Image.ZoomOut, icon.ZoomOut, nil, st.scale <= imgMinScale, layout.Option{}, 23, 23, false) {
 					zoomOut()
 				}
@@ -671,7 +671,7 @@ func (w *ImageW) previewOverlay() {
 		} else {
 			as, gap, pad := tk.PreviewActionSize, tk.PreviewActionGap, tk.PreviewActionsPadding
 			tw := 6*as + 5*gap + 2*pad
-			bar := Row(c, func() {
+			bar := inlineRow(c, func() {
 				if btn(loc.Image.FlipVertical, icon.SwapVertical, nil, false, layout.Option{}, as, is, false) {
 					st.flipY = !st.flipY
 				}

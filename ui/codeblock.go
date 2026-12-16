@@ -370,13 +370,13 @@ func (w *CodeBlockW) build() {
 		stackOpts = append(stackOpts, layout.H(contentH))
 	}
 	// The code reads left to right in RTL layouts too.
-	ConfigProvider(c).Direction(LTR).Body(func() {
-		StackBox(c, func() {
+	ConfigProvider(c).Direction(LTR).buildBody(func() {
+		inlineStack(c, func() {
 			v.show("codeblock-view", viewOpts)
 			if w.copy && w.title == "" && w.header == nil {
 				area := w.b.Interact(input.CursorDefault)
 				d := Div(c, layout.Abs(layout.Unset, 6, 6, layout.Unset))
-				d.Body(func() {
+				d.inline(func() {
 					button := IconButton(c, copyIcon, loc.Markdown.CopyCode).Size(24, 14)
 					if button.Clicked() {
 						copyNow()
@@ -394,7 +394,7 @@ func (w *CodeBlockW) build() {
 				})
 			}
 		}, stackOpts...)
-	})
+	}, false)
 }
 
 // CodeBlockLocale holds the CodeBlock texts (the copy button uses

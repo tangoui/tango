@@ -151,18 +151,18 @@ func (q *QueryFilterW) Show() *QueryFilterW {
 	if shad2d(c) {
 		gap = 16 // data-table toolbar spacing
 	}
-	root.Body(func() {
-		Column(c, func() {
+	root.inline(func() {
+		inlineColumn(c, func() {
 			for r := 0; r < rows; r++ {
-				Row(c, func() {
+				inlineRow(c, func() {
 					for k := 0; k < per; k++ {
 						i := r*per + k
 						switch {
 						case i < len(shown):
 							fd := shown[i]
-							Row(c, func() { q.field(fd, vals) }, layout.Grow(1), layout.Basis(0), layout.MinW(0), layout.Middle())
+							inlineRow(c, func() { q.field(fd, vals) }, layout.Grow(1), layout.Basis(0), layout.MinW(0), layout.Middle())
 						case i == rows*per-1:
-							Row(c, func() { q.buttons(collapsible) }, layout.Grow(1), layout.Basis(0), layout.Gap(8), layout.Middle())
+							inlineRow(c, func() { q.buttons(collapsible) }, layout.Grow(1), layout.Basis(0), layout.Gap(8), layout.Middle())
 						default:
 							Div(c, layout.Grow(1), layout.Basis(0))
 						}
@@ -216,7 +216,7 @@ func (q *QueryFilterW) buttons(collapsible bool) {
 			}
 			return
 		}
-		Row(c, func() {
+		inlineRow(c, func() {
 			lk := Link(c, lbl)
 			lk.n.setRole(a11y.RoleButton).setState(a11y.Expandable).stateIf(st.open, a11y.Expanded)
 			if lk.Clicked() {
@@ -242,7 +242,7 @@ func (q *QueryFilterW) field(fd *ProField, vals ProValues) {
 		}
 		dis := fd.Disable != nil && fd.Disable(vals)
 		Disabled(c, dis, func() {
-			b := Row(c, func() { proFieldControl(c, fd, vals) }, layout.Grow(1), layout.MinW(0), layout.Middle())
+			b := inlineRow(c, func() { proFieldControl(c, fd, vals) }, layout.Grow(1), layout.MinW(0), layout.Middle())
 			b.n.fill(qfField{label: fd.Label, id: t.n.id}) // the label names the control
 		})
 	})

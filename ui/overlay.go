@@ -145,6 +145,14 @@ type overlay struct {
 // PressedOutside) with the returned box's ID: Escape and outside presses
 // then reach only the top-most open layer.
 func Overlay(c *Context, o OverlayOptions, fn func(), opts ...layout.Option) *Box {
+	return buildOverlay(c, o, fn, true, opts...)
+}
+
+func inlineOverlay(c *Context, o OverlayOptions, fn func(), opts ...layout.Option) *Box {
+	return buildOverlay(c, o, fn, false, opts...)
+}
+
+func buildOverlay(c *Context, o OverlayOptions, fn func(), scoped bool, opts ...layout.Option) *Box {
 	prev, prevScope, prevOv := c.cur, c.scope, c.curOverlay
 	root := &node{id: c.newID("overlay", ""), rs: c.rs}
 	root.ln.Ref = root
@@ -159,7 +167,11 @@ func Overlay(c *Context, o OverlayOptions, fn func(), opts ...layout.Option) *Bo
 		c.record(logEntry{apply: func(c *Context) { c.overlays = append(c.overlays, ov) }})
 	}
 	c.cur, c.scope, c.curOverlay = root, root.id, root.id
-	fn()
+	if scoped {
+		c.body(root, fn)
+	} else {
+		c.inlineBody(root, fn)
+	}
 	c.cur, c.scope, c.curOverlay = prev, prevScope, prevOv
 	b := &Box{c: c, n: root}
 	root.paint = b.paintBox

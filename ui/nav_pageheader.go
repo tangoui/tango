@@ -174,7 +174,7 @@ func (p *PageHeaderW) Show() *PageHeaderW {
 	if p.pad != nil {
 		pad = *p.pad
 	}
-	b := Column(c, func() {
+	b := inlineColumn(c, func() {
 		if hasCrumb {
 			var ci int
 			if len(p.crumbItems) > 0 {
@@ -187,8 +187,8 @@ func (p *PageHeaderW) Show() *PageHeaderW {
 			}
 			Gap(c, tk.BreadcrumbGap)
 		}
-		Row(c, func() {
-			Row(c, func() {
+		inlineRow(c, func() {
+			inlineRow(c, func() {
 				if p.back {
 					p.backButton(tk)
 					if el {

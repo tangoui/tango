@@ -62,7 +62,7 @@ func (w *TopNavHeaderW) Show() *TopNavHeaderW {
 	if w.onHeaderClick != nil {
 		original := cp.cfg.MenuHeaderRender
 		cp.cfg.MenuHeaderRender = func(def func(), collapsed bool) {
-			b := Row(c, func() {
+			b := inlineRow(c, func() {
 				if original != nil {
 					original(def, collapsed)
 				} else {
@@ -78,7 +78,7 @@ func (w *TopNavHeaderW) Show() *TopNavHeaderW {
 	}
 	build := func() { cp.header(true).Semantics(a11y.RoleNavigation, c.Locale().A11y.Navigation) }
 	if w.cfg.ContentWidth == "Fixed" {
-		Row(c, func() {
+		inlineRow(c, func() {
 			Column(c, build, layout.Grow(1), layout.MinW(0), layout.MaxW(c.ThemeFor(theme.CompLayout).Components.Layout.ProFixedWidth))
 		}, layout.Center())
 	} else {

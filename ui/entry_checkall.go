@@ -24,7 +24,7 @@ func CheckAll(c *Context, selected *Signal[[]string], opts []Option) *CheckAllW 
 
 func checkAll(c *Context, label string, selected *Signal[[]string], opts []Option) bool {
 	changed := false
-	Column(c, func() {
+	inlineColumn(c, func() {
 		enabled, on := 0, 0
 		values := selected.Get(c)
 		in := newSelIndex(&values)

@@ -64,6 +64,7 @@ func (e *EditableProTableW[T]) preset(t *TableW, enter bool) {
 		return
 	}
 	c, st := e.c, e.st
+	c.readInput(readEscape)
 	if ks := e.editKeys(); len(ks) > 0 {
 		k := ks[0]
 		within := false

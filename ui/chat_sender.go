@@ -464,7 +464,7 @@ func (w *SenderW) popup(pos int, tr *senderTrigger, opts []Option) {
 		}
 		return s
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: w.frame.id, Place: TopStart, Offset: 6, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: w.frame.id, Place: TopStart, Offset: 6, Flip: true}, func() {
 		msOptionList(c, len(opts), func(i int) (string, string, bool) {
 			return opts[i].Value, label(opts[i]), opts[i].Disabled
 		}, &st.active, nil, &w.optIDs, func(i int, l *paint.List, r geom.Rect) {

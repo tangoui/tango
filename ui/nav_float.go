@@ -55,12 +55,12 @@ type FloatButtonW struct {
 // in a right-to-left scope the buttons float at the bottom left.
 func (c *Context) floatLayer(right, bottom float32, fn func()) *node {
 	var holder *node
-	ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 		holder = c.add("float-holder", "")
 		holder.ln.Absolute = true
 		holder.ln.Pos = flexbox.Pos{Left: layout.Unset, Top: layout.Unset, Right: right, Bottom: bottom}
 		holder.ln.Align = layout.AlignEnd
-		c.body(holder, fn)
+		c.inlineBody(holder, fn)
 	})
 	ov.n.hit, ov.n.blocks = false, false
 	return holder
@@ -259,7 +259,7 @@ func navBadge(c *Context, l *paint.List, at geom.Point, n int, dot bool) {
 func navTooltipBubble(c *Context, anchor ID, tip string, place Placement) {
 	th := c.Theme
 	place = place.Resolve(c.IsRTL()) // InlineEnd → Right / Left (arrow side)
-	ov := Overlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: 8}, func() {
 		Text(c, tip).Color(th.TextOnSpotlight).NoWrap()
 	}, layout.PadVH(6, 8))
 	ov.Bg(th.BgSpotlight).Radius(th.Radius)
@@ -381,9 +381,15 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 		col.ln.Gap = gap
 		show := g.trigger == "" || g.isOpen()
 		if show {
-			*stack = append(*stack, ctx)
-			c.body(col, fn)
-			*stack = (*stack)[:len(*stack)-1]
+			c.body(col, func() {
+				active := c.floatGroup()
+				ctx.count = 0
+				*active = append(*active, ctx)
+				if fn != nil {
+					fn()
+				}
+				*active = (*active)[:len(*active)-1]
+			})
 		}
 		if g.square && show {
 			p := tk.GroupPadding
@@ -549,6 +555,7 @@ func (b *BackTopW) Clicked() bool { return b.clicked }
 func (b *BackTopW) Show() *BackTopW {
 	b.c.didShow(b)
 	c, th := b.c, b.c.Theme
+	c.readInput(readScroll)
 	navScrollStep(c, b.target)
 	s := scrollStateOf(c, b.target)
 	show := s != nil && s.off.Y >= float64(b.visible)

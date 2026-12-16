@@ -431,7 +431,7 @@ func (s *SplitterW) Body(fn func()) *Box {
 			}
 		})
 	}
-	b.Body(func() {
+	b.inline(func() {
 		for i, p := range panels {
 			i, p := i, p
 			if i > 0 {
@@ -569,7 +569,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	var arrows [2]Interaction
 	var arrowNodes [2]*node
 	if collapsible {
-		c.body(n, func() {
+		c.inlineBody(n, func() {
 			for k := 0; k < nArrows; k++ {
 				label := [2]string{"collapse-start", "collapse-end"}[k]
 				if tgt >= 0 {

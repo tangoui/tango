@@ -471,7 +471,7 @@ func (w *JSONViewW) build() {
 	if st.dirty {
 		w.flatten()
 	}
-	w.tree.Body(func() { w.rowsView(tk, loc) })
+	w.tree.inline(func() { w.rowsView(tk, loc) })
 	if i := w.rowOf(st.cursor); i >= 0 {
 		w.selected = st.rows[i].path
 	}
@@ -501,7 +501,7 @@ func (w *JSONViewW) rowsView(tk *theme.JSONViewToken, loc *JSONViewLocale) {
 		}
 	}
 	w.sb.s.base.Y = float64(w.first) * rh
-	w.sb.Body(func() {
+	w.sb.inline(func() {
 		Div(c, layout.H(4))
 		for r := w.first; r < w.end; r++ {
 			w.row(st.rows[r], tk, loc)

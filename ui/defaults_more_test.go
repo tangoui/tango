@@ -446,11 +446,11 @@ func TestMessageMaxCount(t *testing.T) {
 		{nil, []string{"a", "b", "c"}},
 	} {
 		var got []string
-		frame := 0
+		posted := false
 		d := NewDriver(func(c *Context) {
-			frame++
 			ConfigProvider(c).Defaults("Message", tc.props).Body(func() {
-				if frame == 1 {
+				if !posted {
+					posted = true
 					Message(c, "info", "a")
 					Message(c, "info", "b")
 					Message(c, "info", "c")

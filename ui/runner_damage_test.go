@@ -581,6 +581,9 @@ func stickyPage(shift *Signal[geom.Point], headerTop float32) func(*Context) {
 	return func(c *Context) {
 		StackBox(c, func() {
 			Scroll(c, func() {
+				// Observe the pointer so the damage test exercises the
+				// scoped rebuild and the following input-cleared pass.
+				c.PointerEvents()
 				for i := 0; i < 30; i++ {
 					Div(c, layout.H(20)).Bg(c.Theme.BgContainer)
 				}

@@ -655,9 +655,9 @@ func init() {
 			TimeSelect(c, ts).Placeholder("选择时刻")
 		}, Interact: func(r *perfRun, i int) { perfEntryOpenClose(r, i, "选择时刻") }}, perfFixture{Name: "Upload", Build: func(c *Context) {
 			files := fixtureSignal[[]UploadFile](c, hashID("perf.entry.files"), func() []UploadFile { return []UploadFile{{Name: "rules.json", Size: 128, Status: "done"}} })
-			picked := state[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
-			Upload(c, files).Dragger().OnPick(func() { *picked = !*picked }).Width(520)
-			Text(c, map[bool]string{false: "等待上传", true: "已触发上传"}[*picked])
+			picked := fixtureSignal[bool](c, hashID("perf.entry.upload.picked"), func() bool { return false })
+			Upload(c, files).Dragger().OnPick(func() { picked.Update(func(v bool) bool { return !v }) }).Width(520)
+			Text(c, map[bool]string{false: "等待上传", true: "已触发上传"}[picked.Get(c)])
 		}, Interact: func(r *perfRun, _ int) { perfEntryClickLabel(r, "dragger"); r.D.Click(perfOutside); perfSettle(r) }},
 		perfFixture{Name: "DropZone", Build: func(c *Context) {
 			DropZone(c, func(over bool) { Text(c, map[bool]string{false: "拖入文件", true: "释放文件"}[over]) }).Layout(layout.Size(520, 120))

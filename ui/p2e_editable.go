@@ -479,7 +479,7 @@ func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
 	e.buildView()
 	e.poll()
 	e.buildView() // results may have changed the rows
-	root.Body(func() {
+	root.inline(func() {
 		if e.title != "" || e.toolbar != nil {
 			Row(c, func() {
 				if e.title != "" {
@@ -777,7 +777,7 @@ func (e *EditableProTableW[T]) addButton() {
 	if e.top {
 		m = geom.Insets{Bottom: 8}
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		b := Button(c, c.Locale().Form.AddRow).Dashed().Icon(icon.Plus).Block().Disabled(busy)
 		if b.Clicked() {
 			e.AddRow()
@@ -894,7 +894,7 @@ func (e *EditableProTableW[T]) tableView() {
 		})
 	}
 	enter := e.mode != p2eModeNone && p2eEnterDown(c)
-	t.Show()
+	c.assembleInline(func() { t.Show() })
 	e.table = t
 	e.preset(t, enter)
 }
@@ -957,7 +957,7 @@ func (e *EditableProTableW[T]) cell(k string, fd *ProField) {
 	if st.errs[k][fd.Key] != "" {
 		c.itemStatus = "error"
 	}
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		Disabled(c, st.waiting[k] > 0 || st.saving[k], func() { proFieldControl(c, fd, draft) })
 	}, layout.Grow(1), layout.MinW(0), layout.Middle())
 	c.itemStatus = prev

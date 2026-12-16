@@ -445,7 +445,7 @@ func (v *txView) show(kind string, opts []layout.Option) {
 	off := max(0, min(s.off.Y, total-view))
 	first, end := fillSpan(off-float64(v.padY), view, rowH, rows, txvOverscan)
 	s.base.Y = float64(first) * rowH
-	v.sb.Body(func() {
+	v.sb.inline(func() {
 		n := c.add(kind+"-text", "")
 		v.content = n
 		n.ln.Width = max(contentW, st.view.W)

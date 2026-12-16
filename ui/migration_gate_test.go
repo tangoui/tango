@@ -13,6 +13,72 @@ import (
 	"testing"
 )
 
+func TestChildContentAPIsUseClosureScope(t *testing.T) {
+	exceptions := map[string]string{
+		"context.go:Disabled":                     "applies inherited state within the caller's scope",
+		"internal/reactive/observer.go:TrackMore": "attributes reads to an existing observer",
+		"nav_grid.go:Body":                        "collects column descriptors before building their content",
+		"nav_splitter.go:Body":                    "collects pane descriptors before building their content",
+		"p2d_form.go:OnReset":                     "invokes an event callback",
+		"runner.go:Post":                          "dispatches a UI-thread task",
+	}
+	files := token.NewFileSet()
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		f, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Body == nil || !fn.Name.IsExported() {
+				continue
+			}
+			if exceptions[path+":"+fn.Name.Name] != "" {
+				continue
+			}
+			params := make(map[string]bool)
+			for _, p := range fn.Type.Params.List {
+				ft, ok := p.Type.(*ast.FuncType)
+				if !ok || len(ft.Params.List) != 0 || ft.Results != nil && len(ft.Results.List) != 0 {
+					continue
+				}
+				for _, name := range p.Names {
+					params[name.Name] = true
+				}
+			}
+			if len(params) == 0 {
+				continue
+			}
+			ast.PreorderStack(fn.Body, nil, func(node ast.Node, parents []ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				id, ok := call.Fun.(*ast.Ident)
+				if !ok || !params[id.Name] {
+					return true
+				}
+				for _, parent := range parents {
+					if call, ok := parent.(*ast.CallExpr); ok {
+						if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "body" || sel.Sel.Name == "closureScope" || sel.Sel.Name == "Body") {
+							return true
+						}
+					}
+				}
+				t.Errorf("%s: %s calls content callback %s outside a closure scope", files.Position(id.Pos()), fn.Name, id)
+				return true
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInteractionReadsGoThroughAccessors(t *testing.T) {
 	untrackedFiles := []string{"runner.go", "focus.go", "hover.go", "scope_input.go", "damage.go", "a11y_tree.go"}
 	untrackedFuncs := []string{

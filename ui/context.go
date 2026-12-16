@@ -241,19 +241,21 @@ type Context struct {
 	textCaret   geom.Rect
 	cursorShape input.Cursor
 
-	animating     bool // another frame is needed for work outside Anim/AnimFrom
-	transitioning bool // an Anim/AnimFrom value is still moving
-	wakeAt        time.Time
-	wakeAtDamaged time.Time
-	disabledDepth int
-	deferred      []func()
-	layoutUpdates []func()
-	unshown       []unshown        // Show builders of this pass (showcheck.go)
-	shownSites    map[uintptr]bool // call sites already reported
-	contentSize   geom.Size
-	itemStatus    string // validation status of the enclosing FormItem
-	scrollTargets []scrollTarget
-	prevScroll    []scrollTarget
+	animating      bool // another frame is needed for work outside Anim/AnimFrom
+	transitioning  bool // an Anim/AnimFrom value is still moving
+	wakeAt         time.Time
+	wakeAtDamaged  time.Time
+	disabledDepth  int
+	deferred       []func()
+	layoutUpdates  []func()
+	activations    []activationReader
+	inlineAssembly int
+	unshown        []unshown        // Show builders of this pass (showcheck.go)
+	shownSites     map[uintptr]bool // call sites already reported
+	contentSize    geom.Size
+	itemStatus     string // validation status of the enclosing FormItem
+	scrollTargets  []scrollTarget
+	prevScroll     []scrollTarget
 
 	// Layer stack (see layers.go).
 	curOverlay       ID         // overlay whose content is being built (0 = page)
@@ -444,6 +446,25 @@ func (c *Context) body(n *node, fn func()) {
 	if fn == nil {
 		return
 	}
+	if c.recording != nil && c.inlineAssembly == 0 {
+		c.closureScope(n, fn)
+		return
+	}
+	c.inlineBody(n, fn)
+}
+
+func (c *Context) assembleInline(fn func()) {
+	c.inlineAssembly++
+	defer func() { c.inlineAssembly-- }()
+	fn()
+}
+
+// inlineBody keeps implementation details that assemble shared widget
+// state in the caller's scope.
+func (c *Context) inlineBody(n *node, fn func()) {
+	if fn == nil {
+		return
+	}
 	prev, prevScope := c.cur, c.scope
 	c.cur, c.scope = n, n.id
 	fn()
@@ -454,6 +475,9 @@ func (c *Context) body(n *node, fn func()) {
 // use. State that is not requested for a while is dropped.
 func state[T any](c *Context, id ID, init func() T) *T {
 	c.checkThread()
+	if c.recording != nil {
+		c.rs.usesState = true
+	}
 	if e, ok := c.states[id]; ok {
 		e.seen = c.pass
 		if e.owner != nil {
@@ -524,6 +548,9 @@ func (ia Interaction) visualState(kind visualRead) bool {
 
 func (c *Context) interact(n *node, focusable bool, cur input.Cursor) Interaction {
 	n.hit = true
+	if c.recording != nil {
+		c.rs.interactive = true
+	}
 	n.cursor = cur
 	n.focus = focusable && !n.disabled
 	id := n.id
@@ -681,6 +708,11 @@ func (b *Box) paintBox(l *paint.List, r geom.Rect) {
 // Body adds children.
 func (b *Box) Body(fn func()) *Box { b.c.body(b.n, fn); return b }
 
+func (b *Box) inline(fn func()) *Box {
+	b.c.inlineBody(b.n, fn)
+	return b
+}
+
 // Bg sets the background color.
 func (b *Box) Bg(col theme.Color) *Box { b.bg = col; return b }
 
@@ -800,6 +832,24 @@ func Column(c *Context, fn func(), opts ...layout.Option) *Box {
 // StackBox overlaps children.
 func StackBox(c *Context, fn func(), opts ...layout.Option) *Box {
 	return c.box("stack", layout.Stack, opts).Body(fn)
+}
+
+func inlineRow(c *Context, fn func(), opts ...layout.Option) *Box {
+	b := c.box("row", layout.Row, opts)
+	c.inlineBody(b.n, fn)
+	return b
+}
+
+func inlineColumn(c *Context, fn func(), opts ...layout.Option) *Box {
+	b := c.box("col", layout.Column, opts)
+	c.inlineBody(b.n, fn)
+	return b
+}
+
+func inlineStack(c *Context, fn func(), opts ...layout.Option) *Box {
+	b := c.box("stack", layout.Stack, opts)
+	c.inlineBody(b.n, fn)
+	return b
 }
 
 // Spacer grows to take free space.

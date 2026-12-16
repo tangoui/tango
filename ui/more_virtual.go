@@ -92,7 +92,11 @@ func (w *VirtualListW) ScrollIntoView(i int) *VirtualListW {
 func (w *VirtualListW) Offset() float64 { return w.sb.s.off.Y }
 
 // Range returns the half-open range [first, end) of rows built this frame.
-func (w *VirtualListW) Range() (first, end int) { w.z.run(); return w.first, w.end }
+func (w *VirtualListW) Range() (first, end int) {
+	w.c.readInput(readScroll)
+	w.z.run()
+	return w.first, w.end
+}
 
 // ID returns the scroll container's ID.
 func (w *VirtualListW) ID() ID { return w.sb.n.id }

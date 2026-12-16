@@ -471,7 +471,7 @@ func (w *SelectW) dropdown(opts []Option) {
 	if th.UsesElementPlusControls() {
 		off = 12 // Element Plus select.mjs offset default.
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: off, MatchWidth: true, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: w.n.id, Place: w.place, Offset: off, MatchWidth: true, Flip: true}, func() {
 		if len(opts) == 0 {
 			Empty(c).Simple().Description(selEmptyText(c, w.notFound))
 			return

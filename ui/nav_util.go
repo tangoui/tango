@@ -76,6 +76,8 @@ func navScrollStep(c *Context, id ID) {
 	t := float64(c.now.Sub(tw.start)) / float64(max(tw.dur, 1))
 	if c.still() || t >= 1 { // reduced motion: jump
 		s.off.Y = tw.to
+		c.dirtyReaders(readScroll)
+		c.dirtyOwners(id)
 		tw.active = false
 		tw.settledAt = c.frameSeq
 		c.transitioning = true

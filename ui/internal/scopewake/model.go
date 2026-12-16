@@ -26,6 +26,25 @@ var WatchPointer func(context any, identity uint64, changed func() bool)
 // PointerOver samples the pointer for a WatchPointer predicate.
 var PointerOver func(context any, identity uint64) (geom.Point, bool)
 
+// Capture and Restore preserve subpackage build context on a scoped rebuild.
+var Capture func(context any) any
+var Restore func(snapshot any) func()
+
+// ExistingBox returns retained widget state without registering an owner.
+var ExistingBox func(context any, identity uint64) any
+
+// Content builds a subpackage's child content in the current container.
+var Content func(context any, kind string, fn func())
+
+// Assemble runs private widget assembly in the caller's scope.
+var Assemble func(context any, fn func())
+
+// Child builds user content after assembling its enclosing widget.
+var Child func(box any, fn func())
+
+// Assembling reports whether the caller is assembling a widget.
+var Assembling func(context any) bool
+
 // Listeners holds the scopes that view a model. Notifications run after
 // the mutation without holding the registration lock.
 type Listeners struct {

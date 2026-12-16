@@ -358,24 +358,26 @@ func (w *PickerViewW) Show() *PickerViewW {
 	c, th := w.c, w.th
 	ih := th.PickerItemHeight
 	h := ih * float32(w.visible)
-	w.b = ui.Row(c, func() {
-		sel := w.bind.read()
-		cols := w.bind.cols(sel)
-		sel = clampSel(sel, cols)
-		for i := range cols {
-			i := i
-			ui.Key(c, i, func() {
-				if k, ok := wheel(c, th, cols[i], sel[i], ih, h, w.columnName(i)); ok {
-					sel[i] = k
-					cols = w.bind.cols(sel)
-					sel = clampSel(sel, cols)
-					w.bind.write(sel, cols)
-					w.changed = true
-					scopewake.Touch(c)
-				}
-			})
-		}
-	}, layout.H(h))
+	scopewake.Assemble(c, func() {
+		w.b = ui.Row(c, func() {
+			sel := w.bind.read()
+			cols := w.bind.cols(sel)
+			sel = clampSel(sel, cols)
+			for i := range cols {
+				i := i
+				ui.Key(c, i, func() {
+					if k, ok := wheel(c, th, cols[i], sel[i], ih, h, w.columnName(i)); ok {
+						sel[i] = k
+						cols = w.bind.cols(sel)
+						sel = clampSel(sel, cols)
+						w.bind.write(sel, cols)
+						w.changed = true
+						scopewake.Touch(c)
+					}
+				})
+			}
+		}, layout.H(h))
+	})
 	w.b.Bg(th.Box)
 	if th.shad() {
 		// The selection band under the wheels' text.

@@ -608,7 +608,7 @@ func (t *TabsW) Show() *TabsW {
 		t.wrap.Bg(th.BgElevated).Border(1, bc).Radius(rad).Clip()
 		t.wrap.n.ln.Padding = geom.All(1) // children stay inside the border
 	}
-	c.body(t.wrap.n, t.bar)
+	c.inlineBody(t.wrap.n, t.bar)
 	return t
 }
 
@@ -727,7 +727,7 @@ func (t *TabsW) bar() {
 	var sb *ScrollBox
 	tabs := func() {
 		list = c.box("tabs-list", dir, nil)
-		c.body(list.n, func() {
+		c.inlineBody(list.n, func() {
 			for i, it := range t.items {
 				if it.Key == t.active.Get(t.c) {
 					activeIdx = i
@@ -761,9 +761,11 @@ func (t *TabsW) bar() {
 			return
 		}
 		if vert {
-			sb = Scroll(c, tabs, layout.MinH(0), layout.Shrink(1))
+			sb = Scroll(c, nil, layout.MinH(0), layout.Shrink(1))
+			c.inlineBody(sb.n, tabs)
 		} else {
-			sb = ScrollH(c, tabs, layout.MinW(0), layout.Shrink(1))
+			sb = ScrollH(c, nil, layout.MinW(0), layout.Shrink(1))
+			c.inlineBody(sb.n, tabs)
 			if _, dy, ok := c.WheelFor(wrapID); ok && dy != 0 {
 				ox, _ := sb.Offset()
 				sb.ScrollTo(max(0, ox+float64(dy)), 0)
@@ -784,11 +786,12 @@ func (t *TabsW) bar() {
 			ex.n.ln.Margin.Right = 16
 		}
 	}
-	c.body(outer.n, func() {
+	c.inlineBody(outer.n, func() {
 		if vert {
 			extraLeft()
 			if shad {
-				tr := Column(c, scroller, layout.Pad(3), layout.MinH(0), layout.Shrink(1))
+				tr := Column(c, nil, layout.Pad(3), layout.MinH(0), layout.Shrink(1))
+				c.inlineBody(tr.n, scroller)
 				t.shadTrack(tr)
 				t.shadUnderline(tr, func() *node { return tabsNodeAt(nodes, activeIdx) })
 			} else {
@@ -803,9 +806,11 @@ func (t *TabsW) bar() {
 			return
 		}
 		extraLeft()
-		wrap := Row(c, func() {
+		wrap := Row(c, nil, layout.Grow(1), layout.MinW(0))
+		c.inlineBody(wrap.n, func() {
 			if shad {
-				tr := Row(c, scroller, layout.Pad(3), layout.MinW(0), layout.Shrink(1), layout.Middle())
+				tr := Row(c, nil, layout.Pad(3), layout.MinW(0), layout.Shrink(1), layout.Middle())
+				c.inlineBody(tr.n, scroller)
 				if t.stretch {
 					tr.n.ln.Grow = 1
 				}
@@ -817,7 +822,7 @@ func (t *TabsW) bar() {
 			if t.onAdd != nil {
 				t.addButton()
 			}
-		}, layout.Grow(1), layout.MinW(0))
+		})
 		if t.centered {
 			wrap.n.ln.Justify = layout.JustifyCenter
 		}
@@ -1105,7 +1110,8 @@ func (t *TabsW) overflow(st *tabsState, sb *ScrollBox, nodes []*node) {
 		return out
 	}
 	var dd *DropdownW
-	box := Row(c, func() { dd = t.moreMenu(hidden) })
+	box := Row(c, nil)
+	c.inlineBody(box.n, func() { dd = t.moreMenu(hidden) })
 	box.n.ln.AlignSelf = layout.AlignCenter
 	if k := dd.Clicked(); k != "" && k != t.active.Get(t.c) && t.activate(k) {
 		st.reveal = true
@@ -1670,7 +1676,7 @@ func (b *BreadcrumbW) Show() *BreadcrumbW {
 	b.th = c.ThemeFor(theme.CompBreadcrumb)
 	b.tk = &b.th.Components.Breadcrumb
 	gap := b.tk.ItemGap
-	Row(c, func() {
+	inlineRow(c, func() {
 		for i, it := range b.items {
 			last := i == len(b.items)-1
 			b.item(i, it, last)
@@ -2347,7 +2353,7 @@ func (p *PaginationW) Show() *PaginationW {
 			parts = append(parts, PaginationJumper)
 		}
 	}
-	nav := Row(c, func() {
+	nav := inlineRow(c, func() {
 		for _, part := range parts {
 			switch part {
 			case PaginationTotal:
@@ -2447,7 +2453,7 @@ func (p *PaginationW) pagerInput(st *pagerState, pages int, width float32, name 
 func (p *PaginationW) quickJumper(pages int) {
 	c, th := p.c, p.th
 	loc := c.Locale()
-	Row(c, func() {
+	inlineRow(c, func() {
 		st := state[pagerState](c, hashID(c.cur.id, "pager-jump"), func() pagerState { return pagerState{jump: NewSignal[string]("")} })
 		col := th.Text
 		if p.disabled {
@@ -2487,7 +2493,7 @@ func (p *PaginationW) quickJumper(pages int) {
 // simplePager shows "[current] / pages" between the arrows.
 func (p *PaginationW) simplePager(pages int) {
 	c, th := p.c, p.th
-	Row(c, func() {
+	inlineRow(c, func() {
 		col := th.Text
 		if p.disabled {
 			col = th.TextDisabled

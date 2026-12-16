@@ -654,12 +654,12 @@ func (w *ProFieldW) Show() *ProFieldW {
 	before := vals[fd.Key]
 	root := c.box("pro-field", layout.Row, []layout.Option{layout.Middle(), layout.MinW(0)})
 	w.id = root.n.id
-	root.Body(func() {
+	root.inline(func() {
 		if w.mode != ProFieldEdit || fd.Readonly {
 			proFieldView(c, fd, vals[fd.Key], 48)
 			return
 		}
-		ed := Row(c, func() { proFieldControl(c, fd, vals) }, layout.Grow(1), layout.MinW(0), layout.Middle())
+		ed := inlineRow(c, func() { proFieldControl(c, fd, vals) }, layout.Grow(1), layout.MinW(0), layout.Middle())
 		if fd.Label != "" {
 			ed.n.fill(qfField{label: fd.Label}) // the label names the editor
 		}

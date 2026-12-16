@@ -143,7 +143,7 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 		if !rowMode {
 			return
 		}
-		b := Row(c, func() { ed.Render(r.data) }, layout.Grow(1), layout.MinW(0), layout.Middle())
+		b := inlineRow(c, func() { ed.Render(r.data) }, layout.Grow(1), layout.MinW(0), layout.Middle())
 		if ed.Error != nil {
 			if msg := ed.Error(r.data); msg != "" {
 				f.tip(b.n.id, msg, true)

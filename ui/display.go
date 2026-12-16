@@ -1245,7 +1245,7 @@ func (t *TooltipW) build() {
 	} else {
 		a = c.AnimFrom(b.n.id, "tip", 0, 1, th.DurationFast)
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: b.n.id, Place: place, Offset: off, Flip: true}, func() {
 		if t.content != nil {
 			Column(c, t.content, layout.MaxW(tk.MaxWidth))
 			return

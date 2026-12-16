@@ -447,9 +447,9 @@ func (f *DefaultFooterW) Show() *DefaultFooterW {
 	if len(f.links) == 0 && f.copyright == "" {
 		return f
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		if len(f.links) > 0 {
-			Row(c, func() {
+			inlineRow(c, func() {
 				for i := range f.links {
 					lk := &f.links[i]
 					Key(c, i, func() {
@@ -720,7 +720,7 @@ func (pl *proLayout) logo(collapsed, onDark bool) {
 	if pl.cfg.Layout == "top" || pl.cfg.Layout == "mix" {
 		pad = 0
 	}
-	Row(c, func() {
+	inlineRow(c, func() {
 		logo := c.add("logo", "")
 		logo.ln.Width, logo.ln.Height = tk.ProLogoSize, tk.ProLogoSize
 		if pl.cfg.Logo != nil {
@@ -745,7 +745,7 @@ func (pl *proLayout) user(onDark bool) {
 		pl.cfg.Actions()
 	}
 	if pl.cfg.UserName != "" {
-		Row(c, func() {
+		inlineRow(c, func() {
 			Avatar(c, string([]rune(pl.cfg.UserName)[:1])).Size(24).Bg(th.Primary.Base)
 			t := Text(c, pl.cfg.UserName).NoWrap()
 			if onDark {
@@ -781,21 +781,35 @@ func (pl *proLayout) main(crumbs bool) {
 	saved := *pctx
 	pctx.depth, pctx.filled, pctx.hasPage = pctx.depth+1, false, false
 	pctx.info = pl.routeInfo()
+	var padded *Box
+	content := func() {
+		pc := proLayoutContext(c)
+		pc.filled, pc.hasPage = false, false
+		pl.content()
+		fill := pc.filled
+		c.beforeLayout(func() {
+			if fill || pl.cfg.NoPadding {
+				padded.n.ln.Padding = geom.Insets{}
+			} else {
+				padded.n.ln.Padding = geom.All(24)
+			}
+		})
+	}
 	inner := func() {
 		// Reserve the header's position, but build it only after the content
 		// has reported whether a PageContainer owns that header. No content
 		// callback is invoked twice and no nodes are detached from the tree.
-		autoHeader := Column(c, func() {})
+		autoHeader := Column(c, nil)
 		if pl.cfg.ContentWidth == "Fixed" {
-			GridContent(c).ContentWidth("Fixed").Body(pl.content)
+			GridContent(c).ContentWidth("Fixed").Body(content)
 		} else {
-			pl.content()
+			c.mountClosure(c.cur, c.newID("pro-content", ""), content)
 		}
 		if !proLayoutContext(c).hasPage {
 			autoHeader.Body(func() {
 				if crumbs {
 					if items := pl.crumbs(); len(items) > 0 {
-						Row(c, func() { BreadcrumbItems(c, items).Show() }, layout.Margin(geom.Insets{Bottom: 16}))
+						inlineRow(c, func() { BreadcrumbItems(c, items).Show() }, layout.Margin(geom.Insets{Bottom: 16}))
 					}
 				}
 				if pl.cfg.PageTitle != "" {
@@ -805,27 +819,24 @@ func (pl *proLayout) main(crumbs bool) {
 		}
 		pl.footer()
 	}
-	var padded *Box
 	if pl.pageScroll {
 		// NoFixSiderbar: the page scroll around sider and content scrolls.
 		if pl.scrollHeader != nil {
 			pl.scrollHeader()
 		}
-		padded = Column(c, inner, pad, layout.Grow(1), layout.MinW(0))
+		padded = inlineColumn(c, inner, pad, layout.Grow(1), layout.MinW(0))
 	} else if pl.scrollHeader != nil {
 		// NoFixedHeader: the header scrolls with the content.
-		Scroll(c, func() {
+		sb := Scroll(c, nil, layout.Grow(1))
+		sb.inline(func() {
 			pl.scrollHeader()
-			padded = Column(c, inner, pad, layout.Grow(1), layout.MinW(0))
-		}, layout.Grow(1))
+			padded = inlineColumn(c, inner, pad, layout.Grow(1), layout.MinW(0))
+		})
 	} else {
-		padded = Scroll(c, inner, layout.Grow(1), pad).Box
+		padded = Scroll(c, nil, layout.Grow(1), pad).Box
+		padded.inline(inner)
 	}
 	pctx = proLayoutContext(c)
-	if pctx.filled {
-		// A PageContainer fills the area itself (same as NoPadding).
-		padded.n.ln.Padding = geom.Insets{}
-	}
 	*pctx = saved
 }
 
@@ -887,9 +898,9 @@ func (pl *proLayout) side() {
 			}
 			sider.Shadow([]paint.Shadow{{X: sx, Blur: 8, Color: theme.RGBA(29, 35, 41, .05)}})
 		}
-		Column(c, func() {
+		inlineColumn(c, func() {
 			header := func() {
-				hdr := Row(c, func() {
+				hdr := inlineRow(c, func() {
 					ic := icon.MenuFold
 					if collapsed {
 						ic = icon.MenuUnfold
@@ -942,12 +953,12 @@ func (pl *proLayout) header(menu bool) *Box {
 	tk := &th.Components.Layout
 	cfg := pl.cfg
 	dark := pl.dark
-	hdr := Row(c, func() {
+	hdr := inlineRow(c, func() {
 		pl.menuHeader(func() { pl.logo(false, dark) }, false)
 		if cfg.HeaderContentRender != nil {
 			Row(c, cfg.HeaderContentRender, layout.Grow(1), layout.MinW(0), layout.Gap(8), layout.Middle(), layout.Pad(tk.ProMenuPadding))
 		} else if menu {
-			Row(c, func() {
+			inlineRow(c, func() {
 				m := Menu(c, cfg.Menu, cfg.Selected).Mode(MenuHorizontal)
 				if dark {
 					m.Dark()
@@ -991,7 +1002,7 @@ func (pl *proLayout) top() {
 		} else {
 			header()
 		}
-		Column(c, func() { pl.main(true) }, layout.Grow(1), layout.MinH(0))
+		inlineColumn(c, func() { pl.main(true) }, layout.Grow(1), layout.MinH(0))
 	})
 }
 
@@ -1022,7 +1033,7 @@ func (pl *proLayout) mix() {
 					cfg.MenuFooterRender(coll.Get(pl.c))
 				}
 			})
-			Column(c, func() { pl.main(true) }, layout.Grow(1), layout.MinW(0))
+			inlineColumn(c, func() { pl.main(true) }, layout.Grow(1), layout.MinW(0))
 		}
 		if cfg.NoFixSiderbar {
 			pl.pageScrollBody(body, c.Size().H-pl.th.Components.Layout.ProHeaderHeight)

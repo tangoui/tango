@@ -250,7 +250,7 @@ func TestShadcnSwitchAndStepper(t *testing.T) {
 }
 
 func TestMobileConfigDefaults(t *testing.T) {
-	var big, small, plain geom.Rect
+	var bigID, smallID, plainID ui.ID
 	var stepV = ui.NewSignal[float64](5.0)
 	var step *StepperW
 	var nav *NavBarW
@@ -265,17 +265,20 @@ func TestMobileConfigDefaults(t *testing.T) {
 			Body(func() {
 				b1 := Button(c, "A")
 				b2 := Button(c, "B").Size(Small) // explicit wins
-				big, _ = c.RectOf(b1.ID())
-				small, _ = c.RectOf(b2.ID())
+				bigID, smallID = b1.ID(), b2.ID()
 				step = Stepper(c, stepV)
 				nav = NavBar(c, "T")
 				dlg = Dialog(c, open, "标题").Show()
 			})
 		b3 := Button(c, "C") // outside the provider
-		plain, _ = c.RectOf(b3.ID())
+		plainID = b3.ID()
 	}, false, false)
 	d.Frame()
 	d.Frame()
+	c := d.Runner().Context()
+	big, _ := c.RectOf(bigID)
+	small, _ := c.RectOf(smallID)
+	plain, _ := c.RectOf(plainID)
 	th := NewTheme(theme.Shadcn(), Shadcn)
 	if big.H != th.ButtonHeight[3] || small.H != th.ButtonHeight[1] || plain.H != th.ButtonHeight[2] {
 		t.Fatalf("button heights %v %v %v", big.H, small.H, plain.H)

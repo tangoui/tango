@@ -92,7 +92,7 @@ func (s *StepsFormW) Show() *StepsFormW {
 		return s
 	}
 	st.cur = max(0, min(st.cur, len(s.steps)-1))
-	root.Body(func() {
+	root.inline(func() {
 		items := make([]StepItem, len(s.steps))
 		for i, sp := range s.steps {
 			items[i] = StepItem{Title: sp.Title, Description: sp.Description}
@@ -103,7 +103,7 @@ func (s *StepsFormW) Show() *StepsFormW {
 		cur := st.cur
 		last := cur == len(s.steps)-1
 		sp := s.steps[cur]
-		Column(c, func() {
+		inlineColumn(c, func() {
 			Key(c, cur, func() {
 				pf := ProForm(c, sp.Fields).Values(s.vals).Columns(max(1, sp.Columns))
 				if sp.Children != nil {

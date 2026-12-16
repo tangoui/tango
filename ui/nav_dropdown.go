@@ -264,7 +264,7 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 	}
 	if at != nil {
 		var inner *Box
-		holder := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
+		holder := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {
 			inner = Column(c, body)
 			if p.pointWidth > 0 && c.Size().W > 8 {
 				inner.Style(layout.W(min(p.pointWidth, c.Size().W-8))).Clip()
@@ -294,7 +294,7 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 				shift = -shift
 			}
 		}
-		ov = Overlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: offset, Flip: true, ShiftX: shift}, body)
+		ov = inlineOverlay(c, OverlayOptions{Anchor: anchor, Place: place, Offset: offset, Flip: true, ShiftX: shift}, body)
 		layer = ov
 	}
 	// Submenus are built inside their parent's body, so they finish first;
@@ -423,7 +423,7 @@ func (p *navMenuPopup) group(it MenuItem, i int, items []MenuItem, add func(Menu
 	}
 	h, fs, w, col, x := p.groupTitle()
 	x += p.markInset(items) // line titles up with labels past an indicator column
-	g := Column(c, func() {
+	g := inlineColumn(c, func() {
 		if it.Label != "" {
 			t := c.add("menu-group-title", it.Label)
 			t.aHidden = true // the group carries the name
@@ -763,7 +763,7 @@ func (p *navMenuPopup) tip(id ID, tip string, open bool) {
 	if open {
 		place = BottomStart
 	}
-	ov := Overlay(c, OverlayOptions{Anchor: id, Place: place.Resolve(c.IsRTL()), Offset: 8}, func() {
+	ov := inlineOverlay(c, OverlayOptions{Anchor: id, Place: place.Resolve(c.IsRTL()), Offset: 8}, func() {
 		Text(c, tip).Color(tk.Color).Size(tk.ContentFontSize).NoWrap()
 	}, layout.PadVH(tk.PaddingBlock, tk.PaddingInline))
 	ov.Bg(tk.Bg).Radius(tk.Radius).Shadow(tk.Shadow)
@@ -1562,19 +1562,21 @@ func (d *DropdownW) Button(label string) *DropdownW {
 			x.Danger()
 		}
 	}
-	Compact(c).Body(func() {
-		main := Button(c, label)
-		style(main)
-		if main.Clicked() {
-			d.btnClicked = true
-		}
-		d.Body(func() {
-			m := Button(c, "").Icon(ic)
-			style(m)
-			m.n.label = "dropdown-more"
-			m.n.setName(c.Locale().A11y.MoreActions)
-			pad := c.controlHeight(size)
-			m.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: pad, H: pad} }
+	c.assembleInline(func() {
+		Compact(c).Body(func() {
+			main := Button(c, label)
+			style(main)
+			if main.Clicked() {
+				d.btnClicked = true
+			}
+			d.Body(func() {
+				m := Button(c, "").Icon(ic)
+				style(m)
+				m.n.label = "dropdown-more"
+				m.n.setName(c.Locale().A11y.MoreActions)
+				pad := c.controlHeight(size)
+				m.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: pad, H: pad} }
+			})
 		})
 	})
 	return d

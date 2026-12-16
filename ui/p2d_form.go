@@ -339,7 +339,7 @@ func (it *FormItemW) buildExtra() {
 	}
 	c := it.f.c
 	tk := &c.ThemeFor(theme.CompForm).Components.Form
-	Column(c, func() {
+	inlineColumn(c, func() {
 		if it.extra != "" {
 			formMessageText(Text(c, it.extra).Color(tk.HelpColor), tk)
 		}
@@ -375,6 +375,7 @@ func (r RuleOf[T]) Warning() RuleOf[T] { r.warning = true; return r }
 //
 //	ui.RulesOf(form.Item("年龄"), &age, ui.RangeValue(18.0, 60.0, "18–60"))
 func RulesOf[T any](it *FormItemW, val *Signal[T], rules ...RuleOf[T]) *FormItemW {
+	val.Get(it.f.c)
 	rs := make([]Rule, len(rules))
 	for i, r := range rules {
 		chk := r.check

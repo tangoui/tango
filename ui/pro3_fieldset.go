@@ -104,7 +104,7 @@ func pro3PartKey(fd *ProField, i int) string {
 // vals[fs.Key].
 func pro3FieldSetControl(c *Context, fs *ProFieldSet, vals ProValues) {
 	th := c.Theme
-	b := Row(c, func() {
+	b := inlineRow(c, func() {
 		parts := vals.Parts(fs.Key)
 		for i := range fs.Parts {
 			part := fs.Parts[i]
@@ -126,7 +126,7 @@ func pro3FieldSetControl(c *Context, fs *ProFieldSet, vals ProValues) {
 				if part.Width > 0 {
 					opts = []layout.Option{layout.Middle()}
 				}
-				Row(c, func() { proFieldControl(c, &part, sub) }, opts...)
+				inlineRow(c, func() { proFieldControl(c, &part, sub) }, opts...)
 			})
 			if proValueText(sub[k]) != before || (sub[k] == nil) != (i >= len(parts) || parts[i] == nil) {
 				// Copy on write: the form's reset target may share the slice.

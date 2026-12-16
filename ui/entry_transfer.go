@@ -543,7 +543,7 @@ func (w *TransferW) buttons(dis bool, lists *[2]tfLiveList) {
 	if el {
 		m = 30
 	}
-	Column(c, func() {
+	inlineColumn(c, func() {
 		btn := func(side int) {
 			ic := icon.Right
 			if side == 1 {
@@ -622,7 +622,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 	case "warning":
 		border = th.Warning.Base
 	}
-	box := Column(c, func() {
+	box := inlineColumn(c, func() {
 		// Header.
 		nChecked := 0
 		total := 0
@@ -684,7 +684,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 				}
 			}
 		}
-		hdr := Row(c, func() {
+		hdr := inlineRow(c, func() {
 			on := enabled && allChecked
 			if (w.oneWay && side == 1) || w.noSelectAll {
 				// One-way target: no checks, items have remove buttons;
@@ -730,7 +730,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 			l.Fill(geom.Rect{X: r.X, Y: r.Bottom() - 1, W: r.W, H: 1}, geom.Radii{}, tk.DividerColor)
 		})
 		if w.search {
-			Div(c, layout.Padding(geom.All(12))).Body(func() {
+			Div(c, layout.Padding(geom.All(12))).inline(func() {
 				in := draftInput(c, &w.st.query[side]).Placeholder(c.Locale().Transfer.SearchPlaceholder).Prefix(icon.Search).AllowClear()
 				if el {
 					in.Size(Small)
@@ -742,7 +742,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 			return
 		}
 		if len(shown) == 0 {
-			Column(c, func() { Empty(c).Simple().Description(c.Locale().NoData) }, layout.Grow(1), layout.Center())
+			inlineColumn(c, func() { Empty(c).Simple().Description(c.Locale().NoData) }, layout.Grow(1), layout.Center())
 			return
 		}
 		shown = w.pageOf(side, shown)

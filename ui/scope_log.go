@@ -1,5 +1,7 @@
 package ui
 
+import "slices"
+
 type scopeLog struct {
 	entries []logEntry
 }
@@ -13,6 +15,15 @@ type logEntry struct {
 func (l *scopeLog) clear() {
 	clear(l.entries)
 	l.entries = l.entries[:0]
+}
+
+func (l *scopeLog) pruneDisposedChildren() {
+	l.entries = slices.DeleteFunc(l.entries, func(entry logEntry) bool {
+		if entry.lazy != nil {
+			entry.lazy.log.pruneDisposedChildren()
+		}
+		return entry.child != nil && entry.child.disposed
+	})
 }
 
 func (c *Context) record(entry logEntry) {
