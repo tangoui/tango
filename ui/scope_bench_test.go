@@ -150,3 +150,69 @@ func BenchmarkLegacyPageFrame(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkOneSignalInBodyList updates one row with its own implicit Body
+// scope. Use isolated/build-ns/op for the construction scaling threshold.
+func BenchmarkOneSignalInBodyList(b *testing.B) {
+	for _, rows := range scopeBenchmarkSizes {
+		b.Run(fmt.Sprintf("n=%d", rows), func(b *testing.B) {
+			b.Run("isolated", func(b *testing.B) { benchmarkOneSignalInBodyList(b, rows, true) })
+			b.Run("frame", func(b *testing.B) { benchmarkOneSignalInBodyList(b, rows, false) })
+		})
+	}
+}
+
+func benchmarkOneSignalInBodyList(b *testing.B, rows int, isolated bool) {
+	signals := make([]*Signal[int], rows)
+	for i := range signals {
+		signals[i] = NewSignal(0)
+	}
+	r := NewRunner(func(c *Context) {
+		Column(c, func() {
+			for _, signal := range signals {
+				Div(c).Body(func() {
+					Text(c, strconv.Itoa(signal.Get(c)))
+				})
+			}
+		})
+	}, RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true,
+		Clock: func() time.Time { return time.Unix(1000, 0) }})
+	defer r.Close()
+	r.Attach(&damageWin{size: geom.Size{W: 1200, H: 1100}, scale: 1})
+	if err := r.Frame(); err != nil {
+		b.Fatal(err)
+	}
+	root := r.c.rootScope
+	list := root.kids[0]
+	updated := list.kids[rows/2]
+	signal := signals[rows/2]
+	r.measureBuild = !isolated
+	value := 0
+	var build time.Duration
+	b.ReportAllocs()
+	for b.Loop() {
+		value ^= 1
+		signal.Set(value)
+		if isolated {
+			start := time.Now()
+			if !r.walkRound() {
+				b.Fatal("dirty Body did not run")
+			}
+			build += time.Since(start)
+		} else {
+			if err := r.Frame(); err != nil {
+				b.Fatal(err)
+			}
+			build += r.buildElapsed
+		}
+	}
+	b.ReportMetric(float64(build.Nanoseconds())/float64(b.N), "build-ns/op")
+	if root.runs != 1 || list.runs != 1 || updated.runs != uint64(b.N)+1 {
+		b.Fatalf("build counts root=%d list=%d updated Body=%d, want 1, 1, %d", root.runs, list.runs, updated.runs, b.N+1)
+	}
+	for _, row := range list.kids {
+		if row != updated && row.runs != 1 {
+			b.Fatal("an unchanged row Body reran")
+		}
+	}
+}

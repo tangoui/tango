@@ -166,4 +166,7 @@ func (b *Box) Touches() []input.TouchEvent {
 func (b *Box) RawTouch() *Box { b.n.ptr |= ptrRawTouch | ptrTouch; return b }
 
 // TouchCount returns how many fingers are on the screen.
-func (c *Context) TouchCount() int { return len(c.ptr.touch.live) }
+func (c *Context) TouchCount() int {
+	c.readInput(readTouch)
+	return len(c.ptr.touch.live)
+}

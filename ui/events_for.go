@@ -27,11 +27,17 @@ func (c *Context) EventsFor(id ID) []input.Event {
 
 // PressMods returns the modifier keys held at the last primary press
 // (Shift+click to extend a selection, Alt+click for a column cursor).
-func (c *Context) PressMods() input.Modifiers { return c.pressMods }
+func (c *Context) PressMods() input.Modifiers {
+	c.readInput(readPointers)
+	return c.pressMods
+}
 
 // PressPos returns the position of the latest primary press, even if
 // more pointer events followed it in the same frame.
-func (c *Context) PressPos() geom.Point { return c.pressPos }
+func (c *Context) PressPos() geom.Point {
+	c.readInput(readPointers)
+	return c.pressPos
+}
 
 // PointerMods returns the modifiers held at the latest pointer event (move,
 // press, release, wheel) or key event, whichever came last. Unlike
@@ -49,6 +55,7 @@ func (c *Context) PointerMods() input.Modifiers {
 // the same frame after the release does not shift it. ok is false when id
 // was not released this frame.
 func (c *Context) ReleasePos(id ID) (geom.Point, bool) {
+	c.readInput(readPointers)
 	p, ok := c.releasePos[id]
 	return p, ok
 }

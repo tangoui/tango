@@ -169,6 +169,7 @@ func (b *Box) takePointerTouch(axes PanAxis) *Box {
 // inside it this frame, and where that press started (id is now the
 // holder: Dragging(id) is true).
 func (c *Context) PointerTaken(id ID) (from geom.Point, ok bool) {
+	c.readInput(readCapture)
 	if id != 0 && c.ptr.cap.takenBy == id {
 		return c.ptr.cap.from, true
 	}
@@ -180,7 +181,10 @@ func (c *Context) PointerTaken(id ID) (from geom.Point, ok bool) {
 // cancelled the gesture (input.Cancel, a cancelled touch, the window lost
 // focus). The widget should drop any drag in progress without
 // committing it.
-func (c *Context) PointerCancelled(id ID) bool { return id != 0 && c.ptr.cap.lost == id }
+func (c *Context) PointerCancelled(id ID) bool {
+	c.readInput(readCapture)
+	return id != 0 && c.ptr.cap.lost == id
+}
 
 // KeepPointer stops enclosing containers from taking the pointer over
 // from id while it holds it (CSS touch-action: none). Call it during the

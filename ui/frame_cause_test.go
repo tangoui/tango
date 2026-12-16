@@ -30,6 +30,82 @@ func TestCauselessFrameDoesNotBuild(t *testing.T) {
 	}
 }
 
+func TestUnconsumedWheelDoesNotBuild(t *testing.T) {
+	builds := 0
+	d := NewDriver(func(c *Context) {
+		builds++
+		Text(c, "static")
+	}, DriverOptions{})
+	defer d.r.Close()
+	d.Frame()
+	d.Inject(input.Scroll{Pos: geom.Pt(20, 20), DY: 120})
+	d.Frame()
+	if builds != 1 {
+		t.Fatalf("root built %d times, want 1", builds)
+	}
+}
+
+func TestInputReaderScopeReceivesWheelAndKeys(t *testing.T) {
+	var rootRuns, readerRuns, siblingRuns, keys int
+	var wheel float32
+	var target ID
+	d := NewDriver(func(c *Context) {
+		rootRuns++
+		Scope(c, "reader", func() {
+			readerRuns++
+			_, dy, _ := c.WheelFor(target)
+			wheel += dy
+			for _, key := range c.KeysFor(target) {
+				if key.Key == input.KeyA && key.Down {
+					keys++
+				}
+			}
+		})
+		Scope(c, "target", func() {
+			target = Button(c, "target").ID()
+		})
+		Scope(c, "sibling", func() { siblingRuns++ })
+	}, DriverOptions{})
+	defer d.r.Close()
+	d.Frame()
+	d.Runner().Context().SetFocus(target)
+	d.Frame()
+	rect, ok := d.Find("target")
+	if !ok {
+		t.Fatal("wheel target missing")
+	}
+	before := readerRuns
+	d.Inject(input.Scroll{Pos: rect.Center(), DY: 120})
+	d.Frame()
+	d.Inject(input.KeyEvent{Key: input.KeyA, Down: true})
+	d.Frame()
+	if wheel != 120 || keys != 1 || readerRuns <= before {
+		t.Fatalf("wheel=%v keys=%d reader runs=%d (was %d)", wheel, keys, readerRuns, before)
+	}
+	if rootRuns != 2 || siblingRuns != 2 {
+		t.Fatalf("root and sibling should only run during setup: root=%d sibling=%d", rootRuns, siblingRuns)
+	}
+}
+
+func TestGlobalContextMenuReaderReceivesUnownedPress(t *testing.T) {
+	var rootRuns, contextMenus int
+	d := NewDriver(func(c *Context) {
+		rootRuns++
+		Scope(c, "reader", func() {
+			if _, ok := c.ContextMenu(); ok {
+				contextMenus++
+			}
+		})
+	}, DriverOptions{})
+	defer d.r.Close()
+	d.Frame()
+	d.Inject(input.Pointer{Kind: input.Press, Button: input.ButtonRight, Pos: geom.Pt(20, 20)})
+	d.Frame()
+	if rootRuns != 1 || contextMenus != 1 {
+		t.Fatalf("root runs=%d context menus=%d, want 1 each", rootRuns, contextMenus)
+	}
+}
+
 func TestRunnerInvalidateStillRebuildsAll(t *testing.T) {
 	var root, child int
 	card := func(c *Context, _ struct{}) { child++; Text(c, "card") }

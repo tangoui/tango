@@ -148,6 +148,28 @@ func TestEnvProviderStableAcrossFrames(t *testing.T) {
 	}
 }
 
+func TestEnvMeasureWrapperReusedWhenRelinking(t *testing.T) {
+	c := newContext(theme.AntDesign())
+	dark := theme.AntDesign(theme.Dark())
+	n := &node{env: c.deriveEnv(ID(1), dark, true, EnUS)}
+	n.ln.Measure = func(_, _ float32) geom.Size {
+		if c.Theme != dark || !c.IsRTL() || c.Locale() != EnUS {
+			t.Fatal("measure ran outside the assigned environment")
+		}
+		return geom.Size{W: 10, H: 20}
+	}
+	link(n)
+	if allocs := testing.AllocsPerRun(100, func() { link(n) }); allocs != 0 {
+		t.Fatalf("relinking the same node allocated %v wrappers per frame", allocs)
+	}
+	if size := n.ln.Measure(100, 100); size != (geom.Size{W: 10, H: 20}) {
+		t.Fatalf("measured size = %v", size)
+	}
+	if c.Theme == dark || c.IsRTL() {
+		t.Fatal("measurement environment escaped the node")
+	}
+}
+
 func TestLocaleRTL(t *testing.T) {
 	cases := map[string]bool{
 		"ar": true, "ar-EG": true, "AR_sa": true, "he-IL": true, "iw": true, "fa_IR.UTF-8": true,

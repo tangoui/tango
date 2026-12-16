@@ -66,6 +66,8 @@ type node struct {
 	rs       *rscope
 	slots    []*scopeSlot
 	paint    PaintFunc
+
+	measureWrapped bool
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
 	paintClipped func(*paint.List, geom.Rect, geom.Rect)
@@ -644,13 +646,16 @@ func (c *Context) Pointer() (geom.Point, bool) {
 // rebuild of the same frame sees none. The slice is valid until the next
 // build.
 func (c *Context) PointerEvents() []input.Pointer {
-	c.readInput(readPointers | readPointerPos)
+	c.readInput(readPointerEvents)
 	return c.framePointers
 }
 
 // MiddlePressed reports a middle-button press on the visible hit region
 // of id. The topmost overlay wins and clipped content does not receive presses.
-func (c *Context) MiddlePressed(id ID) bool { return c.middlePressed[id] }
+func (c *Context) MiddlePressed(id ID) bool {
+	c.readInput(readPointers)
+	return c.middlePressed[id]
+}
 
 // Dragging reports whether id holds the pointer capture.
 func (c *Context) Dragging(id ID) bool { return c.activeID() == id }

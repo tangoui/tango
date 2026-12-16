@@ -7,7 +7,7 @@ import (
 	"github.com/tangoui/tango/ui/input"
 )
 
-type inputReads uint16
+type inputReads uint32
 
 const (
 	readKeys inputReads = 1 << iota
@@ -26,6 +26,9 @@ const (
 	readWindowFocus
 	readPointerMods
 	readFocusRing
+	readPointerEvents
+	readTouch
+	readCapture
 	inputReadCount = iota
 )
 
@@ -229,7 +232,7 @@ func (c *Context) readInput(read inputReads) {
 		}
 	}
 	for pending := read &^ c.rs.inputReads; pending != 0; pending &= pending - 1 {
-		i := bits.TrailingZeros16(uint16(pending))
+		i := bits.TrailingZeros32(uint32(pending))
 		if c.inputReaders[i] == nil {
 			c.inputReaders[i] = make(map[*rscope]struct{})
 		}
@@ -240,7 +243,7 @@ func (c *Context) readInput(read inputReads) {
 
 func (c *Context) clearInputReads(s *rscope) {
 	for pending := s.inputReads; pending != 0; pending &= pending - 1 {
-		delete(c.inputReaders[bits.TrailingZeros16(uint16(pending))], s)
+		delete(c.inputReaders[bits.TrailingZeros32(uint32(pending))], s)
 	}
 	s.inputReads = 0
 }
@@ -248,7 +251,7 @@ func (c *Context) clearInputReads(s *rscope) {
 func (c *Context) dirtyReaders(read inputReads) bool {
 	marked := false
 	for pending := read; pending != 0; pending &= pending - 1 {
-		for s := range c.inputReaders[bits.TrailingZeros16(uint16(pending))] {
+		for s := range c.inputReaders[bits.TrailingZeros32(uint32(pending))] {
 			if trace := c.visualReadTrace; trace != nil && pending&-pending&visualInputReads != 0 {
 				trace(s, s.runs, 0, visualInputTrace|uint32(pending&-pending), true)
 			}
@@ -262,7 +265,19 @@ func (c *Context) dirtyReaders(read inputReads) bool {
 func (c *Context) dirtyOwners(ids ...ID) bool {
 	marked := false
 	for _, id := range ids {
-		if s := c.owner[id]; s != nil {
+		if id == 0 {
+			continue
+		}
+		s := c.owner[id]
+		if c.owner == nil {
+			// The root-only tree already indexes its nodes. Rects also
+			// includes overlay roots, which are built outside that index.
+			_, painted := c.rects[id]
+			if c.rootScope.nextNodes[id] != nil || painted || c.scrollTargetOf(id) != nil {
+				s = c.rootScope
+			}
+		}
+		if s != nil {
 			s.obs.MarkDirty()
 			marked = true
 		}
@@ -307,6 +322,10 @@ type eventTargets struct {
 	focusVisible       bool
 	mods               input.Modifiers
 	keys               int
+	pointer            geom.Point
+	pointerIn          bool
+	captureLost        ID
+	captureTaken       ID
 }
 
 func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
@@ -334,16 +353,22 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 	if old.active != c.active || old.hot != c.hot {
 		c.dirtyVisualNodes(nodePress, old.active, c.active)
 	}
+	if old.pointer != c.pointer || old.pointerIn != c.pointerIn {
+		c.dirtyReaders(readPointerPos)
+	}
+	if old.captureLost != c.ptr.cap.lost || old.captureTaken != c.ptr.cap.takenBy {
+		c.dirtyReaders(readCapture)
+	}
 	switch event := e.(type) {
 	case input.Pointer:
 		c.dirtyHoverReaders()
+		c.dirtyReaders(readPointerEvents)
 		if event.Kind == input.Move || event.Kind == input.Leave {
 			c.dirtyOwners(old.active, c.active)
 			c.dirtySubtreeInput(c.active, false)
-			c.dirtyReaders(readPointerPos)
 		} else {
 			c.dirtyOwners(c.hot, old.active, c.active)
-			c.dirtyReaders(readPointers | readPointerPos)
+			c.dirtyReaders(readPointers)
 			c.dirtySubtreeInput(c.hot, c.clicked[c.hot] != 0)
 			c.dirtySubtreeInput(old.active, false)
 		}
@@ -363,7 +388,9 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 		c.dirtyReaders(readText)
 	case input.Scroll:
 		c.dirtyHoverReaders()
-		c.dirtyReaders(readScroll | readPointerPos)
+		c.dirtyReaders(readScroll)
+	case input.TouchEvent:
+		c.dirtyReaders(readTouch)
 	case input.WindowFocus:
 		if old.active != c.active {
 			c.dirtyOwners(old.active, c.active)

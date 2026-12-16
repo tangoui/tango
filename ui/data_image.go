@@ -505,6 +505,7 @@ func (w *ImageW) previewOverlay() {
 		// Left / Right switch images. Read before the toolbar buttons are
 		// built: the focused button takes the frame's keys (Enter / Space).
 		if st.open && len(imgs) > 1 {
+			c.readInput(readKeys)
 			for _, k := range c.keys {
 				if !k.Down {
 					continue

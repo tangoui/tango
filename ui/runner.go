@@ -245,12 +245,8 @@ func (r *Runner) HandleEvent(e input.Event) {
 	e = logicalEvent(e, r.hitScale)
 	if !r.pendingFocusChange() {
 		if fn := r.c.terminalEvents[r.c.focus]; fn != nil && fn(e) {
-			if r.c.hasChildScopes() {
-				r.c.dirtyOwners(r.c.focus)
-				r.wakeSignals()
-			} else {
-				r.Invalidate()
-			}
+			r.c.dirtyOwners(r.c.focus)
+			r.wakeSignals()
 			return
 		}
 	}
@@ -469,9 +465,6 @@ func (r *Runner) Frame() error {
 				c.rootScope.obs.MarkDirty()
 			}
 		}
-		if had && !c.hasChildScopes() {
-			c.rootScope.obs.MarkDirty()
-		}
 	}
 	built := false
 	rounds := 0
@@ -644,7 +637,11 @@ func (r *Runner) processEvents() bool {
 	r.queue = r.expandTouches(r.queue) // touch.go: route fingers, emulate the pointer
 	r.queue = r.imeEdits(r.queue)      // textstate.go: TextEdit for widgets that know only keys
 	for _, e := range r.queue {
-		old := eventTargets{c.hot, c.active, c.focus, c.focusVisible, c.pointerMods, len(c.keys)}
+		old := eventTargets{
+			hot: c.hot, active: c.active, focus: c.focus, focusVisible: c.focusVisible,
+			mods: c.pointerMods, keys: len(c.keys), pointer: c.pointer, pointerIn: c.pointerIn,
+			captureLost: c.ptr.cap.lost, captureTaken: c.ptr.cap.takenBy,
+		}
 		r.processEvent(e)
 		r.dirtyForEvent(e, old)
 		switch ev := e.(type) {

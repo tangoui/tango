@@ -125,6 +125,7 @@ func (c *Context) Dismissed(panel ID, also ...ID) bool {
 // all of the given rectangles. It ignores layering; popups should use
 // PressedOutside or Dismissed with widget IDs instead.
 func (c *Context) PointerDownOutside(rs ...geom.Rect) bool {
+	c.readInput(readPointers)
 	if !c.pressedAny {
 		return false
 	}
@@ -138,11 +139,15 @@ func (c *Context) PointerDownOutside(rs ...geom.Rect) bool {
 
 // ContextMenu reports a secondary-button (right) press this frame and its
 // position.
-func (c *Context) ContextMenu() (geom.Point, bool) { return c.ctxPos, c.ctxPressed }
+func (c *Context) ContextMenu() (geom.Point, bool) {
+	c.readInput(readPointers)
+	return c.ctxPos, c.ctxPressed
+}
 
 // ContextMenuFor reports a secondary-button press this frame inside id's
 // last-frame rectangle that did not land on a layer above id.
 func (c *Context) ContextMenuFor(id ID) (geom.Point, bool) {
+	c.readInput(readPointers)
 	if !c.ctxPressed {
 		return geom.Point{}, false
 	}

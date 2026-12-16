@@ -59,4 +59,7 @@ func (c *Context) tabEscaped() {
 // the platform reports one (system double-click settings), otherwise the
 // UI's own 400 ms rule. Read it while handling a press or a drag that
 // started with one (word / line selection by double / triple click).
-func (c *Context) PressCount() int { return max(1, c.clickCount) }
+func (c *Context) PressCount() int {
+	c.readInput(readPointers)
+	return max(1, c.clickCount)
+}

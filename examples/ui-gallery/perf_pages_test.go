@@ -50,6 +50,7 @@ func BenchmarkGalleryPages(b *testing.B) {
 		}
 		b.Run(p.Name+"/Unchanged", func(b *testing.B) {
 			r, _ := newGalleryRunner(p)
+			b.Cleanup(r.Close)
 			b.ResetTimer()
 			for b.Loop() {
 				r.Frame()
@@ -57,6 +58,7 @@ func BenchmarkGalleryPages(b *testing.B) {
 		})
 		b.Run(p.Name+"/Interact", func(b *testing.B) {
 			r, _ := newGalleryRunner(p)
+			b.Cleanup(r.Close)
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
 				galleryInteract(r, i)

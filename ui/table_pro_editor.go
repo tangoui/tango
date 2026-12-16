@@ -25,6 +25,7 @@ type p2eEdNode struct {
 // p2eEnterDown reports an Enter press this frame (read before the editors
 // consume the keys).
 func p2eEnterDown(c *Context) bool {
+	c.readInput(readKeys)
 	for _, k := range c.keys {
 		if k.Down && k.Key == input.KeyEnter {
 			return true
