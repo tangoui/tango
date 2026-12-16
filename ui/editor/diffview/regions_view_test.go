@@ -109,6 +109,7 @@ func TestUnchangedRegionsView(t *testing.T) {
 	line := (hl.Start + hl.End) / 2
 	snap := d.Modified.Snapshot()
 	d.Modified.SetSelections([]editor.Selection{{Anchor: snap.LineStart(line), Head: snap.LineStart(line)}})
+	d.wake()
 	h.frame()
 	h.frame()
 	if _, ok := d.Modified.HiddenAreaAt(line); ok {
@@ -135,6 +136,7 @@ func TestUnchangedRegionsView(t *testing.T) {
 	}
 	// Turning the option off shows everything.
 	d.Options.HideUnchangedRegions.Enabled = false
+	d.wake()
 	h.frame()
 	if n := len(hiddenOf(d.Modified)); n != 0 {
 		t.Fatalf("%d hidden areas with the option off", n)

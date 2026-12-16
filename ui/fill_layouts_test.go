@@ -19,14 +19,16 @@ func TestMasonryDataVersion(t *testing.T) {
 				d                                   *Driver
 				w                                   *MasonryW
 				heights                             []float32
+				update                              *Signal[int]
 				version, pin, heightCalls, pinCalls int
 			}
 			makeFixture := func(versioned bool) *fixture {
-				f := &fixture{heights: make([]float32, 150)}
+				f := &fixture{heights: make([]float32, 150), update: NewSignal(0)}
 				for i := range f.heights {
 					f.heights[i] = float32(30 + i%5*15)
 				}
 				f.d = NewDriver(func(c *Context) {
+					_ = f.update.Get(c)
 					f.w = Masonry(c, len(f.heights), func(i int) {
 						b := Button(c, fmt.Sprintf("tile %d", i))
 						if mode == "measured" {
@@ -66,13 +68,17 @@ func TestMasonryDataVersion(t *testing.T) {
 			}
 			step("mount", func(f *fixture) { f.d.Settle() })
 			calls, pins := cached.heightCalls, cached.pinCalls
-			step("steady", func(f *fixture) { f.d.Frame() })
+			step("steady", func(f *fixture) {
+				f.update.Set(f.update.Peek() + 1)
+				f.d.Frame()
+			})
 			if cached.heightCalls != calls || cached.pinCalls != pins {
 				t.Fatal("steady frame called placement callbacks")
 			}
 			if mode != "measured" {
 				before := snap(cached)
 				cached.heights[0], cached.pin = 300, 2
+				cached.update.Set(cached.update.Peek() + 1)
 				cached.d.Frame()
 				if snap(cached) != before || cached.heightCalls != calls || cached.pinCalls != pins {
 					t.Fatal("unversioned callback result changed placement")
@@ -80,6 +86,7 @@ func TestMasonryDataVersion(t *testing.T) {
 			}
 			step("height and pin change", func(f *fixture) {
 				f.heights[0], f.pin = 300, 2
+				f.update.Set(f.update.Peek() + 1)
 				if mode != "measured" {
 					f.version++
 				}
@@ -102,6 +109,7 @@ func TestMasonryDataVersion(t *testing.T) {
 				a := f.w.Assignment()
 				assigned := a[0]
 				a[0] = (assigned + 1) % 3
+				f.update.Set(f.update.Peek() + 1)
 				f.d.Frame()
 				if mode == "pinned" {
 					if f.w.LayoutChanged() || f.w.Assignment()[0] != assigned || a[0] == assigned {
@@ -182,10 +190,12 @@ func TestMasonryFrameSequence(t *testing.T) {
 	for i := range heights {
 		heights[i] = float32(30 + i%5*15)
 	}
+	data := NewSignal(heights)
 	var w *MasonryW
 	d := NewDriver(func(c *Context) {
-		w = Masonry(c, len(heights), func(i int) { Button(c, fmt.Sprintf("tile %d", i)) }).
-			ItemHeight(func(i int) float32 { return heights[i] }).Virtual(160).Gutter(6).Show()
+		items := data.Get(c)
+		w = Masonry(c, len(items), func(i int) { Button(c, fmt.Sprintf("tile %d", i)) }).
+			ItemHeight(func(i int) float32 { return items[i] }).Virtual(160).Gutter(6).Show()
 	}, DriverOptions{Width: 450, Height: 180, Accessibility: true})
 	snap := func(step string) { perfDebtFrame(t, d, step, w.Built(), w.LayoutChanged()) }
 	d.Settle()
@@ -198,6 +208,7 @@ func TestMasonryFrameSequence(t *testing.T) {
 	snap("scroll")
 	before := append([]int(nil), w.Assignment()...)
 	heights[0] = 300
+	data.Set(heights)
 	d.Frame()
 	snap("in-place height change")
 	if !w.LayoutChanged() || w.Assignment()[3] == before[3] {
@@ -206,6 +217,7 @@ func TestMasonryFrameSequence(t *testing.T) {
 	// Assignment exposes the underlying slice. Preserve LayoutChanged if a
 	// caller edits it between two Shows even when no placement is rebuilt.
 	w.Assignment()[0] = 1
+	data.Set(heights)
 	d.Frame()
 	snap("assignment edit")
 	if !w.LayoutChanged() {
@@ -217,17 +229,17 @@ func TestListyGroupsStickyScrollLoadMore(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		names := []string{"apple", "banana", "avocado", "blueberry", "cherry"}
 		n := 3000
-		jump := ""
-		hasMore, loading := true, false
+		jump := NewSignal("")
+		hasMore, loading := true, NewSignal(false)
 		reached := 0
 		var l *ListyW
 		d := fillDriver(th, func(c *Context) {
 			l = Listy(c, n, func(i int) { Text(c, fmt.Sprintf("%s %d", names[i%len(names)], i)) }).
 				Group(func(i int) string { return names[i%len(names)][:1] }, nil).
-				Sticky().Virtual().Height(300).LoadMore(hasMore, loading)
-			if jump != "" {
-				l.ScrollToGroup(jump, AlignTop, 0)
-				jump = ""
+				Sticky().Virtual().Height(300).LoadMore(hasMore, loading.Get(c))
+			if group := jump.Get(c); group != "" {
+				l.ScrollToGroup(group, AlignTop, 0)
+				jump.Set("")
 			}
 			l.Show()
 			if l.EndReached() {
@@ -241,7 +253,7 @@ func TestListyGroupsStickyScrollLoadMore(t *testing.T) {
 		if f, e := l.Range(); e-f > 20 {
 			t.Fatalf("built %d rows", e-f)
 		}
-		jump = "b"
+		jump.Set("b")
 		d.Settle()
 		d.Settle()
 		r, ok := d.FindText("banana 1")
@@ -262,7 +274,7 @@ func TestListyGroupsStickyScrollLoadMore(t *testing.T) {
 		if reached == 0 {
 			t.Fatal("EndReached never fired")
 		}
-		loading = true
+		loading.Set(true)
 		d.Settle()
 		if _, ok := d.FindText(ZhCN.Loading); !ok {
 			t.Fatal("loading footer missing")

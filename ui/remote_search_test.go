@@ -13,13 +13,13 @@ func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		val := NewSignal[string]("")
 		var queries []string
-		var opts []Option
-		loading := false
+		opts := NewSignal[[]Option](nil)
+		loading := NewSignal(false)
 		picked := ""
 		var w *AutoCompleteW
 		d := fillDriver(th, func(c *Context) {
-			w = AutoComplete(c, val, opts).Placeholder("city").Width(240).Loading(loading).
-				Remote(func(q string) { queries = append(queries, q); loading = true }).
+			w = AutoComplete(c, val, opts.Get(c)).Placeholder("city").Width(240).Loading(loading.Get(c)).
+				Remote(func(q string) { queries = append(queries, q); loading.Set(true) }).
 				Debounce(200 * time.Millisecond)
 			if v, ok := w.Selected(); ok {
 				picked = v
@@ -54,7 +54,8 @@ func TestAutoCompleteRemoteDebounceLoading(t *testing.T) {
 			t.Fatalf("enter while loading picked %q", val.Peek())
 		}
 		// Server results are shown unfiltered (no label contains "pari").
-		opts, loading = Opts("Paris, FR", "Paris, TX", "Parikia"), false
+		opts.Set(Opts("Paris, FR", "Paris, TX", "Parikia"))
+		loading.Set(false)
 		d.Settle()
 		if _, ok := d.FindText(ZhCN.Loading); ok {
 			t.Fatal("loading row still shown")
@@ -106,12 +107,12 @@ func TestMentionsRemoteDebounceLoading(t *testing.T) {
 		val := NewSignal[string]("")
 		type call struct{ prefix, query string }
 		var calls []call
-		var opts []Option
-		loading := false
+		opts := NewSignal[[]Option](nil)
+		loading := NewSignal(false)
 		var w *MentionsW
 		d := fillDriver(th, func(c *Context) {
-			w = Mentions(c, val, opts).Prefix("@", "#").Width(300).Loading(loading).
-				Remote(func(p, q string) { calls = append(calls, call{p, q}); loading = true }).
+			w = Mentions(c, val, opts.Get(c)).Prefix("@", "#").Width(300).Loading(loading.Get(c)).
+				Remote(func(p, q string) { calls = append(calls, call{p, q}); loading.Set(true) }).
 				Debounce(150 * time.Millisecond)
 		})
 		d.Click(d.r.c.rects[w.box.id].Center())
@@ -138,7 +139,8 @@ func TestMentionsRemoteDebounceLoading(t *testing.T) {
 			t.Fatalf("loading row missing (open %v)", w.IsOpen())
 		}
 		// Results are shown as-is (not filtered by "go").
-		opts, loading = Opts("golang", "gopher", "rust"), false
+		opts.Set(Opts("golang", "gopher", "rust"))
+		loading.Set(false)
 		d.Settle()
 		if _, ok := d.Find("rust"); !ok {
 			t.Fatal("remote results not shown unfiltered")

@@ -44,7 +44,7 @@ func BreakpointMins(th *theme.Theme) [5]float32 {
 // ScreenBreakpoint returns the breakpoint of the current window width.
 func ScreenBreakpoint(c *Context) Breakpoint {
 	mins := BreakpointMins(c.Theme)
-	w := c.size.W
+	w := c.Size().W
 	bp := XS
 	for i, m := range mins {
 		if w >= m {

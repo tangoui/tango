@@ -53,4 +53,7 @@ func (c *Context) ReleasePos(id ID) (geom.Point, bool) {
 // WindowFocused reports whether the window has key focus (false after the
 // host reported input.WindowFocus{Focused: false}). Stop caret blinking and
 // other focus-only animations while it is false.
-func (c *Context) WindowFocused() bool { return !c.winBlurred }
+func (c *Context) WindowFocused() bool {
+	c.readInput(readWindowFocus)
+	return !c.winBlurred
+}

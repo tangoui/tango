@@ -11,12 +11,12 @@ import (
 )
 
 func TestMarkdownCodeStyle(t *testing.T) {
-	showLanguage, copyable := true, true
+	showLanguage, copyable := NewSignal(true), NewSignal(true)
 	h := &fakeHL{}
 	bg := theme.RGBA(20, 50, 80, 1)
 	d := NewDriver(func(c *Context) {
-		m := Markdown(c, "```fake\nkw x\n```", layout.Fill()).Virtual().Highlighter(h).CopyCode(copyable)
-		if !showLanguage {
+		m := Markdown(c, "```fake\nkw x\n```", layout.Fill()).Virtual().Highlighter(h).CopyCode(copyable.Get(c))
+		if !showLanguage.Get(c) {
 			m.CodeLanguage(false).CodeBackground(bg)
 		}
 	}, DriverOptions{Width: 500, Height: 200, Accessibility: true})
@@ -27,7 +27,7 @@ func TestMarkdownCodeStyle(t *testing.T) {
 	if h.asked == 0 {
 		t.Fatal("fence language did not reach the highlighter")
 	}
-	showLanguage = false
+	showLanguage.Set(false)
 	d.Settle()
 	if _, ok := d.A11yFind(a11y.RoleNone, "fake"); ok {
 		t.Fatal("language label still present")
@@ -35,7 +35,7 @@ func TestMarkdownCodeStyle(t *testing.T) {
 	if _, ok := d.Find(defaultLocaleNow().Markdown.CopyCode); !ok {
 		t.Fatal("copy control should be independent of language label")
 	}
-	copyable = false
+	copyable.Set(false)
 	d.Settle()
 	if _, ok := d.Find(defaultLocaleNow().Markdown.CopyCode); ok {
 		t.Fatal("copy control still present")

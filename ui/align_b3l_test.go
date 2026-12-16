@@ -334,11 +334,12 @@ func TestMessageGrouping(t *testing.T) {
 // pushed out by maxCount fades out and runs OnClose.
 func TestMessageGroupingMaxCount(t *testing.T) {
 	var c0 *Context
-	step, closed := 1, 0
+	step := NewSignal(1)
+	closed := 0
 	d := b3lMsgDriver(func(c *Context) {
 		c0 = c
 		ConfigProvider(c).Defaults("Message", Props{"maxCount": 1}).Body(func() {
-			switch step {
+			switch step.Get(c) {
 			case 1:
 				Message(c, "info", "A").Duration(0).OnClose(func() { closed++ })
 			case 2:
@@ -346,17 +347,17 @@ func TestMessageGroupingMaxCount(t *testing.T) {
 			case 3:
 				Message(c, "info", "B").Duration(0) // pushes A out
 			}
-			step = -step
+			step.Set(0)
 		})
 	})
 	d.Frame()
-	step = 2
+	step.Set(2)
 	d.Frame()
 	ms := c0.toasts().msgs
 	if len(ms) != 1 || ms[0].repeat != 2 {
 		t.Fatalf("after grouping at maxCount 1: %d messages, repeat %d", len(ms), ms[0].repeat)
 	}
-	step = 3
+	step.Set(3)
 	d.Frame()
 	d.Advance(time.Second)
 	d.Frame()
@@ -372,19 +373,19 @@ func TestMessageGroupingMaxCount(t *testing.T) {
 // merge (EP keeps one list per placement).
 func TestMessageGroupingPlacement(t *testing.T) {
 	var c0 *Context
-	step := 1
+	step := NewSignal(1)
 	d := b3lMsgDriver(func(c *Context) {
 		c0 = c
-		switch step {
+		switch step.Get(c) {
 		case 1:
 			Message(c, "info", "A").Duration(0)
 		case 2:
 			Message(c, "info", "A").Grouping().Placement(MessageBottom).Duration(0)
 		}
-		step = 0
+		step.Set(0)
 	})
 	d.Frame()
-	step = 2
+	step.Set(2)
 	d.Frame()
 	if n := len(c0.toasts().msgs); n != 2 {
 		t.Errorf("messages %d, want 2 (different placements)", n)
@@ -605,9 +606,9 @@ func TestSpinTokenSizes(t *testing.T) {
 // TestSpinDelayHidesAtOnce: delay postpones showing; stopping hides at
 // once (antd debounce only on the way in).
 func TestSpinDelayHidesAtOnce(t *testing.T) {
-	on := true
+	on := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		Spin(c).Description("等").Delay(300 * time.Millisecond).Spinning(on) // i18n:ok test data
+		Spin(c).Description("等").Delay(300 * time.Millisecond).Spinning(on.Get(c)) // i18n:ok test data
 	}, DriverOptions{Width: 200, Height: 200, Animations: true})
 	d.Frame()
 	if _, ok := navFindNode(d, "等"); ok { // i18n:ok test data
@@ -618,7 +619,7 @@ func TestSpinDelayHidesAtOnce(t *testing.T) {
 	if _, ok := navFindNode(d, "等"); !ok { // i18n:ok test data
 		t.Fatal("not shown after the delay")
 	}
-	on = false
+	on.Set(false)
 	d.Frame()
 	if _, ok := navFindNode(d, "等"); ok { // i18n:ok test data
 		t.Error("still shown after spinning stopped")
@@ -669,9 +670,9 @@ func TestSpinA11y(t *testing.T) {
 // the content while loading.
 func TestLoadingTextAndSpinner(t *testing.T) {
 	clicks := 0
-	on := true
+	on := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		Loading(c, on).Text("读取").Spinner(icon.Reload).Body(func() { // i18n:ok test data
+		Loading(c, on.Get(c)).Text("读取").Spinner(icon.Reload).Body(func() { // i18n:ok test data
 			if Button(c, "btn").Clicked() {
 				clicks++
 			}
@@ -686,7 +687,7 @@ func TestLoadingTextAndSpinner(t *testing.T) {
 	if clicks != 0 {
 		t.Error("click went through the loading mask")
 	}
-	on = false
+	on.Set(false)
 	d.Frame()
 	d.Settle()
 	_ = d.ClickLabel("btn")
@@ -701,9 +702,9 @@ func TestLoadingTextAndSpinner(t *testing.T) {
 // TestSkeletonThrottle: EP throttle: the skeleton appears only after
 // loading lasted the leading delay and stays for the trailing delay.
 func TestSkeletonThrottle(t *testing.T) {
-	loading := true
+	loading := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		Skeleton(c).Loading(loading).Throttle(500*time.Millisecond, 300*time.Millisecond).Body(func() { Text(c, "内容") }) // i18n:ok test data
+		Skeleton(c).Loading(loading.Get(c)).Throttle(500*time.Millisecond, 300*time.Millisecond).Body(func() { Text(c, "内容") }) // i18n:ok test data
 	}, DriverOptions{Width: 300, Height: 200, Animations: true})
 	d.Frame()
 	if _, ok := d.FindText("内容"); !ok { // i18n:ok test data
@@ -714,7 +715,7 @@ func TestSkeletonThrottle(t *testing.T) {
 	if _, ok := d.FindText("内容"); ok { // i18n:ok test data
 		t.Fatal("skeleton not shown after the leading delay")
 	}
-	loading = false
+	loading.Set(false)
 	d.Frame()
 	if _, ok := d.FindText("内容"); ok { // i18n:ok test data
 		t.Fatal("skeleton left before the trailing delay")

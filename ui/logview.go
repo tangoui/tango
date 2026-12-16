@@ -76,6 +76,7 @@ type logMatch struct {
 
 type logViewState struct {
 	init   bool
+	woke   bool
 	base   int64 // snapshot base of the last frame
 	bufVer uint64
 	layout uint64 // txView ver: bumps when lines change other than by appending
@@ -318,6 +319,10 @@ func (w *LogViewW) build() {
 	})
 	// Following: stop when the user scrolls up, resume at the bottom.
 	s := v.sb.s
+	if s.view.H == 0 && !st.woke {
+		st.woke = true
+		c.animating = true
+	}
 	if s.view.H > 0 {
 		switch {
 		case follow.Peek() && s.off.Y < s.painted.Y-0.5:

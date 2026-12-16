@@ -353,6 +353,7 @@ func TestDiagramAutoLayoutOnStructureChange(t *testing.T) {
 	}
 	g.Nodes = append(g.Nodes, Node{ID: "c", Label: "c"})
 	g.Edges = append(g.Edges, Edge{From: "b", To: "c"})
+	g.views.Notify()
 	h.d.Settle()
 	if c := g.Node("c"); c.Size.W == 0 || !(c.Pos.Y > g.Node("b").Pos.Y) {
 		t.Fatalf("new node not laid out: %+v", c)

@@ -58,7 +58,7 @@ func moreCountNodes(n *node) int {
 func TestMoreVirtualListRangeScrollJump(t *testing.T) {
 	const total = 100000
 	clicked := -1
-	jump, into := -1, -1
+	jump, into := NewSignal(-1), NewSignal(-1)
 	var w *VirtualListW
 	d := driver(func(c *Context) {
 		Column(c, func() {
@@ -67,13 +67,13 @@ func TestMoreVirtualListRangeScrollJump(t *testing.T) {
 					clicked = i
 				}
 			}).Height(320)
-			if jump >= 0 {
-				w.ScrollToIndex(jump)
-				jump = -1
+			if i := jump.Get(c); i >= 0 {
+				w.ScrollToIndex(i)
+				jump.Set(-1)
 			}
-			if into >= 0 {
-				w.ScrollIntoView(into)
-				into = -1
+			if i := into.Get(c); i >= 0 {
+				w.ScrollIntoView(i)
+				into.Set(-1)
 			}
 		}, layout.Pad(20))
 	})
@@ -97,7 +97,7 @@ func TestMoreVirtualListRangeScrollJump(t *testing.T) {
 	if clicked != 101 {
 		t.Fatalf("click row: %d", clicked)
 	}
-	jump = 50000
+	jump.Set(50000)
 	d.Settle()
 	d.Frame()
 	r := mustFind(t, d, "第 50000 项")
@@ -105,7 +105,7 @@ func TestMoreVirtualListRangeScrollJump(t *testing.T) {
 		t.Fatalf("jump: row at %v, view %v", r, view)
 	}
 	// Past the end clamps to the last page.
-	jump = total + 10
+	jump.Set(total + 10)
 	d.Settle()
 	d.Frame()
 	last := mustFind(t, d, fmt.Sprintf("第 %d 项", total-1))
@@ -116,13 +116,13 @@ func TestMoreVirtualListRangeScrollJump(t *testing.T) {
 		t.Fatalf("clamped offset %v", w.Offset())
 	}
 	// ScrollIntoView moves only as far as needed.
-	into = total - 20
+	into.Set(total - 20)
 	d.Settle()
 	d.Frame()
 	if w.Offset() != float64(total-20)*32 {
 		t.Fatalf("into view (above) offset %v", w.Offset())
 	}
-	into = total - 20 + 12
+	into.Set(total - 20 + 12)
 	d.Settle()
 	d.Frame()
 	if w.Offset() != float64(total-20+13)*32-320 {

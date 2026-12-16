@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -148,9 +149,9 @@ func TestFormListRule(t *testing.T) {
 // Linkage and validation.
 
 func TestFormDependenciesHiddenDisabled(t *testing.T) {
-	kind := "person"
+	kind := NewSignal("person")
 	company := NewSignal[string]("")
-	province := "zj"
+	province := NewSignal("zj")
 	city := NewSignal[string]("hz")
 	pwd := NewSignal[string]("abc")
 	confirm := NewSignal[string]("abc")
@@ -160,12 +161,12 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 	d := formDriver(func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
-			f.Item("类型").Name("kind").RulesFunc(func() string { return kind }).Body(func() { Text(c, kind) })
+			f.Item("类型").Name("kind").RulesFunc(func() string { return kind.Get(c) }).Body(func() { Text(c, kind.Get(c)) })
 			f.Item("企业").Name("company").Hidden(f.Value("kind") != "company").Rules(company, Required("请输入企业")).
 				Body(func() { Input(c, company) })
-			f.Item("省").Name("province").RulesFunc(func() string { return province }).Body(func() { Text(c, province) })
+			f.Item("省").Name("province").RulesFunc(func() string { return province.Get(c) }).Body(func() { Text(c, province.Get(c)) })
 			f.Item("市").Name("city").Dependencies("province").OnDepsChange(func() { city.Set(""); resets++ }).
-				Disabled(province == "").Rules(city, Required("请选择城市")).Body(func() {
+				Disabled(province.Get(c) == "").Rules(city, Required("请选择城市")).Body(func() {
 				in := Input(c, city)
 				cityDisabled = in.box.disabled
 			})
@@ -179,7 +180,7 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 	if _, ok := tblNode(d, "企业"); ok {
 		t.Fatal("hidden item built")
 	}
-	kind = "company"
+	kind.Set("company")
 	d.Settle()
 	d.Settle()
 	if _, ok := tblNode(d, "企业"); !ok {
@@ -190,7 +191,7 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 	}
 	// Changing the province resets the city (option refresh) and the
 	// re-validation shows the city error.
-	province = "js"
+	province.Set("js")
 	d.Settle()
 	if city.Peek() != "" || resets != 1 {
 		t.Fatalf("city not reset: %q (%d)", city.Peek(), resets)
@@ -198,7 +199,7 @@ func TestFormDependenciesHiddenDisabled(t *testing.T) {
 	if f.Errors()["city"] == "" {
 		t.Fatalf("dependent field not re-validated: %v", f.Errors())
 	}
-	province = ""
+	province.Set("")
 	d.Settle()
 	if !cityDisabled {
 		t.Fatal("city not disabled")
@@ -412,13 +413,17 @@ func TestProFormLinkage(t *testing.T) {
 	if _, ok := tblNode(d, "备注"); !ok {
 		t.Fatal("备注 missing")
 	}
-	vals.Peek()["plain"] = true
+	values := maps.Clone(vals.Peek())
+	values["plain"] = true
+	vals.Set(values)
 	d.Settle()
 	if _, ok := tblNode(d, "备注"); ok {
 		t.Fatal("hidden field still built")
 	}
 	// The province changes: the city option is gone and the value dropped.
-	vals.Peek()["province"] = "js"
+	values = maps.Clone(vals.Peek())
+	values["province"] = "js"
+	vals.Set(values)
 	d.Settle()
 	if _, ok := vals.Peek()["city"]; ok {
 		t.Fatalf("stale option kept: %v", vals.Peek())

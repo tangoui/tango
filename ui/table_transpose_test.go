@@ -329,7 +329,7 @@ func TestTableTransposeUnfixed(t *testing.T) {
 	d.Inject(input.Scroll{Pos: geom.Pt(body.X+400, body.Y+20), DX: 300})
 	d.Settle()
 	d.Settle()
-	if n := g6Node(d, "Name"); n != nil && n.drawn == d.r.c.pass && near(n.abs.X, name.X) {
+	if n := g6Node(d, "Name"); n != nil && n.drawn == d.r.c.frameSeq && near(n.abs.X, name.X) {
 		t.Fatalf("unfixed header column stayed at %+v", n.abs)
 	}
 }

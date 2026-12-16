@@ -24,7 +24,7 @@ func r2Node(d *Driver, label string) *node {
 		if found != nil || n == nil {
 			return
 		}
-		if n.label == label && n.drawn == c.pass {
+		if n.label == label && n.drawn == c.frameSeq {
 			found = n
 			return
 		}

@@ -11,17 +11,18 @@ import (
 // escWidget is a focusable box that claims Esc (and optionally Tab) and
 // counts the Esc presses it receives through KeysFor / EventsFor.
 type escWidget struct {
-	id         ID
-	claim, tab bool
-	keys, evs  int
-	backs      int // Esc presses with Code KeyBack that reached it
+	id        ID
+	claim     *Signal[bool]
+	tab       bool
+	keys, evs int
+	backs     int // Esc presses with Code KeyBack that reached it
 }
 
 func (w *escWidget) build(c *Context) {
 	b := Div(c, layout.Size(200, 40))
 	b.Focusable(input.CursorText)
 	w.id = b.ID()
-	if w.claim {
+	if w.claim.Get(c) {
 		c.ClaimEscape(w.id)
 	}
 	if w.tab {
@@ -60,7 +61,7 @@ func focusWidget(t *testing.T, d *Driver, w *escWidget) {
 }
 
 func TestClaimEscapeReachesWidget(t *testing.T) {
-	w := &escWidget{claim: true}
+	w := &escWidget{claim: NewSignal(true)}
 	d := NewDriver(func(c *Context) { w.build(c) }, DriverOptions{Width: 300, Height: 120})
 	focusWidget(t, d, w)
 	d.Key(input.KeyEscape, 0)
@@ -68,7 +69,7 @@ func TestClaimEscapeReachesWidget(t *testing.T) {
 		t.Fatalf("claimed Esc: KeysFor %d EventsFor %d, want 1 1", w.keys, w.evs)
 	}
 	// Without the claim Esc stays out of KeysFor (overlay key).
-	w.claim = false
+	w.claim.Set(false)
 	d.Settle()
 	d.Key(input.KeyEscape, 0)
 	if w.keys != 1 || w.evs != 2 {
@@ -78,7 +79,7 @@ func TestClaimEscapeReachesWidget(t *testing.T) {
 
 func TestClaimEscapeKeepsModalOpen(t *testing.T) {
 	open := NewSignal[bool](true)
-	w := &escWidget{claim: true}
+	w := &escWidget{claim: NewSignal(true)}
 	d := NewDriver(func(c *Context) {
 		Modal(c, open, "对话框").Body(func() { w.build(c) })
 	}, DriverOptions{Width: 800, Height: 600})
@@ -112,7 +113,7 @@ func TestEscapeWithoutClaimClosesModal(t *testing.T) {
 }
 
 func TestClaimEscapeCtrlTabLeaves(t *testing.T) {
-	w := &escWidget{claim: true, tab: true}
+	w := &escWidget{claim: NewSignal(true), tab: true}
 	var other ID
 	d := NewDriver(func(c *Context) {
 		w.build(c)
@@ -134,13 +135,13 @@ func TestClaimEscapeCtrlTabLeaves(t *testing.T) {
 
 func TestClaimEscapeKeepsWantBack(t *testing.T) {
 	open := NewSignal[bool](true)
-	w := &escWidget{}
+	w := &escWidget{claim: NewSignal(false)}
 	d := NewDriver(func(c *Context) {
 		Modal(c, open, "对话框").Body(func() { w.build(c) })
 	}, DriverOptions{Width: 800, Height: 600})
 	focusWidget(t, d, w)
 	without := d.r.c.WantBack()
-	w.claim = true
+	w.claim.Set(true)
 	d.Settle()
 	if got := d.r.c.WantBack(); got != without || !got {
 		t.Fatalf("WantBack with claim %v, without %v (want both true)", got, without)
@@ -165,7 +166,7 @@ func TestClaimEscapeKeepsWantBack(t *testing.T) {
 // A page using ClaimBack still sees Back through Escape while a widget that
 // claims Esc has focus; a keyboard Esc goes to the widget instead.
 func TestClaimEscapeKeepsClaimBack(t *testing.T) {
-	w := &escWidget{claim: true}
+	w := &escWidget{claim: NewSignal(true)}
 	pageBacks := 0
 	d := NewDriver(func(c *Context) {
 		c.ClaimBack()

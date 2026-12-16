@@ -17,7 +17,7 @@ func TestUploadManualSubmit(t *testing.T) {
 	var files = NewSignal[[]UploadFile](nil)
 	var calls []string
 	var mu sync.Mutex
-	submit := false
+	submit := NewSignal(false)
 	started := -1
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		w := Upload(c, files).AutoUpload(false).Multiple().
@@ -29,8 +29,8 @@ func TestUploadManualSubmit(t *testing.T) {
 				progress(100)
 				return []byte("ok"), nil
 			})
-		if submit {
-			submit = false
+		if submit.Get(c) {
+			submit.Set(false)
 			started = w.Submit()
 		}
 	})
@@ -46,7 +46,7 @@ func TestUploadManualSubmit(t *testing.T) {
 	if len(calls) != 0 {
 		t.Fatalf("uploaded before Submit: %v", calls)
 	}
-	submit = true
+	submit.Set(true)
 	d.Frame()
 	if started != 2 {
 		t.Fatalf("Submit started %d", started)
@@ -58,7 +58,7 @@ func TestUploadManualSubmit(t *testing.T) {
 		t.Fatalf("calls %v", calls)
 	}
 	// Nothing left to submit.
-	submit = true
+	submit.Set(true)
 	d.Frame()
 	if started != 0 {
 		t.Fatalf("second Submit started %d", started)

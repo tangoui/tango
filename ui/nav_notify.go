@@ -832,6 +832,7 @@ func renderNavNotes(c *Context) {
 		if rem <= 0 {
 			n.closing = c.now
 			keep = append(keep, n)
+			c.WakeAt(c.now)
 			continue
 		}
 		if n.pausedAt.IsZero() {
@@ -1228,13 +1229,13 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 		col = b.n
 	})
 	holder.n.hit, holder.n.blocks = false, false
-	st.col = col.id
 	if n := len(col.kids); n > 0 && !expanded {
 		if r, ok := c.rects[col.kids[n-1].id]; ok {
 			st.front = r.H
 		}
 	}
 	holder.n.paint = func(_ *paint.List, r geom.Rect) {
+		st.col = col.id
 		ln := &col.ln
 		switch pl {
 		case NotifyTopRight, NotifyBottomRight:

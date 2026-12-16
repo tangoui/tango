@@ -158,6 +158,11 @@ func convGroup(l *Locale, now, t time.Time) string {
 
 func (w *ConversationsW) build() {
 	c := w.c
+	if !w.noGroups && len(w.items) != 0 {
+		now := c.Now()
+		y, m, d := now.Date()
+		c.WakeAt(time.Date(y, m, d+1, 0, 0, 0, 0, now.Location()))
+	}
 	th := c.ThemeFor(theme.CompChat)
 	tk := &th.Components.Chat
 	if w.height > 0 {

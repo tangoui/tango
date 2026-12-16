@@ -106,9 +106,9 @@ func (w *VirtualListW) viewH() float32 {
 	case ln.Height > 0:
 		return ln.Height
 	case ln.MaxH > 0:
-		return min(ln.MaxH, w.c.size.H)
+		return min(ln.MaxH, w.c.Size().H)
 	}
-	return w.c.size.H
+	return w.c.Size().H
 }
 
 func (w *VirtualListW) total() float64 { return float64(w.count) * float64(w.itemH) }

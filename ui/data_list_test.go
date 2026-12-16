@@ -56,15 +56,15 @@ func TestVirtualListUsesKeyedHeightsAfterReorder(t *testing.T) {
 	for i := range order {
 		order[i] = i
 	}
-	request := -1
+	request := NewSignal(-1)
 	var st *listVirtState
 	var first, end int
 	d := newPerfDriver(func(c *Context) {
 		w := List(c, len(order)).Height(100).Virtual().EstimatedItemHeight(48).
 			RowKey(func(i int) any { return order[i] })
-		if request >= 0 {
-			w.ScrollToKey(request, AlignTop, 0)
-			request = -1
+		if key := request.Get(c); key >= 0 {
+			w.ScrollToKey(key, AlignTop, 0)
+			request.Set(-1)
 		}
 		w.Item(func(i int) {
 			h := float32(24)
@@ -79,11 +79,11 @@ func TestVirtualListUsesKeyedHeightsAfterReorder(t *testing.T) {
 	for range 3 {
 		d.Frame()
 	}
-	request = last
+	request.Set(last)
 	for range 6 {
 		d.Frame()
 	}
-	request = middle
+	request.Set(middle)
 	for range 6 {
 		d.Frame()
 	}
@@ -94,7 +94,7 @@ func TestVirtualListUsesKeyedHeightsAfterReorder(t *testing.T) {
 	oldPrefix := st.offs[middle]
 	want := oldPrefix - float64(tall-short)
 	order[0], order[last] = order[last], order[0]
-	request = middle
+	request.Set(middle)
 	for range 6 {
 		d.Frame()
 	}
@@ -108,12 +108,12 @@ func TestVirtualListUsesKeyedHeightsAfterReorder(t *testing.T) {
 
 	// Reorder again with the first row in view. ScrollToKey forces another
 	// build before layout, while the old first row's rectangle still exists.
-	request = last
+	request.Set(last)
 	for range 6 {
 		d.Frame()
 	}
 	order[0], order[last] = order[last], order[0]
-	request = 0
+	request.Set(0)
 	d.Frame()
 	if got := st.hs[0]; got != tall {
 		t.Errorf("after reordering a visible row: first height=%g, want %g", got, tall)

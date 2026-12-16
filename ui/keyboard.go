@@ -78,14 +78,14 @@ func (k KeyboardReveal) Target(top float32) geom.Rect {
 func (r *Runner) SetKeyboardInset(in geom.Insets) {
 	r.checkThread()
 	r.c.kb.override, r.c.kb.set = in, true
-	r.Invalidate()
+	Invalidate(r.win)
 }
 
 // ClearKeyboardInset removes the SetKeyboardInset override. UI thread.
 func (r *Runner) ClearKeyboardInset() {
 	r.checkThread()
 	r.c.kb.set = false
-	r.Invalidate()
+	Invalidate(r.win)
 }
 
 // KeyboardInset returns the part of the window covered by the soft
@@ -93,16 +93,19 @@ func (r *Runner) ClearKeyboardInset() {
 // keyboard is hidden and on desktops. Views that must stay visible pad or
 // lift themselves by it (with SafeArea, take the larger bottom of the
 // two). A change redraws the whole frame.
-func (c *Context) KeyboardInset() geom.Insets { return c.kb.cur }
+func (c *Context) KeyboardInset() geom.Insets {
+	c.readInput(readKeyboard)
+	return c.kb.cur
+}
 
 // KeyboardCover returns how much of the bottom of r (window logical
 // pixels) the soft keyboard hides; 0 while it is hidden.
 func (c *Context) KeyboardCover(r geom.Rect) float32 {
-	kb := c.kb.cur.Bottom
+	kb := c.KeyboardInset().Bottom
 	if kb <= 0 {
 		return 0
 	}
-	return max(0, min(r.H, r.Bottom()-(c.size.H-kb)))
+	return max(0, min(r.H, r.Bottom()-(c.Size().H-kb)))
 }
 
 // keyboardPad is the extra scroll range of a container at r while the
@@ -122,6 +125,7 @@ func (c *Context) keyboardPad(r geom.Rect) float32 {
 // requests go to the innermost ui scroll container around the field after
 // the build.
 func (c *Context) PendingKeyboardReveal() (KeyboardReveal, bool) {
+	c.readInput(readKeyboard)
 	k := &c.kb
 	if !k.pending || k.reveal.Field != c.focusID() {
 		return KeyboardReveal{}, false

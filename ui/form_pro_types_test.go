@@ -130,11 +130,11 @@ func TestProFormReadonly(t *testing.T) {
 func TestProFieldOfModes(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		var price any = 12.5
-		mode := ProFieldRead
+		mode := NewSignal(ProFieldRead)
 		var w *ProFieldW
 		changed := false
 		d := pro3Driver(th, 500, 200, func(c *Context) {
-			w = ProFieldOf(c, ProField{Label: "Price", ValueType: ValueDigit}, &price).Mode(mode).Show()
+			w = ProFieldOf(c, ProField{Label: "Price", ValueType: ValueDigit}, &price).Mode(mode.Get(c)).Show()
 			if w.Changed() {
 				changed = true
 			}
@@ -142,7 +142,7 @@ func TestProFieldOfModes(t *testing.T) {
 		if !pro3HasText(d, "12.50") {
 			t.Fatal("read mode text")
 		}
-		mode = ProFieldEdit
+		mode.Set(ProFieldEdit)
 		d.Settle()
 		d.EnableAccessibility()
 		d.Frame()
@@ -333,13 +333,13 @@ func TestSchemaFormLayouts(t *testing.T) {
 		{Key: "status", Label: "Status", Group: "Basic", ValueType: ValueSelect, ValueEnum: []ProEnum{{Value: "on", Label: "On"}}},
 		{Key: "amount", Label: "Amount", Group: "Money", ValueType: ValueDigit},
 	}
-	lt := SchemaLayoutForm
+	lt := NewSignal(SchemaLayoutForm)
 	open := NewSignal[bool](false)
 	vals := NewSignal[ProValues](ProValues{})
 	var sf *SchemaFormW
 	finished := 0
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 1000, 700, func(c *Context) {
-		sf = SchemaForm(c, schema).LayoutType(lt).Values(vals).Open(open).Title("Edit").
+		sf = SchemaForm(c, schema).LayoutType(lt.Get(c)).Values(vals).Open(open).Title("Edit").
 			OnFinish(func(v ProValues, done func(error)) { finished++; done(nil) }).Show()
 	})
 	// Form: groups become ProFormGroup titles.
@@ -347,7 +347,7 @@ func TestSchemaFormLayouts(t *testing.T) {
 		t.Fatal("form shell")
 	}
 	// ModalForm: nothing until opened, then a dialog.
-	lt = SchemaLayoutModalForm
+	lt.Set(SchemaLayoutModalForm)
 	d.Settle()
 	if pro3HasText(d, "Edit") {
 		t.Fatal("closed modal shown")
@@ -359,13 +359,13 @@ func TestSchemaFormLayouts(t *testing.T) {
 	mustNode(t, d, a11y.RoleDialog, "Edit")
 	open.Set(false)
 	// StepsForm: one step per group.
-	lt = SchemaLayoutStepsForm
+	lt.Set(SchemaLayoutStepsForm)
 	d.Settle()
 	if !pro3HasText(d, "Basic") || !pro3HasText(d, "Money") || !pro3HasText(d, ZhCN.Form.NextStep) {
 		t.Fatal("steps from groups")
 	}
 	// QueryFilter: search reports the params.
-	lt = SchemaLayoutQueryFilter
+	lt.Set(SchemaLayoutQueryFilter)
 	vals.Set(ProValues{"name": "x"})
 	d.Settle()
 	if err := d.ClickLabel(ZhCN.Form.Query); err != nil {
@@ -375,7 +375,7 @@ func TestSchemaFormLayouts(t *testing.T) {
 		t.Fatalf("query: %v", sf.Params())
 	}
 	// LightFilter: a pill per field.
-	lt = SchemaLayoutLightFilter
+	lt.Set(SchemaLayoutLightFilter)
 	d.Settle()
 	mustNode(t, d, a11y.RoleToolbar, ZhCN.LightFilter.Name)
 	if steps := schemaSteps(schema, 2); len(steps) != 2 || steps[0].Title != "Basic" || steps[0].Fields[0].Group != "" || steps[1].Columns != 2 {
@@ -452,14 +452,14 @@ func TestProLayoutAutoBreadcrumbAndHooks(t *testing.T) {
 func TestProLayoutNoFixSiderbar(t *testing.T) {
 	for _, th := range []func() *theme.Theme{func() *theme.Theme { return theme.AntDesign() }, func() *theme.Theme { return theme.Shadcn() }} {
 		for _, mode := range []string{"side", "mix"} {
-			nofix := false
+			nofix := NewSignal(false)
 			var items []MenuItem
 			for i := 0; i < 3; i++ {
 				items = append(items, MenuItem{Key: string(rune('a' + i)), Label: "Item " + string(rune('A'+i))})
 			}
 			sel := NewSignal("a")
 			d := NewDriver(func(c *Context) {
-				ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: items, Selected: sel, Layout: mode, NoFixSiderbar: nofix}, func() {
+				ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: items, Selected: sel, Layout: mode, NoFixSiderbar: nofix.Get(c)}, func() {
 					Column(c, func() { Text(c, "tall page") }, layout.H(2000))
 				})
 			}, DriverOptions{Width: 1000, Height: 500, Theme: th()})
@@ -476,7 +476,7 @@ func TestProLayoutNoFixSiderbar(t *testing.T) {
 			if moved := scroll(); moved > 0.5 {
 				t.Fatalf("%s/%s fixed sider moved %v", th().Flavor, mode, moved)
 			}
-			nofix = true
+			nofix.Set(true)
 			d.Settle()
 			d.Settle()
 			if moved := scroll(); moved < 20 {

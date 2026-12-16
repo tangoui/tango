@@ -35,15 +35,10 @@ func TestButtonIconPlacementEnd(t *testing.T) {
 		{"rtl end", true, "end", false},
 		{"rtl start", true, "start", true},
 	} {
-		var ix, lx float32
-		var placed bool
+		var button *ButtonW
 		d := NewDriver(func(c *Context) {
 			body := func() {
-				b := Button(c, "Next").Icon(icon.Right).IconPlacement(tc.placement)
-				if r, ok := c.RectOf(b.ID()); ok {
-					ix, lx = b.place(r, 30, true)
-					placed = true
-				}
+				button = Button(c, "Next").Icon(icon.Right).IconPlacement(tc.placement)
 			}
 			if tc.rtl {
 				ConfigProvider(c).Direction(RTL).Body(body)
@@ -52,10 +47,14 @@ func TestButtonIconPlacementEnd(t *testing.T) {
 			}
 		}, DriverOptions{})
 		d.Frame()
-		d.Frame()
-		if !placed {
+		r, ok := d.r.c.RectOf(button.ID())
+		if !ok {
 			t.Fatalf("%s: button not laid out", tc.name)
 		}
+		c := d.r.c
+		env, th := c.enterEnv(button.n.env)
+		ix, lx := button.place(r, 30, true)
+		c.leaveEnv(env, th)
 		if got := ix > lx; got != tc.iconRight {
 			t.Errorf("%s: icon x %.1f, label x %.1f; want icon right of label = %v", tc.name, ix, lx, tc.iconRight)
 		}
@@ -703,19 +702,18 @@ func TestVDividerShadcnFullHeight(t *testing.T) {
 		th   *theme.Theme
 		want float32
 	}{{theme.Shadcn(), 36}, {theme.AntDesign(), 12.6}} {
-		var rect geom.Rect
+		var divider *DividerW
 		var row *Box
 		d := NewDriver(func(c *Context) {
 			row = Row(c, func() {
 				Button(c, "A")
 				VDivider(c)
-				dv := Divider(c).Vertical()
+				divider = Divider(c).Vertical()
 				Button(c, "B")
-				rect = dv.Rect()
 			})
 		}, DriverOptions{Theme: tc.th})
 		d.Frame()
-		d.Frame()
+		rect := divider.Rect()
 		if rect.H < tc.want-0.5 || rect.H > tc.want+0.5 {
 			t.Errorf("%v: vertical divider height %v, want %v", tc.th.Flavor, rect.H, tc.want)
 		}

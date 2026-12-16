@@ -137,12 +137,12 @@ func TestShad2dProTableShadcnPager(t *testing.T) {
 
 func TestShad2dProTableParamsAndPolling(t *testing.T) {
 	all := shad2dRows(30)
-	status := "a"
+	status := NewSignal("a")
 	n := 0
 	var last ProRequest
 	var pt *ProTableW[shad2dRow]
 	d := shad2dDriver(theme.AntDesign(), 900, 700, func(c *Context) {
-		pt = ProTable(c, shad2dCols()).NoSearch().Params(map[string]string{"status": status}).Polling(2 * time.Second).
+		pt = ProTable(c, shad2dCols()).NoSearch().Params(map[string]string{"status": status.Get(c)}).Polling(2 * time.Second).
 			Request(func(req ProRequest, done func(ProResult[shad2dRow])) {
 				n++
 				last = req
@@ -153,7 +153,7 @@ func TestShad2dProTableParamsAndPolling(t *testing.T) {
 	if n != 1 || last.Params["status"] != "a" {
 		t.Fatalf("first request: n=%d params=%v", n, last.Params)
 	}
-	status = "b"
+	status.Set("b")
 	d.Settle()
 	if n != 2 || last.Params["status"] != "b" || last.Page != 1 {
 		t.Fatalf("a Params change should request again: n=%d req=%+v", n, last)
@@ -212,7 +212,9 @@ func TestShad2dProTableColumnsState(t *testing.T) {
 	if changes != 0 {
 		t.Fatalf("loading is not a change, got %d", changes)
 	}
-	bound.Peek().Hidden["key"] = false
+	next := bound.Peek()
+	next.Hidden = map[string]bool{"key": false}
+	bound.Set(next)
 	d.Settle()
 	if changes != 1 || store["t"].Hidden["key"] {
 		t.Fatalf("change not reported / saved: changes=%d store=%v", changes, store["t"])

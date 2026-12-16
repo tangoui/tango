@@ -63,22 +63,22 @@ func nearColor(a, b color.NRGBA, tol int) bool {
 // ConfigProvider and keeps the shadcn base color.
 func TestConfigProviderShadcnFlavor(t *testing.T) {
 	var got *theme.Theme
-	dark := false
-	flavor := theme.StyleShadcn
+	dark := NewSignal(false)
+	flavor := NewSignal(theme.StyleShadcn)
 	page := func(c *Context) {
-		ConfigProvider(c).Flavor(flavor).Dark(dark).Body(func() { got = c.Theme })
+		ConfigProvider(c).Flavor(flavor.Get(c)).Dark(dark.Get(c)).Body(func() { got = c.Theme })
 	}
 	d := NewDriver(page, DriverOptions{Width: 200, Height: 100, Theme: theme.Shadcn(theme.ShadcnOptions{Base: "stone", Radius: 10})})
 	d.Settle()
 	if got.Flavor != theme.StyleShadcn || got.Shadcn.Options.Base != "stone" || got.RadiusLG != 10 {
 		t.Fatalf("flavor=%v base=%v radius=%v", got.Flavor, got.Shadcn.Options.Base, got.RadiusLG)
 	}
-	dark = true
+	dark.Set(true)
 	d.Settle()
 	if !got.Dark || got.Shadcn.Options.Base != "stone" {
 		t.Errorf("dark toggle lost: dark=%v base=%v", got.Dark, got.Shadcn.Options.Base)
 	}
-	flavor = theme.Element
+	flavor.Set(theme.Element)
 	d.Settle()
 	if got.Flavor != theme.Element || !got.Dark {
 		t.Errorf("switch to element: %v dark=%v", got.Flavor, got.Dark)

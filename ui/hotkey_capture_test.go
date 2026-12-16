@@ -16,12 +16,12 @@ func (w *recordingWindow) SetShortcutCapture(on bool) { w.capture = on }
 
 func TestHotkeyCaptureLifecycle(t *testing.T) {
 	value := NewSignal[string]("Ctrl+S")
-	show, disabled := true, false
+	show, disabled := NewSignal(true), NewSignal(false)
 	var hk *HotkeyInputW
 	var next ID
 	d := NewDriver(func(c *Context) {
-		if show {
-			hk = HotkeyInput(c, value).Disabled(disabled)
+		if show.Get(c) {
+			hk = HotkeyInput(c, value).Disabled(disabled.Get(c))
 		}
 		next = Button(c, "next").n.id
 	}, DriverOptions{Width: 500, Height: 180})
@@ -66,15 +66,15 @@ func TestHotkeyCaptureLifecycle(t *testing.T) {
 		t.Fatal("window activation restarted a cancelled recording")
 	}
 	start()
-	disabled = true
+	disabled.Set(true)
 	d.Frame()
 	if w.capture {
 		t.Fatal("disabled recorder kept capture")
 	}
-	disabled = false
+	disabled.Set(false)
 	d.Settle()
 	start()
-	show = false
+	show.Set(false)
 	d.Frame()
 	if w.capture {
 		t.Fatal("removed recorder kept capture")

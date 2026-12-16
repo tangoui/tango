@@ -57,17 +57,6 @@ func TestEventFrameRebuildsRootTwice(t *testing.T) {
 	}
 }
 
-func TestExplicitFrameWithoutCauseRebuilds(t *testing.T) {
-	v := "a"
-	d := NewDriver(func(c *Context) { Text(c, v) }, DriverOptions{})
-	d.Frame()
-	v = "b"
-	d.Frame()
-	if _, ok := d.FindText("b"); !ok {
-		t.Fatal("frame without a known cause must rebuild everything")
-	}
-}
-
 func TestCloseReleasesGraphWithoutFurtherFrames(t *testing.T) {
 	shared := NewSignal(1)
 	sq := NewComputed(func(c *Context) int { return shared.Get(c) * 2 })
@@ -113,6 +102,7 @@ func TestCloseDuringBuildCleansUpWhenFrameExits(t *testing.T) {
 	d.Frame()
 	g := d.Runner().c.graph
 	frameDone := make(chan struct{})
+	d.r.Invalidate()
 	go func() { d.Frame(); close(frameDone) }()
 	<-inBuild
 	d.Runner().Close()

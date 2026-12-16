@@ -105,13 +105,13 @@ func TestMoreInfiniteScrollLoads(t *testing.T) {
 
 func TestMoreInfiniteScrollDisabledAndRearm(t *testing.T) {
 	fires := 0
-	disabled := true
+	disabled := NewSignal(true)
 	d := driver(func(c *Context) {
 		inf := InfiniteScroll(c, func() {
 			for i := 0; i < 20; i++ {
 				Key(c, i, func() { Text(c, "行").Layout(layout.H(30)) })
 			}
-		}, layout.H(150)).Disabled(disabled)
+		}, layout.H(150)).Disabled(disabled.Get(c))
 		if inf.NeedMore() {
 			fires++
 		}
@@ -121,7 +121,7 @@ func TestMoreInfiniteScrollDisabledAndRearm(t *testing.T) {
 	if fires != 0 {
 		t.Fatal("disabled fired")
 	}
-	disabled = false
+	disabled.Set(false)
 	d.Frame()
 	if fires != 1 {
 		t.Fatalf("enabled at bottom: %d", fires)

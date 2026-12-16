@@ -152,6 +152,7 @@ func TestUseEffectCloseDuringBuildCleansOnExit(t *testing.T) {
 		}
 	}, DriverOptions{})
 	d.Frame()
+	d.r.Invalidate()
 	go func() { d.Frame(); close(done) }()
 	<-started
 	d.r.Close()

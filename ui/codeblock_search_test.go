@@ -9,17 +9,17 @@ import (
 func TestCodeBlockSearchAndRevealWrappedTail(t *testing.T) {
 	prefix := strings.Repeat("abc\t中文", 2000)
 	code := prefix + "CAFÉ\r\nnext\ncafé\nNEXT"
-	query, index := "café\nnext", 0
+	query, index := NewSignal("café\nnext"), NewSignal(0)
 	var w *CodeBlockW
 	d := NewDriver(func(c *Context) {
-		w = CodeBlock(c, code).Wrap(true).Height(140).Search(query, false).ActiveMatch(index)
+		w = CodeBlock(c, code).Wrap(true).Height(140).Search(query.Get(c), false).ActiveMatch(index.Get(c))
 	}, DriverOptions{Width: 500, Height: 150})
 	d.Frame()
 	d.Frame()
 	d.Frame()
 	first := len(prefix)
 	second := first + len("CAFÉ\nnext\n")
-	matchLen := len(query)
+	matchLen := len(query.Peek())
 	if got, want := w.SearchMatches(), []CodeBlockMatch{{first, first + matchLen}, {second, second + matchLen}}; !slices.Equal(got, want) {
 		t.Fatalf("got matches %v, want %v", got, want)
 	}
@@ -29,12 +29,12 @@ func TestCodeBlockSearchAndRevealWrappedTail(t *testing.T) {
 	if marks := w.v.marks(1, 0, len(w.st.line(1)), nil); len(marks) != 1 || !marks[0].current || marks[0].end != len("next") {
 		t.Fatalf("cross-line marks: %+v", marks)
 	}
-	index = 1
+	index.Set(1)
 	d.Frame()
 	if marks := w.v.marks(2, 0, len(w.st.line(2)), nil); len(marks) != 1 || !marks[0].current {
 		t.Fatalf("next marks: %+v", marks)
 	}
-	query = ""
+	query.Set("")
 	d.Frame()
 	if got := w.SearchMatches(); len(got) != 0 || w.v.marks != nil {
 		t.Fatalf("clearing query left matches %v", got)
@@ -42,10 +42,10 @@ func TestCodeBlockSearchAndRevealWrappedTail(t *testing.T) {
 }
 
 func TestCodeBlockSearchLimit(t *testing.T) {
-	limit, sensitive := 2, false
+	limit, sensitive := NewSignal(2), NewSignal(false)
 	var w *CodeBlockW
 	d := NewDriver(func(c *Context) {
-		w = CodeBlock(c, "one ONE one").Search("one", sensitive).SearchLimit(limit)
+		w = CodeBlock(c, "one ONE one").Search("one", sensitive.Get(c)).SearchLimit(limit.Get(c))
 	}, DriverOptions{})
 	d.Frame()
 	if n, capped := w.SearchMatchCount(); n != 2 || !capped {
@@ -54,12 +54,12 @@ func TestCodeBlockSearchLimit(t *testing.T) {
 	if marks := w.v.marks(0, 4, 7, nil); len(marks) != 1 || marks[0].start != 4 || marks[0].end != 7 {
 		t.Fatalf("visible segment marks: %+v", marks)
 	}
-	sensitive = true
+	sensitive.Set(true)
 	d.Frame()
 	if n, capped := w.SearchMatchCount(); n != 2 || capped {
 		t.Fatalf("case-sensitive results: count=%d, capped=%t", n, capped)
 	}
-	limit = 1
+	limit.Set(1)
 	d.Frame()
 	if n, capped := w.SearchMatchCount(); n != 1 || !capped {
 		t.Fatalf("reconfigured limit: count=%d, capped=%t", n, capped)

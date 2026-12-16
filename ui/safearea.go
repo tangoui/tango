@@ -28,21 +28,24 @@ type safeState struct {
 func (r *Runner) SetSafeArea(in geom.Insets) {
 	r.checkThread()
 	r.c.safe.override, r.c.safe.set = in, true
-	r.Invalidate()
+	Invalidate(r.win)
 }
 
 // ClearSafeArea removes the SetSafeArea override.
 func (r *Runner) ClearSafeArea() {
 	r.checkThread()
 	r.c.safe.set = false
-	r.Invalidate()
+	Invalidate(r.win)
 }
 
 // SafeArea returns the safe-area insets of the window in logical pixels
 // (zero on desktops). Edge-to-edge widgets (navigation and tab bars,
 // bottom sheets, full-screen pages) pad themselves by it. A change
 // redraws the whole frame.
-func (c *Context) SafeArea() geom.Insets { return c.safe.cur }
+func (c *Context) SafeArea() geom.Insets {
+	c.readInput(readSafeArea)
+	return c.safe.cur
+}
 
 // updateSafeArea reads the insets for this frame; a change makes the
 // frame a full redraw.

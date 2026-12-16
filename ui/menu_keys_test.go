@@ -302,9 +302,9 @@ func TestNotificationRefKey(t *testing.T) {
 }
 
 func TestSpinWrapAndLoading(t *testing.T) {
-	spinning := true
+	spinning := NewSignal(true)
 	d := navDriver(func(c *Context) {
-		Spin(c).Spinning(spinning).Tip("转圈").Wrap(func() { Button(c, "内容") })
+		Spin(c).Spinning(spinning.Get(c)).Tip("转圈").Wrap(func() { Button(c, "内容") })
 		Loading(c, true).Tip("加载").Body(func() { Button(c, "区域") })
 	})
 	d.Frame()
@@ -324,7 +324,7 @@ func TestSpinWrapAndLoading(t *testing.T) {
 	if clicked {
 		t.Fatal("content clickable while spinning")
 	}
-	spinning = false
+	spinning.Set(false)
 	d.Frame()
 	d.Settle()
 	if _, ok := navFindNode(d, "转圈"); ok {

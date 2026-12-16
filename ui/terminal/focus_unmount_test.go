@@ -11,16 +11,16 @@ import (
 )
 
 func TestViewFocusReportsOnUnmount(t *testing.T) {
-	show := true
+	show := ui.NewSignal(true)
 	g := newViewRig(t, 400, 200, func(c *ui.Context, view func()) {
-		if show {
+		if show.Get(c) {
 			view()
 		}
 	})
 	g.output("\x1b[?1004h", func(v *vt.Terminal) bool { return v.Modes().FocusReporting })
 	g.focus()
 	g.waitInput("\x1b[I")
-	show = false
+	show.Set(false)
 	g.d.Frame()
 	g.d.Frame()
 	g.waitInput("\x1b[I\x1b[O")

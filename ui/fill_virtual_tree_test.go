@@ -101,12 +101,12 @@ func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 		data := fillTreeData()
 		var chk = NewSignal[[]string](nil)
 		var exp = NewSignal[[]string](nil)
-		q := ""
+		q := NewSignal("")
 		var w *VirtualTreeW
 		d := fillDriver(th, func(c *Context) {
-			w = VirtualTree(c, data).Expanded(exp).Checkable(chk).CheckStrictly().Filter(q).Height(300).Show()
+			w = VirtualTree(c, data).Expanded(exp).Checkable(chk).CheckStrictly().Filter(q.Get(c)).Height(300).Show()
 		})
-		q = "dev 3-42-7"
+		q.Set("dev 3-42-7")
 		d.Settle()
 		// Matches: Dev 3-42-7 and Dev 3-42-70..79 plus their two ancestors.
 		if w.VisibleCount() != 13 {
@@ -116,7 +116,7 @@ func TestVirtualTreeStrictFilterLazy(t *testing.T) {
 		if len(chk.Peek()) != 1 || chk.Peek()[0] != "3-42" {
 			t.Fatalf("strict check = %v", chk.Peek())
 		}
-		q = ""
+		q.Set("")
 		d.Settle()
 
 		// Lazy loading.

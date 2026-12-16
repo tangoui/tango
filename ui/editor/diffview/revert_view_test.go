@@ -54,6 +54,7 @@ func TestRevertUndo(t *testing.T) {
 	}
 	// A read-only modified side cannot be reverted and has no arrows.
 	d.Modified.Options.ReadOnly = true
+	d.wake()
 	h.frame()
 	if err := d.Revert(0); err == nil {
 		t.Fatal("reverted a read-only side")

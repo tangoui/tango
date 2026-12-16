@@ -195,12 +195,14 @@ func TestBracketGuidesActive(t *testing.T) {
 	// With every pair drawn, only the active one is in the active color;
 	// without highlightActiveBracketPair none is.
 	st.Options.Guides.BracketPairs = BracketGuidesOn
+	st.Model.views.Notify()
 	caretAt(st, 3, 3)
 	frame()
 	eqGuides(t, "on, caret in C", verticals(vw()), map[string][]string{
 		"1:0": {"0/0"}, "2:0": {"0/0", "4/1"}, "3:0": {"0/0", "4/1", "8/2*"}, "4:0": {"0/0", "4/1"}, "5:0": {"0/0"},
 	})
 	st.Options.Guides.HighlightActiveBracketPair = false
+	st.Model.views.Notify()
 	frame()
 	eqGuides(t, "on, no highlight", verticals(vw()), map[string][]string{
 		"1:0": {"0/0"}, "2:0": {"0/0", "4/1"}, "3:0": {"0/0", "4/1", "8/2"}, "4:0": {"0/0", "4/1"}, "5:0": {"0/0"},
@@ -253,6 +255,7 @@ func TestBracketGuidesHorizontal(t *testing.T) {
 	// "active": the active pair C only, under its opening line from its
 	// guide column to the bracket (its closing bracket is at the guide).
 	st.Options.Guides.BracketPairsHorizontal = BracketGuidesActive
+	st.Model.views.Notify()
 	frame()
 	if g, want := got(), []hz{{2, bgBottom, 8 * colW, xAt(2, brace(2)), true}}; !near(g, want) {
 		t.Errorf("active: %v, want %v", g, want)
@@ -260,6 +263,7 @@ func TestBracketGuidesHorizontal(t *testing.T) {
 	// "true": every pair, and the single-line pair y(1) between its
 	// brackets ("()" in "f()" is empty: nothing to draw).
 	st.Options.Guides.BracketPairsHorizontal = BracketGuidesOn
+	st.Model.views.Notify()
 	frame()
 	y0 := strings.Index(snap.Line(3), "(")
 	want := []hz{
@@ -273,6 +277,7 @@ func TestBracketGuidesHorizontal(t *testing.T) {
 	}
 	// "false": none.
 	st.Options.Guides.BracketPairsHorizontal = BracketGuidesOff
+	st.Model.views.Notify()
 	frame()
 	if g := got(); len(g) != 0 {
 		t.Errorf("false: %v", g)

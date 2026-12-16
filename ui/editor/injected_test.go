@@ -55,6 +55,7 @@ func TestColorInjectedLayout(t *testing.T) {
 	}
 	box := vs.swatches[0].r
 	st.Options.ColorDecorators = false
+	st.Model.views.Notify()
 	h.frame()
 	off := h.vw.rowAt(snap, 0, 0)
 	if len(off.segs) != 1 || len(off.inj) != 0 {

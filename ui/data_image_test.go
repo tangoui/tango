@@ -296,12 +296,12 @@ func TestImagePreviewWheelZoomAboutPointer(t *testing.T) {
 func TestImagePreviewFreeRotation(t *testing.T) {
 	src := imgTestGradient(300, 200)
 	var w *ImageW
-	rotate := 0.0
+	rotate := NewSignal(0.0)
 	d := NewDriver(func(c *Context) {
 		w = Image(c, src).Width(120).Alt("thumb").Preview(true)
-		if rotate != 0 {
-			w.Rotate(rotate)
-			rotate = 0
+		if angle := rotate.Get(c); angle != 0 {
+			w.Rotate(angle)
+			rotate.Set(0)
 		}
 	}, DriverOptions{Width: 800, Height: 600})
 	d.Frame()
@@ -310,7 +310,7 @@ func TestImagePreviewFreeRotation(t *testing.T) {
 	}
 	st := w.st
 	rest := st.imgRect
-	rotate = 30
+	rotate.Set(30)
 	d.Frame()
 	d.Frame()
 	motionShot(t, d, "ImagePreview-rot30")

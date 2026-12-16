@@ -74,6 +74,7 @@ func TestRelativeLineNumbers(t *testing.T) {
 	th := theme.Base("vs")
 	st := NewState(strings.Repeat("x\n", 30), "a.txt", th)
 	st.Options.LineNumbers = LineNumbersRelative
+	st.Model.views.Notify()
 	d, vw := viewDriver(st, 300, 300, nil)
 	st.MoveCaret(st.Snapshot().LineStart(5), false)
 	d.Frame()
@@ -92,6 +93,7 @@ func TestRelativeLineNumbers(t *testing.T) {
 		t.Errorf("lines 3 and 4 drawn alike (%d)", ink(3))
 	}
 	st.Options.LineNumbers = LineNumbersInterval
+	st.Model.views.Notify()
 	img = d.Frame()
 	ink = func(i int) int { return countTinted(img, row(i), bg, fg) }
 	if ink(3) != 0 || ink(9) == 0 {
@@ -135,6 +137,7 @@ func TestRenderWhitespaceModes(t *testing.T) {
 	th := theme.Base("vs")
 	st := NewState("a    b", "a.txt", th)
 	st.Options.RenderWhitespace = RenderWhitespaceAll
+	st.Model.views.Notify()
 	d, vw := viewDriver(st, 300, 100, nil)
 	d.Frame()
 	img := d.Frame()
@@ -144,6 +147,7 @@ func TestRenderWhitespaceModes(t *testing.T) {
 	ws := defaultColor(th, "editorWhitespace.foreground")
 	marked := countDiffering(img, area, bg)
 	st.Options.RenderWhitespace = RenderWhitespaceNone
+	st.Model.views.Notify()
 	img = d.Frame()
 	plain := countDiffering(img, area, bg)
 	if marked <= plain {
@@ -283,6 +287,7 @@ func TestControlCharacters(t *testing.T) {
 		t.Error("control characters have no dark red background")
 	}
 	st.Options.RenderControlCharacters = false
+	st.Model.views.Notify()
 	img = d.Frame()
 	if n := countColor(img, area, controlBG); n != 0 {
 		t.Errorf("renderControlCharacters off: %d dark red pixels", n)
@@ -293,6 +298,7 @@ func TestPadding(t *testing.T) {
 	goText(t)
 	st := NewState(strings.Repeat("line\n", 50), "a.txt", theme.Base("vs"))
 	st.Options.Padding = PaddingOptions{Top: 20, Bottom: 5}
+	st.Model.views.Notify()
 	d, vw := viewDriver(st, 300, 200, nil)
 	d.Frame()
 	v := &st.Viewport
@@ -320,6 +326,7 @@ func TestPadding(t *testing.T) {
 	}
 	// Removing the padding keeps the view at the top.
 	st.Options.Padding = PaddingOptions{}
+	st.Model.views.Notify()
 	d.Frame()
 	if v.TopLine != 0 || v.OffsetY != 0 {
 		t.Errorf("padding removed: %d %v", v.TopLine, v.OffsetY)

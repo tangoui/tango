@@ -40,10 +40,11 @@ func navEl(c *Context) bool { return c.Theme.Flavor == theme.Element }
 // Animated scrolling of a scroll container.
 
 type navScrollTween struct {
-	from, to float64
-	start    time.Time
-	dur      time.Duration
-	active   bool
+	from, to  float64
+	start     time.Time
+	dur       time.Duration
+	active    bool
+	settledAt uint64
 }
 
 // navScrollTo starts a smooth vertical scroll of container id to y.
@@ -62,6 +63,9 @@ func navScrollTo(c *Context, id ID, y float32, dur time.Duration) {
 func navScrollStep(c *Context, id ID) {
 	tw := state[navScrollTween](c, hashID(id, "scroll-tween"), nil)
 	if !tw.active {
+		if tw.settledAt != 0 && tw.settledAt == c.frameSeq {
+			c.transitioning = true // observe the settled scroll geometry next frame
+		}
 		return
 	}
 	s := scrollStateOf(c, id)
@@ -73,6 +77,8 @@ func navScrollStep(c *Context, id ID) {
 	if c.still() || t >= 1 { // reduced motion: jump
 		s.off.Y = tw.to
 		tw.active = false
+		tw.settledAt = c.frameSeq
+		c.transitioning = true
 		c.touch()
 		return
 	}

@@ -121,17 +121,22 @@ func TestStyleRunsMemoMatchesFresh(t *testing.T) {
 			dark = !dark
 			if dark {
 				st.Theme = theme.Base("vs-dark")
+				st.Model.views.Notify()
 			} else {
 				st.Theme = theme.Base("vs")
+				st.Model.views.Notify()
 			}
 		case 8:
 			if st.Options.FontSize == 12 {
 				st.Options.FontSize = 16
+				st.Model.views.Notify()
 			} else {
 				st.Options.FontSize = 12
+				st.Model.views.Notify()
 			}
 		case 9:
 			st.Options.RenderControlCharacters = !st.Options.RenderControlCharacters
+			st.Model.views.Notify()
 		default:
 			snap := st.Snapshot()
 			line := 3 + r.IntN(20)

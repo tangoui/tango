@@ -165,6 +165,7 @@ func TestCopyCutEmptySelectionLine(t *testing.T) {
 
 	// emptySelectionClipboard off: a caret copies and cuts nothing.
 	st.Options.EmptySelectionClipboard = false
+	st.Model.views.Notify()
 	ed.SetClipboard("keep")
 	st.SetSelections(carets(1))
 	ed.Frame()
@@ -179,6 +180,7 @@ func TestCopyCutEmptySelectionLine(t *testing.T) {
 		t.Errorf("empty primary with emptySelectionClipboard off: clipboard %q text %q", ed.Clipboard(), text())
 	}
 	st.Options.EmptySelectionClipboard = true
+	st.Model.views.Notify()
 
 	// Through the keys.
 	setDoc(st, "one\ntwo\nthree")

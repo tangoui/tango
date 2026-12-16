@@ -134,8 +134,10 @@ func TestProTableVirtualPassthrough(t *testing.T) {
 
 func TestEditableProTableVirtual(t *testing.T) {
 	rows := v3Rows(2000)
+	edits := NewSignal(0)
 	var e *EditableProTableW[b4dRow]
 	d := pro3Driver(b4dAnt, 900, 700, func(c *Context) {
+		_ = edits.Get(c)
 		e = EditableProTable(c, b4dCols(), &rows).RowKey(func(r b4dRow) string { return r.ID }).ScrollY(300).Virtual().Show()
 	})
 	if got := countKind(d.r.c.root, "row:"); got < 5 || got > 20 {
@@ -143,6 +145,7 @@ func TestEditableProTableVirtual(t *testing.T) {
 	}
 	// Data is read live: an in-place edit shows on the next frame.
 	rows[1].Name = "Changed"
+	edits.Set(1)
 	d.Settle()
 	if !pro3HasText(d, "Changed") {
 		t.Fatal("in-place edit of a row not shown")
@@ -437,28 +440,30 @@ func TestRowEditorTableVirtualTypingReveals(t *testing.T) {
 // frame while the data stays the same; it is found again once its row
 // comes back (the row count changes) or the table's Revision changes.
 func TestTableKeepMissNotRescanned(t *testing.T) {
-	keys := make([]string, 2000)
-	for i := range keys {
-		keys[i] = "k" + strconv.Itoa(i)
+	keys := NewSignal(make([]string, 2000))
+	for i := range keys.Peek() {
+		keys.Peek()[i] = "k" + strconv.Itoa(i)
 	}
 	edit := NewSignal[[]string]([]string{"gone"})
-	var rev uint64
+	rev := NewSignal(uint64(0))
 	calls := 0
 	d := tblDriver(func(c *Context) {
-		cols := []TableColumn{{Key: "name", Title: "Name", Width: 200, Text: func(i int) string { return keys[i] }}}
-		tw := Table(c, cols, len(keys)).RowKey(func(i int) string { calls++; return keys[i] }).
-			EditableRows(edit).Revision(rev).ScrollY(300)
+		rows := keys.Get(c)
+		cols := []TableColumn{{Key: "name", Title: "Name", Width: 200, Text: func(i int) string { return rows[i] }}}
+		tw := Table(c, cols, len(rows)).RowKey(func(i int) string { calls++; return rows[i] }).
+			EditableRows(edit).Revision(rev.Get(c)).ScrollY(300)
 		tw.keepEdit = true // as EditableProTable's ScrollY sets it
 		tw.Show()
 	})
 	d.Frame()
 	calls = 0
+	keys.Set(keys.Peek())
 	d.Frame()
-	if calls >= len(keys) {
-		t.Fatalf("a steady frame called RowKey %d times for a missing edited key (a scan of all %d rows)", calls, len(keys))
+	if calls >= len(keys.Peek()) {
+		t.Fatalf("a steady frame called RowKey %d times for a missing edited key (a scan of all %d rows)", calls, len(keys.Peek()))
 	}
 	// The row comes back at the end: found (and kept out of view).
-	keys = append(keys, "gone")
+	keys.Set(append(keys.Peek(), "gone"))
 	d.Frame()
 	if v3Node(d.r.c.root, "row:gone") == nil {
 		t.Fatal("the edited row was not found once it was added")
@@ -466,12 +471,13 @@ func TestTableKeepMissNotRescanned(t *testing.T) {
 	// Re-keyed in place at the same row count: found after Revision.
 	edit.Set([]string{"renamed"})
 	d.Frame()
-	keys[len(keys)-1] = "renamed"
+	keys.Peek()[len(keys.Peek())-1] = "renamed"
+	keys.Set(keys.Peek())
 	d.Frame()
 	if v3Node(d.r.c.root, "row:renamed") != nil {
 		t.Fatal("documented: a key appearing in place is found only once the row count or Revision changes")
 	}
-	rev++
+	rev.Set(1)
 	d.Frame()
 	if v3Node(d.r.c.root, "row:renamed") == nil {
 		t.Fatal("the edited row was not found after a Revision change")

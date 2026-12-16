@@ -31,7 +31,7 @@ type iconNote struct {
 	mirrored      bool
 	rtl           bool      // the scope being painted lays out right to left
 	r             geom.Rect // in paint space (the space of node.abs)
-	pass          uint64    // build pass the draw belongs to
+	frame         uint64    // frame the draw belongs to
 	unmirroredDir bool      // directional, unmirrored, in an RTL scope
 }
 
@@ -43,12 +43,12 @@ type iconRecorder struct {
 
 func (rec *iconRecorder) note(name string, directional, mirrored bool, r geom.Rect) {
 	c := rec.c
-	if len(rec.notes) > 0 && rec.notes[0].pass != c.pass {
+	if len(rec.notes) > 0 && rec.notes[0].frame != c.frameSeq {
 		rec.notes = rec.notes[:0] // a new frame: keep only the latest one
 	}
 	rtl := c.IsRTL()
 	rec.notes = append(rec.notes, iconNote{name: name, directional: directional, mirrored: mirrored, rtl: rtl,
-		r: r, pass: c.pass, unmirroredDir: directional && !mirrored && rtl})
+		r: r, frame: c.frameSeq, unmirroredDir: directional && !mirrored && rtl})
 }
 
 // recordIcons installs a fresh icon recorder on d's display list and
@@ -89,7 +89,7 @@ func (v IconViolation) String() string {
 func (c *Context) iconViolations(rec *iconRecorder) (out []IconViolation, skipped int) {
 	seen := map[iconNote]bool{}
 	for _, nt := range rec.notes {
-		if !nt.unmirroredDir || nt.pass != c.pass || seen[nt] {
+		if !nt.unmirroredDir || nt.frame != c.frameSeq || seen[nt] {
 			continue
 		}
 		seen[nt] = true
@@ -139,7 +139,7 @@ func (c *Context) iconNode(r geom.Rect) *node {
 				return d
 			}
 		}
-		if n.drawn == c.pass && n.abs.Contains(p) {
+		if n.drawn == c.frameSeq && n.abs.Contains(p) {
 			return n
 		}
 		return nil

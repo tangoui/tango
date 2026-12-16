@@ -88,6 +88,8 @@ type Runner struct {
 	hitScale       float32 // scale of the last frame's hit rectangles
 	renderSize     geom.Size
 	renderScale    float32
+	lastLocale     *Locale
+	globalSchedule scopeSchedule
 	closed         atomic.Bool // read by Post from any goroutine
 	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
 	sigPending     atomic.Bool
@@ -420,9 +422,9 @@ func (r *Runner) Frame() error {
 	invalidated, animatingAtStart := r.invalidated.Swap(false), r.Animating()
 	inferDamage := invalidated || animatingAtStart || sigPending
 	oldWake := c.wakeAt
-	c.animating, c.transitioning = false, false
-	c.wakeAt = time.Time{}
+	c.useSchedule(scopeSchedule{})
 	host, a11yOn := r.accessibilityOn()
+	a11yChanged := c.a11yOn != a11yOn
 	if !a11yOn && r.a11yTree != nil {
 		r.a11yTree, c.a11yNodes, c.a11yParent = nil, nil, nil
 	}
@@ -438,16 +440,37 @@ func (r *Runner) Frame() error {
 	if traceBuild || r.measureBuild {
 		buildStart = time.Now()
 	}
-	envChanged := c.root == nil || oldSize != c.size || oldScale != r.uiScale ||
-		oldRenderScale != r.renderScale || oldSafe != c.safe.cur || oldKeyboard != c.kb.cur ||
-		c.Theme != c.envRoot.th || c.envRoot.rtl != resolveRTL(DirAuto, nil) || c.kb.pending
-	fullBuild := !(sigPending || scheduled || had) || invalidated ||
-		had && !c.hasChildScopes() || animatingAtStart && !scheduled || envChanged
+	loc := defaultLocaleNow()
+	fullBuild := c.root == nil || invalidated || a11yChanged || c.Theme != c.envRoot.th ||
+		c.envRoot.rtl != resolveRTL(DirAuto, nil) || r.lastLocale != loc
+	r.lastLocale = loc
 	r.beginPurityFrame(!fullBuild)
 	if fullBuild {
 		r.markAllDirty()
-	} else if scheduled {
-		c.rootScope.dirtyWhenScheduled(c.now)
+	} else {
+		var changed inputReads
+		if oldSize != c.size {
+			changed |= readSize
+		}
+		if oldRenderScale != r.renderScale {
+			changed |= readScale
+		}
+		if oldSafe != c.safe.cur {
+			changed |= readSafeArea
+		}
+		if oldKeyboard != c.kb.cur || c.kb.pending {
+			changed |= readKeyboard
+		}
+		c.dirtyReaders(changed)
+		if scheduled {
+			c.rootScope.dirtyWhenScheduled(c.now)
+			if r.globalSchedule.due(c.now) {
+				c.rootScope.obs.MarkDirty()
+			}
+		}
+		if had && !c.hasChildScopes() {
+			c.rootScope.obs.MarkDirty()
+		}
 	}
 	built := false
 	rounds := 0
@@ -461,7 +484,7 @@ func (r *Runner) Frame() error {
 		rounds++
 		if had {
 			if len(c.roundScopes) == 0 {
-				r.markAllDirty()
+				c.rootScope.obs.MarkDirty()
 			} else {
 				for _, scope := range c.roundScopes {
 					scope.obs.MarkDirty()
@@ -489,7 +512,7 @@ func (r *Runner) Frame() error {
 		c.escClaim.next = c.escClaim.cur
 		c.backNext = c.backClaimed
 	}
-	c.mergeScopeSchedules()
+	c.mergeScopeSchedules(r.globalSchedule)
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
 		// retained pointer for the new frame, even if it did not move.
@@ -610,7 +633,13 @@ func (r *Runner) clearFrameInput() {
 
 func (r *Runner) processEvents() bool {
 	c := r.c
-	had := len(r.queue) > 0
+	had := false
+	for _, e := range r.queue {
+		if _, windowFocus := e.(input.WindowFocus); !windowFocus {
+			had = true
+			break
+		}
+	}
 	r.queue = r.expandTouches(r.queue) // touch.go: route fingers, emulate the pointer
 	r.queue = r.imeEdits(r.queue)      // textstate.go: TextEdit for widgets that know only keys
 	for _, e := range r.queue {
@@ -781,6 +810,9 @@ func (r *Runner) processEvent(e input.Event) {
 		c.ime.edits = append(c.ime.edits, ev)
 		c.events = append(c.events, ev)
 	case input.WindowFocus:
+		if c.winBlurred == ev.Focused {
+			c.dirtyReaders(readWindowFocus)
+		}
 		c.winBlurred = !ev.Focused
 		c.shortcutBlurred = c.shortcutBlurred || !ev.Focused
 		if !ev.Focused {
@@ -857,15 +889,10 @@ func (r *Runner) buildRoot() {
 	c.root.id = s.ns
 	c.root.rs = s
 	c.root.ln.Ref = c.root
-	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.stampEnv(c.root)
 	c.cur, c.scope = c.root, c.root.id
 	r.page(c)
 	c.finishScopeSchedule(s, previousSchedule, false)
-	if !c.hasChildScopes() {
-		c.mergeScopeSchedules()
-		s.schedule = scopeSchedule{}
-	}
 	r.finishBuild()
 }
 
@@ -880,8 +907,11 @@ func (r *Runner) finishBuild() {
 	}
 	runDeferred()
 	c.recording = nil
+	previousSchedule := c.takeSchedule()
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
+	r.globalSchedule = c.takeSchedule()
+	c.useSchedule(previousSchedule)
 	c.checkShown()
 }
 
@@ -899,6 +929,7 @@ func link(n *node) {
 func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	start := wintrace.Stamp()
 	c := r.c
+	c.frameSeq++
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
 	r.list.Ops = c.fp.fpBegin(r.list.Ops)
 	r.list.Background = c.Theme.BgLayout
@@ -909,6 +940,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
 	clear(c.owner)
+	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	link(c.root)
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
@@ -979,7 +1011,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.keepFocusIn++
 		defer func() { c.keepFocusIn-- }()
 	}
-	n.drawn, n.scr = c.pass, c.screenRect(r)
+	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
 	fi := c.fpOpen(n, r, clip, len(l.Ops))
 	if n.opacity > 0 {
@@ -1187,6 +1219,8 @@ func (r *Runner) afterFrame() {
 			r.wakeSignals()
 		}
 	} else if focusChanged || c.focus != oldFocus || c.hot != oldHot {
+		c.rootScope.obs.MarkDirty()
+		r.wakeSignals()
 		c.animating = true
 	}
 	// Cursor.
@@ -1220,10 +1254,10 @@ func (r *Runner) afterFrame() {
 		}
 	}
 	if r.Animating() {
-		r.schedPending.Store(c.hasChildScopes())
+		r.schedPending.Store(true)
 		r.win.InvalidateAt(c.now.Add(16 * time.Millisecond))
 	} else if !c.wakeAt.IsZero() {
-		r.schedPending.Store(c.hasChildScopes())
+		r.schedPending.Store(true)
 		r.win.InvalidateAt(c.wakeAt)
 	}
 }

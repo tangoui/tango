@@ -10,6 +10,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // fpHost runs a page through a gpu.Renderer on a cpuexec.Device in strict
@@ -47,12 +48,9 @@ func (h *fpHost) frame() bool {
 // declarer is a widget that declares damage for its own area every frame
 // (the way a code editor's caret does), which makes every frame partial.
 func declarer(c *Context) {
-	Div(c, layout.Size(40, 20)).Bg(c.Theme.Primary.Base)
-	if r, ok := c.RectOf(c.lastID()); ok {
+	Div(c, layout.Size(40, 20)).Bg(c.Theme.Primary.Base).Paint(func(_ *paint.List, r geom.Rect) {
 		c.Damage(r)
-	} else {
-		c.Damage(geom.Rect{W: 40, H: 20})
-	}
+	})
 }
 
 // lastID is the ID of the node built last under the current parent.
@@ -65,13 +63,13 @@ func (c *Context) lastID() ID {
 // frame; a Text elsewhere changes without declaring. Its old and new rects
 // are damaged and the partial frame equals a full redraw.
 func TestFingerprintStatusBar(t *testing.T) {
-	status := "Ln 1, Col 1"
+	status := NewSignal("Ln 1, Col 1")
 	var textID ID
 	page := func(c *Context) {
 		Column(c, func() {
 			declarer(c)
 			Div(c, layout.H(100))
-			tx := Text(c, status)
+			tx := Text(c, status.Get(c))
 			textID = tx.n.id
 		})
 	}
@@ -79,7 +77,7 @@ func TestFingerprintStatusBar(t *testing.T) {
 	h.frame()
 	h.frame()
 	for i := 2; i < 8; i++ {
-		status = fmt.Sprintf("Ln %d, Col %d", i*7, i*13)
+		status.Set(fmt.Sprintf("Ln %d, Col %d", i*7, i*13))
 		if !h.frame() {
 			t.Fatalf("frame %d not partial", i)
 		}
@@ -101,10 +99,10 @@ func TestFingerprintStatusBar(t *testing.T) {
 // its widget declared adds no damage beyond the declaration (the frame
 // stays as small as declared).
 func TestFingerprintInsideDeclaration(t *testing.T) {
-	red := false
+	red := NewSignal(false)
 	page := func(c *Context) {
 		col := c.Theme.Primary.Base
-		if red {
+		if red.Get(c) {
 			col = c.Theme.Error.Base
 		}
 		Div(c, layout.Size(40, 40)).Bg(col)
@@ -114,7 +112,7 @@ func TestFingerprintInsideDeclaration(t *testing.T) {
 	h.frame()
 	h.frame()
 	for i := range 3 {
-		red = !red
+		red.Set(!red.Peek())
 		if !h.frame() {
 			t.Fatalf("frame %d not partial", i)
 		}
@@ -127,11 +125,11 @@ func TestFingerprintInsideDeclaration(t *testing.T) {
 // TestFingerprintNodeAddedRemoved: a node that appears or vanishes without
 // a declaration is damaged.
 func TestFingerprintNodeAddedRemoved(t *testing.T) {
-	show := false
+	show := NewSignal(false)
 	box := geom.Rect{X: 100, Y: 100, W: 60, H: 30}
 	page := func(c *Context) {
 		declarer(c)
-		if show {
+		if show.Get(c) {
 			Div(c, layout.Abs(box.X, box.Y, layout.Unset, layout.Unset), layout.Size(box.W, box.H)).Bg(c.Theme.Error.Base)
 		}
 	}
@@ -139,7 +137,7 @@ func TestFingerprintNodeAddedRemoved(t *testing.T) {
 	h.frame()
 	h.frame()
 	for i, s := range []bool{true, false, true, false} {
-		show = s
+		show.Set(s)
 		if !h.frame() {
 			t.Fatalf("step %d not partial", i)
 		}
@@ -152,17 +150,17 @@ func TestFingerprintNodeAddedRemoved(t *testing.T) {
 // TestFingerprintMovedNode: a node that moves (layout change) without a
 // declaration is damaged at both places.
 func TestFingerprintMovedNode(t *testing.T) {
-	top := float32(40)
+	top := NewSignal(float32(40))
 	page := func(c *Context) {
 		declarer(c)
-		Div(c, layout.Abs(100, top, layout.Unset, layout.Unset), layout.Size(50, 20)).Bg(c.Theme.Success.Base)
+		Div(c, layout.Abs(100, top.Get(c), layout.Unset, layout.Unset), layout.Size(50, 20)).Bg(c.Theme.Success.Base)
 	}
 	h := newFPHost(t, page, geom.Size{W: 320, H: 200})
 	h.frame()
 	h.frame()
 	for _, y := range []float32{90, 140, 10} {
-		old := geom.Rect{X: 100, Y: top, W: 50, H: 20}
-		top = y
+		old := geom.Rect{X: 100, Y: top.Peek(), W: 50, H: 20}
+		top.Set(y)
 		if !h.frame() {
 			t.Fatalf("move to %v not partial", y)
 		}
@@ -179,25 +177,27 @@ func TestFingerprintMovedNode(t *testing.T) {
 func TestFingerprintPureScroll(t *testing.T) {
 	view := geom.Rect{W: 300, H: 200}
 	var st *scrollState
-	var prev float64
-	label := "row 7"
+	type offsets struct{ previous, next float64 }
+	offset := NewSignal(offsets{})
+	label := NewSignal("row 7")
 	page := func(c *Context) {
 		declarer(c)
 		sb := Scroll(c, func() {
 			for i := range 40 {
 				Row(c, func() {
 					if i == 7 {
-						Text(c, label)
+						Text(c, label.Get(c))
 					} else {
 						Text(c, fmt.Sprintf("row %d", i))
 					}
 				}, layout.H(24)).Bg(c.Theme.BgContainer)
 			}
 			if st != nil {
-				c.ScrollShift(view, geom.Point{Y: float32(prev - st.off.Y)})
+				c.ScrollShift(view, geom.Point{Y: float32(offset.Get(c).previous - offset.Get(c).next)})
 			}
 		}, layout.Abs(0, 0, layout.Unset, layout.Unset), layout.Size(view.W, view.H))
 		st = sb.s
+		st.off.Y = offset.Get(c).next
 	}
 	// The renderer merges the scrollbar strip with the exposed strip
 	// into the whole region; a large window keeps that under half the
@@ -206,8 +206,7 @@ func TestFingerprintPureScroll(t *testing.T) {
 	h.frame()
 	h.frame()
 	scroll := func(dy float64) {
-		prev = st.off.Y
-		st.off.Y += dy
+		offset.Set(offsets{st.off.Y, st.off.Y + dy})
 		if !h.frame() {
 			d, sc := hints(h.r)
 			t.Fatalf("scroll %v not partial: %v %v", dy, d, sc)
@@ -225,7 +224,7 @@ func TestFingerprintPureScroll(t *testing.T) {
 		}
 	}
 	// Row 7 changes its text while scrolling.
-	label = "row seven"
+	label.Set("row seven")
 	scroll(5)
 	dam, _ := hints(h.r)
 	if !touches(dam, geom.Rect{X: 20, Y: 7*24 - float32(st.off.Y) + 4, W: 10, H: 10}) {
@@ -266,13 +265,13 @@ func TestFingerprintHoverAndAnimation(t *testing.T) {
 // TestFingerprintNoHintsNoHashing: frames without hints only record; the
 // first partial frame after them hashes the last frame lazily.
 func TestFingerprintNoHintsNoHashing(t *testing.T) {
-	declare := false
-	text := "a"
+	declare := NewSignal(false)
+	text := NewSignal("a")
 	page := func(c *Context) {
-		if declare {
+		if declare.Get(c) {
 			c.Damage(geom.Rect{W: 4, H: 4})
 		}
-		Column(c, func() { Text(c, text) }, layout.Abs(50, 50, layout.Unset, layout.Unset))
+		Column(c, func() { Text(c, text.Get(c)) }, layout.Abs(50, 50, layout.Unset, layout.Unset))
 	}
 	h := newFPHost(t, page, geom.Size{W: 200, H: 100})
 	h.frame()
@@ -280,7 +279,8 @@ func TestFingerprintNoHintsNoHashing(t *testing.T) {
 	if h.r.c.fp.prevHashed {
 		t.Fatal("a frame without hints hashed its records")
 	}
-	declare, text = true, "b" // first hinted frame after an unhinted one
+	declare.Set(true) // first hinted frame after an unhinted one
+	text.Set("b")
 	if !h.frame() {
 		t.Fatal("not partial")
 	}

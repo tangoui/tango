@@ -134,27 +134,9 @@ func (b *Box) ScrollShift(r geom.Rect, d geom.Point) {
 // UI thread only, during the page build or paint.
 func (c *Context) WakeAtDamaged(t time.Time) {
 	c.checkThread()
-	w := c.declaredWake()
-	if w.at.IsZero() || t.Before(w.at) {
-		w.at = t
+	if c.wakeAtDamaged.IsZero() || t.Before(c.wakeAtDamaged) {
+		c.wakeAtDamaged = t
 	}
-}
-
-// declaredWake holds the frame's WakeAtDamaged requests. It lives in
-// c.states under declaredWakeID: Context's fields are declared in
-// context.go, which this file does not own.
-type declaredWake struct{ at time.Time }
-
-var declaredWakeID = hashID("ui.damage", "WakeAtDamaged")
-
-func (c *Context) declaredWake() *declaredWake {
-	e := c.states[declaredWakeID]
-	if e == nil {
-		e = &stateEntry{v: &declaredWake{}}
-		c.states[declaredWakeID] = e
-	}
-	e.seen = c.pass
-	return e.v.(*declaredWake)
 }
 
 // beginDamage resets the hints at the start of a frame.
@@ -163,9 +145,6 @@ func (c *Context) beginDamage() {
 	c.shifts = c.shifts[:0]
 	c.staleShifts = c.staleShifts[:0]
 	c.declared = false
-	if e := c.states[declaredWakeID]; e != nil {
-		e.v.(*declaredWake).at = time.Time{}
-	}
 }
 
 // stashShifts sets aside the ScrollShift calls of a build pass that is
@@ -200,11 +179,8 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	// c.wakeAt holds the WakeAt timers only: the WakeAtDamaged ones join
 	// it now, for the host, after the check above left them out.
 	s.now, s.timed, s.wakeAt = c.now, c.animating, c.wakeAt
-	if e := c.states[declaredWakeID]; e != nil {
-		e.seen = c.pass // kept while in use (afterFrame drops idle states)
-		if w := e.v.(*declaredWake); !w.at.IsZero() {
-			c.WakeAt(w.at)
-		}
+	if !c.wakeAtDamaged.IsZero() {
+		c.WakeAt(c.wakeAtDamaged)
 	}
 
 	paintHints, unsafe, blur := scanDamageOps(r.list.Ops, c.fp.ownedImages)
@@ -270,7 +246,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	}
 	clear(s.next)
 	for _, o := range c.overlays {
-		if o.root.drawn == c.pass {
+		if o.root.drawn == c.frameSeq {
 			s.next[o.root.id] = o.root.scr
 		}
 	}
@@ -632,7 +608,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	// The scrolled pixels are the content (for a scroll container, its
 	// children); it must have been laid out and painted in this pass and
 	// overlap the region.
-	if content.drawn != c.pass {
+	if content.drawn != c.frameSeq {
 		return nil, false
 	}
 	ancestor := map[*node]bool{}
@@ -645,7 +621,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	if content.scroll != nil {
 		seen := false
 		for _, k := range content.kids {
-			if k.drawn == c.pass && !k.scr.Intersect(r).Empty() {
+			if k.drawn == c.frameSeq && !k.scr.Intersect(r).Empty() {
 				seen = true
 			}
 		}
@@ -671,7 +647,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	ok := true
 	var walk func(n *node)
 	walk = func(n *node) {
-		if !ok || n.drawn != c.pass {
+		if !ok || n.drawn != c.frameSeq {
 			return // culled subtrees paint nothing
 		}
 		switch {

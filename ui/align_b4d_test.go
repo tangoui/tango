@@ -420,11 +420,11 @@ func TestCellEditorTableAsyncCancelAndProgrammaticRestrictions(t *testing.T) {
 	rows := b4dRows()
 	var w *CellEditorTableW[b4dRow]
 	var done func(string)
-	disabled := false
+	disabled := NewSignal(false)
 	d := pro3Driver(b4dAnt, 900, 500, func(c *Context) {
 		cols := b4dCols()
 		cols[0].Editor.AsyncValidate = func(_ any, cb func(string)) { done = cb }
-		Disabled(c, disabled, func() {
+		Disabled(c, disabled.Get(c), func() {
 			w = CellEditorTable(c, cols, &rows).RowKey(func(r b4dRow) string { return r.ID }).RowEditable(func(r b4dRow) bool { return r.ID != "b" }).Show()
 		})
 	})
@@ -446,7 +446,7 @@ func TestCellEditorTableAsyncCancelAndProgrammaticRestrictions(t *testing.T) {
 	if k, _ := w.EditingCell(); k != "" || rows[0].Name != "Alice" {
 		t.Fatal("late validator leaked cancelled draft")
 	}
-	disabled = true
+	disabled.Set(true)
 	d.Settle()
 	w.Edit("a", "name")
 	d.Settle()

@@ -141,6 +141,7 @@ func TestEnvProviderStableAcrossFrames(t *testing.T) {
 		})
 	}, DriverOptions{Width: 100, Height: 100})
 	d.Frame()
+	d.r.Invalidate()
 	d.Frame()
 	if len(seen) < 2 || seen[0] != seen[len(seen)-1] {
 		t.Fatalf("env not cached across frames: %v", seen)
@@ -414,6 +415,7 @@ func TestEnvNestedComponents(t *testing.T) {
 		rootTok = c.Token().Button.PaddingInline
 	}, DriverOptions{Width: 200, Height: 200})
 	d.Frame()
+	d.r.Invalidate()
 	d.Frame()
 	if innerB != 30 || innerP != 30 {
 		t.Errorf("inner PaddingInline build=%v paint=%v, want 30", innerB, innerP)

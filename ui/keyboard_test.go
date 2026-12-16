@@ -7,6 +7,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 type keyboardWin struct {
@@ -36,8 +37,7 @@ func TestKeyboardInset(t *testing.T) {
 	var got geom.Insets
 	page := func(c *Context) {
 		got = c.KeyboardInset()
-		Div(c, layout.Size(100, 40))
-		c.Damage(smallDamage)
+		Div(c, layout.Size(100, 40)).Paint(func(*paint.List, geom.Rect) { c.Damage(smallDamage) })
 	}
 	w := &keyboardWin{damageWin: *newWin()}
 	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})
@@ -254,13 +254,13 @@ func TestKeyboardAvoidFocusChange(t *testing.T) {
 func TestScrollIntoViewInset(t *testing.T) {
 	p := &formPage{rows: 20, fields: []int{11}}
 	var ok bool
-	ask := false
+	ask := NewSignal(false)
 	in := geom.Insets{Bottom: 400} // visible: window y < 444
 	d := NewDriver(func(c *Context) {
 		p.build(c)
-		if ask {
+		if ask.Get(c) {
 			ok = c.ScrollIntoViewInset(p.scroll, p.ids[0], in)
-			ask = false
+			ask.Set(false)
 		}
 	}, DriverOptions{Width: 390, Height: 844})
 	d.Frame()
@@ -268,7 +268,7 @@ func TestScrollIntoViewInset(t *testing.T) {
 	if fr := d.r.c.rects[p.ids[0]]; fr.Bottom() <= 444 {
 		t.Fatalf("setup: field %v already visible", fr)
 	}
-	ask = true
+	ask.Set(true)
 	d.Frame()
 	d.Frame()
 	if !ok {

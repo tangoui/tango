@@ -20,10 +20,10 @@ import (
 func TestDataVersionAutoComplete(t *testing.T) {
 	opts := v1Opts(500)
 	val := NewSignal[string]("")
-	ver := 0
+	ver := NewSignal(0)
 	var w *AutoCompleteW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = AutoComplete(c, val, opts).Width(160).DataVersion(ver) }, layout.Pad(20))
+		Column(c, func() { w = AutoComplete(c, val, opts).Width(160).DataVersion(ver.Get(c)) }, layout.Pad(20))
 	})
 	d.Frame()
 	d.Click(v1Center(d, w.in.ed.id))
@@ -38,7 +38,7 @@ func TestDataVersionAutoComplete(t *testing.T) {
 	if v1Built(d, "ms-option", "option-4 joined") != nil {
 		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
 	}
-	ver++
+	ver.Set(ver.Peek() + 1)
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") == nil {
@@ -57,7 +57,7 @@ func TestDataVersionAutoComplete(t *testing.T) {
 	if got := d.r.c.rects[w.listID].W; got != width {
 		t.Fatalf("without a DataVersion change the width changed: %v, was %v", got, width)
 	}
-	ver++
+	ver.Set(ver.Peek() + 1)
 	d.Frame()
 	d.Settle()
 	if got := d.r.c.rects[w.listID].W; got <= width {
@@ -68,9 +68,9 @@ func TestDataVersionAutoComplete(t *testing.T) {
 func TestDataVersionMentions(t *testing.T) {
 	opts := v1Opts(500)
 	val := NewSignal[string]("@option-4")
-	ver := 0
+	ver := NewSignal(0)
 	d := driver(func(c *Context) {
-		Column(c, func() { Mentions(c, val, opts).Width(240).Open().DataVersion(ver) }, layout.Pad(20))
+		Column(c, func() { Mentions(c, val, opts).Width(240).Open().DataVersion(ver.Get(c)) }, layout.Pad(20))
 	})
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got == 0 || got > v1Window {
@@ -82,7 +82,7 @@ func TestDataVersionMentions(t *testing.T) {
 	if v1Built(d, "ms-option", "option-4 joined") != nil {
 		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
 	}
-	ver++
+	ver.Set(ver.Peek() + 1)
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") == nil {
@@ -95,10 +95,10 @@ func TestDataVersionMentions(t *testing.T) {
 // change, and a long label widens the list only then.
 func TestDataVersionCommand(t *testing.T) {
 	items := v1CommandItems(1000)
-	ver := 0
+	ver := NewSignal(0)
 	var w *CommandW
 	d := driver(func(c *Context) {
-		Row(c, func() { w = Command(c, items).DataVersion(ver) }, layout.Pad(10))
+		Row(c, func() { w = Command(c, items).DataVersion(ver.Get(c)) }, layout.Pad(10))
 	})
 	d.Settle()
 	d.Click(v1Center(d, w.in.ed.id))
@@ -116,7 +116,7 @@ func TestDataVersionCommand(t *testing.T) {
 	if slices.Contains(w.visible, 0) {
 		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
 	}
-	ver++
+	ver.Set(ver.Peek() + 1)
 	d.Frame()
 	d.Settle()
 	if !slices.Contains(w.visible, 0) {
@@ -134,7 +134,7 @@ func TestDataVersionCommand(t *testing.T) {
 	if got := d.r.c.rects[w.list].W; got != width {
 		t.Fatalf("without a DataVersion change the width changed: %v, was %v", got, width)
 	}
-	ver++
+	ver.Set(ver.Peek() + 1)
 	d.Frame()
 	d.Settle()
 	if got := d.r.c.rects[w.list].W; got <= width {
@@ -149,15 +149,15 @@ func TestDataVersionCascader(t *testing.T) {
 	for _, panel := range []bool{false, true} {
 		opts := v1CasOpts(400)
 		val := NewSignal[[]string]([]string(nil))
-		ver := 0
+		ver := NewSignal(0)
 		var pw *CascaderPanelW
 		d := driver(func(c *Context) {
 			Column(c, func() {
 				if panel {
-					pw = CascaderPanel(c, val, opts).DataVersion(ver)
+					pw = CascaderPanel(c, val, opts).DataVersion(ver.Get(c))
 					return
 				}
-				Cascader(c, val, opts).Width(240).Open().DataVersion(ver)
+				Cascader(c, val, opts).Width(240).Open().DataVersion(ver.Get(c))
 			}, layout.Pad(10))
 		})
 		boxW := func() float32 {
@@ -184,7 +184,7 @@ func TestDataVersionCascader(t *testing.T) {
 		if got := boxW(); got != width {
 			t.Fatalf("panel=%v: without a DataVersion change the width changed: %v, was %v", panel, got, width)
 		}
-		ver++
+		ver.Set(ver.Peek() + 1)
 		d.Frame()
 		d.Settle()
 		if got := boxW(); got <= width {

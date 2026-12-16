@@ -53,8 +53,8 @@ func TestScrollbarDragBuildsOnlyWhenOffsetChanges(t *testing.T) {
 			}
 			before = d.r.c.pass
 			d.Frame() // a redraw while the pointer is held still
-			if builds := d.r.c.pass - before; builds != 1 {
-				t.Errorf("stationary redraw built %d times, want one", builds)
+			if builds := d.r.c.pass - before; builds != 0 {
+				t.Errorf("stationary redraw built %d times, want zero", builds)
 			}
 			if gotX, gotY := sb.Offset(); gotX != x || gotY != y {
 				t.Errorf("stationary redraw moved the offset from (%v, %v) to (%v, %v)", x, y, gotX, gotY)

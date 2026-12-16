@@ -8,12 +8,12 @@ import (
 )
 
 func TestFooterToolbarUsesCurrentContainerBounds(t *testing.T) {
-	width := float32(300)
+	width := NewSignal(float32(300))
 	var bar *FooterToolbarW
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			bar = FooterToolbar(c).Body(func() { Button(c, "save") })
-		}, layout.W(width), layout.Pad(12), layout.Margin(geom.Insets{Left: 80}))
+		}, layout.W(width.Get(c)), layout.Pad(12), layout.Margin(geom.Insets{Left: 80}))
 	}, DriverOptions{Width: 800, Height: 500})
 	check := func(w, bottom float32) {
 		t.Helper()
@@ -24,7 +24,7 @@ func TestFooterToolbarUsesCurrentContainerBounds(t *testing.T) {
 	}
 	d.Frame()
 	check(276, 500)
-	width = 420
+	width.Set(420)
 	d.Resize(900, 600)
 	d.Frame()
 	check(396, 600)

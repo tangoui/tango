@@ -30,22 +30,22 @@ func TestElementScrollbarTrackAndDrag(t *testing.T) {
 
 func TestScrollPaintedAndMaxOffsets(t *testing.T) {
 	var box *ScrollBox
-	move := false
+	move := NewSignal(false)
 	d := NewDriver(func(c *Context) {
 		box = Scroll(c, func() { Div(c, layout.H(500)) }, layout.H(100))
-		if move {
+		if move.Get(c) {
 			box.ScrollTo(0, 450)
 			if _, y := box.PaintedOffset(); y != 0 {
 				t.Errorf("queued scroll changed painted offset to %v", y)
 			}
-			move = false
+			move.Set(false)
 		}
 	}, DriverOptions{Width: 200, Height: 200})
 	d.Frame()
 	if _, y := box.MaxOffset(); y != 400 {
 		t.Fatalf("maximum offset = %v, want 400", y)
 	}
-	move = true
+	move.Set(true)
 	d.Frame()
 	if _, y := box.PaintedOffset(); y != 400 {
 		t.Fatalf("painted offset = %v, want 400", y)
@@ -120,34 +120,34 @@ func TestScrollAlwaysShowsBars(t *testing.T) {
 func TestScrollIntoViewAndReveal(t *testing.T) {
 	var sb *ScrollBox
 	var ids [40]ID
-	target := -1
+	target := NewSignal(-1)
 	d := driver(func(c *Context) {
 		sb = Scroll(c, func() {
 			for i := range ids {
 				ids[i] = Button(c, fmt.Sprintf("b%d", i)).n.id
 			}
 		}, layout.H(200))
-		if target >= 0 {
-			c.ScrollIntoView(sb.ID(), ids[target])
+		if target.Get(c) >= 0 {
+			c.ScrollIntoView(sb.ID(), ids[target.Get(c)])
 		}
 	})
 	d.Frame()
 	d.Frame()
 	view := d.r.c.rects[sb.ID()]
-	target = 30
+	target.Set(30)
 	d.Settle()
 	d.Frame()
 	r := d.r.c.rects[ids[30]]
 	if r.Y < view.Y-0.5 || r.Bottom() > view.Bottom()+0.5 || !near(r.Bottom(), view.Bottom()) {
 		t.Fatalf("row 30 at %v, view %v", r, view)
 	}
-	target = 2
+	target.Set(2)
 	d.Settle()
 	d.Frame()
 	if r := d.r.c.rects[ids[2]]; !near(r.Y, view.Y) {
 		t.Fatalf("row 2 at %v, view %v", r, view)
 	}
-	target = -1
+	target.Set(-1)
 	sb.Reveal(1000, 20)
 	d.Frame()
 	if _, y := sb.Offset(); y < 1000+20-200-0.5 {
@@ -158,16 +158,16 @@ func TestScrollIntoViewAndReveal(t *testing.T) {
 func TestVirtualListMillionRowsStayExact(t *testing.T) {
 	const n = 1_000_000
 	var w *VirtualListW
-	jump := -1
+	jump := NewSignal(-1)
 	d := driver(func(c *Context) {
 		w = VirtualList(c, n, 33.5, func(i int) { Button(c, fmt.Sprintf("r%d", i)) }).Height(335)
-		if jump >= 0 {
-			w.ScrollToIndex(jump)
-			jump = -1
+		if i := jump.Get(c); i >= 0 {
+			w.ScrollToIndex(i)
+			jump.Set(-1)
 		}
 	})
 	d.Frame()
-	jump = n - 20
+	jump.Set(n - 20)
 	d.Settle()
 	d.Frame()
 	view := d.r.c.rects[w.ID()]

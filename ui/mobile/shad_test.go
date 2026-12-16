@@ -211,15 +211,15 @@ func TestShadcnSwitchAndStepper(t *testing.T) {
 	on := ui.NewSignal[bool](false)
 	v := ui.NewSignal[float64](1.0)
 	var cell, st ui.ID
-	var cr, sr geom.Rect
 	d := shadPhone(func(c *ui.Context) {
 		cell = Cell(c, "Wi-Fi").Switch(on).ID()
 		ui.Row(c, func() { st = Stepper(c, v).Max(2).A11yLabel("qty").b.ID() })
-		cr, _ = c.RectOf(cell)
-		sr, _ = c.RectOf(st)
 	}, false, false)
 	d.Frame()
 	d.Frame()
+	c := d.Runner().Context()
+	cr, _ := c.RectOf(cell)
+	sr, _ := c.RectOf(st)
 	th := NewTheme(theme.Shadcn(), Shadcn)
 	if sr.W != 2*th.StepperHeight+th.StepperInputW {
 		t.Fatalf("stepper width %v", sr.W)
@@ -293,14 +293,15 @@ func TestMobileConfigDefaults(t *testing.T) {
 
 func TestMobileConfigDefaultsKeepAntLook(t *testing.T) {
 	// Defaults apply to Ant Mobile too (no shadcn branch involved).
-	var r geom.Rect
+	var id ui.ID
 	d := phone(func(c *ui.Context) {
 		ui.ConfigProvider(c).Defaults("mobile.Button", ui.Props{"size": Mini}).Body(func() {
-			r, _ = c.RectOf(Button(c, "A").ID())
+			id = Button(c, "A").ID()
 		})
 	}, false)
 	d.Frame()
 	d.Frame()
+	r, _ := d.Runner().Context().RectOf(id)
 	if r.H != NewTheme(theme.AntDesign(), AntMobile).ButtonHeight[0] {
 		t.Fatalf("mini height %v", r.H)
 	}

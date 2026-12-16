@@ -299,17 +299,20 @@ func TestMinimapCharactersIncremental(t *testing.T) {
 		t.Fatal("unchanged frame redrew")
 	}
 	st.Theme = theme.Base("vs-dark")
+	st.Model.views.Notify()
 	d.Frame()
 	if m.charRendered == before {
 		t.Fatal("theme failed to invalidate")
 	}
 	// Turning characters off and on again.
 	st.Options.Minimap.RenderCharacters = false
+	st.Model.views.Notify()
 	d.Frame()
 	if len(minimapImages(*vw)) != 0 {
 		t.Fatal("blocks drawn as images")
 	}
 	st.Options.Minimap.RenderCharacters = true
+	st.Model.views.Notify()
 	d.Frame()
 	if len(minimapImages(*vw)) == 0 {
 		t.Fatal("characters not back")

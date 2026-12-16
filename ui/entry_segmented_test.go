@@ -50,13 +50,13 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 	val := NewSignal[string]("日")
 	opts := []Option{{Label: "日", Value: "日"}, {Label: "周", Value: "周"}, {Label: "月", Value: "月", Disabled: true}, {Label: "年", Value: "年"}}
 	changed := 0
-	all := false
-	var block bool
+	all := NewSignal(false)
+	block := NewSignal[bool](*new(bool))
 	var w *SegmentedW
 	d := driver(func(c *Context) {
 		Column(c, func() {
-			w = Segmented(c, val, opts).Disabled(all)
-			if block {
+			w = Segmented(c, val, opts).Disabled(all.Get(c))
+			if block.Get(c) {
 				w.Block()
 			}
 			if w.Changed() {
@@ -89,7 +89,7 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 		t.Fatalf("left: %q", val.Peek())
 	}
 	// Block items share the width.
-	block = true
+	block.Set(true)
 	d.Frame()
 	d.Frame()
 	a, b := mustFind(t, d, "日"), mustFind(t, d, "年")
@@ -97,7 +97,7 @@ func TestEntrySegmentedClickKeysDisabled(t *testing.T) {
 		t.Fatalf("block widths %v %v", a.W, b.W)
 	}
 	// Whole control disabled.
-	all = true
+	all.Set(true)
 	d.Frame()
 	d.Click(mustFind(t, d, "周").Center())
 	if val.Peek() != "年" {

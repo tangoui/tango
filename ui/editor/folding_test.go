@@ -633,6 +633,7 @@ func damageFoldScript(t *testing.T) {
 	// Word wrap with folds: wrapped rows and hidden lines together.
 	st.Options.WordWrap = WrapColumn
 	st.Options.WordWrapColumn = 14
+	st.Model.views.Notify()
 	h.frame()
 	if !st.wrapping() {
 		t.Fatal("not wrapping")

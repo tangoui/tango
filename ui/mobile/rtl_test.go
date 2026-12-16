@@ -120,18 +120,20 @@ func TestSwipeCellRTL(t *testing.T) {
 
 func TestIndexBarRTL(t *testing.T) {
 	for _, dir := range []ui.Direction{ui.LTR, ui.RTL} {
-		var rail geom.Rect
-		var bubble geom.Rect
+		var railID, bubbleID ui.ID
 		d := rtlPhone(dir, func(c *ui.Context) {
 			w := IndexBar(c, []string{"A", "B", "C"}).Layout(layout.H(600)).Body(func(i int) {
 				Cell(c, "row")
 			})
-			rail, _ = c.RectOf(w.rail)
+			railID = w.rail
 			fb := FloatingBubble(c, nil, AxisBoth, true)
-			bubble, _ = c.RectOf(fb.b.ID())
+			bubbleID = fb.b.ID()
 		}, false)
 		d.Settle()
 		d.Settle()
+		c := d.Runner().Context()
+		rail, _ := c.RectOf(railID)
+		bubble, _ := c.RectOf(bubbleID)
 		if dir == ui.RTL {
 			if rail.X != 0 || bubble.X > 390/2 {
 				t.Fatalf("RTL: rail %v and bubble %v belong on the left", rail, bubble)

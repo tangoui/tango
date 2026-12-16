@@ -12,18 +12,18 @@ import (
 )
 
 func TestERBuildsTablesAndForeignKeys(t *testing.T) {
-	tables := []Table{
+	tables := ui.NewSignal([]Table{
 		{Name: "users", Columns: []Column{{Name: "id", Type: "bigint", PK: true}, {Name: "name", Type: "text"}}},
 		{Name: "orders", Comment: "订单", Columns: []Column{{Name: "id", Type: "bigint", PK: true}, {Name: "user_id", Type: "bigint"}}},
 		{Name: "tree", Columns: []Column{{Name: "id", Type: "int", PK: true}, {Name: "parent_id", Type: "int"}}},
-	}
+	})
 	rels := []Relation{
 		{From: "orders", FromColumn: "user_id", To: "users", ToColumn: "id"},
 		{From: "tree", FromColumn: "parent_id", To: "tree", ToColumn: "id"},
 	}
 	var v *DiagramView
 	d := ui.NewDriver(func(c *ui.Context) {
-		v = ER(c, tables, rels).Height(500).Show()
+		v = ER(c, tables.Get(c), rels).Height(500).Show()
 	}, ui.DriverOptions{Width: 900, Height: 520, Accessibility: true})
 	d.Settle()
 	g := v.g
@@ -63,7 +63,7 @@ func TestERBuildsTablesAndForeignKeys(t *testing.T) {
 	if v.g.Node("orders").Pos != moved {
 		t.Fatal("drag position lost")
 	}
-	tables = append(tables, Table{Name: "audit", Columns: []Column{{Name: "id", Type: "int", PK: true}}})
+	tables.Set(append(tables.Peek(), Table{Name: "audit", Columns: []Column{{Name: "id", Type: "int", PK: true}}}))
 	d.Settle()
 	if v.g.Node("audit") == nil {
 		t.Fatal("new table missing")

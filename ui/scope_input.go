@@ -19,6 +19,11 @@ const (
 	readFocus
 	readHot
 	readActive
+	readSize
+	readScale
+	readSafeArea
+	readKeyboard
+	readWindowFocus
 	inputReadCount = iota
 )
 
@@ -167,7 +172,9 @@ func (r *Runner) dirtyForEvent(e input.Event, old eventTargets) {
 	case input.Scroll:
 		c.dirtyReaders(readScroll | readPointerPos)
 	case input.WindowFocus:
-		c.dirtyOwners(c.focus, old.active)
-		c.dirtyReaders(readKeys | readText | readPointers)
+		if old.active != c.active {
+			c.dirtyOwners(old.active, c.active)
+			c.dirtyReaders(readPointers)
+		}
 	}
 }

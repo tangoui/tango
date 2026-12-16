@@ -628,7 +628,7 @@ func (w *ImageW) previewOverlay() {
 		// Prev / next for groups: prev at the inline start, next at the end.
 		if len(imgs) > 1 {
 			m := tk.PreviewSwitchOffset
-			mid := c.size.H/2 - sz/2
+			mid := c.Size().H/2 - sz/2
 			if btn(loc.Image.Prev, nil, icon.Left, st.idx == 0 && !infinite, layout.Abs(m, mid, U, U), sz, is, true) {
 				goImg(st.idx - 1)
 			}
@@ -666,7 +666,7 @@ func (w *ImageW) previewOverlay() {
 				if btn(loc.Image.RotateRight, icon.RotateRight, nil, false, layout.Option{}, 23, 23, false) {
 					st.angle += 90
 				}
-			}, layout.Abs(c.size.W/2-140, U, U, 30), layout.W(280), layout.H(44), layout.Middle(),
+			}, layout.Abs(c.Size().W/2-140, U, U, 30), layout.W(280), layout.H(44), layout.Middle(),
 				layout.JustifyContent(layout.JustifySpaceAround), layout.PadVH(0, 23)).Bg(tk.PreviewToolbarBg).Radius(22)
 		} else {
 			as, gap, pad := tk.PreviewActionSize, tk.PreviewActionGap, tk.PreviewActionsPadding
@@ -690,7 +690,7 @@ func (w *ImageW) previewOverlay() {
 				if btn(loc.Image.ZoomIn, icon.ZoomIn, nil, st.scale >= imgMaxScale, layout.Option{}, as, is, false) {
 					zoomIn()
 				}
-			}, layout.Abs(c.size.W/2-tw/2, U, U, 32), layout.W(tw), layout.H(as), layout.Middle(), layout.Gap(gap), layout.PadVH(0, pad))
+			}, layout.Abs(c.Size().W/2-tw/2, U, U, 32), layout.W(tw), layout.H(as), layout.Middle(), layout.Gap(gap), layout.PadVH(0, pad))
 			bar.Bg(tk.PreviewToolbarBg).Radius(100)
 		}
 		if len(imgs) > 1 && triOr(w.progress, tk.PreviewShowProgress) {

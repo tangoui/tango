@@ -92,10 +92,10 @@ func TestTreeExpandSelectSearch(t *testing.T) {
 	nodes := treeTestNodes()
 	var exp = NewSignal[[]string](nil)
 	var sel = NewSignal[[]string](nil)
-	kw := ""
+	kw := NewSignal("")
 	var w *TreeW
 	d := driver(func(c *Context) {
-		w = Tree(c, nodes).Expanded(exp).Selected(sel).Search(kw).Show()
+		w = Tree(c, nodes).Expanded(exp).Selected(sel).Search(kw.Get(c)).Show()
 	})
 	d.Frame()
 	if _, ok := d.Find("child a"); ok {
@@ -119,7 +119,7 @@ func TestTreeExpandSelectSearch(t *testing.T) {
 		t.Fatal("collapsed child still visible")
 	}
 	// Search expands the parents of matches.
-	kw = "a2"
+	kw.Set("a2")
 	d.Settle()
 	if !reflect.DeepEqual(exp.Peek(), []string{"p", "a"}) {
 		t.Fatalf("search expanded = %v", exp.Peek())

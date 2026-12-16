@@ -14,11 +14,11 @@ import (
 
 func TestSplitterAlwaysShowCollapse(t *testing.T) {
 	for _, toggle := range []bool{false, true} {
-		always := false
+		always := NewSignal(false)
 		th := theme.AntDesign()
 		d := NewDriver(func(c *Context) {
 			Splitter(c).Style(layout.Fill()).Body(func() {
-				p := SplitterPanel(c).DefaultSize(160).AlwaysShowCollapse(always)
+				p := SplitterPanel(c).DefaultSize(160).AlwaysShowCollapse(always.Get(c))
 				if toggle {
 					p.CollapseToggle("Fold sidebar", "Restore sidebar")
 				} else {
@@ -41,7 +41,7 @@ func TestSplitterAlwaysShowCollapse(t *testing.T) {
 		if n := painted(); n != 0 {
 			t.Fatalf("painted %d collapse controls by default", n)
 		}
-		always = true
+		always.Set(true)
 		d.Settle()
 		want := 2
 		if toggle {

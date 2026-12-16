@@ -18,11 +18,13 @@ func TestBubbleListDataVersion(t *testing.T) {
 		d       *Driver
 		h       *blHarness
 		version int
+		update  *Signal[int]
 		keyCall int
 	}
 	makeFixture := func(versioned bool) *fixture {
-		f := &fixture{h: blMessages(300)}
+		f := &fixture{h: blMessages(300), update: NewSignal(0)}
 		f.d = NewDriver(func(c *Context) {
+			_ = f.update.Get(c)
 			h := f.h
 			h.list = BubbleList(c, len(h.keys), func(i int) string { f.keyCall++; return h.keys[i] }, func(i int) {
 				Bubble(c, ChatAssistant, h.texts[h.keys[i]]).Plain().NoAvatar()
@@ -52,6 +54,7 @@ func TestBubbleListDataVersion(t *testing.T) {
 		f.h.keys = append(f.h.keys, "new")
 		f.h.texts["new"] = "fresh\nreply"
 		f.version++
+		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 	})
 	for i := range 6 {
@@ -61,6 +64,7 @@ func TestBubbleListDataVersion(t *testing.T) {
 		first, end := f.h.list.Range()
 		k := f.h.keys[(first+end)/2]
 		f.h.texts[k] += strings.Repeat("\nmore", 5)
+		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 	})
 	step("prepend", func(f *fixture) {
@@ -72,6 +76,7 @@ func TestBubbleListDataVersion(t *testing.T) {
 		}
 		f.h.keys = append(older, f.h.keys...)
 		f.version++
+		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 		f.d.Settle()
 	})
@@ -83,14 +88,15 @@ func TestBubbleListDataVersion(t *testing.T) {
 		f.h.keys = append([]string(nil), f.h.keys...)
 		f.h.keys[0], f.h.keys[1] = f.h.keys[1], f.h.keys[0]
 		f.version++
+		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 	})
 
 	// A steady frame: the uncached list reads every key, the cached one none.
 	plain.keyCall, cached.keyCall = 0, 0
-	plain.d.r.Invalidate()
+	plain.update.Set(plain.update.Peek() + 1)
 	plain.d.Frame()
-	cached.d.r.Invalidate()
+	cached.update.Set(cached.update.Peek() + 1)
 	cached.d.Frame()
 	if n := len(plain.h.keys); plain.keyCall < n || cached.keyCall != 0 {
 		t.Fatalf("key calls on a steady frame: plain %d, cached %d (n = %d)", plain.keyCall, cached.keyCall, n)
@@ -167,17 +173,18 @@ func TestAvatarGroupItems(t *testing.T) {
 func TestBubbleListVersionedDuplicateAnchorAndHeight(t *testing.T) {
 	keys := []string{"first", "same", "between", "same", "tail", "last"}
 	heights := []float32{44, 60, 44, 60, 44, 44}
+	height := NewSignal(heights)
 	var list *BubbleListW
 	var ids []ID
-	version, calls := 0, 0
+	version, calls := NewSignal(0), 0
 	d := NewDriver(func(c *Context) {
 		ids = ids[:0]
 		list = BubbleList(c, len(keys), func(i int) string {
 			calls++
 			return keys[i]
 		}, func(i int) {
-			ids = append(ids, Div(c, layout.H(heights[i])).ID())
-		}, layout.H(100)).DataVersion(version).NoAutoScroll()
+			ids = append(ids, Div(c, layout.H(height.Get(c)[i])).ID())
+		}, layout.H(100)).DataVersion(version.Get(c)).NoAutoScroll()
 	}, DriverOptions{Width: 320, Height: 100})
 	d.Settle()
 	if ids[1] == ids[3] {
@@ -196,6 +203,7 @@ func TestBubbleListVersionedDuplicateAnchorAndHeight(t *testing.T) {
 	}
 	calls = 0
 	heights[2] += 23
+	height.Set(heights)
 	d.Frame()  // lay out the changed row
 	d.Settle() // write back the measurement
 	after, _ := d.r.c.RectOf(ids[3])
@@ -208,7 +216,8 @@ func TestBubbleListVersionedDuplicateAnchorAndHeight(t *testing.T) {
 	// when that occurrence is still there.
 	keys[0], keys[2] = keys[2], keys[0]
 	heights[0], heights[2] = heights[2], heights[0]
-	version++
+	version.Set(1)
+	height.Set(heights)
 	d.Settle()
 	if calls != len(keys) || list.st.anchorIdx != 3 {
 		t.Fatalf("version refresh read %d keys, anchor index %d", calls, list.st.anchorIdx)

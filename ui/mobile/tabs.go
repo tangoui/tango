@@ -264,7 +264,11 @@ func (w *TabsW) header() {
 	}
 	shad := th.shad()
 	rtl := w.rtl
+	wake := scopewake.Wake(c)
 	b.Paint(func(l *paint.List, r geom.Rect) {
+		if r.W != view {
+			wake()
+		}
 		l.Clip(r, geom.Radii{})
 		defer l.Pop()
 		// Laid out left to right; sp mirrors the parts in RTL.

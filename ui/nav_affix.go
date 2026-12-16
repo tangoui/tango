@@ -92,7 +92,7 @@ func (a *AffixW) view() geom.Rect {
 			return r
 		}
 	}
-	return geom.Rect{W: c.size.W, H: c.size.H}
+	return geom.Rect{W: c.Size().W, H: c.Size().H}
 }
 
 // want reports whether content laid out at r should be pinned, and where.
@@ -117,15 +117,17 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	ph.ln.Dir = layout.Column
 	a.st = state[affixState](c, ph.id, nil)
 	a.changed, a.st.changed = a.st.changed, false
+	wake := c.wakeScope()
 	if !a.st.affixed {
 		// In flow: content scrolls with the page until it reaches the edge.
 		navBodyScoped(c, ph, ph.id, fn)
 		ov := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		ov.n.hit, ov.n.blocks = false, false
 		ov.n.paint = func(l *paint.List, _ geom.Rect) {
-			if on, _ := a.want(navAbsRect(ph)); on {
+			if on, _ := a.want(navAbsRect(ph)); on && !a.st.affixed {
 				a.st.affixed, a.st.changed = true, true
-				c.WakeAt(c.now)
+				wake()
+				c.transitioning = true
 			}
 		}
 		return a
@@ -153,13 +155,14 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	ov.n.paint = func(l *paint.List, _ geom.Rect) {
 		r := navAbsRect(ph)
 		on, y := a.want(r)
-		if !on {
+		if !on && a.st.affixed {
 			a.st.affixed, a.st.changed = false, true
-			c.WakeAt(c.now)
+			wake()
+			c.transitioning = true
 		}
 		v := a.view()
 		if a.target == 0 {
-			v = geom.Rect{W: c.size.W, H: c.size.H}
+			v = geom.Rect{W: c.Size().W, H: c.Size().H}
 		}
 		clip.ln.Rect = v
 		flexbox.Solve(&inner.ln, r.W, r.H)
@@ -308,7 +311,7 @@ func (a *AnchorW) computeActive(flat []anchorFlat) string {
 	c := a.c
 	view, ok := c.rects[a.target]
 	if !ok {
-		view = geom.Rect{W: c.size.W, H: c.size.H}
+		view = geom.Rect{W: c.Size().W, H: c.Size().H}
 	}
 	reg := c.anchorReg()
 	line := view.Y + a.offset + a.bounds

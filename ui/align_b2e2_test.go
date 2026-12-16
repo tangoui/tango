@@ -52,12 +52,12 @@ func TestTableSortDirections(t *testing.T) {
 	ages := []int{30, 10, 20}
 	var s = NewSignal[SortState](*new(SortState))
 	var tb *TableW
-	colDirs := []SortOrder(nil)
-	tipOn := true
+	colDirs := NewSignal([]SortOrder(nil))
+	tipOn := NewSignal(true)
 	d := tblDriver(func(c *Context) {
 		cols := e2Cols(ages)
-		cols[1].SortDirections = colDirs
-		tb = Table(c, cols, 3).Sort(s).SortDirections(SortDesc, SortAsc).ShowSorterTooltip(tipOn).Show()
+		cols[1].SortDirections = colDirs.Get(c)
+		tb = Table(c, cols, 3).Sort(s).SortDirections(SortDesc, SortAsc).ShowSorterTooltip(tipOn.Get(c)).Show()
 	})
 	col := tb.fr.colByKey("age")
 	if tip, ok := tb.fr.sorterTip(col); !ok || tip != tb.c.Locale().SortDesc {
@@ -72,7 +72,7 @@ func TestTableSortDirections(t *testing.T) {
 	if s.Peek().Order != SortNone {
 		t.Fatalf("after desc, asc: %v, want none", s.Peek().Order)
 	}
-	colDirs = []SortOrder{SortAsc}
+	colDirs.Set([]SortOrder{SortAsc})
 	d.Settle()
 	d.ClickLabel("年龄")
 	if s.Peek().Order != SortAsc {
@@ -82,7 +82,7 @@ func TestTableSortDirections(t *testing.T) {
 	if tip, _ := tb.fr.sorterTip(col); tip != tb.c.Locale().CancelSort {
 		t.Fatalf("tip after the last direction = %q, want cancel", tip)
 	}
-	tipOn = false
+	tipOn.Set(false)
 	d.Settle()
 	if _, ok := tb.fr.sorterTip(tb.fr.colByKey("age")); ok {
 		t.Fatal("ShowSorterTooltip(false) still shows the tip")
@@ -233,11 +233,11 @@ func TestTableExpandRowByClick(t *testing.T) {
 	var keys = NewSignal[[]string](nil)
 	var sel = NewSignal[[]int](nil)
 	var tb *TableW
-	hide := false
+	hide := NewSignal(false)
 	d := tblDriver(func(c *Context) {
 		tb = Table(c, e2Cols([]int{1, 2, 3}), 3).Selection(sel).
 			Expandable(func(r int) { Text(c, "detail"+strconv.Itoa(r)) }).ExpandedKeys(keys).ExpandRowByClick()
-		if hide {
+		if hide.Get(c) {
 			tb.HideExpandColumn()
 		}
 		tb.Show()
@@ -265,7 +265,7 @@ func TestTableExpandRowByClick(t *testing.T) {
 	if fmt.Sprint(keys.Peek()) != "[2]" {
 		t.Fatalf("expand icon click: %v", keys.Peek())
 	}
-	hide = true
+	hide.Set(true)
 	d.Settle()
 	for _, lf := range tb.fr.leaves {
 		if lf.kind == tkExpand {
@@ -273,7 +273,7 @@ func TestTableExpandRowByClick(t *testing.T) {
 		}
 	}
 	// antd order: expand column, then selection.
-	hide = false
+	hide.Set(false)
 	d.Settle()
 	if tb.fr.leaves[0].kind != tkExpand || tb.fr.leaves[1].kind != tkSelect {
 		t.Fatalf("special column order: %d %d", tb.fr.leaves[0].kind, tb.fr.leaves[1].kind)
@@ -354,29 +354,30 @@ func TestTableHeaderOptions(t *testing.T) {
 func TestTablePaginationDefaults(t *testing.T) {
 	page := NewSignal[int](1)
 	size := NewSignal[int](10)
-	n := 25
-	var place []string
-	var cfg func(p *PaginationW)
+	n := NewSignal(25)
+	place := NewSignal[[]string](nil)
+	cfg := NewSignal[func(p *PaginationW)](nil)
 	d := tblDriver(func(c *Context) {
-		Table(c, e2Cols(make([]int, 30)), n).Pagination(page, size).PaginationPlacement(place...).PaginationConfig(cfg).Show()
+		Table(c, e2Cols(make([]int, 30)), n.Get(c)).Pagination(page, size).PaginationPlacement(place.Get(c)...).PaginationConfig(cfg.Get(c)).Show()
 	})
 	loc := ZhCN
 	if _, ok := d.FindText(loc.Total(25)); ok {
 		t.Fatal("total shown by default")
 	}
-	cfg = func(p *PaginationW) { p.ShowTotal() }
-	place = []string{PageTopStart}
+	cfg.Set(func(p *PaginationW) { p.ShowTotal() })
+	place.Set([]string{PageTopStart})
 	d.Settle()
 	tot := mustFindText(t, d, loc.Total(25))
 	if row := mustFindText(t, d, "n0"); tot.Y > row.Y {
 		t.Fatalf("top pager below the rows: %v vs %v", tot, row)
 	}
-	place = []string{PageNone}
+	place.Set([]string{PageNone})
 	d.Settle()
 	if _, ok := d.FindText(loc.Total(25)); ok {
 		t.Fatal("PageNone still shows the pager")
 	}
-	place, n = nil, 0
+	place.Set(nil)
+	n.Set(0)
 	d.Settle()
 	if _, ok := d.FindText(loc.Total(0)); ok {
 		t.Fatal("pager shown without rows")
@@ -470,10 +471,10 @@ func TestTableCurrentChangedUnbound(t *testing.T) {
 func TestTableThemeMetrics(t *testing.T) {
 	var sel = NewSignal[[]int](nil)
 	var tb *TableW
-	bordered := false
+	bordered := NewSignal(false)
 	d := tblDriver(func(c *Context) {
 		tb = Table(c, e2Cols([]int{1, 2}), 2).Selection(sel).Expandable(func(int) {})
-		if bordered {
+		if bordered.Get(c) {
 			tb.Bordered()
 		}
 		tb.Show()
@@ -482,7 +483,7 @@ func TestTableThemeMetrics(t *testing.T) {
 	if ex.w != tb.fr.tk.ExpandColumnWidth || se.w != 32 {
 		t.Fatalf("Ant widths: expand %v selection %v", ex.w, se.w)
 	}
-	bordered = true
+	bordered.Set(true)
 	d.Settle()
 	if w := tb.fr.leaves[1].w; w != 48 {
 		t.Fatalf("Ant bordered selection width %v, want 48", w)

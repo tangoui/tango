@@ -21,6 +21,7 @@ func TestProviderHighContrastNested(t *testing.T) {
 		})
 	}, DriverOptions{Width: 200, Height: 200})
 	d.Settle()
+	d.r.Invalidate()
 	d.Frame()
 	if inner.th == nil || !inner.th.HighContrast || inner.th.Dark {
 		t.Fatalf("inner theme not the light high-contrast variant: %+v", inner.th)

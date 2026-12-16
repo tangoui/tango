@@ -106,10 +106,14 @@ func (s *State) VisibleLines() (first, last int) {
 // document (vertically to the last line at the top, horizontally to
 // ContentWidth when known).
 func (s *State) ScrollBy(dy, dx float32) {
+	before := s.Viewport
 	n := s.viewCount()
 	s.Viewport.setScrollY(s.Viewport.scrollY()+float64(dy), n)
 	s.Viewport.ScrollX += dx
 	s.Viewport.clampX()
+	if s.Viewport != before {
+		s.Model.views.Notify()
+	}
 }
 
 // RevealCaret scrolls vertically the least amount that makes the caret's

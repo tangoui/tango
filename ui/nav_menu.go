@@ -254,6 +254,14 @@ func (m *MenuW) Show() *MenuW {
 		}
 		if m.noEllipsis {
 			w = 0
+		} else {
+			wake := c.wakeScope()
+			b.PaintOver(func(_ *paint.List, r geom.Rect) {
+				if abs32(r.W-b.n.ln.Padding.Horizontal()-w) > 0.5 {
+					wake()
+					c.transitioning = true
+				}
+			})
 		}
 		m.items = m.fitHorizontal(w)
 		b.n.ln.MinW, b.n.ln.Shrink = 0, 1

@@ -386,14 +386,14 @@ func TestChordStateClearedOnBlur(t *testing.T) {
 func TestExecuteAndContextKeys(t *testing.T) {
 	goText(t)
 	st := NewState("hello world\n", "a.go", theme.Base("vs"))
-	readOnly := false
+	readOnly := ui.NewSignal(false)
 	var host map[string]any
 	km := keymap.New(keymap.Linux, keymap.DefaultRules(keymap.Linux), []keymap.Rule{
 		{Key: "ctrl+q", Command: "test.ctxRecord", When: "myPanel && editorLangId == go && isLinux"},
 	})
 	n := recorder("test.ctxRecord")
 	ed := newEditDriver(st, 500, 300, func(w *ViewW) {
-		w.Keymap(km).ReadOnly(readOnly).Context(func(k string) (any, bool) {
+		w.Keymap(km).ReadOnly(readOnly.Get(w.c)).Context(func(k string) (any, bool) {
 			v, ok := host[k]
 			return v, ok
 		})
@@ -443,7 +443,7 @@ func TestExecuteAndContextKeys(t *testing.T) {
 	if st.Execute("no.such.command", nil) {
 		t.Error("unknown command ran")
 	}
-	readOnly = true
+	readOnly.Set(true)
 	ed.Frame()
 	check(CtxEditorReadonly, true)
 	st.MoveCaret(0, false)
@@ -463,7 +463,7 @@ func TestExecuteAndContextKeys(t *testing.T) {
 	if !st.Execute("cursorEnd", nil) || st.Primary() != sel(11, 11) {
 		t.Errorf("navigation in read-only: %+v", st.Primary())
 	}
-	readOnly = false
+	readOnly.Set(false)
 	ed.Frame()
 	if !st.Execute("type", TypeArgs{Text: "!"}) || st.Snapshot().Line(0) != "hello world!" {
 		t.Errorf("type: %q", st.Snapshot().Line(0))

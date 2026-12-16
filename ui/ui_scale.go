@@ -15,7 +15,7 @@ func (r *Runner) SetUIScale(scale float32) {
 	scale = normalizeUIScale(scale)
 	if r.requestedScale != scale {
 		r.requestedScale = scale
-		r.Invalidate()
+		Invalidate(r.win)
 	}
 }
 

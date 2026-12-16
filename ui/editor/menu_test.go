@@ -89,7 +89,7 @@ var builtinMenu = []string{
 func TestContextMenuItemsFiltered(t *testing.T) {
 	goText(t)
 	st := NewState("package main\n\nfunc main() {}\n", "a.go", theme.Base("vs"))
-	ro := false
+	ro := ui.NewSignal(false)
 	extra := []MenuItem{
 		// When false: neither the item nor its group's separator.
 		{Command: "editor.action.selectAll", Label: "Python only", Group: "5_lang", When: "editorLangId == python"},
@@ -102,7 +102,7 @@ func TestContextMenuItemsFiltered(t *testing.T) {
 	}
 	ed := newEditDriver(st, 500, 300, func(w *ViewW) {
 		pinMac(w)
-		w.ReadOnly(ro).MenuItems(extra...)
+		w.ReadOnly(ro.Get(w.c)).MenuItems(extra...)
 	})
 	ed.focus(t)
 
@@ -121,7 +121,7 @@ func TestContextMenuItemsFiltered(t *testing.T) {
 	// Read-only: Cut, Paste and Toggle Line Comment are hidden (when
 	// "!editorReadonly"), and so is the command palette while it is not
 	// registered.
-	ro = true
+	ro.Set(true)
 	ed.Frame()
 	ed.rightClick(ed.at(t, st, 0, 3))
 	want := []string{macLabel("Select All", "⌘A"), "-", macLabel("Copy", "⌘C")}
@@ -129,7 +129,7 @@ func TestContextMenuItemsFiltered(t *testing.T) {
 		t.Fatalf("read-only menu:\n got %q\nwant %q", got, want)
 	}
 	ed.Key(input.KeyEscape, 0)
-	ro = false
+	ro.Set(false)
 	ed.Frame()
 
 	// The command palette item appears once the host registers the
@@ -281,12 +281,14 @@ func TestContextMenuRunsCommand(t *testing.T) {
 		t.Error("menu opened on the gutter")
 	}
 	st.Options.ContextMenu = false
+	st.Model.views.Notify()
 	ed.Frame()
 	ed.rightClick(ed.at(t, st, 0, 4))
 	if menuLabels(ed) != nil || st.Primary() != sel(4, 4) {
 		t.Errorf("contextmenu off: menu %q, selection %+v", menuLabels(ed), st.Primary())
 	}
 	st.Options.ContextMenu = true
+	st.Model.views.Notify()
 }
 
 func TestContextMenuShowsKeybinding(t *testing.T) {

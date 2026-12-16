@@ -359,9 +359,9 @@ func TestProListGridAndLoading(t *testing.T) {
 	pro3Themes(t, func(t *testing.T, th func() *theme.Theme) {
 		rows := pro3Rows(4)
 		var sel = NewSignal[[]string](nil)
-		loading := true
+		loading := NewSignal(true)
 		d := pro3Driver(th, 900, 700, func(c *Context) {
-			ProList(c, rows, pro3Metas()).Grid(2).Selection(sel).Loading(loading).
+			ProList(c, rows, pro3Metas()).Grid(2).Selection(sel).Loading(loading.Get(c)).
 				RowKey(func(r pro3Row) string { return r.id }).Show()
 		})
 		r0, _ := d.FindText("Item 0")
@@ -370,7 +370,7 @@ func TestProListGridAndLoading(t *testing.T) {
 		if !(r1.X > r0.X+100 && absf(r1.Y-r0.Y) < 1 && r2.Y > r0.Y+20) {
 			t.Fatalf("grid layout %v %v %v", r0, r1, r2)
 		}
-		loading = false
+		loading.Set(false)
 		d.Settle()
 		// Clicking the card body (its description) toggles the selection.
 		r, _ := d.FindText("Desc 2")

@@ -77,9 +77,9 @@ func TestOSC52ViewLifecycle(t *testing.T) {
 	term := New(Options{Conn: conn, ClipboardWrite: ClipboardAsk,
 		OnClipboardRequest: func(_ vt.ClipboardRequest, f func(bool)) { decide = f }})
 	t.Cleanup(func() { term.Close() })
-	visible := true
+	visible := ui.NewSignal(true)
 	d := ui.NewDriver(func(c *ui.Context) {
-		if visible {
+		if visible.Get(c) {
 			View(c, term)
 		}
 	}, ui.DriverOptions{Width: 240, Height: 120})
@@ -96,9 +96,9 @@ func TestOSC52ViewLifecycle(t *testing.T) {
 	if decide == nil {
 		t.Fatal("missing decision")
 	}
-	visible = false
+	visible.Set(false)
 	d.Frame()
-	visible = true
+	visible.Set(true)
 	d.Frame()
 	decide(true)
 	d.Frame()

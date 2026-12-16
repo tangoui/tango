@@ -351,7 +351,7 @@ func (w *ViewW) swatchPress(p pending) bool {
 		lit := snap.Slice(h.a, h.b)
 		vs.picker = &pickerState{buf: st.Model.Buffer(), ver: snap.Version(), a: h.a, b: h.b, col: ui.NewSignal[uitheme.Color](h.c), last: h.c,
 			pres: guessPresentation(h.c, lit), anchor: h.r}
-		ui.Invalidate(w.c.Window())
+		w.wake()
 		return true
 	}
 	return false
@@ -365,7 +365,7 @@ func (w *ViewW) closePicker() {
 			pk.buf.PushUndoStop()
 		}
 		vs.picker = nil
-		ui.Invalidate(w.c.Window())
+		w.wake()
 	}
 }
 
@@ -377,6 +377,8 @@ func (w *ViewW) colorPicker() {
 	if pk == nil {
 		return
 	}
+	// Changes from the overlay rebuild the editor before committing the color.
+	_ = pk.col.Get(c)
 	snap := st.Snapshot()
 	if pk.buf != st.Model.Buffer() || pk.ver != snap.Version() || !w.opts.ColorDecorators {
 		w.closePicker() // the text changed under it

@@ -6,6 +6,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // touchPage has a tappable box at (0,0,100,40) and a touch-observing pad
@@ -267,8 +268,7 @@ func TestSafeArea(t *testing.T) {
 	var got geom.Insets
 	page := func(c *Context) {
 		got = c.SafeArea()
-		Div(c, layout.Size(100, 40))
-		c.Damage(smallDamage)
+		Div(c, layout.Size(100, 40)).Paint(func(*paint.List, geom.Rect) { c.Damage(smallDamage) })
 	}
 	w := &safeWin{damageWin: *newWin(), in: geom.Insets{Top: 44, Bottom: 34}}
 	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})

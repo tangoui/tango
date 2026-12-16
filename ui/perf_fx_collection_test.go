@@ -260,20 +260,6 @@ func perfCollWheel(dy float32) func(*perfRun, int) {
 	}
 }
 
-// perfCollLogSettle asks for a second frame on a driver's first build.
-// Minimal internal preset (fixture rule 4) for a LogView defect owned by
-// perf/memory-logview and not fixed here: LogView lays its first frame out
-// for the 200px fallback viewport (fillViewH: the real height is known
-// only after the first paint) and, unlike the components that need their
-// geometry (Mentions, Splitter, Popover: c.animating = true), asks for no
-// further frame, so the settled screen lacks rows until another event.
-// The preset does what the component should; TestPerfCollLogViewFirstFrame
-// shows the defect without it and fails once LogView is fixed (then
-// delete this function).
-func perfCollLogSettle(c *Context) {
-	state(c, perfCollID("log.settle"), func() bool { c.animating = true; return true })
-}
-
 // perfCollLogWheel is LogView's large interaction: it follows the newest
 // line, so it wheels up for 20 steps, then down again.
 func perfCollLogWheel(r *perfRun, i int) {
@@ -670,14 +656,12 @@ func init() {
 			Build: func(c *Context) {
 				buf := state(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
 				LogView(c, *buf).Height(320).LineNumbers(true).Layout(layout.W(960))
-				perfCollLogSettle(c)
 			},
 			Interact: perfCollWheel(-120),
 			Large: func(n int) func(*Context) {
 				return func(c *Context) {
 					buf := state(c, perfCollID("log.large"), func() *LogBuffer { return perfCollLogBuffer(n) })
 					LogView(c, *buf).Height(760).LineNumbers(true).Layout(layout.W(960))
-					perfCollLogSettle(c)
 				}
 			},
 			LargeInteract: perfCollLogWheel,
@@ -1021,24 +1005,26 @@ func TestPerfCollLarge(t *testing.T) {
 	}
 }
 
-// TestPerfCollLogViewFirstFrame shows the LogView defect perfCollLogSettle
-// works around: without it, the frame after the settled first one paints
-// a different list (the first laid out the rows for a 200px fallback
-// viewport and asked for no further frame). When this fails, LogView is
-// fixed: delete perfCollLogSettle and this test.
+// TestPerfCollLogViewFirstFrame verifies that the viewer requests another
+// build when the first paint establishes its actual viewport height.
 func TestPerfCollLogViewFirstFrame(t *testing.T) {
 	d := newPerfDriver(perfPage(func(c *Context) {
 		buf := state(c, perfCollID("log"), func() *LogBuffer { return perfCollLogBuffer(200) })
 		LogView(c, *buf).Height(320).LineNumbers(true).Layout(layout.W(960))
 	}), false)
+	d.Frame()
+	initial := perfListHash(d)
+	if !d.NeedsFrame() {
+		t.Fatal("LogView did not request a frame for the measured viewport")
+	}
 	d.Settle()
-	h0 := perfListHash(d)
-	if d.NeedsFrame() {
-		t.Fatal("LogView now asks for its second frame: delete perfCollLogSettle")
+	settled := perfListHash(d)
+	if settled == initial {
+		t.Fatal("LogView did not redraw for the measured viewport")
 	}
 	d.Frame()
-	if perfListHash(d) == h0 {
-		t.Fatal("LogView's first settled frame is complete now: delete perfCollLogSettle")
+	if perfListHash(d) != settled {
+		t.Fatal("LogView changed after settling")
 	}
 }
 

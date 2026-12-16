@@ -276,15 +276,15 @@ func TestDataDescriptionsRows(t *testing.T) {
 }
 
 func TestDataSkeletonLoadingSwitch(t *testing.T) {
-	loading := true
+	loading := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		Skeleton(c).Loading(loading).Body(func() { Button(c, "real") })
+		Skeleton(c).Loading(loading.Get(c)).Body(func() { Button(c, "real") })
 	}, DriverOptions{})
 	d.Frame()
 	if _, ok := d.Find("real"); ok {
 		t.Fatal("content should be hidden while loading")
 	}
-	loading = false
+	loading.Set(false)
 	d.Frame()
 	if _, ok := d.Find("real"); !ok {
 		t.Fatal("content should show when loaded")

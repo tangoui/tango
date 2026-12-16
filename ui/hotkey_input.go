@@ -168,15 +168,16 @@ func (w *HotkeyInputW) build() {
 	w.ia = c.interact(f, true, input.CursorPointer)
 	st := state[hotkeyState](c, f.id, nil)
 	focused := !disabled && c.focusID() == f.id
+	windowFocused := c.WindowFocused() && !c.shortcutBlurred
 	switch {
-	case !focused || c.winBlurred || c.shortcutBlurred:
+	case !focused || !windowFocused:
 		st.recording, st.mods = false, 0
 	case !st.focused || (w.ia.PressedNow && !st.recording):
 		st.recording, st.mods = true, 0
 		c.touch()
 	}
 	st.focused = focused
-	if focused && !c.winBlurred && !c.shortcutBlurred {
+	if focused && windowFocused {
 		w.keys(st)
 	}
 	if focused && st.recording {

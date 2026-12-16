@@ -198,7 +198,7 @@ func tabInsertMark(c *Context, rects []geom.Rect, to int, vert bool) geom.Rect {
 
 // outsideWindow reports whether p lies outside the window's content area.
 func (c *Context) outsideWindow(p geom.Point) bool {
-	return p.X < 0 || p.Y < 0 || p.X >= c.size.W || p.Y >= c.size.H
+	return p.X < 0 || p.Y < 0 || p.X >= c.Size().W || p.Y >= c.Size().H
 }
 
 // paintTabGhost draws a dragged tab following the pointer: an elevated

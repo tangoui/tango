@@ -645,7 +645,6 @@ func TestA11yScrollViewFollowsFocus(t *testing.T) {
 // the row fully into the view, and back.
 func TestA11yScrollViewShowsRow(t *testing.T) {
 	var sv *ScrollViewW
-	var view geom.Rect
 	tab := ui.NewSignal[string]("home")
 	d := phone(func(c *ui.Context) {
 		ui.Column(c, func() {
@@ -660,7 +659,6 @@ func TestA11yScrollViewShowsRow(t *testing.T) {
 					}
 				})
 			})
-			view, _ = c.RectOf(sv.ID())
 			TabBar(c, []TabItem{{Key: "home", Title: "Home"}, {Key: "me", Title: "Me"}}, tab)
 		}, layout.Grow(1))
 	}, false)
@@ -668,6 +666,7 @@ func TestA11yScrollViewShowsRow(t *testing.T) {
 	d.EnableAccessibility()
 	d.Settle()
 	d.Frame()
+	view, _ := d.Runner().Context().RectOf(sv.ID())
 	bar := mustNode(t, d, a11y.RoleTabList, "")
 	if view.Bottom() > bar.Bounds.Y+0.5 {
 		t.Fatalf("scroll view %v extends under the tab bar %+v", view, bar.Bounds)

@@ -9,18 +9,19 @@ import (
 )
 
 func TestMiddlePressedUsesVisibleHit(t *testing.T) {
-	var middle, cover bool
+	var middle bool
+	cover := NewSignal(false)
 	d := NewDriver(func(c *Context) {
 		b := Div(c, layout.Size(60, 60))
 		b.Interact(input.CursorDefault)
 		middle = middle || c.MiddlePressed(b.ID())
-		if cover {
+		if cover.Get(c) {
 			Overlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		}
 	}, DriverOptions{Width: 120, Height: 120})
 	d.Frame()
 	for _, over := range []bool{false, true} {
-		cover = over
+		cover.Set(over)
 		middle = false
 		d.Frame()
 		d.Inject(input.Pointer{Kind: input.Press, Button: input.ButtonMiddle, Pos: geom.Pt(30, 30)})

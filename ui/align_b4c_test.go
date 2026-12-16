@@ -127,10 +127,10 @@ func TestProBreadcrumbItemsOverride(t *testing.T) {
 
 func TestPageLoadingSemantics(t *testing.T) {
 	b4cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		on := true
+		on := NewSignal(true)
 		var top float32
 		d := b4cDriver(th(), 800, 500, func(c *Context) {
-			PageLoading(c).Spinning(on).Show()
+			PageLoading(c).Spinning(on.Get(c)).Show()
 		})
 		d.EnableAccessibility()
 		d.Settle()
@@ -149,7 +149,7 @@ func TestPageLoadingSemantics(t *testing.T) {
 		if n.Bounds.W < 24 {
 			t.Fatalf("indicator %v is not the large size", n.Bounds)
 		}
-		on = false
+		on.Set(false)
 		d.Settle()
 		if _, ok := d.A11yFind(a11y.RoleStatus, ZhCN.A11y.Loading); ok {
 			t.Fatal("Spinning(false) still shows the status")
@@ -803,21 +803,21 @@ func TestFooterToolbarFixedBounds(t *testing.T) {
 }
 
 func TestFooterToolbarFixedTargetBounds(t *testing.T) {
-	var target ID
+	target := NewSignal[ID](0)
 	var ft *FooterToolbarW
 	d := b4cDriver(theme.AntDesign(), 800, 600, func(c *Context) {
 		Gap(c, 70)
 		sb := Scroll(c, func() {
 			Text(c, "target content")
-			ft = FooterToolbar(c).Target(target).Body(func() { Button(c, "Target action") })
+			ft = FooterToolbar(c).Target(target.Get(c)).Body(func() { Button(c, "Target action") })
 			Gap(c, 1200)
 		}, layout.H(300))
-		target = sb.ID()
+		target.Set(sb.ID())
 	})
 	d.Settle()
 	check := func() {
 		t.Helper()
-		view, ok := d.r.c.RectOf(target)
+		view, ok := d.r.c.RectOf(target.Peek())
 		if !ok {
 			t.Fatal("target missing")
 		}

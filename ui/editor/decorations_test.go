@@ -148,6 +148,7 @@ func TestOccurrencesDebounced(t *testing.T) {
 	// A delay: the old occurrences go when the highlighter runs, the new
 	// ones come after the delay.
 	st.Options.OccurrencesHighlightDelay = 200
+	st.Model.views.Notify()
 	st.MoveCaret(1, false)
 	h.frame()
 	h.now = h.now.Add(occDebounce)
@@ -171,6 +172,7 @@ func TestOccurrencesDebounced(t *testing.T) {
 		t.Fatalf("multi-line selection: %d occurrences", occ())
 	}
 	st.Options.OccurrencesHighlight = OccurrencesOff
+	st.Model.views.Notify()
 	st.MoveCaret(1, false)
 	h.frame()
 	h.now = h.now.Add(time.Second)
@@ -395,6 +397,7 @@ func TestLinkDetect(t *testing.T) {
 		t.Fatalf("opened %v", opened)
 	}
 	st.Options.Links = false
+	st.Model.views.Notify()
 	h.frame()
 	if h.vw.vs.decoCount[decoLink] != 0 {
 		t.Fatal("links with the option off")
@@ -489,6 +492,7 @@ func TestColorDecoratorEdit(t *testing.T) {
 		t.Fatalf("undo: %q, want the original text", st.Snapshot().String())
 	}
 	st.Options.ColorDecorators = false
+	st.Model.views.Notify()
 	h.frame()
 	if len(vs.swatches) != 0 {
 		t.Fatal("swatches with the option off")

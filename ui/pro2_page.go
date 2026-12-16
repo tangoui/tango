@@ -135,7 +135,7 @@ func (f *FooterToolbarW) fixedBar(fn func()) {
 		return flexbox.SolveAt(&bar.ln, maxW, geom.Inf, maxW < geom.Inf, false)
 	}
 	ov.n.paint = func(_ *paint.List, _ geom.Rect) {
-		view := geom.Rect{W: c.size.W, H: c.size.H}
+		view := geom.Rect{W: c.Size().W, H: c.Size().H}
 		if f.target != 0 {
 			if r, ok := c.anchorRect(f.target); ok {
 				view = r

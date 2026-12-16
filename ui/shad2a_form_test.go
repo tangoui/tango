@@ -13,30 +13,30 @@ func TestShad2aFormValidateFieldsClear(t *testing.T) {
 	a := NewSignal[string]("")
 	b := NewSignal[string]("")
 	var f *FormW
-	var act func()
+	act := NewSignal[func()](nil)
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
 		f = Form(c)
 		f.Body(func() {
 			f.Item("甲").Rules(a, Required("甲必填")).Body(func() { Input(c, a) })
 			f.Item("乙").Name("b").Rules(b, Required("乙必填")).Body(func() { Input(c, b) })
 		})
-		if act != nil {
-			act()
-			act = nil
+		if run := act.Get(c); run != nil {
+			run()
+			act.Set(nil)
 		}
 	})
 	ok := true
-	act = func() { ok = f.ValidateFields("b") }
+	act.Set(func() { ok = f.ValidateFields("b") })
 	d.Settle()
 	if ok || f.Errors()["b"] != "乙必填" || f.Errors()["甲"] != "" {
 		t.Fatalf("ValidateFields(b): ok %v errs %v", ok, f.Errors())
 	}
-	act = func() { f.Validate() }
+	act.Set(func() { f.Validate() })
 	d.Settle()
 	if f.Errors()["甲"] == "" {
 		t.Fatal("Validate did not check 甲")
 	}
-	act = func() { f.ClearValidate("b") }
+	act.Set(func() { f.ClearValidate("b") })
 	d.Settle()
 	if f.Errors()["b"] != "" || f.Errors()["甲"] == "" {
 		t.Fatalf("ClearValidate(b): %v", f.Errors())
@@ -44,7 +44,7 @@ func TestShad2aFormValidateFieldsClear(t *testing.T) {
 	if _, ok := d.FindText("乙必填"); ok {
 		t.Fatal("cleared message still shown")
 	}
-	act = func() { f.ClearValidate() }
+	act.Set(func() { f.ClearValidate() })
 	d.Settle()
 	if len(f.Errors()) != 0 && (f.Errors()["甲"] != "" || f.Errors()["b"] != "") {
 		t.Fatalf("ClearValidate(): %v", f.Errors())
@@ -54,16 +54,16 @@ func TestShad2aFormValidateFieldsClear(t *testing.T) {
 func TestShad2aFormDisabledAndOnReset(t *testing.T) {
 	v := NewSignal[string]("x")
 	n := 5
-	dis := true
+	dis := NewSignal(true)
 	var f *FormW
 	var in *InputW
-	reset := false
+	reset := NewSignal(false)
 	d := p2dDriver(theme.AntDesign(), func(c *Context) {
-		if reset {
-			reset = false
+		if reset.Get(c) {
+			reset.Set(false)
 			f.ResetFields()
 		}
-		f = Form(c).Disabled(dis).RequiredMark(false)
+		f = Form(c).Disabled(dis.Get(c)).RequiredMark(false)
 		f.Body(func() {
 			f.Item("名称").Rules(v, Required("必填")).Body(func() { in = Input(c, v) })
 			f.Item("数字").RulesFunc(func() string { return itoaEnt(n) }, Required("必填")).
@@ -76,7 +76,7 @@ func TestShad2aFormDisabledAndOnReset(t *testing.T) {
 	if f.items[0].star() {
 		t.Fatal("RequiredMark(false) still draws the asterisk")
 	}
-	dis = false
+	dis.Set(false)
 	d.Settle()
 	if in.box.disabled {
 		t.Fatal("input still disabled")
@@ -84,7 +84,7 @@ func TestShad2aFormDisabledAndOnReset(t *testing.T) {
 	n = 9
 	v.Set("y")
 	d.Settle()
-	reset = true
+	reset.Set(true)
 	d.Settle()
 	if n != 5 || v.Peek() != "x" {
 		t.Fatalf("ResetFields: n %v v %q", n, v.Peek())

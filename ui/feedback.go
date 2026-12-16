@@ -1142,7 +1142,7 @@ func Modal(c *Context, open *Signal[bool], title string) *ModalW {
 	tk := &c.ThemeFor(theme.CompModal).Components.Modal
 	w := tk.Width
 	if tk.WidthRatio > 0 {
-		w = max(w, c.size.W*float32(tk.WidthRatio))
+		w = max(w, c.Size().W*float32(tk.WidthRatio))
 	}
 	m := &ModalW{c: c, open: open, title: title, width: w, maskClose: true, closable: true, mask: true,
 		keyboard: Prop(c, "Modal", "keyboard", true)}
@@ -1257,7 +1257,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	if top == 0 {
 		top = tk.Top
 		if tk.TopRatio > 0 {
-			top = c.size.H * float32(tk.TopRatio)
+			top = c.Size().H * float32(tk.TopRatio)
 		}
 	}
 	place := ScreenTopCenter
@@ -1267,12 +1267,12 @@ func (m *ModalW) Body(fn func()) *ModalW {
 	var header *node
 	// antd max-width calc(100vw - 2 * margin), shadcn
 	// max-w-[calc(100%-2rem)].
-	width := min(m.width, max(0, c.size.W-32))
+	width := min(m.width, max(0, c.Size().W-32))
 	if th.UsesElementPlusControls() {
-		width = min(m.width, c.size.W)
+		width = min(m.width, c.Size().W)
 	}
 	if full {
-		place, top, width = ScreenFill, 0, c.size.W
+		place, top, width = ScreenFill, 0, c.Size().W
 	}
 	// The close button sits over the header's inline end; the header
 	// keeps clear of it.
@@ -1355,7 +1355,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		}, layout.Padding(pad))
 		col.n.ln.Width = width
 		if full {
-			col.n.ln.Height = c.size.H
+			col.n.ln.Height = c.Size().H
 		}
 	})
 	dlg.Bg(tk.ContentBg).Radius(tk.Radius).Shadow(tk.Shadow)
@@ -1391,8 +1391,8 @@ func (m *ModalW) Body(fn func()) *ModalW {
 			// Keep the header reachable.
 			if r, ok := c.rects[dlg.n.id]; ok {
 				baseX, baseY := r.X-st.off.X, r.Y-st.off.Y
-				nx = max(-baseX, min(nx, c.size.W-baseX-r.W))
-				ny = max(-baseY, min(ny, c.size.H-baseY-40))
+				nx = max(-baseX, min(nx, c.Size().W-baseX-r.W))
+				ny = max(-baseY, min(ny, c.Size().H-baseY-40))
 			}
 			if nx != st.off.X || ny != st.off.Y {
 				st.off = geom.Point{X: nx, Y: ny}
@@ -1621,9 +1621,9 @@ func (d *DrawerW) CurrentSize() float32 { return d.cur }
 
 // sizeLimits resolves SizeLimits against the window extent.
 func (d *DrawerW) sizeLimits(horiz bool) (lo, hi float32) {
-	ext := d.c.size.H
+	ext := d.c.Size().H
 	if horiz {
-		ext = d.c.size.W
+		ext = d.c.Size().W
 	}
 	lo, hi = d.minSize, d.maxSize
 	if lo <= 0 {
@@ -1666,9 +1666,9 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	horiz := place == DrawerLeft || place == DrawerRight
 	size := d.size
 	if size == 0 {
-		ext := c.size.H
+		ext := c.Size().H
 		if horiz {
-			ext = c.size.W
+			ext = c.Size().W
 		}
 		size = tk.Size
 		if r := float32(tk.SizeRatio) * ext; tk.SizeRatio > 0 && (size == 0 || r < size) {

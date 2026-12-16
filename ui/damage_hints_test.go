@@ -30,6 +30,7 @@ func TestScrollShiftScrollbarStripRTL(t *testing.T) {
 		}
 		g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 		g.frame(t)
+		g.r.Invalidate()
 		g.frame(t)
 		dam, sc := hints(g.r)
 		if len(sc) != 1 || sc[0].Rect != r {
@@ -80,12 +81,12 @@ func TestBoxScrollShiftFromPaint(t *testing.T) {
 // a WakeAt timer reached in the same run still makes its frame full.
 func TestWakeAtDamaged(t *testing.T) {
 	caret := geom.Rect{X: 10, Y: 10, W: 2, H: 16}
-	var plain time.Time
+	plain := NewSignal[time.Time](*new(time.Time))
 	page := func(c *Context) {
 		c.Damage(caret) // the caret widget declares its blink every frame
 		c.WakeAtDamaged(c.Now().Add(500 * time.Millisecond))
-		if !plain.IsZero() {
-			c.WakeAt(plain)
+		if !plain.Get(c).IsZero() {
+			c.WakeAt(plain.Get(c))
 		}
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
@@ -102,19 +103,19 @@ func TestWakeAtDamaged(t *testing.T) {
 	}
 	// A plain timer, earlier than the next blink: reaching it is a full
 	// frame.
-	plain = g.now.Add(100 * time.Millisecond)
+	plain.Set(g.now.Add(100 * time.Millisecond))
 	g.frame(t)
-	if got := g.r.NextWake(); !got.Equal(plain) {
-		t.Fatalf("NextWake %v, want the WakeAt timer %v", got, plain)
+	if got := g.r.NextWake(); !got.Equal(plain.Peek()) {
+		t.Fatalf("NextWake %v, want the WakeAt timer %v", got, plain.Peek())
 	}
-	g.now = plain
-	plain = time.Time{}
+	g.now = plain.Peek()
+	plain.Set(time.Time{})
 	g.frame(t)
 	if d, s := hints(g.r); len(d)+len(s) != 0 {
 		t.Fatalf("WakeAt timer frame wrote partial hints %v %v", d, s)
 	}
 	// Later than the next blink: the blink frame stays partial.
-	plain = g.now.Add(time.Second)
+	plain.Set(g.now.Add(time.Second))
 	g.frame(t)
 	g.now = g.now.Add(500 * time.Millisecond)
 	g.frame(t)

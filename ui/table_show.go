@@ -952,7 +952,7 @@ func (f *tblFrame) build() {
 		vw = r.W - border
 	}
 	if vw <= 0 {
-		vw = max(200, c.size.W-48-border) // first frame guess; corrected next frame
+		vw = max(200, c.Size().W-48-border) // first frame guess; corrected next frame
 	}
 	if vw != st.viewW {
 		c.animating = true // re-layout once with the real width
@@ -1044,7 +1044,12 @@ func (f *tblFrame) build() {
 	})
 	// Outer border, Element's bottom edge and the loading mask paint above
 	// the cells (opaque sticky cells would otherwise hide the border).
+	wake := c.wakeScope()
 	frame.PaintOver(func(l *paint.List, r geom.Rect) {
+		if r.W > border && abs32(r.W-border-vw) > 0.5 {
+			wake()
+			c.transitioning = true
+		}
 		// The start-fixed group casts its shadow toward the end and the
 		// end-fixed group toward the start (mirrored in RTL).
 		s := f.inl(r)
@@ -1284,7 +1289,7 @@ func (f *tblFrame) stickyShift(frame *node) {
 	if !ok {
 		return
 	}
-	v := geom.Rect{W: c.size.W, H: c.size.H}
+	v := geom.Rect{W: c.Size().W, H: c.Size().H}
 	if cid != 0 {
 		if v, ok = c.rects[cid]; !ok {
 			return

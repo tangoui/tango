@@ -14,22 +14,22 @@ import (
 )
 
 func TestBubbleTextCacheDisplay(t *testing.T) {
-	content := "The **first** message has a [link](https://example.com) and some long words 中文."
-	plain := "Plain text with spaces and\na second line."
-	width := float32(330)
-	direction := LTR
-	th := theme.AntDesign()
+	content := NewSignal("The **first** message has a [link](https://example.com) and some long words 中文.")
+	plain := NewSignal("Plain text with spaces and\na second line.")
+	width := NewSignal(float32(330))
+	direction := NewSignal(LTR)
+	th := NewSignal(theme.AntDesign())
 	var activeText [2]*moreRichState
 	newDriver := func(i int) *Driver {
 		return NewDriver(func(c *Context) {
 			if i == 1 {
 				delete(c.states, bubbleTextCacheID)
 			}
-			ConfigProvider(c).Theme(th).Direction(direction).Body(func() {
+			ConfigProvider(c).Theme(th.Get(c)).Direction(direction.Get(c)).Body(func() {
 				Column(c, func() {
-					Bubble(c, ChatAssistant, content).NoAvatar()
-					Bubble(c, ChatUser, plain).NoAvatar()
-				}, layout.W(width))
+					Bubble(c, ChatAssistant, content.Get(c)).NoAvatar()
+					Bubble(c, ChatUser, plain.Get(c)).NoAvatar()
+				}, layout.W(width.Get(c)))
 			})
 		}, DriverOptions{Width: 380, Height: 270})
 	}
@@ -47,7 +47,7 @@ func TestBubbleTextCacheDisplay(t *testing.T) {
 	}
 	previous := check("warm", false, nil)
 	cache := state[bubbleTextCache](cached.r.c, bubbleTextCacheID, nil)
-	key := bubbleTextKey{src: content, imagePrefix: cached.r.c.Locale().Markdown.ImagePrefix}
+	key := bubbleTextKey{src: content.Peek(), imagePrefix: cached.r.c.Locale().Markdown.ImagePrefix}
 	entry := cache.entries[key]
 	if entry == nil || len(entry.layouts) == 0 {
 		t.Fatal("Bubble did not retain a paragraph layout")
@@ -57,14 +57,14 @@ func TestBubbleTextCacheDisplay(t *testing.T) {
 	if cache.entries[key] != entry || entry.layouts[0] != layoutBefore {
 		t.Fatal("the repeated paragraph did not reuse the cache entry")
 	}
-	content = "Changed *content* with a [link](https://example.com) and words that wrap."
-	plain = "Edited plain text with trailing spaces  \ncontinued"
+	content.Set("Changed *content* with a [link](https://example.com) and words that wrap.")
+	plain.Set("Edited plain text with trailing spaces  \ncontinued")
 	previous = check("edited", true, previous)
-	width = 205
+	width.Set(205)
 	previous = check("narrower", true, previous)
-	th = theme.ElementPlus(theme.Dark())
+	th.Set(theme.ElementPlus(theme.Dark()))
 	previous = check("theme", true, previous)
-	direction = RTL
+	direction.Set(RTL)
 	previous = check("rtl", true, previous)
 	for _, d := range []*Driver{cached, fresh} {
 		d.r.SetUIScale(1.25)
@@ -99,10 +99,10 @@ func TestBubbleTextCacheDisplay(t *testing.T) {
 	}
 	check("selection", true, previous)
 
-	before := cache.entries[bubbleTextKey{src: content, imagePrefix: key.imagePrefix}].layouts[0]
+	before := cache.entries[bubbleTextKey{src: content.Peek(), imagePrefix: key.imagePrefix}].layouts[0]
 	text.TrimFontCaches()
 	check("font registry", false, nil)
-	after := cache.entries[bubbleTextKey{src: content, imagePrefix: key.imagePrefix}].layouts[0]
+	after := cache.entries[bubbleTextKey{src: content.Peek(), imagePrefix: key.imagePrefix}].layouts[0]
 	if before == after {
 		t.Fatal("the layout survived a font registry change")
 	}
@@ -122,16 +122,17 @@ func TestBubbleTextCacheBound(t *testing.T) {
 }
 
 func TestBubbleTextCacheBypassesResolvedImages(t *testing.T) {
-	imageSize := image.Pt(35, 29)
-	load := func(string) image.Image {
-		im := image.NewRGBA(image.Rectangle{Max: imageSize})
-		for i := 3; i < len(im.Pix); i += 4 {
-			im.Pix[i] = 255
-		}
-		return im
-	}
+	imageSize := NewSignal(image.Pt(35, 29))
 	newDriver := func(cache bool) *Driver {
 		return NewDriver(func(c *Context) {
+			size := imageSize.Get(c)
+			load := func(string) image.Image {
+				im := image.NewRGBA(image.Rectangle{Max: size})
+				for i := 3; i < len(im.Pix); i += 4 {
+					im.Pix[i] = 255
+				}
+				return im
+			}
 			md := Markdown(c, "Text ![example](image.png) after an inline image.").Images(load)
 			if cache {
 				md.textCache = state[bubbleTextCache](c, bubbleTextCacheID, nil)
@@ -143,11 +144,11 @@ func TestBubbleTextCacheBypassesResolvedImages(t *testing.T) {
 	for i := range 2 {
 		a, b := cached.Frame(), fresh.Frame()
 		if !bytes.Equal(a.Pix, b.Pix) || cached.ContentSize() != fresh.ContentSize() {
-			t.Fatalf("image size %v: cached output differs", imageSize)
+			t.Fatalf("image size %v: cached output differs", imageSize.Peek())
 		}
 		if i == 0 {
 			first = bytes.Clone(a.Pix)
-			imageSize = image.Pt(85, 64)
+			imageSize.Set(image.Pt(85, 64))
 		} else if bytes.Equal(first, a.Pix) {
 			t.Fatal("the new image size did not change any pixels")
 		}

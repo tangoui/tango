@@ -150,16 +150,16 @@ func TestA11yIncrementalUpdates(t *testing.T) {
 		t.Errorf("focus after press: %v", f)
 	}
 	// Removed nodes are reported and missing from the tree.
-	gone := false
+	gone := NewSignal(false)
 	d2 := NewDriver(func(c *Context) {
-		if !gone {
+		if !gone.Get(c) {
 			Button(c, "Temp")
 		}
 		Button(c, "Stay")
 	}, DriverOptions{})
 	d2.EnableAccessibility()
 	temp := mustNode(t, d2, a11y.RoleButton, "Temp")
-	gone = true
+	gone.Set(true)
 	d2.Settle()
 	_, changed = d2.A11yUpdates()
 	if !slices.Contains(changed, temp.ID) || d2.AccessibilityTree().Node(temp.ID) != nil {
@@ -392,13 +392,13 @@ func TestA11yLiveMessage(t *testing.T) {
 }
 
 func TestA11yAnnounceAndSemantics(t *testing.T) {
-	ann := false
+	ann := NewSignal(false)
 	page := func(c *Context) {
 		b := Custom(c, nil, nil)
 		b.n.ln.Width, b.n.ln.Height = 20, 20
 		c.Semantics(b.ID(), a11y.RoleImage, "Logo")
 		Div(c).Semantics(a11y.RoleGroup, "Box").A11y(func(s *a11y.Node) { s.Description = "described" })
-		if ann {
+		if ann.Get(c) {
 			c.Announce("3 results", a11y.LivePolite)
 		}
 	}
@@ -408,7 +408,7 @@ func TestA11yAnnounceAndSemantics(t *testing.T) {
 	if g := mustNode(t, d, a11y.RoleGroup, "Box"); g.Description != "described" {
 		t.Errorf("filler: %s", g)
 	}
-	ann = true
+	ann.Set(true)
 	d.Frame()
 	if a := d.AccessibilityTree().Announcements; len(a) != 1 || a[0].Text != "3 results" {
 		t.Errorf("announcements %v", a)
@@ -417,13 +417,13 @@ func TestA11yAnnounceAndSemantics(t *testing.T) {
 
 func TestReduceMotion(t *testing.T) {
 	var v float32
-	target := float32(0)
-	page := func(c *Context) { v = c.Anim(1, "x", target, 300*time.Millisecond) }
+	target := NewSignal(float32(0))
+	page := func(c *Context) { v = c.Anim(1, "x", target.Get(c), 300*time.Millisecond) }
 	for _, reduce := range []bool{false, true} {
-		target = 0
+		target.Set(0)
 		d := NewDriver(page, DriverOptions{Animations: true, ReduceMotion: reduce})
 		d.Frame()
-		target = 1
+		target.Set(1)
 		d.Frame()
 		if reduce && v != 1 {
 			t.Errorf("reduce motion: value %v, want end value", v)
@@ -437,13 +437,13 @@ func TestReduceMotion(t *testing.T) {
 	}
 	// SetReduceMotion at runtime.
 	d := NewDriver(page, DriverOptions{Animations: true})
-	target = 0
+	target.Set(0)
 	d.Frame()
 	d.Runner().SetReduceMotion(true)
 	if !d.Runner().Context().ReduceMotion() {
 		t.Fatal("SetReduceMotion not applied")
 	}
-	target = 1
+	target.Set(1)
 	d.Frame()
 	if v != 1 {
 		t.Errorf("runtime reduce motion: %v", v)

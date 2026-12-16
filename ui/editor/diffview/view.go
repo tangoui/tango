@@ -5,8 +5,10 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/editor"
 	"github.com/tangoui/tango/ui/editor/diff"
+	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/internal/scopewake"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 // ViewW is the diff view of a State: in SideBySide mode the original's
@@ -67,6 +69,14 @@ func View(c *ui.Context, d *State) *ViewW {
 		w.revertColumn()
 		w.ed[diff.Modified] = w.editor(diff.Modified)
 	}, layout.Grow(1), layout.Physical())
+	if d.Options.UseInlineWhenSpaceIsLimited {
+		width := d.width
+		w.box.Paint(func(_ *paint.List, r geom.Rect) {
+			if r.W != width {
+				inv()
+			}
+		})
+	}
 
 	// Apply both editors' input now, in the build, so that what it
 	// scrolls is synchronised before either side paints.

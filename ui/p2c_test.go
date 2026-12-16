@@ -173,10 +173,10 @@ func TestP2CTabsCenteredAndMargin(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		items := []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}, {Key: "c", Label: "Gamma"}}
 		active := NewSignal[string]("a")
-		noMargin := false
+		noMargin := NewSignal(false)
 		d := p2cDriver(th, 800, 300, func(c *Context) {
 			tb := Tabs(c, active, items).Centered()
-			if noMargin {
+			if noMargin.Get(c) {
 				tb.NoMargin()
 			}
 			tb.Show()
@@ -188,7 +188,7 @@ func TestP2CTabsCenteredAndMargin(t *testing.T) {
 			t.Fatalf("centered: tabs span %v..%v", a.X, g.Right())
 		}
 		gap := p2cText(t, d, "Below").Y - a.Bottom()
-		noMargin = true
+		noMargin.Set(true)
 		d.Settle()
 		gap0 := p2cText(t, d, "Below").Y - p2cFind(t, d, "Alpha").Bottom()
 		if gap < 14 || math.Abs(float64(gap0)) > 0.5 {
@@ -326,13 +326,13 @@ func TestP2CPaginationJumperSimple(t *testing.T) {
 func TestP2CPaginationHideDisabledBackground(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		page := NewSignal[int](1)
-		hide, disabled := true, false
-		bg := false
-		total := 5
+		hide, disabled := NewSignal(true), NewSignal(false)
+		bg := NewSignal(false)
+		total := NewSignal(5)
 		d := p2cDriver(th, 900, 300, func(c *Context) {
 			Column(c, func() {
-				p := Pagination(c, page, total, 10).Disabled(disabled).Background(bg)
-				if hide {
+				p := Pagination(c, page, total.Get(c), 10).Disabled(disabled.Get(c)).Background(bg.Get(c))
+				if hide.Get(c) {
 					p.HideOnSinglePage()
 				}
 				p.Show()
@@ -342,22 +342,22 @@ func TestP2CPaginationHideDisabledBackground(t *testing.T) {
 		if _, ok := d.A11yFind(a11y.RoleNavigation, ZhCN.A11y.Pagination); ok {
 			t.Fatal("single page not hidden")
 		}
-		hide = false
+		hide.Set(false)
 		d.Settle()
 		p2cA11y(t, d, a11y.RoleNavigation, ZhCN.A11y.Pagination)
-		total = 100
-		disabled = true
+		total.Set(100)
+		disabled.Set(true)
 		d.Settle()
 		d.Click(p2cFind(t, d, "2").Center())
 		if page.Peek() != 1 {
 			t.Fatal("disabled pager changed page")
 		}
-		disabled = false
+		disabled.Set(false)
 		d.Settle()
 		// Background: filled page buttons.
 		r := p2cFind(t, d, "3")
 		plain := p2cPixel(d, r.X+2, r.Y+r.H/2)
-		bg = true
+		bg.Set(true)
 		d.Settle()
 		filled := p2cPixel(d, r.X+2, r.Y+r.H/2)
 		if p2cLuma(plain) < 0.97 || p2cLuma(filled) > 0.97 {
@@ -892,10 +892,10 @@ func TestP2CProLayoutModes(t *testing.T) {
 		menu := []MenuItem{{Key: "a", Label: "Dashboard"}, {Key: "b", Label: "Orders"}}
 		sel := NewSignal("a")
 		collapsed := NewSignal(false)
-		mode, nopad := "top", false
+		mode, nopad := NewSignal("top"), NewSignal(false)
 		d := NewDriver(func(c *Context) {
 			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: menu, Selected: sel, Collapsed: collapsed,
-				Layout: mode, NoPadding: nopad, Breadcrumb: []string{"Home", "Orders"}, UserName: "Lee"}, func() { Text(c, "Page body") })
+				Layout: mode.Get(c), NoPadding: nopad.Get(c), Breadcrumb: []string{"Home", "Orders"}, UserName: "Lee"}, func() { Text(c, "Page body") })
 		}, DriverOptions{Width: 1200, Height: 600, Theme: th(), Accessibility: true})
 		d.Settle()
 		p2cA11y(t, d, a11y.RoleMenuBar, "")
@@ -907,7 +907,7 @@ func TestP2CProLayoutModes(t *testing.T) {
 			t.Fatalf("top menu click %q", sel.Peek())
 		}
 		top := p2cText(t, d, "Page body")
-		mode = "mix"
+		mode.Set("mix")
 		d.Settle()
 		d.Settle()
 		p2cA11y(t, d, a11y.RoleNavigation, ZhCN.A11y.Navigation)
@@ -920,11 +920,11 @@ func TestP2CProLayoutModes(t *testing.T) {
 		if !collapsed.Peek() {
 			t.Fatal("mix trigger")
 		}
-		mode = "side"
+		mode.Set("side")
 		collapsed.Set(false)
 		d.Settle()
 		padded := p2cText(t, d, "Page body")
-		nopad = true
+		nopad.Set(true)
 		d.Settle()
 		flush := p2cText(t, d, "Page body")
 		if math.Abs(float64(padded.X-flush.X-24)) > 0.5 || math.Abs(float64(padded.Y-flush.Y-24)) > 0.5 {
@@ -1005,11 +1005,11 @@ func TestP2CConfigDefaults(t *testing.T) {
 
 func TestP2CPageContainerInProLayout(t *testing.T) {
 	p2cThemes(t, func(t *testing.T, th func() *theme.Theme) {
-		ghost := false
+		ghost := NewSignal(false)
 		d := NewDriver(func(c *Context) {
 			ProLayout(c, ProLayoutConfig{Title: "Admin", Menu: []MenuItem{{Key: "a", Label: "Home"}}}, func() {
 				pc := PageContainer(c, "Orders")
-				if ghost {
+				if ghost.Get(c) {
 					pc.Ghost()
 				}
 				pc.Body(func() { Text(c, "Order list") })
@@ -1021,7 +1021,7 @@ func TestP2CPageContainerInProLayout(t *testing.T) {
 		if math.Abs(float64(group.X-sw)) > 0.5 || math.Abs(float64(group.Y-d.r.c.Theme.Components.Layout.ProHeaderHeight)) > 0.5 {
 			t.Fatalf("page container not flush with the content area: %v", group)
 		}
-		ghost = true
+		ghost.Set(true)
 		d.Settle()
 		if g := p2cA11y(t, d, a11y.RoleGroup, "Orders").Bounds; math.Abs(float64(g.X-sw-24)) > 0.5 {
 			t.Fatalf("ghost page container should keep the padding: %v", g)

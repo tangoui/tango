@@ -9,10 +9,10 @@ import (
 func TestTimelineHorizontal(t *testing.T) {
 	items := []TimelineItem{{Content: "first", Label: "L1"}, {Content: "second", Color: "success"}, {Content: "third"}}
 	for _, mode := range []string{"left", "right", "alternate"} {
-		rtl := false
+		rtl := NewSignal(false)
 		d := driver(func(c *Context) {
 			dir := LTR
-			if rtl {
+			if rtl.Get(c) {
 				dir = RTL
 			}
 			ConfigProvider(c).Direction(dir).Body(func() {
@@ -39,7 +39,7 @@ func TestTimelineHorizontal(t *testing.T) {
 				t.Fatalf("alternate: second above first: %v %v", s, f)
 			}
 		}
-		rtl = true
+		rtl.Set(true)
 		d.Frame()
 		d.Frame()
 		if f, p := mustFindText(t, d, "first"), mustFindText(t, d, "waiting"); f.X < p.X {

@@ -113,11 +113,17 @@ func touches(dam []geom.Rect, want geom.Rect) bool {
 
 var smallDamage = geom.Rect{X: 390, Y: 290, W: 4, H: 4}
 
+// paintRigDamage models a widget that declares its damage whenever the
+// retained tree is painted.
+func paintRigDamage(c *Context, r geom.Rect) {
+	c.root.paint = func(*paint.List, geom.Rect) { c.Damage(r) }
+}
+
 func TestRunnerCollectsDamage(t *testing.T) {
-	declare := false
+	declare := NewSignal(false)
 	page := func(c *Context) {
 		Div(c, layout.Size(100, 40)).Bg(c.Theme.Primary.Base)
-		if declare {
+		if declare.Get(c) {
 			c.Damage(geom.Rect{X: 10, Y: 10, W: 20, H: 20})
 			c.Damage(geom.Rect{X: 50, Y: 10, W: 5, H: 5})
 		}
@@ -127,7 +133,7 @@ func TestRunnerCollectsDamage(t *testing.T) {
 	if d, s := hints(g.r); len(d)+len(s) != 0 {
 		t.Fatalf("first frame wrote hints %v %v", d, s)
 	}
-	declare = true
+	declare.Set(true)
 	g.frame(t)
 	d, s := hints(g.r)
 	if len(s) != 0 {
@@ -148,6 +154,7 @@ func TestRunnerCollectsDamage(t *testing.T) {
 		c.Damage(geom.Rect{X: 500, Y: 10, W: 5, H: 5})
 	}
 	g.r.page = page2
+	g.r.Invalidate()
 	g.frame(t)
 	d, _ = hints(g.r)
 	if len(d) != 1 || d[0] != (geom.Rect{X: 380, Y: 0, W: 20, H: 10}) {
@@ -156,18 +163,18 @@ func TestRunnerCollectsDamage(t *testing.T) {
 }
 
 func TestRunnerAutoDamageAnimation(t *testing.T) {
-	wide := false
+	wide := NewSignal(false)
 	var boxID ID
 	page := func(c *Context) {
 		Gap(c, 50)
 		b := Div(c, layout.H(20))
 		boxID = b.ID()
 		target := float32(40)
-		if wide {
+		if wide.Get(c) {
 			target = 120
 		}
 		b.Style(layout.W(c.Anim(b.ID(), "w", target, 200*time.Millisecond))).Bg(c.Theme.Primary.Base)
-		c.Damage(smallDamage)
+		paintRigDamage(c, smallDamage)
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{})
 	g.frame(t)
@@ -176,7 +183,7 @@ func TestRunnerAutoDamageAnimation(t *testing.T) {
 	if d, _ := hints(g.r); len(d) != 1 || d[0] != smallDamage {
 		t.Fatalf("settled frame damage = %v", d)
 	}
-	wide = true
+	wide.Set(true)
 	g.now = g.now.Add(100 * time.Millisecond)
 	g.frame(t) // target changes: still at 40, but now in flight
 	if d, _ := hints(g.r); !covered(d, old) {
@@ -206,14 +213,14 @@ func TestRunnerAutoDamageAnimation(t *testing.T) {
 // siblingShiftPage stacks a box whose height animates from 20 to 60 (tall
 // selects the target) above a sibling that moves down with it, and a
 // static box to the right of both.
-func siblingShiftPage(tall *bool, boxID, sibID *ID) func(*Context) {
+func siblingShiftPage(tall *Signal[bool], boxID, sibID *ID) func(*Context) {
 	return func(c *Context) {
 		Row(c, func() {
 			Div(c, layout.W(200)).Body(func() {
 				b := Div(c, layout.W(200))
 				*boxID = b.ID()
 				target := float32(20)
-				if *tall {
+				if tall.Get(c) {
 					target = 60
 				}
 				b.Style(layout.H(c.Anim(b.ID(), "h", target, 200*time.Millisecond))).Bg(c.Theme.Primary.Base)
@@ -222,18 +229,18 @@ func siblingShiftPage(tall *bool, boxID, sibID *ID) func(*Context) {
 			})
 			Div(c, layout.Size(100, 40)).Bg(c.Theme.Primary.Active)
 		})
-		c.Damage(smallDamage)
+		paintRigDamage(c, smallDamage)
 	}
 }
 
 func TestRunnerAutoDamageSiblingShift(t *testing.T) {
-	tall := false
+	tall := NewSignal(false)
 	var boxID, sibID ID
-	g := newDamageRig(t, siblingShiftPage(&tall, &boxID, &sibID), newWin(), RunnerOptions{})
+	g := newDamageRig(t, siblingShiftPage(tall, &boxID, &sibID), newWin(), RunnerOptions{})
 	g.frame(t)
 	g.frame(t)
 	old, _ := g.r.Context().RectOf(sibID)
-	tall = true
+	tall.Set(true)
 	g.now = g.now.Add(100 * time.Millisecond)
 	g.frame(t) // target changes: still at 20, now in flight
 	g.now = g.now.Add(100 * time.Millisecond)
@@ -266,14 +273,14 @@ func TestRunnerAutoDamageSiblingShift(t *testing.T) {
 }
 
 func TestRunnerAutoDamageSiblingShiftReduceMotion(t *testing.T) {
-	tall := false
+	tall := NewSignal(false)
 	var boxID, sibID ID
-	g := newDamageRig(t, siblingShiftPage(&tall, &boxID, &sibID), newWin(), RunnerOptions{ReduceMotion: true})
+	g := newDamageRig(t, siblingShiftPage(tall, &boxID, &sibID), newWin(), RunnerOptions{ReduceMotion: true})
 	g.frame(t)
 	g.frame(t)
 	old, _ := g.r.Context().RectOf(sibID)
 	box, _ := g.r.Context().RectOf(boxID)
-	tall = true
+	tall.Set(true)
 	g.now = g.now.Add(100 * time.Millisecond)
 	g.frame(t) // jumps to 60 in this frame, not animating
 	cur, _ := g.r.Context().RectOf(sibID)
@@ -300,11 +307,11 @@ func TestRunnerAutoDamageSiblingShiftReduceMotion(t *testing.T) {
 // content of a ScrollShift are left to the copy when an animation in the
 // same frame triggers the layout comparison.
 func TestRunnerAutoDamageShiftWithAnimation(t *testing.T) {
-	off, wide := float32(0), false
+	off, wide := NewSignal(float32(0)), NewSignal(false)
 	var boxID ID
 	page := func(c *Context) {
 		Div(c, layout.Size(200, 100)).Clip().Body(func() {
-			Div(c, layout.Abs(0, off, layout.Unset, layout.Unset), layout.W(200)).Body(func() {
+			Div(c, layout.Abs(0, off.Get(c), layout.Unset, layout.Unset), layout.W(200)).Body(func() {
 				for range 20 {
 					Div(c, layout.H(20)).Bg(c.Theme.BgContainer)
 				}
@@ -313,7 +320,7 @@ func TestRunnerAutoDamageShiftWithAnimation(t *testing.T) {
 		})
 		Gap(c, 50)
 		w := float32(40)
-		if wide {
+		if wide.Get(c) {
 			w = 120
 		}
 		b := Div(c, layout.H(20))
@@ -324,7 +331,8 @@ func TestRunnerAutoDamageShiftWithAnimation(t *testing.T) {
 	g.frame(t)
 	g.frame(t)
 	old, _ := g.r.Context().RectOf(boxID)
-	off, wide = -10, true
+	off.Set(-10)
+	wide.Set(true)
 	g.frame(t) // content moves by the declared delta, the box jumps to 120
 	dam, sc := hints(g.r)
 	if len(sc) != 1 {
@@ -343,17 +351,17 @@ func TestRunnerAutoDamageShiftWithAnimation(t *testing.T) {
 // animation moves by something else than the shift delta leaves a copy of
 // its old pixels at old box + delta; that place is damaged too.
 func TestRunnerAutoDamageShiftGhost(t *testing.T) {
-	off, moved := float32(0), false
+	off, moved := NewSignal(float32(0)), NewSignal(false)
 	var blockID ID
 	page := func(c *Context) {
 		Div(c, layout.Size(200, 200)).Clip().Body(func() {
-			Div(c, layout.Abs(0, off, layout.Unset, layout.Unset), layout.W(200)).Body(func() {
+			Div(c, layout.Abs(0, off.Get(c), layout.Unset, layout.Unset), layout.W(200)).Body(func() {
 				for i := range 20 {
 					row := Div(c, layout.H(20)).Bg(c.Theme.BgContainer)
 					if i == 5 {
 						row.Body(func() {
 							x := float32(0)
-							if moved {
+							if moved.Get(c) {
 								x = 150
 							}
 							b := Div(c, layout.Size(40, 20))
@@ -373,7 +381,8 @@ func TestRunnerAutoDamageShiftGhost(t *testing.T) {
 	if old != (geom.Rect{X: 0, Y: 100, W: 40, H: 20}) {
 		t.Fatalf("block at %v", old)
 	}
-	off, moved = -60, true
+	off.Set(-60)
+	moved.Set(true)
 	g.frame(t)
 	cur, _ := g.r.Context().RectOf(blockID)
 	if cur != (geom.Rect{X: 150, Y: 40, W: 40, H: 20}) {
@@ -393,17 +402,17 @@ func TestRunnerAutoDamageShiftGhost(t *testing.T) {
 // clip. With block, row 5 holds a 40×20 block (removed when step is set);
 // with sibling, an absolutely placed 40×20 block over the region at y=100
 // moves from x=0 to 150. A box below the region animates its width.
-func shiftGhostPage(step *bool, block, sibling bool, id *ID) func(*Context) {
+func shiftGhostPage(step *Signal[bool], block, sibling bool, id *ID) func(*Context) {
 	return func(c *Context) {
 		Div(c, layout.Size(200, 200)).Clip().Body(func() {
 			off := float32(0)
-			if *step {
+			if step.Get(c) {
 				off = -60
 			}
 			Div(c, layout.Abs(0, off, layout.Unset, layout.Unset), layout.W(200)).Body(func() {
 				for i := range 20 {
 					row := Div(c, layout.H(20)).Bg(c.Theme.BgContainer)
-					if i == 5 && block && !*step {
+					if i == 5 && block && !step.Get(c) {
 						row.Body(func() {
 							b := Div(c, layout.Size(40, 20)).Bg(c.Theme.Primary.Base)
 							*id = b.ID()
@@ -414,7 +423,7 @@ func shiftGhostPage(step *bool, block, sibling bool, id *ID) func(*Context) {
 			})
 			if sibling {
 				x := float32(0)
-				if *step {
+				if step.Get(c) {
 					x = 150
 				}
 				b := Div(c, layout.Size(40, 20))
@@ -423,7 +432,7 @@ func shiftGhostPage(step *bool, block, sibling bool, id *ID) func(*Context) {
 			}
 		})
 		w := float32(40)
-		if *step {
+		if step.Get(c) {
 			w = 120
 		}
 		b := Div(c, layout.H(20))
@@ -434,16 +443,16 @@ func shiftGhostPage(step *bool, block, sibling bool, id *ID) func(*Context) {
 // TestRunnerAutoDamageShiftGhostVanished: a node removed inside a shift
 // region leaves a copy of its old pixels at old box + delta.
 func TestRunnerAutoDamageShiftGhostVanished(t *testing.T) {
-	step := false
+	step := NewSignal(false)
 	var id ID
-	g := newDamageRig(t, shiftGhostPage(&step, true, false, &id), newWin(), RunnerOptions{NoAnimations: true})
+	g := newDamageRig(t, shiftGhostPage(step, true, false, &id), newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
 	g.frame(t)
 	old, _ := g.r.Context().RectOf(id)
 	if old != (geom.Rect{X: 0, Y: 100, W: 40, H: 20}) {
 		t.Fatalf("block at %v", old)
 	}
-	step = true
+	step.Set(true)
 	g.frame(t)
 	if _, ok := g.r.Context().RectOf(id); ok {
 		t.Fatal("block still laid out")
@@ -461,16 +470,16 @@ func TestRunnerAutoDamageShiftGhostVanished(t *testing.T) {
 // TestRunnerAutoDamageShiftGhostSibling: a node over the region that is not
 // part of the scrolled content and moves leaves a ghost at old box + delta.
 func TestRunnerAutoDamageShiftGhostSibling(t *testing.T) {
-	step := false
+	step := NewSignal(false)
 	var id ID
-	g := newDamageRig(t, shiftGhostPage(&step, false, true, &id), newWin(), RunnerOptions{NoAnimations: true})
+	g := newDamageRig(t, shiftGhostPage(step, false, true, &id), newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
 	g.frame(t)
 	old, _ := g.r.Context().RectOf(id)
 	if old != (geom.Rect{X: 0, Y: 100, W: 40, H: 20}) {
 		t.Fatalf("block at %v", old)
 	}
-	step = true
+	step.Set(true)
 	g.frame(t)
 	cur, _ := g.r.Context().RectOf(id)
 	if cur != (geom.Rect{X: 150, Y: 100, W: 40, H: 20}) {
@@ -487,20 +496,20 @@ func TestRunnerAutoDamageShiftGhostSibling(t *testing.T) {
 }
 
 func TestRunnerAutoDamageOverlay(t *testing.T) {
-	open := false
+	open := NewSignal(false)
 	var ovID ID
 	page := func(c *Context) {
-		if open {
+		if open.Get(c) {
 			ovID = Overlay(c, OverlayOptions{Place: ScreenCenter}, func() {
 				Div(c, layout.Size(80, 60)).Bg(c.Theme.Primary.Base)
 			}).ID()
 		}
-		c.Damage(smallDamage)
+		paintRigDamage(c, smallDamage)
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
 	g.frame(t)
-	open = true
+	open.Set(true)
 	g.frame(t)
 	r, ok := g.r.Context().RectOf(ovID)
 	if !ok || r.Empty() {
@@ -514,7 +523,7 @@ func TestRunnerAutoDamageOverlay(t *testing.T) {
 	if d, _ := hints(g.r); touches(d, r.Inset(geom.All(1))) {
 		t.Fatalf("static overlay damaged again: %v", d)
 	}
-	open = false
+	open.Set(false)
 	g.frame(t)
 	d, _ = hints(g.r)
 	if !covered(d, r) {
@@ -530,7 +539,7 @@ func TestRunnerAutoDamageFocusRing(t *testing.T) {
 			Gap(c, 100)
 			bID = Button(c, "B").ID()
 		}, layout.Pad(20))
-		c.Damage(smallDamage)
+		paintRigDamage(c, smallDamage)
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
@@ -568,7 +577,7 @@ func TestRunnerAutoDamageFocusRing(t *testing.T) {
 // stickyPage models a table with a sticky header: the rows scroll inside a
 // viewport while the header (not a descendant of the scrolled content)
 // stays put on top of them.
-func stickyPage(shift *geom.Point, headerTop float32) func(*Context) {
+func stickyPage(shift *Signal[geom.Point], headerTop float32) func(*Context) {
 	return func(c *Context) {
 		StackBox(c, func() {
 			Scroll(c, func() {
@@ -576,7 +585,7 @@ func stickyPage(shift *geom.Point, headerTop float32) func(*Context) {
 					Div(c, layout.H(20)).Bg(c.Theme.BgContainer)
 				}
 				if shift != nil {
-					c.ScrollShift(geom.Rect{W: 200, H: 100}, *shift)
+					c.ScrollShift(geom.Rect{W: 200, H: 100}, shift.Get(c))
 				}
 			}, layout.Size(200, 100))
 			Div(c, layout.Abs(0, headerTop, layout.Unset, layout.Unset), layout.Size(200, 20)).Bg(c.Theme.Primary.Base)
@@ -585,13 +594,14 @@ func stickyPage(shift *geom.Point, headerTop float32) func(*Context) {
 }
 
 func TestScrollShiftStickyHeaderDamaged(t *testing.T) {
-	d := geom.Point{Y: -10}
-	g := newDamageRig(t, stickyPage(&d, 0), newWin(), RunnerOptions{NoAnimations: true})
+	d := NewSignal(geom.Point{Y: -10})
+	g := newDamageRig(t, stickyPage(d, 0), newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
+	g.r.Invalidate()
 	g.frame(t)
 	dam, sc := hints(g.r)
 	r := geom.Rect{W: 200, H: 100}
-	if len(sc) != 1 || sc[0].Rect != r || sc[0].Delta != d {
+	if len(sc) != 1 || sc[0].Rect != r || sc[0].Delta != d.Peek() {
 		t.Fatalf("scroll regions = %v", sc)
 	}
 	header := geom.Rect{W: 200, H: 20}
@@ -618,7 +628,7 @@ func TestScrollShiftStickyHeaderDamaged(t *testing.T) {
 		t.Fatalf("rebuilt frame lost its shift: %v", sc)
 	}
 	// Downwards: the header's shifted copy lands on the rows below it.
-	d = geom.Point{Y: 15}
+	d.Set(geom.Point{Y: 15})
 	g.frame(t)
 	dam, _ = hints(g.r)
 	if !covered(dam, geom.Rect{Y: 0, W: 200, H: 35}) {
@@ -631,11 +641,12 @@ func TestScrollShiftStickyHeaderDamaged(t *testing.T) {
 
 func TestScrollShiftUncertainFallsBack(t *testing.T) {
 	r := geom.Rect{W: 200, H: 100}
-	d := geom.Point{Y: -10}
+	d := NewSignal(geom.Point{Y: -10})
 	// The header sticks out of the scroll region: it is neither inside nor
 	// outside, so the shift is withdrawn and the whole region redrawn.
-	g := newDamageRig(t, stickyPage(&d, -8), newWin(), RunnerOptions{NoAnimations: true})
+	g := newDamageRig(t, stickyPage(d, -8), newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
+	g.r.Invalidate()
 	g.frame(t)
 	dam, sc := hints(g.r)
 	if len(sc) != 0 {
@@ -647,11 +658,12 @@ func TestScrollShiftUncertainFallsBack(t *testing.T) {
 	// Content that was never laid out / painted (culled) cannot be shifted.
 	page := func(c *Context) {
 		Div(c, layout.Abs(1000, 1000, layout.Unset, layout.Unset), layout.Size(10, 10)).Body(func() {
-			c.ScrollShift(r, d)
+			c.ScrollShift(r, d.Get(c))
 		})
 	}
 	g = newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
+	g.r.Invalidate()
 	g.frame(t)
 	dam, sc = hints(g.r)
 	if len(sc) != 0 || !covered(dam, r) {
@@ -659,11 +671,12 @@ func TestScrollShiftUncertainFallsBack(t *testing.T) {
 	}
 	// An overlay crossing the region edge is uncertain too.
 	page = func(c *Context) {
-		stickyPage(&d, 0)(c)
+		stickyPage(d, 0)(c)
 		Overlay(c, OverlayOptions{Place: ScreenFill}, func() {}, layout.Size(50, 50))
 	}
 	g = newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
+	g.r.Invalidate()
 	g.frame(t)
 	dam, sc = hints(g.r)
 	if len(sc) != 0 || !covered(dam, r) {
@@ -674,7 +687,7 @@ func TestScrollShiftUncertainFallsBack(t *testing.T) {
 func TestRunnerFullFrameTriggers(t *testing.T) {
 	page := func(c *Context) {
 		Div(c, layout.Size(100, 40)).Bg(c.Theme.Primary.Base)
-		c.Damage(smallDamage)
+		paintRigDamage(c, smallDamage)
 	}
 	w := newWin()
 	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})
@@ -713,8 +726,10 @@ func TestRunnerUsesDamagePresenter(t *testing.T) {
 	declare := true
 	page := func(c *Context) {
 		Div(c, layout.Size(100, 40)).Bg(c.Theme.Primary.Base)
-		if declare {
-			c.Damage(geom.Rect{X: 10.5, Y: 10, W: 20, H: 20})
+		c.root.paint = func(*paint.List, geom.Rect) {
+			if declare {
+				c.Damage(geom.Rect{X: 10.5, Y: 10, W: 20, H: 20})
+			}
 		}
 	}
 	w := &damagePresenterWin{damageWin: damageWin{size: geom.Size{W: 400, H: 300}, scale: 2}}
@@ -848,7 +863,7 @@ func TestRunnerCaretBlinkFullFrame(t *testing.T) {
 	var inID ID
 	page := func(c *Context) {
 		inID = Input(c, val).ID()
-		c.Damage(smallDamage) // some other widget declares damage every frame
+		paintRigDamage(c, smallDamage) // some other widget declares damage every frame
 	}
 	g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
 	g.frame(t)
@@ -891,7 +906,7 @@ var errPresent = errors.New("present failed")
 // After a failed Render / Present the screen does not show the frame the
 // damage state was advanced to: the next frame must be full.
 func TestRunnerDamageAfterPresentError(t *testing.T) {
-	page := func(c *Context) { c.Damage(smallDamage) }
+	page := func(c *Context) { paintRigDamage(c, smallDamage) }
 	w := &failWin{damagePresenterWin: damagePresenterWin{damageWin: damageWin{size: geom.Size{W: 400, H: 300}, scale: 1}}}
 	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})
 	g.frame(t)

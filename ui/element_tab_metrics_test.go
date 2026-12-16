@@ -24,26 +24,28 @@ func TestElementTabItemHeight(t *testing.T) {
 }
 
 func TestCodeBlockVisibleStartByteOnSoftWrap(t *testing.T) {
-	source := strings.Repeat("abcdef", 90)
+	source := NewSignal(strings.Repeat("abcdef", 90))
 	var offset int
 	var ok bool
+	var block *CodeBlockW
 	d := NewDriver(func(c *Context) {
-		offset, ok = CodeBlock(c, source).Wrap(true).Height(64).VisibleStartByte()
+		block = CodeBlock(c, source.Get(c)).Wrap(true).Height(64)
+		_, ok = block.VisibleStartByte()
 	}, DriverOptions{Width: 180, Height: 120})
 	d.Frame()
 	if ok {
 		t.Fatal("reported geometry before the first paint")
 	}
-	d.Frame()
+	offset, ok = block.VisibleStartByte()
 	if !ok || offset != 0 {
 		t.Fatalf("initial offset = %d, %v", offset, ok)
 	}
 	d.Scroll(geom.Pt(60, 40), 96)
-	d.Frame()
-	if !ok || offset <= 0 || offset >= len(source) {
+	offset, ok = block.VisibleStartByte()
+	if !ok || offset <= 0 || offset >= len(source.Peek()) {
 		t.Fatalf("scrolled offset = %d, %v", offset, ok)
 	}
-	source = "replacement"
+	source.Set("replacement")
 	d.Frame()
 	if ok {
 		t.Fatal("reported the previous document's geometry")

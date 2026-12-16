@@ -29,9 +29,9 @@ func TestLineNumbersFunc(t *testing.T) {
 		}
 		return fmt.Sprint(1000 + line), true
 	}
-	chars := 5
-	var fn LineNumberFunc = labels
-	h := newHintHostWith(t, st, geom.Size{W: 480, H: 300}, 1, func(w *ViewW) { w.LineNumbersFunc(fn, chars, 1) })
+	chars := ui.NewSignal(5)
+	fn := ui.NewSignal[LineNumberFunc](labels)
+	h := newHintHostWith(t, st, geom.Size{W: 480, H: 300}, 1, func(w *ViewW) { w.LineNumbersFunc(fn.Get(w.c), chars.Get(w.c), 1) })
 	h.frame()
 	h.frame()
 	g := h.vw.vs
@@ -53,12 +53,12 @@ func TestLineNumbersFunc(t *testing.T) {
 		}
 	}
 	gw5 := g.gutter.W
-	chars = 9
+	chars.Set(9)
 	h.frame()
 	if gw := h.vw.vs.gutter.W; gw <= gw5 {
 		t.Fatalf("gutter %v with 9 chars, %v with 5", gw, gw5)
 	}
-	fn = nil
+	fn.Set(nil)
 	h.frame()
 	if gw := h.vw.vs.gutter.W; gw != gw5 {
 		t.Fatalf("gutter %v after restoring the numbers, want %v", gw, gw5)

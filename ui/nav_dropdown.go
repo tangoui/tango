@@ -247,7 +247,7 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 	pad := 2 * tk.PaddingBlock
 	limit := p.maxH
 	if limit <= 0 {
-		limit = c.size.H - 16
+		limit = c.Size().H - 16
 	}
 	limit -= pad
 	if limit > 0 && p.estimate(items) > limit {
@@ -263,8 +263,8 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 		var inner *Box
 		holder := Overlay(c, OverlayOptions{Place: ScreenFill}, func() {
 			inner = Column(c, body)
-			if p.pointWidth > 0 && c.size.W > 8 {
-				inner.Style(layout.W(min(p.pointWidth, c.size.W-8))).Clip()
+			if p.pointWidth > 0 && c.Size().W > 8 {
+				inner.Style(layout.W(min(p.pointWidth, c.Size().W-8))).Clip()
 			}
 			inner.n.ln.Absolute = true
 			inner.n.ln.Pos = flexbox.Pos{Left: at.X, Top: at.Y, Right: layout.Unset, Bottom: layout.Unset}

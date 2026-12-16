@@ -140,14 +140,14 @@ func init() {
 		}, Large: func(n int) func(*Context) {
 			return func(c *Context) {
 				Scroll(c, func() {
-					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760))
+					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).NoAutoScroll()
 				}, layout.Size(520, 300))
 			}
 		}, LargeVersioned: func(n int) func(*Context) {
 			// The messages do not change during the timed steps: one version.
 			return func(c *Context) {
 				Scroll(c, func() {
-					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).DataVersion(1)
+					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).NoAutoScroll().DataVersion(1)
 				}, layout.Size(520, 300))
 			}
 		}},
@@ -284,7 +284,7 @@ func TestPerfProLargeRenderedAndScrolled(t *testing.T) {
 			down := perfCollScrollOffsets(d)
 			downDY := perfCollScrollDY(before, down)
 			if downDY == 0 {
-				t.Fatalf("%s wheel did not move the retained viewport", name)
+				t.Fatalf("%s wheel at %v did not move the retained viewport: %v -> %v", name, firstRect, before, down)
 			}
 			if name != "BubbleList" {
 				viewport := perfTarget(d)

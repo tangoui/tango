@@ -90,6 +90,7 @@ func TestInlineBreakpoint(t *testing.T) {
 	checkAligned(t, d, "back to side by side")
 	// The ViewW.Mode override wins.
 	h.mods = func(w *ViewW) { w.Mode(Inline) }
+	d.wake()
 	h.frame()
 	if h.vw.mode != Inline {
 		t.Fatalf("mode %v with the override", h.vw.mode)

@@ -190,17 +190,17 @@ func TestButtonComboDisabled(t *testing.T) {
 func TestButtonGroupJoins(t *testing.T) {
 	var bs []*ButtonW
 	var g *ButtonGroupW
-	rtl, vertical := false, false
+	rtl, vertical := NewSignal(false), NewSignal(false)
 	d := driver(func(c *Context) {
 		bs = bs[:0]
 		dir := LTR
-		if rtl {
+		if rtl.Get(c) {
 			dir = RTL
 		}
 		ConfigProvider(c).Direction(dir).Body(func() {
 			Column(c, func() {
 				g = ButtonGroup(c).Size(Large).A11yLabel("pager")
-				if vertical {
+				if vertical.Get(c) {
 					g.Vertical()
 				}
 				g.Body(func() {
@@ -229,7 +229,7 @@ func TestButtonGroupJoins(t *testing.T) {
 		t.Errorf("last radii %+v", r2)
 	}
 	// RTL: the first button is at the right with its right corners round.
-	rtl = true
+	rtl.Set(true)
 	d.Frame()
 	d.Frame()
 	one, three = mustFind(t, d, "one"), mustFind(t, d, "three")
@@ -240,7 +240,8 @@ func TestButtonGroupJoins(t *testing.T) {
 		t.Errorf("rtl first radii %+v", r)
 	}
 	// Vertical: stacked with shared horizontal borders.
-	rtl, vertical = false, true
+	rtl.Set(false)
+	vertical.Set(true)
 	d.Frame()
 	d.Frame()
 	one, two = mustFind(t, d, "one"), mustFind(t, d, "two")

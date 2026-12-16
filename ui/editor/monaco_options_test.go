@@ -54,15 +54,16 @@ func TestMountFindFollowsEditorAndRestoresFocus(t *testing.T) {
 	st := NewState("hello", "hello.txt", theme.Base("vs"))
 	defer st.Close()
 	st.Options.Minimap.Enabled = false
+	st.Model.views.Notify()
 	var w *ViewW
 	var panel *ui.Box
 	var query = ui.NewSignal[string]("")
-	open := true
+	open := ui.NewSignal(true)
 	d := ui.NewDriver(func(c *ui.Context) {
 		ui.Row(c, func() {
 			ui.Div(c, layout.W(100))
 			w = View(c, st)
-			if open {
+			if open.Get(c) {
 				panel = w.MountFind(func() { ui.Input(c, query).Placeholder("Find") }, layout.H(34))
 			}
 		}, layout.Grow(1))
@@ -77,7 +78,7 @@ func TestMountFindFollowsEditorAndRestoresFocus(t *testing.T) {
 	if query.Peek() != "test" {
 		t.Fatalf("query = %q", query.Peek())
 	}
-	open = false
+	open.Set(false)
 	d.Frame()
 	if f := d.A11yFocused(); f == nil || f.ID != a11y.NodeID(w.Box().ID()) {
 		t.Fatalf("focus after close = %+v", f)

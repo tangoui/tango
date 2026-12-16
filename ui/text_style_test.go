@@ -16,20 +16,20 @@ func TestLabelFontFamilyAndSpacingPixels(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var family string
-	var spacing float32
+	family := NewSignal[string](*new(string))
+	spacing := NewSignal[float32](*new(float32))
 	d := NewDriver(func(c *Context) {
-		Text(c, "MMMM").Size(24).NoWrap().FontFamily(family).LetterSpacing(spacing)
+		Text(c, "MMMM").Size(24).NoWrap().FontFamily(family.Get(c)).LetterSpacing(spacing.Get(c))
 	}, DriverOptions{Width: 180, Height: 48, Scale: 2})
 	capture := func() []byte {
 		img := d.Frame()
 		return bytes.Clone(img.Pix)
 	}
-	family = "Style Test Sans"
+	family.Set("Style Test Sans")
 	sans := capture()
-	family = "Style Test Mono"
+	family.Set("Style Test Mono")
 	mono := capture()
-	spacing = 3
+	spacing.Set(3)
 	spaced := capture()
 	if bytes.Equal(sans, mono) || bytes.Equal(mono, spaced) {
 		t.Fatal("font family and spacing must independently affect rendered pixels")

@@ -126,7 +126,7 @@ func mirrorCollect(c *Context) map[ID]mirrorNode {
 	out := map[ID]mirrorNode{}
 	var walk func(n, parent *node)
 	walk = func(n, parent *node) {
-		if n.drawn == c.pass {
+		if n.drawn == c.frameSeq {
 			if _, dup := out[n.id]; !dup {
 				out[n.id] = mirrorNode{n: n, parent: parent}
 			}

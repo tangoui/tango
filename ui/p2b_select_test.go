@@ -93,13 +93,13 @@ func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		val := NewSignal[string]("")
 		var queries []string
-		var opts []Option
-		loading := false
+		opts := NewSignal[[]Option](nil)
+		loading := NewSignal(false)
 		created := ""
 		var w *SelectW
 		d := fillDriver(th, func(c *Context) {
-			w = Select(c, val, opts).Placeholder("user").Width(240).Loading(loading).
-				Remote(func(q string) { queries = append(queries, q); loading = true }).Debounce(200 * time.Millisecond)
+			w = Select(c, val, opts.Get(c)).Placeholder("user").Width(240).Loading(loading.Get(c)).
+				Remote(func(q string) { queries = append(queries, q); loading.Set(true) }).Debounce(200 * time.Millisecond)
 			if v, ok := w.Created(); ok {
 				created = v
 			}
@@ -118,7 +118,8 @@ func TestP2BSelectRemoteLoadingCreate(t *testing.T) {
 		if _, ok := d.FindText(ZhCN.Loading); !ok {
 			t.Fatal("loading row missing")
 		}
-		opts, loading = Opts("lily", "lisa"), false
+		opts.Set(Opts("lily", "lisa"))
+		loading.Set(false)
 		d.Settle()
 		d.ClickLabel("lisa")
 		if val.Peek() != "lisa" || w.IsOpen() {

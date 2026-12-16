@@ -212,6 +212,7 @@ func TestV4ConversationsScrollToKeyStaleHeaders(t *testing.T) {
 		slices.SortStableFunc(xs, func(a, b Conversation) int { return b.Time.Compare(a.Time) })
 	}
 	sortConvs(stale.xs)
+	stale.data.Set(stale.data.Peek() + 1)
 	stale.d.Settle()
 	stale.scrollTo("900")
 	fresh := newV2Conv(1000, false)
@@ -219,6 +220,7 @@ func TestV4ConversationsScrollToKeyStaleHeaders(t *testing.T) {
 		fresh.xs[i].Time = fresh.d.r.c.Now()
 	}
 	sortConvs(fresh.xs)
+	fresh.data.Set(fresh.data.Peek() + 1)
 	fresh.d.Settle()
 	fresh.scrollTo("900")
 	if v2Label(stale.d, stale.d.r.c.Locale().Chat.Yesterday) != nil {

@@ -145,12 +145,12 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 // edit (a child added to a node of the same slice) shows only after a
 // DataVersion change, and the steady state reuses the flattened rows.
 func TestTreeDataVersionInPlace(t *testing.T) {
-	nodes := treeCacheNodes(40, 3)
+	nodes := NewSignal(treeCacheNodes(40, 3))
 	exp := NewSignal[[]string]([]string{"g0"})
-	ver := 0
+	ver := NewSignal(0)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { w = Tree(c, nodes).Expanded(exp).Height(300).DataVersion(ver).Show() }, layout.W(360))
+		Column(c, func() { w = Tree(c, nodes.Get(c)).Expanded(exp).Height(300).DataVersion(ver.Get(c)).Show() }, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
 	rows := &w.st.vc.rows[0]
@@ -159,23 +159,25 @@ func TestTreeDataVersionInPlace(t *testing.T) {
 	if &w.st.vc.rows[0] != rows {
 		t.Fatal("steady frames flattened the rows again")
 	}
-	nodes[0].Children[1].Title = "renamed leaf"
+	nodes.Peek()[0].Children[1].Title = "renamed leaf"
+	nodes.Set(nodes.Peek())
 	d.Frame()
 	if _, ok := d.Find("renamed leaf"); !ok {
 		t.Fatal("an in-place title edit is not shown (titles are read live)")
 	}
-	nodes[0].Children = append(nodes[0].Children, TreeNode{Key: "g0-new", Title: "added leaf"})
+	nodes.Peek()[0].Children = append(nodes.Peek()[0].Children, TreeNode{Key: "g0-new", Title: "added leaf"})
+	nodes.Set(nodes.Peek())
 	d.Frame()
 	if _, ok := d.Find("added leaf"); ok {
 		t.Fatal("without a DataVersion change the cached rows changed (documented: they stay)")
 	}
-	ver++
+	ver.Set(1)
 	d.Frame()
 	if _, ok := d.Find("added leaf"); !ok {
 		t.Fatal("DataVersion change: the child added in place is not shown")
 	}
 	// A new slice needs no DataVersion change.
-	nodes = append([]TreeNode{{Key: "top", Title: "new top"}}, nodes...)
+	nodes.Set(append([]TreeNode{{Key: "top", Title: "new top"}}, nodes.Peek()...))
 	d.Frame()
 	if _, ok := d.Find("new top"); !ok {
 		t.Fatal("a new nodes slice is not shown")
@@ -185,11 +187,13 @@ func TestTreeDataVersionInPlace(t *testing.T) {
 // TestTreeDataVersionFilterRename: under Filter, a title renamed in place
 // to match joins the filtered rows after a DataVersion change.
 func TestTreeDataVersionFilterRename(t *testing.T) {
-	nodes := treeCacheNodes(40, 10)
+	nodes := NewSignal(treeCacheNodes(40, 10))
 	exp := NewSignal[[]string]([]string{})
-	ver := 0
+	ver := NewSignal(0)
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { Tree(c, nodes).Expanded(exp).Search("leaf 3-").Filter().Height(300).DataVersion(ver).Show() }, layout.W(360))
+		Column(c, func() {
+			Tree(c, nodes.Get(c)).Expanded(exp).Search("leaf 3-").Filter().Height(300).DataVersion(ver.Get(c)).Show()
+		}, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
 	if _, ok := d.Find("leaf 3-0"); !ok {
@@ -200,12 +204,13 @@ func TestTreeDataVersionFilterRename(t *testing.T) {
 	if _, ok := d.Find("group 1"); ok {
 		t.Fatal("group 1 shown under the filter")
 	}
-	nodes[1].Children[0].Title = "leaf 3-x renamed"
+	nodes.Peek()[1].Children[0].Title = "leaf 3-x renamed"
+	nodes.Set(nodes.Peek())
 	d.Frame()
 	if _, ok := d.Find("leaf 3-x renamed"); ok {
 		t.Fatal("without a DataVersion change the filter changed (documented: it stays)")
 	}
-	ver++
+	ver.Set(1)
 	d.Frame()
 	if _, ok := d.Find("leaf 3-x renamed"); !ok {
 		t.Fatal("DataVersion change: the renamed match did not join the filtered rows")

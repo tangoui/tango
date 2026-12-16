@@ -490,6 +490,12 @@ func (m *mirror) beside(owner *ui.Box, role a11y.Role, name string, st a11y.Stat
 	c := m.c
 	m.owner = owner
 	r, _ := c.RectOf(owner.ID())
+	wake := scopewake.Wake(c)
+	owner.Paint(func(_ *paint.List, current geom.Rect) {
+		if current != r {
+			wake()
+		}
+	})
 	o, ok := c.RectOf(m.origin.ID())
 	if !ok {
 		o = r

@@ -72,6 +72,7 @@ func TestStickyMaxLines(t *testing.T) {
 		t.Fatalf("max five: %v", got)
 	}
 	st.Options.StickyScroll.Enabled = false
+	st.Model.views.Notify()
 	d.Frame()
 	if len((*vw).vs.stickyLines) != 0 {
 		t.Fatal("disabled sticky")

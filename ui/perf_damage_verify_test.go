@@ -163,13 +163,13 @@ func TestUntrackedTimeDamageVerified(t *testing.T) {
 }
 
 func TestDeclaredOverlayDamageVerified(t *testing.T) {
-	open := false
-	x := float32(120)
+	open := NewSignal(false)
+	x := NewSignal(float32(120))
 	var box geom.Rect
 	h := newFPHost(t, func(c *Context) {
 		c.Damage(geom.Rect{}) // a declaration from elsewhere on the page
-		if open {
-			Overlay(c, OverlayOptions{Place: ScreenTop, ShiftX: x - 240, ShiftY: 80}, func() {},
+		if open.Get(c) {
+			Overlay(c, OverlayOptions{Place: ScreenTop, ShiftX: x.Get(c) - 240, ShiftY: 80}, func() {},
 				layout.Size(60, 30)).Paint(func(l *paint.List, r geom.Rect) {
 				box = r
 				// This node declares a narrower repaint on its own. The
@@ -188,7 +188,7 @@ func TestDeclaredOverlayDamageVerified(t *testing.T) {
 			t.Fatalf("%s did not render a partial frame", name)
 		}
 		var want int
-		if open {
+		if open.Peek() {
 			r := damagePixels(box, 1)
 			want = r.Dx()*r.Dy() + old.Dx()*old.Dy()
 			old = r
@@ -199,19 +199,19 @@ func TestDeclaredOverlayDamageVerified(t *testing.T) {
 			t.Fatalf("%s dirtied %d px, want %d (%v)", name, got, want, h.r.lastDirty)
 		}
 	}
-	open = true
+	open.Set(true)
 	check("open")
-	x += 190
+	x.Set(310)
 	check("move")
-	open = false
+	open.Set(false)
 	check("close")
 }
 
 func TestDeclaredOverlayWideShadowVerified(t *testing.T) {
-	open := false
+	open := NewSignal(false)
 	h := newFPHost(t, func(c *Context) {
 		c.Damage(geom.Rect{})
-		if open {
+		if open.Get(c) {
 			Overlay(c, OverlayOptions{Place: ScreenTop, ShiftY: 120}, func() {
 				Div(c, layout.Size(80, 40)).Paint(func(l *paint.List, r geom.Rect) {
 					c.Damage(geom.R(r.X, r.Y, 1, 1))
@@ -224,11 +224,11 @@ func TestDeclaredOverlayWideShadowVerified(t *testing.T) {
 		}
 	}, geom.Size{W: 480, H: 320})
 	h.frame()
-	open = true
+	open.Set(true)
 	if !h.frame() {
 		t.Fatal("overlay opened without partial rendering")
 	}
-	open = false
+	open.Set(false)
 	if !h.frame() {
 		t.Fatal("overlay closed without partial rendering")
 	}

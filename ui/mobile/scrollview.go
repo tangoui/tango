@@ -370,6 +370,7 @@ func (w *ScrollViewW) Body(fn func()) *ScrollViewW {
 	Within(c, id, func() {
 		w.outer.Body(func() {
 			w.content = ui.Div(c).Transform(geom.Translate(0, -pos))
+			w.content.Paint(func(_ *paint.List, r geom.Rect) { st.contentH = float64(r.H) })
 			st.content = w.content.ID()
 			w.content.Body(func() {
 				fn()

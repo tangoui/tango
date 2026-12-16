@@ -122,9 +122,9 @@ func TestTooltipHitPieAndTimeLine(t *testing.T) {
 }
 
 func TestEmptyAndUpdateTween(t *testing.T) {
-	data := []Row{{"k": "A", "v": 10}}
+	data := ui.NewSignal([]Row{{"k": "A", "v": 10}})
 	var v View
-	page := func(c *ui.Context) { v = Column(c, data).X("k").Y("v").Show() }
+	page := func(c *ui.Context) { v = Column(c, data.Get(c)).X("k").Y("v").Show() }
 	d := ui.NewDriver(func(c *ui.Context) { Line(c, nil).Show() }, ui.DriverOptions{Width: 400, Height: 300})
 	d.Settle()
 	if _, ok := d.FindText(ui.ZhCN.NoData); !ok {
@@ -136,7 +136,7 @@ func TestEmptyAndUpdateTween(t *testing.T) {
 	if st.tw.cur[0] != 10 {
 		t.Fatalf("settled value %v", st.tw.cur)
 	}
-	data = []Row{{"k": "A", "v": 20}}
+	data.Set([]Row{{"k": "A", "v": 20}})
 	d.Frame()
 	d.Advance(updateDur / 2)
 	d.Frame()

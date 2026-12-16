@@ -201,7 +201,7 @@ func (w *mdWindow) build(m *MarkdownW, blocks []*mdBlock) {
 		w.reset(m, blocks, nil, 0, 0)
 	}
 	s, pad := sb.s, sb.n.ln.Padding
-	view := fillViewH(sb, c.size.H)
+	view := fillViewH(sb, c.Size().H)
 	s.extent.Y = w.prefix(len(blocks)) + float64(pad.Vertical())
 	endOffset := max(0, s.extent.Y-view)
 	atEnd := s.off.Y > 0 && (s.off.Y >= endOffset || s.off.Y >= s.maxY())

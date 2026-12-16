@@ -70,7 +70,7 @@ func TestTabsIndicator(t *testing.T) {
 // active key not in the items falls back to the tab at the last active
 // index (rc-tabs Tabs.js), without reporting Changed.
 func TestTabsEmptyUnknownKey(t *testing.T) {
-	items := b2hTabs()
+	items := NewSignal(b2hTabs())
 	act := NewSignal[string]("zz")
 	var tw *TabsW
 	d := NewDriver(func(c *Context) {
@@ -78,7 +78,7 @@ func TestTabsEmptyUnknownKey(t *testing.T) {
 		Tabs(c, nil, b2hTabs()).Show()
 		e := NewSignal[string]("")
 		Tabs(c, e, []TabItem{}).Show().Panel(func() {})
-		tw = Tabs(c, act, items).Show()
+		tw = Tabs(c, act, items.Get(c)).Show()
 	}, DriverOptions{Width: 600, Height: 400})
 	d.Frame()
 	if act.Peek() != "a" || tw.Changed() {
@@ -90,12 +90,12 @@ func TestTabsEmptyUnknownKey(t *testing.T) {
 	if act.Peek() != "c" {
 		t.Fatalf("click: %q", act.Peek())
 	}
-	items = items[:2] // the active tab went away: the nearest index wins
+	items.Set(items.Peek()[:2]) // the active tab went away: the nearest index wins
 	d.Frame()
 	if act.Peek() != "b" {
 		t.Fatalf("fallback after removal: %q", act.Peek())
 	}
-	items = append([]TabItem{}, TabItem{Key: "x", Label: "X", Disabled: true}, TabItem{Key: "y", Label: "Y"})
+	items.Set(append([]TabItem{}, TabItem{Key: "x", Label: "X", Disabled: true}, TabItem{Key: "y", Label: "Y"}))
 	act.Set("gone")
 	d.Frame()
 	if act.Peek() != "y" {
@@ -137,10 +137,10 @@ func TestTabsBeforeLeave(t *testing.T) {
 // (Element stretch); TabBarGutter sets the space between tabs.
 func TestTabsStretchGutter(t *testing.T) {
 	act := NewSignal[string]("a")
-	stretch := true
+	stretch := NewSignal(true)
 	d := NewDriver(func(c *Context) {
 		w := Tabs(c, act, b2hTabs())
-		if stretch {
+		if stretch.Get(c) {
 			w.Stretch()
 		} else {
 			w.TabBarGutter(10)
@@ -154,7 +154,7 @@ func TestTabsStretchGutter(t *testing.T) {
 	if a.W < 150 || abs32(a.W-b.W) > 1 || abs32(b.W-g.W) > 1 {
 		t.Fatalf("stretch widths %v %v %v", a.W, b.W, g.W)
 	}
-	stretch = false
+	stretch.Set(false)
 	d.Settle()
 	a, _ = d.Find("Alpha")
 	b, _ = d.Find("Beta")
@@ -167,11 +167,11 @@ func TestTabsStretchGutter(t *testing.T) {
 // SM / LG).
 func TestTabsSizes(t *testing.T) {
 	act := NewSignal[string]("a")
-	var size ControlSize
-	card := false
+	size := NewSignal[ControlSize](0)
+	card := NewSignal(false)
 	d := NewDriver(func(c *Context) {
-		w := Tabs(c, act, b2hTabs()).Size(size)
-		if card {
+		w := Tabs(c, act, b2hTabs()).Size(size.Get(c))
+		if card.Get(c) {
 			w.Card()
 		}
 		w.Show()
@@ -181,16 +181,16 @@ func TestTabsSizes(t *testing.T) {
 		d.Settle()
 		r, _ := d.Find("Alpha")
 		if abs32(r.H-want) > 0.5 {
-			t.Errorf("size %v card %v: height %v, want %v", size, card, r.H, want)
+			t.Errorf("size %v card %v: height %v, want %v", size.Peek(), card.Peek(), r.H, want)
 		}
 	}
-	size = Large
+	size.Set(Large)
 	check(24 + 2*16) // fontHeightLG + 2*horizontalItemPaddingLG
-	size = Small
+	size.Set(Small)
 	check(22 + 2*8)
-	card = true
+	card.Set(true)
 	check(32) // cardHeightSM
-	size = Large
+	size.Set(Large)
 	check(48) // cardHeightLG
 }
 
@@ -296,15 +296,15 @@ func TestTimelineModeStartEnd(t *testing.T) {
 // TestTimelineAlternateReverse: Element mode alternate-reverse puts the
 // first item before the axis.
 func TestTimelineAlternateReverse(t *testing.T) {
-	mode := "alternate"
+	mode := NewSignal("alternate")
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Timeline(c, []TimelineItem{{Content: "one"}, {Content: "two"}}).Mode(mode).Show()
+			Timeline(c, []TimelineItem{{Content: "one"}, {Content: "two"}}).Mode(mode.Get(c)).Show()
 		}, layout.W(400))
 	}, DriverOptions{Width: 400, Height: 400})
 	d.Frame()
 	a1, a2 := b2hTimelineX(t, d, "one"), b2hTimelineX(t, d, "two")
-	mode = "alternate-reverse"
+	mode.Set("alternate-reverse")
 	d.Frame()
 	r1, r2 := b2hTimelineX(t, d, "one"), b2hTimelineX(t, d, "two")
 	if !(a1 > 200 && a2 < 200 && r1 < 200 && r2 > 200) {
@@ -315,15 +315,15 @@ func TestTimelineAlternateReverse(t *testing.T) {
 // TestTimelineTitleSpan: TitleSpan(6) gives the titles a quarter of the
 // width (Ant titleSpan); Title is the v6 name of Label.
 func TestTimelineTitleSpan(t *testing.T) {
-	span := float32(0)
+	span := NewSignal(float32(0))
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Timeline(c, []TimelineItem{{Title: "2026-01", Content: "body"}}).TitleSpan(span).Show()
+			Timeline(c, []TimelineItem{{Title: "2026-01", Content: "body"}}).TitleSpan(span.Get(c)).Show()
 		}, layout.W(480))
 	}, DriverOptions{Width: 480, Height: 300})
 	d.Frame()
 	mid := b2hTimelineX(t, d, "body")
-	span = 6
+	span.Set(6)
 	d.Frame()
 	quarter := b2hTimelineX(t, d, "body")
 	if mid < 200 || quarter > mid-80 {
@@ -537,13 +537,13 @@ func TestImagePreviewOutOfRangeInfinite(t *testing.T) {
 func TestImagePreviewDisabled(t *testing.T) {
 	src, big := b2hImg(), image.NewRGBA(image.Rect(0, 0, 300, 200))
 	var w, w2 *ImageW
-	open := false
+	open := NewSignal(false)
 	d := NewDriver(func(c *Context) {
 		Disabled(c, true, func() { w = Image(c, src).Width(60).Alt("off").Preview(true) })
 		w2 = Image(c, src).Width(60).Alt("on").PreviewSrc(big)
-		if open {
+		if open.Get(c) {
 			w2.OpenPreview()
-			open = false
+			open.Set(false)
 		}
 	}, DriverOptions{Width: 800, Height: 600})
 	d.Frame()
@@ -551,7 +551,7 @@ func TestImagePreviewDisabled(t *testing.T) {
 	if w.PreviewOpen() {
 		t.Fatal("disabled image opened its preview")
 	}
-	open = true
+	open.Set(true)
 	d.Frame()
 	d.Frame()
 	if !w2.PreviewOpen() || w2.previewImages()[0] != image.Image(big) {
@@ -657,12 +657,12 @@ func TestWatermarkMarkSize(t *testing.T) {
 // TestMasonryLayoutChangedEmpty: LayoutChanged reports a new column
 // assignment (Ant onLayoutChange); zero items do not panic.
 func TestMasonryLayoutChangedEmpty(t *testing.T) {
-	n, cols := 6, 3
+	n, cols := 6, NewSignal(3)
 	var w *MasonryW
 	changes := 0
 	d := NewDriver(func(c *Context) {
 		Masonry(c, 0, func(int) {}).Show()
-		w = Masonry(c, n, func(i int) { Div(c).Style(layout.H(float32(20 + 10*i))) }).Columns(cols).ItemHeight(func(i int) float32 { return float32(20 + 10*i) }).Show()
+		w = Masonry(c, n, func(i int) { Div(c).Style(layout.H(float32(20 + 10*i))) }).Columns(cols.Get(c)).ItemHeight(func(i int) float32 { return float32(20 + 10*i) }).Show()
 		if w.LayoutChanged() {
 			changes++
 		}
@@ -670,7 +670,7 @@ func TestMasonryLayoutChangedEmpty(t *testing.T) {
 	d.Frame()
 	d.Frame()
 	first := changes
-	cols = 2
+	cols.Set(2)
 	d.Frame()
 	if first != 1 || changes != 2 || len(w.Assignment()) != n {
 		t.Fatalf("changes %d then %d", first, changes)

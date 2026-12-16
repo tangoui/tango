@@ -28,9 +28,9 @@ func TestNativeViewRegion(t *testing.T) {
 }
 
 func TestNativeViewGoneWhenNotBuilt(t *testing.T) {
-	show := true
+	show := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		if show {
+		if show.Get(c) {
 			NativeView(c, "web", layout.W(100), layout.H(100))
 		}
 	}, DriverOptions{Width: 200, Height: 200})
@@ -38,7 +38,7 @@ func TestNativeViewGoneWhenNotBuilt(t *testing.T) {
 	if n := len(d.Runner().NativeRegions()); n != 1 {
 		t.Fatalf("regions = %d, want 1", n)
 	}
-	show = false
+	show.Set(false)
 	d.Frame()
 	if n := len(d.Runner().NativeRegions()); n != 0 {
 		t.Fatalf("regions after removal = %d, want 0", n)
@@ -79,12 +79,12 @@ func TestNativeViewClippedByScroll(t *testing.T) {
 }
 
 func TestNativeViewCoveredByOverlay(t *testing.T) {
-	open := false
+	open := NewSignal(false)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
 			b := Div(c, layout.W(100), layout.H(30))
 			NativeView(c, "web", layout.W(300), layout.H(200))
-			if open {
+			if open.Get(c) {
 				Overlay(c, OverlayOptions{Anchor: b.ID(), Place: BottomStart}, func() {
 					Div(c, layout.W(80), layout.H(80))
 				})
@@ -95,7 +95,7 @@ func TestNativeViewCoveredByOverlay(t *testing.T) {
 	if d.Runner().NativeRegions()[0].Covered {
 		t.Fatal("covered without an overlay")
 	}
-	open = true
+	open.Set(true)
 	d.Frame()
 	if !d.Runner().NativeRegions()[0].Covered {
 		t.Fatal("not covered by the dropdown overlapping it")

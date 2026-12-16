@@ -274,7 +274,7 @@ func skelPaint(c *Context, l *paint.List, r geom.Rect, rad geom.Radii, active bo
 		t = float32(c.now.UnixMilli()%period) / float32(period)
 		c.animating = true
 	}
-	vw := max(c.size.W, 1)
+	vw := max(c.Size().W, 1)
 	bw := vw * 0.4
 	x := -bw + (vw+bw)*t
 	if c.IsRTL() {

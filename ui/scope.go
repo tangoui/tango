@@ -189,7 +189,7 @@ func (c *Context) runScope(s *rscope) {
 
 type scopeSchedule struct {
 	animating, transitioning bool
-	wake                     time.Time
+	wake, damagedWake        time.Time
 }
 
 func (s *scopeSchedule) merge(other scopeSchedule) {
@@ -198,12 +198,19 @@ func (s *scopeSchedule) merge(other scopeSchedule) {
 	if s.wake.IsZero() || (!other.wake.IsZero() && other.wake.Before(s.wake)) {
 		s.wake = other.wake
 	}
+	if s.damagedWake.IsZero() || (!other.damagedWake.IsZero() && other.damagedWake.Before(s.damagedWake)) {
+		s.damagedWake = other.damagedWake
+	}
 }
 
 func (c *Context) takeSchedule() scopeSchedule {
-	s := scopeSchedule{c.animating, c.transitioning, c.wakeAt}
-	c.animating, c.transitioning, c.wakeAt = false, false, time.Time{}
+	s := scopeSchedule{c.animating, c.transitioning, c.wakeAt, c.wakeAtDamaged}
+	c.useSchedule(scopeSchedule{})
 	return s
+}
+
+func (c *Context) useSchedule(s scopeSchedule) {
+	c.animating, c.transitioning, c.wakeAt, c.wakeAtDamaged = s.animating, s.transitioning, s.wake, s.damagedWake
 }
 
 func (c *Context) finishScopeSchedule(s *rscope, previous scopeSchedule, replace bool) {
@@ -213,16 +220,22 @@ func (c *Context) finishScopeSchedule(s *rscope, previous scopeSchedule, replace
 	} else {
 		s.schedule.merge(current)
 	}
-	c.animating, c.transitioning, c.wakeAt = previous.animating, previous.transitioning, previous.wake
+	c.useSchedule(previous)
 }
 
 func (s *rscope) dirtyWhenScheduled(now time.Time) {
-	if s.schedule.animating || s.schedule.transitioning || (!s.schedule.wake.IsZero() && !now.Before(s.schedule.wake)) {
+	if s.schedule.due(now) {
 		s.obs.MarkDirty()
 	}
 	for _, child := range s.kids {
 		child.dirtyWhenScheduled(now)
 	}
+}
+
+func (s scopeSchedule) due(now time.Time) bool {
+	return s.animating || s.transitioning ||
+		(!s.wake.IsZero() && !now.Before(s.wake)) ||
+		(!s.damagedWake.IsZero() && !now.Before(s.damagedWake))
 }
 
 func (s *rscope) mergeSchedule(sum *scopeSchedule) {
@@ -232,10 +245,11 @@ func (s *rscope) mergeSchedule(sum *scopeSchedule) {
 	}
 }
 
-func (c *Context) mergeScopeSchedules() {
+func (c *Context) mergeScopeSchedules(globals scopeSchedule) {
 	s := c.takeSchedule()
+	s.merge(globals)
 	c.rootScope.mergeSchedule(&s)
-	c.animating, c.transitioning, c.wakeAt = s.animating, s.transitioning, s.wake
+	c.useSchedule(s)
 }
 
 func (s *rscope) commitOutput(kids []*node, slots []*scopeSlot) {

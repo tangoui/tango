@@ -1077,7 +1077,7 @@ func tourBlockers(c *Context, hole geom.Rect, open bool) {
 		n.ln.Width, n.ln.Height = r.W, r.H
 		n.ln.Pos = flexbox.Pos{Left: r.X, Top: r.Y, Right: layout.Unset, Bottom: layout.Unset}
 	}
-	w, h := c.size.W, c.size.H
+	w, h := c.Size().W, c.Size().H
 	if !open {
 		block(geom.Rect{W: w, H: h})
 		return

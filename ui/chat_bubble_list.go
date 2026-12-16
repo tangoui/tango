@@ -171,7 +171,7 @@ func (w *BubbleListW) viewH() float64 {
 	if r, ok := w.c.rects[w.outer.n.id]; ok && r.H > 0 {
 		return float64(r.H)
 	}
-	return float64(w.c.size.H)
+	return float64(w.c.Size().H)
 }
 
 func (w *BubbleListW) estimate() float32 {
@@ -294,6 +294,7 @@ func (w *BubbleListW) build() {
 	}
 	s.extent.Y = total
 	st.built = st.built[:0]
+	wake := c.wakeScope()
 	for i := w.first; i < w.end; i++ {
 		keyString(c, keys[i], func() {
 			// Every message carries the gap below it, so its measured
@@ -303,6 +304,12 @@ func (w *BubbleListW) build() {
 			row.ln.Padding = geom.Insets{Left: w.pad, Right: w.pad, Bottom: w.gap}
 			c.body(row, func() { w.item(i) })
 			row.setRole(a11y.RoleListItem)
+			row.over = func(_ *paint.List, r geom.Rect) {
+				if last, ok := c.rects[row.id]; !ok || math.Abs(float64(last.H-r.H)) > 0.5 {
+					wake()
+					c.transitioning = true
+				}
+			}
 			if c.a11yOn {
 				pos, size := i+1, w.n
 				row.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))

@@ -80,6 +80,7 @@ func v1ScrollAll(d *Driver, y float64) {
 			s.off.Y = y
 		}
 	}
+	d.r.c.touch()
 	d.Frame()
 	d.Settle()
 }
@@ -547,11 +548,11 @@ func TestV1CascaderKeepAndKeyboard(t *testing.T) {
 // Fix round 1: live fields, cache gating, pointer on a scrolled window
 
 // v1ACPage is an AutoComplete over opts that records picks.
-func v1ACPage(opts []Option, val *Signal[string], picked *string) (func(*Context), **AutoCompleteW) {
+func v1ACPage(opts *Signal[[]Option], val *Signal[string], picked *string) (func(*Context), **AutoCompleteW) {
 	var w *AutoCompleteW
 	return func(c *Context) {
 		Column(c, func() {
-			w = AutoComplete(c, val, opts).Width(240)
+			w = AutoComplete(c, val, opts.Get(c)).Width(240)
 			if v, ok := w.Selected(); ok {
 				*picked = v
 			}
@@ -564,9 +565,10 @@ func v1ACPage(opts []Option, val *Signal[string], picked *string) (func(*Context
 // picked once disabled, and a pick inserts its current value.
 func TestV1AutoCompleteLiveFields(t *testing.T) {
 	opts := v1Opts(500)
+	data := NewSignal(opts)
 	val := NewSignal[string]("")
 	picked := ""
-	page, w := v1ACPage(opts, val, &picked)
+	page, w := v1ACPage(data, val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -577,6 +579,7 @@ func TestV1AutoCompleteLiveFields(t *testing.T) {
 	opts[0].Label = "renamed option"
 	opts[1].Disabled = true
 	opts[2].Value = "fresh-value"
+	data.Set(opts)
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "renamed option") == nil {
@@ -602,9 +605,10 @@ func TestV1AutoCompleteLiveFields(t *testing.T) {
 // matched again every frame, so an option renamed in place joins it.
 func TestV1AutoCompleteGate(t *testing.T) {
 	opts := v1Opts(500)
+	data := NewSignal(opts)
 	val := NewSignal[string]("")
 	picked := ""
-	page, w := v1ACPage(opts, val, &picked)
+	page, w := v1ACPage(data, val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -613,6 +617,7 @@ func TestV1AutoCompleteGate(t *testing.T) {
 		t.Fatalf("%d rows built, want the 11 matches", got)
 	}
 	opts[0].Label = "option-49 renamed"
+	data.Set(opts)
 	d.Frame()
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got != 12 || v1Built(d, "ms-option", "option-49 renamed") == nil {
@@ -622,16 +627,18 @@ func TestV1AutoCompleteGate(t *testing.T) {
 
 func TestV1MentionsLiveFields(t *testing.T) {
 	opts := v1Opts(500)
+	data := NewSignal(opts)
 	val := NewSignal[string]("@o")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, val, opts).Width(240).Open() }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, data.Get(c)).Width(240).Open() }, layout.Pad(20))
 	})
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got == 0 || got > v1Window {
 		t.Fatalf("%d rows built", got)
 	}
 	opts[0].Label = "renamed option"
+	data.Set(opts)
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "renamed option") == nil {
@@ -646,7 +653,7 @@ func TestV1AutoCompleteScrolledClick(t *testing.T) {
 	opts := v1Opts(1000)
 	val := NewSignal[string]("")
 	picked := ""
-	page, w := v1ACPage(opts, val, &picked)
+	page, w := v1ACPage(NewSignal(opts), val, &picked)
 	d := driver(page)
 	d.Frame()
 	d.Click(v1Center(d, (*w).in.ed.id))
@@ -720,10 +727,11 @@ func TestV1CommandKeepGroup(t *testing.T) {
 // change shows (and picks) at once.
 func TestV1MentionsEmptyQueryLive(t *testing.T) {
 	opts := v1Opts(500)
+	data := NewSignal(opts)
 	val := NewSignal[string]("@")
 	var w *MentionsW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = Mentions(c, val, opts).Width(240) }, layout.Pad(20))
+		Column(c, func() { w = Mentions(c, val, data.Get(c)).Width(240) }, layout.Pad(20))
 	})
 	d.Settle()
 	er := d.r.c.rects[w.ed.id]
@@ -735,6 +743,7 @@ func TestV1MentionsEmptyQueryLive(t *testing.T) {
 	opts[0].Label = "renamed option"
 	opts[1].Disabled = true
 	opts[2].Value = "fresh"
+	data.Set(opts)
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "renamed option") == nil {

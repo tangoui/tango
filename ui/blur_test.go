@@ -470,13 +470,13 @@ func TestFooterToolbarDamagePresenter(t *testing.T) {
 
 	// Switching between flow and sticky must cover both the old and new bar
 	// rectangles; a stale bar must not remain on a DamagePresenter surface.
-	var sticky bool
+	sticky := NewSignal[bool](*new(bool))
 	var ft *FooterToolbarW
 	page := func(c *Context) {
 		Column(c, func() {
 			Column(c, nil, layout.H(80))
 			f := FooterToolbar(c).Fixed(false)
-			if sticky {
+			if sticky.Get(c) {
 				f.Sticky()
 			}
 			ft = f.Body(func() { Button(c, "Toggle") })
@@ -486,7 +486,7 @@ func TestFooterToolbarDamagePresenter(t *testing.T) {
 	g := newDamageRig(t, page, w, RunnerOptions{NoAnimations: true})
 	g.frame(t)
 	old := mustRect(t, g.r.c, ft.ID())
-	sticky = true
+	sticky.Set(true)
 	resetDamagePresenter(w)
 	g.frame(t)
 	mid := mustRect(t, g.r.c, ft.ID())
@@ -494,7 +494,7 @@ func TestFooterToolbarDamagePresenter(t *testing.T) {
 		t.Fatalf("flow-to-sticky damage: old=%v new=%v presented=%d partial=%d dirty=%v", old, mid, w.presented, w.partial, w.dirty)
 	}
 	old = mid
-	sticky = false
+	sticky.Set(false)
 	resetDamagePresenter(w)
 	g.frame(t)
 	mid = mustRect(t, g.r.c, ft.ID())
@@ -530,10 +530,11 @@ func footerDamagePage(dir Direction, sticky bool, hint *geom.Rect, st *footerDam
 						Button(c, "Action")
 					})
 				})
-			}, layout.Grow(1))
-			if !hint.Empty() {
-				c.Damage(*hint)
-			}
+			}, layout.Grow(1)).Paint(func(_ *paint.List, _ geom.Rect) {
+				if !hint.Empty() {
+					c.Damage(*hint)
+				}
+			})
 		})
 	}
 }

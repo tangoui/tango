@@ -1063,9 +1063,19 @@ func (t *TabsW) overflow(st *tabsState, sb *ScrollBox, nodes []*node) {
 	c := t.c
 	s := sb.s
 	vert := t.vertical()
-	over := s.view.W > 0 && s.content.X > float64(s.view.W)+0.5
-	if vert {
-		over = s.view.H > 0 && s.content.Y > float64(s.view.H)+0.5
+	overflowing := func() bool {
+		if vert {
+			return s.view.H > 0 && s.content.Y > float64(s.view.H)+0.5
+		}
+		return s.view.W > 0 && s.content.X > float64(s.view.W)+0.5
+	}
+	over := overflowing()
+	wake := c.wakeScope()
+	sb.n.over = func(_ *paint.List, _ geom.Rect) {
+		if overflowing() != st.more {
+			wake()
+			c.transitioning = true
+		}
 	}
 	if over != st.more {
 		st.more = over

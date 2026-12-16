@@ -699,6 +699,9 @@ func (w *TreeW) show() *TreeW {
 			st.loaded[k] = true
 		}
 	}
+	if len(st.loading) != 0 {
+		c.animating = true
+	}
 	w.dragBegin()
 	if w.checkable {
 		w.refreshChecks()

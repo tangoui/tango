@@ -17,10 +17,10 @@ func stepsItems() []StepItem {
 func TestStepsInline(t *testing.T) {
 	for _, th := range []*theme.Theme{theme.AntDesign(), theme.ElementPlus(), theme.Shadcn(theme.Dark())} {
 		cur := NewSignal[int](1)
-		rtl := false
+		rtl := NewSignal(false)
 		d := NewDriver(func(c *Context) {
 			dir := LTR
-			if rtl {
+			if rtl.Get(c) {
 				dir = RTL
 			}
 			ConfigProvider(c).Direction(dir).Body(func() {
@@ -39,7 +39,7 @@ func TestStepsInline(t *testing.T) {
 		if cur.Peek() != 2 {
 			t.Fatalf("%v inline click: %d", th.Flavor, cur.Peek())
 		}
-		rtl = true
+		rtl.Set(true)
 		d.Frame()
 		d.Frame()
 		if a, g := mustFind(t, d, "Alpha"), mustFind(t, d, "Gamma"); a.X < g.X {

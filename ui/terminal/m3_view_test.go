@@ -14,8 +14,8 @@ func TestTerminalA11yOutput(t *testing.T) {
 	conn := newPipeConn()
 	term := New(Options{Conn: conn})
 	t.Cleanup(func() { term.Close() })
-	announce := true
-	d := ui.NewDriver(func(c *ui.Context) { View(c, term).AnnounceOutput(announce) }, ui.DriverOptions{Width: 250, Height: 120, Accessibility: true})
+	announce := ui.NewSignal(true)
+	d := ui.NewDriver(func(c *ui.Context) { View(c, term).AnnounceOutput(announce.Get(c)) }, ui.DriverOptions{Width: 250, Height: 120, Accessibility: true})
 	d.Frame()
 	term.feed([]byte("first"))
 	d.Frame()
@@ -31,7 +31,7 @@ func TestTerminalA11yOutput(t *testing.T) {
 	if len(d.AccessibilityTree().Announcements) != 0 {
 		t.Fatal("cursor movement was announced")
 	}
-	announce = false
+	announce.Set(false)
 	term.feed([]byte("\r\nsecond"))
 	d.Frame()
 	if len(d.AccessibilityTree().Announcements) != 0 {

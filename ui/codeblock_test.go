@@ -141,23 +141,23 @@ func TestCodeBlockCopyAndSelect(t *testing.T) {
 
 func TestCodeBlockTextIDRestoresFocus(t *testing.T) {
 	var textID, focused ID
-	var restore bool
+	restore := NewSignal[bool](*new(bool))
 	d := NewDriver(func(c *Context) {
 		w := CodeBlock(c, "one\ntwo").Title("Response")
 		textID = w.TextID()
 		if textID == 0 || textID == w.ID() {
 			t.Fatal("expected a distinct text area ID")
 		}
-		if restore {
+		if restore.Get(c) {
 			c.SetFocus(textID)
 		}
 		focused = c.Focused()
 	}, DriverOptions{Width: 400, Height: 200})
 	d.Frame()
 	first := textID
-	restore = true
+	restore.Set(true)
 	d.Frame()
-	restore = false
+	restore.Set(false)
 	d.Frame()
 	if focused != first || textID != first {
 		t.Fatalf("focus = %v, text = %v, want %v", focused, textID, first)

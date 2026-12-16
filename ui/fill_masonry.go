@@ -9,8 +9,9 @@ import (
 	"sort"
 
 	"github.com/tangoui/tango/ui/a11y"
-
+	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
 )
 
 type fillMasonryState struct {
@@ -289,6 +290,7 @@ func (w *MasonryW) Show() *MasonryW {
 		st.shown = append(st.shown[:0], st.col...)
 	}
 	var lo, hi float64 = -1, -1 // visible content range (virtual)
+	wake := c.wakeScope()
 	content := func() {
 		Row(c, func() {
 			for k := 0; k < cols; k++ {
@@ -316,6 +318,13 @@ func (w *MasonryW) Show() *MasonryW {
 							b.Semantics(a11y.RoleListItem, "")
 							if w.height != nil {
 								b.n.ln.Height = hs[i]
+							} else {
+								b.PaintOver(func(_ *paint.List, r geom.Rect) {
+									if last, ok := c.rects[b.n.id]; !ok || last.H != r.H {
+										wake()
+										c.transitioning = true
+									}
+								})
 							}
 							st.ids[key] = b.ID()
 						})

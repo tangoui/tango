@@ -7,6 +7,7 @@ package ui
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -173,11 +174,11 @@ func TestProFormCaptchaTextTimingDefaults(t *testing.T) {
 
 func TestProFormSegmentedConfiguration(t *testing.T) {
 	vals := NewSignal[ProValues](ProValues{"mode": "a"})
-	fields := []ProField{{Key: "mode", Label: "Mode", ValueType: ValueSegmented,
+	fields := NewSignal([]ProField{{Key: "mode", Label: "Mode", ValueType: ValueSegmented,
 		ValueEnum: []ProEnum{{Value: "a", Label: "Alpha"}, {Value: "b", Label: "Beta", Disabled: true}, {Value: "c", Label: "Gamma"}},
 		Segmented: func(w *SegmentedW) { w.ItemRender(func(o Option, _ bool) { Text(w.c, "custom "+o.Label) }) },
-	}}
-	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 400, func(c *Context) { ProForm(c, fields).Values(vals).Show() })
+	}})
+	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 400, func(c *Context) { ProForm(c, fields.Get(c)).Values(vals).Show() })
 	d.EnableAccessibility()
 	d.Frame()
 	g := mustNode(t, d, a11y.RoleRadioGroup, "Mode")
@@ -194,17 +195,19 @@ func TestProFormSegmentedConfiguration(t *testing.T) {
 	if vals.Peek().String("mode") != "c" {
 		t.Fatalf("keyboard did not skip disabled: %v", vals.Peek())
 	}
-	vals.Peek()["mode"] = "a"
+	vals.Set(ProValues{"mode": "a"})
 	d.Settle()
 	if mustNode(t, d, a11y.RoleRadio, "Alpha").States&a11y.Checked == 0 {
 		t.Fatal("external value not reflected")
 	}
-	fields[0].Readonly = true
+	readonly := slices.Clone(fields.Peek())
+	readonly[0].Readonly = true
+	fields.Set(readonly)
 	d.Settle()
 	if !pro3HasText(d, "Alpha") {
 		t.Fatal("readonly did not map label")
 	}
-	vals.Peek()["mode"] = "unknown"
+	vals.Set(ProValues{"mode": "unknown"})
 	d.Settle()
 	if !pro3HasText(d, "unknown") {
 		t.Fatal("unknown readonly value lost")
@@ -317,17 +320,17 @@ func TestProFormB4ThemesAndLocales(t *testing.T) {
 
 func TestProFormCaptchaGlobalDisabledAndReadonly(t *testing.T) {
 	var cb b4bCaptcha
-	disabled, readonly := true, false
+	disabled, readonly := NewSignal(true), NewSignal(false)
 	fields := []ProField{cb.field(ProField{})}
 	d := pro3Driver(func() *theme.Theme { return theme.AntDesign() }, 700, 400, func(c *Context) {
-		Disabled(c, disabled, func() { ProForm(c, fields).Readonly(readonly).Show() })
+		Disabled(c, disabled.Get(c), func() { ProForm(c, fields).Readonly(readonly.Get(c)).Show() })
 	})
 	d.ClickLabel(ZhCN.LoginForm.GetCode)
 	if len(cb.sent) != 0 {
 		t.Fatal("globally disabled captcha sent")
 	}
-	disabled = false
-	readonly = true
+	disabled.Set(false)
+	readonly.Set(true)
 	d.Settle()
 	if pro3HasText(d, ZhCN.LoginForm.GetCode) {
 		t.Fatal("readonly captcha has send button")

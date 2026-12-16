@@ -309,9 +309,9 @@ func TestBubbleCopyRetryEdit(t *testing.T) {
 
 func TestBubbleTypingReveals(t *testing.T) {
 	content := strings.Repeat("a", 30)
-	typing := true
+	typing := NewSignal(true)
 	var w *BubbleW
-	d := NewDriver(func(c *Context) { w = Bubble(c, ChatAssistant, content).Plain().Typing(typing).TypingSpeed(10) }, DriverOptions{Width: 600, Height: 200, Animations: true})
+	d := NewDriver(func(c *Context) { w = Bubble(c, ChatAssistant, content).Plain().Typing(typing.Get(c)).TypingSpeed(10) }, DriverOptions{Width: 600, Height: 200, Animations: true})
 	d.Frame()
 	d.Advance(500 * time.Millisecond)
 	d.Frame()
@@ -321,7 +321,7 @@ func TestBubbleTypingReveals(t *testing.T) {
 	if _, ok := d.FindText(strings.Repeat("a", w.st.shown) + bubbleCaret); !ok {
 		t.Fatal("caret not shown")
 	}
-	typing = false
+	typing.Set(false)
 	d.Frame()
 	if _, ok := d.FindText(content); !ok {
 		t.Fatal("typing off")
@@ -353,14 +353,17 @@ func TestBubbleLoadingAndSystem(t *testing.T) {
 // BubbleList
 
 type blHarness struct {
-	keys  []string
-	texts map[string]string
-	list  *BubbleListW
-	built map[string]bool
+	keys     []string
+	texts    map[string]string
+	revision *Signal[int]
+	list     *BubbleListW
+	built    map[string]bool
 }
 
 func newBLDriver(h *blHarness) *Driver {
+	h.revision = NewSignal(0)
 	d := NewDriver(func(c *Context) {
+		_ = h.revision.Get(c)
 		h.built = map[string]bool{}
 		h.list = BubbleList(c, len(h.keys), func(i int) string { return h.keys[i] }, func(i int) {
 			k := h.keys[i]
@@ -406,6 +409,7 @@ func TestBubbleListVirtualizesAndFollows(t *testing.T) {
 	// New content arrives: still at the bottom.
 	h.keys = append(h.keys, "new")
 	h.texts["new"] = "fresh\nreply\nwith\nlines"
+	h.revision.Update(func(v int) int { return v + 1 })
 	d.Settle()
 	snap("append")
 	if r, ok := d.FindText("fresh"); !ok || r.Y > 400 {
@@ -422,6 +426,7 @@ func TestBubbleListVirtualizesAndFollows(t *testing.T) {
 	btn := chatFind(t, d, a11y.RoleButton, ZhCN.Chat.ScrollToBottom)
 	_, before := h.list.sb.Offset()
 	h.texts["new"] += "\nmore"
+	h.revision.Update(func(v int) int { return v + 1 })
 	d.Settle()
 	snap("new content while scrolled")
 	if _, after := h.list.sb.Offset(); after != before {
@@ -564,10 +569,10 @@ func TestChatFence(t *testing.T) {
 func TestApprovalDecide(t *testing.T) {
 	var got ApprovalChoice
 	note := NewSignal[string]("")
-	decided := ApproveNone
+	decided := NewSignal(ApproveNone)
 	d := NewDriver(func(c *Context) {
 		ConfigProvider(c).Locale(EnUS).Body(func() {
-			a := Approval(c, "").Description("Run a command").Command("ls", "sh").Feedback(note).Decision(decided)
+			a := Approval(c, "").Description("Run a command").Command("ls", "sh").Feedback(note).Decision(decided.Get(c))
 			if ch, ok := a.Decided(); ok {
 				got = ch
 			}
@@ -584,7 +589,7 @@ func TestApprovalDecide(t *testing.T) {
 	if got != ApproveAlways {
 		t.Fatalf("decided %v", got)
 	}
-	decided = ApproveDeny
+	decided.Set(ApproveDeny)
 	d.Settle()
 	if _, ok := d.FindText(EnUS.Chat.Denied); !ok {
 		t.Fatal("decided card does not show the outcome")

@@ -140,9 +140,9 @@ func TestPro2PageContainerBackAndLoading(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
 			backs := 0
-			loading := true
+			loading := NewSignal(true)
 			d := pro2Driver(mk(), 800, 500, func(c *Context) {
-				pc := PageContainer(c, "Detail").Back().Loading(loading).Body(func() { Text(c, "Loaded") })
+				pc := PageContainer(c, "Detail").Back().Loading(loading.Get(c)).Body(func() { Text(c, "Loaded") })
 				if pc.BackClicked() {
 					backs++
 				}
@@ -157,7 +157,7 @@ func TestPro2PageContainerBackAndLoading(t *testing.T) {
 			if backs == 0 {
 				t.Fatal("back not clicked")
 			}
-			loading = false
+			loading.Set(false)
 			d.Settle()
 			pro2MustFind(t, d, "Loaded")
 		})
@@ -313,7 +313,7 @@ func TestPro2ProCardTabsAndLoading(t *testing.T) {
 	for name, mk := range pro2Themes() {
 		t.Run(name, func(t *testing.T) {
 			tab := NewSignal[string]("x")
-			loading := true
+			loading := NewSignal(true)
 			changed := 0
 			d := pro2Driver(mk(), 700, 500, func(c *Context) {
 				w := ProCard(c, "Tabbed").Tabs(tab, []ProCardTab{
@@ -323,7 +323,7 @@ func TestPro2ProCardTabsAndLoading(t *testing.T) {
 				if w.TabChanged() {
 					changed++
 				}
-				ProCard(c, "Busy").Loading(loading).Body(func() { Text(c, "Ready") })
+				ProCard(c, "Busy").Loading(loading.Get(c)).Body(func() { Text(c, "Ready") })
 			})
 			pro2MustFind(t, d, "PanelX")
 			pro2ClickText(t, d, "TabY")
@@ -334,7 +334,7 @@ func TestPro2ProCardTabsAndLoading(t *testing.T) {
 			if _, ok := pro2Leaf(d, "Ready"); ok {
 				t.Fatal("loading card shows its body")
 			}
-			loading = false
+			loading.Set(false)
 			d.Settle()
 			pro2MustFind(t, d, "Ready")
 		})

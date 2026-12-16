@@ -290,7 +290,7 @@ func moreRenderBoxIn(c *Context, d *ConfirmRef, top bool) {
 	if width == 0 {
 		width = tk.ConfirmWidth // Ant 416, Element 420, shadcn max-w-lg 512
 	}
-	width = min(width, max(0, c.size.W-32))
+	width = min(width, max(0, c.Size().W-32))
 	okText := d.o.OkText
 	if okText == "" {
 		okText = c.Locale().OK
@@ -434,8 +434,8 @@ func (d *ConfirmRef) drag(c *Context, dlg ID) {
 	ny := d.from.Y + c.pointerPos().Y - d.at0.Y
 	if r, ok := c.rects[dlg]; ok {
 		baseX, baseY := r.X-d.off.X, r.Y-d.off.Y
-		nx = max(-baseX, min(nx, c.size.W-baseX-r.W))
-		ny = max(-baseY, min(ny, c.size.H-baseY-40))
+		nx = max(-baseX, min(nx, c.Size().W-baseX-r.W))
+		ny = max(-baseY, min(ny, c.Size().H-baseY-40))
 	}
 	if nx != d.off.X || ny != d.off.Y {
 		d.off = geom.Point{X: nx, Y: ny}

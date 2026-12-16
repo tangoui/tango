@@ -336,7 +336,7 @@ func (s *SplitterW) Body(fn func()) *Box {
 	n := len(panels)
 	prevRect, known := c.rects[b.n.id]
 	if !known {
-		prevRect = geom.Rect{W: c.size.W, H: c.size.H}
+		prevRect = geom.Rect{W: c.Size().W, H: c.Size().H}
 	}
 	total := s.total(prevRect, n)
 	s.pixels = total

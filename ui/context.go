@@ -139,13 +139,14 @@ type Context struct {
 
 	Theme *theme.Theme
 
-	win     Window
-	runner  *Runner // owner, for the thread check (nil for bare test contexts)
-	now     time.Time
-	pass    uint64
-	size    geom.Size
-	noAnim  bool
-	running bool
+	win      Window
+	runner   *Runner // owner, for the thread check (nil for bare test contexts)
+	now      time.Time
+	pass     uint64
+	frameSeq uint64
+	size     geom.Size
+	noAnim   bool
+	running  bool
 	// noBlur: the renderer does not draw paint.BackdropBlur (see
 	// rendererBlurs); frosted surfaces fall back to opaque ones.
 	noBlur     bool
@@ -239,6 +240,7 @@ type Context struct {
 	animating     bool // another frame is needed for work outside Anim/AnimFrom
 	transitioning bool // an Anim/AnimFrom value is still moving
 	wakeAt        time.Time
+	wakeAtDamaged time.Time
 	disabledDepth int
 	deferred      []func()
 	unshown       []unshown        // Show builders of this pass (showcheck.go)
@@ -328,11 +330,15 @@ func newContext(th *theme.Theme) *Context {
 func (c *Context) Now() time.Time { return c.now }
 
 // Size returns the viewport size in UI logical pixels, after UI scaling.
-func (c *Context) Size() geom.Size { return c.size }
+func (c *Context) Size() geom.Size {
+	c.readInput(readSize)
+	return c.size
+}
 
 // PixelScale returns device pixels per UI logical pixel in the current
 // frame, including both UI scale and the host window's device-pixel ratio.
 func (c *Context) PixelScale() float32 {
+	c.readInput(readScale)
 	if c.runner != nil && c.runner.renderScale > 0 {
 		return c.runner.renderScale
 	}

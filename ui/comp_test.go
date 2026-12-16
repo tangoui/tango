@@ -82,9 +82,14 @@ func TestCompDisabledWrapperNotSkipped(t *testing.T) {
 	}
 }
 
-func TestEnvChangeRebuildsSkippedComp(t *testing.T) {
+func TestEnvChangeRebuildsCompReader(t *testing.T) {
 	runs := 0
-	card := func(c *Context, _ struct{}) { runs++; Text(c, "t") }
+	card := func(c *Context, _ struct{}) {
+		runs++
+		_ = c.Size()
+		_ = c.PixelScale()
+		Text(c, "t")
+	}
 	d := NewDriver(func(c *Context) { Comp(c, card, struct{}{}) }, DriverOptions{})
 	defer d.Runner().Close()
 	d.Frame()

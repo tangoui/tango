@@ -52,11 +52,12 @@ const lineCacheSize = 512
 // goroutine passes scopewake.Wake(c) (or ui.Invalidate) as its ready
 // callback, so newly final tokens are drawn when they arrive.
 type ViewW struct {
-	c   *ui.Context
-	st  *State
-	box *ui.Box
-	vs  *viewState
-	ia  ui.Interaction
+	wake func()
+	c    *ui.Context
+	st   *State
+	box  *ui.Box
+	vs   *viewState
+	ia   ui.Interaction
 
 	opts             Options // this frame's options: st.Options with the modifiers' overrides
 	km               *keymap.Keymap
@@ -226,7 +227,7 @@ var shapeHook func(line int, s string)
 // View shows st. The application holds st; the View sets st.Viewport's
 // measured sizes and scrolls it.
 func View(c *ui.Context, st *State) *ViewW {
-	w := &ViewW{c: c, st: st, opts: st.Options}
+	w := &ViewW{c: c, st: st, opts: st.Options, wake: scopewake.Wake(c)}
 	w.opts.zoom = ZoomLevel()
 	st.frameTab = 0
 	st.view = w
@@ -268,6 +269,9 @@ func View(c *ui.Context, st *State) *ViewW {
 		}
 	}
 	w.ia = w.box.Focusable(cur)
+	// A window activation change may have to clear a pending key chord
+	// even when the editor's node keeps keyboard focus.
+	c.WindowFocused()
 	w.foldOpacity = 1
 	if w.opts.AnimateFoldingControls && w.foldControlsShown() && w.opts.foldingControls() == FoldingControlsMouseOver {
 		p, in := c.Pointer()

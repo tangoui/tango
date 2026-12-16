@@ -75,12 +75,12 @@ func TestNavConfigTheme(t *testing.T) {
 
 func TestNavHoverDelay(t *testing.T) {
 	var open bool
-	hover := false
+	hover := NewSignal(false)
 	d := NewDriver(func(c *Context) {
-		open = HoverDelay(c, ID(42), hover, 100*time.Millisecond, 200*time.Millisecond)
+		open = HoverDelay(c, ID(42), hover.Get(c), 100*time.Millisecond, 200*time.Millisecond)
 	}, DriverOptions{Width: 100, Height: 100, Animations: true})
 	d.Frame()
-	hover = true
+	hover.Set(true)
 	d.Frame()
 	if open {
 		t.Fatal("opened before delay")
@@ -90,7 +90,7 @@ func TestNavHoverDelay(t *testing.T) {
 	if !open {
 		t.Fatal("not opened after delay")
 	}
-	hover = false
+	hover.Set(false)
 	d.Advance(50 * time.Millisecond)
 	d.Frame()
 	if !open {
@@ -107,21 +107,21 @@ func TestNavAffixAnchorBackTop(t *testing.T) {
 	var sb *ScrollBox
 	var aff *AffixW
 	var anc *AnchorW
-	var target ID
+	target := NewSignal[ID](0)
 	items := []AnchorItem{{Key: "a", Title: "章节A"}, {Key: "b", Title: "章节B"}, {Key: "c", Title: "章节C"}}
 	d := navDriver(func(c *Context) {
 		Row(c, func() {
-			anc = Anchor(c, items).Target(target).Show()
+			anc = Anchor(c, items).Target(target.Get(c)).Show()
 			sb = Scroll(c, func() {
 				Gap(c, 50)
-				aff = Affix(c).Target(target).Body(func() { Button(c, "固定按钮") })
+				aff = Affix(c).Target(target.Get(c)).Body(func() { Button(c, "固定按钮") })
 				for _, it := range items {
 					AnchorSection(c, it.Key, func() { Column(c, func() {}, layout.H(400)) })
 				}
 			}, layout.H(300), layout.Grow(1))
-			target = sb.ID()
+			target.Set(sb.ID())
 		}, layout.AlignItems(layout.AlignStart))
-		BackTop(c, target).VisibilityHeight(200).Show()
+		BackTop(c, target.Get(c)).VisibilityHeight(200).Show()
 	})
 	d.Settle()
 	d.Frame()
@@ -138,7 +138,7 @@ func TestNavAffixAnchorBackTop(t *testing.T) {
 		t.Fatal("not affixed after scrolling")
 	}
 	r := mustFind(t, d, "固定按钮")
-	vr := d.Runner().Context().rects[target]
+	vr := d.Runner().Context().rects[target.Peek()]
 	if !near(r.Y, vr.Y) {
 		t.Fatalf("affix at %v, view at %v", r.Y, vr.Y)
 	}
@@ -251,16 +251,13 @@ func TestNavGrid(t *testing.T) {
 		t.Fatalf("a=%v b=%v", ra, rb)
 	}
 	// Responsive: md span applies at 960px (Ant md >= 768).
-	var w float32
 	d2 := navDriver(func(c *Context) {
 		Column(c, func() {
 			GridRow(c).Body(func() { Col(c, 24).MD(12).Body(func() { a = Div(c, layout.H(5)) }) })
 		}, layout.W(800))
-		w = a.Rect().W
 	})
 	d2.Frame()
-	d2.Frame()
-	if !near(w, 400) {
+	if w := a.Rect().W; !near(w, 400) {
 		t.Fatalf("responsive width %v", w)
 	}
 }

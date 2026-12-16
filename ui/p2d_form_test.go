@@ -189,10 +189,10 @@ func TestP2DFormSizeAndReset(t *testing.T) {
 		tags := NewSignal[[]string]([]string{"a"})
 		var f *FormW
 		var in *InputW
-		reset := false
+		reset := NewSignal(false)
 		d := p2dDriver(th, func(c *Context) {
-			if reset {
-				reset = false
+			if reset.Get(c) {
+				reset.Set(false)
 				f.ResetFields()
 			}
 			f = Form(c).Size(Large)
@@ -212,7 +212,7 @@ func TestP2DFormSizeAndReset(t *testing.T) {
 		if f.Errors()["名称"] != "必填" {
 			t.Fatalf("not validated: %v", f.Errors())
 		}
-		reset = true
+		reset.Set(true)
 		d.Settle()
 		if name.Peek() != "初始" || n.Peek() != 3 || len(tags.Peek()) != 1 || tags.Peek()[0] != "a" {
 			t.Fatalf("reset: %q %v %v", name.Peek(), n.Peek(), tags.Peek())

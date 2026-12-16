@@ -101,15 +101,15 @@ func TestV2ListWindow(t *testing.T) {
 // TestV2ListPositions: the windowed list places its items where the full
 // list in the same viewport does, at the top and after ScrollToKey.
 func TestV2ListPositions(t *testing.T) {
-	to := -1
+	to := NewSignal(-1)
 	cfg := func(virt bool) func(w *ListW) {
 		return func(w *ListW) {
 			w.Height(300)
 			if virt {
 				w.Virtual()
 			}
-			if to >= 0 {
-				w.ScrollToKey(to, AlignTop, 0)
+			if key := to.Get(w.c); key >= 0 {
+				w.ScrollToKey(key, AlignTop, 0)
 			}
 		}
 	}
@@ -122,10 +122,10 @@ func TestV2ListPositions(t *testing.T) {
 		}
 	}
 	for _, k := range []int{500, 37, 998} {
-		to = k
+		to.Set(k)
 		full.d.Frame()
 		virt.d.Frame()
-		to = -1
+		to.Set(-1)
 		full.d.Settle()
 		virt.d.Settle()
 		f, v := v2Label(full.d, v2Item(k)), v2Label(virt.d, v2Item(k))
@@ -147,19 +147,19 @@ func TestV2ListPositions(t *testing.T) {
 }
 
 func TestV2ListRowKeyAndItemHeight(t *testing.T) {
-	to := ""
+	to := NewSignal("")
 	l := newV2List(1000, func(w *ListW) {
 		w.Height(300).Virtual().ItemHeight(50).RowKey(func(i int) any { return "k" + strconv.Itoa(i) })
-		if to != "" {
-			w.ScrollToKey(to, AlignTop, 0)
+		if key := to.Get(w.c); key != "" {
+			w.ScrollToKey(key, AlignTop, 0)
 		}
 	}, nil)
 	if l.built != 300/50+fillWinOverscan {
 		t.Fatalf("fixed 50px items in 300px built %d", l.built)
 	}
-	to = "k700"
+	to.Set("k700")
 	l.d.Frame()
-	to = ""
+	to.Set("")
 	l.d.Settle()
 	a, b := l.w.Range()
 	if a != 700-fillWinOverscan || b != 700+300/50+fillWinOverscan {
@@ -204,6 +204,7 @@ func TestV2ListKeepFocused(t *testing.T) {
 		for _, s := range v1Scrolls(l.d) {
 			s.off.Y = 5000
 		}
+		l.d.r.c.touch()
 		l.d.Frame()
 		if virt {
 			if a, _ := l.w.Range(); a < 50 {
@@ -278,13 +279,13 @@ func TestV2ProListWindow(t *testing.T) {
 		rows[i] = i
 	}
 	var sel = NewSignal[[]string](nil)
-	page := false
+	page := NewSignal(false)
 	var w *ProListW[int]
 	d := driver(func(c *Context) {
 		Column(c, func() {
 			w = ProList[int](c, rows, ProListMetas[int]{Title: func(i int) string { return v2Item(i) }}).
 				RowKey(func(i int) string { return "r" + strconv.Itoa(i) }).Selection(sel).Height(300).Virtual()
-			if page {
+			if page.Get(c) {
 				w.Pagination(100)
 			}
 			w.Show()
@@ -299,7 +300,7 @@ func TestV2ProListWindow(t *testing.T) {
 	if a, b := w.list.Range(); b != 1000 || a < 980 || v2Label(d, v2Item(999)) == nil {
 		t.Fatalf("bottom: Range %d..%d", a, b)
 	}
-	page = true
+	page.Set(true)
 	v1ScrollAll(d, 0) // the offset is kept across a page change
 	if a, b := w.list.Range(); a != 0 || b > 20 {
 		t.Fatalf("page 1 of 100: Range %d..%d", a, b)
@@ -336,23 +337,25 @@ type v2ConvPage struct {
 	d      *Driver
 	w      *ConversationsW
 	active *Signal[string]
-	to     string
+	to     *Signal[string]
+	data   *Signal[int]
 	xs     []Conversation
 }
 
 func newV2Conv(n int, virt bool) *v2ConvPage {
-	p := &v2ConvPage{active: NewSignal[string]("")}
+	p := &v2ConvPage{active: NewSignal(""), to: NewSignal(""), data: NewSignal(0)}
 	p.d = driver(func(c *Context) {
 		if p.xs == nil {
 			p.xs = v2Convs(n, c.Now())
 		}
 		Column(c, func() {
+			_ = p.data.Get(c)
 			p.w = Conversations(c, p.xs, p.active).Height(300)
 			if virt {
 				p.w.Virtual()
 			}
-			if p.to != "" {
-				p.w.ScrollToKey(p.to, AlignTop, 0)
+			if key := p.to.Get(c); key != "" {
+				p.w.ScrollToKey(key, AlignTop, 0)
 			}
 		}, layout.Pad(10), layout.W(400))
 	})
@@ -377,9 +380,9 @@ func (p *v2ConvPage) built() int {
 }
 
 func (p *v2ConvPage) scrollTo(key string) {
-	p.to = key
+	p.to.Set(key)
 	p.d.Frame()
-	p.to = ""
+	p.to.Set("")
 	p.d.Settle()
 }
 
@@ -542,6 +545,7 @@ func TestV2ConversationsInPlaceSort(t *testing.T) {
 		now := p.d.r.c.Now()
 		p.xs[900].Time = now
 		slices.SortStableFunc(p.xs, func(a, b Conversation) int { return b.Time.Compare(a.Time) })
+		p.data.Set(p.data.Peek() + 1)
 		p.d.Settle()
 	}
 	loc := full.d.r.c.Locale().Chat
@@ -584,23 +588,23 @@ func TestV2ConversationsNoGroupsRowCount(t *testing.T) {
 // TestV2ListGridScrollToKey: ScrollToKey on a grid, windowed and full,
 // puts the item's row at the viewport top.
 func TestV2ListGridScrollToKey(t *testing.T) {
-	to := -1
+	to := NewSignal(-1)
 	cfg := func(virt bool) func(w *ListW) {
 		return func(w *ListW) {
 			w.Grid(4, 16).Height(300)
 			if virt {
 				w.Virtual()
 			}
-			if to >= 0 {
-				w.ScrollToKey(to, AlignTop, 0)
+			if key := to.Get(w.c); key >= 0 {
+				w.ScrollToKey(key, AlignTop, 0)
 			}
 		}
 	}
 	full, virt := newV2List(1000, cfg(false), nil), newV2List(1000, cfg(true), nil)
-	to = 402 // row 100
+	to.Set(402) // row 100
 	full.d.Frame()
 	virt.d.Frame()
-	to = -1
+	to.Set(-1)
 	full.d.Settle()
 	virt.d.Settle()
 	f, v := v2Label(full.d, v2Item(402)), v2Label(virt.d, v2Item(402))
@@ -630,6 +634,7 @@ func TestV2ListMeasuredHeights(t *testing.T) {
 		for _, s := range v1Scrolls(virt.d) {
 			s.off.Y = y
 		}
+		virt.d.r.c.touch()
 		virt.d.Frame()
 	}
 	v1ScrollAll(virt.d, 1e9)
