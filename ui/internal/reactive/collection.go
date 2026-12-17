@@ -1,6 +1,8 @@
 package reactive
 
 import (
+	"cmp"
+	"slices"
 	"sync"
 
 	"github.com/tangoui/tango/ui/internal/pcoll"
@@ -73,6 +75,7 @@ type CollectionSource[K comparable, V any] struct {
 	latest  Snapshot[K, V]
 	log     changeLog[K]
 	cursors map[*logReader]struct{}
+	subs    []*collectionMirror[K, V]
 }
 
 func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
@@ -134,6 +137,9 @@ func (s *CollectionSource[K, V]) Reset(keys []K, values []V) {
 func (s *CollectionSource[K, V]) Batch(f func(*CollectionBatch[K, V])) { s.write(f) }
 
 func (s *CollectionSource[K, V]) write(f func(*CollectionBatch[K, V])) {
+	var wakes [4]*Graph
+	pending := wakes[:0]
+	defer func() { signalWakes(pending) }()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b := CollectionBatch[K, V]{snapshot: s.latest, active: true}
@@ -151,17 +157,23 @@ func (s *CollectionSource[K, V]) write(f func(*CollectionBatch[K, V])) {
 	s.latest = b.snapshot
 	oldEnd := s.log.end()
 	cutoff := s.logCutoff(b.snapshot.end)
-	if cutoff == b.snapshot.end {
-		s.log.discardTo(cutoff)
-		return
-	}
-	if cutoff > oldEnd {
+	if cutoff > oldEnd && cutoff != b.snapshot.end {
 		panic("reactive: invalid collection log cutoff")
 	}
 	s.log.discardTo(cutoff)
-	s.log.append(b.first)
-	for _, change := range b.more {
-		s.log.append(change)
+	if cutoff != b.snapshot.end {
+		s.log.append(b.first)
+		for _, change := range b.more {
+			s.log.append(change)
+		}
+	}
+	for _, m := range s.subs {
+		if !m.queued && !m.graph.Stopped() {
+			m.queued = true
+			if m.graph.enqueue(m.refresh) {
+				pending = append(pending, m.graph)
+			}
+		}
 	}
 }
 
@@ -364,3 +376,388 @@ func (s *CollectionSource[K, V]) logCutoff(end uint64) uint64 {
 }
 
 func (s *CollectionSource[K, V]) trimLog() { s.log.discardTo(s.logCutoff(s.latest.end)) }
+
+// A graph owns its mirror and dependency nodes. Writers touch only queued,
+// while holding the source lock, and enqueue a refresh on the owning graph.
+type collectionMirror[K comparable, V any] struct {
+	graph    *Graph
+	snapshot Snapshot[K, V]
+	reader   *logReader
+	queued   bool
+	refresh  func()
+	scratch  []Change[K]
+	cursors  map[*logReader]struct{}
+	closed   bool
+
+	length, changes *node
+	keys            map[K]*node
+	positions       []positionReader
+	indexes         map[K]*node
+	ranked          []rankReader[K]
+}
+
+type positionReader struct {
+	at  int
+	dep *node
+}
+type rankReader[K comparable] struct {
+	key K
+	at  int
+}
+
+func (s *CollectionSource[K, V]) mirror(g *Graph) *collectionMirror[K, V] {
+	if m, ok := g.mirrors[s].(*collectionMirror[K, V]); ok {
+		return m
+	}
+	if g.Closed() {
+		panic("reactive: collection read on closed graph")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := &collectionMirror[K, V]{graph: g, snapshot: s.latest}
+	if !g.Stopped() {
+		m.reader = s.registerReader(s.latest.end)
+		s.subs = append(s.subs, m)
+	}
+	m.refresh = func() { s.refresh(m) }
+	if g.mirrors == nil {
+		g.mirrors = make(map[sourceHandle]any)
+	}
+	g.mirrors[s] = m
+	return m
+}
+
+// View returns the version pinned by the graph without tracking a dependency.
+func (s *CollectionSource[K, V]) View(g *Graph) Snapshot[K, V] { return s.mirror(g).snapshot }
+
+func (s *CollectionSource[K, V]) ReadLen(g *Graph) int {
+	m := s.mirror(g)
+	if g.trackingDepth() != 0 {
+		trackSingleton(g, &m.length)
+	}
+	return m.snapshot.Len()
+}
+
+func (s *CollectionSource[K, V]) ReadKey(g *Graph, k K) (V, bool) {
+	m := s.mirror(g)
+	if g.trackingDepth() != 0 {
+		trackKey(g, &m.keys, k)
+	}
+	return m.snapshot.Get(k)
+}
+
+func (s *CollectionSource[K, V]) ReadKeyAt(g *Graph, i int) K {
+	m := s.mirror(g)
+	k := m.snapshot.KeyAt(i)
+	if g.trackingDepth() != 0 {
+		m.trackPosition(i)
+	}
+	return k
+}
+
+func (s *CollectionSource[K, V]) ReadAt(g *Graph, i int) (K, V) {
+	m := s.mirror(g)
+	k, v := m.snapshot.At(i)
+	if g.trackingDepth() != 0 {
+		m.trackPosition(i)
+		trackKey(g, &m.keys, k)
+	}
+	return k, v
+}
+
+func (s *CollectionSource[K, V]) ReadIndexOf(g *Graph, k K) int {
+	m := s.mirror(g)
+	at := m.snapshot.IndexOf(k)
+	if g.trackingDepth() != 0 {
+		m.trackIndex(k, at)
+	}
+	return at
+}
+
+func (s *CollectionSource[K, V]) ReadRange(g *Graph, from, to int, fn func(int, K, V) bool) {
+	m := s.mirror(g)
+	if g.trackingDepth() == 0 {
+		m.snapshot.Range(from, to, fn)
+		return
+	}
+	m.snapshot.Range(from, to, func(i int, k K, v V) bool {
+		m.trackPosition(i)
+		trackKey(g, &m.keys, k)
+		return fn(i, k, v)
+	})
+}
+
+func trackSingleton(g *Graph, slot **node) {
+	if *slot == nil {
+		*slot = &node{onUnobserved: func() { *slot = nil }}
+	}
+	g.track(*slot)
+}
+
+func trackKey[K comparable](g *Graph, table *map[K]*node, k K) {
+	dep := (*table)[k]
+	if dep == nil {
+		if *table == nil {
+			*table = make(map[K]*node)
+		}
+		dep = &node{onUnobserved: func() { delete(*table, k) }}
+		(*table)[k] = dep
+	}
+	g.track(dep)
+}
+
+func (m *collectionMirror[K, V]) positionOffset(at int) int {
+	i, _ := slices.BinarySearchFunc(m.positions, at, func(reader positionReader, at int) int { return cmp.Compare(reader.at, at) })
+	return i
+}
+
+func (m *collectionMirror[K, V]) trackPosition(at int) {
+	i := m.positionOffset(at)
+	if i == len(m.positions) || m.positions[i].at != at {
+		dep := &node{onUnobserved: func() { i := m.positionOffset(at); m.positions = slices.Delete(m.positions, i, i+1) }}
+		m.positions = slices.Insert(m.positions, i, positionReader{at, dep})
+	}
+	m.graph.track(m.positions[i].dep)
+}
+
+func (m *collectionMirror[K, V]) rankOffset(at int) int {
+	i, _ := slices.BinarySearchFunc(m.ranked, at, func(reader rankReader[K], at int) int { return cmp.Compare(reader.at, at) })
+	return i
+}
+
+func (m *collectionMirror[K, V]) trackIndex(k K, at int) {
+	dep := m.indexes[k]
+	if dep == nil {
+		if m.indexes == nil {
+			m.indexes = make(map[K]*node)
+		}
+		dep = &node{onUnobserved: func() {
+			delete(m.indexes, k)
+			if at := m.snapshot.IndexOf(k); at >= 0 {
+				i := m.rankOffset(at)
+				m.ranked = slices.Delete(m.ranked, i, i+1)
+			}
+		}}
+		m.indexes[k] = dep
+		if at >= 0 {
+			m.ranked = slices.Insert(m.ranked, m.rankOffset(at), rankReader[K]{k, at})
+		}
+	}
+	m.graph.track(dep)
+}
+
+func (m *collectionMirror[K, V]) dirty(dep *node) {
+	if dep != nil {
+		dep.version++
+		m.graph.markChanged(dep)
+	}
+}
+
+func (s *CollectionSource[K, V]) refresh(m *collectionMirror[K, V]) {
+	if m.closed {
+		return
+	}
+	previous := m.snapshot
+	s.mu.Lock()
+	m.snapshot = s.latest
+	changes, reset := s.readLog(m.reader, m.snapshot.end, m.scratch)
+	m.queued = false
+	s.trimLog()
+	s.mu.Unlock()
+	defer func() {
+		clear(changes)
+		m.scratch = changes[:0]
+		if cap(m.scratch) > 4096 {
+			m.scratch = nil
+		}
+	}()
+	m.dirty(m.changes)
+	for _, change := range changes {
+		if change.Kind == Reset {
+			reset = true
+			break
+		}
+	}
+	if reset {
+		m.invalidateAll()
+		return
+	}
+	if previous.Len() != m.snapshot.Len() {
+		m.dirty(m.length)
+	}
+	m.invalidateChanges(previous, changes)
+}
+
+func (m *collectionMirror[K, V]) invalidateAll() {
+	m.dirty(m.length)
+	for _, dep := range m.keys {
+		m.dirty(dep)
+	}
+	for _, reader := range m.positions {
+		m.dirty(reader.dep)
+	}
+	clear(m.ranked)
+	m.ranked = m.ranked[:0]
+	for k, dep := range m.indexes {
+		m.dirty(dep)
+		if at := m.snapshot.IndexOf(k); at >= 0 {
+			m.ranked = append(m.ranked, rankReader[K]{k, at})
+		}
+	}
+	m.sortRanks()
+}
+
+func (m *collectionMirror[K, V]) sortRanks() {
+	slices.SortFunc(m.ranked, func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
+}
+
+func (m *collectionMirror[K, V]) invalidateChanges(old Snapshot[K, V], changes []Change[K]) {
+	const end = int(^uint(0) >> 1)
+	lo, hi := end, -1
+	for _, c := range changes {
+		switch c.Kind {
+		case Inserted:
+			lo = min(lo, c.To)
+			hi = end
+		case Removed:
+			lo = min(lo, c.From)
+			hi = end
+		case Moved:
+			lo = min(lo, c.From, c.To)
+			hi = max(hi, c.From, c.To)
+			continue
+		}
+		if dep := m.keys[c.Key]; dep != nil {
+			// Writes to a key that did not exist in either snapshot are transient.
+			if len(changes) == 1 || old.IndexOf(c.Key) >= 0 || m.snapshot.IndexOf(c.Key) >= 0 {
+				m.dirty(dep)
+			}
+		}
+	}
+	if hi < lo {
+		return
+	}
+	for _, r := range m.positions[m.positionOffset(lo):] {
+		if r.at > hi {
+			break
+		}
+		if r.at >= old.Len() || r.at >= m.snapshot.Len() || old.KeyAt(r.at) != m.snapshot.KeyAt(r.at) {
+			m.dirty(r.dep)
+		}
+	}
+	if len(m.indexes) != 0 {
+		m.invalidateRanks(old, lo, hi, changes)
+	}
+}
+
+func (m *collectionMirror[K, V]) invalidateRanks(old Snapshot[K, V], lo, hi int, changes []Change[K]) {
+	start := m.rankOffset(lo)
+	stop := start
+	for stop < len(m.ranked) && m.ranked[stop].at <= hi {
+		stop++
+	}
+	changed := false
+	write := start
+	for _, r := range m.ranked[start:stop] {
+		at := m.snapshot.IndexOf(r.key)
+		if at != r.at {
+			m.dirty(m.indexes[r.key])
+			changed = true
+		}
+		if at >= 0 {
+			r.at = at
+			m.ranked[write] = r
+			write++
+		}
+	}
+	m.ranked = slices.Delete(m.ranked, write, stop)
+	for _, change := range changes {
+		if change.Kind != Inserted || m.indexes[change.Key] == nil || old.IndexOf(change.Key) >= 0 {
+			continue
+		}
+		if at := m.snapshot.IndexOf(change.Key); at >= 0 {
+			// A batch may remove and reinsert the same key before publication.
+			if changed {
+				slices.SortFunc(m.ranked[start:write], func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
+			}
+			i := m.rankOffset(at)
+			if i == len(m.ranked) || m.ranked[i].at != at {
+				m.dirty(m.indexes[change.Key])
+				m.ranked = slices.Insert(m.ranked, i, rankReader[K]{change.Key, at})
+			}
+			changed = false
+		}
+	}
+	if changed {
+		slices.SortFunc(m.ranked[start:write], func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
+	}
+}
+
+// NewCursor starts at the graph's pinned version. The owner should build
+// from View first and then consume changes with Next, closing on unmount.
+func (s *CollectionSource[K, V]) NewCursor(g *Graph) *Cursor[K] {
+	m := s.mirror(g)
+	s.mu.Lock()
+	r := s.registerReader(m.snapshot.end)
+	s.mu.Unlock()
+	if m.cursors == nil {
+		m.cursors = make(map[*logReader]struct{})
+	}
+	m.cursors[r] = struct{}{}
+	return &Cursor[K]{next: func() ([]Change[K], bool) {
+		if _, ok := m.cursors[r]; !ok {
+			return nil, false
+		}
+		if g.trackingDepth() != 0 {
+			trackSingleton(g, &m.changes)
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		changes, reset := s.readLog(r, m.snapshot.end, nil)
+		s.trimLog()
+		return changes, reset
+	}, close: func() {
+		delete(m.cursors, r)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		delete(s.cursors, r)
+		s.trimLog()
+	}}
+}
+
+// DependencyCount reports the number of live subscription nodes in g.
+func (s *CollectionSource[K, V]) DependencyCount(g *Graph) int {
+	_, ok := g.mirrors[s].(*collectionMirror[K, V])
+	if !ok {
+		return 0
+	}
+	return s.observerCount(g)
+}
+
+func (s *CollectionSource[K, V]) observerCount(g *Graph) int {
+	m := g.mirrors[s].(*collectionMirror[K, V])
+	count := len(m.keys) + len(m.positions) + len(m.indexes)
+	if m.length != nil {
+		count++
+	}
+	if m.changes != nil {
+		count++
+	}
+	return count
+}
+
+func (s *CollectionSource[K, V]) unsubscribe(g *Graph) {
+	m := g.mirrors[s].(*collectionMirror[K, V])
+	m.closed = true
+	s.mu.Lock()
+	s.subs = slices.DeleteFunc(s.subs, func(sub *collectionMirror[K, V]) bool { return sub == m })
+	delete(s.cursors, m.reader)
+	for r := range m.cursors {
+		delete(s.cursors, r)
+	}
+	s.trimLog()
+	s.mu.Unlock()
+	clear(m.cursors)
+	m.snapshot = Snapshot[K, V]{}
+	delete(g.mirrors, s)
+}

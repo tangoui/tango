@@ -32,14 +32,15 @@ const (
 )
 
 type node struct {
-	state     uint8
-	version   uint64
-	sources   []edge
-	observers []observerEdge
-	onDirty   func()
-	confirm   func()
-	disposed  bool
-	cursor    int
+	state        uint8
+	version      uint64
+	sources      []edge
+	observers    []observerEdge
+	onDirty      func()
+	onUnobserved func()
+	confirm      func()
+	disposed     bool
+	cursor       int
 }
 
 type edge struct {
@@ -96,7 +97,7 @@ func (g *Graph) signalWake() {
 // Drain executes inbox work in FIFO order, including work posted during Drain.
 func (g *Graph) Drain() (count int) {
 	g.inboxMu.Lock()
-	if g.draining || g.Stopped() {
+	if g.draining || g.Stopped() || len(g.stack) != 0 {
 		g.inboxMu.Unlock()
 		return 0
 	}
@@ -183,7 +184,7 @@ func (g *Graph) track(source *node) {
 	if i < len(target.sources) && target.sources[i].source == source {
 		target.sources[i].version = source.version
 	} else {
-		target.truncateSources(i)
+		target.truncateSourcesKeeping(i, source)
 		target.sources = append(target.sources, edge{source, source.version, len(source.observers)})
 		source.observers = append(source.observers, observerEdge{target, i})
 	}
@@ -292,10 +293,15 @@ func (n *node) removeObserver(i int) {
 	n.observers = n.observers[:last]
 }
 
-func (n *node) truncateSources(length int) {
+func (n *node) truncateSources(length int) { n.truncateSourcesKeeping(length, nil) }
+
+func (n *node) truncateSourcesKeeping(length int, keep *node) {
 	for i := len(n.sources) - 1; i >= length; i-- {
 		link := n.sources[i]
 		link.source.removeObserver(link.observerIndex)
+		if link.source != keep && len(link.source.observers) == 0 && link.source.onUnobserved != nil {
+			link.source.onUnobserved()
+		}
 		n.sources[i] = edge{}
 		n.sources = n.sources[:i]
 	}
