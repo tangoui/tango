@@ -6,10 +6,10 @@ import "math/bits"
 // The upstream reader and the mask advance together before publishing edits.
 type membershipView[K comparable, V any] struct {
 	mask filterMask
-	in   viewReader[K, V]
+	in   Snapshot[K, V]
 }
 
-func newMembershipView[K comparable, V any](src ViewInput[K, V], keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
+func newMembershipView[K comparable, V any](src *CollectionSource[K, V], keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
 	return newOperator(src, func() transformer[K, V, K, V] {
 		view := &membershipView[K, V]{}
 		var cursor *Cursor[K]
@@ -39,7 +39,8 @@ func newMembershipView[K comparable, V any](src ViewInput[K, V], keys *Collectio
 					cursor.Close()
 				}
 			},
-			build: func(_ *Graph, in viewReader[K, V], out *opStore[K, V]) {
+			build: func(g *Graph, _ viewReader[K, V], out *opStore[K, V]) {
+				in := src.View(g)
 				blocks := make([]maskBlock, (in.Len()+63)/64)
 				in.Range(0, in.Len(), func(i int, key K, _ V) bool {
 					block := &blocks[i/64]
@@ -54,7 +55,8 @@ func newMembershipView[K comparable, V any](src ViewInput[K, V], keys *Collectio
 				view.in = in
 				out.projection = view
 			},
-			apply: func(_ *Graph, in viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
+			apply: func(g *Graph, _ viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
+				in := src.View(g)
 				view.in = in
 				mask := &view.mask
 				for _, edit := range edits {
@@ -181,6 +183,17 @@ func (v *membershipView[K, V]) Range(from, to int, fn func(int, K, V) bool) {
 	}
 	first, block, offset := v.sourcePosition(from)
 	last, _, _ := v.sourcePosition(to - 1)
+	// A sparse selection can span most of the source. Look up selected
+	// positions directly when iteration would visit many more rows.
+	if (last-first)/(to-from) >= 8 {
+		for at := from; at < to; at++ {
+			key, value := v.At(at)
+			if !fn(at, key, value) {
+				break
+			}
+		}
+		return
+	}
 	t := &v.mask.tree
 	at := from
 	v.in.Range(first, last+1, func(i int, key K, value V) bool {

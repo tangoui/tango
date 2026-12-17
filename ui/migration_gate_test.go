@@ -36,7 +36,7 @@ func TestChildContentAPIsUseClosureScope(t *testing.T) {
 			if !ok || fn.Body == nil || !fn.Name.IsExported() {
 				continue
 			}
-			if exceptions[path+":"+fn.Name.Name] != "" {
+			if exceptions[filepath.ToSlash(path)+":"+fn.Name.Name] != "" {
 				continue
 			}
 			params := make(map[string]bool)

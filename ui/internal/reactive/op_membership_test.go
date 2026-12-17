@@ -72,3 +72,32 @@ func TestMembershipViewsMatchSourceAfterEdits(t *testing.T) {
 		}
 	}
 }
+
+func TestMembershipIndexDisposalDuringSourceRefresh(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	source := NewCollectionSource([]string{"a"}, []int{1})
+	keys := NewCollectionSource([]string{"a"}, []struct{}{{}})
+	view := FilterMembership(source, keys, true, nil)
+	observer := g.NewObserver(0, func() { ReadIndexOf(g, view, "a") })
+	observer.Run()
+	source.Insert(0, "b", 2)
+	g.Post(observer.Dispose)
+	g.Drain()
+}
+
+func TestMembershipChainReadDuringSourceRefresh(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	source := NewCollectionSource([]string{"a"}, []int{1})
+	keys := NewCollectionSource([]string{"a"}, []struct{}{{}})
+	view := FilterMembership(FilterMembership(source, keys, true, nil), keys, true, nil)
+	g.NewObserver(0, func() { ReadLen(g, view) }).Run()
+	source.Insert(0, "b", 2)
+	g.Post(func() {
+		if key, value := ReadAt(g, view, 0); key != "a" || value != 1 {
+			t.Errorf("selected row during refresh = (%s, %d), want (a, 1)", key, value)
+		}
+	})
+	g.Drain()
+}
