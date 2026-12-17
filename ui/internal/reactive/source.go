@@ -39,28 +39,36 @@ func (s *Source[T]) Peek() T {
 
 // Set replaces the shared value and notifies subscribed graphs of a change.
 func (s *Source[T]) Set(v T) {
-	s.write(v, nil)
+	s.write(v, nil, false)
 }
 
 // Update derives the next value from the latest shared value. The callback
 // runs under the source lock and must not read or write sources.
 func (s *Source[T]) Update(f func(old T) T) {
 	var v T
-	s.write(v, f)
+	s.write(v, f, false)
 }
 
-func (s *Source[T]) write(v T, update func(T) T) {
+// Notify publishes a new version of the current value regardless of equality.
+func (s *Source[T]) Notify() {
+	var unused T
+	s.write(unused, nil, true)
+}
+
+func (s *Source[T]) write(v T, update func(T) T, force bool) {
 	var pending [4]*Graph
-	signalWakes(s.writeLocked(v, update, pending[:0]))
+	signalWakes(s.writeLocked(v, update, force, pending[:0]))
 }
 
-func (s *Source[T]) writeLocked(v T, update func(T) T, pending []*Graph) []*Graph {
+func (s *Source[T]) writeLocked(v T, update func(T) T, force bool, pending []*Graph) []*Graph {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if update != nil {
+	if force {
+		v = s.value
+	} else if update != nil {
 		v = update(s.value)
 	}
-	if s.equal != nil && s.equal(s.value, v) {
+	if !force && s.equal != nil && s.equal(s.value, v) {
 		return pending
 	}
 	s.value = v

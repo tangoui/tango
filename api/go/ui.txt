@@ -123,6 +123,7 @@ pkg github.com/tangoui/tango/ui, const InlineEndTop Placement = 20
 pkg github.com/tangoui/tango/ui, const InlineStart Placement = 22
 pkg github.com/tangoui/tango/ui, const InlineStartBottom Placement = 24
 pkg github.com/tangoui/tango/ui, const InlineStartTop Placement = 23
+pkg github.com/tangoui/tango/ui, const Inserted ChangeKind = 0
 pkg github.com/tangoui/tango/ui, const InsideTopRight Placement = 30
 pkg github.com/tangoui/tango/ui, const ItemSizeDefault ItemSize = "default"
 pkg github.com/tangoui/tango/ui, const ItemSizeSmall ItemSize = "sm"
@@ -157,6 +158,7 @@ pkg github.com/tangoui/tango/ui, const MessageTop MessagePlacement = "top"
 pkg github.com/tangoui/tango/ui, const MessageTopEnd MessagePlacement = "top-end"
 pkg github.com/tangoui/tango/ui, const MessageTopStart MessagePlacement = "top-start"
 pkg github.com/tangoui/tango/ui, const Middle ControlSize = 0
+pkg github.com/tangoui/tango/ui, const Moved ChangeKind = 3
 pkg github.com/tangoui/tango/ui, const NotifyBottom NotifyPlacement = 5
 pkg github.com/tangoui/tango/ui, const NotifyBottomEnd NotifyPlacement = 2
 pkg github.com/tangoui/tango/ui, const NotifyBottomLeft NotifyPlacement = 9
@@ -196,6 +198,8 @@ pkg github.com/tangoui/tango/ui, const QRLevelL QRLevel = 0
 pkg github.com/tangoui/tango/ui, const QRLevelM QRLevel = 1
 pkg github.com/tangoui/tango/ui, const QRLevelQ QRLevel = 2
 pkg github.com/tangoui/tango/ui, const RTL Direction = 2
+pkg github.com/tangoui/tango/ui, const Removed ChangeKind = 2
+pkg github.com/tangoui/tango/ui, const Reset ChangeKind = 4
 pkg github.com/tangoui/tango/ui, const ResizeBorder untyped int = 5
 pkg github.com/tangoui/tango/ui, const Right Placement = 15
 pkg github.com/tangoui/tango/ui, const RightEnd Placement = 17
@@ -262,6 +266,7 @@ pkg github.com/tangoui/tango/ui, const TreeDropInside untyped int = 0
 pkg github.com/tangoui/tango/ui, const TriggerClick Trigger = 1
 pkg github.com/tangoui/tango/ui, const TriggerContextMenu Trigger = 2
 pkg github.com/tangoui/tango/ui, const TriggerHover Trigger = 0
+pkg github.com/tangoui/tango/ui, const Updated ChangeKind = 1
 pkg github.com/tangoui/tango/ui, const UploadListPicture UploadListType = "picture"
 pkg github.com/tangoui/tango/ui, const UploadListPictureCard UploadListType = "picture-card"
 pkg github.com/tangoui/tango/ui, const UploadListText UploadListType = "text"
@@ -506,6 +511,7 @@ pkg github.com/tangoui/tango/ui, func MultiDatePicker(*Context, *Signal[[]time.T
 pkg github.com/tangoui/tango/ui, func MultiSelect(*Context, *Signal[[]string], []Option) *MultiSelectW
 pkg github.com/tangoui/tango/ui, func MustBeTrue(string) RuleOf[bool]
 pkg github.com/tangoui/tango/ui, func NativeView(*Context, string, ...ui/layout.Option) *NativeViewW
+pkg github.com/tangoui/tango/ui, func NewCollection[K comparable, V any](...Entry[K, V]) *Collection[K, V]
 pkg github.com/tangoui/tango/ui, func NewComputed[T any](func(*Context) T) *Computed[T]
 pkg github.com/tangoui/tango/ui, func NewDockLayout(...string) *DockLayout
 pkg github.com/tangoui/tango/ui, func NewDriver(func(*Context), DriverOptions) *Driver
@@ -776,6 +782,11 @@ pkg github.com/tangoui/tango/ui, method (*BadgeW) Small() *BadgeW
 pkg github.com/tangoui/tango/ui, method (*BadgeW) Status(string, string) *BadgeW
 pkg github.com/tangoui/tango/ui, method (*BadgeW) Text(string) *BadgeW
 pkg github.com/tangoui/tango/ui, method (*BadgeW) Title(string) *BadgeW
+pkg github.com/tangoui/tango/ui, method (*Batch) Insert(int, K, V)
+pkg github.com/tangoui/tango/ui, method (*Batch) Move(K, int)
+pkg github.com/tangoui/tango/ui, method (*Batch) Patch(K, func(V) V)
+pkg github.com/tangoui/tango/ui, method (*Batch) Remove(K)
+pkg github.com/tangoui/tango/ui, method (*Batch) Update(K, V)
 pkg github.com/tangoui/tango/ui, method (*BorderBeamW) Active(bool) *BorderBeamW
 pkg github.com/tangoui/tango/ui, method (*BorderBeamW) Body(func()) *Box
 pkg github.com/tangoui/tango/ui, method (*BorderBeamW) Color(ui/theme.Color) *BorderBeamW
@@ -1127,6 +1138,20 @@ pkg github.com/tangoui/tango/ui, method (*CollapseW) IsOpen(string) bool
 pkg github.com/tangoui/tango/ui, method (*CollapseW) Layout(...ui/layout.Option) *CollapseW
 pkg github.com/tangoui/tango/ui, method (*CollapseW) Show() *CollapseW
 pkg github.com/tangoui/tango/ui, method (*CollapseW) Size(ControlSize) *CollapseW
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) At(*Context, int) (K, V)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Batch(func(*Batch[K, V]))
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Get(*Context, K) (V, bool)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) IndexOf(*Context, K) int
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Insert(int, K, V)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) KeyAt(*Context, int) K
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Len(*Context) int
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Move(K, int)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Patch(K, func(V) V)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Peek() []Entry[K, V]
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Range(*Context, int, int, func(int, K, V) bool)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Remove(K)
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Reset([]Entry[K, V])
+pkg github.com/tangoui/tango/ui, method (*Collection[K, V]) Update(K, V)
 pkg github.com/tangoui/tango/ui, method (*ColorPickerPanelW) AllowClear() *ColorPickerPanelW
 pkg github.com/tangoui/tango/ui, method (*ColorPickerPanelW) Border(bool) *ColorPickerPanelW
 pkg github.com/tangoui/tango/ui, method (*ColorPickerPanelW) Changed() bool
@@ -2842,6 +2867,7 @@ pkg github.com/tangoui/tango/ui, method (*SiderW) Light() *SiderW
 pkg github.com/tangoui/tango/ui, method (*SiderW) NoTrigger() *SiderW
 pkg github.com/tangoui/tango/ui, method (*SiderW) ReverseArrow() *SiderW
 pkg github.com/tangoui/tango/ui, method (*Signal[T]) Get(*Context) T
+pkg github.com/tangoui/tango/ui, method (*Signal[T]) Notify()
 pkg github.com/tangoui/tango/ui, method (*Signal[T]) Peek() T
 pkg github.com/tangoui/tango/ui, method (*Signal[T]) Set(T)
 pkg github.com/tangoui/tango/ui, method (*Signal[T]) Update(func(T) T)
@@ -4225,6 +4251,9 @@ pkg github.com/tangoui/tango/ui, type BadgeRibbonW struct, embedded *Box
 pkg github.com/tangoui/tango/ui, type BadgeRibbonW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type BadgeW struct
 pkg github.com/tangoui/tango/ui, type BadgeW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Batch struct
+pkg github.com/tangoui/tango/ui, type Batch struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Batch[K comparable, V any] = ui/internal/reactive.CollectionBatch[K, V]
 pkg github.com/tangoui/tango/ui, type BeamStop struct
 pkg github.com/tangoui/tango/ui, type BeamStop struct, Color ui/theme.Color
 pkg github.com/tangoui/tango/ui, type BeamStop struct, Percent float32
@@ -4299,6 +4328,14 @@ pkg github.com/tangoui/tango/ui, type ChainItem struct, Status ChainStatus
 pkg github.com/tangoui/tango/ui, type ChainItem struct, Title string
 pkg github.com/tangoui/tango/ui, type ChainItem struct, noncomparable
 pkg github.com/tangoui/tango/ui, type ChainStatus uint8
+pkg github.com/tangoui/tango/ui, type Change struct
+pkg github.com/tangoui/tango/ui, type Change struct, From int
+pkg github.com/tangoui/tango/ui, type Change struct, Key K
+pkg github.com/tangoui/tango/ui, type Change struct, Kind ChangeKind
+pkg github.com/tangoui/tango/ui, type Change struct, To int
+pkg github.com/tangoui/tango/ui, type ChangeKind = ui/internal/reactive.ChangeKind
+pkg github.com/tangoui/tango/ui, type ChangeKind uint8
+pkg github.com/tangoui/tango/ui, type Change[K comparable] = ui/internal/reactive.Change[K]
 pkg github.com/tangoui/tango/ui, type ChartLocale struct
 pkg github.com/tangoui/tango/ui, type ChartLocale struct, Area string
 pkg github.com/tangoui/tango/ui, type ChartLocale struct, Bar string
@@ -4435,6 +4472,7 @@ pkg github.com/tangoui/tango/ui, type CollapseItem struct, NoArrow bool
 pkg github.com/tangoui/tango/ui, type CollapseItem struct, noncomparable
 pkg github.com/tangoui/tango/ui, type CollapseW struct
 pkg github.com/tangoui/tango/ui, type CollapseW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Collection[K comparable, V any] struct
 pkg github.com/tangoui/tango/ui, type ColorPickerLocale struct
 pkg github.com/tangoui/tango/ui, type ColorPickerLocale struct, Alpha string
 pkg github.com/tangoui/tango/ui, type ColorPickerLocale struct, Angle string
@@ -4638,6 +4676,10 @@ pkg github.com/tangoui/tango/ui, type EditableTableLocale struct, DeleteConfirm 
 pkg github.com/tangoui/tango/ui, type EditableTableLocale struct, noncomparable
 pkg github.com/tangoui/tango/ui, type EmptyW struct
 pkg github.com/tangoui/tango/ui, type EmptyW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Entry struct, Key K
+pkg github.com/tangoui/tango/ui, type Entry struct, Val V
+pkg github.com/tangoui/tango/ui, type Entry struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Entry[K comparable, V any] struct
 pkg github.com/tangoui/tango/ui, type FieldVariant string
 pkg github.com/tangoui/tango/ui, type FileDrop struct
 pkg github.com/tangoui/tango/ui, type FileDrop struct, Paths []string

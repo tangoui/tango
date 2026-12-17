@@ -9,7 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/internal/reactive"
 )
 
-// Signal holds shared reactive state. Set, Update, and Peek are safe to call
+// Signal holds shared reactive state. Set, Update, Notify, and Peek are safe to call
 // from any goroutine. Use NewSignal to construct a Signal.
 type Signal[T any] struct {
 	src   *reactive.Source[T]
@@ -47,6 +47,11 @@ func (s *Signal[T]) Set(v T) { s.src.Set(v) }
 // Update replaces the value using the latest shared value. The callback
 // runs under the signal's lock and must not access signals.
 func (s *Signal[T]) Update(f func(old T) T) { s.src.Update(f) }
+
+// Notify wakes readers after a mutation that leaves the signal value in place.
+// The caller must synchronize access to any mutable data reachable from the
+// value. Notify itself can be called from any goroutine.
+func (s *Signal[T]) Notify() { s.src.Notify() }
 
 // Computed lazily caches a derived value for each window that reads it.
 // Use NewComputed to construct a Computed.
