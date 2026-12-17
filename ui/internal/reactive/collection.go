@@ -93,7 +93,7 @@ func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
 	var empty pcoll.RefMap[K, pcoll.LeafID]
 	index := empty.Edit()
 	seq.RangeLeaves(func(item collectionItem[K, V], leaf pcoll.LeafID) { index.Set(item.key, leaf) })
-	snapshot := Snapshot[K, V]{seq: seq, index: index.Freeze()}
+	snapshot := Snapshot[K, V]{seq: seq, index: index.FreezeCompact()}
 	if snapshot.index.Len() != len(keys) {
 		panic("reactive: duplicate collection key")
 	}

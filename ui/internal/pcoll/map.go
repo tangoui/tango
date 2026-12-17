@@ -235,3 +235,31 @@ func (e *RefMapEditor[K, V]) requireOwner() *editOwner {
 	}
 	return e.owner
 }
+
+// FreezeCompact discards builders' spare bucket capacity. For a builder made
+// from an empty map, work is linear in its live entries and trie nodes.
+func (e *RefMapEditor[K, V]) FreezeCompact() RefMap[K, V] {
+	owner := e.requireOwner()
+	compactOwnedHashNode(e.data.root, owner)
+	return e.Freeze()
+}
+
+func compactOwnedHashNode[K comparable, V any](node *hashNode[K, V], owner *editOwner) {
+	if node == nil || node.owner != owner {
+		return
+	}
+	if len(node.entries) < cap(node.entries) {
+		entries := make([]binding[K, V], len(node.entries))
+		copy(entries, node.entries)
+		node.entries = entries
+	}
+	if len(node.children) < cap(node.children) {
+		children := make([]*hashNode[K, V], len(node.children))
+		copy(children, node.children)
+		node.children = children
+	}
+	for _, child := range node.children {
+		compactOwnedHashNode(child, owner)
+	}
+	node.owner = nil
+}
