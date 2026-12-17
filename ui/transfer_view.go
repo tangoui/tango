@@ -8,20 +8,20 @@ import (
 )
 
 type transferView struct {
-	shownEnabled [2]View[string, TransferItem]
-	shownChecked [2]*Computed[int]
-	showHeld     [2]bool
-	releases     []func()
-	render       func(Option)
-	items        View[string, TransferItem]
-	target       *Collection[string, struct{}]
-	sides        [2]View[string, TransferItem]
-	enabled      [2]View[string, TransferItem]
-	marked       [2]*Collection[string, struct{}]
-	checked      [2]View[string, TransferItem]
-	active       [2]View[string, TransferItem]
-	shown        [2]View[string, TransferItem]
-	query        [2]*Signal[string]
+	shownDisabled [2]View[string, TransferItem]
+	shownChecked  [2]*Computed[int]
+	releaseSearch [2]func()
+	releases      []func()
+	render        func(Option)
+	items         View[string, TransferItem]
+	target        *Collection[string, struct{}]
+	sides         [2]View[string, TransferItem]
+	disabled      [2]View[string, TransferItem]
+	marked        [2]*Collection[string, struct{}]
+	checked       [2]View[string, TransferItem]
+	active        [2]View[string, TransferItem]
+	shown         [2]View[string, TransferItem]
+	query         [2]*Signal[string]
 
 	count       [2]*Computed[int]
 	checkCount  [2]*Computed[int]
@@ -31,6 +31,14 @@ type transferView struct {
 func transferMember(view View[string, TransferItem], keys *Collection[string, struct{}], member bool) View[string, TransferItem] {
 	return operatorView[string, TransferItem]{reactive.FilterMembership(view.viewInput(), keys.src, member, nil)}
 }
+
+func transferCheckedEnabled(view View[string, TransferItem], keys *Collection[string, struct{}]) View[string, TransferItem] {
+	return operatorView[string, TransferItem]{reactive.FilterMembership(view.viewInput(), keys.src, true, func(_ *reactive.Graph, _ string, item TransferItem) bool {
+		return !item.Disabled
+	})}
+}
+
+func transferDisabled(_ *Context, _ string, item TransferItem) bool { return item.Disabled }
 
 func widgetFilter[K comparable, V any](view View[K, V], test func(*Context, K, V) bool) View[K, V] {
 	return operatorView[K, V]{reactive.Filter(view.viewInput(), func(g *reactive.Graph, key K, value V) bool {
@@ -54,25 +62,22 @@ func (m *transferView) use(c *Context, id ID, items View[string, TransferItem], 
 		}
 		m.query[side] = NewSignal("")
 		m.sides[side] = transferMember(items, target, side == 1)
-		m.enabled[side] = widgetFilter(m.sides[side], func(_ *Context, _ string, item TransferItem) bool {
-			return !item.Disabled
-		})
+		m.disabled[side] = widgetFilter(m.sides[side], transferDisabled)
 		m.checked[side] = transferMember(m.sides[side], m.marked[side], true)
-		m.active[side] = transferMember(m.enabled[side], m.marked[side], true)
+		m.active[side] = transferCheckedEnabled(m.sides[side], m.marked[side])
 		query := m.query[side]
 		m.shown[side] = widgetFilter(m.sides[side], func(c *Context, _ string, item TransferItem) bool {
 			return strings.Contains(strings.ToLower(item.Title), query.Get(c))
 		})
-		m.shownEnabled[side] = widgetFilter(m.shown[side], func(_ *Context, _ string, it TransferItem) bool {
-			return !it.Disabled
-		})
-		m.shownChecked[side] = widgetCount(transferMember(m.shownEnabled[side], m.marked[side], true))
+		m.shownDisabled[side] = widgetFilter(m.shown[side], transferDisabled)
+		m.shownChecked[side] = widgetCount(transferCheckedEnabled(m.shown[side], m.marked[side]))
 		m.count[side] = widgetCount(m.sides[side])
 		m.checkCount[side] = widgetCount(m.checked[side])
 		m.activeCount[side] = widgetCount(m.active[side])
 		m.releases = append(m.releases,
 			reactive.RetainView(c.graph, m.checked[side].viewInput()),
 			reactive.RetainView(c.graph, m.active[side].viewInput()),
+			reactive.RetainView(c.graph, m.disabled[side].viewInput()),
 		)
 	}
 	c.states[id].close = m.release
@@ -83,19 +88,27 @@ func (m *transferView) release() {
 		release()
 	}
 	m.releases = nil
-	m.showHeld = [2]bool{}
+	for side, release := range m.releaseSearch {
+		if release != nil {
+			release()
+			m.releaseSearch[side] = nil
+		}
+	}
 }
 
 func (w *TransferW) viewShown(side int) View[string, TransferItem] {
 	q := strings.ToLower(strings.TrimSpace(w.st.query[side]))
-	if q == "" {
-		return w.view.sides[side]
-	}
 	model := w.view
+	if q == "" {
+		if release := model.releaseSearch[side]; release != nil {
+			release()
+			model.releaseSearch[side] = nil
+		}
+		return model.sides[side]
+	}
 	model.query[side].Set(q)
-	if !model.showHeld[side] {
-		model.showHeld[side] = true
-		model.releases = append(model.releases, reactive.RetainView(w.c.graph, model.shownEnabled[side].viewInput()))
+	if model.releaseSearch[side] == nil {
+		model.releaseSearch[side] = reactive.RetainView(w.c.graph, model.shownDisabled[side].viewInput())
 	}
 	return model.shown[side]
 }

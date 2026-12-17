@@ -680,10 +680,10 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		switch {
 		case fromView != nil:
 			total, nChecked = w.view.checkCount[side].Get(c), w.view.activeCount[side].Get(c)
-			enabledCount := w.view.enabled[side].Len(c)
+			enabledCount := allCount - w.view.disabled[side].Len(c)
 			enabled, allChecked = enabledCount > 0, nChecked == enabledCount
 			if filtered {
-				count := w.view.shownEnabled[side].Len(c)
+				count := shownCount - w.view.shownDisabled[side].Len(c)
 				nChecked = w.view.shownChecked[side].Get(c)
 				enabled, allChecked = count > 0, nChecked == count
 			}
