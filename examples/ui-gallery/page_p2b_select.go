@@ -38,13 +38,13 @@ var p2bSelLangs = []ui.Option{
 
 var p2bSelLangDesc = map[string]string{"go": "Google", "rust": "Mozilla", "ts": "Microsoft", "py": "PSF", "kt": "JetBrains"}
 
-var p2bSelMany = func() []ui.Option {
+var p2bSelMany = ui.NewSignal(func() []ui.Option {
 	out := make([]ui.Option, 100000)
 	for i := range out {
 		out[i] = ui.Option{Label: fmt.Sprintf("选项 %06d", i), Value: fmt.Sprint(i)}
 	}
 	return out
-}()
+}())
 
 func p2bSelDemo(c *ui.Context, label string, w float32, fn func()) {
 	ui.Column(c, func() {
@@ -71,7 +71,7 @@ func init() {
 					ui.MultiSelect(c, p2bSelLimit, selCities).MaxCount(2).A11yLabel("城市（最多 2 项）").Open()
 				})
 				p2bSelDemo(c, "10 万选项（虚拟列表）", 260, func() {
-					ui.Select(c, p2bSelVirtual, p2bSelMany).Searchable().A11yLabel("大量选项").Open()
+					ui.Select(c, p2bSelVirtual, p2bSelMany.Get(c)).Searchable().A11yLabel("大量选项").Open()
 				})
 			})
 			ui.Gap(c, 330)
@@ -83,7 +83,7 @@ func init() {
 					ui.MultiSelect(c, p2bSelCreate, ui.Opts("Go", "Rust", "Zig")).AllowCreate().Placeholder("输入后回车创建").A11yLabel("标签")
 				})
 				p2bSelDemo(c, "多选 + 10 万选项", 260, func() {
-					ui.MultiSelect(c, p2bSelVirtualM, p2bSelMany).Placeholder("请选择").MaxTagCount(2).A11yLabel("大量选项（多选）")
+					ui.MultiSelect(c, p2bSelVirtualM, p2bSelMany.Get(c)).Placeholder("请选择").MaxTagCount(2).A11yLabel("大量选项（多选）")
 				})
 				p2bSelDemo(c, "ConfigProvider 默认可清除 / 可搜索", 260, func() {
 					ui.ConfigProvider(c).Defaults("Select", ui.Props{"allowClear": true, "showSearch": true}).Body(func() {
