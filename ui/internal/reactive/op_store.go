@@ -3,15 +3,50 @@ package reactive
 // orderTree is an implicit AVL tree. Stable, recycled indexes let reverse
 // lookups survive rotations without allocating a separate object per row.
 type orderTree[T any] struct {
-	nodes []orderRow[T] // index 0 is the empty subtree
-	root  int32
-	free  int32
+	nodes   []orderRow[T] // index 0 is the empty subtree
+	root    int32
+	free    int32
+	measure func(T) weightPair
+	weights []weightPair
 }
 
 type orderRow[T any] struct {
 	item                T
 	left, right, parent int32
 	size, height        int32
+}
+
+type weightPair struct {
+	total, selected int32
+}
+
+func (a weightPair) add(b weightPair) weightPair {
+	return weightPair{a.total + b.total, a.selected + b.selected}
+}
+
+func (t *orderTree[T]) load(items []T) {
+	t.nodes = make([]orderRow[T], len(items)+1)
+	t.free = 0
+	if t.measure != nil {
+		t.weights = make([]weightPair, len(t.nodes))
+	}
+	t.root = t.loadUnder(items, 0, len(items), 0)
+}
+
+func (t *orderTree[T]) loadUnder(items []T, from, to int, parent int32) int32 {
+	if from == to {
+		return 0
+	}
+	mid := from + (to-from)/2
+	i := int32(mid + 1)
+	t.nodes[i] = orderRow[T]{
+		item:   items[mid],
+		left:   t.loadUnder(items, from, mid, i),
+		right:  t.loadUnder(items, mid+1, to, i),
+		parent: parent,
+	}
+	t.recount(i)
+	return i
 }
 
 func (t *orderTree[T]) size(i int32) int {
@@ -63,6 +98,9 @@ func (t *orderTree[T]) insert(at int, item T) int32 {
 	}
 	if t.nodes == nil {
 		t.nodes = make([]orderRow[T], 1)
+		if t.measure != nil {
+			t.weights = make([]weightPair, 1)
+		}
 	}
 	i := t.free
 	if i != 0 {
@@ -71,6 +109,12 @@ func (t *orderTree[T]) insert(at int, item T) int32 {
 	} else {
 		i = int32(len(t.nodes))
 		t.nodes = append(t.nodes, orderRow[T]{item: item, size: 1, height: 1})
+	}
+	if t.measure != nil {
+		if int(i) == len(t.weights) {
+			t.weights = append(t.weights, weightPair{})
+		}
+		t.weights[i] = t.measure(item)
 	}
 	t.attach(at, i)
 	return i
@@ -103,6 +147,9 @@ func (t *orderTree[T]) detach(at int) int32 {
 		t.nodes[t.root].parent = 0
 	}
 	t.nodes[removed] = orderRow[T]{item: t.nodes[removed].item, size: 1, height: 1}
+	if t.measure != nil {
+		t.weights[removed] = t.measure(t.nodes[removed].item)
+	}
 	return removed
 }
 
@@ -141,6 +188,9 @@ func (t *orderTree[T]) recount(i int32) {
 	n := &t.nodes[i]
 	n.size = int32(t.size(n.left)+t.size(n.right)) + 1
 	n.height = max(t.height(n.left), t.height(n.right)) + 1
+	if t.measure != nil {
+		t.weights[i] = t.weights[n.left].add(t.measure(n.item)).add(t.weights[n.right])
+	}
 }
 
 func (t *orderTree[T]) balance(i int32) int32 {
@@ -251,6 +301,15 @@ func (s *opStore[K, V]) Range(from, to int, fn func(int, K, V) bool) {
 }
 
 func (s *opStore[K, V]) view() viewReader[K, V] { return s }
+
+// load initializes a store during a rebuild in linear time.
+func (s *opStore[K, V]) load(rows []opEntry[K, V]) {
+	s.tree.load(rows)
+	s.index = make(map[K]int32, len(rows))
+	for i, row := range rows {
+		s.index[row.key] = int32(i + 1)
+	}
+}
 
 func (s *opStore[K, V]) insert(at int, k K, v V) {
 	if s.index == nil {
