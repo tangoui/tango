@@ -353,6 +353,11 @@ func (r *Runner) closeGraph() {
 	defer removeGraphContext(weak.Make(c.graph))
 	defer c.graph.Close()
 	c.rootScope.dispose(c)
+	for _, s := range c.states {
+		if s.close != nil {
+			s.close()
+		}
+	}
 	clear(c.effectQueue)
 	c.effectQueue = nil
 }
@@ -1264,6 +1269,9 @@ func (r *Runner) afterFrame() {
 	// GC retained state.
 	for k, s := range c.states {
 		if scopeStateExpired(c.pass, s.seen, s.owner, s.seenRun) {
+			if s.close != nil {
+				s.close()
+			}
 			delete(c.states, k)
 		}
 	}

@@ -318,20 +318,25 @@ type logReader struct{ next uint64 }
 // Cursor consumes changes independently of other readers. Close releases
 // its position in the log when the consumer is unmounted.
 type Cursor[K comparable] struct {
-	next  func() ([]Change[K], bool)
+	next  func(readKind) ([]Change[K], bool)
 	close func()
 }
 
 // Next returns changes in commit order. When reset is true, the caller
 // must rebuild from the current snapshot before applying further changes.
-func (c *Cursor[K]) Next() (changes []Change[K], reset bool) { return c.next() }
-func (c *Cursor[K]) Close()                                  { c.close() }
+func (c *Cursor[K]) Next() (changes []Change[K], reset bool) { return c.next(readChanges) }
+
+// NextOrder consumes the same edits as Next and tracks changes to the
+// sequence of keys. Value-only edits leave the reader clean.
+func (c *Cursor[K]) NextOrder() ([]Change[K], bool) { return c.next(readOrder) }
+
+func (c *Cursor[K]) Close() { c.close() }
 
 func (s *CollectionSource[K, V]) newCursor() *Cursor[K] {
 	s.mu.Lock()
 	reader := s.registerReader(s.latest.end)
 	s.mu.Unlock()
-	return &Cursor[K]{next: func() ([]Change[K], bool) {
+	return &Cursor[K]{next: func(kind readKind) ([]Change[K], bool) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		changes, reset := s.readLog(reader, s.latest.end, nil)
@@ -479,12 +484,12 @@ func (s *CollectionSource[K, V]) NewCursor(g *Graph) *Cursor[K] {
 		m.cursors = make(map[*logReader]struct{})
 	}
 	m.cursors[r] = struct{}{}
-	return &Cursor[K]{next: func() ([]Change[K], bool) {
+	return &Cursor[K]{next: func(kind readKind) ([]Change[K], bool) {
 		if _, ok := m.cursors[r]; !ok {
 			return nil, false
 		}
 		if g.trackingDepth() != 0 {
-			m.track(readChanges, *new(K), 0)
+			m.track(kind, *new(K), 0)
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -516,6 +521,9 @@ func (s *CollectionSource[K, V]) observerCount(g *Graph) int {
 		count++
 	}
 	if m.changes != nil {
+		count++
+	}
+	if m.order != nil {
 		count++
 	}
 	return count

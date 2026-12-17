@@ -184,7 +184,9 @@ func (p *TableFilterPanel) Close() { p.close = true }
 // column callbacks receive that index, so local sorting and filtering never
 // change what a callback sees.
 type TableW struct {
-	_ [0]func()
+	viewRows collectionRowSource
+	viewCell func(int, any, any)
+	_        [0]func()
 
 	c    *Context
 	cols []TableColumn
@@ -305,6 +307,20 @@ func Table(c *Context, cols []TableColumn, rows int) *TableW {
 	t.bordered = Prop(c, "Table", "bordered", false)
 	t.striped = Prop(c, "Table", "striped", Prop(c, "Table", "stripe", false))
 	t.tableDefaults()
+	return t
+}
+
+// TableOf starts a table over a view. Use CellOf to build cells from row values.
+func TableOf[K comparable, V any](c *Context, cols []TableColumn, v View[K, V]) *TableW {
+	t := Table(c, cols, v.Len(c))
+	t.viewRows = viewRows(v, nil)
+	t.rowKey = func(i int) string { return tableViewKey(v.KeyAt(c, i)) }
+	return t
+}
+
+// CellOf sets the keyed cell builder for TableOf. col is the data column index.
+func (t *TableW) CellOf(render func(col int, key, value any)) *TableW {
+	t.viewCell = render
 	return t
 }
 

@@ -373,6 +373,7 @@ pkg github.com/tangoui/tango/ui, func BreadcrumbItems(*Context, []BreadcrumbItem
 pkg github.com/tangoui/tango/ui, func BreakpointMins(*ui/theme.Theme) [5]float32
 pkg github.com/tangoui/tango/ui, func Bubble(*Context, ChatRole, string) *BubbleW
 pkg github.com/tangoui/tango/ui, func BubbleList(*Context, int, func(int) string, func(int), ...ui/layout.Option) *BubbleListW
+pkg github.com/tangoui/tango/ui, func BubbleListOf[K comparable, V any](*Context, View[K, V], func(K, V), ...ui/layout.Option) *BubbleListW
 pkg github.com/tangoui/tango/ui, func Button(*Context, string) *ButtonW
 pkg github.com/tangoui/tango/ui, func ButtonGroup(*Context) *ButtonGroupW
 pkg github.com/tangoui/tango/ui, func Calendar(*Context, *Signal[time.Time]) *CalendarW
@@ -483,8 +484,10 @@ pkg github.com/tangoui/tango/ui, func Link(*Context, string) *LinkW
 pkg github.com/tangoui/tango/ui, func List(*Context, int) *ListW
 pkg github.com/tangoui/tango/ui, func ListActions(*Context, func()) *ListActionsW
 pkg github.com/tangoui/tango/ui, func ListItemMeta(*Context, func(), string, string) *ListItemMetaW
+pkg github.com/tangoui/tango/ui, func ListOf[K comparable, V any](*Context, View[K, V], func(K, V)) *ListW
 pkg github.com/tangoui/tango/ui, func ListToolBar(*Context) *ListToolBarW
 pkg github.com/tangoui/tango/ui, func Listy(*Context, int, func(int)) *ListyW
+pkg github.com/tangoui/tango/ui, func ListyOf[K comparable, V any](*Context, View[K, V], func(K, V)) *ListyW
 pkg github.com/tangoui/tango/ui, func Loading(*Context, bool) *LoadingW
 pkg github.com/tangoui/tango/ui, func LocaleByCode(string) (*Locale, bool)
 pkg github.com/tangoui/tango/ui, func Locales() []*Locale
@@ -498,6 +501,7 @@ pkg github.com/tangoui/tango/ui, func MarkdownInsertBlock(string, int, string) (
 pkg github.com/tangoui/tango/ui, func MarkdownLinePrefix(string, int, int, string) (string, int, int)
 pkg github.com/tangoui/tango/ui, func MarkdownWrap(string, int, int, string, string, string) (string, int, int)
 pkg github.com/tangoui/tango/ui, func Masonry(*Context, int, func(int)) *MasonryW
+pkg github.com/tangoui/tango/ui, func MasonryOf[K comparable, V any](*Context, View[K, V], func(K, V)) *MasonryW
 pkg github.com/tangoui/tango/ui, func Match(*Signal[string], string) Rule
 pkg github.com/tangoui/tango/ui, func MaxItems[E any](int, string) RuleOf[[]E]
 pkg github.com/tangoui/tango/ui, func MaxLen(int, string) Rule
@@ -632,6 +636,7 @@ pkg github.com/tangoui/tango/ui, func Switch(*Context, *Signal[bool]) *SwitchW
 pkg github.com/tangoui/tango/ui, func SwitchValue[T comparable](*Context, *Signal[T], T, T) *SwitchW
 pkg github.com/tangoui/tango/ui, func Table(*Context, []TableColumn, int) *TableW
 pkg github.com/tangoui/tango/ui, func TableDropdown(*Context, []MenuItem) *TableDropdownW
+pkg github.com/tangoui/tango/ui, func TableOf[K comparable, V any](*Context, []TableColumn, View[K, V]) *TableW
 pkg github.com/tangoui/tango/ui, func Tabs(*Context, *Signal[string], []TabItem) *TabsW
 pkg github.com/tangoui/tango/ui, func Tag(*Context, string) *TagW
 pkg github.com/tangoui/tango/ui, func Text(*Context, string) *Label
@@ -847,8 +852,6 @@ pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Separator(string) *Breadc
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) SeparatorIcon(*ui/icon.Icon) *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BreadcrumbW) Show() *BreadcrumbW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) A11yLabel(string) *BubbleListW
-pkg github.com/tangoui/tango/ui, method (*BubbleListW) AppendFrom(int, int) *BubbleListW
-pkg github.com/tangoui/tango/ui, method (*BubbleListW) DataVersion(int) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Following() bool
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) Gap(float32) *BubbleListW
 pkg github.com/tangoui/tango/ui, method (*BubbleListW) ID() ID
@@ -1951,11 +1954,11 @@ pkg github.com/tangoui/tango/ui, method (*ListW) PaginationPosition(string) *Lis
 pkg github.com/tangoui/tango/ui, method (*ListW) Range() (int, int)
 pkg github.com/tangoui/tango/ui, method (*ListW) RowKey(func(int) any) *ListW
 pkg github.com/tangoui/tango/ui, method (*ListW) ScrollToKey(any, string, float64) *ListW
+pkg github.com/tangoui/tango/ui, method (*ListW) Show() *ListW
 pkg github.com/tangoui/tango/ui, method (*ListW) Size(ControlSize) *ListW
 pkg github.com/tangoui/tango/ui, method (*ListW) Split(bool) *ListW
 pkg github.com/tangoui/tango/ui, method (*ListW) Virtual() *ListW
 pkg github.com/tangoui/tango/ui, method (*ListyW) Clicked() (int, bool)
-pkg github.com/tangoui/tango/ui, method (*ListyW) DataVersion(int) *ListyW
 pkg github.com/tangoui/tango/ui, method (*ListyW) EndReached() bool
 pkg github.com/tangoui/tango/ui, method (*ListyW) EstimatedItemHeight(float32) *ListyW
 pkg github.com/tangoui/tango/ui, method (*ListyW) Group(func(int) string, func(string, int)) *ListyW
@@ -2091,7 +2094,6 @@ pkg github.com/tangoui/tango/ui, method (*MasonryW) Assignment() []int
 pkg github.com/tangoui/tango/ui, method (*MasonryW) Built() int
 pkg github.com/tangoui/tango/ui, method (*MasonryW) Columns(int) *MasonryW
 pkg github.com/tangoui/tango/ui, method (*MasonryW) ColumnsAt(Breakpoint, int) *MasonryW
-pkg github.com/tangoui/tango/ui, method (*MasonryW) DataVersion(int) *MasonryW
 pkg github.com/tangoui/tango/ui, method (*MasonryW) EstimatedHeight(float32) *MasonryW
 pkg github.com/tangoui/tango/ui, method (*MasonryW) Gutter(float32) *MasonryW
 pkg github.com/tangoui/tango/ui, method (*MasonryW) Gutters(float32, float32) *MasonryW
@@ -3082,6 +3084,7 @@ pkg github.com/tangoui/tango/ui, method (*TableFilterPanel) Reset()
 pkg github.com/tangoui/tango/ui, method (*TableW) A11yLabel(string) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Bordered() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) Cancel(int)
+pkg github.com/tangoui/tango/ui, method (*TableW) CellOf(func(int, any, any)) *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) CheckLinked() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) CheckStrictly() *TableW
 pkg github.com/tangoui/tango/ui, method (*TableW) ColumnState(*Signal[TableColumnState]) *TableW

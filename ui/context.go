@@ -127,6 +127,7 @@ type hit struct {
 }
 
 type stateEntry struct {
+	close   func()
 	v       any
 	seen    uint64
 	owner   *rscope

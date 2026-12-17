@@ -110,7 +110,7 @@ func init() {
 			},
 		},
 		perfFixture{
-			Name: "Table",
+			Name: "Table", Covers: []string{"TableOf"},
 			Build: func(c *Context) {
 				Table(c, perfTableCols(), 50).Show()
 			},

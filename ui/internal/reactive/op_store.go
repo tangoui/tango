@@ -486,11 +486,11 @@ func (s *opStore[K, V]) cursor() *Cursor[K] {
 	}
 	s.readers[r] = struct{}{}
 	var scratch []Change[K]
-	return &Cursor[K]{next: func() ([]Change[K], bool) {
+	return &Cursor[K]{next: func(kind readKind) ([]Change[K], bool) {
 		if _, ok := s.readers[r]; !ok {
 			return nil, false
 		}
-		s.track(readChanges, *new(K), 0)
+		s.track(kind, *new(K), 0)
 		clear(scratch)
 		from := r.next
 		r.next = s.end

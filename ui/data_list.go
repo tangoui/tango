@@ -15,6 +15,7 @@ type ListW struct {
 
 	c        *Context
 	n        int
+	rows     collectionRowSource
 	header   func()
 	footer   func()
 	bordered bool
@@ -73,6 +74,21 @@ func List(c *Context, n int) *ListW {
 	w.split = Prop(c, "List", "split", true)
 	w.vertical = Prop(c, "List", "itemLayout", "horizontal") == "vertical"
 	return w
+}
+
+// ListOf starts a list over a view. Configure it and call Show to build its items.
+func ListOf[K comparable, V any](c *Context, v View[K, V], item func(K, V)) *ListW {
+	w := List(c, v.Len(c))
+	w.rows = viewRows(v, item)
+	return w
+}
+
+// Show builds a ListOf list with its keyed item renderer.
+func (w *ListW) Show() *ListW {
+	if w.rows == nil {
+		return w.Item(func(int) {})
+	}
+	return w.Item(func(i int) { w.rows.build(w.c, i) })
 }
 
 func (w *ListW) Header(fn func()) *ListW   { w.header = fn; return w }

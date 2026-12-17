@@ -718,7 +718,15 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 				f.editor(r, col, w-2*f.ph-txtX, h)
 				return
 			}
-			if col.Render != nil {
+			render := col.Render
+			if t.viewRows != nil && t.viewCell != nil {
+				key := t.viewRows.keyAt(c, r.data)
+				render = func(int) {
+					t.viewRows.withValue(c, key, func(value any) { t.viewCell(lf.di, key, value) })
+				}
+			}
+
+			if render != nil {
 				if col.Wrap && f.vh != nil {
 					in := c.add("td-wrap", "")
 					in.ln.Dir = layout.Row
@@ -726,13 +734,17 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 					in.ln.Gap = 8
 					in.ln.Align = layout.AlignCenter
 					in.ln.Width = max(1, w-2*f.ph-txtX)
-					c.body(in, func() { col.Render(r.data) })
+					c.body(in, func() { render(r.data) })
 					if rr, ok := c.rects[in.id]; ok && rr.H > 0 {
 						f.noteRendered(r.data, rr.H)
 					}
 					return
 				}
-				col.Render(arg)
+				if t.viewRows != nil && t.viewCell != nil {
+					c.body(n, func() { render(arg) })
+				} else {
+					render(arg)
+				}
 				return
 			}
 			if col.Text != nil {

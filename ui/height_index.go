@@ -313,3 +313,49 @@ func (p *heightPage) refresh() {
 		p.branch.counts[i], p.branch.sums[i] = p.count, p.sum
 	}
 }
+
+// reset builds a new snapshot in linear time.
+func (h *heightIndex) reset(n int, height func(int) float32) {
+	h.root = nil
+	if n == 0 {
+		return
+	}
+	capacity := heightLeafSize
+	for capacity < n {
+		capacity *= heightBranchSize
+	}
+	h.root = buildHeightPage(0, n, capacity, true, height)
+}
+
+func buildHeightPage(first, n, capacity int, root bool, height func(int) float32) *heightPage {
+	if capacity == heightLeafSize {
+		page := &heightPage{leaf: new(heightLeaf), n: n}
+		for i := range n {
+			page.leaf.heights[i] = height(first + i)
+		}
+		page.refresh()
+		return page
+	}
+	childCapacity := capacity / heightBranchSize
+	children := (n + childCapacity - 1) / childCapacity
+	if !root {
+		children = max(children, heightBranchSize/2)
+	}
+	page := &heightPage{branch: new(heightBranch), n: children}
+	for i := range children {
+		start, end := n*i/children, n*(i+1)/children
+		page.branch.children[i] = buildHeightPage(first+start, end-start, childCapacity, false, height)
+	}
+	page.refresh()
+	return page
+}
+
+func (h *heightIndex) valueAt(i int) float32 {
+	p := h.root
+	for p.branch != nil {
+		at, before := p.childAt(i)
+		i -= before
+		p = p.branch.children[at]
+	}
+	return p.leaf.heights[i]
+}

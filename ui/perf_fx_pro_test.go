@@ -135,22 +135,9 @@ func init() {
 		perfFixture{Name: "WindowControls", Build: func(c *Context) { WindowControls(c) }},
 		perfFixture{Name: "NativeView", Build: func(c *Context) { NativeView(c, "native", layout.Size(320, 120)) }},
 		perfFixture{Name: "Bubble", Build: func(c *Context) { Bubble(c, ChatAssistant, "你好").Actions(BubbleCopy) }},
-		perfFixture{Name: "BubbleList", Build: func(c *Context) {
+		perfFixture{Name: "BubbleList", Covers: []string{"BubbleListOf"}, Build: func(c *Context) {
 			BubbleList(c, 5, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, "消息") }, layout.Size(480, 320))
-		}, Large: func(n int) func(*Context) {
-			return func(c *Context) {
-				Scroll(c, func() {
-					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).NoAutoScroll()
-				}, layout.Size(520, 300))
-			}
-		}, LargeCollection: func(n int) func(*Context) {
-			// The messages do not change during the timed steps: one version.
-			return func(c *Context) {
-				Scroll(c, func() {
-					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).NoAutoScroll().DataVersion(1)
-				}, layout.Size(520, 300))
-			}
-		}},
+		}, Large: perfBubbleListCollectionPage, LargeCollection: perfBubbleListCollectionPage},
 		perfFixture{Name: "Conversations", Build: func(c *Context) {
 			a := fixtureSignal(c, hashID("conv"), func() string { return "1" })
 			Conversations(c, []Conversation{{Key: "1", Title: "会话一"}, {Key: "2", Title: "会话二"}}, a)
@@ -527,3 +514,14 @@ func TestPerfProEditorMode(t *testing.T) {
 // perfProEditors are the text editors shown (pro3TextEditors: the
 // editor tables' fixtures have no other text input).
 func perfProEditors(d *Driver) []geom.Rect { return pro3TextEditors(d) }
+
+func perfBubbleListCollectionPage(n int) func(*Context) {
+	values := NewCollection(widgetEntries(n, struct{}{})...)
+	return func(c *Context) {
+		Scroll(c, func() {
+			BubbleListOf(c, values, func(i int, _ struct{}) {
+				Bubble(c, ChatAssistant, perfCollItem(i))
+			}, layout.Size(480, 760)).NoAutoScroll()
+		}, layout.Size(520, 300))
+	}
+}

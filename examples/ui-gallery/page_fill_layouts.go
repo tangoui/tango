@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/tangoui/tango/examples/ui-gallery/gallery"
@@ -75,6 +76,14 @@ type fillListyState struct {
 	jump    bool
 }
 
+var fillListyRows = sync.OnceValue(func() *ui.Collection[int, struct{}] {
+	rows := make([]ui.Entry[int, struct{}], 100000)
+	for i := range rows {
+		rows[i].Key = i
+	}
+	return ui.NewCollection(rows...)
+})
+
 var fillListyDemo fillListyState
 
 func fillListyReset() { fillListyDemo = fillListyState{n: 30} }
@@ -93,7 +102,7 @@ func init() {
 						}
 						ui.Gap(c, 8)
 						ui.Column(c, func() {
-							l := ui.Listy(c, 100000, func(i int) {
+							l := ui.ListyOf(c, fillListyRows(), func(i int, _ struct{}) {
 								ui.Row(c, func() {
 									ui.Avatar(c, fillListyNames[i%len(fillListyNames)][:1]).Size(32)
 									ui.Column(c, func() {

@@ -127,6 +127,8 @@ const fillWinOverscan = 3
 // (len n+1) when offs is set. The box's vertical padding stays around the
 // rows.
 type fillWin struct {
+	index      *heightIndex
+	indexStart int
 	rowH       float64   // fixed row height (offs nil)
 	offs       []float64 // prefix sums of the row heights (variable rows)
 	first, end int       // rows built: [first, end)
@@ -135,6 +137,9 @@ type fillWin struct {
 
 // top is the offset of row i from the top of row 0.
 func (w *fillWin) top(i int) float64 {
+	if w.index != nil {
+		return float64(w.index.offsetOf(w.indexStart+i) - w.index.offsetOf(w.indexStart))
+	}
 	if w.offs != nil {
 		return w.offs[i]
 	}
@@ -155,7 +160,11 @@ func (w *fillWin) span(sb *ScrollBox, n int) {
 	view := fillViewH(sb, 0)
 	fillClampOff(sb, s.extent.Y, view)
 	off := s.off.Y - float64(pad.Top)
-	if w.offs != nil {
+	if w.index != nil {
+		base := float64(w.index.offsetOf(w.indexStart))
+		w.first = max(0, w.index.indexAt(float32(base+off))-w.indexStart-fillWinOverscan)
+		w.end = min(n, w.index.indexAt(float32(base+off+view))-w.indexStart+1+fillWinOverscan)
+	} else if w.offs != nil {
 		w.first = max(0, fillFind(w.offs, off)-fillWinOverscan)
 		w.end = min(n, fillFind(w.offs, off+view)+1+fillWinOverscan)
 	} else {

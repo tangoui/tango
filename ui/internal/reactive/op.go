@@ -26,7 +26,13 @@ const (
 	readPosition
 	readIndex
 	readChanges
+	readOrder
 )
+
+// OpenCursor pins an independent reader to the view's current graph snapshot.
+func OpenCursor[K comparable, V any](g *Graph, input ViewInput[K, V]) *Cursor[K] {
+	return input.resolve(g).cursor()
+}
 
 func ReadLen[K comparable, V any](g *Graph, input ViewInput[K, V]) int {
 	s := input.resolve(g)

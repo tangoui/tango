@@ -102,20 +102,28 @@ func perfGeneralWheel(horizontal bool, large bool) func(*perfRun, int) {
 	}
 }
 
-func perfGeneralMasonryPage(n int, virtual, versioned bool) func(*Context) {
+func perfGeneralMasonryPage(n int, virtual, collection bool) func(*Context) {
+	var items *Collection[int, struct{}]
+	if collection {
+		items = NewCollection(widgetEntries(n, struct{}{})...)
+	}
 	return func(c *Context) {
 		height := func(i int) float32 { return [...]float32{120, 60, 150, 90, 70, 130}[i%6] }
-		m := Masonry(c, n, func(i int) {
+		draw := func(i int) {
 			Column(c, func() {
 				Text(c, "卡片 Card "+strconv.Itoa(i+1)).Strong()
 				Text(c, perfGeneralLabel(*perfGeneralChanged(c))).Secondary()
 			}, layout.Pad(12), layout.H(height(i))).Bg(c.Theme.FillSecondary).Radius(c.Theme.RadiusLG)
-		}).Columns(4).Gutter(16).ItemHeight(height)
+		}
+		var m *MasonryW
+		if collection {
+			m = MasonryOf(c, items, func(i int, _ struct{}) { draw(i) })
+		} else {
+			m = Masonry(c, n, draw)
+		}
+		m.Columns(4).Gutter(16).ItemHeight(height)
 		if virtual {
 			m.Virtual(360)
-		}
-		if versioned {
-			m.DataVersion(0)
 		}
 		m.Show()
 	}
@@ -267,8 +275,8 @@ func init() {
 			NA: map[string]string{"Large100k": perfNAClosure},
 		},
 		perfFixture{
-			Name: "Masonry", Build: perfGeneralMasonryPage(16, false, false), Interact: perfGeneralToggle,
-			Large:           func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, false) },
+			Name: "Masonry", Covers: []string{"MasonryOf"}, Build: perfGeneralMasonryPage(16, false, false), Interact: perfGeneralToggle,
+			Large:           func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, true) },
 			LargeCollection: func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, true) },
 		},
 		perfGeneralDisplay("Watermark", func(c *Context, changed bool) {

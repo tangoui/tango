@@ -18,9 +18,7 @@ type fillMasonryState struct {
 	heights map[any]float32 // measured item heights (previous frames)
 	ids     map[any]ID      // item boxes of the previous build
 	ver     int             // bumped when a measured height changes
-	version int
-	verSet  bool
-	keyed   bool
+	changes rowChanges
 
 	// Placement cache.
 	key     fillMasonryKey
@@ -58,8 +56,8 @@ type MasonryW struct {
 	viewH    float32
 	overscan float32
 	st       *fillMasonryState
-	version  int
-	verSet   bool
+	rows     collectionRowSource
+	stateID  ID
 
 	assign  []int
 	changed bool
@@ -68,7 +66,7 @@ type MasonryW struct {
 }
 
 // Masonry lays out n items built by render(i) in columns, each item going
-// to the shortest column so far.
+// to the shortest column so far. Data changes take O(n). Use MasonryOf for large data.
 //
 //	ui.Masonry(c, len(cards), func(i int) { card(i) }).Columns(4).Gutter(16).Show()
 func Masonry(c *Context, n int, render func(i int)) *MasonryW {
@@ -76,7 +74,7 @@ func Masonry(c *Context, n int, render func(i int)) *MasonryW {
 	st := state(c, id, func() fillMasonryState {
 		return fillMasonryState{heights: map[any]float32{}, ids: map[any]ID{}}
 	})
-	w := needShow(c, &MasonryW{c: c, count: max(0, n), render: render, cols: 3, est: 120, overscan: 200, st: st})
+	w := needShow(c, &MasonryW{c: c, count: max(0, n), render: render, cols: 3, est: 120, overscan: 200, st: st, stateID: id})
 	// ConfigProvider.Defaults("Masonry", ...) keys: "columns" (int or
 	// map[Breakpoint]int), "gutter" (px).
 	var resp dataRespCols
@@ -85,6 +83,13 @@ func Masonry(c *Context, n int, render func(i int)) *MasonryW {
 	if v, ok := p2bNum(c, "Masonry", "gutter"); ok {
 		w.gh, w.gv = float32(v), float32(v)
 	}
+	return w
+}
+
+// MasonryOf starts a waterfall layout over a keyed view.
+func MasonryOf[K comparable, V any](c *Context, v View[K, V], render func(K, V)) *MasonryW {
+	w := Masonry(c, v.Len(c), nil)
+	w.rows = viewRows(v, render)
 	return w
 }
 
@@ -121,17 +126,6 @@ func (w *MasonryW) ItemKey(fn func(i int) any) *MasonryW { w.key = fn; return w 
 // ItemColumn pins items to a column (0-based; return -1 for automatic),
 // so existing items keep their column when more are added.
 func (w *MasonryW) ItemColumn(fn func(i int) int) *MasonryW { w.pin = fn; return w }
-
-// DataVersion caches the ItemHeight and ItemColumn results and the column
-// placement. Change v when those callbacks would return different values
-// or when ItemKey changes which measurements belong to which item. Masonry
-// takes an item count and callbacks, so replacing the caller's backing
-// slice at the same count also requires changing v to refresh placement.
-// Item count, column count, vertical gutter, estimated height, callback
-// presence and new measured heights invalidate placement automatically.
-// Visible item keys and render callbacks are read live. Masonry retains
-// derived heights and positions, not a caller slice or placement callback.
-func (w *MasonryW) DataVersion(v int) *MasonryW { w.version, w.verSet = v, true; return w }
 
 // Virtual scrolls the layout inside a viewport of the given height and
 // builds only the items near it.
@@ -173,6 +167,9 @@ func (w *MasonryW) columns() int {
 }
 
 func (w *MasonryW) keyOf(i int) any {
+	if w.rows != nil {
+		return w.rows.keyAt(w.c, i)
+	}
 	if w.key != nil {
 		return w.key(i)
 	}
@@ -230,65 +227,14 @@ func (w *MasonryW) Show() *MasonryW {
 	w.c.didShow(w)
 	c, st := w.c, w.st
 	cols := w.columns()
-	// Measured heights of the items built last frame.
-	if w.height == nil {
-		for k, id := range st.ids {
-			if r, ok := c.rects[id]; ok && r.H > 0 && st.heights[k] != r.H {
-				st.heights[k] = r.H
-				st.ver++
-			}
-		}
-	}
-	clear(st.ids)
-	hs := st.hs[:0]
-	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, ver: st.ver, fixed: w.height != nil, pinned: w.pin != nil}
-	rebuild := key != st.key || st.perCol == nil
-	keyed := w.key != nil
-	dataChanged := w.verSet && (!st.verSet || st.version != w.version || st.keyed != keyed)
-	st.version, st.verSet, st.keyed = w.version, w.verSet, keyed
-	if w.height != nil && (!w.verSet || dataChanged || rebuild) {
-		hs = slices.Grow(hs, w.count)[:w.count]
-		changed := w.refreshHeights(hs)
-		rebuild = rebuild || changed || len(st.hs) != w.count
-	}
-	rebuild = rebuild || (w.pin != nil && (!w.verSet || dataChanged)) || (w.height == nil && dataChanged)
-	if rebuild {
-		if w.height == nil {
-			for i := 0; i < w.count; i++ {
-				h, ok := st.heights[w.keyOf(i)]
-				if !ok {
-					h = w.est
-				}
-				hs = append(hs, h)
-			}
-		}
-		st.hs = hs
-		st.col, st.top, st.colH = fillMasonryPlace(hs, cols, w.gv, w.pin)
-		if len(st.perCol) != cols {
-			st.perCol = make([][]int32, cols)
-		} else {
-			for k := range st.perCol {
-				st.perCol[k] = st.perCol[k][:0]
-			}
-		}
-		for i, k := range st.col {
-			st.perCol[k] = append(st.perCol[k], int32(i))
-		}
-		st.key = key
-		st.exposed = false
-	} else if w.pin != nil && st.exposed {
-		// Pinned placement refreshes the backing slice after Assignment.
-		// Reuse the last placement even if the caller edited its old slice.
-		st.col = slices.Clone(st.shown)
-		st.exposed = false
+	if w.rows != nil {
+		w.syncViewPlacement(cols)
+	} else {
+		w.syncIndexedPlacement(cols)
 	}
 	hs, top := st.hs, st.top
 	extent := fillMaxF(st.colH) - w.gv
 	w.assign = st.col
-	if (rebuild || st.exposed) && !slices.Equal(st.shown, st.col) {
-		w.changed = st.shown != nil || len(st.col) > 0
-		st.shown = append(st.shown[:0], st.col...)
-	}
 	var lo, hi float64 = -1, -1 // visible content range (virtual)
 	wake := c.wakeScope()
 	content := func() {
@@ -314,7 +260,13 @@ func (w *MasonryW) Show() *MasonryW {
 						}
 						key := w.keyOf(i)
 						Key(c, key, func() {
-							b := Column(c, func() { w.render(i) }, layout.MinW(0))
+							b := Column(c, func() {
+								if w.rows != nil {
+									w.rows.buildKey(c, key)
+								} else {
+									w.render(i)
+								}
+							}, layout.MinW(0))
 							b.Semantics(a11y.RoleListItem, "")
 							if w.height != nil {
 								b.n.ln.Height = hs[i]
@@ -347,6 +299,139 @@ func (w *MasonryW) Show() *MasonryW {
 	hi = w.sb.s.off.Y + view + float64(w.overscan)
 	w.sb.Body(content)
 	return w
+}
+
+func (w *MasonryW) syncIndexedPlacement(cols int) {
+	c, st := w.c, w.st
+	if w.height == nil {
+		for k, id := range st.ids {
+			if r, ok := c.rects[id]; ok && r.H > 0 && st.heights[k] != r.H {
+				st.heights[k] = r.H
+				st.ver++
+			}
+		}
+	}
+	clear(st.ids)
+	hs := st.hs[:0]
+	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, ver: st.ver, fixed: w.height != nil, pinned: w.pin != nil}
+	rebuild := key != st.key || st.perCol == nil || w.pin != nil || st.changes.input != nil
+	if w.height != nil {
+		hs = slices.Grow(hs, w.count)[:w.count]
+		rebuild = w.refreshHeights(hs) || rebuild
+	}
+	if rebuild {
+		if w.height == nil {
+			for i := range w.count {
+				height, ok := st.heights[w.keyOf(i)]
+				if !ok {
+					height = w.est
+				}
+				hs = append(hs, height)
+			}
+		}
+		st.hs = hs
+		st.col, st.top, st.colH = fillMasonryPlace(hs, cols, w.gv, w.pin)
+		st.perCol = make([][]int32, cols)
+		for i, k := range st.col {
+			st.perCol[k] = append(st.perCol[k], int32(i))
+		}
+		st.key = key
+		st.exposed = false
+	}
+	if (rebuild || st.exposed) && !slices.Equal(st.shown, st.col) {
+		w.changed = st.shown != nil || len(st.col) > 0
+		st.shown = append(st.shown[:0], st.col...)
+	}
+}
+
+func (w *MasonryW) syncViewPlacement(cols int) {
+	c, st := w.c, w.st
+	oldCount := len(st.col)
+	start := min(w.count, oldCount)
+	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, fixed: w.height != nil, pinned: w.pin != nil}
+	previous := st.key
+	previous.n = key.n
+	reset := st.changes.update(c, w.stateID, w.rows, false, func(edit Change[any]) {
+		switch edit.Kind {
+		case Inserted:
+			start = min(start, edit.To)
+		case Updated:
+			if i := w.rows.indexOf(c, edit.Key); i >= 0 && (w.height != nil || w.pin != nil) {
+				start = min(start, i)
+			}
+		case Removed:
+			start = min(start, edit.From)
+			delete(st.heights, edit.Key)
+		case Moved:
+			start = min(start, edit.From, edit.To)
+		}
+	})
+	if w.height == nil {
+		for key, id := range st.ids {
+			if r, ok := c.rects[id]; ok && r.H > 0 && st.heights[key] != r.H {
+				if i := w.rows.indexOf(c, key); i >= 0 {
+					st.heights[key] = r.H
+					start = min(start, i)
+				}
+			}
+		}
+	}
+	clear(st.ids)
+	if reset || previous != key || st.perCol == nil {
+		start = 0
+		st.perCol = make([][]int32, cols)
+		st.colH = make([]float32, cols)
+	}
+	if st.exposed {
+		// Assignment may have been edited. Placement owns a separate copy.
+		w.changed = !slices.Equal(st.shown, st.col)
+		copy(st.col, st.shown)
+	}
+	st.key = key
+	if start == oldCount && start == w.count {
+		return
+	}
+	for col, entries := range st.perCol {
+		keep := len(entries)
+		if keep > 0 && int(entries[keep-1]) >= start {
+			keep = sort.Search(keep, func(j int) bool { return int(entries[j]) >= start })
+		}
+		st.perCol[col] = entries[:keep]
+		st.colH[col] = 0
+		if keep != 0 {
+			last := entries[keep-1]
+			st.colH[col] = st.top[last] + st.hs[last] + w.gv
+		}
+	}
+	st.col, st.top, st.hs = st.col[:start], st.top[:start], st.hs[:start]
+	w.changed = w.changed || oldCount != w.count
+	for i := start; i < w.count; i++ {
+		height := w.est
+		if w.height != nil {
+			height = w.height(i)
+		} else if measured, ok := st.heights[w.keyOf(i)]; ok {
+			height = measured
+		}
+		column := 0
+		for col := 1; col < cols; col++ {
+			if st.colH[col] < st.colH[column] {
+				column = col
+			}
+		}
+		if w.pin != nil {
+			if pin := w.pin(i); pin >= 0 && pin < cols {
+				column = pin
+			}
+		}
+		w.changed = w.changed || i >= len(st.shown) || st.shown[i] != column
+		st.hs = append(st.hs, max(0, height))
+		st.col = append(st.col, column)
+		st.top = append(st.top, st.colH[column])
+		st.perCol[column] = append(st.perCol[column], int32(i))
+		st.colH[column] += max(0, height) + w.gv
+	}
+	st.shown = append(st.shown[:min(start, len(st.shown))], st.col[start:]...)
+	st.exposed = false
 }
 
 func fillMaxF(v []float32) float32 {

@@ -12,13 +12,13 @@ type viewOrder[K comparable] interface {
 }
 
 type viewDeps[K comparable] struct {
-	graph           *Graph
-	onIdle          func()
-	length, changes *node
-	keys            map[K]keyReader
-	positions       []positionReader[K]
-	indexes         map[K]*node
-	ranked          []rankReader[K]
+	graph                  *Graph
+	onIdle                 func()
+	length, changes, order *node
+	keys                   map[K]keyReader
+	positions              []positionReader[K]
+	indexes                map[K]*node
+	ranked                 []rankReader[K]
 }
 
 type keyReader struct {
@@ -39,7 +39,7 @@ type rankReader[K comparable] struct {
 }
 
 func (m *viewDeps[K]) empty() bool {
-	return m.length == nil && m.changes == nil && len(m.keys) == 0 && len(m.positions) == 0 && len(m.indexes) == 0
+	return m.length == nil && m.changes == nil && m.order == nil && len(m.keys) == 0 && len(m.positions) == 0 && len(m.indexes) == 0
 }
 
 func (m *viewDeps[K]) checkIdle() {
@@ -57,6 +57,8 @@ func (m *viewDeps[K]) track(view viewOrder[K], kind readKind, k K, at int) {
 		m.trackSingleton(&m.length)
 	case readChanges:
 		m.trackSingleton(&m.changes)
+	case readOrder:
+		m.trackSingleton(&m.order)
 	case readValue:
 		m.trackKey(k, at >= 0)
 	case readPosition:
@@ -150,6 +152,7 @@ func (m *viewDeps[K]) dirty(dep *node) {
 
 func (m *viewDeps[K]) invalidateAll(view viewOrder[K]) {
 	m.dirty(m.length)
+	m.dirty(m.order)
 	for k, reader := range m.keys {
 		reader.present = view.IndexOf(k) >= 0
 		m.keys[k] = reader
@@ -217,6 +220,7 @@ func (m *viewDeps[K]) invalidateChanges(view viewOrder[K], changes []Change[K], 
 	if hi < lo {
 		return
 	}
+	m.dirty(m.order)
 	for i := m.positionOffset(lo); i < len(m.positions) && m.positions[i].at <= hi; i++ {
 		m.refreshPosition(view, &m.positions[i], false)
 	}

@@ -47,6 +47,9 @@ func (w *ListW) keyOf(i int) any {
 	if w.rowKey != nil {
 		return w.rowKey(i)
 	}
+	if w.rows != nil {
+		return w.rows.keyAt(w.c, i)
+	}
 	return i
 }
 
@@ -84,7 +87,7 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 		return listVirtState{byKey: map[any]float32{}, byIdx: map[int]float32{}, keep: -1}
 	})
 	est := w.estH()
-	k := listVirtKey{a: a, b: b, cols: cols, est: est, extra: extra, itemH: w.itemH, keyed: w.rowKey != nil}
+	k := listVirtKey{a: a, b: b, cols: cols, est: est, extra: extra, itemH: w.itemH, keyed: w.rowKey != nil || w.rows != nil}
 	var win fillWin
 	var view float64
 	top := func(u int) (y, h float64) { return float64(u) * win.rowH, win.rowH }
@@ -93,17 +96,33 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 		st.key, st.hs, st.offs = k, nil, nil
 		st.keys = nil
 	} else {
-		w.measure(st, k, m, est, extra)
-		win.offs = st.offs
-		top = func(u int) (y, h float64) { return st.offs[u], st.offs[u+1] - st.offs[u] }
+		if w.rows != nil && cols == 1 && w.rowKey == nil {
+			id := hashID(sb.n.id, "list-view-positions")
+			heights := state[viewHeights](c, id, nil)
+			heights.sync(c, id, w.rows, w.n, est+extra)
+			if st.laidOut {
+				for _, item := range st.built {
+					if r, ok := c.rects[item.id]; ok && r.H > 0 {
+						heights.measure(c, w.rows, item.key, r.H+extra)
+					}
+				}
+			}
+			st.laidOut = false
+			win.index, win.indexStart = &heights.index, a
+		} else {
+			w.measure(st, k, m, est, extra)
+			win.offs = st.offs
+		}
+		top = func(u int) (y, h float64) { return win.top(u), win.top(u+1) - win.top(u) }
 		over := sb.n.over
 		sb.n.over = func(l *paint.List, r geom.Rect) {
 			st.laidOut = true
 			over(l, r)
 		}
 	}
+
 	view = fillViewH(sb, w.height)
-	w.applyScroll(st, sb, a, b, cols, m, top, view)
+	w.applyScroll(st, sb, a, b, cols, top, win.top(m), view)
 	keep := -1
 	if st.keep >= 0 && st.keep < m && w.keyOf(first(st.keep)) == st.kept {
 		keep = st.keep
@@ -203,7 +222,7 @@ func (w *ListW) measure(st *listVirtState, k listVirtKey, m int, est, extra floa
 
 // applyScroll applies a ScrollToKey request; under Virtual it is re-applied
 // for a few frames while the heights around the target are measured.
-func (w *ListW) applyScroll(st *listVirtState, sb *ScrollBox, a, b, cols, m int, top func(u int) (y, h float64), view float64) {
+func (w *ListW) applyScroll(st *listVirtState, sb *ScrollBox, a, b, cols int, top func(u int) (y, h float64), total, view float64) {
 	q := w.req
 	if q.set {
 		st.pending, st.pendingFrames = q, 4
@@ -221,10 +240,6 @@ func (w *ListW) applyScroll(st *listVirtState, sb *ScrollBox, a, b, cols, m int,
 		return
 	}
 	y, h := top((i - a) / cols)
-	total := float64(m) * float64(w.itemH+w.extraH())
-	if w.itemH <= 0 {
-		total = st.offs[m]
-	}
 	listScrollTo(w.c, sb, q, y, h, total, view)
 }
 
@@ -253,6 +268,12 @@ func listScrollTo(c *Context, sb *ScrollBox, q listScroll, y, h, total, view flo
 
 // findKey returns the item of [a, b) with key (-1 when none).
 func (w *ListW) findKey(key any, a, b int) int {
+	if w.rows != nil && w.rowKey == nil {
+		if i := w.rows.indexOf(w.c, key); i >= a && i < b {
+			return i
+		}
+		return -1
+	}
 	if w.rowKey == nil {
 		if i, ok := key.(int); ok && i >= a && i < b {
 			return i

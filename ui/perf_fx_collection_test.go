@@ -432,7 +432,7 @@ func init() {
 			// ListItemMeta is a non-interactive visual helper (avatar,
 			// title, description): every row is one, and the page switch
 			// rebuilds them with other titles.
-			Name: "List", Covers: []string{"ListItemMeta"},
+			Name: "List", Covers: []string{"ListItemMeta", "ListOf"},
 			Build: func(c *Context) {
 				page := fixtureSignal(c, perfCollID("list.page"), func() int { return 1 })
 				List(c, len(perfCollNames)).Pagination(page, 3).Item(func(i int) {
@@ -495,7 +495,7 @@ func init() {
 		perfFixture{
 			// Clicking a row selects it (the app marks it); clicking it
 			// again clears the selection.
-			Name: "Listy",
+			Name: "Listy", Covers: []string{"ListyOf"},
 			Build: func(c *Context) {
 				sel := state(c, perfCollID("listy"), func() int { return -1 })
 				l := Listy(c, 200, func(i int) {
@@ -519,8 +519,9 @@ func init() {
 				r.D.Move(perfOutside)
 			},
 			Large: func(n int) func(*Context) {
+				values := NewCollection(widgetEntries(n, struct{}{})...)
 				return func(c *Context) {
-					Listy(c, n, func(i int) { Text(c, perfCollItem(i)) }).
+					ListyOf(c, values, func(i int, _ struct{}) { Text(c, perfCollItem(i)) }).
 						Group(func(i int) string { return string(rune('A' + i*26/n)) }, nil).Sticky().Virtual().Height(760).Show()
 				}
 			},

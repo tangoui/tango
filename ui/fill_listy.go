@@ -6,6 +6,9 @@ package ui
 // and a load-more footer.
 
 import (
+	"math"
+	"slices"
+
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
@@ -26,28 +29,25 @@ type fillListyState struct {
 	heights map[any]float32   // measured row heights by RowKey
 	hIdx    map[int32]float32 // measured row heights by index (no RowKey)
 	ids     map[any]ID        // row boxes of the previous build
-	ver     int               // bumped when a measured height changes
 
-	rowsKey fillListyRowsKey
-	rows    []fillListyRow
-	groups  []string
-	counts  []int
-	offsKey fillListyOffsKey
-	offs    []float64 // row tops (prefix sums), len rows+1
+	rows   []fillListyRow
+	groups []string
+	counts []int
+	index  heightIndex
+
+	changes        rowChanges
+	groupPositions []int32
+	groupHeight    float32
+	itemHeight     float32
+	estimate       float32
+
+	anchor    any
+	anchorSet bool
+	anchorOff float64
+	lastOff   float64
 
 	pending       fillListyScroll // last ScrollTo* request (re-applied while heights settle)
 	pendingFrames int
-}
-
-type fillListyRowsKey struct {
-	n, version int
-	grouped    bool
-}
-
-type fillListyOffsKey struct {
-	rows       fillListyRowsKey
-	ver        int
-	itemH, est float32
 }
 
 // fillListyRow is a row: an item (index) or a group header (item -1).
@@ -88,7 +88,8 @@ type ListyW struct {
 	hasMore   bool
 	loading   bool
 	more      bool
-	version   int
+	rowsOf    collectionRowSource
+	stateID   ID
 	req       fillListyScroll
 	st        *fillListyState
 	th        *theme.Theme     // ThemeFor(CompList)
@@ -104,7 +105,8 @@ type ListyW struct {
 }
 
 // Listy starts a list of n items; item(i) builds the content of row i
-// (padded 12/16 with a divider and hover background).
+// (padded 12/16 with a divider and hover background). Data changes take O(n).
+// Use ListyOf for large data.
 //
 //	ui.Listy(c, len(users), func(i int) { ui.Text(c, users[i].Name) }).
 //		Virtual().Height(400).Group(byLetter, letterHeader).Sticky().Show()
@@ -117,12 +119,20 @@ func Listy(c *Context, n int, item func(i int)) *ListyW {
 	tk := &th.Components.List
 	// antd: itemHeight = fontHeight + itemPaddingBlock * 2 (46).
 	est := th.LineHeightFor(th.FontSize) + 2*tk.ListyItemPaddingBlock
-	w := needShow(c, &ListyW{c: c, count: max(0, n), item: item, est: est, hoverable: true, split: true, st: st, clicked: -1, th: th, tk: tk})
+	w := needShow(c, &ListyW{c: c, count: max(0, n), item: item, est: est, hoverable: true, split: true, st: st, stateID: id, clicked: -1, th: th, tk: tk})
 	w.configDefaults() // Defaults("Listy", ...): split, rowHoverable
 	return w
 }
 
-// RowKey gives rows stable identities (default: the index).
+// ListyOf starts a keyed list over a view. Configure it and call Show.
+func ListyOf[K comparable, V any](c *Context, v View[K, V], item func(K, V)) *ListyW {
+	w := Listy(c, v.Len(c), nil)
+	w.rowsOf = viewRows(v, item)
+	return w
+}
+
+// RowKey gives indexed rows stable identities (default: the index).
+// ListyOf uses the view keys.
 func (w *ListyW) RowKey(fn func(i int) any) *ListyW { w.key = fn; return w }
 
 // Group groups items by key(i) (items with equal keys are gathered in
@@ -140,11 +150,6 @@ func (w *ListyW) Height(px float32) *ListyW { w.height = px; return w }
 
 // Virtual builds only the visible rows (needs Height).
 func (w *ListyW) Virtual() *ListyW { w.virtual = true; return w }
-
-// DataVersion tells the list that the data behind n, RowKey or Group
-// changed without n changing (grouping and offsets are cached by n and
-// this number).
-func (w *ListyW) DataVersion(v int) *ListyW { w.version = v; return w }
 
 // ItemHeight fixes every item's height (fast path; default: measured).
 func (w *ListyW) ItemHeight(px float32) *ListyW { w.itemH = px; return w }
@@ -211,6 +216,9 @@ func (w *ListyW) ID() ID {
 }
 
 func (w *ListyW) keyOf(i int) any {
+	if w.rowsOf != nil {
+		return w.rowsOf.keyAt(w.c, i)
+	}
 	if w.key != nil {
 		return w.key(i)
 	}
@@ -276,7 +284,7 @@ func (w *ListyW) heightOf(r fillListyRow) float32 {
 	if w.itemH > 0 {
 		return w.itemH
 	}
-	if w.key == nil {
+	if w.key == nil && w.rowsOf == nil {
 		if h, ok := w.st.hIdx[r.item]; ok {
 			return h
 		}
@@ -293,49 +301,73 @@ func (w *ListyW) heightOf(r fillListyRow) float32 {
 func (w *ListyW) Show() *ListyW {
 	w.c.didShow(w)
 	c, st := w.c, w.st
-	rk := fillListyRowsKey{n: w.count, version: w.version, grouped: w.groupKey != nil}
-	if rk != st.rowsKey || st.rows == nil {
-		st.rows, st.groups, st.counts = fillListyGroups(w.count, w.groupKey)
-		st.rowsKey = rk
-		st.offs = nil
+	viewOrder := w.rowsOf != nil && w.groupKey == nil
+	var heights *viewHeights
+	refreshGroups := !viewOrder
+	if w.rowsOf != nil && !viewOrder {
+		edited := false
+		reset := st.changes.update(c, w.stateID, w.rowsOf, false, func(Change[any]) { edited = true })
+		refreshGroups = reset || edited || len(st.groupPositions) != w.count
 	}
-	w.rows, w.groups, w.counts = st.rows, st.groups, st.counts
-	// Collect heights measured in the last paint.
-	if w.itemH <= 0 {
-		for k, id := range st.ids {
-			r, ok := c.rects[id]
-			if !ok || r.H <= 0 {
-				continue
-			}
-			if i, isIdx := k.(int); isIdx && w.key == nil {
-				if st.hIdx[int32(i)] != r.H {
-					st.hIdx[int32(i)] = r.H
-					st.ver++
+	if !viewOrder {
+		if refreshGroups {
+			st.rows, st.groups, st.counts = fillListyGroups(w.count, w.groupKey)
+			if w.rowsOf != nil {
+				st.groupPositions = slices.Grow(st.groupPositions[:0], w.count)[:w.count]
+				for pos, row := range st.rows {
+					if row.item >= 0 {
+						st.groupPositions[row.item] = int32(pos)
+					}
 				}
-			} else if st.heights[k] != r.H {
-				st.heights[k] = r.H
-				st.ver++
+			}
+		}
+		w.rows, w.groups, w.counts = st.rows, st.groups, st.counts
+	} else if w.itemH <= 0 {
+		id := hashID(w.stateID, "positions")
+		heights = state[viewHeights](c, id, nil)
+		heights.sync(c, id, w.rowsOf, w.count, w.est)
+	}
+	n := w.rowCount()
+	for key, id := range st.ids {
+		if r, ok := c.rects[id]; ok && r.H > 0 && w.itemH <= 0 {
+			switch {
+			case heights != nil:
+				heights.measure(c, w.rowsOf, key, r.H)
+			case w.key == nil && w.rowsOf == nil:
+				st.hIdx[int32(key.(int))] = r.H
+			default:
+				if st.heights[key] != r.H {
+					st.heights[key] = r.H
+					if w.rowsOf != nil && !viewOrder && !refreshGroups {
+						if i := w.rowsOf.indexOf(c, key); i >= 0 {
+							st.index.set(key, int(st.groupPositions[i]), r.H)
+						}
+					}
+				}
 			}
 		}
 	}
 	clear(st.ids)
-	ok := fillListyOffsKey{rows: rk, ver: st.ver, itemH: w.itemH, est: w.est}
-	if ok != st.offsKey || st.offs == nil {
-		offs := st.offs[:0]
-		offs = append(offs, 0)
-		for _, r := range w.rows {
-			offs = append(offs, offs[len(offs)-1]+float64(w.heightOf(r)))
+	top := func(i int) float64 { return float64(i) * float64(w.itemH) }
+	find := func(y float64) int { return min(n-1, int(y/float64(w.itemH))) }
+	if !viewOrder || heights != nil {
+		index := &st.index
+		if heights != nil {
+			index = &heights.index
+		} else if refreshGroups || index.len() != n || st.itemHeight != w.itemH || st.estimate != w.est || st.groupHeight != w.headerH() {
+			index.reset(n, func(i int) float32 { return w.heightOf(w.rows[i]) })
+			st.itemHeight, st.estimate, st.groupHeight = w.itemH, w.est, w.headerH()
 		}
-		st.offs, st.offsKey = offs, ok
+		top = func(i int) float64 { return float64(index.offsetOf(i)) }
+		find = func(y float64) int { return min(n-1, index.indexAt(float32(y))) }
 	}
-	offs := st.offs
-	total := offs[len(offs)-1]
+	total := top(n)
 	if w.more {
 		total += float64(w.footerH())
 	}
 	if w.height <= 0 {
-		w.first, w.end = 0, len(w.rows)
-		inlineColumn(c, func() { w.buildRows(0, len(w.rows)) })
+		w.first, w.end = 0, n
+		inlineColumn(c, func() { w.buildRows(0, n) })
 		return w
 	}
 	inlineStack(c, func() {
@@ -347,34 +379,44 @@ func (w *ListyW) Show() *ListyW {
 			w.sb = c.finishScroll(b, nil)
 		}
 		view := fillViewH(w.sb, w.height)
-		w.applyScroll(offs, total, view)
+		if viewOrder && st.anchorSet && !w.req.set && st.pendingFrames == 0 && math.Abs(w.sb.s.off.Y-st.lastOff) < 0.5 {
+			if i := w.rowsOf.indexOf(c, st.anchor); i >= 0 {
+				w.sb.s.off.Y = top(i) + st.anchorOff
+			}
+		}
+		w.applyScroll(top, total, view)
 		off := w.sb.s.off.Y
 		if w.virtual {
 			w.sb.s.extent.Y = total
 			fillClampOff(w.sb, total, view)
 			off = w.sb.s.off.Y
-			w.first = max(0, fillFind(offs, off)-2)
-			last := fillFind(offs, off+view)
-			w.end = min(len(w.rows), last+3)
-			if len(w.rows) == 0 {
+			w.first = max(0, find(off)-2)
+			last := find(off + view)
+			w.end = min(n, last+3)
+			if n == 0 {
 				w.first, w.end = 0, 0
 			}
-			w.sb.s.base.Y = offs[w.first]
+			w.sb.s.base.Y = top(w.first)
+			if viewOrder && n > 0 {
+				at := max(0, find(off))
+				st.anchor, st.anchorSet, st.anchorOff = w.keyOf(at), true, off-top(at)
+			}
+			st.lastOff = off
 		} else {
-			w.first, w.end = 0, len(w.rows)
+			w.first, w.end = 0, n
 		}
 		w.sb.Semantics(a11y.RoleList, "")
 		c.inlineBody(w.sb.n, func() { w.buildRows(w.first, w.end) })
 		w.nearEnd = w.more && w.hasMore && !w.loading && off+view >= total-100
 		if w.sticky && len(w.groups) > 0 && off > 0 {
-			w.stickyHeader(offs, off)
+			w.stickyHeader(top, find(off), off)
 		}
 	}, layout.H(w.height))
 	return w
 }
 
 // applyScroll applies a pending ScrollTo* request.
-func (w *ListyW) applyScroll(offs []float64, total, view float64) {
+func (w *ListyW) applyScroll(offset func(int) float64, total, view float64) {
 	q := w.req
 	st := w.st
 	if q.set {
@@ -397,6 +439,12 @@ func (w *ListyW) applyScroll(offs []float64, total, view float64) {
 	case q.pxOnly:
 		target = q.px
 	case q.byKey || q.byGroup:
+		if q.byKey && w.rowsOf != nil && w.groupKey == nil {
+			if i := w.rowsOf.indexOf(w.c, q.key); i >= 0 {
+				top, h = offset(i), offset(i+1)-offset(i)
+				target = 0
+			}
+		}
 		for i, r := range w.rows {
 			hit := false
 			if q.byKey {
@@ -405,7 +453,7 @@ func (w *ListyW) applyScroll(offs []float64, total, view float64) {
 				hit = r.item < 0 && w.groups[r.group] == q.group
 			}
 			if hit {
-				top, h = offs[i], offs[i+1]-offs[i]
+				top, h = offset(i), offset(i+1)-offset(i)
 				target = 0
 				break
 			}
@@ -432,11 +480,22 @@ func (w *ListyW) applyScroll(offs []float64, total, view float64) {
 	w.c.touch()
 }
 
+func (w *ListyW) rowCount() int {
+	if w.rowsOf != nil && w.groupKey == nil {
+		return w.count
+	}
+	return len(w.rows)
+}
+
 func (w *ListyW) buildRows(first, end int) {
 	for i := first; i < end; i++ {
-		w.buildRow(w.rows[i])
+		if w.rowsOf != nil && w.groupKey == nil {
+			w.buildRow(fillListyRow{item: int32(i), group: -1})
+		} else {
+			w.buildRow(w.rows[i])
+		}
 	}
-	if w.more && end == len(w.rows) {
+	if w.more && end == w.rowCount() {
 		w.footer()
 	}
 }
@@ -460,7 +519,13 @@ func (w *ListyW) buildRow(r fillListyRow) {
 		if ia.Clicked {
 			w.clicked = i
 		}
-		b.Body(func() { w.item(i) })
+		b.Body(func() {
+			if w.rowsOf != nil {
+				w.rowsOf.buildKey(c, k)
+			} else {
+				w.item(i)
+			}
+		})
 
 		split := w.split
 		b.Paint(func(l *paint.List, rr geom.Rect) {
@@ -508,8 +573,7 @@ func (w *ListyW) header(g int32, sticky bool, opts ...layout.Option) {
 
 // stickyHeader pins the header of the group at the top of the viewport;
 // the next header pushes it up as it arrives.
-func (w *ListyW) stickyHeader(offs []float64, off float64) {
-	row := fillFind(offs, off)
+func (w *ListyW) stickyHeader(topOf func(int) float64, row int, off float64) {
 	if row < 0 {
 		return
 	}
@@ -521,13 +585,13 @@ func (w *ListyW) stickyHeader(offs []float64, off float64) {
 	hh := float64(w.headerH())
 	for i := row + 1; i < len(w.rows); i++ {
 		if w.rows[i].item < 0 {
-			if d := offs[i] - off; d < hh {
+			if d := topOf(i) - off; d < hh {
 				top = float32(d - hh)
 			}
 			break
 		}
 	}
-	if w.rows[row].item < 0 && offs[row] == off {
+	if w.rows[row].item < 0 && topOf(row) == off {
 		return // the real header sits at the top
 	}
 	Key(w.c, fillListyHead{"\x00sticky"}, func() {
