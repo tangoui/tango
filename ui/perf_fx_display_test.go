@@ -278,7 +278,7 @@ func init() {
 	}
 	avatars.LargeInteract = perfDisplayToggle
 	// Items builds only the shown avatars (the "+k" popover is closed).
-	avatars.LargeVersioned = func(n int) func(*Context) {
+	avatars.LargeCollection = func(n int) func(*Context) {
 		return func(c *Context) {
 			changed := *perfDisplayChanged(c)
 			AvatarGroup(c).Max(4).Items(n, func(i int) {

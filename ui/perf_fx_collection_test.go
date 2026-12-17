@@ -359,8 +359,8 @@ func init() {
 				perfCollOpenPick(r, "西湖区")
 				perfCollBlur(r)
 			},
-			Large:          func(n int) func(*Context) { return perfCollTreeSelectPage(n, false) },
-			LargeVersioned: func(n int) func(*Context) { return perfCollTreeSelectPage(n, true) },
+			Large:           func(n int) func(*Context) { return perfCollTreeSelectPage(n, false) },
+			LargeCollection: func(n int) func(*Context) { return perfCollTreeSelectPage(n, true) },
 		},
 		perfFixture{
 			Name: "Cascader",
@@ -421,8 +421,8 @@ func init() {
 				}
 				r.D.Move(perfOutside)
 			},
-			Large:          func(n int) func(*Context) { return perfCollTransferPage(n, false) },
-			LargeVersioned: func(n int) func(*Context) { return perfCollTransferPage(n, true) },
+			Large:           func(n int) func(*Context) { return perfCollTransferPage(n, false) },
+			LargeCollection: func(n int) func(*Context) { return perfCollTransferPage(n, true) },
 			LargeInteract: func(r *perfRun, i int) {
 				perfCollTransferMove(r, perfCollItem(0), i%2)
 				r.D.Move(perfOutside)
@@ -583,7 +583,7 @@ func init() {
 			},
 			// The Height viewport with DataVersion: the walk and the
 			// flattened rows are cached, so a frame follows the viewport.
-			LargeVersioned: func(n int) func(*Context) {
+			LargeCollection: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
 				return func(c *Context) {
 					exp := fixtureSignal(c, perfCollID("tree.versioned.exp"), func() []string { return append([]string(nil), keys...) })

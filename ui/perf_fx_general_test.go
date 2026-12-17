@@ -268,8 +268,8 @@ func init() {
 		},
 		perfFixture{
 			Name: "Masonry", Build: perfGeneralMasonryPage(16, false, false), Interact: perfGeneralToggle,
-			Large:          func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, false) },
-			LargeVersioned: func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, true) },
+			Large:           func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, false) },
+			LargeCollection: func(n int) func(*Context) { return perfGeneralMasonryPage(n, true, true) },
 		},
 		perfGeneralDisplay("Watermark", func(c *Context, changed bool) {
 			Watermark(c, "Tango", perfGeneralLabel(changed)).Layout(layout.Size(640, 320)).Body(func() {

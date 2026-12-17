@@ -143,7 +143,7 @@ func init() {
 					BubbleList(c, n, func(i int) string { return strconv.Itoa(i) }, func(i int) { Bubble(c, ChatAssistant, perfCollItem(i)) }, layout.Size(480, 760)).NoAutoScroll()
 				}, layout.Size(520, 300))
 			}
-		}, LargeVersioned: func(n int) func(*Context) {
+		}, LargeCollection: func(n int) func(*Context) {
 			// The messages do not change during the timed steps: one version.
 			return func(c *Context) {
 				Scroll(c, func() {
