@@ -156,6 +156,7 @@ type Context struct {
 	imageCache imageInvalidator // optional renderer cache capability
 
 	graph                 *reactive.Graph
+	widgetSlices          widgetSliceReads
 	rs                    *rscope
 	rootScope             *rscope
 	buildHost             *node

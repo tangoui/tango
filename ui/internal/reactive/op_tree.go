@@ -26,6 +26,19 @@ func (t *childTree[K, V]) ChildrenOf(k K) ViewInput[K, V] {
 	return treeBranch[K, V]{tree: t, parent: treeParent[K]{k, true}}
 }
 
+// Parent reads the effective parent in the current graph, including repairs
+// for missing parents and cycles.
+func (t *childTree[K, V]) Parent(g *Graph, k K) (K, bool) {
+	_, ok := ReadKey(g, t.events, k)
+	if ok {
+		if row := t.state(g).row(k); row != nil && row.parent != nil {
+			return row.parent.key, true
+		}
+	}
+	var key K
+	return key, false
+}
+
 type treeBranch[K comparable, V any] struct {
 	tree   *childTree[K, V]
 	parent treeParent[K]

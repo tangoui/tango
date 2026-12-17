@@ -7,8 +7,9 @@ import (
 )
 
 type tsDataKey struct {
-	first      *TreeSelectNode
-	n, version int
+	first   *TreeSelectNode
+	n       int
+	version widgetSliceVersion
 }
 
 type tsIndexEntry struct {
@@ -31,22 +32,11 @@ type tsDataCache struct {
 	rows    tsDropdownRows
 }
 
-// DataVersion caches the value and parent indexes and the visible dropdown
-// row ranges. A new top-level nodes slice (identity or length) or a change
-// to v refreshes the cache. Change v after editing values or adding,
-// removing or replacing children in place, including children from
-// LoadData. Labels, Disabled and IsLeaf are read live from indexed nodes,
-// as are the bound selection and load status. Change v if an in-place label
-// edit changes the default search matches. Expansion, search text and
-// Virtual changes refresh row ranges automatically. FilterTreeNode runs
-// live during search, including when its closure changes. LoadData polling
-// continues live. The indexes and row ranges keep previous slices
-// reachable until replaced or the cached state is dropped.
-func (w *TreeSelectW) DataVersion(v int) *TreeSelectW { w.version, w.verSet = v, true; return w }
+func (w *TreeSelectW) cached() bool { return w.dataVersion.source != nil }
 
 func (w *TreeSelectW) syncData() {
 	st := w.st
-	key := tsDataKey{n: len(w.nodes), version: w.version}
+	key := tsDataKey{n: len(w.nodes), version: w.dataVersion}
 	if key.n > 0 {
 		key.first = &w.nodes[0]
 	}
@@ -79,15 +69,26 @@ func (st *tsState) clearRows() {
 }
 
 func (w *TreeSelectW) find(value string) *TreeSelectNode {
-	if w.verSet {
+	if w.view != nil && w.nodes == nil {
+		if node, ok := w.view.get(w.c, value); ok {
+			node = treeSelectNodeWithChildren(value, node, nil)
+			return &node
+		}
+		return nil
+	}
+	if w.cached() {
 		return w.st.data.index[value].node
 	}
 	return tsFind(w.nodes, value)
 }
 
 func (w *TreeSelectW) setExpansion(value string, on bool) {
+	if w.view != nil {
+		w.view.setOpen(w.c, value, on, false)
+		return
+	}
 	st := w.st
-	if w.verSet && st.expanded[value] != on {
+	if w.cached() && st.expanded[value] != on {
 		st.expGen++
 	}
 	st.expanded[value] = on
@@ -109,7 +110,10 @@ func (w *TreeSelectW) cachedRows() tsDropdownRows {
 }
 
 func (w *TreeSelectW) navigationRows() tsDropdownRows {
-	if w.verSet && (w.filterFn == nil || strings.TrimSpace(w.box.st.query) == "") {
+	if w.view != nil && strings.TrimSpace(w.box.st.query) == "" {
+		return w.dropdownRows()
+	}
+	if w.cached() && (w.filterFn == nil || strings.TrimSpace(w.box.st.query) == "") {
 		return w.cachedRows()
 	}
 	rows := w.rows()
@@ -124,6 +128,10 @@ func (r tsDropdownRows) spanAt(i int) int {
 }
 
 func (r tsDropdownRows) at(i int) tsRow {
+	if r.view != nil {
+		w := r.view
+		return w.viewRow(w.view.at(w.c, i), true)
+	}
 	if r.spans == nil {
 		return r.flat[i]
 	}

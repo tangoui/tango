@@ -124,14 +124,11 @@ func perfCollTreeSelectNodes(n int) []TreeSelectNode {
 	return out
 }
 
-func perfCollTreeSelectPage(n int, versioned bool) func(*Context) {
-	nodes := perfCollTreeSelectNodes(n)
+func perfCollTreeSelectPage(n int) func(*Context) {
+	tree := treeSelectNodeView(perfCollTreeSelectNodes(n))
 	return func(c *Context) {
 		v := fixtureSignal(c, perfCollID("treeselect.large"), func() string { return "" })
-		w := TreeSelect(c, v, nodes).Placeholder("请选择").DefaultExpandAll().Width(240).Open()
-		if versioned {
-			w.DataVersion(0)
-		}
+		TreeSelectOf(c, v, tree, nil).Placeholder("请选择").DefaultExpandAll().Width(240).Open()
 	}
 }
 
@@ -346,7 +343,7 @@ func init() {
 			},
 		},
 		perfFixture{
-			Name: "TreeSelect",
+			Name: "TreeSelect", Covers: []string{"TreeSelectOf"},
 			Build: func(c *Context) {
 				v := fixtureSignal(c, perfCollID("treeselect"), func() string { return "xh" })
 				TreeSelect(c, v, perfCollRegions).Width(240)
@@ -359,8 +356,8 @@ func init() {
 				perfCollOpenPick(r, "西湖区")
 				perfCollBlur(r)
 			},
-			Large:           func(n int) func(*Context) { return perfCollTreeSelectPage(n, false) },
-			LargeCollection: func(n int) func(*Context) { return perfCollTreeSelectPage(n, true) },
+			Large:           perfCollTreeSelectPage,
+			LargeCollection: perfCollTreeSelectPage,
 		},
 		perfFixture{
 			Name: "Cascader",
@@ -549,7 +546,7 @@ func init() {
 			// Clicking a node selects it; step 1 selects the first leaf
 			// again. Leaves only: the Element flavor expands / collapses a
 			// parent whose title is clicked.
-			Name: "Tree",
+			Name: "Tree", Covers: []string{"TreeOf"},
 			Build: func(c *Context) {
 				exp := fixtureSignal(c, perfCollID("tree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1"} })
 				sel := fixtureSignal(c, perfCollID("tree.sel"), func() []string { return []string{"0-0-0-0"} })
@@ -577,18 +574,18 @@ func init() {
 			// VirtualTree's: the VirtualTree fixture times that one).
 			LargeVirtual: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
+				source := NewSignal(nodes)
 				return func(c *Context) {
 					exp := fixtureSignal(c, perfCollID("tree.virtual.exp"), func() []string { return append([]string(nil), keys...) })
-					Column(c, func() { Tree(c, nodes).Expanded(exp).Height(760).Show() }, layout.W(960))
+					Column(c, func() { Tree(c, source.Get(c)).Expanded(exp).Height(760).Show() }, layout.W(960))
 				}
 			},
-			// The Height viewport with DataVersion: the walk and the
-			// flattened rows are cached, so a frame follows the viewport.
 			LargeCollection: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
+				tree := treeNodeView(nodes)
 				return func(c *Context) {
-					exp := fixtureSignal(c, perfCollID("tree.versioned.exp"), func() []string { return append([]string(nil), keys...) })
-					Column(c, func() { Tree(c, nodes).Expanded(exp).Height(760).DataVersion(1).Show() }, layout.W(960))
+					exp := *state(c, perfCollID("tree.collection.exp"), func() *Collection[string, struct{}] { return newTreeExpansion(keys) })
+					Column(c, func() { TreeOf(c, tree, exp).Height(760).Show() }, layout.W(960))
 				}
 			},
 			NA: map[string]string{"Large100k": perfNANonVirtual},
@@ -596,7 +593,7 @@ func init() {
 		perfFixture{
 			// Clicking a node makes it current; step 1 clicks the first one
 			// back.
-			Name: "VirtualTree",
+			Name: "VirtualTree", Covers: []string{"VirtualTreeOf"},
 			Build: func(c *Context) {
 				exp := fixtureSignal(c, perfCollID("vtree.exp"), func() []string { return []string{"0-0", "0-0-0", "0-0-1", "0-0-2"} })
 				chk := fixtureSignal(c, perfCollID("vtree.chk"), func() []string { return []string{"0-0-0-0"} })
@@ -614,9 +611,10 @@ func init() {
 			},
 			Large: func(n int) func(*Context) {
 				nodes, keys := perfCollTreeNodes(n)
+				source := NewSignal(nodes)
 				return func(c *Context) {
 					exp := fixtureSignal(c, perfCollID("vtree.large.exp"), func() []string { return append([]string(nil), keys...) })
-					VirtualTree(c, nodes).Expanded(exp).Height(760).Show()
+					VirtualTree(c, source.Get(c)).Expanded(exp).Height(760).Show()
 				}
 			},
 		},

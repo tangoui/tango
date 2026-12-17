@@ -53,5 +53,4 @@ var perfTimeDebt = map[string]perfDebt{
 	// inspect caller data or execute caller builders at collection scale.
 	"AvatarGroup/Large100k": {Measured: "17.59ms (budget 231.75µs)", Why: "Body builds every avatar to count and fold them; Items with Max builds only the shown ones (LargeCollection)"},
 	"Transfer/Large100k":    {Measured: "280.41µs (budget 145.32µs)", Why: "each build reads live keys for membership and duplicate counts when a key is checked or moved"},
-	"TreeSelect/Large100k":  {Measured: "314.34µs (budget 30.84µs)", Why: "walks the live tree for the selection label and expanded row ranges"},
 }

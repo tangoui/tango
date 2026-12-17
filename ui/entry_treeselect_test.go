@@ -8,7 +8,7 @@ import (
 	"github.com/tangoui/tango/ui/input"
 )
 
-func TestTreeSelectDataVersion(t *testing.T) {
+func TestTreeSelectSignalVersion(t *testing.T) {
 	for _, mode := range []string{"single", "multiple", "checkable"} {
 		t.Run(mode, func(t *testing.T) {
 			type fixture struct {
@@ -18,7 +18,7 @@ func TestTreeSelectDataVersion(t *testing.T) {
 				val      *Signal[string]
 				vals     *Signal[[]string]
 				expanded *Signal[[]string]
-				version  *Signal[int]
+				source   *Signal[[]TreeSelectNode]
 				changes  int
 				update   *Signal[int]
 			}
@@ -26,19 +26,21 @@ func TestTreeSelectDataVersion(t *testing.T) {
 				f := &fixture{nodes: []TreeSelectNode{
 					{Label: "Parent", Value: "p", Children: []TreeSelectNode{{Label: "Alpha", Value: "a"}, {Label: "Beta", Value: "b"}, {Label: "Disabled", Value: "d", Disabled: true}}},
 					{Label: "Other", Value: "o"},
-				}, val: NewSignal(""), vals: NewSignal([]string(nil)), expanded: NewSignal([]string(nil)), version: NewSignal(0), update: NewSignal(0)}
+				}, val: NewSignal(""), vals: NewSignal([]string(nil)), expanded: NewSignal([]string(nil)), update: NewSignal(0)}
+				f.source = NewSignal(f.nodes)
 				f.d = NewDriver(func(c *Context) {
 					Column(c, func() {
 						_ = f.update.Get(c)
-						f.w = TreeSelect(c, f.val, f.nodes).ExpandedKeys(f.expanded).Searchable().Virtual(true).Width(240)
+						nodes := f.nodes
+						if versioned {
+							nodes = f.source.Get(c)
+						}
+						f.w = TreeSelect(c, f.val, nodes).ExpandedKeys(f.expanded).Searchable().Virtual(true).Width(240)
 						if mode != "single" {
 							f.w.Multiple(f.vals)
 						}
 						if mode == "checkable" {
 							f.w.Checkable()
-						}
-						if versioned {
-							f.w.DataVersion(f.version.Get(c))
 						}
 						if f.w.Changed() {
 							f.changes++
@@ -83,6 +85,7 @@ func TestTreeSelectDataVersion(t *testing.T) {
 			step("replace same-length slice", func(f *fixture) {
 				f.nodes = slices.Clone(f.nodes)
 				f.nodes[1] = TreeSelectNode{Label: "Replaced", Value: "r"}
+				f.source.Set(f.nodes)
 				f.update.Set(f.update.Peek() + 1)
 				f.d.Settle()
 			})
@@ -97,7 +100,7 @@ func TestTreeSelectDataVersion(t *testing.T) {
 				if f == plain {
 					f.nodes[0].Children = append(f.nodes[0].Children, newChild)
 				}
-				f.version.Set(f.version.Peek() + 1)
+				f.source.Notify()
 				f.update.Set(f.update.Peek() + 1)
 				f.d.Settle()
 			})
@@ -108,13 +111,13 @@ func TestTreeSelectDataVersion(t *testing.T) {
 	}
 }
 
-func TestTreeSelectDataVersionFilterAndLoad(t *testing.T) {
+func TestTreeSelectSignalVersionFilterAndLoad(t *testing.T) {
 	nodes := NewSignal([]TreeSelectNode{{Label: "Parent", Value: "p"}})
 	var value = NewSignal[string]("")
-	version, calls := NewSignal(0), 0
+	calls := 0
 	filter := NewSignal[func(string, TreeSelectNode) bool](nil)
 	d, w := tsDriver(func(c *Context) *TreeSelectW {
-		return TreeSelect(c, value, nodes.Get(c)).DataVersion(version.Get(c)).FilterTreeNode(filter.Get(c)).LoadData(func(v string) bool {
+		return TreeSelect(c, value, nodes.Get(c)).FilterTreeNode(filter.Get(c)).LoadData(func(v string) bool {
 			calls++
 			return true
 		}).Open()
@@ -125,26 +128,16 @@ func TestTreeSelectDataVersionFilterAndLoad(t *testing.T) {
 		t.Fatal("LoadData was not polled")
 	}
 	nodes.Peek()[0].Children = []TreeSelectNode{{Label: "Child", Value: "c", IsLeaf: true}}
-	nodes.Set(nodes.Peek())
-	d.Frame()
-	if _, ok := d.Find("Child"); ok {
-		t.Fatal("unversioned load result became visible")
-	}
-	version.Set(version.Peek() + 1)
+	nodes.Notify()
 	d.Frame()
 	if _, ok := d.Find("Child"); !ok {
 		t.Fatal("versioned load result did not appear")
 	}
 	(*w).box.st.query = "Child"
-	nodes.Set(nodes.Peek())
+	nodes.Notify()
 	d.Frame()
 	nodes.Peek()[0].Children[0].Label = "Renamed"
-	nodes.Set(nodes.Peek())
-	d.Frame()
-	if _, ok := d.Find("Renamed"); !ok {
-		t.Fatal("cached search should keep the match and show its label live")
-	}
-	version.Set(version.Peek() + 1)
+	nodes.Notify()
 	d.Frame()
 	if _, ok := d.Find("Renamed"); ok {
 		t.Fatal("version bump did not refresh default search match")
@@ -329,7 +322,7 @@ func TestTreeSelectVirtualFrameSequence(t *testing.T) {
 	children := nodes.Peek()[2].Children
 	last := &children[len(children)-1]
 	last.Label = "renamed last item"
-	nodes.Set(nodes.Peek())
+	nodes.Notify()
 	d.Frame()
 	snap("end and rename")
 	if _, ok := d.Find(last.Label); !ok {

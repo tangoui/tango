@@ -2,31 +2,16 @@ package ui
 
 import "slices"
 
-// Tree Height + DataVersion: the cache that makes a Height tree's frame
-// follow the viewport instead of the node count (see TreeW.DataVersion).
-// Without DataVersion, the viewport still reads the current tree on
-// every frame.
-//
-// Everything cached is derived (maps of keys, pointers into the caller's
-// nodes, flattened rows); no TreeNode is copied, so titles, Disabled and
-// the other fields are always read live. What the cache keeps is the
-// structure: which nodes exist under which parent, which are shown, and
-// their check states. A structural change made in place (same top-level
-// slice, same length) shows only after DataVersion changes.
-
-// treeDataKey identifies the node data: the top-level slice (identity and
-// length) and the DataVersion. nodes (&nodes[0]) keeps the caller's
-// previous slice reachable until the key is replaced or the tree's state
-// is dropped: the price of never matching a new slice at a reused address.
+// Indexed data is retained while the slice and its signal version match.
 type treeDataKey struct {
 	nodes *TreeNode
 	n     int
-	ver   int
+	ver   widgetSliceVersion
 }
 
 // treeVisKey identifies the input of the Filter visibility map besides the
 // data (a FilterMethod function is assumed to depend only on the keyword
-// and the node: change DataVersion when its result changes otherwise).
+// and the node).
 type treeVisKey struct {
 	search string
 	fn     bool
@@ -61,30 +46,15 @@ type treeVerCache struct {
 	full, half map[string]bool
 }
 
-// DataVersion turns on the cache for a virtual scrolling tree and tells
-// it that its nodes were modified in place. The tree keeps the parent
-// map, Filter visibility, flattened visible rows and check states
-// between frames while the top-level nodes slice (identity and length),
-// v, the expanded keys, the search
-// keyword and the checked keys stay the same, so a frame costs O(rows in
-// view) instead of O(nodes). Titles and the other node fields are read
-// live; a structural change made in place (children added, removed or
-// replaced, keys changed, a title edit that changes a Filter match) shows
-// only after v changes (or with a new slice). The check states, parents'
-// checked and half-checked marks included, are cached too: a child's
-// Disabled or DisableCheckbox changed in place (which changes how checks
-// cascade) also needs a change of v. Without DataVersion the tree
-// rebuilds all of this every frame, as before.
-func (w *TreeW) DataVersion(v int) *TreeW { w.version, w.verSet = v, true; return w }
-
-// cached reports whether the Height + DataVersion cache is in use.
-func (w *TreeW) cached() bool { return w.verSet && w.height > 0 && w.virtual }
+func (w *TreeW) cached() bool {
+	return w.dataVersion.source != nil && w.view == nil && w.height > 0 && w.virtual
+}
 
 // syncData drops the cache when the node data changed and returns it with
 // the data-derived maps built.
 func (w *TreeW) syncData() *treeVerCache {
 	vc := &w.st.vc
-	k := treeDataKey{n: len(w.nodes), ver: w.version}
+	k := treeDataKey{n: len(w.nodes), ver: w.dataVersion}
 	if len(w.nodes) > 0 {
 		k.nodes = &w.nodes[0]
 	}
@@ -106,7 +76,7 @@ func (w *TreeW) syncData() *treeVerCache {
 // (the same map as show's uncached walk).
 func (w *TreeW) cachedVisible(vc *treeVerCache) map[string]bool {
 	k := treeVisKey{search: w.search, fn: w.filterFn != nil}
-	if vc.visOK && vc.visKey == k {
+	if w.filterFn == nil && vc.visOK && vc.visKey == k {
 		return vc.vis
 	}
 	vis := map[string]bool{}

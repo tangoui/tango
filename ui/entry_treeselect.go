@@ -26,11 +26,14 @@ type TreeSelectNode struct {
 }
 
 type tsState struct {
-	pop      entPopup
-	expanded map[string]bool
-	inited   bool
-	active   int
-	wasOpen  bool
+	nestedView nestedTreeWidget[TreeSelectNode]
+	view       widgetTree[TreeSelectNode]
+	revealKey  string
+	pop        entPopup
+	expanded   map[string]bool
+	inited     bool
+	active     int
+	wasOpen    bool
 
 	loading, loaded map[string]bool // LoadData bookkeeping (p2b_treeselect.go)
 	// Virtual list: highlight at the last build, list shown, pointer.
@@ -55,39 +58,39 @@ type tsRow struct {
 type TreeSelectW struct {
 	_ [0]func()
 
-	c         *Context
-	th        *theme.Theme     // ThemeFor(CompTree): the panel's tree rows
-	tk        *theme.TreeToken // &th.Components.Tree
-	box       *selector
-	n         *node // box.n
-	val       *Signal[string]
-	vals      *Signal[[]string]
-	nodes     []TreeSelectNode
-	st        *tsState
-	checkable bool
-	expandAll bool
-	forceOpen bool
-	changed   bool
-	z         *lazy
-	loadData  func(value string) bool
-	strategy  CheckedStrategy
-	virtual   int // 0 auto (long lists), 1 always, -1 never
-	listH     float32
-	chipVals  []string // node value of each tag (checked strategy)
-	rowIDs    fillIDs
-	stratVal  bool // the bound value follows the checked strategy
-	expKeys   *Signal[[]string]
-	expChange bool
-	strictly  bool                                         // CheckStrictly
-	filterFn  func(query string, node TreeSelectNode) bool // FilterTreeNode
-	version   int
-	verSet    bool
+	c           *Context
+	th          *theme.Theme     // ThemeFor(CompTree): the panel's tree rows
+	tk          *theme.TreeToken // &th.Components.Tree
+	box         *selector
+	n           *node // box.n
+	val         *Signal[string]
+	vals        *Signal[[]string]
+	nodes       []TreeSelectNode
+	st          *tsState
+	view        *widgetTree[TreeSelectNode]
+	checkable   bool
+	expandAll   bool
+	forceOpen   bool
+	changed     bool
+	z           *lazy
+	loadData    func(value string) bool
+	strategy    CheckedStrategy
+	virtual     int // 0 auto (long lists), 1 always, -1 never
+	listH       float32
+	chipVals    []string // node value of each tag (checked strategy)
+	rowIDs      fillIDs
+	stratVal    bool // the bound value follows the checked strategy
+	expKeys     *Signal[[]string]
+	expChange   bool
+	strictly    bool                                         // CheckStrictly
+	filterFn    func(query string, node TreeSelectNode) bool // FilterTreeNode
+	dataVersion widgetSliceVersion
 }
 
 // TreeSelect adds a tree select bound to *val (single selection). Use
 // Multiple / Checkable for multiple values.
 func TreeSelect(c *Context, val *Signal[string], nodes []TreeSelectNode) *TreeSelectW {
-	w := &TreeSelectW{c: c, val: val, nodes: nodes}
+	w := &TreeSelectW{c: c, val: val, nodes: nodes, dataVersion: c.widgetSliceVersion(nodes)}
 	w.th = c.ThemeFor(theme.CompTree)
 	w.tk = &w.th.Components.Tree
 	w.box = newSelector(c, "treeselect")
@@ -97,6 +100,15 @@ func TreeSelect(c *Context, val *Signal[string], nodes []TreeSelectNode) *TreeSe
 	w.treeSelectDefaults()
 	selDefaults(c, "TreeSelect", &w.box.variant, &w.box.place)
 	w.z = c.lazy(w.n, w.finish)
+	return w
+}
+
+// TreeSelectOf binds a selector to a keyed tree. A nil expansion
+// collection keeps expansion local to the selector.
+func TreeSelectOf(c *Context, val *Signal[string], tree TreeView[string, TreeSelectNode], expanded *Collection[string, struct{}]) *TreeSelectW {
+	w := TreeSelect(c, val, nil)
+	w.st.view.use(tree, expanded)
+	w.view = &w.st.view
 	return w
 }
 
@@ -193,6 +205,10 @@ func (w *TreeSelectW) multiple() bool { return w.vals != nil }
 
 // parentValue returns the value of v's parent ("" at the top level).
 func (w *TreeSelectW) parentValue(v string) string {
+	if w.view != nil {
+		parent, _ := w.view.parent(w.c, v)
+		return parent
+	}
 	p, _ := tsPath(w.nodes, v)
 	if len(p) == 0 {
 		return ""
@@ -317,6 +333,7 @@ type tsDropdownRows struct {
 	spans   []tsRowSpan
 	count   int
 	indexed bool
+	view    *TreeSelectW
 }
 
 func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
@@ -345,7 +362,10 @@ func (r tsDropdownRows) visit(first, end int, yield func(int, tsRow)) {
 // dropdownRows groups consecutive unfiltered siblings so only the rows
 // built in the dropdown need individual records.
 func (w *TreeSelectW) dropdownRows() tsDropdownRows {
-	if w.verSet {
+	if w.view != nil && strings.TrimSpace(w.box.st.query) == "" {
+		return tsDropdownRows{count: w.view.flat.Len(w.c), view: w}
+	}
+	if w.cached() {
 		return w.cachedRows()
 	}
 	return w.buildDropdownRows()
@@ -547,8 +567,19 @@ func (w *TreeSelectW) openAt() {
 	} else if w.val.Get(w.c) != "" {
 		cur = append(cur, w.val.Get(w.c))
 	}
+	if w.view != nil {
+		for _, key := range cur {
+			for p, ok := w.view.parent(w.c, key); ok; p, ok = w.view.parent(w.c, p) {
+				w.setExpansion(p, true)
+			}
+		}
+		if len(cur) != 0 {
+			st.revealKey = cur[0]
+		}
+		return
+	}
 	for _, v := range cur {
-		if w.verSet {
+		if w.cached() {
 			for entry := w.st.data.index[v]; entry.hasParent; entry = w.st.data.index[entry.parent] {
 				w.setExpansion(entry.parent, true)
 			}
@@ -574,7 +605,14 @@ func (w *TreeSelectW) openAt() {
 // Build
 
 func (w *TreeSelectW) finish() {
-	if w.verSet {
+	if w.view == nil && w.dataVersion.source != nil && len(w.nodes) > 0 &&
+		w.expKeys == nil && !w.checkable && !w.expandAll && w.loadData == nil && strings.TrimSpace(w.box.st.query) == "" {
+		w.view = w.st.nestedView.sync(w.c, w.nodes, w.dataVersion, treeSelectNodeView, nil)
+	}
+	if w.view != nil && (w.checkable || strings.TrimSpace(w.box.st.query) != "") {
+		w.nodes = treeSnapshot(w.c, w.view.tree, treeSelectNodeWithChildren)
+	}
+	if w.cached() {
 		w.syncData()
 	} else {
 		w.st.data = nil
@@ -587,7 +625,7 @@ func (w *TreeSelectW) finish() {
 		// Work on the checked leaves; write the strategy values back.
 		user = w.vals
 		var expanded []string
-		if w.verSet {
+		if w.cached() {
 			expanded = tsExpandValuesWith(user.Get(w.c), w.find)
 		} else {
 			expanded = tsExpandValues(w.nodes, user.Get(w.c))
@@ -613,7 +651,11 @@ func (w *TreeSelectW) build() {
 	if !st.inited {
 		st.inited = true
 		if w.expandAll && (w.expKeys == nil || len(w.expKeys.Get(w.c)) == 0) {
-			w.expandAllNodes(w.nodes)
+			if w.view != nil {
+				w.view.expandAll(c)
+			} else {
+				w.expandAllNodes(w.nodes)
+			}
 		}
 	}
 	w.pollLoads()
@@ -688,7 +730,7 @@ func (w *TreeSelectW) build() {
 		st.active = 0
 	}
 	if !st.pop.open {
-		if !w.verSet {
+		if !w.cached() {
 			st.clearRows()
 		}
 		st.wasOpen = false
@@ -702,6 +744,11 @@ func (w *TreeSelectW) build() {
 		b.st.query = q
 	}
 	b.open = true
+	if w.view != nil && st.revealKey != "" {
+		if at := w.view.flat.IndexOf(c, st.revealKey); at >= 0 {
+			st.active, st.revealKey = at, ""
+		}
+	}
 	w.dropdown(w.dropdownRows())
 }
 
@@ -763,14 +810,14 @@ func (w *TreeSelectW) keys() {
 			st.active = (st.active - 1 + rows.count) % rows.count
 		case input.KeyRight:
 			if w.expandable(row.nd) {
-				if !st.expanded[row.nd.Value] {
+				if !w.isExpanded(row.nd.Value) {
 					w.setExpanded(row.nd, true)
-				} else if st.active+1 < rows.count && len(row.nd.Children) > 0 {
+				} else if st.active+1 < rows.count && w.hasChildren(row.nd) {
 					st.active++
 				}
 			}
 		case input.KeyLeft:
-			if w.expandable(row.nd) && st.expanded[row.nd.Value] {
+			if w.expandable(row.nd) && w.isExpanded(row.nd.Value) {
 				w.setExpanded(row.nd, false)
 			} else if row.parent >= 0 {
 				st.active = row.parent
@@ -815,7 +862,7 @@ func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 		st.listShown = false
 		idx := st.active
 		sb := Scroll(c, func() {
-			rows.visit(0, rows.count, func(i int, row tsRow) {
+			rows.draw(0, rows.count, func(i int, row tsRow) {
 				Key(c, row.nd.Value, func() {
 					w.row(i, row, set)
 				})
@@ -859,7 +906,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 	hasKids := w.expandable(nd)
 	loading := w.isLoading(nd.Value)
 	query := w.box.st.query
-	expanded := hasKids && (st.expanded[nd.Value] || query != "") && !loading
+	expanded := hasKids && (w.isExpanded(nd.Value) || query != "") && !loading
 	shad := shadTree(th)
 	padL := float32(0)
 	if el {
@@ -892,7 +939,12 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 	if c.a11yOn {
 		n.fill(semFunc(func(s *a11y.Node) {
 			s.Level = row.depth + 1
-			if w.verSet {
+			if w.view != nil {
+				siblings := w.view.siblings(c, nd.Value)
+				s.PosInSet, s.SetSize = siblings.IndexOf(c, nd.Value)+1, siblings.Len(c)
+				return
+			}
+			if w.cached() {
 				entry := w.st.data.index[nd.Value]
 				s.PosInSet, s.SetSize = entry.pos, entry.size
 				return
@@ -916,7 +968,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 			x = 0 // expand / collapse from assistive technology: the switcher
 		}
 		if hasKids && x < swEnd && query == "" {
-			w.setExpanded(nd, !st.expanded[nd.Value])
+			w.setExpanded(nd, !w.isExpanded(nd.Value))
 		} else {
 			w.act(nd)
 		}
@@ -1029,5 +1081,56 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 			ck := mx(geom.Rect{X: r.Right() - 20 - 12, W: 12})
 			drawIcon(l, icon.Check, ck.X, r.Y+(r.H-12)/2, 12, th.Primary.Base)
 		}
+	}
+}
+
+func treeSelectNodeWithChildren(key string, node TreeSelectNode, children []TreeSelectNode) TreeSelectNode {
+	node.Value, node.Children = key, children
+	return node
+}
+
+func (w *TreeSelectW) hasChildren(node *TreeSelectNode) bool {
+	if w.view != nil {
+		return w.view.children(w.c, node.Value) != 0
+	}
+	return len(node.Children) != 0
+}
+
+func (w *TreeSelectW) isExpanded(key string) bool {
+	if w.view != nil {
+		return w.view.open(w.c, key)
+	}
+	return w.st.expanded[key]
+}
+
+func (w *TreeSelectW) viewRow(row FlatRow[string, TreeSelectNode], navigation bool) tsRow {
+	node := treeSelectNodeWithChildren(row.Key, row.Val, nil)
+	if w.checkable && w.nodes != nil {
+		if found := tsFind(w.nodes, row.Key); found != nil {
+			node = *found
+		}
+	}
+	parent := -1
+	if navigation && row.Depth != 0 {
+		if key, ok := w.view.parent(w.c, row.Key); ok {
+			parent = w.view.flat.IndexOf(w.c, key)
+		}
+	}
+	return tsRow{nd: &node, depth: row.Depth, parent: parent}
+}
+
+func (r tsDropdownRows) draw(first, last int, fn func(int, tsRow)) {
+	if r.view == nil {
+		r.visit(first, last, fn)
+		return
+	}
+	w := r.view
+	for i := first; i < last; i++ {
+		key := w.view.flat.KeyAt(w.c, i)
+		Scope(w.c, key, func() {
+			if row, ok := w.view.flat.Get(w.c, key); ok {
+				fn(i, w.viewRow(row, false))
+			}
+		})
 	}
 }

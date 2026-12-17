@@ -223,6 +223,15 @@ func (b *CollectionBatch[K, V]) Insert(at int, key K, v V) {
 	b.order.Insert(at, collectionItem[K, V]{new(key), v})
 	b.record(Change[K]{Kind: Inserted, Key: key, From: -1, To: at})
 }
+
+// InsertMissing inserts an entry only when the batch has no such key.
+func InsertMissing[K comparable, V any](b *CollectionBatch[K, V], key K, value V) {
+	b.edit()
+	if _, exists := b.index.Get(key); !exists {
+		b.Insert(-1, key, value)
+	}
+}
+
 func (b *CollectionBatch[K, V]) indexOf(key K) int {
 	ref, leaf, ok := b.index.Lookup(key)
 	if !ok {

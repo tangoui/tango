@@ -1,0 +1,60 @@
+package ui
+
+type widgetSliceReads struct {
+	pass    uint64
+	bySlice map[widgetSliceKey]widgetSliceVersion
+}
+
+type widgetSliceKey struct {
+	first any
+	n     int
+}
+
+type widgetSliceVersion struct {
+	source  any
+	version uint64
+}
+
+func isWidgetSlice(value any) bool {
+	switch value.(type) {
+	case []TreeNode, []TreeSelectNode:
+		return true
+	}
+	return false
+}
+
+func widgetSliceOf(value any) widgetSliceKey {
+	switch seq := value.(type) {
+	case []TreeNode:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	case []TreeSelectNode:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	}
+	return widgetSliceKey{}
+}
+
+func (c *Context) recordWidgetSlice(value, source any, version uint64) {
+	key := widgetSliceOf(value)
+	if key.n == 0 {
+		return
+	}
+	if c.widgetSlices.pass != c.pass {
+		clear(c.widgetSlices.bySlice)
+		c.widgetSlices.pass = c.pass
+	}
+	if c.widgetSlices.bySlice == nil {
+		c.widgetSlices.bySlice = make(map[widgetSliceKey]widgetSliceVersion)
+	}
+	c.widgetSlices.bySlice[key] = widgetSliceVersion{source, version}
+}
+
+func (c *Context) widgetSliceVersion(value any) widgetSliceVersion {
+	if c.widgetSlices.pass != c.pass {
+		return widgetSliceVersion{}
+	}
+	return c.widgetSlices.bySlice[widgetSliceOf(value)]
+}

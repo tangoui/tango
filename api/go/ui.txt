@@ -659,7 +659,9 @@ pkg github.com/tangoui/tango/ui, func Tour(*Context, *Signal[bool], *Signal[int]
 pkg github.com/tangoui/tango/ui, func Transfer(*Context, []TransferItem, *Signal[[]string]) *TransferW
 pkg github.com/tangoui/tango/ui, func Tree(*Context, []TreeNode) *TreeW
 pkg github.com/tangoui/tango/ui, func TreeMove([]TreeNode, string, string, int) []TreeNode
+pkg github.com/tangoui/tango/ui, func TreeOf(*Context, TreeView[string, TreeNode], *Collection[string, struct{}]) *TreeW
 pkg github.com/tangoui/tango/ui, func TreeSelect(*Context, *Signal[string], []TreeSelectNode) *TreeSelectW
+pkg github.com/tangoui/tango/ui, func TreeSelectOf(*Context, *Signal[string], TreeView[string, TreeSelectNode], *Collection[string, struct{}]) *TreeSelectW
 pkg github.com/tangoui/tango/ui, func Upload(*Context, *Signal[[]UploadFile]) *UploadW
 pkg github.com/tangoui/tango/ui, func UseApp(*Context) AppAPI
 pkg github.com/tangoui/tango/ui, func UseComputed[T any](*Context, func(*Context) T) *Computed[T]
@@ -670,6 +672,7 @@ pkg github.com/tangoui/tango/ui, func Video(*Context, *video.Player, ...ui/layou
 pkg github.com/tangoui/tango/ui, func VirtualList(*Context, int, float32, func(int), ...ui/layout.Option) *VirtualListW
 pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *Signal[string], []Option) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, func VirtualTree(*Context, []TreeNode) *VirtualTreeW
+pkg github.com/tangoui/tango/ui, func VirtualTreeOf(*Context, TreeView[string, TreeNode], *Collection[string, struct{}]) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, func Watermark(*Context, ...string) *WatermarkW
 pkg github.com/tangoui/tango/ui, func WindowControls(*Context) *WindowControlsW
 pkg github.com/tangoui/tango/ui, method (*ANSIParser) Line(string, []ANSISpan) (string, []ANSISpan)
@@ -3432,7 +3435,6 @@ pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) CheckStrictly() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Checkable() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Checked() []string
-pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DataVersion(int) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) DefaultExpandAll() *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) Disabled(bool) *TreeSelectW
 pkg github.com/tangoui/tango/ui, method (*TreeSelectW) ExpandChanged() bool
@@ -3468,7 +3470,6 @@ pkg github.com/tangoui/tango/ui, method (*TreeW) CheckOnClick(bool) *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) CheckOnClickLeaf(bool) *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) CheckStrictly() *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) Checkable(*Signal[[]string]) *TreeW
-pkg github.com/tangoui/tango/ui, method (*TreeW) DataVersion(int) *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) DefaultExpandAll() *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) Disabled(bool) *TreeW
 pkg github.com/tangoui/tango/ui, method (*TreeW) Draggable() *TreeW
@@ -3577,7 +3578,6 @@ pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) CheckStrictly() *Virtual
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) Checkable(*Signal[[]string]) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) Current(*Signal[string]) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) CurrentChanged() bool
-pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) DataVersion(int) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) EmptyText(string) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) ExpandChanged() bool
 pkg github.com/tangoui/tango/ui, method (*VirtualTreeW) ExpandOnClick(bool) *VirtualTreeW

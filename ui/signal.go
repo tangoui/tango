@@ -12,13 +12,14 @@ import (
 // Signal holds shared reactive state. Set, Update, Notify, and Peek are safe to call
 // from any goroutine. Use NewSignal to construct a Signal.
 type Signal[T any] struct {
-	src   *reactive.Source[T]
-	draft bool
+	src        *reactive.Source[T]
+	draft      bool
+	watchSlice bool
 }
 
 // NewSignal creates a signal with initial value v.
 func NewSignal[T any](v T) *Signal[T] {
-	return &Signal[T]{src: reactive.NewSource(v, reactiveEquality[T]())}
+	return &Signal[T]{src: reactive.NewSource(v, reactiveEquality[T]()), watchSlice: isWidgetSlice(v)}
 }
 
 // draftSignal carries a widget's working value within one build. The scope
@@ -35,7 +36,11 @@ func (s *Signal[T]) Get(c *Context) T {
 	if s.draft {
 		return s.src.Peek()
 	}
-	return s.src.Read(c.graph)
+	value := s.src.Read(c.graph)
+	if s.watchSlice {
+		c.recordWidgetSlice(value, s.src, s.src.Version(c.graph))
+	}
+	return value
 }
 
 // Peek returns the latest shared value without registering a dependency.

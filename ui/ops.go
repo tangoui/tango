@@ -76,7 +76,8 @@ type TreeView[K comparable, V any] interface {
 }
 
 type operatorTree[K comparable, V any] struct {
-	tree *reactive.ChildTree[K, V]
+	tree   *reactive.ChildTree[K, V]
+	source View[K, V]
 }
 
 func (t operatorTree[K, V]) Roots() View[K, V] {
@@ -92,7 +93,11 @@ func (t operatorTree[K, V]) ChildrenOf(k K) View[K, V] {
 // outside construction.
 func Children[K comparable, V any](src View[K, V], parent func(k K, v V) (K, bool)) TreeView[K, V] {
 	checkOperatorConstruction("Children")
-	return operatorTree[K, V]{reactive.Children(src.viewInput(), parent, reportOperatorCycle)}
+	return childrenView(src, parent)
+}
+
+func childrenView[K comparable, V any](src View[K, V], parent func(K, V) (K, bool)) operatorTree[K, V] {
+	return operatorTree[K, V]{reactive.Children(src.viewInput(), parent, reportOperatorCycle), src}
 }
 
 // FlatRow is a visible tree row. Roots have depth zero.
@@ -103,6 +108,10 @@ type FlatRow[K comparable, V any] = reactive.FlatRow[K, V]
 // incremental updates. Create the view outside construction.
 func Flatten[K comparable, V any](tree TreeView[K, V], expanded *Collection[K, struct{}]) View[K, FlatRow[K, V]] {
 	checkOperatorConstruction("Flatten")
+	return flattenView(tree, expanded)
+}
+
+func flattenView[K comparable, V any](tree TreeView[K, V], expanded *Collection[K, struct{}]) View[K, FlatRow[K, V]] {
 	if t, ok := tree.(operatorTree[K, V]); ok {
 		return operatorView[K, FlatRow[K, V]]{reactive.Flatten(t.tree, expanded.src)}
 	}

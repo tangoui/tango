@@ -51,7 +51,7 @@ func (w *TreeSelectW) expandIn() {
 	for _, k := range w.expKeys.Get(w.c) {
 		m[k] = true
 	}
-	if w.verSet && !maps.Equal(m, w.st.expanded) {
+	if w.cached() && !maps.Equal(m, w.st.expanded) {
 		w.st.expGen++
 	}
 	w.st.expanded = m
@@ -72,7 +72,7 @@ func (w *TreeSelectW) expandOut() {
 			walk(ns[i].Children)
 		}
 	}
-	if w.verSet {
+	if w.cached() {
 		out = w.indexedExpanded()
 		for _, k := range out {
 			seen[k] = true
@@ -168,12 +168,12 @@ func (w *TreeSelectW) treeSelectDefaults() {
 
 // pendingLazy reports a node whose children are still to be loaded.
 func (w *TreeSelectW) pendingLazy(nd *TreeSelectNode) bool {
-	return w.loadData != nil && !nd.IsLeaf && len(nd.Children) == 0 && !w.st.loaded[nd.Value]
+	return w.loadData != nil && !nd.IsLeaf && !w.hasChildren(nd) && !w.st.loaded[nd.Value]
 }
 
 // expandable reports whether nd shows a switcher.
 func (w *TreeSelectW) expandable(nd *TreeSelectNode) bool {
-	return len(nd.Children) > 0 || w.pendingLazy(nd)
+	return w.hasChildren(nd) || w.pendingLazy(nd)
 }
 
 // isLoading reports a node whose children are being loaded.
@@ -202,7 +202,7 @@ func (w *TreeSelectW) pollLoads() {
 	}
 	for v := range st.loading {
 		nd := w.find(v)
-		if nd == nil || len(nd.Children) > 0 || !w.loadData(v) {
+		if nd == nil || w.hasChildren(nd) || !w.loadData(v) {
 			delete(st.loading, v)
 			st.loaded[v] = true
 			w.c.touch()
@@ -322,7 +322,7 @@ func (w *TreeSelectW) virtualList(rows tsDropdownRows, set map[string]bool) {
 	first, end := fillSpan(sb.s.off.Y, view, float64(rh), rows.count, 3)
 	sb.s.base.Y = float64(first) * float64(rh)
 	sb.inline(func() {
-		rows.visit(first, end, func(i int, row tsRow) {
+		rows.draw(first, end, func(i int, row tsRow) {
 			Key(c, row.nd.Value, func() { w.row(i, row, set) })
 		})
 	})

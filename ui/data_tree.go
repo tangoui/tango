@@ -55,7 +55,9 @@ type treeState struct {
 	targets    map[ID]string // click target -> key (previous build)
 	rows       map[string]ID // key -> row id (previous build)
 	cursor     string        // keyboard focus row
-	vc         treeVerCache  // Height + DataVersion cache (data_tree_cache.go)
+	vc         treeVerCache
+	view       widgetTree[TreeNode]
+	nestedView nestedTreeWidget[TreeNode]
 	flat       []treeFlatRow // scratch for the unversioned viewport
 	spans      []treeRowSpan // scratch for consecutive unfiltered siblings
 	rootEnds   []int         // end row of each expanded root's group
@@ -67,38 +69,40 @@ type treeState struct {
 type TreeW struct {
 	_ [0]func()
 
-	c         *Context
-	th        *theme.Theme     // ThemeFor(CompTree)
-	tk        *theme.TreeToken // &th.Components.Tree
-	nodes     []TreeNode
-	st        *treeState
-	expanded  *Signal[[]string]
-	selected  *Signal[[]string]
-	checked   *Signal[[]string]
-	checkable bool
-	strict    bool
-	showLine  bool
-	showIcon  bool
-	block     bool
-	draggable bool
-	multiple  bool
-	expClick  bool
-	noSelect  bool // Selectable(false)
-	disabled  bool
-	expandAll bool
-	accordion bool
-	chkClick  bool
-	chkLeaf   bool
-	switcher  *icon.Icon
-	filterFn  func(keyword string, n *TreeNode) bool
-	allowDrag func(key string) bool
-	allowDrop func(drag, drop string, pos int) bool
-	emptyText string
-	emptySet  bool
-	expSet    bool
-	loadData  func(key string) bool
-	search    string
-	filter    bool
+	c          *Context
+	th         *theme.Theme     // ThemeFor(CompTree)
+	tk         *theme.TreeToken // &th.Components.Tree
+	nodes      []TreeNode
+	st         *treeState
+	view       *widgetTree[TreeNode]
+	legacyView bool
+	expanded   *Signal[[]string]
+	selected   *Signal[[]string]
+	checked    *Signal[[]string]
+	checkable  bool
+	strict     bool
+	showLine   bool
+	showIcon   bool
+	block      bool
+	draggable  bool
+	multiple   bool
+	expClick   bool
+	noSelect   bool // Selectable(false)
+	disabled   bool
+	expandAll  bool
+	accordion  bool
+	chkClick   bool
+	chkLeaf    bool
+	switcher   *icon.Icon
+	filterFn   func(keyword string, n *TreeNode) bool
+	allowDrag  func(key string) bool
+	allowDrop  func(drag, drop string, pos int) bool
+	emptyText  string
+	emptySet   bool
+	expSet     bool
+	loadData   func(key string) bool
+	search     string
+	filter     bool
 
 	full, half map[string]bool
 	visible    map[string]bool
@@ -118,8 +122,7 @@ type TreeW struct {
 	sb                    *ScrollBox
 	built                 int  // rows built by the last Show
 	reveal                bool // the keyboard moved the cursor this build
-	version               int  // DataVersion
-	verSet                bool // DataVersion called: Height caches (data_tree_cache.go)
+	dataVersion           widgetSliceVersion
 	// Set while the cache is in use: key → node (find) and, while the
 	// cache flattens the rows, the expanded keys as a set (isExpanded).
 	index  map[string]*TreeNode
@@ -137,7 +140,7 @@ func Tree(c *Context, nodes []TreeNode) *TreeW {
 	st := state(c, id, func() treeState {
 		return treeState{loading: map[string]bool{}, loaded: map[string]bool{}, checked: NewSignal[[]string](nil), expanded: NewSignal[[]string](nil), selected: NewSignal[[]string](nil)}
 	})
-	w := needShow(c, &TreeW{c: c, nodes: nodes, st: st})
+	w := needShow(c, &TreeW{c: c, nodes: nodes, st: st, dataVersion: c.widgetSliceVersion(nodes)})
 	w.useTheme()
 	w.expanded = st.expanded
 	w.selected = st.selected
@@ -165,12 +168,21 @@ func Tree(c *Context, nodes []TreeNode) *TreeW {
 	return w
 }
 
+// TreeOf builds a tree over keyed nodes. The view supplies the child
+// branches. A nil expansion collection keeps expansion local to the tree.
+func TreeOf(c *Context, tree TreeView[string, TreeNode], expanded *Collection[string, struct{}]) *TreeW {
+	w := Tree(c, nil)
+	w.st.view.use(tree, expanded)
+	w.view = &w.st.view
+	return w
+}
+
 // Height turns the tree into a scrolling viewport of px. By default it
 // builds only the rows in view (Ant height / virtual) and expands or
 // collapses without a height animation. Set virtual: false in
 // ConfigProvider.Defaults("Tree", ...) to build every expanded branch
 // inside the scroll area. The virtual tree walks and flattens the nodes
-// each frame unless DataVersion is set, which caches that work.
+// when the data changes, at O(n). Use TreeOf for large data.
 // VirtualTree also supports custom row renderers and Range.
 func (w *TreeW) Height(px float32) *TreeW { w.height = max(0, px); return w }
 
@@ -563,6 +575,9 @@ func (w *TreeW) metrics() (rowH, gap, indent, sw float32) {
 }
 
 func (w *TreeW) isExpanded(k string) bool {
+	if w.view != nil {
+		return w.view.open(w.c, k)
+	}
 	if w.expIdx != nil {
 		return w.expIdx[k] // rowsNow: the same keys as a set
 	}
@@ -571,6 +586,19 @@ func (w *TreeW) isExpanded(k string) bool {
 
 func (w *TreeW) setExpanded(k string, on bool) {
 	if on == w.isExpanded(k) {
+		return
+	}
+	if w.view != nil {
+		w.view.setOpen(w.c, k, on, w.accordion)
+		if w.legacyView {
+			entries := w.view.expanded.Peek()
+			keys := make([]string, len(entries))
+			for i, entry := range entries {
+				keys[i] = entry.Key
+			}
+			w.expanded.Set(keys)
+		}
+		w.expCh = true
 		return
 	}
 	w.expIdx = nil
@@ -598,8 +626,15 @@ func (w *TreeW) setExpanded(k string, on bool) {
 	w.c.touch()
 }
 
+func (w *TreeW) hasChildren(n *TreeNode) bool {
+	if w.view != nil {
+		return w.view.children(w.c, n.Key) > 0
+	}
+	return len(n.Children) > 0
+}
+
 func (w *TreeW) expandable(n *TreeNode) bool {
-	if len(n.Children) > 0 {
+	if w.hasChildren(n) {
 		return true
 	}
 	return w.loadData != nil && !n.IsLeaf && !w.st.loaded[n.Key]
@@ -648,6 +683,14 @@ func (w *TreeW) Show() *TreeW {
 func (w *TreeW) show() *TreeW {
 	c := w.c
 	st := w.st
+	if w.view == nil && len(w.nodes) != 0 && w.height > 0 && w.virtual &&
+		!w.draggable && !w.checkable && w.loadData == nil && w.search == "" && !w.filter && !w.expandAll {
+		w.view = st.nestedView.sync(c, w.nodes, w.dataVersion, treeNodeView, w.expanded.Get(c))
+		w.legacyView = true
+	}
+	if w.view != nil && (w.checkable && !w.strict || w.draggable || w.search != "") {
+		w.nodes = treeSnapshot(c, w.view.tree, treeNodeWithChildren)
+	}
 	if !w.expSet {
 		w.expClick = w.el()
 	}
@@ -655,7 +698,11 @@ func (w *TreeW) show() *TreeW {
 	if w.search != st.lastSearch {
 		st.lastSearch = w.search
 		if w.search != "" {
-			w.expanded.Set(w.searchParents())
+			if w.view != nil {
+				setTreeExpansion(w.view.expanded, w.searchParents())
+			} else {
+				w.expanded.Set(w.searchParents())
+			}
 			w.expCh = true
 		}
 	}
@@ -686,15 +733,15 @@ func (w *TreeW) show() *TreeW {
 	}
 	// Lazy loading bookkeeping: expanded nodes without children load.
 	if w.loadData != nil {
-		for _, k := range w.expanded.Get(w.c) {
-			if n := w.find(k); n != nil && len(n.Children) == 0 && !n.IsLeaf && !st.loaded[k] {
+		for _, k := range w.expandedKeys() {
+			if n := w.find(k); n != nil && !w.hasChildren(n) && !n.IsLeaf && !st.loaded[k] {
 				st.loading[k] = true
 			}
 		}
 	}
 	for k := range st.loading {
 		n := w.find(k)
-		if n == nil || len(n.Children) > 0 || w.loadData == nil || !w.loadData(k) {
+		if n == nil || w.hasChildren(n) || w.loadData == nil || !w.loadData(k) {
 			delete(st.loading, k)
 			st.loaded[k] = true
 		}
@@ -723,16 +770,24 @@ func (w *TreeW) show() *TreeW {
 	}
 	w.treeIA = ia
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
-		w.handleKeys(keys)
+		if w.view != nil && w.visible == nil {
+			w.handleViewKeys(keys)
+		} else {
+			w.handleKeys(keys)
+		}
 	}
 	if !st.expandInit {
 		st.expandInit = true
 		if w.expandAll {
-			treeWalk(w.nodes, func(n *TreeNode, _ []string) {
-				if len(n.Children) > 0 && !contains(w.expanded.Peek(), n.Key) {
-					w.expanded.Set(append(slices.Clone(w.expanded.Peek()), n.Key))
-				}
-			})
+			if w.view != nil {
+				w.view.expandAll(c)
+			} else {
+				treeWalk(w.nodes, func(n *TreeNode, _ []string) {
+					if len(n.Children) > 0 && !contains(w.expanded.Peek(), n.Key) {
+						w.expanded.Set(append(slices.Clone(w.expanded.Peek()), n.Key))
+					}
+				})
+			}
 			// rc-tree: defaultExpandAll is the initial state, not an
 			// onExpand: ExpandChanged stays false.
 		}
@@ -748,6 +803,8 @@ func (w *TreeW) show() *TreeW {
 		w.box.inline(func() {
 			Row(c, func() { Text(c, empty).Color(tk.EmptyTextColor) }, layout.MinH(60), layout.Center())
 		})
+	case w.view != nil && w.visible == nil:
+		w.showView()
 	case w.height > 0:
 		w.box.n.ln.ScrollY = true
 		w.box.n.ln.Height = w.height
@@ -768,6 +825,9 @@ func (w *TreeW) show() *TreeW {
 
 // noRows reports whether the tree shows no row (visibleRows is empty).
 func (w *TreeW) noRows() bool {
+	if w.view != nil && w.visible == nil {
+		return w.view.flat.Len(w.c) == 0
+	}
 	if w.cached() {
 		return len(w.rowsNow()) == 0 // the same rows, flattened
 	}
@@ -978,6 +1038,13 @@ func (w *TreeW) selectNode(nd *TreeNode) {
 }
 
 func (w *TreeW) find(key string) *TreeNode {
+	if w.view != nil && w.nodes == nil {
+		if n, ok := w.view.get(w.c, key); ok {
+			n.Key, n.Children = key, nil
+			return &n
+		}
+		return nil
+	}
 	if w.index != nil {
 		return w.index[key]
 	}
@@ -1204,7 +1271,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 
 func (w *TreeW) toggleExpand(nd *TreeNode, on bool) {
 	w.setExpanded(nd.Key, on)
-	if on && len(nd.Children) == 0 && w.loadData != nil && !nd.IsLeaf && !w.st.loaded[nd.Key] {
+	if on && !w.hasChildren(nd) && w.loadData != nil && !nd.IsLeaf && !w.st.loaded[nd.Key] {
 		w.st.loading[nd.Key] = true
 		w.c.touch()
 	}
@@ -1264,9 +1331,9 @@ func (w *TreeW) paintNodeIcon(l *paint.List, nd *TreeNode, r geom.Rect, open boo
 		return
 	}
 	switch {
-	case len(nd.Children) > 0 && open:
+	case w.hasChildren(nd) && open:
 		w.c.paintIcon(l, icon.FolderOpen, r, col, 0)
-	case len(nd.Children) > 0 || (!nd.IsLeaf && w.loadData != nil):
+	case w.hasChildren(nd) || (!nd.IsLeaf && w.loadData != nil):
 		w.c.paintIcon(l, icon.Folder, r, col, 0)
 	default:
 		w.c.paintIcon(l, icon.FileText, r, col, 0)
@@ -1365,7 +1432,7 @@ func (w *TreeW) paintLines(l *paint.List, r geom.Rect, nd *TreeNode, depth int, 
 			vline(x, r.Y, r.H)
 		}
 	}
-	if open && len(nd.Children) > 0 {
+	if open && w.hasChildren(nd) {
 		x := colX(depth)
 		vline(x, mid+5.5, r.Bottom()-mid-5.5)
 	}
@@ -1769,4 +1836,136 @@ func treeFlatIndex(rows []treeFlatRow, key string) int {
 		}
 	}
 	return -1
+}
+
+func treeNodeWithChildren(key string, node TreeNode, children []TreeNode) TreeNode {
+	node.Key, node.Children = key, children
+	return node
+}
+
+func (w *TreeW) expandedKeys() []string {
+	if w.view == nil {
+		return w.expanded.Get(w.c)
+	}
+	c, source := w.c, w.view.expanded
+	keys := make([]string, source.Len(c))
+	source.Range(c, 0, len(keys), func(i int, key string, _ struct{}) bool {
+		keys[i] = key
+		return true
+	})
+	return keys
+}
+
+func (w *TreeW) showView() {
+	c, flat := w.c, w.view.flat
+	count := flat.Len(c)
+	if w.height <= 0 {
+		w.box.inline(func() { w.viewRows(0, count) })
+		return
+	}
+	w.box.n.ln.Height = w.height
+	w.box.n.ln.ScrollY = true
+	w.sb = c.finishScroll(w.box, func() {
+		if !w.virtual {
+			w.viewRows(0, count)
+			return
+		}
+		rowH, gap, _, _ := w.metrics()
+		rh := float64(rowH + gap)
+		s := w.box.n.scroll
+		height := float64(s.view.H)
+		if height <= 0 {
+			height = float64(w.height)
+		}
+		s.extent.Y = float64(count) * rh
+		if w.reveal {
+			if at := flat.IndexOf(c, w.st.cursor); at >= 0 {
+				top := float64(at) * rh
+				s.off.Y = min(max(s.off.Y, top+rh-height), top)
+			}
+		}
+		s.off.Y = max(0, min(s.off.Y, s.extent.Y-height))
+		first, last := fillSpan(s.off.Y, height, rh, count, 3)
+		s.base.Y = float64(first) * rh
+		w.viewRows(first, last)
+	})
+	if w.reveal && !w.virtual {
+		c.ScrollIntoView(w.box.n.id, w.rows[w.st.cursor])
+	}
+}
+
+func (w *TreeW) viewRows(first, last int) {
+	c, view := w.c, w.view
+	for i := first; i < last; i++ {
+		key := view.flat.KeyAt(c, i)
+		Scope(c, key, func() {
+			row, ok := view.flat.Get(c, key)
+			if !ok {
+				return
+			}
+			node := treeNodeWithChildren(key, row.Val, nil)
+			var position, size int
+			var lasts []bool
+			if c.a11yOn || w.showLine {
+				siblings := view.siblings(c, key)
+				position, size = siblings.IndexOf(c, key)+1, siblings.Len(c)
+			}
+			if w.showLine {
+				lasts = make([]bool, row.Depth+1)
+				lasts[row.Depth] = position == size
+				ancestor := key
+				for depth := row.Depth - 1; depth >= 0; depth-- {
+					ancestor, _ = view.parent(c, ancestor)
+					siblings := view.siblings(c, ancestor)
+					lasts[depth] = siblings.IndexOf(c, ancestor)+1 == siblings.Len(c)
+				}
+			}
+			w.virtualRow(&node, row.Depth, lasts, position, size)
+		})
+	}
+}
+
+func (w *TreeW) handleViewKeys(keys []input.KeyEvent) {
+	c, view := w.c, w.view
+	count := view.flat.Len(c)
+	if count == 0 {
+		return
+	}
+	at := max(0, view.flat.IndexOf(c, w.st.cursor))
+	for _, ev := range keys {
+		row := view.at(c, at)
+		n := treeNodeWithChildren(row.Key, row.Val, nil)
+		switch treeArrow(c, ev.Key) {
+		case input.KeyUp:
+			at = max(0, at-1)
+		case input.KeyDown:
+			at = min(count-1, at+1)
+		case input.KeyHome:
+			at = 0
+		case input.KeyEnd:
+			at = count - 1
+		case input.KeyRight:
+			if !w.isExpanded(n.Key) && w.expandable(&n) {
+				w.toggleExpand(&n, true)
+			} else if row.HasChildren {
+				at = min(count-1, at+1)
+			}
+		case input.KeyLeft:
+			if w.isExpanded(n.Key) {
+				w.toggleExpand(&n, false)
+			} else if parent, ok := view.parent(c, n.Key); ok {
+				at = max(0, view.flat.IndexOf(c, parent))
+			}
+		case input.KeyEnter:
+			w.selectNode(&n)
+		case input.KeySpace:
+			if w.checkable && treeCheckable(&n) {
+				w.checked.Set(treeToggleCheck(w.nodes, w.checked.Get(c), n.Key, !w.full[n.Key], w.strict))
+				w.checkCh = true
+			} else {
+				w.selectNode(&n)
+			}
+		}
+	}
+	w.st.cursor, w.reveal = view.flat.KeyAt(c, at), true
 }

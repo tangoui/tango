@@ -114,6 +114,14 @@ func (s *Source[T]) Read(g *Graph) T {
 	return m.value
 }
 
+// Version returns the version of the graph's pinned value.
+func (s *Source[T]) Version(g *Graph) uint64 {
+	if m, ok := g.mirrors[s].(*sourceMirror[T]); ok {
+		return m.version
+	}
+	return s.subscribe(g).version
+}
+
 func (s *Source[T]) subscribe(g *Graph) *sourceMirror[T] {
 	if g.Closed() {
 		panic("reactive: source read on closed graph")

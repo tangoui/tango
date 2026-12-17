@@ -29,9 +29,9 @@ type fillVTItem struct {
 }
 
 type fillVTData struct {
+	version widgetSliceVersion
 	ptr     unsafe.Pointer
 	n       int
-	version int
 	gen     int // bumped when lazy loading finished
 }
 
@@ -42,10 +42,12 @@ type fillVTRowsKey struct {
 }
 
 type fillVTState struct {
-	data  fillVTData
-	items []fillVTItem
-	index map[string]int32
-	lower []string
+	nestedView nestedTreeWidget[TreeNode]
+	view       widgetTree[TreeNode]
+	data       fillVTData
+	items      []fillVTItem
+	index      map[string]int32
+	lower      []string
 
 	expandedKeys *Signal[[]string] // used when the app binds nothing
 	expanded     map[string]bool
@@ -74,34 +76,37 @@ type fillVTState struct {
 // VirtualTreeW is a virtualized tree. Configure it with modifiers and
 // call Show.
 type VirtualTreeW struct {
-	_ [0]func()
+	legacyView bool
+	_          [0]func()
 
-	c         *Context
-	nodes     []TreeNode
-	st        *fillVTState
-	expanded  *Signal[[]string]
-	checked   *Signal[[]string]
-	current   *Signal[string]
-	checkable bool
-	strict    bool
-	expClick  bool
-	expSet    bool
-	chkClick  bool
-	chkLeaf   bool
-	accordion bool
-	emptyText string
-	emptySet  bool
-	loadData  func(key string) bool
-	query     string
-	filterFn  func(query string, n *TreeNode) bool
-	render    func(n *TreeNode, depth int)
-	height    float32
-	version   int
-	scrollTo  string
+	c           *Context
+	nodes       []TreeNode
+	dataVersion widgetSliceVersion
+	st          *fillVTState
+	view        *widgetTree[TreeNode]
+	expanded    *Signal[[]string]
+	checked     *Signal[[]string]
+	current     *Signal[string]
+	checkable   bool
+	strict      bool
+	expClick    bool
+	expSet      bool
+	chkClick    bool
+	chkLeaf     bool
+	accordion   bool
+	emptyText   string
+	emptySet    bool
+	loadData    func(key string) bool
+	query       string
+	filterFn    func(query string, n *TreeNode) bool
+	render      func(n *TreeNode, depth int)
+	height      float32
+	scrollTo    string
 
 	sb                *ScrollBox
 	box               *Box
 	first, end        int
+	viewCount         int
 	checkCh, expCh    bool
 	curCh             bool
 	treeIA            Interaction
@@ -126,7 +131,7 @@ func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 	st := state(c, id, func() fillVTState {
 		return fillVTState{expanded: map[string]bool{}, loading: map[string]bool{}, loaded: map[string]bool{}, currentKey: NewSignal[string](""), expandedKeys: NewSignal[[]string](nil), checkedKeys: NewSignal[[]string](nil)}
 	})
-	w := needShow(c, &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200})
+	w := needShow(c, &VirtualTreeW{c: c, nodes: nodes, st: st, height: 200, dataVersion: c.widgetSliceVersion(nodes)})
 	w.expanded = st.expandedKeys
 	w.checked = st.checkedKeys
 	w.current = st.currentKey
@@ -134,6 +139,15 @@ func VirtualTree(c *Context, nodes []TreeNode) *VirtualTreeW {
 	// Defaults("VirtualTree", ...) also: "accordion", "checkOnClickLeaf".
 	w.accordion = Prop(c, "VirtualTree", "accordion", false)
 	w.chkLeaf = Prop(c, "VirtualTree", "checkOnClickLeaf", false)
+	return w
+}
+
+// VirtualTreeOf builds the visible rows of a keyed tree. A nil expansion
+// collection keeps expansion local to the widget.
+func VirtualTreeOf(c *Context, tree TreeView[string, TreeNode], expanded *Collection[string, struct{}]) *VirtualTreeW {
+	w := VirtualTree(c, nil)
+	w.st.view.use(tree, expanded)
+	w.view = &w.st.view
 	return w
 }
 
@@ -204,10 +218,6 @@ func (w *VirtualTreeW) NodeRender(fn func(n *TreeNode, depth int)) *VirtualTreeW
 // Height sets the viewport height (default 200, Element's default).
 func (w *VirtualTreeW) Height(px float32) *VirtualTreeW { w.height = px; return w }
 
-// DataVersion tells the tree that nodes were modified in place (the index
-// is keyed by the slice identity and this number).
-func (w *VirtualTreeW) DataVersion(v int) *VirtualTreeW { w.version = v; return w }
-
 // ScrollToKey expands the ancestors of key and scrolls its row into view.
 func (w *VirtualTreeW) ScrollToKey(key string) *VirtualTreeW { w.scrollTo = key; return w }
 
@@ -231,7 +241,12 @@ func (w *VirtualTreeW) HalfChecked() []string {
 }
 
 // VisibleCount returns the number of rows (expanded and not filtered out).
-func (w *VirtualTreeW) VisibleCount() int { return len(w.st.rows) }
+func (w *VirtualTreeW) VisibleCount() int {
+	if w.view != nil && w.query == "" {
+		return w.viewCount
+	}
+	return len(w.st.rows)
+}
 
 // Range returns the rows [first, end) built by Show.
 func (w *VirtualTreeW) Range() (first, end int) { return w.first, w.end }
@@ -248,7 +263,7 @@ func (w *VirtualTreeW) ID() ID {
 // Index
 
 func (w *VirtualTreeW) dataKey() fillVTData {
-	k := fillVTData{n: len(w.nodes), version: w.version, gen: w.st.gen}
+	k := fillVTData{n: len(w.nodes), gen: w.st.gen, version: w.dataVersion}
 	if len(w.nodes) > 0 {
 		k.ptr = unsafe.Pointer(&w.nodes[0])
 	}
@@ -333,6 +348,19 @@ func fillSameSlice(a, b []string) bool {
 }
 
 func (w *VirtualTreeW) setExpanded(key string, on bool) {
+	if w.view != nil {
+		w.view.setOpen(w.c, key, on, w.accordion)
+		if w.legacyView {
+			entries := w.view.expanded.Peek()
+			keys := make([]string, len(entries))
+			for i, entry := range entries {
+				keys[i] = entry.Key
+			}
+			w.expanded.Set(keys)
+		}
+		w.expCh = true
+		return
+	}
 	st := w.st
 	if st.expanded[key] == on {
 		return
@@ -595,9 +623,19 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	}
 	w.rowH, w.gap, w.indent, w.switchW = w.paint.metrics()
 	w.indent = w.paint.tk.VirtualIndentSize
-	w.prepare()
-	w.syncExpanded()
-	w.applyFilter()
+	if w.view == nil && len(w.nodes) != 0 && !w.checkable && w.query == "" && w.loadData == nil && w.render == nil {
+		w.view = st.nestedView.sync(c, w.nodes, w.dataVersion, treeNodeView, w.expanded.Get(c))
+		w.legacyView = true
+	}
+	if w.view != nil && (w.checkable || w.query != "") {
+		w.nodes = treeSnapshot(c, w.view.tree, treeNodeWithChildren)
+		w.expanded = draftSignal(treeExpansionKeys(c, w.view.expanded))
+	}
+	if w.view == nil || w.checkable || w.query != "" {
+		w.prepare()
+		w.syncExpanded()
+		w.applyFilter()
+	}
 	// Lazy loading: poll loaders; re-index once a load finishes.
 	if w.loadData != nil {
 		for k := range st.loading {
@@ -615,7 +653,12 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	if w.checkable {
 		w.syncChecked()
 	}
-	if w.scrollTo != "" {
+	if w.scrollTo != "" && w.view != nil {
+		for p, ok := w.view.parent(c, w.scrollTo); ok; p, ok = w.view.parent(c, p) {
+			w.setExpanded(p, true)
+		}
+		st.cursor, st.reveal, st.revealCenter = w.scrollTo, true, true
+	} else if w.scrollTo != "" {
 		if i, ok := st.itemForKey(w.scrollTo); ok {
 			for p := st.items[i].parent; p >= 0; p = st.items[p].parent {
 				w.setExpanded(st.items[p].n.Key, true)
@@ -629,7 +672,11 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	w.box.n.ownKeys = true
 	w.treeIA = ia
 	if keys := c.KeysFor(w.box.n.id); len(keys) > 0 {
-		w.handleKeys(keys)
+		if w.view != nil && w.query == "" {
+			w.handleViewKeys(keys)
+		} else {
+			w.handleKeys(keys)
+		}
 	}
 	c.inlineBody(w.box.n, w.build)
 	return w
@@ -639,8 +686,16 @@ func (w *VirtualTreeW) rowHeight() float32 { return w.rowH + w.gap }
 
 func (w *VirtualTreeW) build() {
 	c, st := w.c, w.st
-	rows := w.visibleRows()
-	if len(rows) == 0 {
+	var rows []int32
+	var count int
+	if w.view != nil && w.query == "" {
+		count = w.view.flat.Len(c)
+		w.viewCount = count
+	} else {
+		rows = w.visibleRows()
+		count = len(rows)
+	}
+	if count == 0 {
 		tk := w.paint.tk
 		if w.emptySet || tk.ShowEmptyText {
 			s := w.emptyText
@@ -654,30 +709,40 @@ func (w *VirtualTreeW) build() {
 		return
 	}
 	rh := float64(w.rowHeight())
-	total := float64(len(rows)) * rh
+	total := float64(count) * rh
 	w.sb = fillViewport(c, "fill-vtree-list", []layout.Option{layout.H(w.height)})
 	w.sb.s.extent.Y = total
 	view := fillViewH(w.sb, w.height)
 	if st.reveal {
-		if i, ok := st.itemForKey(st.cursor); ok {
-			if r := fillVTRowOf(rows, i); r >= 0 {
-				top := float64(r) * rh
-				if st.revealCenter {
-					w.sb.s.off.Y = top - (view-rh)/2
-					c.touch()
-				} else {
-					fillReveal(c, w.sb, top, rh, view)
-				}
-			}
+		at := -1
+		if w.view != nil && w.query == "" {
+			at = w.view.flat.IndexOf(c, st.cursor)
+		} else if item, ok := st.itemForKey(st.cursor); ok {
+			at = fillVTRowOf(rows, item)
 		}
-		st.reveal, st.revealCenter = false, false
+		if at >= 0 {
+			top := float64(at) * rh
+			if st.revealCenter {
+				w.sb.s.off.Y = top - (view-rh)/2
+				c.touch()
+			} else {
+				fillReveal(c, w.sb, top, rh, view)
+			}
+			st.reveal, st.revealCenter = false, false
+		}
 	}
+
 	fillClampOff(w.sb, total, view)
-	w.first, w.end = fillSpan(w.sb.s.off.Y, view, rh, len(rows), 3)
+	w.first, w.end = fillSpan(w.sb.s.off.Y, view, rh, count, 3)
 	w.sb.s.base.Y = float64(w.first) * rh
 	c.inlineBody(w.sb.n, func() {
 		for r := w.first; r < w.end; r++ {
-			w.row(rows[r])
+			if w.view != nil && w.query == "" {
+				key := w.view.flat.KeyAt(c, r)
+				Scope(c, key, func() { w.drawViewRow(key) })
+			} else {
+				w.row(rows[r])
+			}
 		}
 	})
 }
@@ -769,20 +834,41 @@ func (w *VirtualTreeW) setCurrent(nd *TreeNode) {
 }
 
 func (w *VirtualTreeW) row(item int32) {
+	it := w.st.items[item]
+	w.renderRow(it.n, int(it.depth), item, w.expandable(item), w.st.expanded[it.n.Key], func(on bool) { w.toggleExpand(item, on) })
+}
+
+func (w *VirtualTreeW) drawViewRow(key string) {
+	row, ok := w.view.flat.Get(w.c, key)
+	if !ok {
+		return
+	}
+	node := treeNodeWithChildren(key, row.Val, nil)
+	item := int32(-1)
+	if w.checkable {
+		item, _ = w.st.itemForKey(key)
+	}
+	expandable := row.HasChildren || w.loadData != nil && !node.IsLeaf && !w.st.loaded[key]
+	w.renderRow(&node, row.Depth, item, expandable, w.view.open(w.c, key), func(on bool) {
+		w.setExpanded(key, on)
+		if on && !row.HasChildren && w.loadData != nil && !node.IsLeaf && !w.st.loaded[key] {
+			w.st.loading[key] = true
+			w.c.touch()
+		}
+	})
+}
+
+func (w *VirtualTreeW) renderRow(nd *TreeNode, depth int, item int32, expandable, open bool, toggle func(bool)) {
 	c, th, tk, st := w.c, w.paint.th, w.paint.tk, w.st
-	it := st.items[item]
-	nd := it.n
 	el := th.Flavor == theme.Element
 	Key(c, nd.Key, func() {
 		key := nd.Key
-		expandable := w.expandable(item)
-		open := st.expanded[key]
 		loading := st.loading[key]
 		cur := w.current.Get(w.c) == key
 		cursorRow := func() bool { return st.cursor == key && w.treeIA.FocusVisible() }
 		rb := c.box("fill-vtree-row", layout.Row, []layout.Option{
 			layout.H(w.rowHeight()), layout.Middle(),
-			layout.Padding(geom.Insets{Left: float32(it.depth) * w.indent, Bottom: w.gap}),
+			layout.Padding(geom.Insets{Left: float32(depth) * w.indent, Bottom: w.gap}),
 		})
 		rb.n.label = nd.Title // Driver.Find / ClickLabel target
 		if nd.Disabled {
@@ -828,7 +914,7 @@ func (w *VirtualTreeW) row(item int32) {
 				}
 			}
 			if w.render != nil {
-				Row(c, func() { w.render(nd, int(it.depth)) }, layout.Grow(1), layout.MinW(0), layout.H(w.rowH), layout.Middle())
+				Row(c, func() { w.render(nd, depth) }, layout.Grow(1), layout.MinW(0), layout.H(w.rowH), layout.Middle())
 				return
 			}
 			title = c.add("fill-vtree-title", nd.Title)
@@ -891,7 +977,7 @@ func (w *VirtualTreeW) row(item int32) {
 		}
 		switch {
 		case swIA.Clicked:
-			w.toggleExpand(item, !open)
+			toggle(!open)
 		case cbIA.Clicked && treeCheckable(nd):
 			w.toggleCheck(item, !st.full[item])
 		case rowIA.Clicked && !nd.Disabled:
@@ -900,7 +986,7 @@ func (w *VirtualTreeW) row(item int32) {
 			st.cursor = key
 			c.SetFocus(w.box.n.id)
 			if w.expClick && expandable {
-				w.toggleExpand(item, !open)
+				toggle(!open)
 			}
 			if (w.chkClick || (w.chkLeaf && !expandable)) && w.checkable && treeCheckable(nd) {
 				w.toggleCheck(item, !st.full[item])
@@ -938,4 +1024,57 @@ func fillVTTitle(c *Context, l *paint.List, s, q string, st text.Style, x float3
 		l.Glyphs(geom.Pt(x, r.Y), lay.Glyphs, p.col)
 		x += lay.Width
 	}
+}
+
+func (w *VirtualTreeW) handleViewKeys(keys []input.KeyEvent) {
+	c, model := w.c, w.view
+	n := model.flat.Len(c)
+	if n == 0 {
+		return
+	}
+	at := max(0, model.flat.IndexOf(c, w.st.cursor))
+	page := max(1, int(w.height/w.rowHeight()))
+	for _, event := range keys {
+		row := model.at(c, at)
+		node := treeNodeWithChildren(row.Key, row.Val, nil)
+		open := model.open(c, row.Key)
+		switch treeArrow(c, event.Key) {
+		case input.KeyDown:
+			at = min(n-1, at+1)
+		case input.KeyUp:
+			at = max(0, at-1)
+		case input.KeyPageDown:
+			at = min(n-1, at+page)
+		case input.KeyPageUp:
+			at = max(0, at-page)
+		case input.KeyHome:
+			at = 0
+		case input.KeyEnd:
+			at = n - 1
+		case input.KeyRight:
+			if open && row.HasChildren {
+				at = min(n-1, at+1)
+			} else if row.HasChildren || w.loadData != nil && !node.IsLeaf {
+				w.setExpanded(row.Key, true)
+				if !row.HasChildren && !w.st.loaded[row.Key] {
+					w.st.loading[row.Key] = true
+				}
+			}
+		case input.KeyLeft:
+			if open {
+				w.setExpanded(row.Key, false)
+			} else if parent, ok := model.parent(c, row.Key); ok {
+				at = max(0, model.flat.IndexOf(c, parent))
+			}
+		case input.KeyEnter:
+			w.setCurrent(&node)
+		case input.KeySpace:
+			if w.checkable && treeCheckable(&node) {
+				if item, ok := w.st.itemForKey(row.Key); ok {
+					w.toggleCheck(item, !w.st.full[item])
+				}
+			}
+		}
+	}
+	w.st.cursor, w.st.reveal = model.flat.KeyAt(c, at), true
 }

@@ -1,9 +1,9 @@
 package ui
 
-// Final review R65: Tree.DataVersion caches a Height tree's walk and
+// Final review R65: Tree.SignalVersion caches a Height tree's walk and
 // flattened rows. The cached tree must draw, number (a11y) and navigate
 // exactly like the uncached one; in-place structural edits show after a
-// DataVersion change.
+// SignalVersion change.
 
 import (
 	"bytes"
@@ -50,11 +50,11 @@ func treeCacheSnap(d *Driver, w *TreeW) (string, []byte) {
 	return b.String(), d.Image().Pix
 }
 
-// TestTreeDataVersionIdentical runs the same script on a Height tree with
-// and without DataVersion: scrolling, selecting, keyboard moves across the
+// TestTreeSignalVersionIdentical runs the same script on a Height tree with
+// and without SignalVersion: scrolling, selecting, keyboard moves across the
 // window, expanding and collapsing, checking (cascading half states) and
 // filtering must give the same a11y tree and pixels after every step.
-func TestTreeDataVersionIdentical(t *testing.T) {
+func TestTreeSignalVersionIdentical(t *testing.T) {
 	type twin struct {
 		d   *Driver
 		w   *TreeW
@@ -66,14 +66,16 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	mk := func(cached bool) *twin {
 		tw := &twin{chk: NewSignal([]string(nil)), exp: NewSignal[[]string]([]string{"g0", "g2", "g3", "g7"}), sel: NewSignal[[]string](nil)}
 		nodes := treeCacheNodes(30, 20)
+		source := NewSignal(nodes)
 		tw.d = NewDriver(func(c *Context) {
 			Column(c, func() {
-				tr := Tree(c, nodes).Expanded(tw.exp).Checkable(tw.chk).Selected(tw.sel).Height(300).ShowLine()
+				data := nodes
+				if cached {
+					data = source.Get(c)
+				}
+				tr := Tree(c, data).Expanded(tw.exp).Checkable(tw.chk).Selected(tw.sel).Height(300).ShowLine()
 				if tw.q != "" {
 					tr.Search(tw.q).Filter()
-				}
-				if cached {
-					tr.DataVersion(1)
 				}
 				tw.w = tr.Show()
 			}, layout.W(360), layout.Pad(10))
@@ -84,7 +86,7 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	}
 	plain, cached := mk(false), mk(true)
 	if !cached.w.st.vc.rowsOK || plain.w.st.vc.dataOK {
-		t.Fatal("the cache should run with DataVersion only")
+		t.Fatal("the cache should run with SignalVersion only")
 	}
 	both := func(fn func(tw *twin)) { fn(plain); fn(cached) }
 	steps := []struct {
@@ -127,7 +129,7 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 		pa, pp := treeCacheSnap(plain.d, plain.w)
 		ca, cp := treeCacheSnap(cached.d, cached.w)
 		if pa != ca {
-			t.Fatalf("%s: a11y differs\nwithout DataVersion:\n%s\nwith:\n%s", s.name, pa, ca)
+			t.Fatalf("%s: a11y differs\nwithout SignalVersion:\n%s\nwith:\n%s", s.name, pa, ca)
 		}
 		if !bytes.Equal(pp, cp) {
 			t.Fatalf("%s: pixels differ", s.name)
@@ -141,42 +143,36 @@ func TestTreeDataVersionIdentical(t *testing.T) {
 	}
 }
 
-// TestTreeDataVersionInPlace: titles are read live; an in-place structural
+// TestTreeSignalVersionInPlace: titles are read live; an in-place structural
 // edit (a child added to a node of the same slice) shows only after a
-// DataVersion change, and the steady state reuses the flattened rows.
-func TestTreeDataVersionInPlace(t *testing.T) {
+// SignalVersion change, and the steady state reuses the flattened rows.
+func TestTreeSignalVersionInPlace(t *testing.T) {
 	nodes := NewSignal(treeCacheNodes(40, 3))
 	exp := NewSignal[[]string]([]string{"g0"})
-	ver := NewSignal(0)
 	var w *TreeW
 	d := NewDriver(func(c *Context) {
-		Column(c, func() { w = Tree(c, nodes.Get(c)).Expanded(exp).Height(300).DataVersion(ver.Get(c)).Show() }, layout.W(360))
+		Column(c, func() { w = Tree(c, nodes.Get(c)).Expanded(exp).Height(300).Show() }, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
-	rows := &w.st.vc.rows[0]
+	rows := w.view.flat
 	d.Frame()
 	d.Frame()
-	if &w.st.vc.rows[0] != rows {
+	if w.view.flat != rows {
 		t.Fatal("steady frames flattened the rows again")
 	}
 	nodes.Peek()[0].Children[1].Title = "renamed leaf"
-	nodes.Set(nodes.Peek())
+	nodes.Notify()
 	d.Frame()
 	if _, ok := d.Find("renamed leaf"); !ok {
 		t.Fatal("an in-place title edit is not shown (titles are read live)")
 	}
 	nodes.Peek()[0].Children = append(nodes.Peek()[0].Children, TreeNode{Key: "g0-new", Title: "added leaf"})
-	nodes.Set(nodes.Peek())
-	d.Frame()
-	if _, ok := d.Find("added leaf"); ok {
-		t.Fatal("without a DataVersion change the cached rows changed (documented: they stay)")
-	}
-	ver.Set(1)
+	nodes.Notify()
 	d.Frame()
 	if _, ok := d.Find("added leaf"); !ok {
-		t.Fatal("DataVersion change: the child added in place is not shown")
+		t.Fatal("SignalVersion change: the child added in place is not shown")
 	}
-	// A new slice needs no DataVersion change.
+	// A new slice needs no SignalVersion change.
 	nodes.Set(append([]TreeNode{{Key: "top", Title: "new top"}}, nodes.Peek()...))
 	d.Frame()
 	if _, ok := d.Find("new top"); !ok {
@@ -184,15 +180,14 @@ func TestTreeDataVersionInPlace(t *testing.T) {
 	}
 }
 
-// TestTreeDataVersionFilterRename: under Filter, a title renamed in place
-// to match joins the filtered rows after a DataVersion change.
-func TestTreeDataVersionFilterRename(t *testing.T) {
+// TestTreeSignalVersionFilterRename: under Filter, a title renamed in place
+// to match joins the filtered rows after a SignalVersion change.
+func TestTreeSignalVersionFilterRename(t *testing.T) {
 	nodes := NewSignal(treeCacheNodes(40, 10))
 	exp := NewSignal[[]string]([]string{})
-	ver := NewSignal(0)
 	d := NewDriver(func(c *Context) {
 		Column(c, func() {
-			Tree(c, nodes.Get(c)).Expanded(exp).Search("leaf 3-").Filter().Height(300).DataVersion(ver.Get(c)).Show()
+			Tree(c, nodes.Get(c)).Expanded(exp).Search("leaf 3-").Filter().Height(300).Show()
 		}, layout.W(360))
 	}, DriverOptions{Width: 400, Height: 360})
 	d.Settle()
@@ -205,26 +200,21 @@ func TestTreeDataVersionFilterRename(t *testing.T) {
 		t.Fatal("group 1 shown under the filter")
 	}
 	nodes.Peek()[1].Children[0].Title = "leaf 3-x renamed"
-	nodes.Set(nodes.Peek())
-	d.Frame()
-	if _, ok := d.Find("leaf 3-x renamed"); ok {
-		t.Fatal("without a DataVersion change the filter changed (documented: it stays)")
-	}
-	ver.Set(1)
+	nodes.Notify()
 	d.Frame()
 	if _, ok := d.Find("leaf 3-x renamed"); !ok {
-		t.Fatal("DataVersion change: the renamed match did not join the filtered rows")
+		t.Fatal("SignalVersion change: the renamed match did not join the filtered rows")
 	}
 }
 
-// TestTreeDataVersionNeedsHeight: without Height, DataVersion changes
+// TestTreeSignalVersionNeedsHeight: without Height, SignalVersion changes
 // nothing (no cache).
-func TestTreeDataVersionNeedsHeight(t *testing.T) {
-	nodes := treeCacheNodes(3, 3)
+func TestTreeSignalVersionNeedsHeight(t *testing.T) {
+	nodes := NewSignal(treeCacheNodes(3, 3))
 	var w *TreeW
-	d := driver(func(c *Context) { w = Tree(c, nodes).DataVersion(1).Show() })
+	d := driver(func(c *Context) { w = Tree(c, nodes.Get(c)).Show() })
 	d.Settle()
 	if w.st.vc.dataOK || w.index != nil {
-		t.Fatal("DataVersion without Height used the cache")
+		t.Fatal("SignalVersion without Height used the cache")
 	}
 }
