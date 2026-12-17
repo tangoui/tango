@@ -1,0 +1,220 @@
+package reactive
+
+import (
+	"cmp"
+	"slices"
+)
+
+type flatRow[K comparable, V any] struct {
+	Key         K
+	Val         V
+	Depth       int
+	HasChildren bool
+}
+
+func newFlatten[K comparable, V any](tree *childTree[K, V], expanded *CollectionSource[K, struct{}]) ViewInput[K, flatRow[K, V]] {
+	return newOperator(tree.events, func() transformer[K, struct{}, K, flatRow[K, V]] {
+		s := &flattenState[K, V]{tree: tree, expanded: expanded}
+		return transformer[K, struct{}, K, flatRow[K, V]]{build: s.rebuild, apply: s.apply, poll: s.poll, close: s.close}
+	})
+}
+
+type flattenState[K comparable, V any] struct {
+	tree              *childTree[K, V]
+	expanded          *CollectionSource[K, struct{}]
+	expansionCursor   *Cursor[K]
+	expansionEdits    []Change[K]
+	current, previous Snapshot[K, struct{}]
+}
+
+func (s *flattenState[K, V]) poll(g *Graph) (bool, bool) {
+	s.current = s.expanded.View(g)
+	if s.expansionCursor == nil {
+		s.expansionCursor = s.expanded.NewCursor(g)
+	}
+	edits, reset := s.expansionCursor.Next()
+	s.expansionEdits = edits
+	for _, edit := range edits {
+		if edit.Kind == Reset {
+			return true, true
+		}
+	}
+	return len(edits) != 0, reset
+}
+
+func (s *flattenState[K, V]) close() {
+	if s.expansionCursor != nil {
+		s.expansionCursor.Close()
+	}
+}
+
+func (s *flattenState[K, V]) rebuild(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatRow[K, V]]) {
+	defer func() { s.previous = s.current }()
+	state := s.tree.state(g)
+	var rows []opEntry[K, flatRow[K, V]]
+	s.appendBranch(state, state.branches[treeParent[K]{}], 0, &rows)
+	out.tree.measure = func(row opEntry[K, flatRow[K, V]]) weightPair {
+		return weightPair{total: int32(row.val.Depth + 1)}
+	}
+	out.tree.combine = func(left, own, right weightPair) weightPair {
+		if left.total != 0 {
+			own.total = min(own.total, left.total)
+		}
+		if right.total != 0 {
+			own.total = min(own.total, right.total)
+		}
+		return own
+	}
+	out.load(rows)
+}
+
+func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatRow[K, V]], edits []Change[K]) {
+	defer func() { s.previous = s.current }()
+	state := s.tree.state(g)
+	if len(s.expansionEdits) == 0 && len(edits) == 1 && edits[0].Kind == Updated {
+		s.updateRow(out, state, edits[0].Key)
+		return
+	}
+	var candidates []K
+	structural := make(map[K]struct{})
+	for _, edit := range edits {
+		if edit.Kind == Updated {
+			continue
+		}
+		k := edit.Key
+		if _, seen := structural[k]; seen {
+			continue
+		}
+		structural[k] = struct{}{}
+		if at := out.IndexOf(k); at >= 0 {
+			out.removeRange(at, subtreeEnd(out, at))
+		}
+		if state.row(k) != nil {
+			candidates = append(candidates, k)
+		}
+	}
+
+	expansion := make(map[K]bool)
+	for _, edit := range s.expansionEdits {
+		if edit.Kind != Inserted && edit.Kind != Removed {
+			continue
+		}
+		k := edit.Key
+		_, old := s.previous.Get(k)
+		_, open := s.current.Get(k)
+		if old != open {
+			expansion[k] = open
+		}
+	}
+	for k, open := range expansion {
+		if !open {
+			if at := out.IndexOf(k); at >= 0 {
+				out.removeRange(at+1, subtreeEnd(out, at))
+			}
+		}
+	}
+	var opens []K
+	for k, open := range expansion {
+		if open && out.index[k] != 0 {
+			opens = append(opens, k)
+		}
+	}
+	var rows []opEntry[K, flatRow[K, V]]
+	for _, k := range opens {
+		at := out.IndexOf(k)
+		_, row := out.At(at)
+		rows = rows[:0]
+		s.appendBranch(state, state.children(k), row.Depth+1, &rows)
+		out.splice(at+1, rows)
+	}
+
+	slices.SortFunc(candidates, func(a, b K) int { return cmp.Compare(state.order.label(a), state.order.label(b)) })
+	for _, k := range candidates {
+		if out.index[k] != 0 {
+			continue
+		}
+		r := state.row(k)
+		depth, at := 0, 0
+		if r.destination.present {
+			p := r.destination.key
+			parentAt := out.IndexOf(p)
+			_, open := s.current.Get(p)
+			if parentAt < 0 || !open {
+				continue
+			}
+			_, parentRow := out.At(parentAt)
+			depth, at = parentRow.Depth+1, parentAt+1
+		}
+		if local := r.bucket.IndexOf(k); local > 0 {
+			previous := out.IndexOf(r.bucket.KeyAt(local - 1))
+			at = subtreeEnd(out, previous)
+		}
+		rows = rows[:0]
+		v, _ := r.bucket.Get(k)
+		s.appendRow(state, k, v, depth, &rows)
+		out.splice(at, rows)
+	}
+	for _, edit := range edits {
+		if edit.Kind == Updated {
+			s.updateRow(out, state, edit.Key)
+		}
+	}
+}
+
+func (s *flattenState[K, V]) updateRow(out *opStore[K, flatRow[K, V]], state *treeState[K, V], k K) {
+	row, shown := out.Get(k)
+	if !shown {
+		return
+	}
+	r := state.row(k)
+	row.Val, _ = r.bucket.Get(k)
+	row.HasChildren = state.hasChildren(k)
+	out.update(k, row)
+}
+
+func (s *treeState[K, V]) hasChildren(k K) bool {
+	children := s.children(k)
+	return children != nil && children.Len() != 0
+}
+
+func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *opStore[K, V], depth int, rows *[]opEntry[K, flatRow[K, V]]) {
+	if branch == nil {
+		return
+	}
+	branch.Range(0, branch.Len(), func(_ int, k K, v V) bool {
+		s.appendRow(state, k, v, depth, rows)
+		return true
+	})
+}
+
+func (s *flattenState[K, V]) appendRow(state *treeState[K, V], k K, v V, depth int, rows *[]opEntry[K, flatRow[K, V]]) {
+	*rows = append(*rows, opEntry[K, flatRow[K, V]]{k, flatRow[K, V]{k, v, depth, state.hasChildren(k)}})
+	if _, open := s.current.Get(k); open {
+		s.appendBranch(state, state.children(k), depth+1, rows)
+	}
+}
+
+func subtreeEnd[K comparable, V any](out *opStore[K, flatRow[K, V]], at int) int {
+	_, row := out.At(at)
+	t := &out.tree
+	end := firstAtDepth(t, t.root, 0, at+1, int32(row.Depth+1))
+	if end < 0 {
+		return out.Len()
+	}
+	return end
+}
+
+func firstAtDepth[K comparable, V any](t *orderTree[opEntry[K, flatRow[K, V]]], id int32, base, start int, depth int32) int {
+	if id == 0 || base+t.size(id) <= start || t.weights[id].total > depth {
+		return -1
+	}
+	n := &t.nodes[id]
+	at := base + t.size(n.left)
+	if first := firstAtDepth(t, n.left, base, start, depth); first >= 0 {
+		return first
+	}
+	if at >= start && int32(n.item.val.Depth+1) <= depth {
+		return at
+	}
+	return firstAtDepth(t, n.right, at+1, start, depth)
+}

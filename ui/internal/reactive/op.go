@@ -83,6 +83,8 @@ func ReadRange[K comparable, V any](g *Graph, input ViewInput[K, V], from, to in
 
 type transformer[K comparable, V any, L comparable, W any] struct {
 	state any
+	poll  func(*Graph) (changed, reset bool)
+	close func()
 	build func(*Graph, viewReader[K, V], *opStore[L, W])
 	apply func(*Graph, viewReader[K, V], *opStore[L, W], []Change[K])
 }
@@ -193,8 +195,15 @@ func (n *operatorInstance[K, V, L, W]) evaluate() {
 		n.input = src.cursor()
 	}
 	var edits []Change[K]
-	var reset bool
-	g.withObserver(&n.upstream, func() { edits, reset = n.input.Next() })
+	var reset, extra bool
+	g.withObserver(&n.upstream, func() {
+		edits, reset = n.input.Next()
+		if n.transformer.poll != nil {
+			var extraReset bool
+			extra, extraReset = n.transformer.poll(g)
+			reset = reset || extraReset
+		}
+	})
 	for _, edit := range edits {
 		if edit.Kind == Reset {
 			reset = true
@@ -207,7 +216,7 @@ func (n *operatorInstance[K, V, L, W]) evaluate() {
 		n.out.reset()
 		clear(n.callbacks.uniqueSources)
 		g.withObserver(&n.callbacks, func() { n.transformer.build(g, src.view(), &n.out) })
-	case len(edits) != 0:
+	case len(edits) != 0 || extra:
 		// Incremental updates can encounter new dependencies without
 		// re-reading the dependencies of unchanged rows.
 		g.withMoreSources(&n.callbacks, func() { n.transformer.apply(g, src.view(), &n.out, edits) })
@@ -228,5 +237,8 @@ func (op *operator[K, V, L, W]) release(g *Graph) {
 	g.dispose(&n.upstream)
 	if n.input != nil {
 		n.input.Close()
+	}
+	if n.transformer.close != nil {
+		n.transformer.close()
 	}
 }

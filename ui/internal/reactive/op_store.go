@@ -7,6 +7,7 @@ type orderTree[T any] struct {
 	root    int32
 	free    int32
 	measure func(T) weightPair
+	combine func(weightPair, weightPair, weightPair) weightPair
 	weights []weightPair
 }
 
@@ -189,7 +190,12 @@ func (t *orderTree[T]) recount(i int32) {
 	n.size = int32(t.size(n.left)+t.size(n.right)) + 1
 	n.height = max(t.height(n.left), t.height(n.right)) + 1
 	if t.measure != nil {
-		t.weights[i] = t.weights[n.left].add(t.measure(n.item)).add(t.weights[n.right])
+		left, own, right := t.weights[n.left], t.measure(n.item), t.weights[n.right]
+		if t.combine == nil {
+			t.weights[i] = left.add(own).add(right)
+		} else {
+			t.weights[i] = t.combine(left, own, right)
+		}
 	}
 }
 
