@@ -32,10 +32,11 @@ type collectionItem[K comparable, V any] struct {
 
 // Snapshot is an immutable version of a collection.
 type Snapshot[K comparable, V any] struct {
-	seq     pcoll.Order[collectionItem[K, V]]
-	index   pcoll.RefMap[K, pcoll.LeafID]
-	version uint64
-	end     uint64 // Offset after this version's last change.
+	seq          pcoll.Order[collectionItem[K, V]]
+	index        pcoll.RefMap[K, pcoll.LeafID]
+	version      uint64
+	orderVersion uint64
+	end          uint64 // Offset after this version's last change.
 }
 
 func (s Snapshot[K, V]) Len() int        { return s.seq.Len() }
@@ -152,6 +153,10 @@ func (s *CollectionSource[K, V]) write(f func(*CollectionBatch[K, V])) {
 		b.snapshot.index = b.index.Freeze()
 	}
 	b.snapshot.version = s.latest.version + 1
+	b.snapshot.orderVersion = s.latest.orderVersion
+	if b.structural {
+		b.snapshot.orderVersion++
+	}
 	b.snapshot.end = s.latest.end + uint64(b.count)
 	s.latest = b.snapshot
 	oldEnd := s.log.end()
@@ -178,13 +183,14 @@ func (s *CollectionSource[K, V]) write(f func(*CollectionBatch[K, V])) {
 
 // CollectionBatch accumulates an ordered group of edits during Batch.
 type CollectionBatch[K comparable, V any] struct {
-	snapshot Snapshot[K, V]
-	order    pcoll.OrderEditor[collectionItem[K, V]]
-	index    *pcoll.RefMapEditor[K, pcoll.LeafID]
-	first    Change[K]
-	more     []Change[K]
-	count    int
-	active   bool
+	snapshot   Snapshot[K, V]
+	order      pcoll.OrderEditor[collectionItem[K, V]]
+	index      *pcoll.RefMapEditor[K, pcoll.LeafID]
+	first      Change[K]
+	more       []Change[K]
+	count      int
+	active     bool
+	structural bool
 }
 
 func (b *CollectionBatch[K, V]) check() {
@@ -193,6 +199,7 @@ func (b *CollectionBatch[K, V]) check() {
 	}
 }
 func (b *CollectionBatch[K, V]) record(change Change[K]) {
+	b.structural = b.structural || change.Kind != Updated
 	if b.count == 0 {
 		b.first = change
 	} else {
@@ -327,7 +334,22 @@ func (l *changeLog[K]) discardTo(to uint64) {
 	}
 }
 
-type logReader struct{ next uint64 }
+type logReader struct {
+	next      uint64
+	orderOnly bool
+}
+
+func advanceOrderReaders(readers map[*logReader]struct{}, from, to uint64) {
+	for reader := range readers {
+		if reader.orderOnly && reader.next == from {
+			reader.next = to
+		}
+	}
+}
+
+func orderChanges[K comparable](changes []Change[K]) []Change[K] {
+	return slices.DeleteFunc(changes, func(change Change[K]) bool { return change.Kind == Updated })
+}
 
 // Cursor consumes changes independently of other readers. Close releases
 // its position in the log when the consumer is unmounted.
@@ -340,8 +362,7 @@ type Cursor[K comparable] struct {
 // must rebuild from the current snapshot before applying further changes.
 func (c *Cursor[K]) Next() (changes []Change[K], reset bool) { return c.next(readChanges) }
 
-// NextOrder consumes the same edits as Next and tracks changes to the
-// sequence of keys. Value-only edits leave the reader clean.
+// NextOrder consumes structural edits and tracks the sequence of keys.
 func (c *Cursor[K]) NextOrder() ([]Change[K], bool) { return c.next(readOrder) }
 
 func (c *Cursor[K]) Close() { c.close() }
@@ -459,6 +480,9 @@ func (s *CollectionSource[K, V]) refresh(m *collectionMirror[K, V]) {
 	previous := m.snapshot
 	s.mu.Lock()
 	m.snapshot = s.latest
+	if m.snapshot.orderVersion == previous.orderVersion {
+		advanceOrderReaders(m.cursors, previous.end, m.snapshot.end)
+	}
 	changes, reset := s.readLog(m.reader, m.snapshot.end, m.scratch)
 	m.queued = false
 	s.trimLog()
@@ -507,7 +531,11 @@ func (s *CollectionSource[K, V]) NewCursor(g *Graph) *Cursor[K] {
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		r.orderOnly = kind == readOrder
 		changes, reset := s.readLog(r, m.snapshot.end, nil)
+		if r.orderOnly {
+			changes = orderChanges(changes)
+		}
 		s.trimLog()
 		return changes, reset
 	}, close: func() {

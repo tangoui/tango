@@ -104,7 +104,8 @@ func TreeSelect(c *Context, val *Signal[string], nodes []TreeSelectNode) *TreeSe
 }
 
 // TreeSelectOf binds a selector to a keyed tree. A nil expansion
-// collection keeps expansion local to the selector.
+// collection keeps expansion local to the selector. Trees built with
+// Children offer direct keyed label lookup.
 func TreeSelectOf(c *Context, val *Signal[string], tree TreeView[string, TreeSelectNode], expanded *Collection[string, struct{}]) *TreeSelectW {
 	w := TreeSelect(c, val, nil)
 	w.st.view.use(tree, expanded)

@@ -12,16 +12,19 @@ import (
 // listVirtState is the retained state of a virtual List, keyed by its
 // viewport.
 type listVirtState struct {
-	key     listVirtKey
-	keys    []any           // RowKeys in the order of the height table
-	hs      []float32       // unit heights (item rows, or grid rows plus their margin)
-	offs    []float64       // prefix sums of hs, len units+1
-	byKey   map[any]float32 // measured unit heights by RowKey (margin excluded)
-	byIdx   map[int]float32 // measured unit heights by first item (no RowKey)
-	built   []listBuilt     // units built by the last build
-	laidOut bool            // built matches the last frame's rectangles
-	keep    int             // unit that held the focus at the end of the last build (-1 none)
-	kept    any             // its key
+	anchor             any
+	anchorSet          bool
+	anchorOff, lastOff float64
+	key                listVirtKey
+	keys               []any           // RowKeys in the order of the height table
+	hs                 []float32       // unit heights (item rows, or grid rows plus their margin)
+	offs               []float64       // prefix sums of hs, len units+1
+	byKey              map[any]float32 // measured unit heights by RowKey (margin excluded)
+	byIdx              map[int]float32 // measured unit heights by first item (no RowKey)
+	built              []listBuilt     // units built by the last build
+	laidOut            bool            // built matches the last frame's rectangles
+	keep               int             // unit that held the focus at the end of the last build (-1 none)
+	kept               any             // its key
 
 	pending       listScroll // last ScrollToKey (re-applied while heights settle)
 	pendingFrames int
@@ -122,6 +125,11 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 	}
 
 	view = fillViewH(sb, w.height)
+	if w.rows != nil && st.anchorSet && !w.req.set && st.pendingFrames == 0 && sb.s.off.Y == st.lastOff {
+		if i := w.findKey(st.anchor, a, b); i >= 0 {
+			sb.s.off.Y = win.top((i-a)/cols) + st.anchorOff
+		}
+	}
 	w.applyScroll(st, sb, a, b, cols, top, win.top(m), view)
 	keep := -1
 	if st.keep >= 0 && st.keep < m && w.keyOf(first(st.keep)) == st.kept {
@@ -133,7 +141,11 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 		var nd *node
 		i := first(u)
 		if w.grid > 0 {
-			Key(c, listGridRow{i}, func() { nd = w.gridRow(i, b, cols, fn) })
+			key := any(listGridRow{i})
+			if w.rows != nil {
+				key = w.keyOf(i)
+			}
+			Key(c, key, func() { nd = w.gridRow(i, b, cols, fn) })
 		} else {
 			nd = w.itemRow(i, fn, i == b-1, after)
 		}
@@ -141,6 +153,22 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 		nodes = append(nodes, nd)
 		return nd
 	})
+	if w.rows != nil {
+		st.anchorSet = m > 0
+		st.lastOff = sb.s.off.Y
+		if st.anchorSet {
+			lo, hi := 0, m
+			for lo+1 < hi {
+				mid := (lo + hi) / 2
+				if win.top(mid) <= st.lastOff {
+					lo = mid
+				} else {
+					hi = mid
+				}
+			}
+			st.anchor, st.anchorOff = w.keyOf(first(lo)), st.lastOff-win.top(lo)
+		}
+	}
 	st.keep, st.kept = -1, nil
 	for j, nd := range nodes {
 		if c.focusWithin(nd) {

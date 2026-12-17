@@ -64,3 +64,31 @@ func TestFilterRanksAcrossBlocks(t *testing.T) {
 		}
 	}
 }
+
+func TestOrderCursorAdvancesThroughValueOnlyRounds(t *testing.T) {
+	for _, filtered := range []bool{false, true} {
+		source := NewCollectionSource([]int{1}, []int{0})
+		var input ViewInput[int, int] = source
+		if filtered {
+			input = Filter(source, func(_ *Graph, _, _ int) bool { return true })
+		}
+		g := NewGraph(nil)
+		cursor := OpenCursor(g, input)
+		cursor.NextOrder()
+		for i := range 5000 {
+			source.Update(1, i)
+			g.Drain()
+		}
+		source.Insert(-1, 2, 0)
+		g.Drain()
+		changes, reset := cursor.NextOrder()
+		cursor.Close()
+		g.Close()
+		if reset {
+			t.Fatalf("filtered %v: value updates discarded the append history", filtered)
+		}
+		if len(changes) != 1 || changes[0].Kind != Inserted || changes[0].Key != 2 {
+			t.Fatalf("filtered %v: order changes = %v", filtered, changes)
+		}
+	}
+}

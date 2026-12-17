@@ -246,7 +246,11 @@ func (w *TransferW) virtualBody(side int, shown transferRows, dis bool) {
 	st.focusID[side] = 0
 	sb.inline(func() {
 		for i := first; i < end; i++ {
-			w.renderTransferRow(shown, i, side, dis, func(n *node, key string) {
+			chrome := transferRowLayout{virtual: true, noTab: (tab >= 0 && i != tab) || (tab < 0 && i != first)}
+			if c.a11yOn {
+				chrome.pos, chrome.size = i+1, shown.len()
+			}
+			w.renderTransferRow(shown, i, side, dis, chrome, func(n *node, key string) {
 				n.aKbd = true // arrow keys reach every item
 				if c.a11yOn {
 					pos, size := i+1, shown.len()
@@ -359,16 +363,25 @@ func tfMarkTree(nodes []TreeNode, target map[string]bool) []TreeNode {
 // treeBody builds the left list as a checkable tree.
 func (w *TransferW) treeBody(dis bool) {
 	c, st := w.c, w.st
-	targetKeys := w.target.Get(c)
+	var targetKeys []string
+	if w.view != nil {
+		targetKeys = treeExpansionKeys(c, w.view.target)
+	} else {
+		targetKeys = w.target.Get(c)
+	}
 	target := map[string]bool{}
 	for _, k := range targetKeys {
 		target[k] = true
 	}
 	nodes := tfMarkTree(w.tree, target)
 	keys := slices.Clone(targetKeys)
-	for _, it := range w.items {
-		if st.checked[0][it.Key] {
-			keys = append(keys, it.Key)
+	if w.view != nil {
+		keys = append(keys, w.Checked(0)...)
+	} else {
+		for _, it := range w.items {
+			if st.checked[0][it.Key] {
+				keys = append(keys, it.Key)
+			}
 		}
 	}
 	if !slices.Equal(st.treeKeys.Get(c), keys) {
@@ -394,7 +407,9 @@ func (w *TransferW) treeBody(dis bool) {
 					if target[it.Key] || it.Disabled {
 						continue
 					}
-					if on[it.Key] {
+					if w.view != nil {
+						w.viewCheck(0, it.Key, on[it.Key])
+					} else if on[it.Key] {
 						st.checked[0][it.Key] = true
 					} else {
 						delete(st.checked[0], it.Key)
@@ -407,7 +422,10 @@ func (w *TransferW) treeBody(dis bool) {
 				for _, k := range sel.Get(w.c) {
 					for _, it := range w.items {
 						if it.Key == k && !target[k] && !it.Disabled {
-							if st.checked[0][k] {
+							if w.view != nil {
+								_, checked := w.view.marked[0].Get(c, k)
+								w.viewCheck(0, k, !checked)
+							} else if st.checked[0][k] {
 								delete(st.checked[0], k)
 							} else {
 								st.checked[0][k] = true

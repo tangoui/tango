@@ -421,7 +421,11 @@ func (w *ListW) itemRow(i int, fn func(i int), lastRow, after bool) *node {
 	c, tk := w.c, w.tk
 	pv, ph := w.pad()
 	var row *Box
-	Key(c, i, func() {
+	key := any(i)
+	if w.rows != nil {
+		key = w.keyOf(i)
+	}
+	Key(c, key, func() {
 		var hopt []layout.Option
 		if w.itemH > 0 {
 			hopt = []layout.Option{layout.H(w.itemH)}

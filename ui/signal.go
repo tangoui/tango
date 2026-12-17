@@ -9,6 +9,11 @@ import (
 	"github.com/tangoui/tango/ui/internal/reactive"
 )
 
+type signalVersionRead struct {
+	read    func(*Context) uint64
+	version uint64
+}
+
 // Signal holds shared reactive state. Set, Update, Notify, and Peek are safe to call
 // from any goroutine. Use NewSignal to construct a Signal.
 type Signal[T any] struct {
@@ -39,6 +44,18 @@ func (s *Signal[T]) Get(c *Context) T {
 	value := s.src.Read(c.graph)
 	if s.watchSlice {
 		c.recordWidgetSlice(value, s.src, s.src.Version(c.graph))
+	}
+	if capture := c.signalCapture; capture != nil {
+		if *capture == nil {
+			*capture = make(map[any]signalVersionRead)
+		}
+		if _, seen := (*capture)[s.src]; !seen {
+			src := s.src
+			(*capture)[src] = signalVersionRead{func(c *Context) uint64 {
+				src.Read(c.graph)
+				return src.Version(c.graph)
+			}, src.Version(c.graph)}
+		}
 	}
 	return value
 }

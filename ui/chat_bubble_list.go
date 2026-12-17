@@ -25,19 +25,20 @@ type blBuilt struct {
 }
 
 type blState struct {
-	h         map[any]float32 // measured heights (gap included) by key
-	sum       float64         // of all measured heights
-	estimate  float32
-	init      bool
-	follow    bool // stick to the bottom as content grows
-	lastOff   float64
-	anchorSet bool
-	anchorKey any     // first visible message while not following
-	anchorOff float64 // viewport top minus that message's top
-	built     []blBuilt
-	keys      []any     // scratch, cleared after building the viewport
-	tops      []float64 // scratch for the unversioned path
-	wasTop    bool
+	h          map[any]float32 // measured heights (gap included) by key
+	sum        float64         // of all measured heights
+	estimate   float32
+	init       bool
+	follow     bool // stick to the bottom as content grows
+	lastOff    float64
+	anchorSet  bool
+	anchorKey  any     // first visible message while not following
+	anchorOff  float64 // viewport top minus that message's top
+	built      []blBuilt
+	keys       []any     // scratch, cleared after building the viewport
+	tops       []float64 // scratch for the unversioned path
+	wasTop     bool
+	showBottom *Signal[bool]
 }
 
 // BubbleListW is a scrolling message stream that only builds the messages
@@ -47,22 +48,24 @@ type blState struct {
 type BubbleListW struct {
 	_ [0]func()
 
-	c          *Context
-	outer      *Box
-	sb         *ScrollBox
-	st         *blState
-	z          *lazy
-	loc        *Locale
-	n          int
-	key        func(i int) string
-	item       func(i int)
-	gap, pad   float32
-	overscan   float32
-	noFollow   bool
-	toBottom   bool
-	topReached bool
-	first, end int
-	rows       collectionRowSource
+	c               *Context
+	outer           *Box
+	sb              *ScrollBox
+	st              *blState
+	z               *lazy
+	loc             *Locale
+	n               int
+	key             func(i int) string
+	item            func(i int)
+	gap, pad        float32
+	overscan        float32
+	noFollow        bool
+	toBottom        bool
+	topReached      bool
+	first, end      int
+	rows            collectionRowSource
+	paintScrollbars func(*paint.List, geom.Rect)
+	wakeBuild       func()
 }
 
 // BubbleList adds a message list of n items; key(i) must be a stable,
@@ -98,8 +101,19 @@ func bubbleList(c *Context, n int, key func(int) string, item func(int), rows co
 		b.n.setRole(a11y.RoleList).setName(w.loc.Chat.Messages).fill(w)
 		w.sb = c.finishScroll(b, nil)
 	})
+	w.paintScrollbars = w.sb.n.over
 	build := w.build
 	if rows != nil {
+		if w.st.showBottom == nil {
+			w.st.showBottom = NewSignal(false)
+		}
+		c.inlineBody(w.outer.n, func() {
+			Scope(c, "bubble-list-bottom", func() {
+				if w.st.showBottom.Get(c) {
+					w.bottomButton()
+				}
+			})
+		})
 		build = func() { Scope(c, w.sb.n.id, w.build) }
 	}
 	w.z = c.lazy(w.sb.n, build)
@@ -286,6 +300,7 @@ func (w *BubbleListW) build() {
 	s.extent.Y = total
 	st.built = st.built[:0]
 	wake := c.wakeScope()
+	w.wakeBuild = wake
 	for i := w.first; i < w.end; i++ {
 		key := keyAt(i)
 		Key(c, key, func() {
@@ -310,9 +325,8 @@ func (w *BubbleListW) build() {
 	// Layout records the overscan rows even when the viewport clips away
 	// their painters. Measure those rows before the list can go idle.
 	rows := st.built
-	paintScrollbars := w.sb.n.over
 	w.sb.n.over = func(l *paint.List, r geom.Rect) {
-		paintScrollbars(l, r)
+		w.paintScrollbars(l, r)
 		for _, row := range rows {
 			if now, laidOut := c.nextRects[row.id]; laidOut {
 				old, measured := st.h[row.key]
@@ -333,7 +347,10 @@ func (w *BubbleListW) build() {
 	if changed {
 		c.animating = true // settle the new heights next frame
 	}
-	if !st.follow && total-view-off > 1 {
+	showBottom := !st.follow && total-view-off > 1
+	if w.rows != nil {
+		st.showBottom.Set(showBottom)
+	} else if showBottom {
 		c.body(w.outer.n, w.bottomButton)
 	}
 }
@@ -380,7 +397,11 @@ func (w *BubbleListW) bottomButton() {
 			}
 			if ia.Clicked {
 				w.st.follow = true
-				c.touch()
+				if w.rows != nil && w.wakeBuild != nil {
+					w.wakeBuild()
+				} else {
+					c.touch()
+				}
 			}
 		})
 	}, layout.Abs(0, layout.Unset, 0, 12), layout.Center())

@@ -1933,6 +1933,9 @@ func (w *TreeW) handleViewKeys(keys []input.KeyEvent) {
 	}
 	at := max(0, view.flat.IndexOf(c, w.st.cursor))
 	for _, ev := range keys {
+		if !ev.Down {
+			continue
+		}
 		row := view.at(c, at)
 		n := treeNodeWithChildren(row.Key, row.Val, nil)
 		switch treeArrow(c, ev.Key) {

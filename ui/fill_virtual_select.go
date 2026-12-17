@@ -48,6 +48,7 @@ type fillVSData struct {
 // fillVSRow is a dropdown row: a group title (opt -1), an option (index
 // into the flat list) or the create row (opt -2).
 type fillVSRow struct {
+	local bool
 	key   string
 	opt   int32
 	group int32
@@ -210,6 +211,7 @@ func (w *VirtualSelectW) Multiple(vals *Signal[[]string]) *VirtualSelectW {
 // Groups replaces the options with titled groups (group titles are not
 // selectable and are skipped by the keyboard).
 func (w *VirtualSelectW) Groups(groups []VirtualOptionGroup) *VirtualSelectW {
+	w.view = nil
 	w.groups = groups
 	return w
 }
@@ -517,6 +519,9 @@ func (w *VirtualSelectW) indexedRows() []fillVSRow {
 // setSize returns the number of options in the set of row r.
 func (w *VirtualSelectW) setSize(r fillVSRow) int {
 	if w.view != nil {
+		if r.group >= 0 && int(r.group) < len(w.st.gsize) {
+			return int(w.st.gsize[r.group])
+		}
 		return w.viewSize
 	}
 	g := len(w.st.gsize) - 1
@@ -560,6 +565,9 @@ func (w *VirtualSelectW) rowOption(r fillVSRow) (Option, bool) {
 		return Option{Label: q, Value: q}, true
 	}
 	if w.view != nil {
+		if r.local {
+			return w.st.created[r.opt], true
+		}
 		option, ok := w.view.source.Get(w.c, r.key)
 		option.Value = r.key
 		return option, ok
@@ -655,11 +663,8 @@ func (w *VirtualSelectW) openAt(rows virtualSelectRows) {
 		return
 	}
 	if rows.view != nil {
-		if i := rows.view.IndexOf(w.c, cur); i >= 0 {
+		if i := rows.indexOf(w.c, cur, st.created); i >= 0 {
 			st.active = i
-			if rows.create {
-				st.active++
-			}
 		}
 		return
 	}

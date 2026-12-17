@@ -27,10 +27,24 @@ func TestTransferOfMoveOneOf100k(t *testing.T) {
 	}, DriverOptions{Width: 800, Height: 440})
 	defer d.Runner().Close()
 	d.Settle()
+	var unchanged *rscope
+	for _, hit := range d.r.c.hits {
+		if hit.label == "Item 1" {
+			unchanged = d.r.c.owner[hit.id]
+			break
+		}
+	}
+	if unchanged == nil {
+		t.Fatal("second visible item has no build scope")
+	}
+	before := unchanged.runs
 	rendered = 0
 	d.ClickLabel("Item 0")
 	if got := transfer.Checked(0); len(got) != 1 || got[0] != "0" {
 		t.Fatalf("left checks = %v", got)
+	}
+	if unchanged.runs != before {
+		t.Fatal("checking the first item rebuilt the second row")
 	}
 	if rendered > 6 {
 		t.Fatalf("checking one item rendered %d row contents", rendered)

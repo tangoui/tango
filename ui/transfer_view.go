@@ -4,24 +4,27 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/internal/reactive"
 )
 
 type transferView struct {
-	shownDisabled [2]View[string, TransferItem]
-	shownChecked  [2]*Computed[int]
-	releaseSearch [2]func()
-	releases      []func()
-	render        func(Option)
-	items         View[string, TransferItem]
-	target        *Collection[string, struct{}]
-	sides         [2]View[string, TransferItem]
-	disabled      [2]View[string, TransferItem]
-	marked        [2]*Collection[string, struct{}]
-	checked       [2]View[string, TransferItem]
-	active        [2]View[string, TransferItem]
-	shown         [2]View[string, TransferItem]
-	query         [2]*Signal[string]
+	widget                 *TransferW
+	itemOrder, targetOrder *reactive.Cursor[string]
+	shownDisabled          [2]View[string, TransferItem]
+	shownChecked           [2]*Computed[int]
+	releaseSearch          [2]func()
+	releases               []func()
+	render                 func(Option)
+	items                  View[string, TransferItem]
+	target                 *Collection[string, struct{}]
+	sides                  [2]View[string, TransferItem]
+	disabled               [2]View[string, TransferItem]
+	marked                 [2]*Collection[string, struct{}]
+	checked                [2]View[string, TransferItem]
+	active                 [2]View[string, TransferItem]
+	shown                  [2]View[string, TransferItem]
+	query                  [2]*Signal[string]
 
 	count       [2]*Computed[int]
 	checkCount  [2]*Computed[int]
@@ -56,6 +59,8 @@ func (m *transferView) use(c *Context, id ID, items View[string, TransferItem], 
 	}
 	m.release()
 	m.items, m.target = items, target
+	m.itemOrder = reactive.OpenCursor(c.graph, items.viewInput())
+	m.targetOrder = target.src.NewCursor(c.graph)
 	for side := range m.sides {
 		if m.marked[side] == nil {
 			m.marked[side] = NewCollection[string, struct{}]()
@@ -84,6 +89,11 @@ func (m *transferView) use(c *Context, id ID, items View[string, TransferItem], 
 }
 
 func (m *transferView) release() {
+	if m.itemOrder != nil {
+		m.itemOrder.Close()
+		m.targetOrder.Close()
+		m.itemOrder, m.targetOrder = nil, nil
+	}
 	for _, release := range m.releases {
 		release()
 	}
@@ -92,6 +102,42 @@ func (m *transferView) release() {
 		if release != nil {
 			release()
 			m.releaseSearch[side] = nil
+		}
+	}
+}
+
+func (m *transferView) purgeUnavailableChecks(c *Context) {
+	source, sourceReset := m.itemOrder.NextOrder()
+	target, targetReset := m.targetOrder.NextOrder()
+	for _, change := range source {
+		sourceReset = sourceReset || change.Kind == Reset
+		if change.Kind == Removed {
+			m.purgeKey(c, change.Key)
+		}
+	}
+	for _, change := range target {
+		targetReset = targetReset || change.Kind == Reset
+		if change.Kind == Inserted || change.Kind == Removed {
+			m.purgeKey(c, change.Key)
+		}
+	}
+	if sourceReset || targetReset {
+		for _, marked := range m.marked {
+			for _, entry := range marked.Peek() {
+				m.purgeKey(c, entry.Key)
+			}
+		}
+	}
+}
+
+func (m *transferView) purgeKey(c *Context, key string) {
+	_, live := m.items.Get(c, key)
+	_, atTarget := m.target.Get(c, key)
+	for side, marked := range m.marked {
+		if !live || atTarget != (side == 1) {
+			if _, checked := marked.Get(c, key); checked {
+				marked.Remove(key)
+			}
 		}
 	}
 }
@@ -197,7 +243,34 @@ func (r transferRows) indexOf(c *Context, key string) int {
 	return slices.IndexFunc(r.items[r.from:r.to], func(item TransferItem) bool { return item.Key == key })
 }
 
-func (w *TransferW) renderTransferRow(r transferRows, i, side int, disabled bool, receive func(*node, string)) {
+type transferRowLayout struct {
+	virtual, noTab bool
+	pos, size      int
+}
+
+type transferViewRow struct {
+	model            *transferView
+	items            View[string, TransferItem]
+	key              string
+	side             int
+	disabled, oneWay bool
+	layout           transferRowLayout
+}
+
+func drawTransferViewRow(c *Context, p transferViewRow) {
+	item, exists := p.items.Get(c, p.key)
+	if !exists {
+		return
+	}
+	item.Key = p.key
+	n := p.model.widget.item(p.side, item, p.disabled)
+	n.aKbd, n.noTab = p.layout.virtual, p.layout.noTab
+	if p.layout.size != 0 {
+		n.fill(semFunc(func(a *a11y.Node) { a.PosInSet, a.SetSize = p.layout.pos, p.layout.size }))
+	}
+}
+
+func (w *TransferW) renderTransferRow(r transferRows, i, side int, disabled bool, layout transferRowLayout, receive func(*node, string)) {
 	c := w.c
 	if r.view == nil {
 		item := r.at(c, i)
@@ -205,10 +278,12 @@ func (w *TransferW) renderTransferRow(r transferRows, i, side int, disabled bool
 		return
 	}
 	key := r.keyAt(c, i)
-	Scope(c, key, func() {
-		if item, ok := r.view.Get(c, key); ok {
-			item.Key = key
-			keyString(c, key, func() { receive(w.item(side, item, disabled), key) })
+	keyString(c, key, func() {
+		parent := c.cur
+		at := len(parent.kids)
+		Comp(c, drawTransferViewRow, transferViewRow{w.view, r.view, key, side, disabled, w.oneWay, layout})
+		if at < len(parent.kids) {
+			receive(parent.kids[at], key)
 		}
 	})
 }

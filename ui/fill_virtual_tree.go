@@ -1035,6 +1035,9 @@ func (w *VirtualTreeW) handleViewKeys(keys []input.KeyEvent) {
 	at := max(0, model.flat.IndexOf(c, w.st.cursor))
 	page := max(1, int(w.height/w.rowHeight()))
 	for _, event := range keys {
+		if !event.Down {
+			continue
+		}
 		row := model.at(c, at)
 		node := treeNodeWithChildren(row.Key, row.Val, nil)
 		open := model.open(c, row.Key)

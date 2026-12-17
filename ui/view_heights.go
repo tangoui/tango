@@ -22,9 +22,16 @@ func (h *viewHeights) sync(c *Context, id ID, rows collectionRowSource, n int, e
 		}
 	})
 	if rebuild || estimate != h.estimate {
+		previous := h.measured
+		h.measured = nil
 		h.index.reset(n, func(i int) float32 {
-			if len(h.measured) != 0 {
-				if height, ok := h.measured[rows.keyAt(c, i)]; ok {
+			if len(previous) != 0 {
+				key := rows.keyAt(c, i)
+				if height, ok := previous[key]; ok {
+					if h.measured == nil {
+						h.measured = make(map[any]float32)
+					}
+					h.measured[key] = height
 					return height
 				}
 			}

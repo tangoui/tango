@@ -15,10 +15,11 @@ import (
 )
 
 type fillMasonryState struct {
-	heights map[any]float32 // measured item heights (previous frames)
-	ids     map[any]ID      // item boxes of the previous build
-	ver     int             // bumped when a measured height changes
-	changes rowChanges
+	heights       map[any]float32 // measured item heights (previous frames)
+	ids           map[any]ID      // item boxes of the previous build
+	ver           int             // bumped when a measured height changes
+	changes       rowChanges
+	callbackReads map[any]signalVersionRead
 
 	// Placement cache.
 	key     fillMasonryKey
@@ -351,6 +352,10 @@ func (w *MasonryW) syncViewPlacement(cols int) {
 	key := fillMasonryKey{n: w.count, cols: cols, gv: w.gv, est: w.est, fixed: w.height != nil, pinned: w.pin != nil}
 	previous := st.key
 	previous.n = key.n
+	callbackChanged := false
+	for _, input := range st.callbackReads {
+		callbackChanged = input.read(c) != input.version || callbackChanged
+	}
 	reset := st.changes.update(c, w.stateID, w.rows, false, func(edit Change[any]) {
 		switch edit.Kind {
 		case Inserted:
@@ -377,7 +382,7 @@ func (w *MasonryW) syncViewPlacement(cols int) {
 		}
 	}
 	clear(st.ids)
-	if reset || previous != key || st.perCol == nil {
+	if reset || callbackChanged || previous != key || st.perCol == nil {
 		start = 0
 		st.perCol = make([][]int32, cols)
 		st.colH = make([]float32, cols)
@@ -405,6 +410,14 @@ func (w *MasonryW) syncViewPlacement(cols int) {
 	}
 	st.col, st.top, st.hs = st.col[:start], st.top[:start], st.hs[:start]
 	w.changed = w.changed || oldCount != w.count
+	if start == 0 {
+		clear(st.callbackReads)
+	}
+	if w.height != nil || w.pin != nil {
+		outer := c.signalCapture
+		c.signalCapture = &st.callbackReads
+		defer func() { c.signalCapture = outer }()
+	}
 	for i := start; i < w.count; i++ {
 		height := w.est
 		if w.height != nil {

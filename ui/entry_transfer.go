@@ -489,7 +489,8 @@ func (w *TransferW) build() {
 	Disabled(c, w.disabled, func() {
 		dis := w.disabled || w.n.disabled
 		if w.view != nil {
-			w.view.render = w.render
+			w.view.render, w.view.widget = w.render, w
+			w.view.purgeUnavailableChecks(c)
 			w.listBox(0, dis, nil)
 			w.buttons(dis, nil)
 			w.listBox(1, dis, nil)
@@ -836,7 +837,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		nodes := make([]*node, 0, rows.len())
 		sb := Scroll(c, func() {
 			for i := range rows.len() {
-				w.renderTransferRow(rows, i, side, dis, func(n *node, _ string) { nodes = append(nodes, n) })
+				w.renderTransferRow(rows, i, side, dis, transferRowLayout{}, func(n *node, _ string) { nodes = append(nodes, n) })
 			}
 		}, layout.Grow(1), layout.Padding(geom.Insets{Top: 4, Bottom: 4}))
 		// A multi-selectable listbox of checkable options: one Tab stop,

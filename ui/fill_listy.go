@@ -379,8 +379,11 @@ func (w *ListyW) Show() *ListyW {
 			w.sb = c.finishScroll(b, nil)
 		}
 		view := fillViewH(w.sb, w.height)
-		if viewOrder && st.anchorSet && !w.req.set && st.pendingFrames == 0 && math.Abs(w.sb.s.off.Y-st.lastOff) < 0.5 {
+		if w.rowsOf != nil && st.anchorSet && !w.req.set && st.pendingFrames == 0 && math.Abs(w.sb.s.off.Y-st.lastOff) < 0.5 {
 			if i := w.rowsOf.indexOf(c, st.anchor); i >= 0 {
+				if !viewOrder {
+					i = int(st.groupPositions[i])
+				}
 				w.sb.s.off.Y = top(i) + st.anchorOff
 			}
 		}
@@ -397,9 +400,19 @@ func (w *ListyW) Show() *ListyW {
 				w.first, w.end = 0, 0
 			}
 			w.sb.s.base.Y = top(w.first)
-			if viewOrder && n > 0 {
+			st.anchorSet = false
+			if w.rowsOf != nil && n > 0 {
 				at := max(0, find(off))
-				st.anchor, st.anchorSet, st.anchorOff = w.keyOf(at), true, off-top(at)
+				if !viewOrder && w.rows[at].item < 0 {
+					at++
+				}
+				if at < n {
+					item := at
+					if !viewOrder {
+						item = int(w.rows[at].item)
+					}
+					st.anchor, st.anchorSet, st.anchorOff = w.keyOf(item), true, off-top(at)
+				}
 			}
 			st.lastOff = off
 		} else {

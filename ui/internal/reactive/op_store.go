@@ -419,7 +419,18 @@ func (s *opStore[K, V]) publish() {
 		}
 		s.oldLen = s.Len()
 	}()
+	oldEnd := s.end
 	s.end += uint64(len(s.pending))
+	orderChanged := false
+	for _, edit := range s.pending {
+		if edit.Kind != Updated {
+			orderChanged = true
+			break
+		}
+	}
+	if !orderChanged {
+		advanceOrderReaders(s.readers, oldEnd, s.end)
+	}
 	s.trim()
 	if s.log.start < s.end {
 		for _, edit := range s.pending {
@@ -491,6 +502,7 @@ func (s *opStore[K, V]) cursor() *Cursor[K] {
 			return nil, false
 		}
 		s.track(kind, *new(K), 0)
+		r.orderOnly = kind == readOrder
 		clear(scratch)
 		from := r.next
 		r.next = s.end
@@ -500,6 +512,9 @@ func (s *opStore[K, V]) cursor() *Cursor[K] {
 		}
 		scratch = append(scratch[:0], make([]Change[K], s.end-from)...)
 		s.log.copyTo(scratch, from)
+		if r.orderOnly {
+			scratch = orderChanges(scratch)
+		}
 		s.trim()
 		return scratch, false
 	}, close: func() {

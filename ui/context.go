@@ -157,6 +157,7 @@ type Context struct {
 
 	graph                 *reactive.Graph
 	widgetSlices          widgetSliceReads
+	signalCapture         *map[any]signalVersionRead
 	rs                    *rscope
 	rootScope             *rscope
 	buildHost             *node
