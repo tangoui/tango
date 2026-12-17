@@ -392,6 +392,7 @@ pkg github.com/tangoui/tango/ui, func CheckableTag(*Context, string, *Signal[boo
 pkg github.com/tangoui/tango/ui, func CheckableTagGroup(*Context, *Signal[[]string], []Option) *CheckableTagGroupW
 pkg github.com/tangoui/tango/ui, func Checkbox(*Context, string, *Signal[bool]) *CheckboxW
 pkg github.com/tangoui/tango/ui, func CheckboxGroup(*Context, *Signal[[]string], []Option) *CheckboxGroupW
+pkg github.com/tangoui/tango/ui, func Children[K comparable, V any](View[K, V], func(K, V) (K, bool)) TreeView[K, V]
 pkg github.com/tangoui/tango/ui, func CloseContextMenu(*Context, ID)
 pkg github.com/tangoui/tango/ui, func CodeBlock(*Context, string, ...ui/layout.Option) *CodeBlockW
 pkg github.com/tangoui/tango/ui, func Col(*Context, int) *GridColW
@@ -412,6 +413,7 @@ pkg github.com/tangoui/tango/ui, func ContextMenuAt(*Context, ID, ui/geom.Point,
 pkg github.com/tangoui/tango/ui, func ContextMenuAtWith(*Context, ID, ui/geom.Point, []MenuItem, func(string), ContextMenuOptions)
 pkg github.com/tangoui/tango/ui, func ContextMenuOpen(*Context, ID) bool
 pkg github.com/tangoui/tango/ui, func Conversations(*Context, []Conversation, *Signal[string]) *ConversationsW
+pkg github.com/tangoui/tango/ui, func Count[K comparable, V any](View[K, V]) *Computed[int]
 pkg github.com/tangoui/tango/ui, func Countdown(*Context, string, time.Time) *CountdownW
 pkg github.com/tangoui/tango/ui, func Custom(*Context, func(float32, float32) ui/geom.Size, PaintFunc, ...ui/layout.Option) *Box
 pkg github.com/tangoui/tango/ui, func DatePicker(*Context, *Signal[time.Time]) *DatePickerW
@@ -437,6 +439,8 @@ pkg github.com/tangoui/tango/ui, func Empty(*Context) *EmptyW
 pkg github.com/tangoui/tango/ui, func EncodeQR(string, QRLevel) (*QRMatrix, error)
 pkg github.com/tangoui/tango/ui, func FieldSet(*Context, *FormW, ProFieldSet, ProValues)
 pkg github.com/tangoui/tango/ui, func FillLocale(*Locale, *Locale)
+pkg github.com/tangoui/tango/ui, func Filter[K comparable, V any](View[K, V], func(*Context, K, V) bool) View[K, V]
+pkg github.com/tangoui/tango/ui, func Flatten[K comparable, V any](TreeView[K, V], *Collection[K, struct{}]) View[K, FlatRow[K, V]]
 pkg github.com/tangoui/tango/ui, func Flex(*Context) *FlexW
 pkg github.com/tangoui/tango/ui, func FloatButton(*Context) *FloatButtonW
 pkg github.com/tangoui/tango/ui, func FloatButtonGroup(*Context) *FloatButtonGroupW
@@ -452,6 +456,8 @@ pkg github.com/tangoui/tango/ui, func Gap(*Context, float32)
 pkg github.com/tangoui/tango/ui, func GoValueSource(any) ValueSource
 pkg github.com/tangoui/tango/ui, func GridContent(*Context) *GridContentW
 pkg github.com/tangoui/tango/ui, func GridRow(*Context) *GridRowW
+pkg github.com/tangoui/tango/ui, func GroupByOrdered[K comparable, V any, G cmp.Ordered](View[K, V], func(K, V) G) View[G, Group[G, K, V]]
+pkg github.com/tangoui/tango/ui, func GroupBy[K comparable, V any, G comparable](View[K, V], func(K, V) G, func(G, G) int) View[G, Group[G, K, V]]
 pkg github.com/tangoui/tango/ui, func Header(*Context, func(), ...ui/layout.Option) *Box
 pkg github.com/tangoui/tango/ui, func HotkeyInput(*Context, *Signal[string]) *HotkeyInputW
 pkg github.com/tangoui/tango/ui, func HoverDelay(*Context, ID, bool, time.Duration, time.Duration) bool
@@ -485,6 +491,7 @@ pkg github.com/tangoui/tango/ui, func Locales() []*Locale
 pkg github.com/tangoui/tango/ui, func LogView(*Context, *LogBuffer, ...ui/layout.Option) *LogViewW
 pkg github.com/tangoui/tango/ui, func LoginForm(*Context) *LoginFormW
 pkg github.com/tangoui/tango/ui, func LoginFormPage(*Context) *LoginFormW
+pkg github.com/tangoui/tango/ui, func Map[K comparable, V any, W any](View[K, V], func(*Context, K, V) W) View[K, W]
 pkg github.com/tangoui/tango/ui, func Markdown(*Context, string, ...ui/layout.Option) *MarkdownW
 pkg github.com/tangoui/tango/ui, func MarkdownEditor(*Context, *Signal[string]) *MarkdownEditorW
 pkg github.com/tangoui/tango/ui, func MarkdownInsertBlock(string, int, string) (string, int, int)
@@ -603,6 +610,7 @@ pkg github.com/tangoui/tango/ui, func SkeletonImage(*Context, float32, float32, 
 pkg github.com/tangoui/tango/ui, func SkeletonInput(*Context, ControlSize, bool)
 pkg github.com/tangoui/tango/ui, func Slider(*Context, *Signal[float64], float64, float64) *SliderW
 pkg github.com/tangoui/tango/ui, func SliderRange(*Context, *Signal[float64], *Signal[float64], float64, float64) *SliderW
+pkg github.com/tangoui/tango/ui, func Sort[K comparable, V any](View[K, V], func(*Context, Entry[K, V], Entry[K, V]) int) View[K, V]
 pkg github.com/tangoui/tango/ui, func Space(*Context) *SpaceW
 pkg github.com/tangoui/tango/ui, func Spacer(*Context)
 pkg github.com/tangoui/tango/ui, func Spin(*Context) *SpinW
@@ -619,6 +627,7 @@ pkg github.com/tangoui/tango/ui, func StatusBar(*Context) *StatusBarW
 pkg github.com/tangoui/tango/ui, func StatusBarItem(*Context, string) *StatusBarItemW
 pkg github.com/tangoui/tango/ui, func Steps(*Context, []StepItem) *StepsW
 pkg github.com/tangoui/tango/ui, func StepsForm(*Context, []StepsFormStep) *StepsFormW
+pkg github.com/tangoui/tango/ui, func Sum[K comparable, V any, N int | int64 | float64](View[K, V], func(K, V) N) *Computed[N]
 pkg github.com/tangoui/tango/ui, func Switch(*Context, *Signal[bool]) *SwitchW
 pkg github.com/tangoui/tango/ui, func SwitchValue[T comparable](*Context, *Signal[T], T, T) *SwitchW
 pkg github.com/tangoui/tango/ui, func Table(*Context, []TableColumn, int) *TableW
@@ -4685,6 +4694,13 @@ pkg github.com/tangoui/tango/ui, type FileDrop struct
 pkg github.com/tangoui/tango/ui, type FileDrop struct, Paths []string
 pkg github.com/tangoui/tango/ui, type FileDrop struct, Position ui/geom.Point
 pkg github.com/tangoui/tango/ui, type FileDrop struct, noncomparable
+pkg github.com/tangoui/tango/ui, type FlatRow struct
+pkg github.com/tangoui/tango/ui, type FlatRow struct, Depth int
+pkg github.com/tangoui/tango/ui, type FlatRow struct, HasChildren bool
+pkg github.com/tangoui/tango/ui, type FlatRow struct, Key K
+pkg github.com/tangoui/tango/ui, type FlatRow struct, Val V
+pkg github.com/tangoui/tango/ui, type FlatRow struct, noncomparable
+pkg github.com/tangoui/tango/ui, type FlatRow[K comparable, V any] = ui/internal/reactive.FlatRow[K, V]
 pkg github.com/tangoui/tango/ui, type FlexW struct
 pkg github.com/tangoui/tango/ui, type FlexW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type FloatButtonGroupW struct
@@ -4744,6 +4760,9 @@ pkg github.com/tangoui/tango/ui, type GridContentW struct
 pkg github.com/tangoui/tango/ui, type GridContentW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type GridRowW struct
 pkg github.com/tangoui/tango/ui, type GridRowW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Group struct, Items View[K, V]
+pkg github.com/tangoui/tango/ui, type Group struct, Key G
+pkg github.com/tangoui/tango/ui, type Group[G comparable, K comparable, V any] struct
 pkg github.com/tangoui/tango/ui, type Host interface { OpenWindow }
 pkg github.com/tangoui/tango/ui, type Host interface, OpenWindow(WindowOptions, *Runner) (Window, error)
 pkg github.com/tangoui/tango/ui, type HotkeyInputLocale struct
@@ -5877,6 +5896,9 @@ pkg github.com/tangoui/tango/ui, type TreeSelectNode struct, Value string
 pkg github.com/tangoui/tango/ui, type TreeSelectNode struct, noncomparable
 pkg github.com/tangoui/tango/ui, type TreeSelectW struct
 pkg github.com/tangoui/tango/ui, type TreeSelectW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type TreeView interface, ChildrenOf(K) View[K, V]
+pkg github.com/tangoui/tango/ui, type TreeView interface, Roots() View[K, V]
+pkg github.com/tangoui/tango/ui, type TreeView[K comparable, V any] interface { ChildrenOf, Roots }
 pkg github.com/tangoui/tango/ui, type TreeW struct
 pkg github.com/tangoui/tango/ui, type TreeW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type Trigger uint8
@@ -5928,6 +5950,13 @@ pkg github.com/tangoui/tango/ui, type ValueSource interface, Roots() []ValueNode
 pkg github.com/tangoui/tango/ui, type VideoFit uint8
 pkg github.com/tangoui/tango/ui, type VideoW struct
 pkg github.com/tangoui/tango/ui, type VideoW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type View interface, At(*Context, int) (K, V)
+pkg github.com/tangoui/tango/ui, type View interface, Get(*Context, K) (V, bool)
+pkg github.com/tangoui/tango/ui, type View interface, IndexOf(*Context, K) int
+pkg github.com/tangoui/tango/ui, type View interface, KeyAt(*Context, int) K
+pkg github.com/tangoui/tango/ui, type View interface, Len(*Context) int
+pkg github.com/tangoui/tango/ui, type View interface, Range(*Context, int, int, func(int, K, V) bool)
+pkg github.com/tangoui/tango/ui, type View[K comparable, V any] interface { At, Get, IndexOf, KeyAt, Len, Range, unexported methods }
 pkg github.com/tangoui/tango/ui, type VirtualListW struct
 pkg github.com/tangoui/tango/ui, type VirtualListW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type VirtualOptionGroup struct

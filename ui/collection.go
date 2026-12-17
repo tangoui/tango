@@ -137,3 +137,5 @@ func (c *Collection[K, V]) Range(cx *Context, from, to int, fn func(int, K, V) b
 	}
 	c.src.View(cx.graph).Range(from, to, fn)
 }
+
+func (c *Collection[K, V]) viewInput() reactive.ViewInput[K, V] { return c.src }

@@ -6,6 +6,7 @@ import "sync"
 type Computed[T any] struct {
 	fn    func(*Graph) T
 	equal func(a, b T) bool
+	setup func(*Graph) (func(*Graph) T, func())
 
 	mu        sync.Mutex
 	instances map[*Graph]*computedNode[T]
@@ -18,6 +19,8 @@ type computedHandle interface {
 type computedNode[T any] struct {
 	node
 	value       T
+	read        func(*Graph) T
+	close       func()
 	initialized bool
 	evaluating  bool
 }
@@ -45,6 +48,11 @@ func (c *Computed[T]) create(g *Graph) *computedNode[T] {
 	}
 	n := &computedNode[T]{node: node{state: stateDirty}}
 	n.confirm = func() { c.evaluate(g, n) }
+	n.read = c.fn
+	if c.setup != nil {
+		n.read, n.close = c.setup(g)
+		n.onUnobserved = func() { c.release(g, false) }
+	}
 	c.mu.Lock()
 	if c.instances == nil {
 		c.instances = make(map[*Graph]*computedNode[T])
@@ -80,7 +88,7 @@ func (c *Computed[T]) evaluate(g *Graph, n *computedNode[T]) {
 	n.confirmSources()
 	if n.state == stateDirty {
 		var next T
-		g.withObserver(&n.node, func() { next = c.fn(g) })
+		g.withObserver(&n.node, func() { next = n.read(g) })
 		if !n.initialized || c.equal == nil || !c.equal(n.value, next) {
 			n.value = next
 			n.version++
@@ -105,6 +113,9 @@ func (c *Computed[T]) release(g *Graph, invalidate bool) {
 	}
 	g.dispose(&n.node)
 	delete(g.computeds, c)
+	if n.close != nil {
+		n.close()
+	}
 
 	c.mu.Lock()
 	delete(c.instances, g)
