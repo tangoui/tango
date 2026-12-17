@@ -129,3 +129,20 @@ func TestChildrenCycleBecomesRootsAndCanBreak(t *testing.T) {
 		t.Fatalf("restored children of 1 = %v", got)
 	}
 }
+
+func TestChildrenReportsCycleReplacingAnotherInBatch(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	src := NewCollectionSource([]int{1, 2, 3, 4}, []int{2, 1, 0, 3})
+	reports := 0
+	tree := newChildren(src, testParent, func(*Graph) { reports++ })
+	g.NewObserver(0, func() { ReadLen(g, tree.Roots()) }).Run()
+	src.Batch(func(b *CollectionBatch[int, int]) {
+		b.Update(1, 0)
+		b.Update(3, 4)
+	})
+	g.Drain()
+	if reports != 2 {
+		t.Fatalf("reports = %d, want 2", reports)
+	}
+}

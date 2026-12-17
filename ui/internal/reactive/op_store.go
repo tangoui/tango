@@ -269,6 +269,7 @@ type opEntry[K comparable, V any] struct {
 type opStore[K comparable, V any] struct {
 	tree  orderTree[opEntry[K, V]]
 	index map[K]int32
+	small bool
 	viewDeps[K]
 	readers  map[*logReader]struct{}
 	log      changeLog[K]
@@ -286,15 +287,43 @@ func (s *opStore[K, V]) At(at int) (K, V) {
 	return row.key, row.val
 }
 func (s *opStore[K, V]) KeyAt(at int) K { return s.tree.nodes[s.tree.locate(at)].item.key }
+
+// Small sibling lists use their existing arena as the index. Promote once
+// the bound is exceeded so key lookups never scan an unbounded list.
+const smallStoreLimit = 16
+
+func (s *opStore[K, V]) rowID(k K) int32 {
+	if s.index != nil || !s.small {
+		return s.index[k]
+	}
+	for i := 1; i < len(s.tree.nodes); i++ {
+		n := &s.tree.nodes[i]
+		if n.size != 0 && n.item.key == k {
+			return int32(i)
+		}
+	}
+	return 0
+}
+
+func (s *opStore[K, V]) buildIndex(size int) {
+	s.index = make(map[K]int32, size)
+	for i := 1; i < len(s.tree.nodes); i++ {
+		n := &s.tree.nodes[i]
+		if n.size != 0 {
+			s.index[n.item.key] = int32(i)
+		}
+	}
+}
+
 func (s *opStore[K, V]) Get(k K) (V, bool) {
-	if i := s.index[k]; i != 0 {
+	if i := s.rowID(k); i != 0 {
 		return s.tree.nodes[i].item.val, true
 	}
 	var zero V
 	return zero, false
 }
 func (s *opStore[K, V]) IndexOf(k K) int {
-	if i := s.index[k]; i != 0 {
+	if i := s.rowID(k); i != 0 {
 		return s.tree.rank(i)
 	}
 	return -1
@@ -313,25 +342,29 @@ func (s *opStore[K, V]) view() viewReader[K, V] { return s }
 // load initializes a store during a rebuild in linear time.
 func (s *opStore[K, V]) load(rows []opEntry[K, V]) {
 	s.tree.load(rows)
-	s.index = make(map[K]int32, len(rows))
-	for i, row := range rows {
-		s.index[row.key] = int32(i + 1)
+	if s.small && len(rows) <= smallStoreLimit {
+		s.index = nil
+	} else {
+		s.buildIndex(len(rows))
 	}
 }
 
 func (s *opStore[K, V]) insert(at int, k K, v V) {
-	if s.index == nil {
-		s.index = make(map[K]int32)
-	}
-	if k != k || s.index[k] != 0 {
+	if k != k || s.rowID(k) != 0 {
 		panic("reactive: invalid view key")
 	}
-	s.index[k] = s.tree.insert(at, opEntry[K, V]{k, v})
+	if s.index == nil && (!s.small || s.Len() == smallStoreLimit) {
+		s.buildIndex(s.Len() + 1)
+	}
+	id := s.tree.insert(at, opEntry[K, V]{k, v})
+	if s.index != nil {
+		s.index[k] = id
+	}
 	s.record(Change[K]{Kind: Inserted, Key: k, From: -1, To: at})
 }
 
 func (s *opStore[K, V]) update(k K, v V) {
-	i := s.index[k]
+	i := s.rowID(k)
 	if i == 0 {
 		panic("reactive: missing view key")
 	}
@@ -341,7 +374,7 @@ func (s *opStore[K, V]) update(k K, v V) {
 }
 
 func (s *opStore[K, V]) remove(k K) {
-	i := s.index[k]
+	i := s.rowID(k)
 	at := s.tree.rank(i)
 	s.tree.detach(at)
 	s.tree.nodes[i] = orderRow[opEntry[K, V]]{left: s.tree.free}
@@ -351,7 +384,7 @@ func (s *opStore[K, V]) remove(k K) {
 }
 
 func (s *opStore[K, V]) move(k K, to int) {
-	i := s.index[k]
+	i := s.rowID(k)
 	from := s.tree.rank(i)
 	if from == to {
 		return
@@ -480,7 +513,13 @@ func (s *opStore[K, V]) cursor() *Cursor[K] {
 }
 
 func (s *opStore[K, V]) track(kind readKind, k K, at int) {
-	if s.onRead != nil && s.graph.trackingDepth() != 0 {
+	if s.onRead != nil {
+		if s.graph.trackingDepth() == 0 {
+			if s.Len() == 0 {
+				s.idle()
+			}
+			return
+		}
 		s.onRead()
 	}
 	s.viewDeps.track(s, kind, k, at)

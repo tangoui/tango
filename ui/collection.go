@@ -85,7 +85,7 @@ func (c *Collection[K, V]) Peek() []Entry[K, V] {
 // Len reads the number of entries and tracks it during construction.
 func (c *Collection[K, V]) Len(cx *Context) int {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		return c.src.ReadLen(cx.graph)
 	}
 	return c.src.View(cx.graph).Len()
@@ -94,7 +94,7 @@ func (c *Collection[K, V]) Len(cx *Context) int {
 // At reads the entry at i and tracks its position and value during construction.
 func (c *Collection[K, V]) At(cx *Context, i int) (K, V) {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		return c.src.ReadAt(cx.graph, i)
 	}
 	return c.src.View(cx.graph).At(i)
@@ -103,7 +103,7 @@ func (c *Collection[K, V]) At(cx *Context, i int) (K, V) {
 // KeyAt reads the key at i and tracks its position during construction.
 func (c *Collection[K, V]) KeyAt(cx *Context, i int) K {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		return c.src.ReadKeyAt(cx.graph, i)
 	}
 	return c.src.View(cx.graph).KeyAt(i)
@@ -112,7 +112,7 @@ func (c *Collection[K, V]) KeyAt(cx *Context, i int) K {
 // Get reads a key's value and tracks its value and presence during construction.
 func (c *Collection[K, V]) Get(cx *Context, k K) (V, bool) {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		return c.src.ReadKey(cx.graph, k)
 	}
 	return c.src.View(cx.graph).Get(k)
@@ -121,7 +121,7 @@ func (c *Collection[K, V]) Get(cx *Context, k K) (V, bool) {
 // IndexOf reads a key's position, or -1 if absent, and tracks it during construction.
 func (c *Collection[K, V]) IndexOf(cx *Context, k K) int {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		return c.src.ReadIndexOf(cx.graph, k)
 	}
 	return c.src.View(cx.graph).IndexOf(k)
@@ -131,7 +131,7 @@ func (c *Collection[K, V]) IndexOf(cx *Context, k K) int {
 // is tracked like At during construction.
 func (c *Collection[K, V]) Range(cx *Context, from, to int, fn func(int, K, V) bool) {
 	cx.checkThread()
-	if cx.running {
+	if cx.running || cx.graph.InOperatorCallback() {
 		c.src.ReadRange(cx.graph, from, to, fn)
 		return
 	}

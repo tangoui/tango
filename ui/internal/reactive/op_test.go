@@ -154,3 +154,64 @@ func randomCollectionEdit(src *CollectionSource[int, int], rng *rand.Rand, step 
 		})
 	}
 }
+
+func TestOperatorsReleaseUntrackedRead(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	src := NewCollectionSource([]int{1}, []int{1})
+	calls := 0
+	out := newMap(src, func(_ *Graph, _ int, v int) int { calls++; return v })
+	if n := ReadLen(g, out); n != 1 {
+		t.Fatalf("length = %d", n)
+	}
+	src.Update(1, 2)
+	g.Drain()
+	if len(g.operators) != 0 || calls != 1 || len(src.cursors) != 1 {
+		t.Fatalf("operators = %d, map calls = %d, cursors = %d", len(g.operators), calls, len(src.cursors))
+	}
+}
+
+func TestOperatorRebuildPullsCallbackDependencyOnce(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	src := NewCollectionSource([]int{1, 2}, []int{10, 20})
+	config := NewCollectionSource([]int{1}, []int{5})
+	mapped := newMap(config, func(_ *Graph, _ int, v int) int { return v * 2 })
+	calls := 0
+	filter := newFilter(src, func(g *Graph, _ int, v int) bool {
+		calls++
+		minimum, _ := ReadKey(g, mapped, 1)
+		return v >= minimum
+	})
+	g.NewObserver(0, func() { ReadLen(g, filter) }).Run()
+	calls = 0
+	src.Reset([]int{1, 2}, []int{10, 20})
+	config.Update(1, 9)
+	g.Drain()
+	if n := ReadLen(g, filter); n != 1 || calls != 2 {
+		t.Fatalf("result length = %d, predicate calls = %d, want 1 and 2", n, calls)
+	}
+}
+
+func TestMapUnsubscribesReplacedInputs(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	first, next := NewSource(3, func(a, b int) bool { return a == b }), NewSource(8, func(a, b int) bool { return a == b })
+	src := NewCollectionSource([]int{1}, []*Source[int]{first})
+	calls := 0
+	out := newMap(src, func(g *Graph, _ int, v *Source[int]) int { calls++; return v.Read(g) })
+	o := g.NewObserver(0, func() { ReadLen(g, out) })
+	o.Run()
+	src.Update(1, next)
+	g.Drain()
+	first.Set(21)
+	g.Drain()
+	if calls != 2 || first.observerCount(g) != 0 {
+		t.Fatalf("calls = %d, old source readers = %d", calls, first.observerCount(g))
+	}
+	next.Set(13)
+	g.Drain()
+	if v, _ := ReadKey(g, out, 1); v != 13 || calls != 3 {
+		t.Fatalf("value = %d, calls = %d", v, calls)
+	}
+}

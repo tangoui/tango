@@ -52,16 +52,17 @@ type treeRow[K comparable, V any] struct {
 }
 
 type treeState[K comparable, V any] struct {
-	parent   func(K, V) (K, bool)
-	report   func(*Graph)
-	events   *opStore[K, struct{}]
-	source   viewReader[K, V]
-	order    orderLabels[K, *treeRow[K, V]]
-	wants    map[K]*treeRow[K, V]
-	branches map[treeParent[K]]*opStore[K, V]
-	touched  []*opStore[K, V]
-	cycles   int
-	building bool
+	parent       func(K, V) (K, bool)
+	report       func(*Graph)
+	events       *opStore[K, struct{}]
+	source       viewReader[K, V]
+	order        orderLabels[K, *treeRow[K, V]]
+	wants        map[K]*treeRow[K, V]
+	branches     map[treeParent[K]]*opStore[K, V]
+	touched      []*opStore[K, V]
+	cycleCreated bool
+	cycles       int
+	building     bool
 }
 
 func (s *treeState[K, V]) row(k K) *treeRow[K, V] {
@@ -71,7 +72,7 @@ func (s *treeState[K, V]) row(k K) *treeRow[K, V] {
 func (s *treeState[K, V]) branch(p treeParent[K]) *opStore[K, V] {
 	b := s.branches[p]
 	if b == nil {
-		b = &opStore[K, V]{}
+		b = &opStore[K, V]{small: p.present}
 		s.branches[p] = b
 		retainStore(b, s.events, func() {
 			if b.Len() == 0 && s.branches[p] == b {
@@ -147,7 +148,7 @@ func (s *treeState[K, V]) rebuild(g *Graph, in viewReader[K, V], out *opStore[K,
 
 func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, struct{}], edits []Change[K]) {
 	s.source = in
-	beforeCycles := s.cycles
+	s.cycleCreated = false
 	for _, edit := range edits {
 		k := edit.Key
 		switch edit.Kind {
@@ -195,11 +196,11 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 			s.order.move(k, edit.From, edit.To)
 			if r := s.row(k); r != nil {
 				b := r.bucket
-				from, to := b.tree.reposition(b.index[k], s.before(k))
+				from, to := b.tree.reposition(b.rowID(k), s.before(k))
 				if from != to {
 					s.touch(b)
 					b.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
-					s.emit(Moved, k)
+					s.events.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
 				}
 			}
 		}
@@ -212,7 +213,7 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 	}
 	clear(s.touched)
 	s.touched = s.touched[:0]
-	if s.cycles > beforeCycles && s.report != nil {
+	if s.cycleCreated && s.report != nil {
 		s.report(g)
 	}
 }
@@ -312,7 +313,7 @@ func (s *treeState[K, V]) changeValue(r *treeRow[K, V], v V) {
 }
 
 func (s *treeState[K, V]) emit(kind ChangeKind, k K) {
-	s.events.record(Change[K]{Kind: kind, Key: k})
+	s.events.record(Change[K]{Kind: kind, Key: k, From: -1, To: -1})
 }
 
 func (s *treeState[K, V]) touch(b *opStore[K, V]) {

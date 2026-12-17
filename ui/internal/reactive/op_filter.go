@@ -5,14 +5,16 @@ import "math/bits"
 func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V) bool) ViewInput[K, V] {
 	return newOperator(src, func() transformer[K, V, K, V] {
 		var mask filterMask
+		var deps keyDependencies[K]
 		return transformer[K, V, K, V]{
+			clearKeys: deps.clear,
 			build: func(g *Graph, in viewReader[K, V], out *opStore[K, V]) {
 				blocks := make([]maskBlock, (in.Len()+63)/64)
 				rows := make([]opEntry[K, V], 0, in.Len()/2)
 				in.Range(0, in.Len(), func(i int, k K, v V) bool {
 					block := &blocks[i/64]
 					block.size++
-					if pred(g, k, v) {
+					if evaluateForKey(g, &deps, k, func() bool { return pred(g, k, v) }) {
 						block.bits |= uint64(1) << (i % 64)
 						rows = append(rows, opEntry[K, V]{k, v})
 					}
@@ -23,7 +25,9 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 				out.load(rows)
 			},
 			apply: func(g *Graph, in viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
-				keep := cacheEditValues(len(edits), func(k K, v V) bool { return pred(g, k, v) })
+				keep := cacheEditValues(len(edits), func(k K, v V) bool {
+					return evaluateForKey(g, &deps, k, func() bool { return pred(g, k, v) })
+				})
 				for _, edit := range edits {
 					switch edit.Kind {
 					case Inserted:
@@ -34,6 +38,9 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 							out.insert(at, edit.Key, v)
 						}
 					case Removed:
+						if _, ok := in.Get(edit.Key); !ok {
+							deps.forget(g, edit.Key)
+						}
 						if mask.remove(edit.From) {
 							out.remove(edit.Key)
 						}

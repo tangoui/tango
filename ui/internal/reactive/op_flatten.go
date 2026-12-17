@@ -71,9 +71,16 @@ func (s *flattenState[K, V]) rebuild(g *Graph, _ viewReader[K, struct{}], out *o
 func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatRow[K, V]], edits []Change[K]) {
 	defer func() { s.previous = s.current }()
 	state := s.tree.state(g)
-	if len(s.expansionEdits) == 0 && len(edits) == 1 && edits[0].Kind == Updated {
-		s.updateRow(out, state, edits[0].Key)
-		return
+	if len(s.expansionEdits) == 0 && len(edits) == 1 {
+		edit := edits[0]
+		if edit.Kind == Updated {
+			s.updateRow(out, state, edit.Key)
+			return
+		}
+		if edit.Kind == Moved && edit.From >= 0 {
+			reorderSubtree(out, state, edit.Key)
+			return
+		}
 	}
 	var candidates []K
 	structural := make(map[K]struct{})
@@ -161,6 +168,24 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 	}
 }
 
+func reorderSubtree[K comparable, V any](out *opStore[K, flatRow[K, V]], state *treeState[K, V], k K) {
+	from := out.IndexOf(k)
+	if from < 0 {
+		return
+	}
+	row := state.row(k)
+	at := 0
+	if previous := row.bucket.IndexOf(k) - 1; previous >= 0 {
+		at = subtreeEnd(out, out.IndexOf(row.bucket.KeyAt(previous)))
+	} else if row.destination.present {
+		at = out.IndexOf(row.destination.key) + 1
+	}
+	end := subtreeEnd(out, from)
+	if at != from && at != end {
+		out.moveRange(from, end, at)
+	}
+}
+
 func (s *flattenState[K, V]) updateRow(out *opStore[K, flatRow[K, V]], state *treeState[K, V], k K) {
 	row, shown := out.Get(k)
 	if !shown {
@@ -217,4 +242,40 @@ func firstAtDepth[K comparable, V any](t *orderTree[opEntry[K, flatRow[K, V]]], 
 		return at
 	}
 	return firstAtDepth(t, n.right, at+1, start, depth)
+}
+
+// FlattenViews handles a tree supplied as independent views. Its dependencies
+// are the visible branches, the child counts, and the expanded keys.
+func FlattenViews[K comparable, V any](root ViewInput[K, V], children func(K) ViewInput[K, V], expanded ViewInput[K, struct{}]) ViewInput[K, FlatRow[K, V]] {
+	return newOperator(root, func() transformer[K, V, K, flatRow[K, V]] {
+		return transformer[K, V, K, flatRow[K, V]]{
+			build: func(g *Graph, _ viewReader[K, V], out *opStore[K, flatRow[K, V]]) {
+				var rows []opEntry[K, flatRow[K, V]]
+				seen := make(map[K]struct{})
+				var walk func(ViewInput[K, V], int, int)
+				walk = func(branch ViewInput[K, V], depth, length int) {
+					ReadRange(g, branch, 0, length, func(_ int, k K, v V) bool {
+						if _, exists := seen[k]; exists {
+							return true
+						}
+						seen[k] = struct{}{}
+						child := children(k)
+						count := 0
+						if child != nil {
+							count = ReadLen(g, child)
+						}
+						rows = append(rows, opEntry[K, flatRow[K, V]]{k, flatRow[K, V]{k, v, depth, count != 0}})
+						if _, open := ReadKey(g, expanded, k); open && count != 0 {
+							walk(child, depth+1, count)
+						}
+						return true
+					})
+				}
+				walk(root, 0, ReadLen(g, root))
+				out.load(rows)
+			},
+			// All effective root changes are already tracked by build.
+			apply: func(*Graph, viewReader[K, V], *opStore[K, flatRow[K, V]], []Change[K]) {},
+		}
+	})
 }

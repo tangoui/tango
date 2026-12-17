@@ -100,3 +100,29 @@ func TestFlattenSimultaneousNestedExpansion(t *testing.T) {
 		}
 	}
 }
+
+func TestFlattenSubtreeMovePreservesMappedValues(t *testing.T) {
+	const n = 1000
+	g := NewGraph(nil)
+	defer g.Close()
+	keys, vals := make([]int, n), make([]int, n)
+	for i := range keys {
+		keys[i] = i + 1
+		if i >= 2 {
+			vals[i] = 1
+		}
+	}
+	source := NewCollectionSource(keys, vals)
+	expanded := NewCollectionSource([]int{1}, []struct{}{{}})
+	flat := newFlatten(newChildren(source, testParent, nil), expanded)
+	calls := 0
+	mapped := newMap(flat, func(_ *Graph, _ int, row flatRow[int, int]) int { calls++; return row.Depth })
+	g.NewObserver(0, func() { ReadLen(g, mapped) }).Run()
+	calls = 0
+	source.Move(1, 1)
+	g.Drain()
+	got := mapped.resolve(g).view()
+	if got.KeyAt(0) != 2 || got.KeyAt(1) != 1 || got.KeyAt(2) != 3 || got.Len() != n || calls != 0 {
+		t.Fatalf("subtree move produced starting keys %d, %d, %d, len %d and %d map calls", got.KeyAt(0), got.KeyAt(1), got.KeyAt(2), got.Len(), calls)
+	}
+}

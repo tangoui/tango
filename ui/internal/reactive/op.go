@@ -72,6 +72,7 @@ func ReadRange[K comparable, V any](g *Graph, input ViewInput[K, V], from, to in
 	view := s.view()
 	if g.trackingDepth() == 0 {
 		view.Range(from, to, fn)
+		s.track(readLength, *new(K), 0)
 		return
 	}
 	view.Range(from, to, func(at int, k K, v V) bool {
@@ -82,11 +83,12 @@ func ReadRange[K comparable, V any](g *Graph, input ViewInput[K, V], from, to in
 }
 
 type transformer[K comparable, V any, L comparable, W any] struct {
-	state any
-	poll  func(*Graph) (changed, reset bool)
-	close func()
-	build func(*Graph, viewReader[K, V], *opStore[L, W])
-	apply func(*Graph, viewReader[K, V], *opStore[L, W], []Change[K])
+	clearKeys func(*Graph)
+	state     any
+	poll      func(*Graph) (changed, reset bool)
+	close     func()
+	build     func(*Graph, viewReader[K, V], *opStore[L, W])
+	apply     func(*Graph, viewReader[K, V], *opStore[L, W], []Change[K])
 }
 
 type operator[K comparable, V any, L comparable, W any] struct {
@@ -111,6 +113,7 @@ type operatorInstance[K comparable, V any, L comparable, W any] struct {
 	queued        bool
 	cleanupQueued bool
 	evaluating    bool
+	building      bool
 	rebuild       bool
 }
 
@@ -128,6 +131,9 @@ func (op *operator[K, V, L, W]) instance(g *Graph) *operatorInstance[K, V, L, W]
 		n = op.create(g)
 	}
 	n.evaluate()
+	if g.trackingDepth() == 0 && n.out.unused() {
+		n.scheduleCleanup()
+	}
 	return n
 }
 
@@ -141,7 +147,7 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 	n.refresh = n.evaluate
 	n.cleanup = func() {
 		n.cleanupQueued = false
-		if n.out.unused() {
+		if n.active && !n.evaluating && n.out.unused() {
 			op.release(g)
 		}
 	}
@@ -152,8 +158,7 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 		if len(g.stack) == 0 {
 			n.cleanup()
 		} else {
-			n.cleanupQueued = true
-			g.operatorCleanup = append(g.operatorCleanup, n.cleanup)
+			n.scheduleCleanup()
 		}
 	}
 	n.out.onIdle, n.out.idle = idle, idle
@@ -163,12 +168,26 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 			g.operatorWork = append(g.operatorWork, n.refresh)
 		}
 	}
-	n.upstream.onDirty, n.callbacks.onDirty = queue, queue
+	n.upstream.onDirty = queue
+	n.callbacks.onDirty = func() {
+		if !n.building {
+			n.callbacks.state = stateDirty
+			queue()
+		}
+	}
 	if g.operators == nil {
 		g.operators = make(map[operatorHandle]any)
 	}
 	g.operators[op] = n
 	return n
+}
+
+func (n *operatorInstance[K, V, L, W]) scheduleCleanup() {
+	if !n.cleanupQueued {
+		n.cleanupQueued = true
+		g := n.out.graph
+		g.operatorCleanup = append(g.operatorCleanup, n.cleanup)
+	}
 }
 
 func (n *operatorInstance[K, V, L, W]) evaluate() {
@@ -184,6 +203,7 @@ func (n *operatorInstance[K, V, L, W]) evaluate() {
 	finished := false
 	defer func() {
 		n.evaluating = false
+		n.building = false
 		if !finished {
 			// The cursor may have advanced and the output may contain partial
 			// edits. Recover from the pinned snapshot on the next read.
@@ -211,11 +231,23 @@ func (n *operatorInstance[K, V, L, W]) evaluate() {
 		}
 	}
 	n.callbacks.confirmSources()
+	g.operatorCallbacks++
+	defer func() { g.operatorCallbacks-- }()
 	switch {
 	case n.rebuild || reset || n.callbacks.state == stateDirty:
+		n.building = true
 		n.out.reset()
 		clear(n.callbacks.uniqueSources)
-		g.withObserver(&n.callbacks, func() { n.transformer.build(g, src.view(), &n.out) })
+		g.withObserver(&n.callbacks, func() {
+			// Clear previous row-specific edges before pulling dependencies
+			// from the new pinned input.
+			if n.transformer.clearKeys != nil {
+				n.transformer.clearKeys(g)
+			}
+			n.transformer.build(g, src.view(), &n.out)
+		})
+		n.callbacks.state = stateClean
+		n.building = false
 	case len(edits) != 0 || extra:
 		// Incremental updates can encounter new dependencies without
 		// re-reading the dependencies of unchanged rows.
@@ -237,6 +269,9 @@ func (op *operator[K, V, L, W]) release(g *Graph) {
 	g.dispose(&n.upstream)
 	if n.input != nil {
 		n.input.Close()
+	}
+	if n.transformer.clearKeys != nil {
+		n.transformer.clearKeys(g)
 	}
 	if n.transformer.close != nil {
 		n.transformer.close()

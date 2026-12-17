@@ -8,6 +8,7 @@ func (s *treeState[K, V]) link(r, p *treeRow[K, V]) {
 	if p.pathRoot() == r {
 		r.closingEdge = p
 		s.cycles++
+		s.cycleCreated = true
 		for n := p; ; n = n.parent {
 			n.cyclic = true
 			s.relocate(n)

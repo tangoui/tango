@@ -99,11 +99,23 @@ func Children[K comparable, V any](src View[K, V], parent func(k K, v V) (K, boo
 type FlatRow[K comparable, V any] = reactive.FlatRow[K, V]
 
 // Flatten lists visible rows in depth-first order. A row is visible when
-// every ancestor is in expanded. Pass a tree returned by Children and
-// create the view outside construction.
+// every ancestor is in expanded. Trees returned by Children support
+// incremental updates. Create the view outside construction.
 func Flatten[K comparable, V any](tree TreeView[K, V], expanded *Collection[K, struct{}]) View[K, FlatRow[K, V]] {
 	checkOperatorConstruction("Flatten")
-	return operatorView[K, FlatRow[K, V]]{reactive.Flatten(tree.(operatorTree[K, V]).tree, expanded.src)}
+	if t, ok := tree.(operatorTree[K, V]); ok {
+		return operatorView[K, FlatRow[K, V]]{reactive.Flatten(t.tree, expanded.src)}
+	}
+	return operatorView[K, FlatRow[K, V]]{reactive.FlattenViews(
+		tree.Roots().viewInput(),
+		func(k K) reactive.ViewInput[K, V] {
+			if children := tree.ChildrenOf(k); children != nil {
+				return children.viewInput()
+			}
+			return nil
+		},
+		expanded.src,
+	)}
 }
 
 // Count returns the number of rows in src. Create it outside construction.

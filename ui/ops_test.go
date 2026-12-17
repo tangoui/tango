@@ -128,3 +128,95 @@ func TestOpsTwoWindowsIndependent(t *testing.T) {
 		t.Fatalf("after closing one window values = (%d,%d), callbacks = %d", a, b, calls)
 	}
 }
+
+type externalOperatorTree struct {
+	root     View[int, int]
+	children View[int, int]
+}
+
+func (t externalOperatorTree) Roots() View[int, int] { return t.root }
+func (t externalOperatorTree) ChildrenOf(k int) View[int, int] {
+	if k == 1 {
+		return t.children
+	}
+	return nil
+}
+
+func TestFlattenAcceptsTreeView(t *testing.T) {
+	parent := NewCollection(Entry[int, int]{1, 10})
+	children := NewCollection(Entry[int, int]{2, 20})
+	tw := externalOperatorTree{parent, children}
+	expanded := NewCollection(Entry[int, struct{}]{Key: 1})
+	out := Flatten[int, int](tw, expanded)
+	var rows []FlatRow[int, int]
+	r := NewRunner(func(c *Context) {
+		rows = rows[:0]
+		out.Range(c, 0, out.Len(c), func(_ int, _ int, v FlatRow[int, int]) bool { rows = append(rows, v); return true })
+	}, RunnerOptions{})
+	defer r.Close()
+	r.build()
+	children.Insert(-1, 3, 30)
+	r.walkRound()
+	if len(rows) != 3 || rows[2] != (FlatRow[int, int]{Key: 3, Val: 30, Depth: 1}) {
+		t.Fatalf("rows after child insertion = %v", rows)
+	}
+	expanded.Remove(1)
+	r.walkRound()
+	if len(rows) != 1 || !rows[0].HasChildren {
+		t.Fatalf("rows after collapsing root = %v", rows)
+	}
+}
+
+func TestFilterTracksCollectionsReadDuringRefresh(t *testing.T) {
+	src := NewCollection(Entry[int, int]{1, 10})
+	config := NewCollection(Entry[int, int]{2, 5})
+	useConfig := NewSignal(false)
+	out := Filter(src, func(c *Context, k, v int) bool {
+		if !useConfig.Get(c) {
+			return true
+		}
+		minimum, _ := config.Get(c, 2)
+		return v >= minimum
+	})
+	var rows int
+	r := NewRunner(func(c *Context) { rows = out.Len(c) }, RunnerOptions{})
+	defer r.Close()
+	r.build()
+
+	useConfig.Set(true)
+	r.walkRound()
+	config.Update(2, 20)
+	r.walkRound()
+	if rows != 0 {
+		t.Fatalf("filtered length = %d, want 0", rows)
+	}
+}
+
+func TestSumRecoversFromFiniteOverflow(t *testing.T) {
+	src := NewCollection(Entry[int, float64]{1, math.MaxFloat64}, Entry[int, float64]{2, math.MaxFloat64})
+	sum := Sum(src, func(_ int, v float64) float64 { return v })
+	r := NewRunner(func(*Context) {}, RunnerOptions{})
+	defer r.Close()
+	if got := sum.Get(r.Context()); !math.IsInf(got, 1) {
+		t.Fatalf("overflowed sum = %g", got)
+	}
+	src.Update(2, 0)
+	r.c.graph.Drain()
+	if got := sum.Get(r.Context()); got != math.MaxFloat64 {
+		t.Fatalf("sum after overflow cleared = %g", got)
+	}
+}
+
+func TestSumWithCancellationAcrossExponentRanges(t *testing.T) {
+	src := NewCollection(Entry[int, float64]{1, 0x1p900}, Entry[int, float64]{2, -0x1p899}, Entry[int, float64]{3, -0x1p899})
+	sum := Sum(src, func(_ int, v float64) float64 { return v })
+	var got float64
+	r := NewRunner(func(c *Context) { got = sum.Get(c) }, RunnerOptions{})
+	defer r.Close()
+	r.build()
+	src.Insert(-1, 4, 1)
+	r.walkRound()
+	if got != 1 {
+		t.Fatalf("sum after cancellation = %g, want 1", got)
+	}
+}

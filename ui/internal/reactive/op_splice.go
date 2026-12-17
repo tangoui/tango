@@ -135,3 +135,32 @@ func (t *orderTree[T]) join(left, id, right int32) int32 {
 		return id
 	}
 }
+
+// moveRange rotates the earlier of two consecutive intervals past the later
+// one by splitting and joining the sequence. Only cursor consumers need
+// individual edits, and moving the shorter interval gives the same order.
+func (s *opStore[K, V]) moveRange(from, end, at int) {
+	start, middle, stop := from, end, at
+	if at < from {
+		start, middle, stop = at, from, end
+	}
+	if len(s.readers) == 0 {
+		s.record(Change[K]{Kind: Moved, From: start, To: stop - 1})
+	} else if middle-start <= stop-middle {
+		s.Range(start, middle, func(_ int, k K, _ V) bool {
+			s.record(Change[K]{Kind: Moved, Key: k, From: start, To: stop - 1})
+			return true
+		})
+	} else {
+		s.Range(middle, stop, func(i int, k K, _ V) bool {
+			s.record(Change[K]{Kind: Moved, Key: k, From: i, To: start + i - middle})
+			return true
+		})
+	}
+	t := &s.tree
+	head, rest := t.split(t.root, start)
+	left, rest := t.split(rest, middle-start)
+	right, tail := t.split(rest, stop-middle)
+	t.root = t.concatenate(t.concatenate(head, right), t.concatenate(left, tail))
+	t.nodes[t.root].parent = 0
+}

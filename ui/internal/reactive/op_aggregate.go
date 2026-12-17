@@ -1,6 +1,9 @@
 package reactive
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 func Count[K comparable, V any](src ViewInput[K, V]) *Computed[int] {
 	return &Computed[int]{equal: equalNumber[int], setup: func(*Graph) (func(*Graph) int, func()) {
@@ -27,7 +30,7 @@ type sumState[K comparable, V any, N sumNumber] struct {
 	cursor    *Cursor[K]
 	values    map[K]N
 	total     N
-	float     compensatedSum
+	float     floatSum
 	floating  bool
 	sinceScan int
 	rebuild   bool
@@ -53,7 +56,7 @@ func (s *sumState[K, V, N]) read(g *Graph) N {
 	if rebuild {
 		s.values = make(map[K]N, view.Len())
 		s.total = 0
-		s.float = compensatedSum{}
+		s.float = floatSum{}
 		s.sinceScan = 0
 		view.Range(0, view.Len(), func(_ int, k K, v V) bool {
 			n := s.fn(k, v)
@@ -116,12 +119,14 @@ func (s *sumState[K, V, N]) close() {
 	}
 }
 
-type compensatedSum struct {
-	total, correction             float64
+// floatSum accumulates finite float64 operands as a signed integer in units
+// of the smallest subnormal. 2176 bits cover even MaxInt64 maximal operands.
+type floatSum struct {
+	words                         [34]uint64
 	nan, positiveInf, negativeInf int
 }
 
-func (s *compensatedSum) add(n float64, remove bool) {
+func (s *floatSum) add(n float64, remove bool) {
 	delta := 1
 	if remove {
 		delta = -1
@@ -134,20 +139,33 @@ func (s *compensatedSum) add(n float64, remove bool) {
 	case math.IsInf(n, -1):
 		s.negativeInf += delta
 	default:
-		if remove {
-			n = -n
+		binary := math.Float64bits(n)
+		exponent := int(binary>>52) & 0x7ff
+		significand := binary & (uint64(1)<<52 - 1)
+		if exponent != 0 {
+			significand |= uint64(1) << 52
 		}
-		next := s.total + n
-		if math.Abs(s.total) >= math.Abs(n) {
-			s.correction += (s.total - next) + n
+		shift := uint(max(0, exponent-1))
+		i, offset := shift/64, shift%64
+		lo, hi := significand<<offset, significand>>(64-offset)
+		var carry uint64
+		if (binary>>63 != 0) != remove {
+			s.words[i], carry = bits.Sub64(s.words[i], lo, 0)
+			s.words[i+1], carry = bits.Sub64(s.words[i+1], hi, carry)
+			for i += 2; carry != 0 && i < uint(len(s.words)); i++ {
+				s.words[i], carry = bits.Sub64(s.words[i], 0, carry)
+			}
 		} else {
-			s.correction += (n - next) + s.total
+			s.words[i], carry = bits.Add64(s.words[i], lo, 0)
+			s.words[i+1], carry = bits.Add64(s.words[i+1], hi, carry)
+			for i += 2; carry != 0 && i < uint(len(s.words)); i++ {
+				s.words[i], carry = bits.Add64(s.words[i], 0, carry)
+			}
 		}
-		s.total = next
 	}
 }
 
-func (s *compensatedSum) value() float64 {
+func (s *floatSum) value() float64 {
 	switch {
 	case s.nan != 0 || s.positiveInf != 0 && s.negativeInf != 0:
 		return math.NaN()
@@ -155,7 +173,44 @@ func (s *compensatedSum) value() float64 {
 		return math.Inf(1)
 	case s.negativeInf != 0:
 		return math.Inf(-1)
-	default:
-		return s.total + s.correction
 	}
+	magnitude := &s.words
+	var negative [34]uint64
+	sign := s.words[len(s.words)-1]>>63 != 0
+	if sign {
+		var borrow uint64
+		for i, w := range s.words {
+			negative[i], borrow = bits.Sub64(0, w, borrow)
+		}
+		magnitude = &negative
+	}
+	top := len(magnitude) - 1
+	for top > 0 && magnitude[top] == 0 {
+		top--
+	}
+	width := top*64 + bits.Len64(magnitude[top])
+	shift := uint(max(0, width-53))
+	i, offset := shift/64, shift%64
+	result := magnitude[i] >> offset
+	if offset != 0 {
+		result |= magnitude[i+1] << (64 - offset)
+	}
+	if shift != 0 {
+		round := shift - 1
+		word, bit := round/64, round%64
+		if magnitude[word]&(uint64(1)<<bit) != 0 {
+			sticky := magnitude[word]&(uint64(1)<<bit-1) != 0
+			for j := uint(0); j < word && !sticky; j++ {
+				sticky = magnitude[j] != 0
+			}
+			if sticky || result&1 != 0 {
+				result++
+			}
+		}
+	}
+	v := math.Ldexp(float64(result), int(shift)-1074)
+	if sign {
+		return -v
+	}
+	return v
 }

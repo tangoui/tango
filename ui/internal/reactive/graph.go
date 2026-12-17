@@ -15,17 +15,19 @@ type Graph struct {
 	wake     func()
 	waking   sync.WaitGroup
 
-	batch           []func() // owner goroutine only
-	stack           []*node
-	dirtyStack      []*node
-	mirrors         map[sourceHandle]any
-	computeds       map[computedHandle]any
-	observers       map[*Observer]struct{}
-	operators       map[operatorHandle]any
-	operatorWork    []func()
-	operatorCleanup []func()
-	dirty           []*Observer
-	nextSeq         uint64
+	batch             []func() // owner goroutine only
+	stack             []*node
+	dirtyStack        []*node
+	mirrors           map[sourceHandle]any
+	computeds         map[computedHandle]any
+	observers         map[*Observer]struct{}
+	operators         map[operatorHandle]any
+	operatorWork      []func()
+	operatorCleanup   []func()
+	callbackCapture   callbackCapture
+	operatorCallbacks int
+	dirty             []*Observer
+	nextSeq           uint64
 }
 
 const (
@@ -113,6 +115,7 @@ func (g *Graph) Drain() (count int) {
 		g.inboxMu.Unlock()
 	}()
 
+	g.cleanOperators()
 	for {
 		if len(g.batch) == 0 {
 			g.inboxMu.Lock()
@@ -195,6 +198,14 @@ func (g *Graph) track(source *node) {
 	if target.disposed {
 		return
 	}
+	if capture := &g.callbackCapture; capture.owner == target {
+		capture.track(g, source)
+		return
+	}
+	g.linkSource(target, source)
+}
+
+func (g *Graph) linkSource(target, source *node) {
 	if target.uniqueSources != nil {
 		if _, seen := target.uniqueSources[source]; seen {
 			return
@@ -276,6 +287,9 @@ func (g *Graph) runOperator(work func(), remaining []func()) {
 	work()
 	finished = true
 }
+
+// InOperatorCallback reports whether a derived view is invoking its callbacks.
+func (g *Graph) InOperatorCallback() bool { return g.operatorCallbacks != 0 }
 
 func (g *Graph) trackingDepth() int {
 	return len(g.stack)
