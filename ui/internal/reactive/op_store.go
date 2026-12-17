@@ -270,6 +270,8 @@ type opStore[K comparable, V any] struct {
 	tree  orderTree[opEntry[K, V]]
 	index map[K]int32
 	small bool
+	// A filter can keep its output as a stable projection of an upstream view.
+	projection viewReader[K, V]
 	viewDeps[K]
 	readers  map[*logReader]struct{}
 	log      changeLog[K]
@@ -337,7 +339,12 @@ func (s *opStore[K, V]) Range(from, to int, fn func(int, K, V) bool) {
 	})
 }
 
-func (s *opStore[K, V]) view() viewReader[K, V] { return s }
+func (s *opStore[K, V]) view() viewReader[K, V] {
+	if s.projection != nil {
+		return s.projection
+	}
+	return s
+}
 
 // load initializes a store during a rebuild in linear time.
 func (s *opStore[K, V]) load(rows []opEntry[K, V]) {
@@ -411,13 +418,14 @@ func (s *opStore[K, V]) publish() {
 	if len(s.pending) == 0 {
 		return
 	}
+	view := s.view()
 	defer func() {
 		clear(s.pending)
 		s.pending = s.pending[:0]
 		if cap(s.pending) > 4096 {
 			s.pending = nil
 		}
-		s.oldLen = s.Len()
+		s.oldLen = view.Len()
 	}()
 	oldEnd := s.end
 	s.end += uint64(len(s.pending))
@@ -439,18 +447,18 @@ func (s *opStore[K, V]) publish() {
 	}
 	s.dirty(s.changes)
 	if s.pending[0].Kind == Reset {
-		s.invalidateAll(s)
+		s.invalidateAll(view)
 		return
 	}
-	if s.oldLen != s.Len() {
+	if s.oldLen != view.Len() {
 		s.dirty(s.length)
 	}
-	s.invalidateChanges(s, s.pending, nil)
+	s.invalidateChanges(view, s.pending, nil)
 }
 
 func (s *opStore[K, V]) trim() {
 	cutoff := s.end
-	threshold := uint64(max(4096, s.Len()/4))
+	threshold := uint64(max(4096, s.view().Len()/4))
 	for reader := range s.readers {
 		if reader.next >= s.log.start && s.end-reader.next <= threshold {
 			cutoff = min(cutoff, reader.next)
@@ -537,5 +545,5 @@ func (s *opStore[K, V]) track(kind readKind, k K, at int) {
 		}
 		s.onRead()
 	}
-	s.viewDeps.track(s, kind, k, at)
+	s.viewDeps.track(s.view(), kind, k, at)
 }

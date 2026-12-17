@@ -8,6 +8,9 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 
 // FilterMembership filters by key membership and an optional row predicate.
 func FilterMembership[K comparable, V any](src ViewInput[K, V], keys *CollectionSource[K, struct{}], member bool, pred func(*Graph, K, V) bool) ViewInput[K, V] {
+	if keys != nil && pred == nil {
+		return newMembershipView(src, keys, member)
+	}
 	return newFilterWithMembership(src, pred, keys, member)
 }
 
@@ -155,6 +158,12 @@ func (b maskBlock) weight() weightPair {
 
 type filterMask struct {
 	tree orderTree[maskBlock]
+}
+
+func (m *filterMask) rank(at int) (int, bool) {
+	i, offset, rank := m.locate(at)
+	value := m.tree.nodes[i].item.bits
+	return rank + bits.OnesCount64(value&(uint64(1)<<offset-1)), value&(uint64(1)<<offset) != 0
 }
 
 func (m *filterMask) locate(at int) (block int32, offset int, selected int) {
