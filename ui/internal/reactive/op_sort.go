@@ -61,18 +61,7 @@ func sortOne[K comparable, V any](out *opStore[K, V], order sortingOrder[K, V], 
 		out.insert(tree.lowerBound(less), k, v)
 		return
 	}
-	id := out.index[k]
-	from := tree.rank(id)
-	if (from == 0 || less(tree.nodes[tree.locate(from-1)].item)) &&
-		(from+1 == out.Len() || !less(tree.nodes[tree.locate(from+1)].item)) {
-		if edit.Kind == Updated {
-			out.update(k, v)
-		}
-		return
-	}
-	tree.detach(from)
-	to := tree.lowerBound(less)
-	tree.attach(to, id)
+	from, to := tree.reposition(out.index[k], less)
 	if edit.Kind == Updated {
 		out.update(k, v)
 	}

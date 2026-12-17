@@ -82,6 +82,7 @@ func ReadRange[K comparable, V any](g *Graph, input ViewInput[K, V], from, to in
 }
 
 type transformer[K comparable, V any, L comparable, W any] struct {
+	state any
 	build func(*Graph, viewReader[K, V], *opStore[L, W])
 	apply func(*Graph, viewReader[K, V], *opStore[L, W], []Change[K])
 }
@@ -116,12 +117,16 @@ func newOperator[K comparable, V any, L comparable, W any](src ViewInput[K, V], 
 }
 
 func (op *operator[K, V, L, W]) resolve(g *Graph) viewSource[L, W] {
+	return &op.instance(g).out
+}
+
+func (op *operator[K, V, L, W]) instance(g *Graph) *operatorInstance[K, V, L, W] {
 	n, ok := g.operators[op].(*operatorInstance[K, V, L, W])
 	if !ok {
 		n = op.create(g)
 	}
 	n.evaluate()
-	return &n.out
+	return n
 }
 
 func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
@@ -134,7 +139,7 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 	n.refresh = n.evaluate
 	n.cleanup = func() {
 		n.cleanupQueued = false
-		if n.out.viewDeps.empty() && len(n.out.readers) == 0 {
+		if n.out.unused() {
 			op.release(g)
 		}
 	}

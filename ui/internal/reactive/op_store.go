@@ -264,12 +264,14 @@ type opStore[K comparable, V any] struct {
 	tree  orderTree[opEntry[K, V]]
 	index map[K]int32
 	viewDeps[K]
-	readers map[*logReader]struct{}
-	log     changeLog[K]
-	pending []Change[K]
-	end     uint64
-	oldLen  int
-	idle    func()
+	readers  map[*logReader]struct{}
+	log      changeLog[K]
+	pending  []Change[K]
+	end      uint64
+	oldLen   int
+	idle     func()
+	onRead   func()
+	children int
 }
 
 func (s *opStore[K, V]) Len() int { return s.tree.size(s.tree.root) }
@@ -407,7 +409,38 @@ func (s *opStore[K, V]) trim() {
 	s.log.discardTo(cutoff)
 }
 
+func (s *opStore[K, V]) unused() bool {
+	return s.viewDeps.empty() && len(s.readers) == 0 && s.children == 0
+}
+
+// retainStore keeps a multi-output operator alive while a child store is in use.
+func retainStore[K comparable, V any, L comparable, W any](child *opStore[K, V], owner *opStore[L, W], unused func()) {
+	held := false
+	child.graph = owner.graph
+	child.onRead = func() {
+		if !held {
+			owner.children++
+			held = true
+		}
+	}
+	child.idle = func() {
+		if !child.unused() {
+			return
+		}
+		unused()
+		if held {
+			held = false
+			owner.children--
+			owner.idle()
+		}
+	}
+	child.onIdle = child.idle
+}
+
 func (s *opStore[K, V]) cursor() *Cursor[K] {
+	if s.onRead != nil {
+		s.onRead()
+	}
 	r := &logReader{next: s.end}
 	if s.readers == nil {
 		s.readers = make(map[*logReader]struct{})
@@ -441,5 +474,8 @@ func (s *opStore[K, V]) cursor() *Cursor[K] {
 }
 
 func (s *opStore[K, V]) track(kind readKind, k K, at int) {
+	if s.onRead != nil && s.graph.trackingDepth() != 0 {
+		s.onRead()
+	}
 	s.viewDeps.track(s, kind, k, at)
 }
