@@ -317,10 +317,10 @@ func init() {
 				perfCollBlur(r)
 			},
 			Large: func(n int) func(*Context) {
-				opts := perfCollOpts(n)
+				opts := NewSignal(perfCollOpts(n))
 				return func(c *Context) {
 					vals := fixtureSignal(c, perfCollID("multi.large"), func() []string { return nil })
-					MultiSelect(c, vals, opts).Placeholder("请选择").Width(320).Open()
+					MultiSelect(c, vals, opts.Get(c)).Placeholder("请选择").Width(320).Open()
 				}
 			},
 		},
@@ -339,10 +339,10 @@ func init() {
 				perfCollBlur(r)
 			},
 			Large: func(n int) func(*Context) {
-				opts := perfCollOpts(n)
+				opts := NewSignal(perfCollOpts(n))
 				return func(c *Context) {
 					v := fixtureSignal(c, perfCollID("vselect.large"), func() string { return "" })
-					VirtualSelect(c, v, opts).Placeholder("请选择").Width(240).Open()
+					VirtualSelect(c, v, opts.Get(c)).Placeholder("请选择").Width(240).Open()
 				}
 			},
 		},
@@ -378,10 +378,10 @@ func init() {
 				perfCollBlur(r)
 			},
 			Large: func(n int) func(*Context) {
-				opts := perfCollCascadeOpts(n)
+				opts := NewSignal(perfCollCascadeOpts(n))
 				return func(c *Context) {
 					v := fixtureSignal(c, perfCollID("cascader.large"), func() []string { return nil })
-					Cascader(c, v, opts).Placeholder("请选择").Width(240).Open()
+					Cascader(c, v, opts.Get(c)).Placeholder("请选择").Width(240).Open()
 				}
 			},
 		},
@@ -400,10 +400,10 @@ func init() {
 				perfCollBlur(r)
 			},
 			Large: func(n int) func(*Context) {
-				opts := perfCollCascadeOpts(n)
+				opts := NewSignal(perfCollCascadeOpts(n))
 				return func(c *Context) {
 					v := fixtureSignal(c, perfCollID("cascader.panel.large"), func() []string { return nil })
-					CascaderPanel(c, v, opts)
+					CascaderPanel(c, v, opts.Get(c))
 				}
 			},
 		},

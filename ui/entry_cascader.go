@@ -34,7 +34,8 @@ type casState struct {
 
 // CascaderW selects a path in a tree through cascading menus.
 type CascaderW struct {
-	_ [0]func()
+	stamp widgetSliceVersion
+	_     [0]func()
 
 	c              *Context
 	th             *theme.Theme         // ThemeFor(CompCascader)
@@ -67,12 +68,12 @@ type CascaderW struct {
 	focusID ID
 	colH    float32 // column height (0: the token's DropdownHeight)
 	virt    int     // Virtual: 0 auto (long columns), 1 always, -1 never
-	version int     // DataVersion
+
 }
 
 // Cascader adds a cascading select bound to *val (the selected value path).
 func Cascader(c *Context, val *Signal[[]string], opts []CascaderOption) *CascaderW {
-	w := &CascaderW{c: c, val: val, opts: opts, strategy: ShowParent}
+	w := &CascaderW{c: c, val: val, opts: opts, stamp: c.optionSliceVersion(opts), strategy: ShowParent}
 	w.th = c.ThemeFor(theme.CompCascader)
 	w.tk = &w.th.Components.Cascader
 	w.box = newSelector(c, "cascader")
@@ -146,18 +147,11 @@ func (w *CascaderW) MaxTagPlaceholder(fn func(omitted []string) string) *Cascade
 // rows and the row on the expanded path are built. The column keeps the
 // width, height and scroll range of the full list (its width is measured
 // once while the column's options slice, identity and length, and the
-// DataVersion stay the same: an option renamed in place does not change
+// source signal version stay the same: an option renamed in place does not change
 // the column's width until one of them changes), but options out of view
 // are not in the accessibility tree. Search results are matched and
 // measured every frame. Virtual(false) builds every row.
 func (w *CascaderW) Virtual(on bool) *CascaderW { w.virt = p2bVirtualMode(on); return w }
-
-// DataVersion tells the cascader that the options were modified in place
-// (a virtual column caches its width by slice identity, length and this
-// number): after editing options of the same slice without changing its
-// length, change v (or pass a new slice) so the widths are recomputed on
-// the next frame.
-func (w *CascaderW) DataVersion(v int) *CascaderW { w.version = v; return w }
 
 // Open forces the menus open (screenshots, tests).
 func (w *CascaderW) Open() *CascaderW { w.st.pop.open, w.forced = true, true; return w }
@@ -763,7 +757,7 @@ func (w *CascaderW) columnsView(name0 string) {
 }
 
 // casColKey identifies a column's options for its width cache: the slice,
-// the DataVersion, the selection mode (check boxes widen the rows) and the
+// the source signal version, the selection mode (check boxes widen the rows) and the
 // lazily loaded children (they decide which rows show an expand arrow).
 // p (&list[0]) keeps the caller's previous options slice reachable (not
 // collected) until the key is replaced or the column's state is dropped:
@@ -771,7 +765,7 @@ func (w *CascaderW) columnsView(name0 string) {
 type casColKey struct {
 	p      *CascaderOption
 	n      int
-	ver    int
+	ver    widgetSliceVersion
 	multi  bool
 	loaded int
 }
@@ -782,7 +776,7 @@ type casColKey struct {
 func (w *CascaderW) virtualColumn(ci int, list []CascaderOption, prefix []string, set map[string]bool, keep int, opts ...layout.Option) *ScrollBox {
 	c := w.c
 	sb := fillViewport(c, "scroll", opts)
-	key := casColKey{p: &list[0], n: len(list), ver: w.version, multi: w.multi != nil}
+	key := casColKey{p: &list[0], n: len(list), ver: w.stamp, multi: w.multi != nil}
 	if w.st.lazy != nil {
 		key.loaded = len(w.st.lazy.loaded)
 	}

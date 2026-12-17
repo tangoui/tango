@@ -208,7 +208,11 @@ func perfDisplayJSON(name string) perfFixture {
 			w.Height(320).ExpandDepth(2).ShowTypes().Query(query).Layout(layout.W(760))
 		}
 	}
-	return perfFixture{Name: name, Build: page(12), Large: page, Interact: func(r *perfRun, i int) {
+	var covers []string
+	if name == "JSONViewValue" {
+		covers = []string{"JSONViewOf"}
+	}
+	return perfFixture{Name: name, Covers: covers, Build: page(12), Large: page, Interact: func(r *perfRun, i int) {
 		q := fixtureSignal[string](r.D.r.c, hashID("perf.display.json.query"), nil)
 		// A real no-result search is reversible without retaining search's
 		// revealChain expansion, cursor and scroll side effects.
@@ -340,7 +344,7 @@ func init() {
 				i = 1
 			}
 			Image(c, perfDisplayImages(c)[i]).Size(240, 160).Fit("cover").Alt("风景 Scene")
-		}),
+		}, "ImageOf"),
 		perfDisplayFixture("QRCode", func(c *Context, changed bool) { QRCode(c, "tango:"+perfDisplayLabel(changed)).Size(160).Level("M") }),
 		perfDisplayFixture("Statistic", func(c *Context, changed bool) {
 			v := 112893.0

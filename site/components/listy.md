@@ -72,7 +72,7 @@ func groupedList(c *ui.Context) {
 
 默认会在绘制后测量行高；`EstimatedItemHeight` 是还没有测量到的行所使用的估计值。数据会插入、删除或重排时，用 `RowKey` 返回稳定键，避免行内状态跟着索引错位。
 
-条目总数不变时，如果调整了数据顺序、`RowKey` 或 `Group` 的结果，递增并传入 `DataVersion(version)`，让列表重算分组与滚动偏移。
+集合入口 `ListyOf` 按 key 保持可见位置。
 
 ```go
 type notice struct {
@@ -138,14 +138,13 @@ func navigableList(c *ui.Context) {
 
 ### 数据原地变化
 
-如果切片长度和行键数量不变，但分组或行内容在原地修改，用 `DataVersion` 递增版本号，让列表重新计算分组、偏移和缓存。
+数据量大时，用 `ListyOf` 读取带稳定 key 的视图。
 
 ```go
-var listVersion int
+var usersByID = ui.NewCollection[string, string]()
 
 func refreshedList(c *ui.Context) {
-    ui.Listy(c, len(users), func(i int) { ui.Text(c, users[i]) }).
-        DataVersion(listVersion).Show()
+    ui.ListyOf(c, usersByID, func(_ string, name string) { ui.Text(c, name) }).Show()
 }
 ```
 

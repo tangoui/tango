@@ -403,7 +403,6 @@ SelectW.AllowClear
 SelectW.AllowCreate
 SelectW.Changed
 SelectW.Created
-SelectW.DataVersion
 SelectW.Debounce
 SelectW.Disabled
 SelectW.FilterMethod

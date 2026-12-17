@@ -464,16 +464,16 @@ func init() {
 			AutoComplete(c, perfEntryString(c, "autocomplete", ""), perfEntryOptions()).Width(360)
 		}, Interact: perfEntryText,
 			Large: func(n int) func(*Context) {
-				opts := perfEntryLargeOptions(n)
+				opts := NewSignal(perfEntryLargeOptions(n))
 				return func(c *Context) {
-					AutoComplete(c, perfEntryString(c, "autocomplete.large", ""), opts).Width(360)
+					AutoComplete(c, perfEntryString(c, "autocomplete.large", ""), opts.Get(c)).Width(360)
 				}
 			}, LargeInteract: perfEntryLargeOpen},
 		perfFixture{Name: "Mentions", Build: func(c *Context) { Mentions(c, perfEntryString(c, "mentions", "@Tango"), perfEntryOptions()).Width(360) }, Interact: perfEntryText,
 			Large: func(n int) func(*Context) {
-				opts := perfEntryLargeOptions(n)
+				opts := NewSignal(perfEntryLargeOptions(n))
 				return func(c *Context) {
-					Mentions(c, perfEntryString(c, "mentions.large", "@"), opts).Width(360)
+					Mentions(c, perfEntryString(c, "mentions.large", "@"), opts.Get(c)).Width(360)
 				}
 			}, LargeInteract: perfEntryLargeOpen},
 		perfFixture{Name: "Checkbox", Build: func(c *Context) {

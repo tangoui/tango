@@ -106,9 +106,8 @@ func measuredMasonry(c *ui.Context) {
 
 `Virtual(height)` 为瀑布流建立固定视口，只构建视口附近项目；`Built()` 可用于显示本帧实际构建数量。
 
-`DataVersion(v)` 可在滚动时复用高度和列分配，跳过逐项 `ItemHeight` 和 `ItemColumn` 回调。这两个回调的结果或用于查找测量高度的 `ItemKey` 变化时，更新 `v`。Masonry 只接收条目数和回调，同数量换切片时也通过 `v` 通知布局刷新。新测量到的高度、条目数、列数和垂直间距变化会自动刷新布局。 [English API](/en/components/masonry)
+数据量大时，用 `MasonryOf` 读取集合视图。条目高度变化时，从该项起重新分列。稳定数据滚动时复用布局。 [English API](/en/components/masonry)
 
-数据上万条时请使用`DataVersion`。不传时组件每帧都要重读全部数据，10 万条每帧要几毫秒到几十毫秒；虚拟化只减少绘制的行数，省不掉这一步。
 
 `Show()` 后可用 `Assignment()` 读取每个项目所在的列。项目数量或分列结果有变化时，`LayoutChanged()` 会报告变化。
 

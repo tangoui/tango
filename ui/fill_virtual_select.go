@@ -42,7 +42,6 @@ type fillVSData struct {
 	opts, groups unsafe.Pointer
 	nOpts, nGrp  int
 	created      int
-	optionRev    int
 	version      widgetSliceVersion
 }
 
@@ -105,9 +104,9 @@ type fillVSHost struct {
 // and value handling run when a query method is called or at the end of
 // the build.
 type VirtualSelectW struct {
+	stamp    widgetSliceVersion
 	view     *virtualSelectView
 	viewSize int
-	version  int
 	_        [0]func()
 
 	c        *Context
@@ -153,7 +152,7 @@ type VirtualSelectW struct {
 //	ui.VirtualSelect(c, &city, cities).Filterable().AllowClear()
 //	ui.VirtualSelect(c, nil, opts).Multiple(&tags).MaxCount(3)
 func VirtualSelect(c *Context, val *Signal[string], opts []Option) *VirtualSelectW {
-	w := &VirtualSelectW{c: c, val: val, opts: opts, debounce: remoteDebounce}
+	w := &VirtualSelectW{c: c, val: val, opts: opts, stamp: c.optionSliceVersion(opts), debounce: remoteDebounce}
 	w.box = newSelector(c, "virtualselect")
 	w.box.placeholder = c.Locale().SelectPlaceholder
 	w.st = fillVSStateOf(c, w.box.n.id)
@@ -330,7 +329,7 @@ func (w *VirtualSelectW) ID() ID { return w.box.n.id }
 // Data caches
 
 func (w *VirtualSelectW) dataKey() fillVSData {
-	k := fillVSData{nOpts: len(w.opts), nGrp: len(w.groups), created: len(w.st.created), version: w.c.widgetSliceVersion(w.opts), optionRev: w.version}
+	k := fillVSData{nOpts: len(w.opts), nGrp: len(w.groups), created: len(w.st.created), version: w.stamp}
 	if len(w.opts) > 0 {
 		k.opts = unsafe.Pointer(&w.opts[0])
 	}

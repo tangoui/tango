@@ -27,7 +27,8 @@ type acState struct {
 
 // AutoCompleteW is a text input with a suggestion dropdown.
 type AutoCompleteW struct {
-	_ [0]func()
+	stamp widgetSliceVersion
+	_     [0]func()
 
 	c         *Context
 	in        *InputW
@@ -52,13 +53,13 @@ type AutoCompleteW struct {
 	place     Placement // dropdown placement (Ant placement, Element placement)
 	notFound  string    // text of an empty dropdown ("" = close it, as Ant)
 	virt      int       // Virtual: 0 auto (long lists), 1 always, -1 never
-	version   int       // DataVersion
+
 }
 
 // AutoComplete adds an input bound to *val that suggests opts (filtered by
 // the typed text). Picking a suggestion writes its Value.
 func AutoComplete(c *Context, val *Signal[string], opts []Option) *AutoCompleteW {
-	w := &AutoCompleteW{c: c, val: val, opts: opts, debounce: remoteDebounce}
+	w := &AutoCompleteW{c: c, val: val, opts: opts, stamp: c.optionSliceVersion(opts), debounce: remoteDebounce}
 	w.in = Input(c, val)
 	w.st = state[acState](c, hashID(w.in.box.id, "ac"), nil)
 	// Take navigation keys before the input's editor consumes them.
@@ -159,20 +160,13 @@ func (w *AutoCompleteW) NotFoundContent(s string) *AutoCompleteW { w.notFound = 
 // range of the full list, but suggestions out of view are not in the
 // accessibility tree). Labels, values and Disabled are always read live.
 // A virtual list of static options keeps which options match while the
-// options slice (identity and length), the typed text and the DataVersion
-// stay the same, and measures label widths once per slice, DataVersion and
+// options slice (identity and length), the typed text and the source signal version
+// stay the same, and measures label widths once per slice, source signal version and
 // theme: an option renamed in place (same slice, same length) does not
 // join or leave the matches, nor change the list's width, until the text,
-// the slice or the DataVersion (or the theme pointer) changes.
+// the slice or the source signal version (or the theme pointer) changes.
 // Virtual(false) builds every row.
 func (w *AutoCompleteW) Virtual(on bool) *AutoCompleteW { w.virt = p2bVirtualMode(on); return w }
-
-// DataVersion tells the autocomplete that the options slice was modified
-// in place (a virtual list caches its matches and label widths by slice
-// identity, length and this number): after editing options of the same
-// slice without changing its length, change v (or pass a new slice) so
-// the matches and the list's width are recomputed on the next frame.
-func (w *AutoCompleteW) DataVersion(v int) *AutoCompleteW { w.version = v; return w }
 
 // Open forces the dropdown open (screenshots, tests).
 func (w *AutoCompleteW) Open() *AutoCompleteW { w.st.pop.open, w.forced = true, true; return w }
@@ -195,7 +189,7 @@ func (w *AutoCompleteW) options() msView {
 		return msAll(w.opts) // already filtered by the server
 	}
 	q := strings.ToLower(w.val.Peek())
-	return w.st.filt.get(w.opts, w.val.Peek(), w.version, w.virt, func(o *Option) bool {
+	return w.st.filt.get(w.opts, w.val.Peek(), w.stamp, w.virt, func(o *Option) bool {
 		return strings.Contains(o.Label, q) || strings.Contains(strings.ToLower(o.Label), q)
 	})
 }
@@ -344,8 +338,8 @@ func (w *AutoCompleteW) dropdown(opts msView, busy bool) {
 func (w *AutoCompleteW) virtual(opts msView) msVirt {
 	v := msVirt{mode: w.virt}
 	if w.source == nil && w.remote == nil {
-		v.key = opts.key(w.val.Get(w.c), w.version)
-		tw := w.st.textW.of(w.c, w.opts, w.version)
+		v.key = opts.key(w.val.Get(w.c), w.stamp)
+		tw := w.st.textW.of(w.c, w.opts, w.stamp)
 		v.textEst = func(i int) float32 { return tw.est[opts.srcIndex(i)] }
 		v.textExact = func(i int) float32 { return tw.measure(w.opts, opts.srcIndex(i)) }
 	}

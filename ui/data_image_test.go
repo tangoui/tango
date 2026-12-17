@@ -116,7 +116,7 @@ func TestImagePlaceholderNoPreview(t *testing.T) {
 	}
 }
 
-func TestImageDataVersionRefreshesPixels(t *testing.T) {
+func TestImageOfNotifyRedraws(t *testing.T) {
 	for _, angle := range []float64{0, 45, 90} {
 		src := image.NewRGBA(image.Rect(0, 0, 20, 16))
 		set := func(c color.RGBA) {
@@ -128,10 +128,10 @@ func TestImageDataVersionRefreshesPixels(t *testing.T) {
 		}
 		red, blue := color.RGBA{R: 255, A: 255}, color.RGBA{B: 255, A: 255}
 		set(red)
-		version := 0
+		source := NewSignal[image.Image](src)
 		var w *ImageW
 		d := NewDriver(func(c *Context) {
-			w = Image(c, src).Alt("thumb").Preview(true).DataVersion(version)
+			w = ImageOf(c, source).Alt("thumb").Preview(true)
 		}, DriverOptions{Width: 400, Height: 320})
 		d.Frame()
 		if err := d.ClickLabel("thumb"); err != nil {
@@ -149,8 +149,7 @@ func TestImageDataVersionRefreshesPixels(t *testing.T) {
 		if got := d.Image().RGBAAt(preview.X, preview.Y); got != red {
 			t.Fatalf("preview at %g° before increment: got %v, want %v", angle, got, red)
 		}
-		version++
-		d.Runner().Invalidate()
+		source.Notify()
 		d.Frame()
 		if got := d.Image().RGBAAt(preview.X, preview.Y); got != blue {
 			t.Fatalf("preview at %g° after increment: got %v, want %v", angle, got, blue)

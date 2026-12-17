@@ -134,20 +134,19 @@ func page(c *ui.Context) {
 
 ### 自定义虚拟列表尺寸
 
-`ItemHeight` 设置固定选项行高，自定义行内容需要放得下。`ListHeight` 设置下拉视口的最大高度，默认 256，Element Plus 主题下为 274，单位为逻辑像素。`DataVersion` 用于原地修改选项切片后使缓存失效。
+`ItemHeight` 设置固定选项行高，自定义行内容需要放得下。`ListHeight` 设置下拉视口的最大高度，默认 256，Element Plus 主题下为 274，单位为逻辑像素。选项量大时用 `VirtualSelectOf`。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
 var (
-    manyOptions []ui.Option
-    optionsVersion int
-    chosen string
+    manyOptions = ui.NewCollection[string, ui.Option]()
+    chosen = ui.NewSignal("")
 )
 
 func page(c *ui.Context) {
-    ui.VirtualSelect(c, &chosen, manyOptions).ItemHeight(36).ListHeight(320).
-        DataVersion(optionsVersion).Placeholder("大量选项")
+    ui.VirtualSelectOf(c, chosen, manyOptions).ItemHeight(36).ListHeight(320).
+        Placeholder("大量选项")
 }
 ```
 
@@ -160,7 +159,7 @@ func page(c *ui.Context) {
 ## 注意事项
 
 - **状态**：选中的值由 `*string` 或 `*[]string` 保存；下拉打开状态、查询词和滚动位置由组件按调用位置保存。循环渲染时用 `ui.Key` 保持每个控件身份稳定。
-- **大数据量**：VirtualSelect 只构建可见行，但选项切片仍由应用持有；更新切片内容后递增 `DataVersion`，不要在每帧反复生成十万条数据。
+- **大数据量**：用 `VirtualSelectOf` 读取按值索引的选项集合。旧切片可以放入信号，原地编辑后调用 `Notify()`。
 - **远程查询**：远程回调可能延迟返回；请求完成后更新选项、关闭 loading 并调用 `c.Invalidate()`。需要避免旧请求覆盖新查询结果。
 - **无障碍**：用 `A11yLabel` 命名选择器；打开后可用方向键移动、Enter 选择、Escape 关闭，分组标题不会进入选择顺序。
 - **截图与测试**：`Open()` 和 `IsOpen()` 是强制展开与读取状态的 API，适合 gallery、截图和测试，不建议让生产界面永久强制展开。

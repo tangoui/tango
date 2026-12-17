@@ -261,7 +261,7 @@ type fillWidthCache struct {
 // a pointer to the caller's data (&src[0]) keeps that slice reachable,
 // not collected, until the key is replaced or the list's state is
 // dropped: the price of never matching a new slice that reuses the old
-// one's address. Callers include the component's DataVersion in key so
+// one's address. Callers include the source signal version in key so
 // in-place edits can refresh the width.
 func fillWidest(c *Context, id ID, key any, n int, rowW func(i int) float32) float32 {
 	st := state[fillWidthCache](c, hashID(id, "fill-widest"), nil)

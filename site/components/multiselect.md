@@ -137,20 +137,19 @@ func page(c *ui.Context) {
 
 ### 虚拟列表与数据更新
 
-当选项多于 100 项时默认会使用虚拟下拉；可用 `Virtual(true)` 强制开启，`Virtual(false)` 关闭。原地修改选项切片后递增 `DataVersion`，让缓存重新建立。
+当选项多于 100 项时默认会使用虚拟下拉；可用 `Virtual(true)` 强制开启，`Virtual(false)` 关闭。选项切片可以放入信号，原地修改后调用 `Notify()`。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
 var (
     allOptions []ui.Option
-    dataVersion int
     selected []string
 )
 
 func page(c *ui.Context) {
     ui.MultiSelect(c, &selected, allOptions).Virtual(true).
-        ListHeight(320).DataVersion(dataVersion).A11yLabel("大量选项")
+        ListHeight(320).A11yLabel("大量选项")
 }
 ```
 

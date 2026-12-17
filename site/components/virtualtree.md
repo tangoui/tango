@@ -129,13 +129,12 @@ func navigableTree(c *ui.Context) {
 
 ### 原地更新节点
 
-组件按顶层切片的身份、长度和数据版本缓存索引。原地修改键、子节点或影响过滤的字段后，递增 `DataVersion` 以重建索引和过滤结果。
+数据量大时，用 `VirtualTreeOf` 读取树视图。旧切片可以放在信号中，原地编辑后调用 `Notify()`。
 
 ```go
-var treeVersion int
 
 func updatedTree(c *ui.Context) {
-    ui.VirtualTree(c, nodes).DataVersion(treeVersion).Height(240).Show()
+    ui.VirtualTreeOf(c, nodes, nil).Height(240).Show()
 }
 ```
 

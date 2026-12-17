@@ -445,10 +445,10 @@ func (v msView) srcIndex(i int) int {
 func (v msView) at(i int) Option { return v.src[v.srcIndex(i)] }
 
 // key identifies the rows of v for the widest-row cache; q is the query
-// they matched and ver the component's DataVersion (filters cached by
+// they matched and ver the component's source signal version (filters cached by
 // msFilterCache keep their rows while the source, the query and the
 // version stay the same).
-func (v msView) key(q string, ver int) any {
+func (v msView) key(q string, ver widgetSliceVersion) any {
 	if len(v.src) == 0 {
 		return nil
 	}
@@ -456,7 +456,7 @@ func (v msView) key(q string, ver int) any {
 }
 
 // msViewKey identifies the rows of a msView: source slice, query and
-// DataVersion. Holding &src[0] keeps the caller's previous option slice
+// source signal version. Holding &src[0] keeps the caller's previous option slice
 // reachable (not collected) until the key is replaced or the component's
 // state is dropped: the price of never matching a new slice that reuses
 // the old one's address.
@@ -464,13 +464,13 @@ type msViewKey struct {
 	p   *Option
 	n   int
 	q   string
-	ver int
+	ver widgetSliceVersion
 }
 
 // msFilterCache keeps the indices of the options matching a query while
 // the list is virtual (more than p2bVirtualMin matches, or any number
 // with Virtual(true)) and the source slice (identity and length), the
-// query and the DataVersion ver stay the same; a shorter list is matched
+// query and the source signal version ver stay the same; a shorter list is matched
 // again every frame. Only indices are kept: fields are read live from the
 // source. src (&src[0]) keeps the previous option slice reachable until it
 // is replaced (see msViewKey).
@@ -478,14 +478,14 @@ type msFilterCache struct {
 	src *Option
 	n   int
 	q   string
-	ver int
+	ver widgetSliceVersion
 	idx []int32
 	ok  bool
 }
 
 // get returns the options of src that match q (all of them for an empty
-// query); ver is the DataVersion, mode the Virtual tri-state.
-func (fc *msFilterCache) get(src []Option, q string, ver, mode int, match func(o *Option) bool) msView {
+// query); ver is the source signal version, mode the Virtual tri-state.
+func (fc *msFilterCache) get(src []Option, q string, ver widgetSliceVersion, mode int, match func(o *Option) bool) msView {
 	if q == "" {
 		return msAll(src)
 	}
@@ -508,7 +508,7 @@ func (fc *msFilterCache) get(src []Option, q string, ver, mode int, match func(o
 }
 
 // msTextW holds the label text widths of every option of a source slice,
-// computed once per slice (identity and length), DataVersion and theme, so
+// computed once per slice (identity and length), source signal version and theme, so
 // a virtual list finds its widest row after a query change without
 // measuring text: an estimate for every label (pairWidths) and the exact
 // width of the labels measured so far. src (&src[0]) keeps the previous
@@ -516,16 +516,16 @@ func (fc *msFilterCache) get(src []Option, q string, ver, mode int, match func(o
 type msTextW struct {
 	src   *Option
 	n     int
-	ver   int
+	ver   widgetSliceVersion
 	theme *theme.Theme
 	est   []float32
 	exact []float32 // NaN: not measured
 	pw    pairWidths
 }
 
-// of refreshes the estimates when src, the DataVersion ver or the theme
+// of refreshes the estimates when src, the source signal version ver or the theme
 // changed. Labels the estimate does not fit are measured now.
-func (m *msTextW) of(c *Context, src []Option, ver int) *msTextW {
+func (m *msTextW) of(c *Context, src []Option, ver widgetSliceVersion) *msTextW {
 	var p *Option
 	if len(src) > 0 {
 		p = &src[0]

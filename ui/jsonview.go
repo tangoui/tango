@@ -77,7 +77,7 @@ type JSONViewW struct {
 	err      error
 	key      any  // identity of the data (a new one reloads the tree)
 	always   bool // the data has no identity: reload every frame
-	version  int
+	version  uint64
 	height   float32
 	toolbar  bool
 	types    bool
@@ -126,7 +126,7 @@ type jvWalk struct {
 
 type jvState struct {
 	key      any
-	ver      int
+	ver      uint64
 	src      ValueSource
 	err      error
 	roots    []*jvNode
@@ -174,8 +174,8 @@ type jvBytesKey struct {
 }
 
 // JSONViewValue adds a viewer of a Go value (see GoValueSource). Pass a
-// pointer, map or slice to keep the tree's state across frames, and bump
-// DataVersion when its contents change.
+// pointer, map or slice to keep the tree's state across frames.
+// Use JSONViewOf to notify the viewer of updates to the same value.
 func JSONViewValue(c *Context, v any, opts ...layout.Option) *JSONViewW {
 	w := jvNew(c, opts)
 	rv := reflect.ValueOf(v)
@@ -198,9 +198,24 @@ func JSONViewValue(c *Context, v any, opts ...layout.Option) *JSONViewW {
 	return w
 }
 
+// JSONViewOf displays a signal's value. Call Notify after mutating it
+// in place to rebuild the tree while retaining its expanded branches.
+func JSONViewOf(c *Context, value *Signal[any], opts ...layout.Option) *JSONViewW {
+	v := value.Get(c)
+	w := jvNew(c, opts)
+	w.key, w.version = value, value.src.Version(c.graph)
+	st := w.state()
+	if st.key != w.key || st.ver != w.version || st.src == nil {
+		w.src = GoValueSource(v)
+	} else {
+		w.src = st.src
+	}
+	return w
+}
+
 // JSONViewSource adds a viewer of a value tree source (a debugger's
 // variables, a remote document …). The same source value keeps the tree's
-// state; bump DataVersion to reload it.
+// state across frames.
 func JSONViewSource(c *Context, src ValueSource, opts ...layout.Option) *JSONViewW {
 	w := jvNew(c, opts)
 	w.src = src
@@ -239,9 +254,6 @@ func (w *JSONViewW) ShowTypes() *JSONViewW { w.types = true; return w }
 // ExpandDepth sets how many levels open when data is first shown (default
 // 1: the roots).
 func (w *JSONViewW) ExpandDepth(n int) *JSONViewW { w.depth = max(0, n); return w }
-
-// DataVersion reloads the tree when v changes (keeping what is expanded).
-func (w *JSONViewW) DataVersion(v int) *JSONViewW { w.version = v; return w }
 
 // Query binds the search text to *q.
 func (w *JSONViewW) Query(q *Signal[string]) *JSONViewW { w.queryP = q; return w }

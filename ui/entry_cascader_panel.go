@@ -43,7 +43,7 @@ func CascaderPanel(c *Context, val *Signal[[]string], opts []CascaderOption) *Ca
 	if val == nil {
 		val = draftSignal[[]string](nil) // Multiple-only panels need no single value
 	}
-	w := &CascaderW{c: c, val: val, opts: opts, strategy: ShowParent}
+	w := &CascaderW{c: c, val: val, opts: opts, stamp: c.optionSliceVersion(opts), strategy: ShowParent}
 	w.th = c.ThemeFor(theme.CompCascader)
 	w.tk = &w.th.Components.Cascader
 	p := &CascaderPanelW{c: c, cas: w, border: true}
@@ -110,11 +110,6 @@ func (p *CascaderPanelW) Height(px float32) *CascaderPanelW { p.cas.colH = px; r
 // Virtual forces virtual columns on or off (see CascaderW.Virtual; by
 // default columns longer than 100 options are virtual).
 func (p *CascaderPanelW) Virtual(on bool) *CascaderPanelW { p.cas.virt = p2bVirtualMode(on); return p }
-
-// DataVersion tells the panel that the options were modified in place
-// (see CascaderW.DataVersion): change v after editing options of the same
-// slice without changing its length.
-func (p *CascaderPanelW) DataVersion(v int) *CascaderPanelW { p.cas.version = v; return p }
 
 // Border toggles the panel frame (default on).
 func (p *CascaderPanelW) Border(on bool) *CascaderPanelW { p.border = on; return p }

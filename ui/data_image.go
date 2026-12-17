@@ -28,7 +28,7 @@ type imgScaled struct {
 
 type imgKey struct {
 	src          image.Image
-	version      int
+	version      widgetSliceVersion
 	versioned    bool
 	sx, sy       float64
 	sw, sh       float64
@@ -101,7 +101,7 @@ type ImageW struct {
 	groupIdx  int
 	alt       string
 	loc       *Locale // captured at build; paint runs outside ConfigProvider
-	version   int
+	version   widgetSliceVersion
 	versioned bool
 
 	// Preview behaviour (zero: the theme's ImageToken defaults).
@@ -173,11 +173,15 @@ func (w *ImageW) Size(wpx, hpx float32) *ImageW {
 // Fit sets object-fit: "fill" (default), "contain", "cover", "scale-down".
 func (w *ImageW) Fit(f string) *ImageW { w.fit = f; return w }
 
-// DataVersion refreshes the displayed bitmap when v changes. Call it on
-// each build and change v after editing the source pixels in place. The
-// version applies to the image, fallback and all preview sources. A new
-// image value refreshes the bitmap independently of v.
-func (w *ImageW) DataVersion(v int) *ImageW { w.version, w.versioned = v, true; return w }
+// ImageOf displays an image from a signal. Call Notify after changing
+// the pixels of the same image to refresh both thumbnail and preview.
+func ImageOf(c *Context, img *Signal[image.Image]) *ImageW {
+	value := img.Get(c)
+	w := Image(c, value)
+	w.version = widgetSliceVersion{img, img.src.Version(c.graph)}
+	w.versioned = true
+	return w
+}
 
 // Radius rounds the corners.
 func (w *ImageW) Radius(px float32) *ImageW { w.radius, w.radSet = px, true; return w }

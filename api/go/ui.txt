@@ -465,6 +465,7 @@ pkg github.com/tangoui/tango/ui, func HoverDelay(*Context, ID, bool, time.Durati
 pkg github.com/tangoui/tango/ui, func Icon(*Context, *ui/icon.Icon) *IconW
 pkg github.com/tangoui/tango/ui, func IconButton(*Context, *ui/icon.Icon, string) *IconButtonW
 pkg github.com/tangoui/tango/ui, func Image(*Context, image.Image) *ImageW
+pkg github.com/tangoui/tango/ui, func ImageOf(*Context, *Signal[image.Image]) *ImageW
 pkg github.com/tangoui/tango/ui, func InfiniteScroll(*Context, func(), ...ui/layout.Option) *InfiniteScrollW
 pkg github.com/tangoui/tango/ui, func Input(*Context, *Signal[string]) *InputW
 pkg github.com/tangoui/tango/ui, func InputNumber(*Context, *Signal[float64]) *InputNumberW
@@ -474,6 +475,7 @@ pkg github.com/tangoui/tango/ui, func Item(*Context, string) *ItemW
 pkg github.com/tangoui/tango/ui, func ItemGroup(*Context) *ItemGroupW
 pkg github.com/tangoui/tango/ui, func JSONSource([]byte) (ValueSource, error)
 pkg github.com/tangoui/tango/ui, func JSONView(*Context, []byte, ...ui/layout.Option) *JSONViewW
+pkg github.com/tangoui/tango/ui, func JSONViewOf(*Context, *Signal[any], ...ui/layout.Option) *JSONViewW
 pkg github.com/tangoui/tango/ui, func JSONViewSource(*Context, ValueSource, ...ui/layout.Option) *JSONViewW
 pkg github.com/tangoui/tango/ui, func JSONViewValue(*Context, any, ...ui/layout.Option) *JSONViewW
 pkg github.com/tangoui/tango/ui, func Kbd(*Context, string) *KbdW
@@ -741,7 +743,6 @@ pkg github.com/tangoui/tango/ui, method (*AspectRatioW) Rect() ui/geom.Rect
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) A11yLabel(string) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) AllowClear() *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Changed() bool
-pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) DataVersion(int) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Debounce(time.Duration) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Disabled(bool) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Highlight() *AutoCompleteW
@@ -990,7 +991,6 @@ pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Border(bool) *Cascader
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) ChangeOnSelect() *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) CheckedPaths() [][]string
-pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) DataVersion(int) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Disabled(bool) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) Expand(...string) *CascaderPanelW
 pkg github.com/tangoui/tango/ui, method (*CascaderPanelW) ExpandOnHover() *CascaderPanelW
@@ -1006,7 +1006,6 @@ pkg github.com/tangoui/tango/ui, method (*CascaderW) AllowClear() *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) ChangeOnSelect() *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*CascaderW) CheckedPaths() [][]string
-pkg github.com/tangoui/tango/ui, method (*CascaderW) DataVersion(int) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) Disabled(bool) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) DisplayRender(func([]string, []CascaderOption) string) *CascaderW
 pkg github.com/tangoui/tango/ui, method (*CascaderW) Expand(...string) *CascaderW
@@ -1199,7 +1198,6 @@ pkg github.com/tangoui/tango/ui, method (*ColorPickerW) ShowText() *ColorPickerW
 pkg github.com/tangoui/tango/ui, method (*ColorPickerW) Size(ControlSize) *ColorPickerW
 pkg github.com/tangoui/tango/ui, method (*ColorPickerW) Status(string) *ColorPickerW
 pkg github.com/tangoui/tango/ui, method (*ColorPickerW) Trigger(Trigger) *ColorPickerW
-pkg github.com/tangoui/tango/ui, method (*CommandW) DataVersion(int) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) DisablePointerSelection(bool) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Empty(string) *CommandW
 pkg github.com/tangoui/tango/ui, method (*CommandW) Filter(func(string, string, []string) float64) *CommandW
@@ -1727,7 +1725,6 @@ pkg github.com/tangoui/tango/ui, method (*IconW) Spin() *IconW
 pkg github.com/tangoui/tango/ui, method (*ImageW) A11yLabel(string) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Alt(string) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) CloseOnEscape(bool) *ImageW
-pkg github.com/tangoui/tango/ui, method (*ImageW) DataVersion(int) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Failed(bool) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Fallback(image.Image) *ImageW
 pkg github.com/tangoui/tango/ui, method (*ImageW) Fit(string) *ImageW
@@ -1867,7 +1864,6 @@ pkg github.com/tangoui/tango/ui, method (*JSONViewLocale) ParseError(string) str
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) A11yLabel(string) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Copied() string
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Current() string
-pkg github.com/tangoui/tango/ui, method (*JSONViewW) DataVersion(int) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) ExpandDepth(int) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) Height(float32) *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*JSONViewW) ID() ID
@@ -2114,7 +2110,6 @@ pkg github.com/tangoui/tango/ui, method (*MentionsW) A11yLabel(string) *Mentions
 pkg github.com/tangoui/tango/ui, method (*MentionsW) AllowClear() *MentionsW
 pkg github.com/tangoui/tango/ui, method (*MentionsW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*MentionsW) Cleared() bool
-pkg github.com/tangoui/tango/ui, method (*MentionsW) DataVersion(int) *MentionsW
 pkg github.com/tangoui/tango/ui, method (*MentionsW) Debounce(time.Duration) *MentionsW
 pkg github.com/tangoui/tango/ui, method (*MentionsW) Disabled(bool) *MentionsW
 pkg github.com/tangoui/tango/ui, method (*MentionsW) IsOpen() bool
@@ -2227,7 +2222,6 @@ pkg github.com/tangoui/tango/ui, method (*MultiSelectW) AllowClear() *MultiSelec
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) AllowCreate() *MultiSelectW
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) Created() (string, bool)
-pkg github.com/tangoui/tango/ui, method (*MultiSelectW) DataVersion(int) *MultiSelectW
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) Debounce(time.Duration) *MultiSelectW
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) Disabled(bool) *MultiSelectW
 pkg github.com/tangoui/tango/ui, method (*MultiSelectW) FilterMethod(func(string, Option) bool) *MultiSelectW
@@ -2823,7 +2817,6 @@ pkg github.com/tangoui/tango/ui, method (*SelectW) AllowClear() *SelectW
 pkg github.com/tangoui/tango/ui, method (*SelectW) AllowCreate() *SelectW
 pkg github.com/tangoui/tango/ui, method (*SelectW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*SelectW) Created() (string, bool)
-pkg github.com/tangoui/tango/ui, method (*SelectW) DataVersion(int) *SelectW
 pkg github.com/tangoui/tango/ui, method (*SelectW) Debounce(time.Duration) *SelectW
 pkg github.com/tangoui/tango/ui, method (*SelectW) Disabled(bool) *SelectW
 pkg github.com/tangoui/tango/ui, method (*SelectW) FilterMethod(func(string, Option) bool) *SelectW

@@ -29,7 +29,6 @@ type p2bRich struct {
 	maxCount    int
 	virtual     int // 0 auto (long lists), 1 always, -1 never
 	listH       float32
-	version     int
 }
 
 // on reports whether the engine drives the dropdown.
@@ -85,10 +84,10 @@ func (r *p2bRich) defaults(c *Context) {
 // of the select owning id.
 func (r *p2bRich) engine(c *Context, id ID, opts []Option, search bool) *VirtualSelectW {
 	return &VirtualSelectW{
-		c: c, opts: opts, groups: r.groups, st: fillVSStateOf(c, id),
+		c: c, opts: opts, stamp: c.optionSliceVersion(opts), groups: r.groups, st: fillVSStateOf(c, id),
 		filterable: search, filterFn: r.filter, remote: r.remote, debounce: r.debounce, loading: r.loading,
 		allowCreate: r.allowCreate, render: r.render, maxCount: r.maxCount,
-		listH: r.listH, version: r.version, fullList: r.virtual < 0,
+		listH: r.listH, fullList: r.virtual < 0,
 	}
 }
 
@@ -147,10 +146,6 @@ func (w *SelectW) Virtual(on bool) *SelectW {
 // ListHeight sets the maximum dropdown height with or without virtual
 // scrolling (Ant listHeight, 256).
 func (w *SelectW) ListHeight(px float32) *SelectW { w.rx.listH = px; return w }
-
-// DataVersion tells the select that the option slice was modified in
-// place (the virtual dropdown caches by slice identity and this number).
-func (w *SelectW) DataVersion(v int) *SelectW { w.rx.version = v; return w }
 
 // Created returns the value of an entry created with AllowCreate this frame.
 func (w *SelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNew }
@@ -277,9 +272,6 @@ func (w *MultiSelectW) Virtual(on bool) *MultiSelectW {
 
 // ListHeight sets the maximum dropdown height.
 func (w *MultiSelectW) ListHeight(px float32) *MultiSelectW { w.rx.listH = px; return w }
-
-// DataVersion tells the select that the option slice was modified in place.
-func (w *MultiSelectW) DataVersion(v int) *MultiSelectW { w.rx.version = v; return w }
 
 // Created returns the value of an entry created with AllowCreate this frame.
 func (w *MultiSelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNew }

@@ -73,22 +73,17 @@ func goValuePage(c *ui.Context) {
 }
 ```
 
-传指针、map 或切片时，JSONView 用它们的地址识别身份，展开状态跨帧保持；传不可寻址的普通值（结构体副本、数字）没有身份，每帧都重新读取，只保留已展开的节点。数据被修改后，用 `DataVersion(n)` 通知它重新加载（保留展开状态）：
+用 `JSONViewOf` 查看信号里的值。原地更新后调用 `Notify()`，视图会重新读取数据并保留展开状态。
 
 ```go
-import "github.com/tangoui/tango/ui"
-
-var (
-    cfg        = map[string]any{"debug": false, "retries": 3}
-    cfgVersion int
-)
+var cfg = ui.NewSignal[any](map[string]any{"debug": false, "retries": 3})
 
 func reloadPage(c *ui.Context) {
     if ui.Button(c, "改配置").Clicked() {
-        cfg["retries"] = 5
-        cfgVersion++ // 内容变了，版本号 +1
+        cfg.Peek().(map[string]any)["retries"] = 5
+        cfg.Notify()
     }
-    ui.JSONViewValue(c, cfg).Height(200).DataVersion(cfgVersion)
+    ui.JSONViewOf(c, cfg).Height(200)
 }
 ```
 
@@ -246,7 +241,7 @@ func sourcePage(c *ui.Context) {
 }
 ```
 
-`JSONViewSource` 用数据源值本身（可比较的类型，通常是指针）作为身份：同一个指针保持展开状态，换一个新的才重新加载；每帧新建一个数据源会让树每帧重置。数据变了而数据源对象不变时，用 `DataVersion` 触发重新加载。数据源还可以实现 `ui.ValueCopier`（`CopyValue(*ValueNode) string`）：当节点显示的是缩短后的值时，让“复制值”复制完整内容。
+`JSONViewSource` 用数据源值本身（可比较的类型，通常是指针）作为身份：同一个指针保持展开状态，换一个新的才重新加载；每帧新建一个数据源会让树每帧重置。数据源还可以实现 `ui.ValueCopier`（`CopyValue(*ValueNode) string`）：当节点显示的是缩短后的值时，让“复制值”复制完整内容。
 
 如果只是想先校验再显示 JSON，可以自己调用 `ui.JSONSource(data)`，它返回 `(ValueSource, error)`，再交给 `JSONViewSource`；`ui.GoValueSource(v)` 对应 Go 值。
 
@@ -275,7 +270,7 @@ func jsonTheme() *theme.Theme {
 
 ## 注意事项
 
-- **状态与数据身份**：展开状态、当前行、搜索结果按 JSONView 的节点 ID 和数据身份保存。`JSONView` 以切片首地址和长度为身份，`JSONViewValue` 以指针/map/切片的地址为身份，`JSONViewSource` 以数据源值为身份。每帧生成新数据（`[]byte(s)` 转换、新建数据源、传结构体副本）会导致每帧重新加载；长期持有数据，变化时用 `DataVersion`。
+- **状态与数据身份**：展开状态、当前行、搜索结果按 JSONView 的节点 ID 和数据身份保存。`JSONView` 以切片首地址和长度为身份，`JSONViewValue` 以指针/map/切片的地址为身份，`JSONViewSource` 以数据源值为身份。每帧生成新数据（`[]byte(s)` 转换、新建数据源、传结构体副本）会导致每帧重新加载；原地更新 Go 值时，用 `JSONViewOf` 和 `Notify()`。
 - **数据不可在使用中被修改**：`JSONSource` 对 `data` 做懒扫描，使用期间不要原地改写这块内存，要换内容就换一个新的切片。
 - **性能**：只构建视口内的行，展开时才读取对应容器，所以大文档不需要特别处理。自定义数据源的 `Children` 在界面线程调用，耗时的读取放到 goroutine 里，用 `ok=false` 表示未就绪。
 - **多个查看器**：同一位置渲染多个 JSONView，且列表会增删重排时，用 `ui.Key(c, 稳定的键, fn)` 包住，状态才会跟着数据走。

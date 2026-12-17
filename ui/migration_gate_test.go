@@ -248,3 +248,40 @@ func contextSelector(receiver ast.Expr, parents []ast.Node, uiImports map[string
 	}
 	return false
 }
+
+func TestNoDataVersion(t *testing.T) {
+	removed := func(name string) bool { return name == "DataVersion" || name == "AppendFrom" }
+	for _, root := range []string{".", "../examples", "../site/tools"} {
+		files := token.NewFileSet()
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+				return err
+			}
+			file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			ast.Inspect(file, func(node ast.Node) bool {
+				switch n := node.(type) {
+				case *ast.FuncDecl:
+					if removed(n.Name.Name) {
+						t.Errorf("%s declares removed API %s", files.Position(n.Pos()), n.Name.Name)
+					}
+				case *ast.SelectorExpr:
+					if removed(n.Sel.Name) {
+						t.Errorf("%s refers to removed API %s", files.Position(n.Pos()), n.Sel.Name)
+					}
+				case *ast.CallExpr:
+					if name, ok := n.Fun.(*ast.Ident); ok && removed(name.Name) {
+						t.Errorf("%s calls removed API %s", files.Position(n.Pos()), name.Name)
+					}
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Error(err)
+		}
+	}
+}

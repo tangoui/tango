@@ -103,9 +103,10 @@ func init() {
 					s := "选项 option " + strconv.Itoa(i+1)
 					opts[i] = Option{Label: s, Value: s}
 				}
+				source := NewSignal(opts)
 				return func(c *Context) {
 					v := fixtureSignal(c, perfSelectID, func() string { return "" })
-					Select(c, v, opts).Placeholder("请选择").Width(240).Open()
+					Select(c, v, source.Get(c)).Placeholder("请选择").Width(240).Open()
 				}
 			},
 		},

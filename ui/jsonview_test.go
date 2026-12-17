@@ -240,3 +240,22 @@ func BenchmarkJSONViewOpenLarge(b *testing.B) {
 		d.Frame()
 	}
 }
+
+func TestJSONViewOfNotifyRebuilds(t *testing.T) {
+	value := map[string]any{"answer": 1}
+	source := NewSignal[any](value)
+	d := NewDriver(func(c *Context) {
+		JSONViewOf(c, source).Height(200).NoToolbar()
+	}, DriverOptions{Width: 400, Height: 240})
+	defer d.Runner().Close()
+	d.Settle()
+	if _, ok := d.FindText("answer 1"); !ok {
+		t.Fatal("initial value is missing")
+	}
+	value["answer"] = 2
+	source.Notify()
+	d.Settle()
+	if _, ok := d.FindText("answer 2"); !ok {
+		t.Fatal("original map updated through Notify is missing")
+	}
+}

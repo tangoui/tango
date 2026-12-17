@@ -17,7 +17,7 @@ type widgetSliceVersion struct {
 
 func isWidgetSlice(value any) bool {
 	switch value.(type) {
-	case []TreeNode, []TreeSelectNode, []TransferItem, []Option:
+	case []TreeNode, []TreeSelectNode, []TransferItem, []Option, []CommandItem, []CascaderOption:
 		return true
 	}
 	return false
@@ -26,6 +26,14 @@ func isWidgetSlice(value any) bool {
 func widgetSliceOf(value any) widgetSliceKey {
 	switch seq := value.(type) {
 	case []TreeNode:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	case []CommandItem:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	case []CascaderOption:
 		if len(seq) != 0 {
 			return widgetSliceKey{&seq[0], len(seq)}
 		}
@@ -65,4 +73,14 @@ func (c *Context) widgetSliceVersion(value any) widgetSliceVersion {
 		return widgetSliceVersion{}
 	}
 	return c.widgetSlices.bySlice[widgetSliceOf(value)]
+}
+
+// optionSliceVersion shares cached scans when a signal supplied the data.
+// A bare slice is reconsidered in each construction pass.
+func (c *Context) optionSliceVersion(options any) widgetSliceVersion {
+	stamp := c.widgetSliceVersion(options)
+	if stamp.source == nil {
+		stamp.version = c.pass
+	}
+	return stamp
 }

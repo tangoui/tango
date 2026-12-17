@@ -204,9 +204,8 @@ func page(c *ui.Context) {
 
 展开、搜索并展平后的节点超过 100 行时，下拉列表自动启用虚拟滚动，只构建视口附近的行。`Virtual(true)` 强制启用，`Virtual(false)` 关闭。`ListHeight` 设置虚拟下拉的最大高度，默认 256 逻辑像素。虚拟化减少行构建量，展开、搜索和勾选状态仍根据节点数据计算。
 
-`DataVersion(v)` 缓存值和父节点索引及可见行范围。原地改值、增删或替换子节点（含 `LoadData` 写回），或改标签导致默认搜索匹配变化时，更新 `v` 或换用新的顶层切片。标签、禁用和叶节点标记实时读取。展开键和搜索词变化自动刷新行范围，`FilterTreeNode` 仍在搜索时实时调用，`LoadData` 按原规则轮询。缓存会保留节点切片，直到数据被替换或组件状态释放。 [English API](/en/components/treeselect)
+数据量大时，用 `TreeSelectOf` 读取树视图。选中标签按值查询。旧切片放入信号后，原地编辑或写回加载结果时调用 `Notify()`。 [English API](/en/components/treeselect)
 
-数据上万条时请使用`DataVersion`。不传时组件每帧都要重读全部数据，10 万条每帧要几毫秒到几十毫秒；虚拟化只减少绘制的行数，省不掉这一步。
 
 ## 主题与样式
 

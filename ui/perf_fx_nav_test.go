@@ -227,9 +227,9 @@ func perfNavCommandItems(n int) []CommandItem {
 }
 
 func perfNavCommand(n int) func(*Context) {
-	items := perfNavCommandItems(n)
+	items := NewSignal(perfNavCommandItems(n))
 	return func(c *Context) {
-		Command(c, items).Placeholder("输入命令或搜索…").Layout(layout.W(420))
+		Command(c, items.Get(c)).Placeholder("输入命令或搜索…").Layout(layout.W(420))
 	}
 }
 

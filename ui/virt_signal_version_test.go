@@ -1,9 +1,9 @@
 package ui
 
-// Final review I2: DataVersion on the a-class virtual lists (AutoComplete,
+// Final review I2: SignalVersion on the a-class virtual lists (AutoComplete,
 // Mentions, Command, Cascader, CascaderPanel). An in-place edit of the
 // option slice (same slice, same length) refreshes the cached matches and
-// widths on the next frame once DataVersion changes; without a change the
+// widths on the next frame once SignalVersion changes; without a change the
 // cache keeps its documented result.
 
 import (
@@ -14,16 +14,16 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-// TestDataVersionAutoComplete: "option-4" matches 111 options (virtual).
-// An option renamed in place to match joins only after a DataVersion
+// TestSignalVersionAutoComplete: "option-4" matches 111 options (virtual).
+// An option renamed in place to match joins only after a SignalVersion
 // change; a long label renamed in place widens the list only then.
-func TestDataVersionAutoComplete(t *testing.T) {
+func TestSignalVersionAutoComplete(t *testing.T) {
 	opts := v1Opts(500)
 	val := NewSignal[string]("")
-	ver := NewSignal(0)
+	source := NewSignal(opts)
 	var w *AutoCompleteW
 	d := driver(func(c *Context) {
-		Column(c, func() { w = AutoComplete(c, val, opts).Width(160).DataVersion(ver.Get(c)) }, layout.Pad(20))
+		Column(c, func() { w = AutoComplete(c, val, source.Get(c)).Width(160) }, layout.Pad(20))
 	})
 	d.Frame()
 	d.Click(v1Center(d, w.in.ed.id))
@@ -36,13 +36,13 @@ func TestDataVersionAutoComplete(t *testing.T) {
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") != nil {
-		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
+		t.Fatal("without a SignalVersion change the cached matches changed (documented: they stay)")
 	}
-	ver.Set(ver.Peek() + 1)
+	source.Notify()
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") == nil {
-		t.Fatal("DataVersion change: the option renamed in place did not join the matches")
+		t.Fatal("SignalVersion change: the option renamed in place did not join the matches")
 	}
 	width := d.r.c.rects[w.listID].W // the joined label is the widest now
 	// Width: a matching label out of view (option-441, about the 53rd
@@ -55,22 +55,22 @@ func TestDataVersionAutoComplete(t *testing.T) {
 		t.Fatal("the lengthened option should be out of view")
 	}
 	if got := d.r.c.rects[w.listID].W; got != width {
-		t.Fatalf("without a DataVersion change the width changed: %v, was %v", got, width)
+		t.Fatalf("without a SignalVersion change the width changed: %v, was %v", got, width)
 	}
-	ver.Set(ver.Peek() + 1)
+	source.Notify()
 	d.Frame()
 	d.Settle()
 	if got := d.r.c.rects[w.listID].W; got <= width {
-		t.Fatalf("DataVersion change: width %v, want wider than %v", got, width)
+		t.Fatalf("SignalVersion change: width %v, want wider than %v", got, width)
 	}
 }
 
-func TestDataVersionMentions(t *testing.T) {
+func TestSignalVersionMentions(t *testing.T) {
 	opts := v1Opts(500)
 	val := NewSignal[string]("@option-4")
-	ver := NewSignal(0)
+	source := NewSignal(opts)
 	d := driver(func(c *Context) {
-		Column(c, func() { Mentions(c, val, opts).Width(240).Open().DataVersion(ver.Get(c)) }, layout.Pad(20))
+		Column(c, func() { Mentions(c, val, source.Get(c)).Width(240).Open() }, layout.Pad(20))
 	})
 	d.Settle()
 	if got := v1Count(d, "ms-option"); got == 0 || got > v1Window {
@@ -80,25 +80,25 @@ func TestDataVersionMentions(t *testing.T) {
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") != nil {
-		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
+		t.Fatal("without a SignalVersion change the cached matches changed (documented: they stay)")
 	}
-	ver.Set(ver.Peek() + 1)
+	source.Notify()
 	d.Frame()
 	d.Settle()
 	if v1Built(d, "ms-option", "option-4 joined") == nil {
-		t.Fatal("DataVersion change: the option renamed in place did not join the matches")
+		t.Fatal("SignalVersion change: the option renamed in place did not join the matches")
 	}
 }
 
-// TestDataVersionCommand: "command 4" matches far more than 100 of 1000
-// items (virtual); an item renamed in place joins after a DataVersion
+// TestSignalVersionCommand: "command 4" matches far more than 100 of 1000
+// items (virtual); an item renamed in place joins after a SignalVersion
 // change, and a long label widens the list only then.
-func TestDataVersionCommand(t *testing.T) {
+func TestSignalVersionCommand(t *testing.T) {
 	items := v1CommandItems(1000)
-	ver := NewSignal(0)
+	source := NewSignal(items)
 	var w *CommandW
 	d := driver(func(c *Context) {
-		Row(c, func() { w = Command(c, items).DataVersion(ver.Get(c)) }, layout.Pad(10))
+		Row(c, func() { w = Command(c, source.Get(c)) }, layout.Pad(10))
 	})
 	d.Settle()
 	d.Click(v1Center(d, w.in.ed.id))
@@ -114,13 +114,13 @@ func TestDataVersionCommand(t *testing.T) {
 	d.Frame()
 	d.Settle()
 	if slices.Contains(w.visible, 0) {
-		t.Fatal("without a DataVersion change the cached matches changed (documented: they stay)")
+		t.Fatal("without a SignalVersion change the cached matches changed (documented: they stay)")
 	}
-	ver.Set(ver.Peek() + 1)
+	source.Notify()
 	d.Frame()
 	d.Settle()
 	if !slices.Contains(w.visible, 0) {
-		t.Fatal("DataVersion change: the item renamed in place did not join the matches")
+		t.Fatal("SignalVersion change: the item renamed in place did not join the matches")
 	}
 	width := d.r.c.rects[w.list].W
 	// Width: a match near the end (out of view) made long in place.
@@ -132,32 +132,32 @@ func TestDataVersionCommand(t *testing.T) {
 		t.Fatal("the lengthened item should be out of view")
 	}
 	if got := d.r.c.rects[w.list].W; got != width {
-		t.Fatalf("without a DataVersion change the width changed: %v, was %v", got, width)
+		t.Fatalf("without a SignalVersion change the width changed: %v, was %v", got, width)
 	}
-	ver.Set(ver.Peek() + 1)
+	source.Notify()
 	d.Frame()
 	d.Settle()
 	if got := d.r.c.rects[w.list].W; got <= width {
-		t.Fatalf("DataVersion change: width %v, want wider than %v", got, width)
+		t.Fatalf("SignalVersion change: width %v, want wider than %v", got, width)
 	}
 }
 
-// TestDataVersionCascader: a virtual column (sized by its widest row,
-// built or not) widens after a DataVersion change when a label out of view
+// TestSignalVersionCascader: a virtual column (sized by its widest row,
+// built or not) widens after a SignalVersion change when a label out of view
 // is made long in place (Cascader's menu and CascaderPanel).
-func TestDataVersionCascader(t *testing.T) {
+func TestSignalVersionCascader(t *testing.T) {
 	for _, panel := range []bool{false, true} {
 		opts := v1CasOpts(400)
 		val := NewSignal[[]string]([]string(nil))
-		ver := NewSignal(0)
+		source := NewSignal(opts)
 		var pw *CascaderPanelW
 		d := driver(func(c *Context) {
 			Column(c, func() {
 				if panel {
-					pw = CascaderPanel(c, val, opts).DataVersion(ver.Get(c))
+					pw = CascaderPanel(c, val, source.Get(c))
 					return
 				}
-				Cascader(c, val, opts).Width(240).Open().DataVersion(ver.Get(c))
+				Cascader(c, val, source.Get(c)).Width(240).Open()
 			}, layout.Pad(10))
 		})
 		boxW := func() float32 {
@@ -182,13 +182,13 @@ func TestDataVersionCascader(t *testing.T) {
 			t.Fatal("the renamed row should be out of view")
 		}
 		if got := boxW(); got != width {
-			t.Fatalf("panel=%v: without a DataVersion change the width changed: %v, was %v", panel, got, width)
+			t.Fatalf("panel=%v: without a SignalVersion change the width changed: %v, was %v", panel, got, width)
 		}
-		ver.Set(ver.Peek() + 1)
+		source.Notify()
 		d.Frame()
 		d.Settle()
 		if got := boxW(); got <= width {
-			t.Fatalf("panel=%v: DataVersion change: width %v, want wider than %v", panel, got, width)
+			t.Fatalf("panel=%v: SignalVersion change: width %v, want wider than %v", panel, got, width)
 		}
 	}
 }
