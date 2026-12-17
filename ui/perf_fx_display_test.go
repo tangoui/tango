@@ -270,26 +270,25 @@ func perfDisplayDocument(name string, n int) func(*Context) {
 
 func init() {
 	avatars := perfDisplayCollection("AvatarGroup", 6, perfDisplayAvatars)
-	// Max(4) is the real API's overflow behavior, not a fixture-side cap:
-	// AvatarGroup still builds n avatars before folding them. Toggle a visible
-	// avatar instead of wheel-scrolling a naturally one-row folded group.
-	avatars.Large = func(n int) func(*Context) {
-		return func(c *Context) { perfDisplayAvatars(c, n, *perfDisplayChanged(c)) }
-	}
 	avatars.LargeInteract = perfDisplayToggle
-	// Items builds only the shown avatars (the "+k" popover is closed).
 	avatars.LargeCollection = func(n int) func(*Context) {
-		return func(c *Context) {
-			changed := *perfDisplayChanged(c)
-			AvatarGroup(c).Max(4).Items(n, func(i int) {
-				label := "U" + strconv.Itoa(i+1)
+		items := make([]Entry[string, AvatarItem], n)
+		for i := range items {
+			label := "U" + strconv.Itoa(i+1)
+			items[i] = Entry[string, AvatarItem]{label, func(c *Context) {
+				name := label
 				if i == 0 {
-					label = perfDisplayLabel(changed)
+					name = perfDisplayLabel(*perfDisplayChanged(c))
 				}
-				Avatar(c, label).Size(32)
-			})
+				Avatar(c, name).Size(32)
+			}}
+		}
+		collection := NewCollection(items...)
+		return func(c *Context) {
+			AvatarGroup(c).Max(4).ItemsOf(collection)
 		}
 	}
+	avatars.Large = avatars.LargeCollection
 	countdown := perfDisplayFixture("Countdown", func(c *Context, changed bool) {
 		Countdown(c, perfDisplayLabel(changed), time.Date(2026, 1, 3, 13, 30, 12, 0, time.UTC))
 	})

@@ -51,6 +51,4 @@ var perfDamageDebt = map[string]perfDebt{
 var perfTimeDebt = map[string]perfDebt{
 	// Batch 4: the viewports build less work, but these scenarios still
 	// inspect caller data or execute caller builders at collection scale.
-	"AvatarGroup/Large100k": {Measured: "17.59ms (budget 231.75µs)", Why: "Body builds every avatar to count and fold them; Items with Max builds only the shown ones (LargeCollection)"},
-	"Transfer/Large100k":    {Measured: "280.41µs (budget 145.32µs)", Why: "each build reads live keys for membership and duplicate counts when a key is checked or moved"},
 }

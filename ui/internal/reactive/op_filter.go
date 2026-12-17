@@ -3,18 +3,61 @@ package reactive
 import "math/bits"
 
 func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V) bool) ViewInput[K, V] {
+	return newFilterWithMembership(src, pred, nil, false)
+}
+
+// FilterMembership filters by key membership and an optional row predicate.
+func FilterMembership[K comparable, V any](src ViewInput[K, V], keys *CollectionSource[K, struct{}], member bool, pred func(*Graph, K, V) bool) ViewInput[K, V] {
+	return newFilterWithMembership(src, pred, keys, member)
+}
+
+func newFilterWithMembership[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
 	return newOperator(src, func() transformer[K, V, K, V] {
 		var mask filterMask
 		var deps keyDependencies[K]
+		var members *Cursor[K]
+		var membership Snapshot[K, struct{}]
+		var membershipEdits []Change[K]
+		selectRow := func(g *Graph, k K, v V) bool {
+			if keys != nil {
+				_, present := membership.Get(k)
+				if present != member {
+					return false
+				}
+			}
+			return pred == nil || evaluateForKey(g, &deps, k, func() bool { return pred(g, k, v) })
+		}
 		return transformer[K, V, K, V]{
 			clearKeys: deps.clear,
+			poll: func(g *Graph) (bool, bool) {
+				if keys == nil {
+					return false, false
+				}
+				if members == nil {
+					members = keys.NewCursor(g)
+				}
+				var reset bool
+				membershipEdits, reset = members.NextOrder()
+				membership = keys.View(g)
+				for _, edit := range membershipEdits {
+					if edit.Kind == Reset {
+						return true, true
+					}
+				}
+				return len(membershipEdits) != 0, reset
+			},
+			close: func() {
+				if members != nil {
+					members.Close()
+				}
+			},
 			build: func(g *Graph, in viewReader[K, V], out *opStore[K, V]) {
 				blocks := make([]maskBlock, (in.Len()+63)/64)
 				rows := make([]opEntry[K, V], 0, in.Len()/2)
 				in.Range(0, in.Len(), func(i int, k K, v V) bool {
 					block := &blocks[i/64]
 					block.size++
-					if evaluateForKey(g, &deps, k, func() bool { return pred(g, k, v) }) {
+					if selectRow(g, k, v) {
 						block.bits |= uint64(1) << (i % 64)
 						rows = append(rows, opEntry[K, V]{k, v})
 					}
@@ -26,7 +69,7 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 			},
 			apply: func(g *Graph, in viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
 				keep := cacheEditValues(len(edits), func(k K, v V) bool {
-					return evaluateForKey(g, &deps, k, func() bool { return pred(g, k, v) })
+					return selectRow(g, k, v)
 				})
 				for _, edit := range edits {
 					switch edit.Kind {
@@ -70,6 +113,26 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 						mask.set(in.IndexOf(k), false)
 						out.remove(k)
 					case after:
+						at := mask.set(in.IndexOf(k), true)
+						out.insert(at, k, v)
+					}
+				}
+				for _, edit := range membershipEdits {
+					if edit.Kind != Inserted && edit.Kind != Removed {
+						continue
+					}
+					k := edit.Key
+					v, present := in.Get(k)
+					if !present {
+						continue
+					}
+					_, before := out.Get(k)
+					after := keep(k, v)
+					if before && !after {
+						deps.forget(g, k)
+						mask.set(in.IndexOf(k), false)
+						out.remove(k)
+					} else if !before && after {
 						at := mask.set(in.IndexOf(k), true)
 						out.insert(at, k, v)
 					}

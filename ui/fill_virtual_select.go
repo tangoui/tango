@@ -42,12 +42,14 @@ type fillVSData struct {
 	opts, groups unsafe.Pointer
 	nOpts, nGrp  int
 	created      int
-	version      int
+	optionRev    int
+	version      widgetSliceVersion
 }
 
 // fillVSRow is a dropdown row: a group title (opt -1), an option (index
 // into the flat list) or the create row (opt -2).
 type fillVSRow struct {
+	key   string
 	opt   int32
 	group int32
 	pos   int32 // 1-based position of an option in its group (or the list)
@@ -59,6 +61,7 @@ const (
 )
 
 type fillVSState struct {
+	view      virtualSelectView
 	pop       entPopup
 	active    int // highlighted row
 	shown     int // highlight at the last build
@@ -102,7 +105,10 @@ type fillVSHost struct {
 // and value handling run when a query method is called or at the end of
 // the build.
 type VirtualSelectW struct {
-	_ [0]func()
+	view     *virtualSelectView
+	viewSize int
+	version  int
+	_        [0]func()
 
 	c        *Context
 	box      *selector
@@ -124,7 +130,6 @@ type VirtualSelectW struct {
 	itemH       float32
 	listH       float32
 	fullList    bool // the Select or MultiSelect host explicitly disabled windowing
-	version     int
 	forced      bool
 
 	changed bool
@@ -160,6 +165,15 @@ func VirtualSelect(c *Context, val *Signal[string], opts []Option) *VirtualSelec
 }
 
 // fillVSStateOf returns the retained dropdown state of the select owning id.
+// VirtualSelectOf starts a virtual selector over keyed options. Keys
+// identify the bound values.
+func VirtualSelectOf(c *Context, val *Signal[string], options View[string, Option]) *VirtualSelectW {
+	w := VirtualSelect(c, val, nil)
+	w.st.view.use(options)
+	w.view = &w.st.view
+	return w
+}
+
 func fillVSStateOf(c *Context, id ID) *fillVSState {
 	return state(c, hashID(id, "fill-vs"), func() fillVSState { return fillVSState{labels: map[string]string{}} })
 }
@@ -268,10 +282,6 @@ func (w *VirtualSelectW) ItemHeight(px float32) *VirtualSelectW { w.itemH = px; 
 // ListHeight sets the maximum dropdown height (Element 274, Ant 256).
 func (w *VirtualSelectW) ListHeight(px float32) *VirtualSelectW { w.listH = px; return w }
 
-// DataVersion tells the select that the option slices were modified in
-// place (caches are keyed by slice identity and this number).
-func (w *VirtualSelectW) DataVersion(v int) *VirtualSelectW { w.version = v; return w }
-
 // AllowClear shows a clear button on hover.
 func (w *VirtualSelectW) AllowClear() *VirtualSelectW { w.box.allowClear = true; return w }
 
@@ -320,7 +330,7 @@ func (w *VirtualSelectW) ID() ID { return w.box.n.id }
 // Data caches
 
 func (w *VirtualSelectW) dataKey() fillVSData {
-	k := fillVSData{nOpts: len(w.opts), nGrp: len(w.groups), created: len(w.st.created), version: w.version}
+	k := fillVSData{nOpts: len(w.opts), nGrp: len(w.groups), created: len(w.st.created), version: w.c.widgetSliceVersion(w.opts), optionRev: w.version}
 	if len(w.opts) > 0 {
 		k.opts = unsafe.Pointer(&w.opts[0])
 	}
@@ -388,7 +398,7 @@ func (w *VirtualSelectW) prepare() {
 		}
 	}
 	st.lower = nil
-	st.rowsData = fillVSData{version: -1}
+	st.rowsData = fillVSData{}
 }
 
 // groupTitle returns the title of group g ("" for none / untitled).
@@ -401,6 +411,15 @@ func (w *VirtualSelectW) groupTitle(g int32) string {
 
 // labelOf returns the label of value v.
 func (w *VirtualSelectW) labelOf(v string) string {
+	if w.view != nil {
+		if option, ok := w.view.source.Get(w.c, v); ok {
+			return option.Label
+		}
+		if label, ok := w.st.labels[v]; ok {
+			return label
+		}
+		return v
+	}
 	st := w.st
 	if st.index == nil {
 		st.index = make(map[string]int, len(st.flat))
@@ -418,7 +437,15 @@ func (w *VirtualSelectW) labelOf(v string) string {
 }
 
 // rows returns the filtered dropdown rows for the current query.
-func (w *VirtualSelectW) rows() []fillVSRow {
+func (w *VirtualSelectW) rows() virtualSelectRows {
+	if w.view != nil {
+		return w.viewRows()
+	}
+	rows := w.indexedRows()
+	return virtualSelectRows{legacy: rows, n: len(rows)}
+}
+
+func (w *VirtualSelectW) indexedRows() []fillVSRow {
 	st := w.st
 	q := w.query() // the create row offers the typed text
 	fq := q        // local filter (remote results are already filtered)
@@ -490,6 +517,9 @@ func (w *VirtualSelectW) rows() []fillVSRow {
 
 // setSize returns the number of options in the set of row r.
 func (w *VirtualSelectW) setSize(r fillVSRow) int {
+	if w.view != nil {
+		return w.viewSize
+	}
 	g := len(w.st.gsize) - 1
 	if r.group >= 0 {
 		g = int(r.group)
@@ -529,6 +559,11 @@ func (w *VirtualSelectW) rowOption(r fillVSRow) (Option, bool) {
 	case fillVSCreate:
 		q := w.query()
 		return Option{Label: q, Value: q}, true
+	}
+	if w.view != nil {
+		option, ok := w.view.source.Get(w.c, r.key)
+		option.Value = r.key
+		return option, ok
 	}
 	return w.st.flat[r.opt], true
 }
@@ -581,14 +616,14 @@ func (w *VirtualSelectW) pick(r fillVSRow) {
 }
 
 // step moves the highlight to the next selectable row.
-func (w *VirtualSelectW) step(rows []fillVSRow, i, dir int) int {
-	n := len(rows)
+func (w *VirtualSelectW) step(rows virtualSelectRows, i, dir int) int {
+	n := rows.len()
 	if n == 0 {
 		return 0
 	}
 	for range n {
 		i = (i + dir + n) % n
-		if rows[i].opt != fillVSHeader {
+		if rows.at(w.c, i).opt != fillVSHeader {
 			return i
 		}
 	}
@@ -596,9 +631,9 @@ func (w *VirtualSelectW) step(rows []fillVSRow, i, dir int) int {
 }
 
 // fillVSFirst returns the first non-header row at or after i.
-func fillVSFirst(rows []fillVSRow, i int) int {
-	for ; i < len(rows); i++ {
-		if rows[i].opt != fillVSHeader {
+func (w *VirtualSelectW) first(rows virtualSelectRows, i int) int {
+	for ; i < rows.len(); i++ {
+		if rows.at(w.c, i).opt != fillVSHeader {
 			return i
 		}
 	}
@@ -606,9 +641,9 @@ func fillVSFirst(rows []fillVSRow, i int) int {
 }
 
 // openAt highlights the selected value (or the first option) on open.
-func (w *VirtualSelectW) openAt(rows []fillVSRow) {
+func (w *VirtualSelectW) openAt(rows virtualSelectRows) {
 	st := w.st
-	st.active = fillVSFirst(rows, 0)
+	st.active = w.first(rows, 0)
 	cur := ""
 	if w.multiple {
 		if w.vals != nil && len(w.vals.Get(w.c)) > 0 {
@@ -620,7 +655,16 @@ func (w *VirtualSelectW) openAt(rows []fillVSRow) {
 	if cur == "" {
 		return
 	}
-	for i, r := range rows {
+	if rows.view != nil {
+		if i := rows.view.IndexOf(w.c, cur); i >= 0 {
+			st.active = i
+			if rows.create {
+				st.active++
+			}
+		}
+		return
+	}
+	for i, r := range rows.legacy {
 		if r.opt >= 0 && st.flat[r.opt].Value == cur {
 			st.active = i
 			return
@@ -718,7 +762,7 @@ func (w *VirtualSelectW) wantKey(k input.KeyEvent) bool {
 // keys applies the trigger's navigation keys: the first one opens a closed
 // list; Up / Down / PageUp / PageDown / Home / End move the highlight over
 // selectable rows; Enter / Space pick; Backspace drops the last tag.
-func (w *VirtualSelectW) keys(keys []input.KeyEvent, rows []fillVSRow) {
+func (w *VirtualSelectW) keys(keys []input.KeyEvent, rows virtualSelectRows) {
 	st := w.st
 	sel := w.selectedSet()
 	page := max(1, int(w.listHeight()/w.rowH())-1)
@@ -735,16 +779,16 @@ func (w *VirtualSelectW) keys(keys []input.KeyEvent, rows []fillVSRow) {
 		case input.KeyUp:
 			st.active = w.step(rows, st.active, -1)
 		case input.KeyPageDown:
-			st.active = fillVSFirst(rows, min(len(rows)-1, st.active+page))
+			st.active = w.first(rows, min(rows.len()-1, st.active+page))
 		case input.KeyPageUp:
-			st.active = fillVSFirst(rows, max(0, st.active-page))
+			st.active = w.first(rows, max(0, st.active-page))
 		case input.KeyHome:
-			st.active = fillVSFirst(rows, 0)
+			st.active = w.first(rows, 0)
 		case input.KeyEnd:
 			st.active = w.step(rows, 0, -1)
 		case input.KeyEnter, input.KeySpace:
-			if st.active >= 0 && st.active < len(rows) && !w.rowDisabled(rows[st.active], sel) {
-				w.pick(rows[st.active])
+			if st.active >= 0 && st.active < rows.len() && !w.rowDisabled(rows.at(w.c, st.active), sel) {
+				w.pick(rows.at(w.c, st.active))
 				sel = w.selectedSet()
 			}
 		case input.KeyBackspace:
@@ -764,7 +808,7 @@ func (w *VirtualSelectW) queryEdited() {
 	if w.remote != nil {
 		st.remote.schedule(c, w.debounce)
 	}
-	st.active = fillVSFirst(w.rows(), 0)
+	st.active = w.first(w.rows(), 0)
 	st.listShown = false
 }
 
@@ -816,7 +860,7 @@ func (w *VirtualSelectW) popupName() string {
 	return w.c.Locale().SelectPlaceholder
 }
 
-func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
+func (w *VirtualSelectW) dropdown(rows virtualSelectRows, sel map[string]bool) {
 	c, st := w.c, w.st
 	loc := c.Locale()
 	rh := w.rowH()
@@ -827,10 +871,10 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 	}
 	ov := selPanel(c, w.anchor, &st.pop, true, h.place, func() {
 		switch {
-		case w.loading && (len(rows) == 0 || w.remote != nil):
+		case w.loading && (rows.len() == 0 || w.remote != nil):
 			entLoadingRow(c, loc.Loading, rh)
 			return
-		case len(rows) == 0:
+		case rows.len() == 0:
 			msg := loc.NoData
 			if w.query() != "" && loc.NotFound != "" {
 				msg = loc.NotFound
@@ -841,7 +885,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			Empty(c).Simple().Description(msg)
 			return
 		}
-		total := float64(len(rows)) * float64(rh)
+		total := float64(rows.len()) * float64(rh)
 		h := min(float64(w.listHeight()), total)
 		sb := fillViewport(c, "fill-vs-list", []layout.Option{layout.H(float32(h))})
 		fillSem(c, sb.n, a11y.RoleListbox, w.popupName(), fillIf(w.multiple, a11y.Multiselectable))
@@ -849,7 +893,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 		view := fillViewH(sb, float32(h))
 		fillClampOff(sb, total, view)
 		follow := !st.listShown || st.active != st.shown || st.shownH != rh // row height changes with the theme
-		if follow && st.active >= 0 && st.active < len(rows) {
+		if follow && st.active >= 0 && st.active < rows.len() {
 			fillReveal(c, sb, float64(st.active)*float64(rh), float64(rh), view)
 		}
 		st.shownH = rh
@@ -857,23 +901,23 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 			w.pointAtOption()
 		}
 		st.options.reset()
-		first, end := 0, len(rows)
+		first, end := 0, rows.len()
 		if !w.fullList {
-			first, end = fillSpan(sb.s.off.Y, view, float64(rh), len(rows), 3)
+			first, end = fillSpan(sb.s.off.Y, view, float64(rh), rows.len(), 3)
 			sb.s.extent.Y = total
 			sb.s.base.Y = float64(first) * float64(rh)
 		}
 		sb.inline(func() {
 			for i := first; i < end; {
-				g := rows[i].group
+				g := rows.at(c, i).group
 				if g < 0 || w.groupTitle(g) == "" {
-					w.row(i, rows[i], sel, rh)
+					w.drawOption(rows, i, sel, rh)
 					i++
 					continue
 				}
 				// A titled group: its rows in a named group container.
 				j := i
-				for j < end && rows[j].group == g {
+				for j < end && rows.at(c, j).group == g {
 					j++
 				}
 				from, to := i, j
@@ -883,7 +927,7 @@ func (w *VirtualSelectW) dropdown(rows []fillVSRow, sel map[string]bool) {
 					gb.n.setRole(a11y.RoleGroup).setName(title)
 					gb.inline(func() {
 						for k := from; k < to; k++ {
-							w.row(k, rows[k], sel, rh)
+							w.drawOption(rows, k, sel, rh)
 						}
 					})
 				})
@@ -949,7 +993,10 @@ func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, rh float32
 		})
 		return
 	}
-	o, _ := w.rowOption(r)
+	o, ok := w.rowOption(r)
+	if !ok {
+		return
+	}
 	key := o.Value
 	if r.opt == fillVSCreate {
 		key = "fill-vs-create\x00"

@@ -395,7 +395,8 @@ func BadgeRibbon(c *Context, label, color, placement string, fn func()) *BadgeRi
 
 // AvatarGroupW stacks avatars with overlap.
 type AvatarGroupW struct {
-	_ [0]func()
+	viewItems bool
+	_         [0]func()
 
 	c       *Context
 	max     int
@@ -474,24 +475,43 @@ func (g *AvatarGroupW) Items(n int, item func(i int)) *Box {
 	})
 }
 
-// Body builds the avatars.
+// AvatarItem builds one avatar in its group's context.
+type AvatarItem func(*Context)
+
+// ItemsOf builds visible avatars from a keyed view and uses its length
+// for the overflow count. Apply group modifiers before calling ItemsOf.
+func (g *AvatarGroupW) ItemsOf(items View[string, AvatarItem]) *AvatarGroupW {
+	c := g.c
+	g.viewItems = true
+	g.Items(items.Len(c), func(i int) {
+		key := items.KeyAt(c, i)
+		Scope(c, key, func() {
+			if render, ok := items.Get(c, key); ok && render != nil {
+				start := len(c.cur.kids)
+				render(c)
+				if c.cur.kind == "avatar-group" {
+					for _, node := range c.cur.kids[start:] {
+						if i > 0 {
+							node.ln.Margin.Left = -g.overlap
+						}
+						g.ringAvatar(node)
+					}
+				}
+			}
+		})
+	})
+	return g
+}
+
+// Body builds all avatars in O(n), including the folded ones. For large
+// data, use ItemsOf.
 func (g *AvatarGroupW) Body(fn func()) *Box {
 	c, th := g.c, g.c.ThemeFor(theme.CompAvatar)
 	tk := &th.Components.Avatar
 	box := c.box("avatar-group", layout.Row, []layout.Option{layout.Middle()})
 	box.n.setRole(a11y.RoleGroup)
 	box.n.ln.NoStretch = true
-	ringed := func(k *node) {
-		prev := k.paint
-		if prev == nil {
-			return
-		}
-		ring := tk.GroupBorderColor
-		k.paint = func(l *paint.List, r geom.Rect) {
-			l.Path(paint.NewPath().Circle(r.X+r.W/2, r.Y+r.H/2, r.W/2+1.5), ring)
-			prev(l, r)
-		}
-	}
+
 	box.Body(func() {
 		outer := c.avatarOverflow
 		overflow := avatarGroupOverflow{parent: box.n, max: g.max}
@@ -525,7 +545,7 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 				if g.moreBg.A > 0 {
 					a.Bg(g.moreBg)
 				}
-				ringed(a.n)
+				g.ringAvatar(a.n)
 			}
 			if g.noPop {
 				more()
@@ -551,15 +571,30 @@ func (g *AvatarGroupW) Body(fn func()) *Box {
 			}
 		}
 		for i, k := range box.n.kids {
+			if g.viewItems && i < len(kids) {
+				continue
+			}
 			if i > 0 {
 				k.ln.Margin.Left = -g.overlap
 			}
 			if i < g.max || g.max <= 0 {
-				ringed(k)
+				g.ringAvatar(k)
 			}
 		}
 	})
 	return box
+}
+
+func (g *AvatarGroupW) ringAvatar(node *node) {
+	prev := node.paint
+	if prev == nil {
+		return
+	}
+	ring := g.c.ThemeFor(theme.CompAvatar).Components.Avatar.GroupBorderColor
+	node.paint = func(l *paint.List, r geom.Rect) {
+		l.Path(paint.NewPath().Circle(r.X+r.W/2, r.Y+r.H/2, r.W/2+1.5), ring)
+		prev(l, r)
+	}
 }
 
 // avatarAutoFont returns a font size so label fits inside an avatar of

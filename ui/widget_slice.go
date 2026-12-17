@@ -17,7 +17,7 @@ type widgetSliceVersion struct {
 
 func isWidgetSlice(value any) bool {
 	switch value.(type) {
-	case []TreeNode, []TreeSelectNode:
+	case []TreeNode, []TreeSelectNode, []TransferItem, []Option:
 		return true
 	}
 	return false
@@ -26,6 +26,14 @@ func isWidgetSlice(value any) bool {
 func widgetSliceOf(value any) widgetSliceKey {
 	switch seq := value.(type) {
 	case []TreeNode:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	case []Option:
+		if len(seq) != 0 {
+			return widgetSliceKey{&seq[0], len(seq)}
+		}
+	case []TransferItem:
 		if len(seq) != 0 {
 			return widgetSliceKey{&seq[0], len(seq)}
 		}

@@ -34,6 +34,25 @@ func OpenCursor[K comparable, V any](g *Graph, input ViewInput[K, V]) *Cursor[K]
 	return input.resolve(g).cursor()
 }
 
+// RetainView keeps a mounted widget's view alive between its builds.
+// The returned function releases the window-local hold.
+func RetainView[K comparable, V any](g *Graph, input ViewInput[K, V]) func() {
+	store, ok := input.resolve(g).(*opStore[K, V])
+	if !ok {
+		return func() {}
+	}
+	if store.onRead != nil {
+		store.onRead()
+	}
+	store.children++
+	return func() {
+		store.children--
+		if store.idle != nil {
+			store.idle()
+		}
+	}
+}
+
 func ReadLen[K comparable, V any](g *Graph, input ViewInput[K, V]) int {
 	s := input.resolve(g)
 	s.track(readLength, *new(K), 0)

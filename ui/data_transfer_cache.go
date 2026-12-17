@@ -6,8 +6,9 @@ import (
 )
 
 type tfDataKey struct {
-	first      *TransferItem
-	n, version int
+	first   *TransferItem
+	n       int
+	version widgetSliceVersion
 }
 
 type tfCounts struct {
@@ -52,20 +53,10 @@ type tfDataCache struct {
 	filtered    [2]tfFilterCache
 }
 
-// DataVersion caches the items' key index, duplicate and enabled counts,
-// source and target lists, and search matches. An in-place change to Key,
-// Title or Disabled takes effect after v changes. A new items slice
-// (identity or length) also refreshes the cache. The bound target keys,
-// target order, queries, checked keys, widget Disabled and Render are read
-// each frame. TreeSource continues to derive its items from the live tree.
-// The cache keeps the previous items slice reachable until it is replaced
-// or the cached state is dropped.
-func (w *TransferW) DataVersion(v int) *TransferW { w.version, w.verSet = v, true; return w }
-
-func (w *TransferW) cached() bool { return w.verSet && w.tree == nil }
+func (w *TransferW) cached() bool { return w.dataVersion.source != nil && w.tree == nil }
 
 func (w *TransferW) syncData() *tfDataCache {
-	key := tfDataKey{n: len(w.items), version: w.version}
+	key := tfDataKey{n: len(w.items), version: w.dataVersion}
 	if key.n > 0 {
 		key.first = &w.items[0]
 	}

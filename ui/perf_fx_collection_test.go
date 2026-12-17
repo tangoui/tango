@@ -175,14 +175,18 @@ func perfCollTransferLarge(n int) []TransferItem {
 	return out
 }
 
-func perfCollTransferPage(n int, versioned bool) func(*Context) {
-	items := perfCollTransferLarge(n)
+func perfCollTransferPage(n int) func(*Context) {
+	raw := perfCollTransferLarge(n)
+	items := make([]Entry[string, TransferItem], len(raw))
+	for i, item := range raw {
+		items[i] = Entry[string, TransferItem]{item.Key, item}
+	}
+	source := NewCollection(items...)
 	return func(c *Context) {
-		target := fixtureSignal(c, perfCollID("transfer.large"), func() []string { return nil })
-		w := Transfer(c, items, target).ListSize(320, 600)
-		if versioned {
-			w.DataVersion(0)
-		}
+		target := *state(c, perfCollID("transfer.large"), func() *Collection[string, struct{}] {
+			return NewCollection[string, struct{}]()
+		})
+		TransferOf(c, source, target).ListSize(320, 600)
 	}
 }
 
@@ -321,7 +325,7 @@ func init() {
 			},
 		},
 		perfFixture{
-			Name: "VirtualSelect",
+			Name: "VirtualSelect", Covers: []string{"VirtualSelectOf"},
 			Build: func(c *Context) {
 				v := fixtureSignal(c, perfCollID("vselect"), func() string { return perfCollItem(0) })
 				VirtualSelect(c, v, perfCollSelectOpts).Width(240)
@@ -405,7 +409,7 @@ func init() {
 		},
 		perfFixture{
 			// Check an item and move it right; step 1 moves it back.
-			Name: "Transfer",
+			Name: "Transfer", Covers: []string{"TransferOf"},
 			Build: func(c *Context) {
 				target := fixtureSignal(c, perfCollID("transfer"), func() []string { return []string{"k6"} })
 				Transfer(c, perfCollTransferItems, target).Titles("候选", "已选")
@@ -418,8 +422,8 @@ func init() {
 				}
 				r.D.Move(perfOutside)
 			},
-			Large:           func(n int) func(*Context) { return perfCollTransferPage(n, false) },
-			LargeCollection: func(n int) func(*Context) { return perfCollTransferPage(n, true) },
+			Large:           perfCollTransferPage,
+			LargeCollection: perfCollTransferPage,
 			LargeInteract: func(r *perfRun, i int) {
 				perfCollTransferMove(r, perfCollItem(0), i%2)
 				r.D.Move(perfOutside)
@@ -738,7 +742,9 @@ func perfCollCheckScroll(r *perfRun, before map[ID]float64) error {
 func perfCollCheckOwnLarge(name string, d *Driver, before map[ID]float64) error {
 	switch name {
 	case "Transfer":
-		if got := perfCollState[[]string](d, "transfer.large"); len(got) != 1 || got[0] != "k1" {
+		target := perfCollState[*Collection[string, struct{}]](d, "transfer.large")
+		got := target.Peek()
+		if len(got) != 1 || got[0].Key != "k1" {
 			return fmt.Errorf("Transfer Large move: target %v, want [k1]", got)
 		}
 	case "Tabs":

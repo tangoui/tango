@@ -110,20 +110,15 @@ func (w *TransferW) pages(side int) int {
 	if w.pageSize <= 0 {
 		return 1
 	}
-	n := len(w.list(side, true))
+	n := w.shownCount(side)
 	return max(1, (n+w.pageSize-1)/w.pageSize)
 }
 
-// pageOf returns the items of the current page of a side.
-func (w *TransferW) pageOf(side int, shown []TransferItem) []TransferItem {
-	if w.pageSize <= 0 {
-		return shown
+func (w *TransferW) shownCount(side int) int {
+	if w.view != nil {
+		return w.viewShown(side).Len(w.c)
 	}
-	st := w.st
-	pages := max(1, (len(shown)+w.pageSize-1)/w.pageSize)
-	st.page[side] = max(1, min(st.page[side], pages))
-	a := (st.page[side] - 1) * w.pageSize
-	return shown[a:min(len(shown), a+w.pageSize)]
+	return len(w.list(side, true))
 }
 
 // pager builds the pager under a list: a small simple Pagination
@@ -134,7 +129,7 @@ func (w *TransferW) pager(side int, dis bool) {
 	}
 	c, tk := w.c, w.tk
 	st := w.st
-	total := len(w.list(side, true))
+	total := w.shownCount(side)
 	st.page[side] = max(1, min(st.page[side], w.pages(side)))
 	bar := inlineRow(c, func() {
 		Spacer(c)
@@ -161,7 +156,13 @@ func (w *TransferW) renderItem(n *node, it TransferItem) {
 	n.ln.Padding = geom.Insets{Left: pad + c.boxSize() + 8, Right: 12}
 	n.ln.Measure = nil
 	o := Option{Label: it.Title, Value: it.Key, Disabled: it.Disabled}
-	c.body(n, func() { w.render(o) })
+	if w.view != nil {
+		c.inlineBody(n, func() {
+			Comp(c, transferRenderContent, transferRenderProps{model: w.view, title: it.Title, key: it.Key, disabled: it.Disabled})
+		})
+	} else {
+		c.body(n, func() { w.render(o) })
+	}
 }
 
 // oneWayItem finishes a right-hand row of a one-way transfer: no checkbox,
@@ -188,7 +189,11 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 		if !off {
 			b := IconButton(c, icon.Delete, c.Locale().RemoveItem(it.Title))
 			if b.Clicked() {
-				w.target.Set(remove(w.target.Get(w.c), it.Key))
+				if w.view != nil {
+					w.view.target.Remove(it.Key)
+				} else {
+					w.target.Set(remove(w.target.Get(w.c), it.Key))
+				}
 				w.changed = true
 				c.touch()
 			}
@@ -205,7 +210,11 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 	// Delete / Backspace on the focused row removes it.
 	for _, k := range c.KeysFor(n.id) {
 		if k.Down && (k.Key == input.KeyDelete || k.Key == input.KeyBackspace) && !off {
-			w.target.Set(remove(w.target.Get(w.c), it.Key))
+			if w.view != nil {
+				w.view.target.Remove(it.Key)
+			} else {
+				w.target.Set(remove(w.target.Get(w.c), it.Key))
+			}
 			w.changed = true
 			c.touch()
 		}
@@ -217,24 +226,18 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 // virtualBody builds the visible window of a long list into a viewport;
 // the keyboard moves a focus index over all items (rows outside the
 // window are built when reached).
-func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
+func (w *TransferW) virtualBody(side int, shown transferRows, dis bool) {
 	c, st := w.c, w.st
 	rh := w.rowH()
-	total := float64(len(shown)) * float64(rh)
+	total := float64(shown.len()) * float64(rh)
 	sb := fillViewport(c, "tf-vlist", []layout.Option{layout.Grow(1), layout.Padding(geom.Insets{Top: 4, Bottom: 4})})
 	sb.n.setRole(a11y.RoleListbox).setName(w.titles[side]).setState(a11y.Multiselectable)
 	sb.s.extent.Y = total + 8
 	view := fillViewH(sb, 200)
 	fillClampOff(sb, total+8, view)
 	// The keyboard item and its index.
-	first, end := fillSpan(max(0, sb.s.off.Y-4), view, float64(rh), len(shown), 3)
-	cur := -1
-	for i, it := range shown[:end] {
-		if st.focusKey[side] == it.Key {
-			cur = i
-			break
-		}
-	}
+	first, end := fillSpan(max(0, sb.s.off.Y-4), view, float64(rh), shown.len(), 3)
+	cur := shown.indexOf(c, st.focusKey[side])
 	sb.s.base.Y = 4 + float64(first)*float64(rh)
 	tab := cur
 	if tab < first || tab >= end {
@@ -243,23 +246,21 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 	st.focusID[side] = 0
 	sb.inline(func() {
 		for i := first; i < end; i++ {
-			i, it := i, shown[i]
-			keyString(c, it.Key, func() {
-				n := w.item(side, it, dis)
+			w.renderTransferRow(shown, i, side, dis, func(n *node, key string) {
 				n.aKbd = true // arrow keys reach every item
 				if c.a11yOn {
-					pos, size := i+1, len(shown)
+					pos, size := i+1, shown.len()
 					n.fill(semFunc(func(s *a11y.Node) { s.PosInSet, s.SetSize = pos, size }))
 				}
 				if c.nodeState(nodeFocus, n.id) {
-					st.focusKey[side] = it.Key // focused with the pointer
+					st.focusKey[side] = key // focused with the pointer
 					tab = i
 				}
 				// One Tab stop: the keyboard item, else the first row.
 				if (tab >= 0 && i != tab) || (tab < 0 && i != first) {
 					n.noTab = true
 				}
-				if st.focusKey[side] == it.Key {
+				if st.focusKey[side] == key {
 					st.focusID[side] = n.id
 					if st.focusPend[side] {
 						st.focusPend[side] = false
@@ -272,11 +273,9 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 	// Arrow keys of the focused row (after the rows read Space / Enter)
 	// move the keyboard item; rows outside the window are built and
 	// focused in the next pass, after the list follows.
-	cur = -1
-	for i := first; i < end; i++ {
-		if shown[i].Key == st.focusKey[side] {
-			cur = i
-		}
+	cur = shown.indexOf(c, st.focusKey[side])
+	if cur < first || cur >= end {
+		cur = -1
 	}
 	if cur >= 0 && st.focusID[side] != 0 && len(c.keys) != 0 && c.focusedOn(st.focusID[side]) {
 		to := cur
@@ -287,21 +286,21 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 			}
 			switch k.Key {
 			case input.KeyDown:
-				to = tfStep(shown, to, 1)
+				to = tfStep(c, shown, to, 1)
 			case input.KeyUp:
-				to = tfStep(shown, to, -1)
+				to = tfStep(c, shown, to, -1)
 			case input.KeyHome:
-				to = tfStep(shown, -1, 1)
+				to = tfStep(c, shown, -1, 1)
 			case input.KeyEnd:
-				to = tfStep(shown, len(shown), -1)
+				to = tfStep(c, shown, shown.len(), -1)
 			case input.KeyPageDown:
-				to = tfStep(shown, min(len(shown), to+page)-1, 1)
+				to = tfStep(c, shown, min(shown.len(), to+page)-1, 1)
 			case input.KeyPageUp:
-				to = tfStep(shown, max(-1, to-page)+1, -1)
+				to = tfStep(c, shown, max(-1, to-page)+1, -1)
 			}
 		}
 		if to != cur {
-			st.focusKey[side], st.focusPend[side] = shown[to].Key, true
+			st.focusKey[side], st.focusPend[side] = shown.keyAt(c, to), true
 			fillReveal(c, sb, 4+float64(to)*float64(rh), float64(rh), view)
 			c.touch()
 		}
@@ -309,13 +308,13 @@ func (w *TransferW) virtualBody(side int, shown []TransferItem, dis bool) {
 }
 
 // tfStep moves index i by dir to the next enabled item (clamped).
-func tfStep(items []TransferItem, i, dir int) int {
-	for j := i + dir; j >= 0 && j < len(items); j += dir {
-		if !items[j].Disabled {
+func tfStep(c *Context, items transferRows, i, dir int) int {
+	for j := i + dir; j >= 0 && j < items.len(); j += dir {
+		if !items.at(c, j).Disabled {
 			return j
 		}
 	}
-	return max(0, min(i, len(items)-1))
+	return max(0, min(i, items.len()-1))
 }
 
 // ---------------------------------------------------------------------------

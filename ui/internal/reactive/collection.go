@@ -226,9 +226,14 @@ func (b *CollectionBatch[K, V]) Insert(at int, key K, v V) {
 
 // InsertMissing inserts an entry only when the batch has no such key.
 func InsertMissing[K comparable, V any](b *CollectionBatch[K, V], key K, value V) {
+	InsertMissingAt(b, -1, key, value)
+}
+
+// InsertMissingAt inserts at the requested position if the key is absent.
+func InsertMissingAt[K comparable, V any](b *CollectionBatch[K, V], at int, key K, value V) {
 	b.edit()
 	if _, exists := b.index.Get(key); !exists {
-		b.Insert(-1, key, value)
+		b.Insert(at, key, value)
 	}
 }
 

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/tangoui/tango/ui/internal/reactive"
 	"slices"
 	"strings"
 
@@ -23,6 +24,7 @@ type TransferItem struct {
 }
 
 type tfState struct {
+	view    transferView
 	checked [2]map[string]bool
 	query   [2]string
 	inited  bool
@@ -50,6 +52,7 @@ type TransferW struct {
 	items    []TransferItem
 	target   *Signal[[]string]
 	st       *tfState
+	view     *transferView
 	titles   [2]string
 	ops      [2]string
 	listW    float32
@@ -68,13 +71,12 @@ type TransferW struct {
 
 	order       string // target order: "unshift" (default), "push", "original"
 	noSelectAll bool   // hide the select-all checkboxes (ShowSelectAll(false))
-	version     int
-	verSet      bool
+	dataVersion widgetSliceVersion
 }
 
 // Transfer adds a transfer bound to the keys of the right-hand list.
 func Transfer(c *Context, items []TransferItem, target *Signal[[]string]) *TransferW {
-	w := &TransferW{c: c, items: items, target: target, status: c.itemStatus, titles: [2]string{c.Locale().Transfer.Source, c.Locale().Transfer.Target}}
+	w := &TransferW{c: c, items: items, target: target, dataVersion: c.widgetSliceVersion(items), status: c.itemStatus, titles: [2]string{c.Locale().Transfer.Source, c.Locale().Transfer.Target}}
 	w.th = c.ThemeFor(theme.CompTransfer)
 	w.tk = &w.th.Components.Transfer
 	w.n = c.add("transfer", "")
@@ -88,6 +90,14 @@ func Transfer(c *Context, items []TransferItem, target *Signal[[]string]) *Trans
 	w.noSelectAll = !Prop(c, "Transfer", "showSelectAll", true)
 	w.transferDefaults()
 	w.z = c.lazy(w.n, w.build)
+	return w
+}
+
+// TransferOf shuttles keyed items with a collection of target keys.
+func TransferOf(c *Context, items View[string, TransferItem], target *Collection[string, struct{}]) *TransferW {
+	w := Transfer(c, nil, nil)
+	w.st.view.use(c, w.n.id, items, target)
+	w.view = &w.st.view
 	return w
 }
 
@@ -143,10 +153,17 @@ func (w *TransferW) DefaultChecked(keys ...string) *TransferW {
 	if !w.st.inited {
 		for _, k := range keys {
 			side := 0
-			if contains(w.target.Get(w.c), k) {
-				side = 1
+			if w.view != nil {
+				if _, member := w.view.target.Get(w.c, k); member {
+					side = 1
+				}
+				w.viewCheck(side, k, true)
+			} else {
+				if contains(w.target.Get(w.c), k) {
+					side = 1
+				}
+				w.st.checked[side][k] = true
 			}
-			w.st.checked[side][k] = true
 		}
 	}
 	return w
@@ -157,6 +174,15 @@ func (w *TransferW) Changed() bool { w.z.run(); return w.changed }
 
 // Checked returns the checked keys of a side (0 left, 1 right).
 func (w *TransferW) Checked(side int) []string {
+	if w.view != nil {
+		view := w.view.checked[side]
+		n := view.Len(w.c)
+		keys := make([]string, n)
+		for i := range keys {
+			keys[i] = view.KeyAt(w.c, i)
+		}
+		return keys
+	}
 	var out []string
 	items := w.items
 	if w.cached() {
@@ -402,6 +428,10 @@ func (w *TransferW) list(side int, filtered bool) []TransferItem {
 }
 
 func (w *TransferW) move(from int) {
+	if w.view != nil {
+		w.viewMove(from)
+		return
+	}
 	w.moveItems(from, w.list(from, false))
 }
 
@@ -458,6 +488,13 @@ func (w *TransferW) build() {
 	}
 	Disabled(c, w.disabled, func() {
 		dis := w.disabled || w.n.disabled
+		if w.view != nil {
+			w.view.render = w.render
+			w.listBox(0, dis, nil)
+			w.buttons(dis, nil)
+			w.listBox(1, dis, nil)
+			return
+		}
 		if lists, ok := w.liveLists(); ok {
 			w.listBox(0, dis, &lists[0])
 			w.buttons(dis, &lists)
@@ -504,6 +541,10 @@ func (w *TransferW) buttons(dis bool, lists *[2]tfLiveList) {
 	el := w.th.Flavor == theme.Element
 	has := [2]bool{}
 	for side := 0; side < 2; side++ {
+		if w.view != nil {
+			has[side] = w.view.activeCount[side].Get(c) > 0
+			continue
+		}
 		if lists != nil {
 			list := &lists[side]
 			if len(w.st.checked[side]) == list.checked && (list.checked == 0 || w.st.checked[side][list.key]) {
@@ -602,16 +643,24 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		lh = tk.ListHeight
 	}
 	shad := th.Flavor == theme.StyleShadcn
-	var all []TransferItem
-	if live != nil {
-		all = live.items
-	} else {
-		all = w.list(side, false)
-	}
-	shown := all
+	var all, shown []TransferItem
+	var fromView View[string, TransferItem]
 	filtered := strings.TrimSpace(w.st.query[side]) != ""
-	if filtered {
-		shown = w.list(side, true)
+	var allCount, shownCount int
+	if w.view != nil {
+		fromView = w.viewShown(side)
+		allCount, shownCount = w.view.count[side].Get(c), fromView.Len(c)
+	} else {
+		if live != nil {
+			all = live.items
+		} else {
+			all = w.list(side, false)
+		}
+		shown = all
+		if filtered {
+			shown = w.list(side, true)
+		}
+		allCount, shownCount = len(all), len(shown)
 	}
 	checked := w.st.checked[side]
 	border := tk.BorderColor
@@ -629,6 +678,15 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 		enabled := false
 		allChecked := true
 		switch {
+		case fromView != nil:
+			total, nChecked = w.view.checkCount[side].Get(c), w.view.activeCount[side].Get(c)
+			enabledCount := w.view.enabled[side].Len(c)
+			enabled, allChecked = enabledCount > 0, nChecked == enabledCount
+			if filtered {
+				count := w.view.shownEnabled[side].Len(c)
+				nChecked = w.view.shownChecked[side].Get(c)
+				enabled, allChecked = count > 0, nChecked == count
+			}
 		case live != nil:
 			nChecked, total, enabled, allChecked = live.nChecked, live.total, live.enabled, live.allChecked
 		case w.cached():
@@ -676,7 +734,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 				allChecked = false
 			}
 		}
-		if !w.cached() && filtered && len(checked) != 0 {
+		if fromView == nil && !w.cached() && filtered && len(checked) != 0 {
 			total = 0
 			for _, it := range all {
 				if checked[it.Key] {
@@ -690,6 +748,24 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 				// One-way target: no checks, items have remove buttons;
 				// ShowSelectAll(false): items are checked one by one.
 			} else if cb := checkbox(c, "", on).Indeterminate(nChecked > 0 && !on).Disabled(dis || !enabled).A11yLabel(c.Locale().SelectAll); cb.Changed() {
+				if fromView != nil {
+					keys := make([]string, 0, shownCount)
+					fromView.Range(c, 0, shownCount, func(_ int, key string, item TransferItem) bool {
+						if !item.Disabled {
+							keys = append(keys, key)
+						}
+						return true
+					})
+					w.view.marked[side].Batch(func(batch *Batch[string, struct{}]) {
+						for _, key := range keys {
+							if cb.checked {
+								reactive.InsertMissing(batch, key, struct{}{})
+							} else {
+								batch.Remove(key)
+							}
+						}
+					})
+				}
 				for _, it := range shown {
 					if !it.Disabled {
 						if cb.checked {
@@ -700,7 +776,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 					}
 				}
 			}
-			cnt := c.Locale().Items(len(all))
+			cnt := c.Locale().Items(allCount)
 			if total > 0 {
 				cnt = itoaEnt(total) + "/" + cnt
 			}
@@ -708,7 +784,7 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 			case el:
 				Text(c, w.titles[side]).Size(16).NoWrap().Color(th.Text).Layout(layout.Margin(geom.Insets{Left: 8}))
 				Spacer(c)
-				Text(c, itoaEnt(total)+"/"+itoaEnt(len(all))).Size(12).NoWrap().Color(th.TextTertiary)
+				Text(c, itoaEnt(total)+"/"+itoaEnt(allCount)).Size(12).NoWrap().Color(th.TextTertiary)
 			case shad:
 				// shadcn: title text-sm font-medium, count muted-foreground.
 				Text(c, w.titles[side]).NoWrap().Weight(text.Medium).Color(th.Text).Layout(layout.Margin(geom.Insets{Left: 8}))
@@ -741,21 +817,26 @@ func (w *TransferW) listBox(side int, dis bool, live *tfLiveList) {
 			w.treeBody(dis)
 			return
 		}
-		if len(shown) == 0 {
+		if shownCount == 0 {
 			inlineColumn(c, func() { Empty(c).Simple().Description(c.Locale().NoData) }, layout.Grow(1), layout.Center())
 			return
 		}
-		shown = w.pageOf(side, shown)
-		if w.virtualOn(len(shown)) {
-			w.virtualBody(side, shown, dis)
+		rows := transferRows{view: fromView, items: shown, to: shownCount}
+		if w.pageSize > 0 {
+			pages := max(1, (shownCount+w.pageSize-1)/w.pageSize)
+			w.st.page[side] = max(1, min(w.st.page[side], pages))
+			rows.from = (w.st.page[side] - 1) * w.pageSize
+			rows.to = min(shownCount, rows.from+w.pageSize)
+		}
+		if w.virtualOn(rows.len()) {
+			w.virtualBody(side, rows, dis)
 			w.pager(side, dis)
 			return
 		}
-		nodes := make([]*node, 0, len(shown))
+		nodes := make([]*node, 0, rows.len())
 		sb := Scroll(c, func() {
-			for _, it := range shown {
-				it := it
-				keyString(c, it.Key, func() { nodes = append(nodes, w.item(side, it, dis)) })
+			for i := range rows.len() {
+				w.renderTransferRow(rows, i, side, dis, func(n *node, _ string) { nodes = append(nodes, n) })
 			}
 		}, layout.Grow(1), layout.Padding(geom.Insets{Top: 4, Bottom: 4}))
 		// A multi-selectable listbox of checkable options: one Tab stop,
@@ -810,7 +891,13 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 	if w.render != nil {
 		w.renderItem(n, it)
 	}
-	if ia.Clicked && !off {
+	if w.view != nil {
+		_, on := w.view.marked[side].Get(c, it.Key)
+		if ia.Clicked && !off {
+			w.viewCheck(side, it.Key, !on)
+		}
+	}
+	if w.view == nil && ia.Clicked && !off {
 		if checked[it.Key] {
 			delete(checked, it.Key)
 		} else {
@@ -819,6 +906,9 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		c.touch()
 	}
 	on := checked[it.Key]
+	if w.view != nil {
+		_, on = w.view.marked[side].Get(c, it.Key)
+	}
 	n.setRole(a11y.RoleOption).setState(a11y.Selectable|a11y.Checkable).stateIf(on, a11y.Selected|a11y.Checked)
 	n.paint = func(l *paint.List, r geom.Rect) {
 		col := tk.ItemColor

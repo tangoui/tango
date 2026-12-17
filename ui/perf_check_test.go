@@ -166,10 +166,6 @@ func TestPerfNARules(t *testing.T) {
 			return f
 		}, "without a reason"},
 		{"uncategorised", func(f perfFixture) perfFixture { f.NA = map[string]string{"Large100k": "too slow"}; return f }, "needs LargeVirtual"},
-		{"debt", func(f perfFixture) perfFixture {
-			f.Name, f.NA = "AvatarGroup", map[string]string{"Large100k": "unrealistic: x"}
-			return f
-		}, "perfTimeDebt"},
 	} {
 		got := strings.Join(perfNAProblems(tc.fx(base)), "\n")
 		if tc.want == "" && got != "" || tc.want != "" && !strings.Contains(got, tc.want) {

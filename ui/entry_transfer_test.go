@@ -40,26 +40,28 @@ func perfDebtFrame(t *testing.T, d *Driver, step string, state ...any) {
 	t.Logf("PERF_FRAME %s %s", step, componentFrame(d, state...))
 }
 
-func TestTransferDataVersion(t *testing.T) {
+func TestTransferSignalVersion(t *testing.T) {
 	type fixture struct {
-		d       *Driver
-		w       *TransferW
-		items   []TransferItem
-		target  *Signal[[]string]
-		order   string
-		version int
-		update  *Signal[int]
+		d      *Driver
+		w      *TransferW
+		items  []TransferItem
+		target *Signal[[]string]
+		order  string
+		source *Signal[[]TransferItem]
+		update *Signal[int]
 	}
 	makeFixture := func(versioned bool) *fixture {
 		f := &fixture{items: perfCollTransferLarge(150), target: NewSignal[[]string]([]string{"k150", "k150", "unknown"}), order: "push", update: NewSignal(0)}
 		f.items[1].Disabled = true
 		f.items[147] = TransferItem{Key: "k1", Title: "duplicate key"}
+		f.source = NewSignal(f.items)
 		f.d = NewDriver(func(c *Context) {
 			_ = f.update.Get(c)
-			f.w = Transfer(c, f.items, f.target).Actions("right", "left").Searchable().ListSize(250, 300).TargetOrder(f.order)
+			items := f.items
 			if versioned {
-				f.w.DataVersion(f.version)
+				items = f.source.Get(c)
 			}
+			f.w = Transfer(c, items, f.target).Actions("right", "left").Searchable().ListSize(250, 300).TargetOrder(f.order)
 			f.w.Changed()
 		}, DriverOptions{Width: 580, Height: 320, Accessibility: true})
 		return f
@@ -91,6 +93,7 @@ func TestTransferDataVersion(t *testing.T) {
 	step("replace same-length slice", func(f *fixture) {
 		f.items = append([]TransferItem(nil), f.items...)
 		f.items[147].Title = "duplicate replacement"
+		f.source.Set(f.items)
 		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 	})
@@ -108,7 +111,7 @@ func TestTransferDataVersion(t *testing.T) {
 	step("bump version", func(f *fixture) {
 		f.items[147].Title = "renamed"
 		f.items[147].Disabled = true
-		f.version++
+		f.source.Notify()
 		f.update.Set(f.update.Peek() + 1)
 		f.d.Settle()
 	})

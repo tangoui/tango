@@ -657,6 +657,7 @@ pkg github.com/tangoui/tango/ui, func Tooltip(*Context, string, func()) *Tooltip
 pkg github.com/tangoui/tango/ui, func TopNavHeader(*Context, []MenuItem, *Signal[string]) *TopNavHeaderW
 pkg github.com/tangoui/tango/ui, func Tour(*Context, *Signal[bool], *Signal[int], []TourStep) *TourW
 pkg github.com/tangoui/tango/ui, func Transfer(*Context, []TransferItem, *Signal[[]string]) *TransferW
+pkg github.com/tangoui/tango/ui, func TransferOf(*Context, View[string, TransferItem], *Collection[string, struct{}]) *TransferW
 pkg github.com/tangoui/tango/ui, func Tree(*Context, []TreeNode) *TreeW
 pkg github.com/tangoui/tango/ui, func TreeMove([]TreeNode, string, string, int) []TreeNode
 pkg github.com/tangoui/tango/ui, func TreeOf(*Context, TreeView[string, TreeNode], *Collection[string, struct{}]) *TreeW
@@ -671,6 +672,7 @@ pkg github.com/tangoui/tango/ui, func VDivider(*Context)
 pkg github.com/tangoui/tango/ui, func Video(*Context, *video.Player, ...ui/layout.Option) *VideoW
 pkg github.com/tangoui/tango/ui, func VirtualList(*Context, int, float32, func(int), ...ui/layout.Option) *VirtualListW
 pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *Signal[string], []Option) *VirtualSelectW
+pkg github.com/tangoui/tango/ui, func VirtualSelectOf(*Context, *Signal[string], View[string, Option]) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, func VirtualTree(*Context, []TreeNode) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, func VirtualTreeOf(*Context, TreeView[string, TreeNode], *Collection[string, struct{}]) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, func Watermark(*Context, ...string) *WatermarkW
@@ -762,6 +764,7 @@ pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Virtual(bool) *AutoComp
 pkg github.com/tangoui/tango/ui, method (*AutoCompleteW) Width(float32) *AutoCompleteW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Body(func()) *Box
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Items(int, func(int)) *Box
+pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) ItemsOf(View[string, AvatarItem]) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) Max(int) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) MaxPopover(bool, string, string) *AvatarGroupW
 pkg github.com/tangoui/tango/ui, method (*AvatarGroupW) MoreBg(ui/theme.Color) *AvatarGroupW
@@ -3414,7 +3417,6 @@ pkg github.com/tangoui/tango/ui, method (*TourW) Show() *TourW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Actions(string, string) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*TransferW) Checked(int) []string
-pkg github.com/tangoui/tango/ui, method (*TransferW) DataVersion(int) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) DefaultChecked(...string) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) Disabled(bool) *TransferW
 pkg github.com/tangoui/tango/ui, method (*TransferW) ListSize(float32, float32) *TransferW
@@ -3545,7 +3547,6 @@ pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) AllowClear() *VirtualS
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) AllowCreate() *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Changed() bool
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Created() (string, bool)
-pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) DataVersion(int) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Debounce(time.Duration) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) Disabled(bool) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, method (*VirtualSelectW) FilterMethod(func(string, Option) bool) *VirtualSelectW
@@ -4252,6 +4253,7 @@ pkg github.com/tangoui/tango/ui, type AutoCompleteW struct
 pkg github.com/tangoui/tango/ui, type AutoCompleteW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type AvatarGroupW struct
 pkg github.com/tangoui/tango/ui, type AvatarGroupW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type AvatarItem func(*Context)
 pkg github.com/tangoui/tango/ui, type AvatarW struct
 pkg github.com/tangoui/tango/ui, type AvatarW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type BackTopW struct
