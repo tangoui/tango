@@ -45,49 +45,35 @@ func TestMapMatchesBuiltinRandom(t *testing.T) {
 	}
 }
 
-func TestRankOfLabelAfterDenseInserts(t *testing.T) {
-	s := FromSlice([]int{-2, -1})
-	var relabels int
-	for i := range 100000 {
-		s = s.InsertRelabel(1, i, func(_ int, _, _ uint64) { relabels++ })
-		if i%1000 == 999 {
-			for j := range s.Len() {
-				label := s.LabelAt(j)
-				if rank, ok := s.RankOfLabel(label); !ok || rank != j {
-					t.Fatalf("step %d: label %d ranks %d, want %d", i, label, rank, j)
-				}
-			}
-		}
-	}
-	if relabels == 0 {
-		t.Fatal("did not exercise relabeling")
-	}
-}
-
 func BenchmarkIndexOf(b *testing.B) {
 	sizes(b, func(b *testing.B, n int) {
-		s := FromSlice(make([]int, n))
-		var m Map[int, uint64]
-		for i := range n {
-			m = m.Set(i, s.LabelAt(i))
+		values := make([]int, n)
+		for i := range values {
+			values[i] = i
 		}
-		middle := n / 2
+		order := NewOrder(values)
+		var index Map[int, LeafID]
+		order.RangeLeaves(func(key int, id LeafID) { index = index.Set(key, id) })
+		key := n / 2
 		for b.Loop() {
-			label, _ := m.Get(middle)
-			s.RankOfLabel(label)
+			id, _ := index.Get(key)
+			order.Rank(id, func(v int) bool { return v == key })
 		}
 	})
 }
 
 func BenchmarkDenseInsert(b *testing.B) {
-	s := FromSlice([]int{-2, -1})
+	s := NewOrder([]int{-2, -1})
 	var edits int
+	b.ReportAllocs()
 	for b.Loop() {
 		if edits == 100000 {
-			s = FromSlice([]int{-2, -1})
+			s = NewOrder([]int{-2, -1})
 			edits = 0
 		}
-		s = s.Insert(1, edits)
+		edit := s.Edit(nil)
+		edit.Insert(1, edits)
+		s = edit.Freeze()
 		edits++
 	}
 }
