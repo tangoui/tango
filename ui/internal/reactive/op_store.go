@@ -1,0 +1,386 @@
+package reactive
+
+// orderTree is an implicit AVL tree. Stable, recycled indexes let reverse
+// lookups survive rotations without allocating a separate object per row.
+type orderTree[T any] struct {
+	nodes []orderRow[T] // index 0 is the empty subtree
+	root  int32
+	free  int32
+}
+
+type orderRow[T any] struct {
+	item                T
+	left, right, parent int32
+	size, height        int32
+}
+
+func (t *orderTree[T]) size(i int32) int {
+	if i == 0 {
+		return 0
+	}
+	return int(t.nodes[i].size)
+}
+
+func (t *orderTree[T]) height(i int32) int32 {
+	if i == 0 {
+		return 0
+	}
+	return t.nodes[i].height
+}
+
+func (t *orderTree[T]) locate(at int) int32 {
+	if at < 0 || at >= t.size(t.root) {
+		panic("reactive: view index out of range")
+	}
+	for i := t.root; ; {
+		n := &t.nodes[i]
+		left := t.size(n.left)
+		switch {
+		case at < left:
+			i = n.left
+		case at > left:
+			i, at = n.right, at-left-1
+		default:
+			return i
+		}
+	}
+}
+
+func (t *orderTree[T]) rank(i int32) int {
+	at := t.size(t.nodes[i].left)
+	for p := t.nodes[i].parent; p != 0; p = t.nodes[i].parent {
+		if t.nodes[p].right == i {
+			at += t.size(t.nodes[p].left) + 1
+		}
+		i = p
+	}
+	return at
+}
+
+func (t *orderTree[T]) insert(at int, item T) int32 {
+	if at < 0 || at > t.size(t.root) {
+		panic("reactive: invalid view insert")
+	}
+	if t.nodes == nil {
+		t.nodes = make([]orderRow[T], 1)
+	}
+	i := t.free
+	if i != 0 {
+		t.free = t.nodes[i].left
+		t.nodes[i] = orderRow[T]{item: item, size: 1, height: 1}
+	} else {
+		i = int32(len(t.nodes))
+		t.nodes = append(t.nodes, orderRow[T]{item: item, size: 1, height: 1})
+	}
+	t.attach(at, i)
+	return i
+}
+
+func (t *orderTree[T]) attach(at int, i int32) {
+	t.root = t.insertUnder(t.root, at, i)
+	t.nodes[t.root].parent = 0
+}
+
+func (t *orderTree[T]) insertUnder(root int32, at int, i int32) int32 {
+	if root == 0 {
+		return i
+	}
+	n := &t.nodes[root]
+	if left := t.size(n.left); at <= left {
+		n.left = t.insertUnder(n.left, at, i)
+		t.nodes[n.left].parent = root
+	} else {
+		n.right = t.insertUnder(n.right, at-left-1, i)
+		t.nodes[n.right].parent = root
+	}
+	return t.balance(root)
+}
+
+func (t *orderTree[T]) detach(at int) int32 {
+	var removed int32
+	t.root, removed = t.deleteUnder(t.root, at)
+	if t.root != 0 {
+		t.nodes[t.root].parent = 0
+	}
+	t.nodes[removed] = orderRow[T]{item: t.nodes[removed].item, size: 1, height: 1}
+	return removed
+}
+
+func (t *orderTree[T]) deleteUnder(root int32, at int) (int32, int32) {
+	n := &t.nodes[root]
+	left := t.size(n.left)
+	var removed int32
+	switch {
+	case at < left:
+		n.left, removed = t.deleteUnder(n.left, at)
+		if n.left != 0 {
+			t.nodes[n.left].parent = root
+		}
+	case at > left:
+		n.right, removed = t.deleteUnder(n.right, at-left-1)
+		if n.right != 0 {
+			t.nodes[n.right].parent = root
+		}
+	case n.left == 0:
+		return n.right, root
+	case n.right == 0:
+		return n.left, root
+	default:
+		right, next := t.deleteUnder(n.right, 0)
+		t.nodes[next].left, t.nodes[next].right = n.left, right
+		t.nodes[n.left].parent = next
+		if right != 0 {
+			t.nodes[right].parent = next
+		}
+		root, removed = next, root
+	}
+	return t.balance(root), removed
+}
+
+func (t *orderTree[T]) recount(i int32) {
+	n := &t.nodes[i]
+	n.size = int32(t.size(n.left)+t.size(n.right)) + 1
+	n.height = max(t.height(n.left), t.height(n.right)) + 1
+}
+
+func (t *orderTree[T]) balance(i int32) int32 {
+	n := &t.nodes[i]
+	switch t.height(n.left) - t.height(n.right) {
+	case 2:
+		child := &t.nodes[n.left]
+		if t.height(child.right) > t.height(child.left) {
+			n.left = t.rotateLeft(n.left)
+			t.nodes[n.left].parent = i
+		}
+		return t.rotateRight(i)
+	case -2:
+		child := &t.nodes[n.right]
+		if t.height(child.left) > t.height(child.right) {
+			n.right = t.rotateRight(n.right)
+			t.nodes[n.right].parent = i
+		}
+		return t.rotateLeft(i)
+	}
+	t.recount(i)
+	return i
+}
+
+func (t *orderTree[T]) rotateLeft(i int32) int32 {
+	n := &t.nodes[i]
+	j := n.right
+	r := &t.nodes[j]
+	n.right, r.left = r.left, i
+	if n.right != 0 {
+		t.nodes[n.right].parent = i
+	}
+	r.parent, n.parent = n.parent, j
+	t.recount(i)
+	t.recount(j)
+	return j
+}
+
+func (t *orderTree[T]) rotateRight(i int32) int32 {
+	n := &t.nodes[i]
+	j := n.left
+	l := &t.nodes[j]
+	n.left, l.right = l.right, i
+	if n.left != 0 {
+		t.nodes[n.left].parent = i
+	}
+	l.parent, n.parent = n.parent, j
+	t.recount(i)
+	t.recount(j)
+	return j
+}
+
+func (t *orderTree[T]) visit(i int32, base, from, to int, fn func(int, T) bool) bool {
+	if i == 0 || from == to {
+		return true
+	}
+	n := &t.nodes[i]
+	at := base + t.size(n.left)
+	return (from >= at || t.visit(n.left, base, from, to, fn)) &&
+		(at < from || at >= to || fn(at, n.item)) &&
+		(to <= at+1 || t.visit(n.right, at+1, from, to, fn))
+}
+
+type opEntry[K comparable, V any] struct {
+	key K
+	val V
+}
+
+// opStore holds a window's current result and the edits since its last publish.
+type opStore[K comparable, V any] struct {
+	tree  orderTree[opEntry[K, V]]
+	index map[K]int32
+	viewDeps[K]
+	readers map[*logReader]struct{}
+	log     changeLog[K]
+	pending []Change[K]
+	end     uint64
+	oldLen  int
+	idle    func()
+}
+
+func (s *opStore[K, V]) Len() int { return s.tree.size(s.tree.root) }
+func (s *opStore[K, V]) At(at int) (K, V) {
+	row := s.tree.nodes[s.tree.locate(at)].item
+	return row.key, row.val
+}
+func (s *opStore[K, V]) KeyAt(at int) K { return s.tree.nodes[s.tree.locate(at)].item.key }
+func (s *opStore[K, V]) Get(k K) (V, bool) {
+	if i := s.index[k]; i != 0 {
+		return s.tree.nodes[i].item.val, true
+	}
+	var zero V
+	return zero, false
+}
+func (s *opStore[K, V]) IndexOf(k K) int {
+	if i := s.index[k]; i != 0 {
+		return s.tree.rank(i)
+	}
+	return -1
+}
+func (s *opStore[K, V]) Range(from, to int, fn func(int, K, V) bool) {
+	if from < 0 || to < from || to > s.Len() {
+		panic("reactive: bad view range")
+	}
+	s.tree.visit(s.tree.root, 0, from, to, func(i int, entry opEntry[K, V]) bool {
+		return fn(i, entry.key, entry.val)
+	})
+}
+
+func (s *opStore[K, V]) view() viewReader[K, V] { return s }
+
+func (s *opStore[K, V]) insert(at int, k K, v V) {
+	if s.index == nil {
+		s.index = make(map[K]int32)
+	}
+	if k != k || s.index[k] != 0 {
+		panic("reactive: invalid view key")
+	}
+	s.index[k] = s.tree.insert(at, opEntry[K, V]{k, v})
+	s.record(Change[K]{Kind: Inserted, Key: k, From: -1, To: at})
+}
+
+func (s *opStore[K, V]) update(k K, v V) {
+	i := s.index[k]
+	if i == 0 {
+		panic("reactive: missing view key")
+	}
+	s.tree.nodes[i].item.val = v
+	// Positions on value-only edits are optional in operator logs.
+	s.record(Change[K]{Kind: Updated, Key: k, From: -1, To: -1})
+}
+
+func (s *opStore[K, V]) remove(k K) {
+	i := s.index[k]
+	at := s.tree.rank(i)
+	s.tree.detach(at)
+	s.tree.nodes[i] = orderRow[opEntry[K, V]]{left: s.tree.free}
+	s.tree.free = i
+	delete(s.index, k)
+	s.record(Change[K]{Kind: Removed, Key: k, From: at, To: -1})
+}
+
+func (s *opStore[K, V]) move(k K, to int) {
+	i := s.index[k]
+	from := s.tree.rank(i)
+	if from == to {
+		return
+	}
+	s.tree.detach(from)
+	s.tree.attach(to, i)
+	s.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
+}
+
+func (s *opStore[K, V]) reset() {
+	s.tree = orderTree[opEntry[K, V]]{}
+	s.index = nil
+	clear(s.pending)
+	s.pending = append(s.pending[:0], Change[K]{Kind: Reset, From: -1, To: -1})
+}
+
+func (s *opStore[K, V]) record(edit Change[K]) {
+	if len(s.pending) == 0 || s.pending[0].Kind != Reset {
+		s.pending = append(s.pending, edit)
+	}
+}
+
+func (s *opStore[K, V]) publish() {
+	if len(s.pending) == 0 {
+		return
+	}
+	defer func() {
+		clear(s.pending)
+		s.pending = s.pending[:0]
+		if cap(s.pending) > 4096 {
+			s.pending = nil
+		}
+		s.oldLen = s.Len()
+	}()
+	s.end += uint64(len(s.pending))
+	s.trim()
+	if s.log.start < s.end {
+		for _, edit := range s.pending {
+			s.log.append(edit)
+		}
+	}
+	s.dirty(s.changes)
+	if s.pending[0].Kind == Reset {
+		s.invalidateAll(s)
+		return
+	}
+	if s.oldLen != s.Len() {
+		s.dirty(s.length)
+	}
+	s.invalidateChanges(s, s.pending, nil)
+}
+
+func (s *opStore[K, V]) trim() {
+	cutoff := s.end
+	threshold := uint64(max(4096, s.Len()/4))
+	for reader := range s.readers {
+		if reader.next >= s.log.start && s.end-reader.next <= threshold {
+			cutoff = min(cutoff, reader.next)
+		}
+	}
+	s.log.discardTo(cutoff)
+}
+
+func (s *opStore[K, V]) cursor() *Cursor[K] {
+	r := &logReader{next: s.end}
+	if s.readers == nil {
+		s.readers = make(map[*logReader]struct{})
+	}
+	s.readers[r] = struct{}{}
+	var scratch []Change[K]
+	return &Cursor[K]{next: func() ([]Change[K], bool) {
+		if _, ok := s.readers[r]; !ok {
+			return nil, false
+		}
+		s.track(readChanges, *new(K), 0)
+		clear(scratch)
+		from := r.next
+		r.next = s.end
+		if from < s.log.start {
+			s.trim()
+			return nil, true
+		}
+		scratch = append(scratch[:0], make([]Change[K], s.end-from)...)
+		s.log.copyTo(scratch, from)
+		s.trim()
+		return scratch, false
+	}, close: func() {
+		delete(s.readers, r)
+		scratch = nil
+		s.trim()
+		if s.idle != nil {
+			s.idle()
+		}
+	}}
+}
+
+func (s *opStore[K, V]) track(kind readKind, k K, at int) {
+	s.viewDeps.track(s, kind, k, at)
+}

@@ -15,14 +15,17 @@ type Graph struct {
 	wake     func()
 	waking   sync.WaitGroup
 
-	batch      []func() // owner goroutine only
-	stack      []*node
-	dirtyStack []*node
-	mirrors    map[sourceHandle]any
-	computeds  map[computedHandle]any
-	observers  map[*Observer]struct{}
-	dirty      []*Observer
-	nextSeq    uint64
+	batch           []func() // owner goroutine only
+	stack           []*node
+	dirtyStack      []*node
+	mirrors         map[sourceHandle]any
+	computeds       map[computedHandle]any
+	observers       map[*Observer]struct{}
+	operators       map[operatorHandle]any
+	operatorWork    []func()
+	operatorCleanup []func()
+	dirty           []*Observer
+	nextSeq         uint64
 }
 
 const (
@@ -32,15 +35,16 @@ const (
 )
 
 type node struct {
-	state        uint8
-	version      uint64
-	sources      []edge
-	observers    []observerEdge
-	onDirty      func()
-	onUnobserved func()
-	confirm      func()
-	disposed     bool
-	cursor       int
+	state         uint8
+	version       uint64
+	sources       []edge
+	uniqueSources map[*node]struct{}
+	observers     []observerEdge
+	onDirty       func()
+	onUnobserved  func()
+	confirm       func()
+	disposed      bool
+	cursor        int
 }
 
 type edge struct {
@@ -113,9 +117,14 @@ func (g *Graph) Drain() (count int) {
 		if len(g.batch) == 0 {
 			g.inboxMu.Lock()
 			if len(g.inbox) == 0 {
-				g.draining = false
+				if len(g.operatorWork) == 0 {
+					g.draining = false
+					g.inboxMu.Unlock()
+					return count
+				}
 				g.inboxMu.Unlock()
-				return count
+				g.runOperators()
+				continue
 			}
 			g.batch, g.inbox = g.inbox, nil
 			g.inboxMu.Unlock()
@@ -156,9 +165,15 @@ func (g *Graph) Close() {
 	for c := range g.computeds {
 		c.release(g, false)
 	}
+	for op := range g.operators {
+		op.release(g)
+	}
 	for s := range g.mirrors {
 		s.unsubscribe(g)
 	}
+	g.operators = nil
+	g.operatorWork = nil
+	g.operatorCleanup = nil
 	g.observers = nil
 	g.computeds = nil
 	g.mirrors = nil
@@ -179,6 +194,12 @@ func (g *Graph) track(source *node) {
 	target := g.stack[len(g.stack)-1]
 	if target.disposed {
 		return
+	}
+	if target.uniqueSources != nil {
+		if _, seen := target.uniqueSources[source]; seen {
+			return
+		}
+		target.uniqueSources[source] = struct{}{}
 	}
 	i := target.cursor
 	if i < len(target.sources) && target.sources[i].source == source {
@@ -205,12 +226,55 @@ func (g *Graph) endRun(n *node, token runToken) {
 	g.stack[last] = nil
 	g.stack = g.stack[:last]
 	n.cursor = token.cursor
+	if last == 0 {
+		g.cleanOperators()
+	}
 }
 
 func (g *Graph) withObserver(n *node, fn func()) {
 	token := g.beginRun(n)
 	defer g.endRun(n, token)
 	fn()
+}
+
+func (g *Graph) withMoreSources(n *node, fn func()) {
+	cursor := n.cursor
+	n.cursor = len(n.sources)
+	g.stack = append(g.stack, n)
+	defer g.endRun(n, runToken{cursor: cursor})
+	fn()
+}
+
+func (g *Graph) cleanOperators() {
+	for len(g.operatorCleanup) != 0 {
+		batch := g.operatorCleanup
+		g.operatorCleanup = nil
+		for _, clean := range batch {
+			clean()
+		}
+	}
+}
+
+func (g *Graph) runOperators() {
+	for len(g.operatorWork) != 0 {
+		batch := g.operatorWork
+		g.operatorWork = nil
+		for i, work := range batch {
+			// Preserve the remaining work if this operator panics.
+			g.runOperator(work, batch[i:])
+		}
+	}
+}
+
+func (g *Graph) runOperator(work func(), remaining []func()) {
+	finished := false
+	defer func() {
+		if !finished {
+			g.operatorWork = append(g.operatorWork, remaining...)
+		}
+	}()
+	work()
+	finished = true
 }
 
 func (g *Graph) trackingDepth() int {

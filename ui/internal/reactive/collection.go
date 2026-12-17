@@ -1,7 +1,6 @@
 package reactive
 
 import (
-	"cmp"
 	"slices"
 	"sync"
 
@@ -382,6 +381,7 @@ func (s *CollectionSource[K, V]) trimLog() { s.log.discardTo(s.logCutoff(s.lates
 type collectionMirror[K comparable, V any] struct {
 	graph    *Graph
 	snapshot Snapshot[K, V]
+	source   *CollectionSource[K, V]
 	reader   *logReader
 	queued   bool
 	refresh  func()
@@ -389,20 +389,7 @@ type collectionMirror[K comparable, V any] struct {
 	cursors  map[*logReader]struct{}
 	closed   bool
 
-	length, changes *node
-	keys            map[K]*node
-	positions       []positionReader
-	indexes         map[K]*node
-	ranked          []rankReader[K]
-}
-
-type positionReader struct {
-	at  int
-	dep *node
-}
-type rankReader[K comparable] struct {
-	key K
-	at  int
+	viewDeps[K]
 }
 
 func (s *CollectionSource[K, V]) mirror(g *Graph) *collectionMirror[K, V] {
@@ -414,7 +401,7 @@ func (s *CollectionSource[K, V]) mirror(g *Graph) *collectionMirror[K, V] {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m := &collectionMirror[K, V]{graph: g, snapshot: s.latest}
+	m := &collectionMirror[K, V]{graph: g, source: s, snapshot: s.latest, viewDeps: viewDeps[K]{graph: g}}
 	if !g.Stopped() {
 		m.reader = s.registerReader(s.latest.end)
 		s.subs = append(s.subs, m)
@@ -430,127 +417,20 @@ func (s *CollectionSource[K, V]) mirror(g *Graph) *collectionMirror[K, V] {
 // View returns the version pinned by the graph without tracking a dependency.
 func (s *CollectionSource[K, V]) View(g *Graph) Snapshot[K, V] { return s.mirror(g).snapshot }
 
-func (s *CollectionSource[K, V]) ReadLen(g *Graph) int {
-	m := s.mirror(g)
-	if g.trackingDepth() != 0 {
-		trackSingleton(g, &m.length)
-	}
-	return m.snapshot.Len()
+func (s *CollectionSource[K, V]) resolve(g *Graph) viewSource[K, V] { return s.mirror(g) }
+func (m *collectionMirror[K, V]) view() viewReader[K, V]            { return &m.snapshot }
+func (m *collectionMirror[K, V]) cursor() *Cursor[K]                { return m.source.NewCursor(m.graph) }
+func (m *collectionMirror[K, V]) track(kind readKind, k K, at int) {
+	m.viewDeps.track(&m.snapshot, kind, k, at)
 }
 
-func (s *CollectionSource[K, V]) ReadKey(g *Graph, k K) (V, bool) {
-	m := s.mirror(g)
-	if g.trackingDepth() != 0 {
-		trackKey(g, &m.keys, k)
-	}
-	return m.snapshot.Get(k)
-}
-
-func (s *CollectionSource[K, V]) ReadKeyAt(g *Graph, i int) K {
-	m := s.mirror(g)
-	k := m.snapshot.KeyAt(i)
-	if g.trackingDepth() != 0 {
-		m.trackPosition(i)
-	}
-	return k
-}
-
-func (s *CollectionSource[K, V]) ReadAt(g *Graph, i int) (K, V) {
-	m := s.mirror(g)
-	k, v := m.snapshot.At(i)
-	if g.trackingDepth() != 0 {
-		m.trackPosition(i)
-		trackKey(g, &m.keys, k)
-	}
-	return k, v
-}
-
-func (s *CollectionSource[K, V]) ReadIndexOf(g *Graph, k K) int {
-	m := s.mirror(g)
-	at := m.snapshot.IndexOf(k)
-	if g.trackingDepth() != 0 {
-		m.trackIndex(k, at)
-	}
-	return at
-}
-
+func (s *CollectionSource[K, V]) ReadLen(g *Graph) int            { return ReadLen(g, s) }
+func (s *CollectionSource[K, V]) ReadKey(g *Graph, k K) (V, bool) { return ReadKey(g, s, k) }
+func (s *CollectionSource[K, V]) ReadKeyAt(g *Graph, i int) K     { return ReadKeyAt(g, s, i) }
+func (s *CollectionSource[K, V]) ReadAt(g *Graph, i int) (K, V)   { return ReadAt(g, s, i) }
+func (s *CollectionSource[K, V]) ReadIndexOf(g *Graph, k K) int   { return ReadIndexOf(g, s, k) }
 func (s *CollectionSource[K, V]) ReadRange(g *Graph, from, to int, fn func(int, K, V) bool) {
-	m := s.mirror(g)
-	if g.trackingDepth() == 0 {
-		m.snapshot.Range(from, to, fn)
-		return
-	}
-	m.snapshot.Range(from, to, func(i int, k K, v V) bool {
-		m.trackPosition(i)
-		trackKey(g, &m.keys, k)
-		return fn(i, k, v)
-	})
-}
-
-func trackSingleton(g *Graph, slot **node) {
-	if *slot == nil {
-		*slot = &node{onUnobserved: func() { *slot = nil }}
-	}
-	g.track(*slot)
-}
-
-func trackKey[K comparable](g *Graph, table *map[K]*node, k K) {
-	dep := (*table)[k]
-	if dep == nil {
-		if *table == nil {
-			*table = make(map[K]*node)
-		}
-		dep = &node{onUnobserved: func() { delete(*table, k) }}
-		(*table)[k] = dep
-	}
-	g.track(dep)
-}
-
-func (m *collectionMirror[K, V]) positionOffset(at int) int {
-	i, _ := slices.BinarySearchFunc(m.positions, at, func(reader positionReader, at int) int { return cmp.Compare(reader.at, at) })
-	return i
-}
-
-func (m *collectionMirror[K, V]) trackPosition(at int) {
-	i := m.positionOffset(at)
-	if i == len(m.positions) || m.positions[i].at != at {
-		dep := &node{onUnobserved: func() { i := m.positionOffset(at); m.positions = slices.Delete(m.positions, i, i+1) }}
-		m.positions = slices.Insert(m.positions, i, positionReader{at, dep})
-	}
-	m.graph.track(m.positions[i].dep)
-}
-
-func (m *collectionMirror[K, V]) rankOffset(at int) int {
-	i, _ := slices.BinarySearchFunc(m.ranked, at, func(reader rankReader[K], at int) int { return cmp.Compare(reader.at, at) })
-	return i
-}
-
-func (m *collectionMirror[K, V]) trackIndex(k K, at int) {
-	dep := m.indexes[k]
-	if dep == nil {
-		if m.indexes == nil {
-			m.indexes = make(map[K]*node)
-		}
-		dep = &node{onUnobserved: func() {
-			delete(m.indexes, k)
-			if at := m.snapshot.IndexOf(k); at >= 0 {
-				i := m.rankOffset(at)
-				m.ranked = slices.Delete(m.ranked, i, i+1)
-			}
-		}}
-		m.indexes[k] = dep
-		if at >= 0 {
-			m.ranked = slices.Insert(m.ranked, m.rankOffset(at), rankReader[K]{k, at})
-		}
-	}
-	m.graph.track(dep)
-}
-
-func (m *collectionMirror[K, V]) dirty(dep *node) {
-	if dep != nil {
-		dep.version++
-		m.graph.markChanged(dep)
-	}
+	ReadRange(g, s, from, to, fn)
 }
 
 func (s *CollectionSource[K, V]) refresh(m *collectionMirror[K, V]) {
@@ -579,118 +459,13 @@ func (s *CollectionSource[K, V]) refresh(m *collectionMirror[K, V]) {
 		}
 	}
 	if reset {
-		m.invalidateAll()
+		m.invalidateAll(&m.snapshot)
 		return
 	}
 	if previous.Len() != m.snapshot.Len() {
 		m.dirty(m.length)
 	}
-	m.invalidateChanges(previous, changes)
-}
-
-func (m *collectionMirror[K, V]) invalidateAll() {
-	m.dirty(m.length)
-	for _, dep := range m.keys {
-		m.dirty(dep)
-	}
-	for _, reader := range m.positions {
-		m.dirty(reader.dep)
-	}
-	clear(m.ranked)
-	m.ranked = m.ranked[:0]
-	for k, dep := range m.indexes {
-		m.dirty(dep)
-		if at := m.snapshot.IndexOf(k); at >= 0 {
-			m.ranked = append(m.ranked, rankReader[K]{k, at})
-		}
-	}
-	m.sortRanks()
-}
-
-func (m *collectionMirror[K, V]) sortRanks() {
-	slices.SortFunc(m.ranked, func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
-}
-
-func (m *collectionMirror[K, V]) invalidateChanges(old Snapshot[K, V], changes []Change[K]) {
-	const end = int(^uint(0) >> 1)
-	lo, hi := end, -1
-	for _, c := range changes {
-		switch c.Kind {
-		case Inserted:
-			lo = min(lo, c.To)
-			hi = end
-		case Removed:
-			lo = min(lo, c.From)
-			hi = end
-		case Moved:
-			lo = min(lo, c.From, c.To)
-			hi = max(hi, c.From, c.To)
-			continue
-		}
-		if dep := m.keys[c.Key]; dep != nil {
-			// Writes to a key that did not exist in either snapshot are transient.
-			if len(changes) == 1 || old.IndexOf(c.Key) >= 0 || m.snapshot.IndexOf(c.Key) >= 0 {
-				m.dirty(dep)
-			}
-		}
-	}
-	if hi < lo {
-		return
-	}
-	for _, r := range m.positions[m.positionOffset(lo):] {
-		if r.at > hi {
-			break
-		}
-		if r.at >= old.Len() || r.at >= m.snapshot.Len() || old.KeyAt(r.at) != m.snapshot.KeyAt(r.at) {
-			m.dirty(r.dep)
-		}
-	}
-	if len(m.indexes) != 0 {
-		m.invalidateRanks(old, lo, hi, changes)
-	}
-}
-
-func (m *collectionMirror[K, V]) invalidateRanks(old Snapshot[K, V], lo, hi int, changes []Change[K]) {
-	start := m.rankOffset(lo)
-	stop := start
-	for stop < len(m.ranked) && m.ranked[stop].at <= hi {
-		stop++
-	}
-	changed := false
-	write := start
-	for _, r := range m.ranked[start:stop] {
-		at := m.snapshot.IndexOf(r.key)
-		if at != r.at {
-			m.dirty(m.indexes[r.key])
-			changed = true
-		}
-		if at >= 0 {
-			r.at = at
-			m.ranked[write] = r
-			write++
-		}
-	}
-	m.ranked = slices.Delete(m.ranked, write, stop)
-	for _, change := range changes {
-		if change.Kind != Inserted || m.indexes[change.Key] == nil || old.IndexOf(change.Key) >= 0 {
-			continue
-		}
-		if at := m.snapshot.IndexOf(change.Key); at >= 0 {
-			// A batch may remove and reinsert the same key before publication.
-			if changed {
-				slices.SortFunc(m.ranked[start:write], func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
-			}
-			i := m.rankOffset(at)
-			if i == len(m.ranked) || m.ranked[i].at != at {
-				m.dirty(m.indexes[change.Key])
-				m.ranked = slices.Insert(m.ranked, i, rankReader[K]{change.Key, at})
-			}
-			changed = false
-		}
-	}
-	if changed {
-		slices.SortFunc(m.ranked[start:write], func(a, b rankReader[K]) int { return cmp.Compare(a.at, b.at) })
-	}
+	m.invalidateChanges(&m.snapshot, changes, func(k K) bool { _, _, ok := previous.index.Lookup(k); return ok })
 }
 
 // NewCursor starts at the graph's pinned version. The owner should build
@@ -709,7 +484,7 @@ func (s *CollectionSource[K, V]) NewCursor(g *Graph) *Cursor[K] {
 			return nil, false
 		}
 		if g.trackingDepth() != 0 {
-			trackSingleton(g, &m.changes)
+			m.track(readChanges, *new(K), 0)
 		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
