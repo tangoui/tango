@@ -4,6 +4,7 @@ package reactive
 // lookups survive rotations without allocating a separate object per row.
 type orderTree[T any] struct {
 	nodes   []orderRow[T] // index 0 is the empty subtree
+	heights []uint8       // an int32-indexed AVL tree has height < 47
 	root    int32
 	free    int32
 	measure func(T) weightPair
@@ -14,7 +15,7 @@ type orderTree[T any] struct {
 type orderRow[T any] struct {
 	item                T
 	left, right, parent int32
-	size, height        int32
+	size                int32
 }
 
 type weightPair struct {
@@ -27,6 +28,7 @@ func (a weightPair) add(b weightPair) weightPair {
 
 func (t *orderTree[T]) load(items []T) {
 	t.nodes = make([]orderRow[T], len(items)+1)
+	t.heights = make([]uint8, len(t.nodes))
 	t.free = 0
 	if t.measure != nil {
 		t.weights = make([]weightPair, len(t.nodes))
@@ -61,7 +63,7 @@ func (t *orderTree[T]) height(i int32) int32 {
 	if i == 0 {
 		return 0
 	}
-	return t.nodes[i].height
+	return int32(t.heights[i])
 }
 
 func (t *orderTree[T]) locate(at int) int32 {
@@ -99,6 +101,7 @@ func (t *orderTree[T]) insert(at int, item T) int32 {
 	}
 	if t.nodes == nil {
 		t.nodes = make([]orderRow[T], 1)
+		t.heights = make([]uint8, 1)
 		if t.measure != nil {
 			t.weights = make([]weightPair, 1)
 		}
@@ -106,11 +109,13 @@ func (t *orderTree[T]) insert(at int, item T) int32 {
 	i := t.free
 	if i != 0 {
 		t.free = t.nodes[i].left
-		t.nodes[i] = orderRow[T]{item: item, size: 1, height: 1}
+		t.nodes[i] = orderRow[T]{item: item, size: 1}
 	} else {
 		i = int32(len(t.nodes))
-		t.nodes = append(t.nodes, orderRow[T]{item: item, size: 1, height: 1})
+		t.nodes = append(t.nodes, orderRow[T]{item: item, size: 1})
+		t.heights = append(t.heights, 0)
 	}
+	t.heights[i] = 1
 	if t.measure != nil {
 		if int(i) == len(t.weights) {
 			t.weights = append(t.weights, weightPair{})
@@ -147,7 +152,8 @@ func (t *orderTree[T]) detach(at int) int32 {
 	if t.root != 0 {
 		t.nodes[t.root].parent = 0
 	}
-	t.nodes[removed] = orderRow[T]{item: t.nodes[removed].item, size: 1, height: 1}
+	t.nodes[removed] = orderRow[T]{item: t.nodes[removed].item, size: 1}
+	t.heights[removed] = 1
 	if t.measure != nil {
 		t.weights[removed] = t.measure(t.nodes[removed].item)
 	}
@@ -188,7 +194,7 @@ func (t *orderTree[T]) deleteUnder(root int32, at int) (int32, int32) {
 func (t *orderTree[T]) recount(i int32) {
 	n := &t.nodes[i]
 	n.size = int32(t.size(n.left)+t.size(n.right)) + 1
-	n.height = max(t.height(n.left), t.height(n.right)) + 1
+	t.heights[i] = uint8(max(t.height(n.left), t.height(n.right)) + 1)
 	if t.measure != nil {
 		left, own, right := t.weights[n.left], t.measure(n.item), t.weights[n.right]
 		if t.combine == nil {

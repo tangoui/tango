@@ -15,6 +15,7 @@ func (s *opStore[K, V]) splice(at int, rows []opEntry[K, V]) {
 	}
 	if t.nodes == nil {
 		t.nodes = make([]orderRow[opEntry[K, V]], 1)
+		t.heights = make([]uint8, 1)
 		if t.measure != nil {
 			t.weights = make([]weightPair, 1)
 		}
@@ -30,6 +31,7 @@ func (s *opStore[K, V]) splice(at int, rows []opEntry[K, V]) {
 		if id == 0 {
 			id = int32(len(t.nodes))
 			t.nodes = append(t.nodes, orderRow[opEntry[K, V]]{})
+			t.heights = append(t.heights, 0)
 			if t.measure != nil {
 				t.weights = append(t.weights, weightPair{})
 			}
