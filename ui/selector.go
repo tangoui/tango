@@ -206,35 +206,40 @@ func (b *selector) build(labels []string) {
 	if len(labels) == 0 && b.prefix == nil && b.prefixText == "" {
 		ed.ln.Margin.Left = padL
 	}
-	// With tags, an idle empty editor takes no room. Resolve its margin
-	// and intrinsic width together before layout on keyboard focus frames.
-	hidden := false
-	if len(labels) > 0 {
-		if !b.search {
-			hidden, ed.ln.Margin.Left = true, -gap
-		} else {
-			update := func() {
-				hidden = !c.nodeState(nodeFocus, ed.id) && b.st.query == ""
-				ed.ln.Margin.Left = 0
-				if hidden {
-					ed.ln.Margin.Left = -gap
-				}
-			}
-			c.beforeLayout(update, ed)
-		}
+	// Snapshot the query and focus together with the editor margin.
+	// Measure may run repeatedly at different widths.
+	query := b.st.query
+	hidden := len(labels) > 0 && !b.search
+	if hidden {
+		ed.ln.Margin.Left = -gap
 	}
+	c.beforeLayout(func() {
+		nextQuery := b.st.query
+		nextHidden := hidden
+		if len(labels) > 0 && b.search {
+			nextHidden = !c.nodeState(nodeFocus, ed.id) && nextQuery == ""
+			ed.ln.Margin.Left = 0
+			if nextHidden {
+				ed.ln.Margin.Left = -gap
+			}
+		}
+		if nextQuery != query || nextHidden != hidden {
+			query, hidden = nextQuery, nextHidden
+			ed.ln.MarkDirty()
+		}
+	}, ed)
 	fsz := b.font()
+	placeholder := b.placeholder
+	if b.single != "" {
+		placeholder = b.single
+	}
 	ed.ln.Measure = func(maxW, _ float32) geom.Size {
 		if hidden {
 			return geom.Size{W: 0, H: ch}
 		}
-		w := text.Width(b.st.query, fsz) + 8
-		if len(labels) == 0 && b.st.query == "" {
-			ph := b.placeholder
-			if b.single != "" {
-				ph = b.single
-			}
-			w = max(w, text.Width(ph, fsz)+4)
+		w := text.Width(query, fsz) + 8
+		if len(labels) == 0 && query == "" {
+			w = max(w, text.Width(placeholder, fsz)+4)
 		}
 		return geom.Size{W: min(max(w, 8), maxW), H: ch}
 	}
