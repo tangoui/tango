@@ -17,9 +17,9 @@ func randomStyle(r *rand.Rand) Style {
 		Padding: geom.Insets{Left: float32(r.IntN(5)), Top: float32(r.IntN(5))},
 		Margin:  geom.Insets{Left: float32(r.IntN(5)), Bottom: float32(r.IntN(5))},
 		Wrap:    r.IntN(3) == 0, RTL: r.IntN(3) == 0,
-		ScrollX: r.IntN(8) == 0, ScrollY: r.IntN(8) == 0,
+		ScrollX: r.IntN(5) == 0, ScrollY: r.IntN(5) == 0,
 		NoStretch: r.IntN(5) == 0, NoMirror: r.IntN(5) == 0,
-		Absolute: r.IntN(7) == 0, Pos: Pos{Left: layout.Unset, Right: layout.Unset, Top: layout.Unset, Bottom: layout.Unset},
+		Absolute: r.IntN(5) == 0, Pos: Pos{Left: layout.Unset, Right: layout.Unset, Top: layout.Unset, Bottom: layout.Unset},
 	}
 	if r.IntN(3) == 0 {
 		s.Width = float32(10 + r.IntN(110))
@@ -99,7 +99,7 @@ func mutate(r *rand.Rand, roots ...*Node) string {
 	}
 	nodes := trees[0]
 	index := r.IntN(len(nodes))
-	switch r.IntN(7) {
+	switch r.IntN(12) {
 	case 0:
 		style := randomStyle(r)
 		for _, tree := range trees {
@@ -107,12 +107,7 @@ func mutate(r *rand.Rand, roots ...*Node) string {
 		}
 		return "style"
 	case 1:
-		measure := randomMeasurement(r)
-		for _, tree := range trees {
-			tree[index].Measure = measure
-			tree[index].MarkDirty()
-		}
-		return "measurement"
+		return mutateMeasuredLeaf(r, trees, "measurement", func(*Node) bool { return true })
 	case 2:
 		child := &Node{Style: randomStyle(r), Measure: randomMeasurement(r)}
 		for _, tree := range trees {
@@ -163,12 +158,85 @@ func mutate(r *rand.Rand, roots ...*Node) string {
 			dst.SetChildren(append(append([]*Node(nil), dst.Children...), c))
 		}
 		return "move"
+	case 7:
+		return mutateMeasuredLeaf(r, trees, "rtl-grandchild", func(n *Node) bool {
+			return n.parent != nil && n.parent.parent != nil && n.parent.parent.RTL
+		})
+	case 8:
+		return mutateMeasuredLeaf(r, trees, "scroll-content", func(n *Node) bool {
+			return n.parent != nil && (n.parent.ScrollX || n.parent.ScrollY)
+		})
+	case 9:
+		var candidates []int
+		for i, n := range nodes {
+			if i != 0 && n.Absolute {
+				candidates = append(candidates, i)
+			}
+		}
+		if len(candidates) == 0 {
+			return "noop"
+		}
+		index = candidates[r.IntN(len(candidates))]
+		x := float32(r.IntN(80))
+		for _, tree := range trees {
+			s := tree[index].Style
+			s.Pos.Left = x
+			tree[index].SetStyle(s)
+		}
+		return "absolute-pos"
+	case 10:
+		return mutateMeasuredLeaf(r, trees, "absolute-inner", func(n *Node) bool {
+			for p := n.parent; p != nil; p = p.parent {
+				if p.Absolute {
+					return true
+				}
+			}
+			return false
+		})
+	case 11:
+		if len(nodes[index].Children) == 0 {
+			return "noop"
+		}
+		for _, tree := range trees {
+			n := tree[index]
+			kids := append([]*Node(nil), n.Children...)
+			kids[0].MarkDirty()
+			n.SetChildren(kids[1:])
+			kids[0].MarkDirty()
+			n.SetChildren(kids)
+		}
+		return "reattach"
 	default:
 		return "resize"
 	}
 }
 
+func mutateMeasuredLeaf(r *rand.Rand, trees [][]*Node, kind string, match func(*Node) bool) string {
+	var choices []int
+	for i, n := range trees[0] {
+		if len(n.Children) == 0 && match(n) {
+			choices = append(choices, i)
+		}
+	}
+	if len(choices) == 0 {
+		return "noop"
+	}
+	index := choices[r.IntN(len(choices))]
+	measure := randomMeasurement(r)
+	for _, tree := range trees {
+		tree[index].Measure = measure
+		tree[index].MarkDirty()
+		tree[index].MarkDirty()
+	}
+	return kind
+}
+
 func assertSameLayout(t *testing.T, got, want *Node) {
+	t.Helper()
+	assertLayoutAt(t, got, want, "root")
+}
+
+func assertLayoutAt(t *testing.T, got, want *Node, label string) {
 	t.Helper()
 	var walk func(*Node, *Node, string)
 	walk = func(a, b *Node, path string) {
@@ -179,12 +247,13 @@ func assertSameLayout(t *testing.T, got, want *Node) {
 			walk(c, b.Children[i], fmt.Sprintf("%s/%d", path, i))
 		}
 	}
-	walk(got, want, "root")
+	walk(got, want, label)
 }
 
 func TestIncrementalMatchesFullRandom(t *testing.T) {
 	r := rand.New(rand.NewPCG(0x5173, 0x46))
 	counts := map[string]int{}
+	nodeComparisons := 0
 	for trial := 0; trial < 1000; trial++ {
 		a := randomTree(r, 200)
 		b := cloneTree(a)
@@ -200,11 +269,38 @@ func TestIncrementalMatchesFullRandom(t *testing.T) {
 			SolveIncremental(a, w, h)
 			b = cloneTree(b)
 			Solve(b, w, h)
-			t.Run(fmt.Sprintf("%d/%d/%s", trial, step, kind), func(t *testing.T) { assertSameLayout(t, a, b) })
-			if t.Failed() {
-				return
-			}
+			nodeComparisons += len(flatten(a))
+			assertLayoutAt(t, a, b, fmt.Sprintf("trial %d step %d %s root", trial, step, kind))
 		}
 	}
-	t.Logf("mutations: %v", counts)
+	t.Logf("mutations: %v; node comparisons: %d", counts, nodeComparisons)
+}
+
+func TestSolveAtIncrementalMatchesFullRandom(t *testing.T) {
+	r := rand.New(rand.NewPCG(0x5173, 0x47))
+	counts := map[string]int{}
+	for trial := 0; trial < 100; trial++ {
+		a := randomTree(r, 100)
+		b := cloneTree(a)
+		w, h := float32(640), float32(480)
+		fw, fh := false, false
+		SolveAt(a, w, h, fw, fh)
+		SolveAt(b, w, h, fw, fh)
+		for step := 0; step < 50; step++ {
+			kind := mutate(r, a, b)
+			counts[kind]++
+			if kind == "resize" {
+				w, h = float32(200+r.IntN(700)), float32(200+r.IntN(600))
+				fw, fh = r.IntN(2) == 0, r.IntN(2) == 0
+			}
+			got := SolveAtIncremental(a, w, h, fw, fh)
+			b = cloneTree(b)
+			want := SolveAt(b, w, h, fw, fh)
+			if got != want {
+				t.Fatalf("trial %d step %d %s: overlay size %v vs %v", trial, step, kind, got, want)
+			}
+			assertLayoutAt(t, a, b, fmt.Sprintf("overlay trial %d step %d %s root", trial, step, kind))
+		}
+	}
+	t.Logf("overlay mutations: %v", counts)
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/layout"
 )
 
 func TestCleanSubtreeNotRevisited(t *testing.T) {
@@ -163,4 +164,165 @@ func TestBoundaryStableMeasurementDoesNotRearrangeAncestors(t *testing.T) {
 	if calls[root] != 0 {
 		t.Fatalf("root reflowed %d times despite stable measures", calls[root])
 	}
+}
+
+func assertFullSolve(t *testing.T, root *Node, w, h float32) {
+	t.Helper()
+	want := cloneTree(root)
+	Solve(want, w, h)
+	assertSameLayout(t, root, want)
+}
+
+func TestIncrementalRTLGrandchildOnly(t *testing.T) {
+	root, _, heights := boundaryRows(true)
+	root.RTL = true
+	root.Children[23].Width = 40
+	root.Children[23].RTL = true
+	Solve(root, 100, 2500)
+	row := root.Children[23]
+	*heights[23] = 14
+	row.Children[0].MarkDirty()
+	calls := countFlex(t)
+	SolveIncremental(root, 100, 2500)
+	if calls[root] != 0 {
+		t.Fatalf("RTL root reflowed %d times", calls[root])
+	}
+	assertFullSolve(t, root, 100, 2500)
+	// Force parent layout after preserving its previous mirrored children.
+	s := row.Style
+	s.Margin.Left = 3
+	row.SetStyle(s)
+	SolveIncremental(root, 100, 2500)
+	assertFullSolve(t, root, 100, 2500)
+}
+
+func TestIncrementalScrollContentGrows(t *testing.T) {
+	root, _, heights := boundaryRows(true)
+	row := root.Children[23]
+	row.ScrollY = true
+	Solve(root, 100, 2500)
+	*heights[23] = 50
+	row.Children[0].MarkDirty()
+	calls := countFlex(t)
+	SolveIncremental(root, 100, 2500)
+	if calls[root] != 0 || row.Content.H != 50 || row.Rect.H != 20 {
+		t.Fatalf("root=%d row rect=%v content=%v", calls[root], row.Rect, row.Content)
+	}
+	assertFullSolve(t, root, 100, 2500)
+}
+
+func absoluteFixture() (*Node, *Node, *float32) {
+	height := float32(10)
+	leaf := &Node{Measure: func(w, h float32) geom.Size { return geom.Size{W: 20, H: height} }}
+	abs := &Node{Style: Style{Absolute: true, Width: 60, Height: 60, Pos: Pos{Left: 8, Top: 9, Right: layout.Unset, Bottom: layout.Unset}}, Children: []*Node{leaf}}
+	root := &Node{Children: []*Node{box(30, 20), abs}}
+	return root, abs, &height
+}
+
+func TestIncrementalAbsolutePosOnly(t *testing.T) {
+	root, abs, _ := absoluteFixture()
+	Solve(root, 200, 200)
+	sibling := root.Children[0].Rect
+	s := abs.Style
+	s.Pos.Left = 31
+	abs.SetStyle(s)
+	calls := countFlex(t)
+	SolveIncremental(root, 200, 200)
+	if calls[root] != 1 || calls[abs] != 0 || abs.Rect.X != 31 || root.Children[0].Rect != sibling {
+		t.Fatalf("parent=%d abs=%d rect=%+v sibling=%+v", calls[root], calls[abs], abs.Rect, root.Children[0].Rect)
+	}
+	assertFullSolve(t, root, 200, 200)
+}
+
+func TestIncrementalAbsoluteInnerOnly(t *testing.T) {
+	root, abs, height := absoluteFixture()
+	Solve(root, 200, 200)
+	*height = 35
+	abs.Children[0].MarkDirty()
+	calls := countFlex(t)
+	SolveIncremental(root, 200, 200)
+	if calls[root] != 0 || calls[abs] != 1 {
+		t.Fatalf("parent=%d abs=%d", calls[root], calls[abs])
+	}
+	assertFullSolve(t, root, 200, 200)
+}
+
+func TestReattachSameChildPointer(t *testing.T) {
+	root, _, heights := boundaryRows(true)
+	Solve(root, 100, 2500)
+	kids := append([]*Node(nil), root.Children...)
+	row := kids[0]
+	row.Children[0].MarkDirty()
+	root.SetChildren(kids[1:])
+	if row.Parent() != nil || row.arranged || row.nmemo != 0 {
+		t.Fatal("removed node retains old parent/cache")
+	}
+	if self, desc := row.Dirty(); self || desc {
+		t.Fatal("removed node retains dirty flags")
+	}
+	SolveIncremental(root, 100, 2500)
+	*heights[0] = 35
+	root.SetChildren(kids)
+	SolveIncremental(root, 100, 2500)
+	if row.Parent() != root {
+		t.Fatal("reattached parent missing")
+	}
+	assertFullSolve(t, root, 100, 2500)
+}
+
+func TestDirtyThenFullSolveThenIncremental(t *testing.T) {
+	root, measures, heights := boundaryRows(true)
+	Solve(root, 100, 2500)
+	leaf := root.Children[23].Children[0]
+	*heights[23] = 15
+	leaf.MarkDirty()
+	leaf.MarkDirty()
+	Solve(root, 100, 2500)
+	for _, n := range flatten(root) {
+		if self, desc := n.Dirty(); self || desc {
+			t.Fatal("dirty flags survived full solve")
+		}
+	}
+	for _, c := range measures {
+		*c = 0
+	}
+	calls := countFlex(t)
+	SolveIncremental(root, 100, 2500)
+	if len(calls) != 0 || *measures[23] != 0 {
+		t.Fatal("clean frame revisited after full solve")
+	}
+	*heights[23] = 17
+	leaf.MarkDirty()
+	leaf.MarkDirty()
+	SolveIncremental(root, 100, 2500)
+	if calls[root] != 0 || calls[root.Children[23]] != 1 {
+		t.Fatalf("root=%d row=%d", calls[root], calls[root.Children[23]])
+	}
+	assertFullSolve(t, root, 100, 2500)
+}
+
+func TestSolveAtIncrementalOverlay(t *testing.T) {
+	root, abs, height := absoluteFixture()
+	size := SolveAt(root, 200, 200, false, false)
+	if size != (geom.Size{W: 30, H: 20}) {
+		t.Fatalf("initial %v", size)
+	}
+	calls := countFlex(t)
+	*height = 40
+	abs.Children[0].MarkDirty()
+	size = SolveAtIncremental(root, 200, 200, false, false)
+	if calls[root] != 0 || size != (geom.Size{W: 30, H: 20}) {
+		t.Fatalf("stable root=%d size=%v", calls[root], size)
+	}
+	flow := root.Children[0]
+	s := flow.Style
+	s.Height = 45
+	flow.SetStyle(s)
+	size = SolveAtIncremental(root, 200, 200, false, false)
+	if calls[root] != 1 || size != (geom.Size{W: 30, H: 45}) {
+		t.Fatalf("resized root=%d size=%v", calls[root], size)
+	}
+	want := cloneTree(root)
+	SolveAt(want, 200, 200, false, false)
+	assertSameLayout(t, root, want)
 }
