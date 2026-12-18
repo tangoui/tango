@@ -782,6 +782,7 @@ func (pl *proLayout) main(crumbs bool) {
 	pctx.depth, pctx.filled, pctx.hasPage = pctx.depth+1, false, false
 	pctx.info = pl.routeInfo()
 	var padded *Box
+	var paddingNode *node
 	content := func() {
 		pc := proLayoutContext(c)
 		pc.filled, pc.hasPage = false, false
@@ -789,13 +790,14 @@ func (pl *proLayout) main(crumbs bool) {
 		fill := pc.filled
 		c.beforeLayout(func() {
 			if fill || pl.cfg.NoPadding {
-				padded.n.ln.Padding = geom.Insets{}
+				paddingNode.ln.Padding = geom.Insets{}
 			} else {
-				padded.n.ln.Padding = geom.All(24)
+				paddingNode.ln.Padding = geom.All(24)
 			}
-		})
+		}, paddingNode)
 	}
 	inner := func() {
+		paddingNode = c.cur
 		// Reserve the header's position, but build it only after the content
 		// has reported whether a PageContainer owns that header. No content
 		// callback is invoked twice and no nodes are detached from the tree.

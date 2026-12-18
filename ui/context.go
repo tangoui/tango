@@ -261,6 +261,8 @@ type Context struct {
 	disabledDepth  int
 	deferred       []func()
 	layoutUpdates  []func()
+	layoutAfters   []layoutAfter
+	layoutSubtrees map[*node]*layoutSubtree
 	activations    []activationReader
 	inlineAssembly int
 	unshown        []unshown        // Show builders of this pass (showcheck.go)

@@ -276,15 +276,16 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 		holder.n.hit, holder.n.blocks = false, false
 		pt := *at
 		edge, rtl := p.edge, c.IsRTL()
-		holder.n.paint = func(_ *paint.List, r geom.Rect) {
-			ln := &inner.n.ln
+		c.afterLayout(holder.n, func() {
+			view, rect := holder.n.ln.Rect, inner.n.ln.Rect
 			x, y := pt.X, pt.Y
 			if edge {
-				x, y = navEdgePlace(pt, ln.Rect.W, ln.Rect.H, r.W, r.H, rtl)
+				x, y = navEdgePlace(pt, rect.W, rect.H, view.W, view.H, rtl)
 			}
-			ln.Rect.X = max(4, min(x, r.W-ln.Rect.W-4))
-			ln.Rect.Y = max(4, min(y, r.H-ln.Rect.H-4))
-		}
+			rect.X = max(4, min(x, view.W-rect.W-4))
+			rect.Y = max(4, min(y, view.H-rect.H-4))
+			c.placeLayoutRect(inner.n, rect)
+		})
 		ov, layer = inner, holder
 	} else {
 		shift := float32(0)

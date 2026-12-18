@@ -3,7 +3,6 @@ package ui
 import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
-	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
@@ -131,10 +130,9 @@ func (f *FooterToolbarW) fixedBar(fn func()) {
 	bar.ln.Absolute = true
 	bar.hit, bar.blocks = true, true
 	marker.n.ln.Measure = func(maxW, maxH float32) geom.Size {
-		link(bar)
-		return flexbox.SolveAt(&bar.ln, maxW, geom.Inf, maxW < geom.Inf, false)
+		return c.measureSubtree(marker.n, bar, maxW, geom.Inf, maxW < geom.Inf, false)
 	}
-	ov.n.paint = func(_ *paint.List, _ geom.Rect) {
+	c.afterLayout(ov.n, func() {
 		view := geom.Rect{W: c.Size().W, H: c.Size().H}
 		if f.target != 0 {
 			if r, ok := c.anchorRect(f.target); ok {
@@ -144,10 +142,10 @@ func (f *FooterToolbarW) fixedBar(fn func()) {
 		anchor := navAbsRect(marker.n)
 		x := max(view.X, anchor.X)
 		width := max(float32(0), min(view.Right(), anchor.Right())-x)
-		clip.ln.Rect = view
-		flexbox.SolveAt(&bar.ln, width, geom.Inf, true, false)
-		bar.ln.Rect.X, bar.ln.Rect.Y = x-view.X, view.H-bar.ln.Rect.H
-	}
+		c.placeLayoutRect(clip, view)
+		size := c.solveLayoutBoxAt(bar, width, geom.Inf, true, false)
+		c.placeLayoutRect(bar, geom.Rect{X: x - view.X, Y: view.H - size.H, W: size.W, H: size.H})
+	})
 }
 
 func (f *FooterToolbarW) bar(fn func()) {

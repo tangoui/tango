@@ -123,13 +123,13 @@ func (a *AffixW) Body(fn func()) *AffixW {
 		navBodyScoped(c, ph, ph.id, fn)
 		ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		ov.n.hit, ov.n.blocks = false, false
-		ov.n.paint = func(l *paint.List, _ geom.Rect) {
+		c.afterLayout(ov.n, func() {
 			if on, _ := a.want(navAbsRect(ph)); on && !a.st.affixed {
 				a.st.affixed, a.st.changed = true, true
 				wake()
 				c.transitioning = true
 			}
-		}
+		})
 		return a
 	}
 	// Pinned: a placeholder keeps the space; the content lives in a layer.
@@ -147,12 +147,9 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	})
 	ov.n.hit, ov.n.blocks = false, false
 	ph.ln.Measure = func(maxW, maxH float32) geom.Size {
-		link(inner)
-		fw := maxW < geom.Inf
-		sz := flexbox.SolveAt(&inner.ln, maxW, geom.Inf, fw, false)
-		return sz
+		return c.measureSubtree(ph, inner, maxW, geom.Inf, maxW < geom.Inf, false)
 	}
-	ov.n.paint = func(l *paint.List, _ geom.Rect) {
+	c.afterLayout(ov.n, func() {
 		r := navAbsRect(ph)
 		on, y := a.want(r)
 		if !on && a.st.affixed {
@@ -164,10 +161,10 @@ func (a *AffixW) Body(fn func()) *AffixW {
 		if a.target == 0 {
 			v = geom.Rect{W: c.Size().W, H: c.Size().H}
 		}
-		clip.ln.Rect = v
-		flexbox.Solve(&inner.ln, r.W, r.H)
-		inner.ln.Rect.X, inner.ln.Rect.Y = r.X-v.X, y-v.Y
-	}
+		c.placeLayoutRect(clip, v)
+		c.solveLayoutBox(inner, r.W, r.H)
+		c.placeLayoutRect(inner, geom.Rect{X: r.X - v.X, Y: y - v.Y, W: r.W, H: r.H})
+	})
 	return a
 }
 

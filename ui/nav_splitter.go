@@ -791,6 +791,63 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	}
 	id := n.id
 	vertical := s.vertical
+	arrowRect := func(r geom.Rect, k int) geom.Rect {
+		// Position the arrow boxes around the bar center for this
+		// frame (a single toggle sits on the center).
+		cw, ch := tk.CollapseWidth, tk.CollapseHeight
+		off := -ch - 6 + float32(k)*(ch+12)
+		if tgt >= 0 {
+			off = -ch / 2
+		}
+		var ar geom.Rect
+		if vertical {
+			ar = geom.Rect{X: r.X + r.W/2 + off, Y: r.Y + r.H/2 - cw/2, W: ch, H: cw}
+		} else {
+			ar = geom.Rect{X: r.X + r.W/2 - cw/2, Y: r.Y + r.H/2 + off, W: cw, H: ch}
+		}
+		if tgt >= 0 && panels[tgt].toggleOffsetsSet {
+			isFolded := folded(tgt)
+			delta := panels[tgt].toggleOffsets[0]
+			if isFolded {
+				delta = panels[tgt].toggleOffsets[1]
+			}
+			if (tgt == a) != isFolded {
+				delta = -delta
+			}
+			if vertical {
+				ar.Y += delta
+			} else if c.IsRTL() {
+				ar.X -= delta
+			} else {
+				ar.X += delta
+			}
+		} else if tgt >= 0 && folded(tgt) {
+			// The bar now lies on the splitter's edge (the folded
+			// pane's side): grow the arrow away from that edge so a
+			// clipping splitter does not cut it in half.
+			atStart := tgt == a // physical left / top, unless RTL
+			switch {
+			case vertical && atStart:
+				ar.Y = r.Y
+			case vertical:
+				ar.Y = r.Bottom() - ar.H
+			case atStart != c.IsRTL():
+				ar.X = r.X
+			default:
+				ar.X = r.Right() - ar.W
+			}
+		}
+		return ar
+	}
+	if collapsible {
+		c.afterLayout(n, func() {
+			r := c.layoutAbsoluteRect(n)
+			for k, arrow := range arrowNodes[:nArrows] {
+				ar := arrowRect(r, k)
+				c.placeLayoutRect(arrow, geom.Rect{X: ar.X - r.X, Y: ar.Y - r.Y, W: ar.W, H: ar.H})
+			}
+		})
+	}
 	n.paint = func(l *paint.List, r geom.Rect) {
 		dragging := c.Dragging(id)
 		hov := c.Anim(id, "hover", b2f(ia.Hovered() || dragging), th.DurationMid)
@@ -857,53 +914,8 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			if alwaysShow {
 				ah = 1
 			}
-			for k, an := range arrowNodes[:nArrows] {
-				// Position the arrow boxes around the bar center for this
-				// frame (a single toggle sits on the center).
-				cw, ch := tk.CollapseWidth, tk.CollapseHeight
-				off := -ch - 6 + float32(k)*(ch+12)
-				if tgt >= 0 {
-					off = -ch / 2
-				}
-				var ar geom.Rect
-				if vertical {
-					ar = geom.Rect{X: r.X + r.W/2 + off, Y: r.Y + r.H/2 - cw/2, W: ch, H: cw}
-				} else {
-					ar = geom.Rect{X: r.X + r.W/2 - cw/2, Y: r.Y + r.H/2 + off, W: cw, H: ch}
-				}
-				if tgt >= 0 && panels[tgt].toggleOffsetsSet {
-					isFolded := folded(tgt)
-					delta := panels[tgt].toggleOffsets[0]
-					if isFolded {
-						delta = panels[tgt].toggleOffsets[1]
-					}
-					if (tgt == a) != isFolded {
-						delta = -delta
-					}
-					if vertical {
-						ar.Y += delta
-					} else if c.IsRTL() {
-						ar.X -= delta
-					} else {
-						ar.X += delta
-					}
-				} else if tgt >= 0 && folded(tgt) {
-					// The bar now lies on the splitter's edge (the folded
-					// pane's side): grow the arrow away from that edge so a
-					// clipping splitter does not cut it in half.
-					atStart := tgt == a // physical left / top, unless RTL
-					switch {
-					case vertical && atStart:
-						ar.Y = r.Y
-					case vertical:
-						ar.Y = r.Bottom() - ar.H
-					case atStart != c.IsRTL():
-						ar.X = r.X
-					default:
-						ar.X = r.Right() - ar.W
-					}
-				}
-				an.ln.Rect = geom.Rect{X: ar.X - r.X, Y: ar.Y - r.Y, W: ar.W, H: ar.H}
+			for k := range nArrows {
+				ar := arrowRect(r, k)
 				if ah <= 0.01 {
 					continue
 				}

@@ -917,22 +917,7 @@ func renderNoteGroup(c *Context, ns *navNotes, pl NotifyPlacement, group []*navN
 	holder.n.hit, holder.n.blocks = false, false
 	ns.groups[pl] = col.id
 	margin := c.ThemeFor(theme.CompNotification).Components.Notification.MarginEdge
-	holder.n.paint = func(_ *paint.List, r geom.Rect) {
-		ln := &col.ln
-		switch pl {
-		case NotifyTopRight, NotifyBottomRight:
-			ln.Rect.X = r.W - ln.Rect.W - margin
-		case NotifyTopLeft, NotifyBottomLeft:
-			ln.Rect.X = margin
-		default:
-			ln.Rect.X = (r.W - ln.Rect.W) / 2
-		}
-		if bottom {
-			ln.Rect.Y = r.H - ln.Rect.H - margin + 16
-		} else {
-			ln.Rect.Y = margin
-		}
-	}
+	c.placeNotificationColumn(holder.n, col, pl, bottom, margin, 16)
 }
 
 // noteCard builds one Ant / Element card at the physical corner pl;
@@ -1248,22 +1233,29 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 			wake()
 			c.transitioning = true
 		}
-		ln := &col.ln
+	}
+	c.placeNotificationColumn(holder.n, col, pl, bottom, sonnerOffset, 0)
+	return col.id
+}
+
+func (c *Context) placeNotificationColumn(holder, col *node, pl NotifyPlacement, bottom bool, margin, bump float32) {
+	c.afterLayout(holder, func() {
+		view, rect := holder.ln.Rect, col.ln.Rect
 		switch pl {
 		case NotifyTopRight, NotifyBottomRight:
-			ln.Rect.X = r.W - ln.Rect.W - sonnerOffset
+			rect.X = view.W - rect.W - margin
 		case NotifyTopLeft, NotifyBottomLeft:
-			ln.Rect.X = sonnerOffset
+			rect.X = margin
 		default:
-			ln.Rect.X = (r.W - ln.Rect.W) / 2
+			rect.X = (view.W - rect.W) / 2
 		}
 		if bottom {
-			ln.Rect.Y = r.H - ln.Rect.H - sonnerOffset
+			rect.Y = view.H - rect.H - margin + bump
 		} else {
-			ln.Rect.Y = sonnerOffset
+			rect.Y = margin
 		}
-	}
-	return col.id
+		c.placeLayoutRect(col, rect)
+	})
 }
 
 func alignEdge(bottom bool) layout.Align {

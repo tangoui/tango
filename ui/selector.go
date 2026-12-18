@@ -220,7 +220,7 @@ func (b *selector) build(labels []string) {
 					ed.ln.Margin.Left = -gap
 				}
 			}
-			c.beforeLayout(update)
+			c.beforeLayout(update, ed)
 		}
 	}
 	fsz := b.font()

@@ -1,6 +1,10 @@
 package ui
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/tangoui/tango/ui/internal/flexbox"
+)
 
 type scopeLog struct {
 	entries []logEntry
@@ -35,7 +39,27 @@ func (c *Context) record(entry logEntry) {
 	}
 }
 
-func (c *Context) beforeLayout(update func()) {
+func (c *Context) beforeLayout(update func(), nodes ...*node) {
+	if len(nodes) != 0 {
+		apply := update
+		update = func() {
+			var stack [4]flexbox.Style
+			previous := stack[:0]
+			for _, n := range nodes {
+				previous = append(previous, n.ln.Style)
+			}
+			apply()
+			for i, n := range nodes {
+				// Rebuilt nodes already have the pre-build snapshot.
+				if index, ok := c.layoutTouched[n]; ok && c.layoutTouchInputs[index].rebuilt {
+					continue
+				}
+				style := n.ln.Style
+				n.ln.Style = previous[i]
+				n.ln.SetStyle(style)
+			}
+		}
+	}
 	c.layoutUpdates = append(c.layoutUpdates, update)
 	c.record(logEntry{apply: func(c *Context) {
 		c.layoutUpdates = append(c.layoutUpdates, update)

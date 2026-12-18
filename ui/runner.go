@@ -896,6 +896,8 @@ func (r *Runner) resetBuild() {
 	c.deferred = c.deferred[:0]
 	clear(c.layoutUpdates)
 	c.layoutUpdates = c.layoutUpdates[:0]
+	clear(c.layoutAfters)
+	c.layoutAfters = c.layoutAfters[:0]
 	clear(c.activations)
 	c.activations = c.activations[:0]
 }
@@ -965,13 +967,13 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
 	clear(c.owner)
-	for _, update := range c.layoutUpdates {
-		update()
-	}
+	c.runLayoutUpdates()
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.linkTouched()
 	r.flushLayoutDirty()
+	c.syncLayoutSubtrees()
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
+	c.runAfterLayout(c.root)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	c.contentSize = geom.Size{}
 	for _, k := range c.root.kids {
@@ -987,6 +989,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		overlayAt := wintrace.Stamp()
 		listNS += overlayAt - paintAt
 		c.layoutOverlay(o)
+		c.runAfterLayout(o.root)
 		paintAt = wintrace.Stamp()
 		layoutNS += paintAt - overlayAt
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
