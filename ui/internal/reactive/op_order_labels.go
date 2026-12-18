@@ -16,6 +16,7 @@ type orderLabels[K comparable, M any] struct {
 type labelRow[M any] struct {
 	label             uint64
 	left, right, size int32
+	memberID          int32
 	meta              M
 }
 
@@ -67,7 +68,7 @@ func (s *orderLabels[K, M]) insert(at int, k K) {
 
 func (s *orderLabels[K, M]) insertUnder(root, at, id int32, label uint64) int32 {
 	if root == 0 {
-		s.nodes[id] = labelRow[M]{label: label, size: 1, meta: s.nodes[id].meta}
+		s.nodes[id] = labelRow[M]{label: label, size: 1, meta: s.nodes[id].meta, memberID: s.nodes[id].memberID}
 		return id
 	}
 	n := &s.nodes[root]

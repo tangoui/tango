@@ -260,6 +260,11 @@ func (t *orderTree[T]) visit(i int32, base, from, to int, fn func(int, T) bool) 
 		(to <= at+1 || t.visit(n.right, at+1, from, to, fn))
 }
 
+type sharedRowIndex[K comparable] struct {
+	lookup func(K) int32
+	bind   func(K, int32)
+}
+
 type opEntry[K comparable, V any] struct {
 	key K
 	val V
@@ -270,6 +275,8 @@ type opStore[K comparable, V any] struct {
 	tree  orderTree[opEntry[K, V]]
 	index map[K]int32
 	small bool
+	// GroupBy already has a key index spanning all its buckets.
+	sharedIndex *sharedRowIndex[K]
 	// A filter can keep its output as a stable projection of an upstream view.
 	projection viewReader[K, V]
 	viewDeps[K]
@@ -295,6 +302,9 @@ func (s *opStore[K, V]) KeyAt(at int) K { return s.tree.nodes[s.tree.locate(at)]
 const smallStoreLimit = 16
 
 func (s *opStore[K, V]) rowID(k K) int32 {
+	if s.sharedIndex != nil {
+		return s.sharedIndex.lookup(k)
+	}
 	if s.index != nil || !s.small {
 		return s.index[k]
 	}
@@ -308,11 +318,17 @@ func (s *opStore[K, V]) rowID(k K) int32 {
 }
 
 func (s *opStore[K, V]) buildIndex(size int) {
-	s.index = make(map[K]int32, size)
+	if s.sharedIndex == nil {
+		s.index = make(map[K]int32, size)
+	}
 	for i := 1; i < len(s.tree.nodes); i++ {
 		n := &s.tree.nodes[i]
 		if n.size != 0 {
-			s.index[n.item.key] = int32(i)
+			if s.sharedIndex != nil {
+				s.sharedIndex.bind(n.item.key, int32(i))
+			} else {
+				s.index[n.item.key] = int32(i)
+			}
 		}
 	}
 }
@@ -360,11 +376,13 @@ func (s *opStore[K, V]) insert(at int, k K, v V) {
 	if k != k || s.rowID(k) != 0 {
 		panic("reactive: invalid view key")
 	}
-	if s.index == nil && (!s.small || s.Len() == smallStoreLimit) {
+	if s.sharedIndex == nil && s.index == nil && (!s.small || s.Len() == smallStoreLimit) {
 		s.buildIndex(s.Len() + 1)
 	}
 	id := s.tree.insert(at, opEntry[K, V]{k, v})
-	if s.index != nil {
+	if s.sharedIndex != nil {
+		s.sharedIndex.bind(k, id)
+	} else if s.index != nil {
 		s.index[k] = id
 	}
 	s.record(Change[K]{Kind: Inserted, Key: k, From: -1, To: at})
@@ -386,7 +404,11 @@ func (s *opStore[K, V]) remove(k K) {
 	s.tree.detach(at)
 	s.tree.nodes[i] = orderRow[opEntry[K, V]]{left: s.tree.free}
 	s.tree.free = i
-	delete(s.index, k)
+	if s.sharedIndex != nil {
+		s.sharedIndex.bind(k, 0)
+	} else {
+		delete(s.index, k)
+	}
 	s.record(Change[K]{Kind: Removed, Key: k, From: at, To: -1})
 }
 

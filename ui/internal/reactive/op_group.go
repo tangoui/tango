@@ -53,6 +53,18 @@ func (s *groupState[K, V, G, W]) bucket(key G) *groupBucket[G, K, V] {
 		panic("reactive: non-reflexive group key")
 	}
 	bucket = &groupBucket[G, K, V]{key: key}
+	bucket.store.sharedIndex = &sharedRowIndex[K]{
+		lookup: func(k K) int32 {
+			row := s.order.row(k)
+			if row.meta == bucket {
+				return row.memberID
+			}
+			return 0
+		},
+		bind: func(k K, id int32) {
+			s.order.row(k).memberID = id
+		},
+	}
 	s.buckets[key] = bucket
 	retainStore(&bucket.store, s.outer, func() {
 		if bucket.store.Len() == 0 && s.buckets[key] == bucket {
@@ -146,7 +158,7 @@ func (s *groupState[K, V, G, W]) apply(_ *Graph, in viewReader[K, V], _ *opStore
 			if bucket == nil {
 				continue
 			}
-			from, to := bucket.store.tree.reposition(bucket.store.index[k], s.before(k))
+			from, to := bucket.store.tree.reposition(bucket.store.rowID(k), s.before(k))
 			if from != to {
 				bucket.store.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
 				s.touch(bucket)
