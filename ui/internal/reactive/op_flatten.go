@@ -142,8 +142,8 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 		}
 		r := state.row(k)
 		depth, at := 0, 0
-		if r.destination.present {
-			p := r.destination.key
+		if r.bucket.parent.present {
+			p := r.bucket.parent.key
 			parentAt := out.IndexOf(p)
 			_, open := s.current.Get(p)
 			if parentAt < 0 || !open {
@@ -177,8 +177,8 @@ func reorderSubtree[K comparable, V any](out *opStore[K, flatRow[K, V]], state *
 	at := 0
 	if previous := row.bucket.IndexOf(k) - 1; previous >= 0 {
 		at = subtreeEnd(out, out.IndexOf(row.bucket.KeyAt(previous)))
-	} else if row.destination.present {
-		at = out.IndexOf(row.destination.key) + 1
+	} else if row.bucket.parent.present {
+		at = out.IndexOf(row.bucket.parent.key) + 1
 	}
 	end := subtreeEnd(out, from)
 	if at != from && at != end {
@@ -202,7 +202,7 @@ func (s *treeState[K, V]) hasChildren(k K) bool {
 	return children != nil && children.Len() != 0
 }
 
-func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *opStore[K, V], depth int, rows *[]opEntry[K, flatRow[K, V]]) {
+func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *treeBucket[K, V], depth int, rows *[]opEntry[K, flatRow[K, V]]) {
 	if branch == nil {
 		return
 	}

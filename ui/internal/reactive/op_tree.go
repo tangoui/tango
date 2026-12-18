@@ -45,7 +45,7 @@ type treeBranch[K comparable, V any] struct {
 }
 
 func (b treeBranch[K, V]) resolve(g *Graph) viewSource[K, V] {
-	return b.tree.state(g).branch(b.parent)
+	return &b.tree.state(g).branch(b.parent).opStore
 }
 
 func (t *childTree[K, V]) state(g *Graph) *treeState[K, V] {
@@ -60,8 +60,13 @@ type treeRow[K comparable, V any] struct {
 	pathLeft, pathRight, pathParent *treeRow[K, V]
 	closingEdge                     *treeRow[K, V]
 	cyclic                          bool
-	bucket                          *opStore[K, V]
-	destination                     treeParent[K]
+	bucket                          *treeBucket[K, V]
+}
+
+// A branch's parent is shared by all its rows.
+type treeBucket[K comparable, V any] struct {
+	opStore[K, V]
+	parent treeParent[K]
 }
 
 type treeState[K comparable, V any] struct {
@@ -71,7 +76,7 @@ type treeState[K comparable, V any] struct {
 	source       viewReader[K, V]
 	order        orderLabels[K, *treeRow[K, V]]
 	wants        map[K]*treeRow[K, V]
-	branches     map[treeParent[K]]*opStore[K, V]
+	branches     map[treeParent[K]]*treeBucket[K, V]
 	touched      []*opStore[K, V]
 	cycleCreated bool
 	cycles       int
@@ -82,12 +87,12 @@ func (s *treeState[K, V]) row(k K) *treeRow[K, V] {
 	return s.order.row(k).meta
 }
 
-func (s *treeState[K, V]) branch(p treeParent[K]) *opStore[K, V] {
+func (s *treeState[K, V]) branch(p treeParent[K]) *treeBucket[K, V] {
 	b := s.branches[p]
 	if b == nil {
-		b = &opStore[K, V]{small: p.present}
+		b = &treeBucket[K, V]{opStore: opStore[K, V]{small: p.present}, parent: p}
 		s.branches[p] = b
-		retainStore(b, s.events, func() {
+		retainStore(&b.opStore, s.events, func() {
 			if b.Len() == 0 && s.branches[p] == b {
 				delete(s.branches, p)
 			}
@@ -96,7 +101,7 @@ func (s *treeState[K, V]) branch(p treeParent[K]) *opStore[K, V] {
 	return b
 }
 
-func (s *treeState[K, V]) children(k K) *opStore[K, V] {
+func (s *treeState[K, V]) children(k K) *treeBucket[K, V] {
 	return s.branches[treeParent[K]{k, true}]
 }
 
@@ -116,7 +121,7 @@ func (s *treeState[K, V]) rebuild(g *Graph, in viewReader[K, V], out *opStore[K,
 	clear(s.touched)
 	s.touched = s.touched[:0]
 	if s.branches == nil {
-		s.branches = make(map[treeParent[K]]*opStore[K, V])
+		s.branches = make(map[treeParent[K]]*treeBucket[K, V])
 	}
 	s.wants = make(map[K]*treeRow[K, V])
 	keys := make([]K, in.Len())
@@ -139,9 +144,9 @@ func (s *treeState[K, V]) rebuild(g *Graph, in viewReader[K, V], out *opStore[K,
 	rows := make(map[treeParent[K]][]opEntry[K, V])
 	in.Range(0, in.Len(), func(_ int, k K, v V) bool {
 		r := s.row(k)
-		r.destination = r.effectiveParent()
-		r.bucket = s.branch(r.destination)
-		rows[r.destination] = append(rows[r.destination], opEntry[K, V]{k, v})
+		destination := r.effectiveParent()
+		r.bucket = s.branch(destination)
+		rows[destination] = append(rows[destination], opEntry[K, V]{k, v})
 		return true
 	})
 	for p, b := range s.branches {
@@ -211,7 +216,7 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 				b := r.bucket
 				from, to := b.tree.reposition(b.rowID(k), s.before(k))
 				if from != to {
-					s.touch(b)
+					s.touch(&b.opStore)
 					b.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
 					s.events.record(Change[K]{Kind: Moved, Key: k, From: from, To: to})
 				}
@@ -285,7 +290,7 @@ func (s *treeState[K, V]) relocate(r *treeRow[K, V]) {
 	}
 	p := r.effectiveParent()
 	previous := r.bucket
-	if previous != nil && p == r.destination {
+	if previous != nil && p == previous.parent {
 		return
 	}
 	v, ok := s.source.Get(r.key)
@@ -296,9 +301,9 @@ func (s *treeState[K, V]) relocate(r *treeRow[K, V]) {
 		s.unplace(r)
 	}
 	b := s.branch(p)
-	s.touch(b)
+	s.touch(&b.opStore)
 	b.insert(b.tree.lowerBound(s.before(r.key)), r.key, v)
-	r.bucket, r.destination = b, p
+	r.bucket = b
 	if p.present && b.Len() == 1 {
 		s.emit(Updated, p.key)
 	}
@@ -311,16 +316,16 @@ func (s *treeState[K, V]) relocate(r *treeRow[K, V]) {
 
 func (s *treeState[K, V]) unplace(r *treeRow[K, V]) {
 	b := r.bucket
-	s.touch(b)
+	s.touch(&b.opStore)
 	b.remove(r.key)
-	if r.destination.present && b.Len() == 0 {
-		s.emit(Updated, r.destination.key)
+	if b.parent.present && b.Len() == 0 {
+		s.emit(Updated, b.parent.key)
 	}
 	r.bucket = nil
 }
 
 func (s *treeState[K, V]) changeValue(r *treeRow[K, V], v V) {
-	s.touch(r.bucket)
+	s.touch(&r.bucket.opStore)
 	r.bucket.update(r.key, v)
 	s.emit(Updated, r.key)
 }
