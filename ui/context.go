@@ -163,6 +163,7 @@ type Context struct {
 	rs                    *rscope
 	rootScope             *rscope
 	buildHost             *node
+	keyHost               *node
 	buildAt               int
 	layoutTouched         map[*node]int
 	layoutTouchInputs     []layoutTouch
@@ -427,10 +428,10 @@ func Key(c *Context, key any, fn func()) {
 }
 
 func keyString(c *Context, key string, fn func()) {
-	old := c.scope
-	c.scope = hashID(old, "key", key)
+	old, oldHost := c.scope, c.keyHost
+	c.scope, c.keyHost = hashID(old, "key", key), c.cur
+	defer func() { c.scope, c.keyHost = old, oldHost }()
 	fn()
-	c.scope = old
 }
 
 // add creates a node under the current parent.
@@ -441,7 +442,7 @@ func (c *Context) add(kind, label string) *node {
 	if c.cur == c.buildHost {
 		ordinal += c.buildAt
 	}
-	if n.kind != "" && (n.kind != kind || n.idLabel != label || n.parentID != c.scope || n.ordinal != ordinal) {
+	if n.kind != "" && (n.kind != kind || n.idLabel != label || n.parentID != c.scope || n.ordinal != ordinal && c.cur != c.keyHost) {
 		n = c.allocNode()
 		c.rs.nextNodes[id] = n
 	} else {

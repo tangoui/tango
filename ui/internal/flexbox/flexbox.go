@@ -367,6 +367,18 @@ func wrapLines(items []item, mainAvail, gap float32) [][]int {
 // flexTestHook is installed only by serial tests to count solver visits.
 var flexTestHook func(*Node, bool)
 
+// StartFlexCallCount counts flex calls until the returned function is called.
+// Use it in serial tests with no other layout workloads running.
+func StartFlexCallCount() func() int {
+	previous := flexTestHook
+	calls := 0
+	flexTestHook = func(*Node, bool) { calls++ }
+	return func() int {
+		flexTestHook = previous
+		return calls
+	}
+}
+
 func (g pass) flex(n *Node, innerW, innerH float32, defW, defH, commit bool) geom.Size {
 	if flexTestHook != nil {
 		flexTestHook(n, commit)

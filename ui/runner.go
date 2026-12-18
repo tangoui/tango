@@ -97,6 +97,7 @@ type Runner struct {
 	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
+	measureLayout    *int64
 	layoutFull       bool
 	lastFontRevision uint64
 	layoutDirtyMu    sync.Mutex
@@ -960,7 +961,7 @@ func link(n *node) {
 // layoutAndPaint also returns the separate layout and display-list wall times
 // when tracing. Overlay layout and paint interleave, so time each pass.
 func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
-	start := wintrace.Stamp()
+	start := r.layoutStamp()
 	c := r.c
 	c.frameSeq++
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
@@ -994,13 +995,13 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.contentSize.W = max(c.contentSize.W, k.ln.Rect.Right()+k.ln.Margin.Right)
 		c.contentSize.H = max(c.contentSize.H, k.ln.Rect.Bottom()+k.ln.Margin.Bottom)
 	}
-	paintAt := wintrace.Stamp()
+	paintAt := r.layoutStamp()
 	layoutNS = paintAt - start
 	c.paintNode(&r.list, c.root, 0, 0, view, 0)
 	clear(c.nextOverlayLayer)
 	for i, o := range c.overlays {
 		c.nextOverlayLayer[o.root.id] = i + 1
-		overlayAt := wintrace.Stamp()
+		overlayAt := r.layoutStamp()
 		listNS += overlayAt - paintAt
 		layoutLayer := func() {
 			c.layoutOverlay(o)
@@ -1008,12 +1009,22 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		}
 		layoutLayer()
 		c.compareLayoutShadow(o.root, layoutLayer)
-		paintAt = wintrace.Stamp()
+		paintAt = r.layoutStamp()
 		layoutNS += paintAt - overlayAt
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
 	}
-	listNS += wintrace.Stamp() - paintAt
+	listNS += r.layoutStamp() - paintAt
+	if r.measureLayout != nil {
+		*r.measureLayout += layoutNS
+	}
 	return layoutNS, listNS
+}
+
+func (r *Runner) layoutStamp() int64 {
+	if r.measureLayout != nil {
+		return time.Now().UnixNano()
+	}
+	return wintrace.Stamp()
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
