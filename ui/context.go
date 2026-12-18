@@ -67,7 +67,9 @@ type node struct {
 	slots    []*scopeSlot
 	paint    PaintFunc
 
+	layoutLinked   bool
 	measureWrapped bool
+	measureKey     any
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
 	paintClipped func(*paint.List, geom.Rect, geom.Rect)
@@ -162,6 +164,7 @@ type Context struct {
 	rootScope             *rscope
 	buildHost             *node
 	buildAt               int
+	layoutTouched         map[*node]layoutTouch
 	ranScopes             []*rscope
 	roundScopes           []*rscope
 	recording             *scopeLog
@@ -434,14 +437,16 @@ func (c *Context) add(kind, label string) *node {
 		n = c.allocNode()
 		c.rs.nextNodes[id] = n
 	} else {
-		resetNode(n)
+		c.resetNode(n)
 	}
 	n.id, n.kind, n.idLabel, n.label, n.parent, n.parentID, n.ordinal, n.disabled = id, kind, label, label, c.cur, c.scope, ordinal, c.disabledDepth > 0
 	n.rs = c.rs
 	n.ln.Ref = n
 	c.stampEnv(n)
+	c.touchLayout(n)
 	if c.cur != nil {
 		c.cur.kids = append(c.cur.kids, n)
+		c.touchLayout(c.cur)
 	}
 	return n
 }

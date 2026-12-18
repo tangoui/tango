@@ -170,9 +170,10 @@ func (c *Context) mountClosure(n *node, id ID, fn func()) {
 	}
 }
 
-func (s *rscope) retainOutput(oldHost *node, offset int) {
+func (s *rscope) retainOutput(c *Context, oldHost *node, offset int) {
 	host := s.host
 	host.kids = append(host.kids, s.tops...)
+	c.touchLayout(host)
 	for i, n := range s.tops {
 		n.parent, n.ordinal = host, s.slot.at+i
 	}
@@ -261,6 +262,7 @@ func (c *Context) runScope(s *rscope) {
 	c.beginScope(s)
 	s.body()
 	s.commitOutput(kids, slots)
+	c.touchLayout(host)
 }
 
 type scopeSchedule struct {

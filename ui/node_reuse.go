@@ -1,8 +1,10 @@
 package ui
 
+import "github.com/tangoui/tango/ui/internal/flexbox"
+
 // Stable node index for retained immediate-mode rebuilds. IDs are already the
 // widget identity contract; reusing by ID preserves interaction geometry while
-// each frame still resets all per-frame fields and child links.
+// each build still resets the per-build widget fields.
 func (c *Context) beginNodeReuse() {
 	s := c.rs
 	if s.nodes == nil {
@@ -32,7 +34,14 @@ func (c *Context) takeNode(id ID) *node {
 	s.nextNodes[id] = n
 	return n
 }
-func resetNode(n *node) {
-	box, label := n.boxWidget, n.labelWidget
-	*n = node{boxWidget: box, labelWidget: label}
+func (c *Context) resetNode(n *node) {
+	c.touchLayout(n)
+	touch := c.layoutTouched[n]
+	if !touch.rebuilt {
+		touch.style, touch.rebuilt = n.ln.Style, true
+		c.layoutTouched[n] = touch
+	}
+	ln := n.ln
+	ln.Style, ln.Measure = flexbox.Style{}, nil
+	*n = node{ln: ln, layoutLinked: n.layoutLinked, boxWidget: n.boxWidget, labelWidget: n.labelWidget}
 }

@@ -905,7 +905,7 @@ func (r *Runner) buildRoot() {
 	c.beginScope(s)
 	c.resetRootEnv()
 	c.root = c.takeNode(s.ns)
-	resetNode(c.root)
+	c.resetNode(c.root)
 	c.root.id = s.ns
 	c.root.rs = s
 	c.root.ln.Ref = c.root
@@ -966,7 +966,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		update()
 	}
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
-	link(c.root)
+	c.linkTouched()
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	c.contentSize = geom.Size{}

@@ -160,6 +160,7 @@ func buildOverlay(c *Context, o OverlayOptions, fn func(), scoped bool, opts ...
 	root.hit = true
 	root.blocks = true
 	c.stampEnv(root) // overlay roots skip c.add: record the scope's theme, locale and direction
+	c.touchLayout(root)
 	ov := &overlay{root: root, opts: o, rtl: c.IsRTL()}
 	root.ln.RTL = ov.rtl
 	c.overlays = append(c.overlays, ov)
@@ -193,7 +194,6 @@ func (c *Context) layoutOverlay(o *overlay) {
 }
 
 func (c *Context) placeOverlay(o *overlay) {
-	link(o.root)
 	vw, vh := c.size.W, c.size.H
 	ln := &o.root.ln
 	m := o.opts.Margin
