@@ -326,3 +326,35 @@ func TestSolveAtIncrementalOverlay(t *testing.T) {
 	SolveAt(want, 200, 200, false, false)
 	assertSameLayout(t, root, want)
 }
+
+func TestFullSolveRawRemovalDoesNotMarkOldParent(t *testing.T) {
+	leaf := &Node{Measure: func(w, h float32) geom.Size { return geom.Size{W: 10, H: 20} }}
+	root := &Node{Children: []*Node{leaf}}
+	Solve(root, 100, 100)
+	root.Children = nil
+	Solve(root, 100, 100)
+	leaf.MarkDirty()
+	if leaf.Parent() != nil {
+		t.Fatal("removed leaf still has old parent")
+	}
+	if self, desc := root.Dirty(); self || desc {
+		t.Fatal("removed leaf marked old parent")
+	}
+	SolveIncremental(root, 100, 100)
+	assertFullSolve(t, root, 100, 100)
+}
+
+func TestSetStyleInvalidatesMeasurementOfParentField(t *testing.T) {
+	leaf := &Node{Style: Style{NoStretch: true}}
+	leaf.Measure = func(w, h float32) geom.Size { return geom.Size{W: 10 + leaf.Margin.Top, H: 20} }
+	root := &Node{Children: []*Node{leaf}}
+	Solve(root, 100, 100)
+	s := leaf.Style
+	s.Margin.Top = 10
+	leaf.SetStyle(s)
+	SolveIncremental(root, 100, 100)
+	if leaf.Rect.W != 20 {
+		t.Fatalf("measurement width %v, want 20", leaf.Rect.W)
+	}
+	assertFullSolve(t, root, 100, 100)
+}

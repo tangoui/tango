@@ -44,7 +44,7 @@ func settle(n *Node) bool {
 		return true
 	}
 	changed := !n.arranged
-	for i := 0; i < n.nmemo; i++ {
+	for i := 0; i < int(n.nmemo); i++ {
 		m := n.memoAt(i)
 		// Forced axes ignore style and content. The shortcut applies to
 		// each constraint independently, including intrinsic queries.
@@ -68,6 +68,7 @@ func (n *Node) invalidateSubtree() {
 	n.dirtySelf, n.dirtyDesc = false, false
 	n.dirtyChild, n.dirtyNext = nil, nil
 	for _, child := range n.Children {
+		child.parentGen = 0
 		child.invalidateSubtree()
 	}
 }

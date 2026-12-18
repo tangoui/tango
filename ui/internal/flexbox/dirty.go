@@ -2,17 +2,32 @@ package flexbox
 
 import "slices"
 
-// Parent returns the node's parent as established by SetChildren.
-func (n *Node) Parent() *Node { return n.parent }
+// Parent returns the parent linked by SetChildren or the last full solve.
+// A full solve can remove a child by direct assignment to Children. Its
+// old link becomes invalid when the parent advances to a new generation.
+func (n *Node) Parent() *Node {
+	if n.parent != nil && n.parentGen != n.parent.gen {
+		n.parent = nil
+	}
+	return n.parent
+}
 
 // SetChildren installs an identity-ordered list of children. Callers moving
 // nodes between parents must remove them from their old list first.
+// Preserve the current Children slice until calling this method; only
+// full solves support changes made directly to Children.
 func (n *Node) SetChildren(kids []*Node) {
 	if slices.Equal(n.Children, kids) {
 		for _, child := range kids {
 			child.parent = n
+			child.parentGen = n.gen
 		}
 		return
+	}
+	for _, child := range kids {
+		if child.Parent() != n && child.arranged {
+			child.invalidateSubtree()
+		}
 	}
 	for _, child := range n.Children {
 		if child.parent == n {
@@ -21,6 +36,7 @@ func (n *Node) SetChildren(kids []*Node) {
 	}
 	for _, child := range kids {
 		child.parent = n
+		child.parentGen = n.gen
 	}
 	for _, child := range n.Children {
 		if child.parent == nil {
@@ -47,8 +63,15 @@ func (n *Node) SetChildren(kids []*Node) {
 func (n *Node) SetStyle(s Style) {
 	old := n.Style
 	n.Style = s
-	if parentStyleChanged(old, s) && n.parent != nil {
-		n.parent.MarkDirty()
+	if parentStyleChanged(old, s) {
+		if p := n.Parent(); p != nil {
+			p.MarkDirty()
+		}
+		// A leaf callback may read its own style, even fields that
+		// otherwise only participate in its parent's layout.
+		if n.Measure != nil && len(n.Children) == 0 {
+			n.MarkDirty()
+		}
 	}
 	// These fields affect positioning by the parent only.
 	old.Margin, old.Grow, old.Shrink = s.Margin, s.Grow, s.Shrink
@@ -95,7 +118,7 @@ func (n *Node) markDirty() int {
 	}
 	visits := 0
 	child := n
-	for p := n.parent; p != nil; p = p.parent {
+	for p := n.Parent(); p != nil; p = p.Parent() {
 		visits++
 		alreadyDirty := p.dirtySelf || p.dirtyDesc
 		child.dirtyNext = p.dirtyChild

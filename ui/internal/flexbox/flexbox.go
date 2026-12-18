@@ -59,9 +59,10 @@ type Node struct {
 	gen uint32
 	// Most nodes need at most two constraint combinations. Keep the full
 	// six-entry cache, but only pay for its tail on complex layouts.
-	memo     [2]memoEntry
-	memoMore *[4]memoEntry
-	nmemo    int
+	memo      [2]memoEntry
+	memoMore  *[4]memoEntry
+	nmemo     int32
+	parentGen uint32
 }
 
 type memoEntry struct {
@@ -127,7 +128,7 @@ func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 		n.nmemo = 0
 		n.memoOverflow = false
 	}
-	for i := 0; i < n.nmemo; i++ {
+	for i := 0; i < int(n.nmemo); i++ {
 		m := n.memoAt(i)
 		if m.cw == cw && m.ch == ch && m.fw == fw && m.fh == fh {
 			return m.out
@@ -136,10 +137,10 @@ func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 	out := g.measureUncached(n, cw, ch, fw, fh)
 	m := memoEntry{cw, ch, fw, fh, out}
 	if n.nmemo < 6 {
-		if n.nmemo == len(n.memo) && n.memoMore == nil {
+		if int(n.nmemo) == len(n.memo) && n.memoMore == nil {
 			n.memoMore = new([4]memoEntry)
 		}
-		*n.memoAt(n.nmemo) = m
+		*n.memoAt(int(n.nmemo)) = m
 		n.nmemo++
 	} else {
 		n.memoOverflow = true
@@ -264,6 +265,7 @@ func (g pass) arrange(n *Node, w, h float32) {
 	// Absolute children relative to the padding box.
 	for _, ch := range n.Children {
 		ch.parent = n
+		ch.parentGen = n.gen
 		if !ch.Absolute {
 			continue
 		}
