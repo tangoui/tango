@@ -139,12 +139,12 @@ func (t *orderTree[T]) join(left, id, right int32) int32 {
 // moveRange rotates the earlier of two consecutive intervals past the later
 // one by splitting and joining the sequence. Only cursor consumers need
 // individual edits, and moving the shorter interval gives the same order.
-func (s *opStore[K, V]) moveRange(from, end, at int) {
+func (s *opStore[K, V]) moveRange(from, end, at int, hasReaders bool) {
 	start, middle, stop := from, end, at
 	if at < from {
 		start, middle, stop = at, from, end
 	}
-	if len(s.readers) == 0 {
+	if !hasReaders {
 		s.record(Change[K]{Kind: Moved, From: start, To: stop - 1})
 	} else if middle-start <= stop-middle {
 		s.Range(start, middle, func(_ int, k K, _ V) bool {

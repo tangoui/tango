@@ -12,14 +12,67 @@ type flatRow[K comparable, V any] struct {
 	HasChildren bool
 }
 
+// The tree already stores the key in opEntry. Keep only the data and
+// depth/child metadata in the window-local row.
+type flatData[V any] struct {
+	value       V
+	depth       int32
+	hasChildren bool
+}
+
+type flatProjection[K comparable, V any] struct {
+	opStore[K, flatData[V]]
+}
+
+func makeFlatRow[K comparable, V any](k K, row flatData[V]) flatRow[K, V] {
+	return flatRow[K, V]{k, row.value, int(row.depth), row.hasChildren}
+}
+func (v *flatProjection[K, V]) At(i int) (K, flatRow[K, V]) {
+	k, row := v.opStore.At(i)
+	return k, makeFlatRow(k, row)
+}
+func (v *flatProjection[K, V]) Get(k K) (flatRow[K, V], bool) {
+	row, ok := v.opStore.Get(k)
+	if !ok {
+		return flatRow[K, V]{}, false
+	}
+	return makeFlatRow(k, row), true
+}
+func (v *flatProjection[K, V]) Range(from, to int, fn func(int, K, flatRow[K, V]) bool) {
+	v.opStore.Range(from, to, func(i int, k K, row flatData[V]) bool {
+		return fn(i, k, makeFlatRow(k, row))
+	})
+}
+
 func newFlatten[K comparable, V any](tree *childTree[K, V], expanded *CollectionSource[K, struct{}]) ViewInput[K, flatRow[K, V]] {
 	return newOperator(tree.events, func() transformer[K, struct{}, K, flatRow[K, V]] {
 		s := &flattenState[K, V]{tree: tree, expanded: expanded}
-		return transformer[K, struct{}, K, flatRow[K, V]]{build: s.rebuild, apply: s.apply, poll: s.poll, close: s.close}
+		return transformer[K, struct{}, K, flatRow[K, V]]{
+			build: func(g *Graph, in viewReader[K, struct{}], out *opStore[K, flatRow[K, V]]) {
+				s.rows.reset()
+				s.rebuild(g, in, &s.rows.opStore)
+				clear(s.rows.pending)
+				s.rows.pending = s.rows.pending[:0]
+				out.projection = &s.rows
+			},
+			apply: func(g *Graph, in viewReader[K, struct{}], out *opStore[K, flatRow[K, V]], edits []Change[K]) {
+				s.apply(g, in, &s.rows.opStore, edits, len(out.readers) != 0)
+				for _, edit := range s.rows.pending {
+					out.record(edit)
+				}
+				clear(s.rows.pending)
+				s.rows.pending = s.rows.pending[:0]
+				if cap(s.rows.pending) > 4096 {
+					s.rows.pending = nil
+				}
+			},
+			poll: s.poll, close: s.close,
+		}
 	})
 }
 
 type flattenState[K comparable, V any] struct {
+	rows              flatProjection[K, V]
 	tree              *childTree[K, V]
 	expanded          *CollectionSource[K, struct{}]
 	expansionCursor   *Cursor[K]
@@ -48,13 +101,13 @@ func (s *flattenState[K, V]) close() {
 	}
 }
 
-func (s *flattenState[K, V]) rebuild(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatRow[K, V]]) {
+func (s *flattenState[K, V]) rebuild(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatData[V]]) {
 	defer func() { s.previous = s.current }()
 	state := s.tree.state(g)
-	var rows []opEntry[K, flatRow[K, V]]
+	var rows []opEntry[K, flatData[V]]
 	s.appendBranch(state, state.branches[treeParent[K]{}], 0, &rows)
-	out.tree.measure = func(row opEntry[K, flatRow[K, V]]) weightPair {
-		return weightPair{total: int32(row.val.Depth + 1)}
+	out.tree.measure = func(row opEntry[K, flatData[V]]) weightPair {
+		return weightPair{total: int32(row.val.depth + 1)}
 	}
 	out.tree.combine = func(left, own, right weightPair) weightPair {
 		if left.total != 0 {
@@ -68,7 +121,7 @@ func (s *flattenState[K, V]) rebuild(g *Graph, _ viewReader[K, struct{}], out *o
 	out.load(rows)
 }
 
-func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatRow[K, V]], edits []Change[K]) {
+func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opStore[K, flatData[V]], edits []Change[K], hasReaders bool) {
 	defer func() { s.previous = s.current }()
 	state := s.tree.state(g)
 	if len(s.expansionEdits) == 0 && len(edits) == 1 {
@@ -78,7 +131,7 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 			return
 		}
 		if edit.Kind == Moved && edit.From >= 0 {
-			reorderSubtree(out, state, edit.Key)
+			reorderSubtree(out, state, edit.Key, hasReaders)
 			return
 		}
 	}
@@ -126,12 +179,12 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 			opens = append(opens, k)
 		}
 	}
-	var rows []opEntry[K, flatRow[K, V]]
+	var rows []opEntry[K, flatData[V]]
 	for _, k := range opens {
 		at := out.IndexOf(k)
 		_, row := out.At(at)
 		rows = rows[:0]
-		s.appendBranch(state, state.children(k), row.Depth+1, &rows)
+		s.appendBranch(state, state.children(k), row.depth+1, &rows)
 		out.splice(at+1, rows)
 	}
 
@@ -141,7 +194,7 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 			continue
 		}
 		r := state.row(k)
-		depth, at := 0, 0
+		depth, at := int32(0), 0
 		if r.bucket.parent.present {
 			p := r.bucket.parent.key
 			parentAt := out.IndexOf(p)
@@ -150,7 +203,7 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 				continue
 			}
 			_, parentRow := out.At(parentAt)
-			depth, at = parentRow.Depth+1, parentAt+1
+			depth, at = parentRow.depth+1, parentAt+1
 		}
 		if local := r.bucket.IndexOf(k); local > 0 {
 			previous := out.IndexOf(r.bucket.KeyAt(local - 1))
@@ -168,7 +221,7 @@ func (s *flattenState[K, V]) apply(g *Graph, _ viewReader[K, struct{}], out *opS
 	}
 }
 
-func reorderSubtree[K comparable, V any](out *opStore[K, flatRow[K, V]], state *treeState[K, V], k K) {
+func reorderSubtree[K comparable, V any](out *opStore[K, flatData[V]], state *treeState[K, V], k K, hasReaders bool) {
 	from := out.IndexOf(k)
 	if from < 0 {
 		return
@@ -182,18 +235,18 @@ func reorderSubtree[K comparable, V any](out *opStore[K, flatRow[K, V]], state *
 	}
 	end := subtreeEnd(out, from)
 	if at != from && at != end {
-		out.moveRange(from, end, at)
+		out.moveRange(from, end, at, hasReaders)
 	}
 }
 
-func (s *flattenState[K, V]) updateRow(out *opStore[K, flatRow[K, V]], state *treeState[K, V], k K) {
+func (s *flattenState[K, V]) updateRow(out *opStore[K, flatData[V]], state *treeState[K, V], k K) {
 	row, shown := out.Get(k)
 	if !shown {
 		return
 	}
 	r := state.row(k)
-	row.Val, _ = r.bucket.Get(k)
-	row.HasChildren = state.hasChildren(k)
+	row.value, _ = r.bucket.Get(k)
+	row.hasChildren = state.hasChildren(k)
 	out.update(k, row)
 }
 
@@ -202,7 +255,7 @@ func (s *treeState[K, V]) hasChildren(k K) bool {
 	return children != nil && children.Len() != 0
 }
 
-func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *treeBucket[K, V], depth int, rows *[]opEntry[K, flatRow[K, V]]) {
+func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *treeBucket[K, V], depth int32, rows *[]opEntry[K, flatData[V]]) {
 	if branch == nil {
 		return
 	}
@@ -212,24 +265,24 @@ func (s *flattenState[K, V]) appendBranch(state *treeState[K, V], branch *treeBu
 	})
 }
 
-func (s *flattenState[K, V]) appendRow(state *treeState[K, V], k K, v V, depth int, rows *[]opEntry[K, flatRow[K, V]]) {
-	*rows = append(*rows, opEntry[K, flatRow[K, V]]{k, flatRow[K, V]{k, v, depth, state.hasChildren(k)}})
+func (s *flattenState[K, V]) appendRow(state *treeState[K, V], k K, v V, depth int32, rows *[]opEntry[K, flatData[V]]) {
+	*rows = append(*rows, opEntry[K, flatData[V]]{k, flatData[V]{v, depth, state.hasChildren(k)}})
 	if _, open := s.current.Get(k); open {
 		s.appendBranch(state, state.children(k), depth+1, rows)
 	}
 }
 
-func subtreeEnd[K comparable, V any](out *opStore[K, flatRow[K, V]], at int) int {
+func subtreeEnd[K comparable, V any](out *opStore[K, flatData[V]], at int) int {
 	_, row := out.At(at)
 	t := &out.tree
-	end := firstAtDepth(t, t.root, 0, at+1, int32(row.Depth+1))
+	end := firstAtDepth(t, t.root, 0, at+1, int32(row.depth+1))
 	if end < 0 {
 		return out.Len()
 	}
 	return end
 }
 
-func firstAtDepth[K comparable, V any](t *orderTree[opEntry[K, flatRow[K, V]]], id int32, base, start int, depth int32) int {
+func firstAtDepth[K comparable, V any](t *orderTree[opEntry[K, flatData[V]]], id int32, base, start int, depth int32) int {
 	if id == 0 || base+t.size(id) <= start || t.weights[id].total > depth {
 		return -1
 	}
@@ -238,7 +291,7 @@ func firstAtDepth[K comparable, V any](t *orderTree[opEntry[K, flatRow[K, V]]], 
 	if first := firstAtDepth(t, n.left, base, start, depth); first >= 0 {
 		return first
 	}
-	if at >= start && int32(n.item.val.Depth+1) <= depth {
+	if at >= start && int32(n.item.val.depth+1) <= depth {
 		return at
 	}
 	return firstAtDepth(t, n.right, at+1, start, depth)
