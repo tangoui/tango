@@ -50,8 +50,10 @@ type Node struct {
 	Rect    geom.Rect // output: border box relative to parent
 	Content geom.Size // output: size of laid-out content incl. padding
 
-	parent               *Node
-	dirtySelf, dirtyDesc bool
+	parent                 *Node
+	dirtySelf, dirtyDesc   bool
+	arranged, memoOverflow bool
+	lastSize               geom.Size
 
 	gen uint32
 	// Most nodes need at most two constraint combinations. Keep the full
@@ -73,16 +75,24 @@ type memoEntry struct {
 // reading a shared global per node.
 var solves atomic.Uint32
 
-// pass is one solve's generation: a node's measurement memo is valid only
-// within the pass that filled it. Numbers are unique across trees, so a
-// node never mistakes another tree's solve for its own.
+// Full solves use a fresh generation to invalidate old measurements lazily.
+// The incremental pass reuses measurements settled before arrangement.
 type pass uint32
 
-func newPass() pass { return pass(solves.Add(1)) }
+const incrementalPass pass = 0
+
+func newPass() pass {
+	g := pass(solves.Add(1))
+	if g == incrementalPass {
+		g = pass(solves.Add(1))
+	}
+	return g
+}
 
 // Solve lays out root to exactly w×h.
 func Solve(root *Node, w, h float32) {
 	g := newPass()
+	root.parent = nil
 	root.Rect = geom.Rect{W: w, H: h}
 	g.arrange(root, w, h)
 }
@@ -91,6 +101,7 @@ func Solve(root *Node, w, h float32) {
 // axes not forced (used for overlays). Returns the chosen size.
 func SolveAt(root *Node, w, h float32, fw, fh bool) geom.Size {
 	g := newPass()
+	root.parent = nil
 	sz := g.measure(root, w, h, fw, fh)
 	root.Rect.W, root.Rect.H = sz.W, sz.H
 	g.arrange(root, sz.W, sz.H)
@@ -110,9 +121,10 @@ func clamp(v, lo, hi float32) float32 {
 // measure returns the border-box size of n. cw/ch are the available sizes;
 // fw/fh force the size on that axis to exactly cw/ch.
 func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
-	if n.gen != uint32(g) {
+	if g != incrementalPass && n.gen != uint32(g) {
 		n.gen = uint32(g)
 		n.nmemo = 0
+		n.memoOverflow = false
 	}
 	for i := 0; i < n.nmemo; i++ {
 		m := n.memoAt(i)
@@ -129,6 +141,7 @@ func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 		*n.memoAt(n.nmemo) = m
 		n.nmemo++
 	} else {
+		n.memoOverflow = true
 		for i := 0; i < 5; i++ {
 			*n.memoAt(i) = *n.memoAt(i + 1)
 		}
@@ -204,6 +217,26 @@ func (g pass) measureUncached(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 
 // arrange positions n's children for a final size w×h.
 func (g pass) arrange(n *Node, w, h float32) {
+	if g == incrementalPass {
+		if n.arranged && !n.dirtySelf && n.lastSize == (geom.Size{W: w, H: h}) {
+			if n.dirtyDesc {
+				for _, child := range n.Children {
+					if child.dirtySelf || child.dirtyDesc {
+						g.arrange(child, child.Rect.W, child.Rect.H)
+					}
+				}
+			}
+			n.dirtyDesc = false
+			return
+		}
+	} else if n.gen != uint32(g) {
+		n.gen = uint32(g)
+		n.nmemo = 0
+		n.memoOverflow = false
+	}
+	n.arranged = true
+	n.lastSize = geom.Size{W: w, H: h}
+	n.dirtySelf, n.dirtyDesc = false, false
 	s := &n.Style
 	innerW := max(0, w-s.Padding.Horizontal())
 	innerH := max(0, h-s.Padding.Vertical())
@@ -229,6 +262,7 @@ func (g pass) arrange(n *Node, w, h float32) {
 	}
 	// Absolute children relative to the padding box.
 	for _, ch := range n.Children {
+		ch.parent = n
 		if !ch.Absolute {
 			continue
 		}
@@ -323,7 +357,13 @@ func wrapLines(items []item, mainAvail, gap float32) [][]int {
 
 // flex lays out in-flow children inside an inner box and returns the content
 // size. When commit is set, child Rects are written and children arranged.
+// flexTestHook is installed only by serial tests to count solver visits.
+var flexTestHook func(*Node, bool)
+
 func (g pass) flex(n *Node, innerW, innerH float32, defW, defH, commit bool) geom.Size {
+	if flexTestHook != nil {
+		flexTestHook(n, commit)
+	}
 	s := &n.Style
 	if s.Dir == layout.Stack {
 		return g.stack(n, innerW, innerH, defW, defH, commit)

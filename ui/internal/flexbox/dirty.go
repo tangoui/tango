@@ -19,10 +19,15 @@ func (n *Node) SetChildren(kids []*Node) {
 			child.parent = nil
 		}
 	}
-	n.Children = kids
 	for _, child := range kids {
 		child.parent = n
 	}
+	for _, child := range n.Children {
+		if child.parent == nil {
+			child.invalidateSubtree()
+		}
+	}
+	n.Children = kids
 	n.MarkDirty()
 }
 
