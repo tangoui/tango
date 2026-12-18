@@ -50,6 +50,9 @@ type Node struct {
 	Rect    geom.Rect // output: border box relative to parent
 	Content geom.Size // output: size of laid-out content incl. padding
 
+	parent               *Node
+	dirtySelf, dirtyDesc bool
+
 	gen uint32
 	// Most nodes need at most two constraint combinations. Keep the full
 	// six-entry cache, but only pay for its tail on complex layouts.
