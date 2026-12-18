@@ -52,7 +52,7 @@ func settle(n *Node) bool {
 			continue
 		}
 		out := incrementalPass.measureUncached(n, m.cw, m.ch, m.fw, m.fh)
-		changed = changed || out != m.out
+		changed = changed || !sameSize(out, m.out)
 		m.out = out
 	}
 	return changed

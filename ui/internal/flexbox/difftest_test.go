@@ -2,6 +2,7 @@ package flexbox
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"testing"
 
@@ -99,7 +100,7 @@ func mutate(r *rand.Rand, roots ...*Node) string {
 	}
 	nodes := trees[0]
 	index := r.IntN(len(nodes))
-	switch r.IntN(12) {
+	switch r.IntN(14) {
 	case 0:
 		style := randomStyle(r)
 		for _, tree := range trees {
@@ -206,9 +207,45 @@ func mutate(r *rand.Rand, roots ...*Node) string {
 			n.SetChildren(kids)
 		}
 		return "reattach"
+	case 12:
+		var candidates []int
+		for i, n := range nodes {
+			if i != 0 && n.Absolute {
+				candidates = append(candidates, i)
+			}
+		}
+		if len(candidates) == 0 {
+			return "noop"
+		}
+		index = candidates[r.IntN(len(candidates))]
+		for _, tree := range trees {
+			n := tree[index]
+			style := n.Style
+			style.Pos.Left = toggleZero(style.Pos.Left)
+			n.SetStyle(style)
+		}
+		return "signed-zero-offset"
+	case 13:
+		return "signed-zero-width"
 	default:
 		return "resize"
 	}
+}
+
+// toggleZero switches the zero sign, or sets a nonzero input to +0.
+func toggleZero(v float32) float32 {
+	if math.Float32bits(v) == 0 {
+		return math.Float32frombits(1 << 31)
+	}
+	return 0
+}
+
+func rectBits(r geom.Rect) [4]uint32 {
+	return [4]uint32{math.Float32bits(r.X), math.Float32bits(r.Y), math.Float32bits(r.W), math.Float32bits(r.H)}
+}
+
+func sizeBits(s geom.Size) [2]uint32 {
+	return [2]uint32{math.Float32bits(s.W), math.Float32bits(s.H)}
 }
 
 func mutateMeasuredLeaf(r *rand.Rand, trees [][]*Node, kind string, match func(*Node) bool) string {
@@ -240,7 +277,7 @@ func assertLayoutAt(t *testing.T, got, want *Node, label string) {
 	t.Helper()
 	var walk func(*Node, *Node, string)
 	walk = func(a, b *Node, path string) {
-		if a.Rect != b.Rect || a.Content != b.Content || len(a.Children) != len(b.Children) {
+		if rectBits(a.Rect) != rectBits(b.Rect) || sizeBits(a.Content) != sizeBits(b.Content) || len(a.Children) != len(b.Children) {
 			t.Fatalf("%s: incremental rect=%+v content=%+v children=%d; full rect=%+v content=%+v children=%d; style=%+v", path, a.Rect, a.Content, len(a.Children), b.Rect, b.Content, len(b.Children), a.Style)
 		}
 		for i, c := range a.Children {
@@ -265,6 +302,9 @@ func TestIncrementalMatchesFullRandom(t *testing.T) {
 			counts[kind]++
 			if kind == "resize" {
 				w, h = float32(200+r.IntN(700)), float32(200+r.IntN(600))
+			}
+			if kind == "signed-zero-width" {
+				w = toggleZero(w)
 			}
 			SolveIncremental(a, w, h)
 			b = cloneTree(b)
@@ -293,10 +333,13 @@ func TestSolveAtIncrementalMatchesFullRandom(t *testing.T) {
 				w, h = float32(200+r.IntN(700)), float32(200+r.IntN(600))
 				fw, fh = r.IntN(2) == 0, r.IntN(2) == 0
 			}
+			if kind == "signed-zero-width" {
+				w, fw = toggleZero(w), true
+			}
 			got := SolveAtIncremental(a, w, h, fw, fh)
 			b = cloneTree(b)
 			want := SolveAt(b, w, h, fw, fh)
-			if got != want {
+			if sizeBits(got) != sizeBits(want) {
 				t.Fatalf("trial %d step %d %s: overlay size %v vs %v", trial, step, kind, got, want)
 			}
 			assertLayoutAt(t, a, b, fmt.Sprintf("overlay trial %d step %d %s root", trial, step, kind))

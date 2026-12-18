@@ -35,6 +35,10 @@ func Apply(s *Style, opts ...layout.Option) {
 	}
 }
 
+func sameFloat(a, b float32) bool { return math.Float32bits(a) == math.Float32bits(b) }
+
+func sameSize(a, b geom.Size) bool { return sameFloat(a.W, b.W) && sameFloat(a.H, b.H) }
+
 func set(v float32) bool { return !math.IsNaN(float64(v)) }
 
 // Node is a layout tree node. Callers fill Style/Children/Measure, call
@@ -130,7 +134,7 @@ func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 	}
 	for i := 0; i < int(n.nmemo); i++ {
 		m := n.memoAt(i)
-		if m.cw == cw && m.ch == ch && m.fw == fw && m.fh == fh {
+		if sameFloat(m.cw, cw) && sameFloat(m.ch, ch) && m.fw == fw && m.fh == fh {
 			return m.out
 		}
 	}
@@ -220,7 +224,7 @@ func (g pass) measureUncached(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 // arrange positions n's children for a final size w×h.
 func (g pass) arrange(n *Node, w, h float32) {
 	if g == incrementalPass {
-		if n.arranged && !n.dirtySelf && n.lastSize == (geom.Size{W: w, H: h}) {
+		if n.arranged && !n.dirtySelf && sameSize(n.lastSize, geom.Size{W: w, H: h}) {
 			for child := n.dirtyChild; child != nil; {
 				next := child.dirtyNext
 				g.arrange(child, child.Rect.W, child.Rect.H)

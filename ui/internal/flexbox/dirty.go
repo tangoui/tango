@@ -1,6 +1,10 @@
 package flexbox
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/tangoui/tango/ui/geom"
+)
 
 // Parent returns the parent linked by SetChildren or the last full solve.
 // A full solve can remove a child by direct assignment to Children. Its
@@ -73,32 +77,43 @@ func (n *Node) SetStyle(s Style) {
 			n.MarkDirty()
 		}
 	}
-	// These fields affect positioning by the parent only.
-	old.Margin, old.Grow, old.Shrink = s.Margin, s.Grow, s.Shrink
-	old.Basis, old.HasBasis = s.Basis, s.HasBasis
-	old.AlignSelf, old.NoStretch = s.AlignSelf, s.NoStretch
-	old.Absolute, old.NoMirror = s.Absolute, s.NoMirror
-	old.Pos, s.Pos = Pos{}, Pos{}
-	if old != s {
+	if ownStyleChanged(old, s) {
 		n.MarkDirty()
 	}
+}
+
+func ownStyleChanged(a, b Style) bool {
+	return dimensionsChanged(a, b) || a.Dir != b.Dir || !sameInsets(a.Padding, b.Padding) ||
+		!sameFloat(a.Gap, b.Gap) || !sameFloat(a.LineGap, b.LineGap) ||
+		a.Align != b.Align || a.Justify != b.Justify || a.Wrap != b.Wrap ||
+		a.ScrollX != b.ScrollX || a.ScrollY != b.ScrollY || a.RTL != b.RTL
 }
 
 // parentStyleChanged lists inputs read directly by flex/stack (alignment,
 // basis, margins, explicit dimensions), resolveFlexible (grow, shrink,
 // min/max), placeAbsolute (offsets) and mirror (NoMirror).
 func parentStyleChanged(a, b Style) bool {
-	return a.Margin != b.Margin || a.Grow != b.Grow || a.Shrink != b.Shrink ||
-		a.Basis != b.Basis || a.HasBasis != b.HasBasis ||
+	return dimensionsChanged(a, b) || !sameInsets(a.Margin, b.Margin) ||
+		!sameFloat(a.Grow, b.Grow) || !sameFloat(a.Shrink, b.Shrink) ||
+		!sameFloat(a.Basis, b.Basis) || a.HasBasis != b.HasBasis ||
 		a.AlignSelf != b.AlignSelf || a.NoStretch != b.NoStretch ||
 		a.Absolute != b.Absolute || a.NoMirror != b.NoMirror ||
 		!sameOffset(a.Pos.Left, b.Pos.Left) || !sameOffset(a.Pos.Top, b.Pos.Top) ||
-		!sameOffset(a.Pos.Right, b.Pos.Right) || !sameOffset(a.Pos.Bottom, b.Pos.Bottom) ||
-		a.Width != b.Width || a.Height != b.Height ||
-		a.MinW != b.MinW || a.MaxW != b.MaxW || a.MinH != b.MinH || a.MaxH != b.MaxH
+		!sameOffset(a.Pos.Right, b.Pos.Right) || !sameOffset(a.Pos.Bottom, b.Pos.Bottom)
 }
 
-func sameOffset(a, b float32) bool { return a == b || (!set(a) && !set(b)) }
+func dimensionsChanged(a, b Style) bool {
+	return !sameFloat(a.Width, b.Width) || !sameFloat(a.Height, b.Height) ||
+		!sameFloat(a.MinW, b.MinW) || !sameFloat(a.MaxW, b.MaxW) ||
+		!sameFloat(a.MinH, b.MinH) || !sameFloat(a.MaxH, b.MaxH)
+}
+
+func sameInsets(a, b geom.Insets) bool {
+	return sameFloat(a.Left, b.Left) && sameFloat(a.Right, b.Right) &&
+		sameFloat(a.Top, b.Top) && sameFloat(a.Bottom, b.Bottom)
+}
+
+func sameOffset(a, b float32) bool { return sameFloat(a, b) || (!set(a) && !set(b)) }
 
 // Dirty reports changes to the node and to its descendants.
 func (n *Node) Dirty() (self, desc bool) { return n.dirtySelf, n.dirtyDesc }
