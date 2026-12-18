@@ -186,7 +186,7 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 			n.scheduleCleanup()
 		}
 	}
-	n.out.onIdle, n.out.idle = idle, idle
+	n.out.idle = idle
 	queue := func() {
 		if !n.queued {
 			n.queued = true

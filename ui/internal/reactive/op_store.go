@@ -279,7 +279,10 @@ type opStore[K comparable, V any] struct {
 	sharedIndex *sharedRowIndex[K]
 	// A filter can keep its output as a stable projection of an upstream view.
 	projection viewReader[K, V]
-	viewDeps[K]
+	// Most sibling stores are never observed. Allocate dependency metadata
+	// only when a tracked read reaches this store.
+	graph    *Graph
+	deps     *viewDeps[K]
 	readers  map[*logReader]struct{}
 	log      changeLog[K]
 	pending  []Change[K]
@@ -467,15 +470,18 @@ func (s *opStore[K, V]) publish() {
 			s.log.append(edit)
 		}
 	}
-	s.dirty(s.changes)
+	if s.deps == nil {
+		return
+	}
+	s.deps.dirty(s.deps.changes)
 	if s.pending[0].Kind == Reset {
-		s.invalidateAll(view)
+		s.deps.invalidateAll(view)
 		return
 	}
 	if s.oldLen != view.Len() {
-		s.dirty(s.length)
+		s.deps.dirty(s.deps.length)
 	}
-	s.invalidateChanges(view, s.pending, nil)
+	s.deps.invalidateChanges(view, s.pending, nil)
 }
 
 func (s *opStore[K, V]) trim() {
@@ -490,7 +496,7 @@ func (s *opStore[K, V]) trim() {
 }
 
 func (s *opStore[K, V]) unused() bool {
-	return s.viewDeps.empty() && len(s.readers) == 0 && s.children == 0
+	return (s.deps == nil || s.deps.empty()) && len(s.readers) == 0 && s.children == 0
 }
 
 // retainStore keeps a multi-output operator alive while a child store is in use.
@@ -514,7 +520,6 @@ func retainStore[K comparable, V any, L comparable, W any](child *opStore[K, V],
 			owner.idle()
 		}
 	}
-	child.onIdle = child.idle
 }
 
 func (s *opStore[K, V]) cursor() *Cursor[K] {
@@ -567,5 +572,11 @@ func (s *opStore[K, V]) track(kind readKind, k K, at int) {
 		}
 		s.onRead()
 	}
-	s.viewDeps.track(s.view(), kind, k, at)
+	if s.graph.trackingDepth() == 0 {
+		return
+	}
+	if s.deps == nil {
+		s.deps = &viewDeps[K]{graph: s.graph, onIdle: s.idle}
+	}
+	s.deps.track(s.view(), kind, k, at)
 }
