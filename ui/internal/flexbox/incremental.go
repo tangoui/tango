@@ -26,21 +26,36 @@ func SolveAtIncremental(root *Node, w, h float32, fw, fh bool) geom.Size {
 	return sz
 }
 
-// settle invalidates measurement results from the changed nodes to the root
-// before any new measurements are made.
-func settle(n *Node) {
-	if n.dirtyDesc {
-		for _, child := range n.Children {
-			if child.dirtySelf || child.dirtyDesc {
-				settle(child)
-				n.dirtySelf = true
-			}
+// settle visits only marked paths, deepest first. A parent needs new
+// measurements if any of its children's previous results could differ.
+func settle(n *Node) bool {
+	for child := n.dirtyChild; child != nil; child = child.dirtyNext {
+		if settle(child) {
+			n.dirtySelf = true
 		}
 	}
-	if n.dirtySelf {
+	if !n.dirtySelf {
+		return false
+	}
+	if n.memoOverflow {
+		// Some constraints that an ancestor may depend on were evicted.
 		n.nmemo = 0
 		n.memoOverflow = false
+		return true
 	}
+	changed := !n.arranged
+	for i := 0; i < n.nmemo; i++ {
+		m := n.memoAt(i)
+		// Forced axes ignore style and content. The shortcut applies to
+		// each constraint independently, including intrinsic queries.
+		if m.fw && m.fh {
+			continue
+		}
+		out := incrementalPass.measureUncached(n, m.cw, m.ch, m.fw, m.fh)
+		changed = changed || out != m.out
+		m.out = out
+	}
+	return changed
 }
 
 // A detached subtree has no prior parent constraints. Discard its layout
@@ -51,6 +66,7 @@ func (n *Node) invalidateSubtree() {
 	n.nmemo = 0
 	n.memoOverflow = false
 	n.dirtySelf, n.dirtyDesc = false, false
+	n.dirtyChild, n.dirtyNext = nil, nil
 	for _, child := range n.Children {
 		child.invalidateSubtree()
 	}

@@ -51,6 +51,7 @@ type Node struct {
 	Content geom.Size // output: size of laid-out content incl. padding
 
 	parent                 *Node
+	dirtyChild, dirtyNext  *Node
 	dirtySelf, dirtyDesc   bool
 	arranged, memoOverflow bool
 	lastSize               geom.Size
@@ -219,14 +220,13 @@ func (g pass) measureUncached(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 func (g pass) arrange(n *Node, w, h float32) {
 	if g == incrementalPass {
 		if n.arranged && !n.dirtySelf && n.lastSize == (geom.Size{W: w, H: h}) {
-			if n.dirtyDesc {
-				for _, child := range n.Children {
-					if child.dirtySelf || child.dirtyDesc {
-						g.arrange(child, child.Rect.W, child.Rect.H)
-					}
-				}
+			for child := n.dirtyChild; child != nil; {
+				next := child.dirtyNext
+				g.arrange(child, child.Rect.W, child.Rect.H)
+				child = next
 			}
 			n.dirtyDesc = false
+			n.dirtyChild, n.dirtyNext = nil, nil
 			return
 		}
 	} else if n.gen != uint32(g) {
@@ -237,6 +237,7 @@ func (g pass) arrange(n *Node, w, h float32) {
 	n.arranged = true
 	n.lastSize = geom.Size{W: w, H: h}
 	n.dirtySelf, n.dirtyDesc = false, false
+	n.dirtyChild, n.dirtyNext = nil, nil
 	s := &n.Style
 	innerW := max(0, w-s.Padding.Horizontal())
 	innerH := max(0, h-s.Padding.Vertical())

@@ -27,8 +27,20 @@ func (n *Node) SetChildren(kids []*Node) {
 			child.invalidateSubtree()
 		}
 	}
-	n.Children = kids
 	n.MarkDirty()
+	n.Children = kids
+	// Rebuild the dirty-child list when membership changes; the parent is
+	// already marked before adjusting descendant flags, so its own link
+	// in the ancestor's list remains valid.
+	n.dirtyChild = nil
+	for _, child := range kids {
+		child.dirtyNext = nil
+		if child.dirtySelf || child.dirtyDesc {
+			child.dirtyNext = n.dirtyChild
+			n.dirtyChild = child
+		}
+	}
+	n.dirtyDesc = n.dirtyChild != nil
 }
 
 // SetStyle compares layout inputs, including unset (NaN) absolute offsets.
@@ -77,13 +89,22 @@ func (n *Node) markDirty() int {
 		return 0
 	}
 	n.dirtySelf = true
+	if n.dirtyDesc {
+		// Already linked into its parent's dirty-child list.
+		return 0
+	}
 	visits := 0
+	child := n
 	for p := n.parent; p != nil; p = p.parent {
 		visits++
-		if p.dirtyDesc {
+		alreadyDirty := p.dirtySelf || p.dirtyDesc
+		child.dirtyNext = p.dirtyChild
+		p.dirtyChild = child
+		p.dirtyDesc = true
+		if alreadyDirty {
 			break
 		}
-		p.dirtyDesc = true
+		child = p
 	}
 	return visits
 }

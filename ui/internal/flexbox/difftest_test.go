@@ -185,7 +185,7 @@ func assertSameLayout(t *testing.T, got, want *Node) {
 func TestIncrementalMatchesFullRandom(t *testing.T) {
 	r := rand.New(rand.NewPCG(0x5173, 0x46))
 	counts := map[string]int{}
-	for trial := 0; trial < 500; trial++ {
+	for trial := 0; trial < 1000; trial++ {
 		a := randomTree(r, 200)
 		b := cloneTree(a)
 		w, h := float32(640), float32(480)

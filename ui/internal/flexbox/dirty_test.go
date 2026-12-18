@@ -11,9 +11,7 @@ func TestMarkDirtyPropagatesOnceUpward(t *testing.T) {
 	root, branch, a, b := &Node{}, &Node{}, &Node{}, &Node{}
 	root.SetChildren([]*Node{branch})
 	branch.SetChildren([]*Node{a, b})
-	for _, n := range []*Node{root, branch, a, b} {
-		n.dirtySelf, n.dirtyDesc = false, false
-	}
+	Solve(root, 100, 100)
 	if visits := a.markDirty(); visits != 2 {
 		t.Fatalf("first mark visited %d ancestors, want 2", visits)
 	}
@@ -47,7 +45,7 @@ func TestSetChildrenDetectsIdentityChange(t *testing.T) {
 		{nil, true},
 		{nil, false},
 	} {
-		root.dirtySelf, root.dirtyDesc = false, false
+		Solve(root, 100, 100)
 		root.SetChildren(tc.kids)
 		if self, _ := root.Dirty(); self != tc.dirty {
 			t.Fatalf("children %v: dirty = %v, want %v", tc.kids, self, tc.dirty)
@@ -97,7 +95,7 @@ func TestSetStyleClassifiesParentFields(t *testing.T) {
 			child := &Node{Style: Style{Pos: Pos{Left: layout.Unset, Top: layout.Unset, Right: layout.Unset, Bottom: layout.Unset}}}
 			parent := &Node{}
 			parent.SetChildren([]*Node{child})
-			parent.dirtySelf, parent.dirtyDesc = false, false
+			Solve(parent, 100, 100)
 			s := child.Style
 			tc.change(&s)
 			child.SetStyle(s)
