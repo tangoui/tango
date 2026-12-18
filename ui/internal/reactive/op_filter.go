@@ -8,13 +8,13 @@ func newFilter[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V)
 
 // FilterMembership filters by key membership and an optional row predicate.
 func FilterMembership[K comparable, V any](src ViewInput[K, V], keys *CollectionSource[K, struct{}], member bool, pred func(*Graph, K, V) bool) ViewInput[K, V] {
-	if source, ok := src.(*CollectionSource[K, V]); ok && keys != nil && pred == nil {
-		return newMembershipView(source, keys, member)
-	}
 	return newFilterWithMembership(src, pred, keys, member)
 }
 
 func newFilterWithMembership[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
+	if source, ok := src.(*CollectionSource[K, V]); ok {
+		return newFilterProjection(source, pred, keys, member)
+	}
 	return newOperator(src, func() transformer[K, V, K, V] {
 		var mask filterMask
 		var deps keyDependencies[K]
