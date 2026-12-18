@@ -100,6 +100,7 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	t.n = n
 	n.labelWidget = t
 	n.ln.Measure = t.measure
+	n.measureKey = layoutMeasureKey(t.layoutKey)
 	n.paint = t.paint
 	return t
 }
@@ -160,6 +161,19 @@ func (t *Label) shape(maxW float32) *text.Layout {
 	t.layText = t.s
 	return t.lay
 }
+
+type labelMeasureKey struct {
+	text       string
+	style      text.Style
+	options    text.Options
+	code, icon bool
+}
+
+func (t *Label) measureInputs() labelMeasureKey {
+	return labelMeasureKey{text: t.s, style: t.st, options: t.opts(0), code: t.code}
+}
+
+func (t *Label) layoutKey() any { return t.measureInputs() }
 
 func (t *Label) measure(maxW, maxH float32) geom.Size {
 	w := maxW
@@ -451,6 +465,11 @@ func Link(c *Context, s string) *LinkW {
 	// font-medium.
 	t.st.Weight = themeWeight(tk.LinkFontWeight)
 	t.n.ln.Measure = lw.measure
+	t.n.measureKey = layoutMeasureKey(func() any {
+		key := t.measureInputs()
+		key.icon = lw.ic != nil
+		return key
+	})
 	lw.tk = tk
 	id := t.n.id
 	t.n.paint = func(l *paint.List, r geom.Rect) {
@@ -607,6 +626,7 @@ func Icon(c *Context, ic *icon.Icon) *IconW {
 	w := &IconW{c: c, ic: ic, size: c.Theme.FontSize}
 	w.n = c.add("icon", ic.Name)
 	w.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: w.size, H: w.size} }
+	w.n.measureKey = layoutMeasureKey(func() any { return math.Float32bits(w.size) })
 	w.n.ln.AlignSelf = layout.AlignCenter
 	w.n.paint = func(l *paint.List, r geom.Rect) {
 		col := c.Theme.Text

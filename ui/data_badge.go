@@ -165,9 +165,10 @@ func (b *BadgeW) bubbleH() float32 {
 	return h
 }
 
-func (b *BadgeW) bubbleSize(s string) (w, h float32, st text.Style) {
+func (b *BadgeW) bubbleMetrics() (h, pad float32, st text.Style) {
 	tk := b.tk
-	h, fs, pad := tk.IndicatorHeight, tk.TextFontSize, tk.IndicatorPaddingInline
+	fs := tk.TextFontSize
+	h, pad = tk.IndicatorHeight, tk.IndicatorPaddingInline
 	if b.small {
 		h, fs, pad = tk.IndicatorHeightSM, tk.TextFontSizeSM, tk.IndicatorPaddingInlineSM
 	}
@@ -175,6 +176,11 @@ func (b *BadgeW) bubbleSize(s string) (w, h float32, st text.Style) {
 	if tk.TextFontWeight != 0 {
 		st.Weight = text.Weight(tk.TextFontWeight)
 	}
+	return
+}
+
+func (b *BadgeW) bubbleSize(s string) (w, h float32, st text.Style) {
+	h, pad, st := b.bubbleMetrics()
 	w = max(h, text.Width(s, st)+2*pad)
 	if len([]rune(s)) == 1 {
 		w = h
@@ -263,6 +269,11 @@ func (b *BadgeW) finish() {
 		n.setRole(a11y.RoleText).setName(s)
 	}
 	n.ln.AlignSelf = layout.AlignCenter
+	n.measureKey = layoutMeasureKey(func() any {
+		label, visible := b.content()
+		h, pad, font := b.bubbleMetrics()
+		return badgeMeasureKey{label: label, visible: visible, dot: b.dot, height: h, padding: pad, font: font}
+	})
 	n.ln.Measure = func(_, _ float32) geom.Size {
 		if b.dot {
 			return geom.Size{W: 8, H: 8}
@@ -277,11 +288,19 @@ func (b *BadgeW) finish() {
 	n.paint = func(l *paint.List, r geom.Rect) { b.paintBubble(l, r.X+r.W/2, r.Y+r.H/2) }
 }
 
+type badgeMeasureKey struct {
+	label                string
+	dot, visible, status bool
+	height, padding      float32
+	font                 text.Style
+}
+
 func (b *BadgeW) showStatus() {
 	c, th, tk := b.c, b.th, b.tk
 	n := b.n
 	st := themeTextStyle(th, th.FontSize, text.Regular)
 	sz := tk.StatusSize
+	n.measureKey = badgeMeasureKey{label: b.label, height: sz, font: st, status: true}
 	n.ln.Measure = func(_, _ float32) geom.Size {
 		w := sz
 		if b.label != "" {

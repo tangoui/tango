@@ -97,6 +97,9 @@ type Runner struct {
 	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
+	layoutDirtyMu sync.Mutex
+	layoutDirty   []*node
+
 	life         sync.Mutex
 	inUI         int
 	closePending bool
@@ -967,6 +970,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.linkTouched()
+	r.flushLayoutDirty()
 	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	c.contentSize = geom.Size{}

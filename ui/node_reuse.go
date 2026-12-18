@@ -35,11 +35,10 @@ func (c *Context) takeNode(id ID) *node {
 	return n
 }
 func (c *Context) resetNode(n *node) {
-	c.touchLayout(n)
-	touch := c.layoutTouched[n]
+	touch := c.touchLayout(n)
 	if !touch.rebuilt {
 		touch.style, touch.rebuilt = n.ln.Style, true
-		c.layoutTouched[n] = touch
+		touch.env, touch.key, touch.measured = n.env, n.measureKey, n.ln.Measure != nil
 	}
 	ln := n.ln
 	ln.Style, ln.Measure = flexbox.Style{}, nil

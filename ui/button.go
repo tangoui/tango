@@ -142,6 +142,7 @@ func Button(c *Context, label string) *ButtonW {
 	b.n = c.add("button", label)
 	b.n.setRole(a11y.RoleButton)
 	b.n.ln.Measure = b.measure
+	b.n.measureKey = layoutMeasureKey(b.layoutKey)
 	b.n.ln.NoStretch = true
 	b.n.paint = b.paint
 	b.ia = c.interact(b.n, true, input.CursorPointer)
@@ -400,23 +401,45 @@ func (b *ButtonW) gap() float32 {
 	return 8
 }
 
-func (b *ButtonW) measure(_, _ float32) geom.Size {
-	h := controlHeightOf(b.th, b.size)
+type buttonMeasureKey struct {
+	label                           string
+	font                            text.Style
+	height, padding, iconWidth, gap float32
+	square                          bool
+}
+
+func (b *ButtonW) layoutKey() any { return b.measureInputs() }
+
+func (b *ButtonW) measureInputs() buttonMeasureKey {
+	key := buttonMeasureKey{height: controlHeightOf(b.th, b.size)}
 	if b.circle || (b.label == "" && b.ic != nil) {
-		return geom.Size{W: h, H: h}
+		key.square = true
+		return key
 	}
-	w := text.Width(b.shownLabel(), b.font())
-	if b.ic != nil || b.isLoading() {
-		w += b.iconSize() + b.gap()
-	}
-	pad := b.padX()
+	key.label, key.font = b.shownLabel(), b.font()
+	key.padding = b.padX()
 	if b.th.Flavor == theme.Element && b.appearance() == ButtonLink {
-		pad = 0
+		key.padding = 0
 	}
-	if (b.ic != nil || b.isLoading()) && b.label != "" && b.shad() {
-		pad -= shadButtonIconPadCut(b.size) // has-[>svg]:px-3 / px-2.5 / px-4
+	if b.ic != nil || b.isLoading() {
+		key.iconWidth, key.gap = b.iconSize(), b.gap()
+		if b.label != "" && b.shad() {
+			key.padding -= shadButtonIconPadCut(b.size) // has-[>svg]:px-3 / px-2.5 / px-4
+		}
 	}
-	return geom.Size{W: w + 2*pad + 2, H: h}
+	return key
+}
+
+func (b *ButtonW) measure(_, _ float32) geom.Size {
+	key := b.measureInputs()
+	if key.square {
+		return geom.Size{W: key.height, H: key.height}
+	}
+	w := text.Width(key.label, key.font)
+	if key.iconWidth != 0 || key.gap != 0 {
+		w += key.iconWidth + key.gap
+	}
+	return geom.Size{W: w + 2*key.padding + 2, H: key.height}
 }
 
 type btnLook struct {

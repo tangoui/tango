@@ -94,24 +94,24 @@ func (c *Context) stampEnv(n *node) {
 	}
 }
 
-// wrapMeasure makes the measure function of a node built in a nested
-// scope run with that scope current. Nodes of the root scope (the common
-// case) need no wrapper. Retained nodes keep the wrapper across layouts.
+// wrapMeasure restores the node's environment and attributes signal reads
+// to the measured node. Retained nodes keep the wrapper across layouts.
 func wrapMeasure(n *node) {
 	e := n.env
-	if n.measureWrapped || e == nil || e.c == nil || e == &e.c.envRoot || n.ln.Measure == nil {
+	if n.measureWrapped || e == nil || e.c == nil || n.ln.Measure == nil {
 		return
 	}
 	m := n.ln.Measure
 	n.measureWrapped = true
 	n.ln.Measure = func(maxW, maxH float32) geom.Size {
 		c := e.c
-		if c.env == e {
-			return m(maxW, maxH)
+		previous := c.measuring
+		c.measuring = n
+		defer func() { c.measuring = previous }()
+		if c.env != e {
+			prev, prevTh := c.enterEnv(e)
+			defer c.leaveEnv(prev, prevTh)
 		}
-		prev, prevTh := c.enterEnv(e)
-		sz := m(maxW, maxH)
-		c.leaveEnv(prev, prevTh)
-		return sz
+		return m(maxW, maxH)
 	}
 }

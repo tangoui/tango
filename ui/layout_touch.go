@@ -3,17 +3,24 @@ package ui
 import "github.com/tangoui/tango/ui/internal/flexbox"
 
 type layoutTouch struct {
-	style   flexbox.Style
-	rebuilt bool
+	style    flexbox.Style
+	env      *env
+	key      any
+	measured bool
+	rebuilt  bool
 }
 
-func (c *Context) touchLayout(n *node) {
-	if c.layoutTouched == nil {
-		c.layoutTouched = make(map[*node]layoutTouch)
+func (c *Context) touchLayout(n *node) *layoutTouch {
+	index, ok := c.layoutTouched[n]
+	if !ok {
+		if c.layoutTouched == nil {
+			c.layoutTouched = make(map[*node]int)
+		}
+		index = len(c.layoutTouchInputs)
+		c.layoutTouched[n] = index
+		c.layoutTouchInputs = append(c.layoutTouchInputs, layoutTouch{})
 	}
-	if _, ok := c.layoutTouched[n]; !ok {
-		c.layoutTouched[n] = layoutTouch{}
-	}
+	return &c.layoutTouchInputs[index]
 }
 
 func (c *Context) linkTouched() {
@@ -42,18 +49,36 @@ func (c *Context) linkTouched() {
 		}
 		old.SetChildren(kept)
 	}
+	var removed []*flexbox.Node
 	for n, kids := range children {
+		old := n.ln.Children
 		n.ln.SetChildren(kids)
+		if len(c.layoutMeasures) != 0 {
+			for _, child := range old {
+				if child.Parent() == nil {
+					removed = append(removed, child)
+				}
+			}
+		}
 	}
-	for n, touch := range c.layoutTouched {
+	for _, child := range removed {
+		if child.Parent() == nil {
+			c.retireLayoutMeasurements(child)
+		}
+	}
+	c.retireOverlayMeasurements()
+	for n, index := range c.layoutTouched {
+		touch := c.layoutTouchInputs[index]
 		if touch.rebuilt {
 			style := n.ln.Style
 			n.ln.Style = touch.style
 			n.ln.SetStyle(style)
 		}
-		wrapMeasure(n)
+		c.prepareMeasure(n, touch)
 	}
 	clear(c.layoutTouched)
+	clear(c.layoutTouchInputs)
+	c.layoutTouchInputs = c.layoutTouchInputs[:0]
 }
 
 func (c *Context) collectLayoutChildren(n *node, children *map[*node][]*flexbox.Node, moved *map[*flexbox.Node]*flexbox.Node) {

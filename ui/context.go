@@ -164,7 +164,12 @@ type Context struct {
 	rootScope             *rscope
 	buildHost             *node
 	buildAt               int
-	layoutTouched         map[*node]layoutTouch
+	layoutTouched         map[*node]int
+	layoutTouchInputs     []layoutTouch
+	measuring             *node
+	layoutMeasures        map[*node]*layoutMeasureDeps
+	layoutMeasureNodes    map[*reactive.Observer]bool
+	layoutOverlayRoots    []*node
 	ranScopes             []*rscope
 	roundScopes           []*rscope
 	recording             *scopeLog

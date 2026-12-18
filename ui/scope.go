@@ -442,6 +442,10 @@ func (r *Runner) walkRound() bool {
 	var pending *reactive.Observer
 	buildCount := 0
 	for _, observer := range batch {
+		if c.layoutMeasureNodes[observer] {
+			observer.Run()
+			continue
+		}
 		if h := c.effects[observer]; h != nil {
 			c.queueEffect(h)
 		} else {

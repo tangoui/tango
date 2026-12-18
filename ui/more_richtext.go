@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"encoding/binary"
+	"math"
 	"strings"
 	"unicode"
 
@@ -103,12 +105,12 @@ func newRichText(c *Context, label string, spans []Span) *RichTextW {
 		// child holds the paragraph size since a node with children is
 		// sized by them.
 		w.n.ln.Dir = layout.Column
-		body := &node{id: hashID(w.n.id, "body"), parent: w.n}
-		body.ln.Ref = body
+		body := c.measuredChild(w.n, hashID(w.n.id, "body"))
 		body.ln.Measure = measure
-		w.n.kids = append(w.n.kids, body)
+		body.measureKey = layoutMeasureKey(w.layoutKey)
 	} else {
 		w.n.ln.Measure = measure
+		w.n.measureKey = layoutMeasureKey(w.layoutKey)
 	}
 	w.n.paint = w.paint
 	w.n.setRole(a11y.RoleParagraph)
@@ -462,6 +464,48 @@ func moreLastRune(s string) rune {
 		return 0
 	}
 	return rs[len(rs)-1]
+}
+
+type richTextMeasureKey struct {
+	spans            string
+	theme            *theme.Theme
+	size, lineHeight uint32
+	pre              bool
+}
+
+func (w *RichTextW) layoutKey() any {
+	var encoded []byte
+	for i, span := range w.spans {
+		encoded = binary.AppendUvarint(encoded, uint64(len(span.Text)))
+		encoded = append(encoded, span.Text...)
+		encoded = binary.LittleEndian.AppendUint32(encoded, math.Float32bits(span.Size))
+		var flags byte
+		if span.Bold {
+			flags |= 1
+		}
+		if span.Italic {
+			flags |= 2
+		}
+		if span.Code {
+			flags |= 4
+		}
+		if span.Mono {
+			flags |= 8
+		}
+		im, image := w.images[i]
+		if image {
+			flags |= 16
+		}
+		encoded = append(encoded, flags)
+		if image {
+			encoded = binary.LittleEndian.AppendUint32(encoded, math.Float32bits(im.w))
+			encoded = binary.LittleEndian.AppendUint32(encoded, math.Float32bits(im.h))
+		}
+	}
+	return richTextMeasureKey{
+		spans: string(encoded), theme: w.c.Theme, pre: w.pre,
+		size: math.Float32bits(w.baseSize()), lineHeight: math.Float32bits(w.lineH),
+	}
 }
 
 func (w *RichTextW) layout(maxW float32) *moreRichLayout {

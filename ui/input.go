@@ -203,13 +203,10 @@ func inputWidget(c *Context, val *Signal[string], draft *string) *InputW {
 	w.box.ln.Align = layout.AlignCenter
 	w.st = state[inputState](c, w.box.id, nil)
 	w.e = &w.st.edit
-	w.ed = &node{id: hashID(w.box.id, "editor"), parent: w.box, disabled: w.box.disabled}
-	w.ed.ln.Ref = w.ed
+	w.ed = c.measuredChild(w.box, hashID(w.box.id, "editor"))
 	w.ed.ln.Grow = 1
-	w.ed.ln.Measure = func(maxW, _ float32) geom.Size {
-		return geom.Size{W: 120, H: w.th.LineHeightFor(w.fontSize())}
-	}
-	w.box.kids = append(w.box.kids, w.ed)
+	w.ed.ln.Measure = func(_, _ float32) geom.Size { return w.measureEditor() }
+	w.ed.measureKey = layoutMeasureKey(func() any { return w.measureEditor() })
 	w.box.paint = w.paintBox
 	w.ed.paint = w.paintText
 	w.ed.setRole(a11y.RoleTextbox).fill(w)
@@ -402,6 +399,10 @@ func inputPaddingInline(tk *theme.InputToken, size ControlSize) float32 {
 }
 
 // fontSize is the text (and affix icon) size of the field.
+func (w *InputW) measureEditor() geom.Size {
+	return geom.Size{W: 120, H: w.th.LineHeightFor(w.fontSize())}
+}
+
 func (w *InputW) fontSize() float32 { return inputFontSize(w.tk, w.size) }
 
 // inputFontSize is the text size of an input-like field of size s.
