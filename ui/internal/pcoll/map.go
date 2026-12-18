@@ -46,14 +46,41 @@ type binding[K comparable, V any] struct {
 	key   K
 	value V
 }
+
+// Each node packs the small buckets for its sixteen hash slots into one
+// array. Only buckets that exceed bucketSize need an independent child node.
+// Bucket ends are cumulative, so lookup still examines only one small bucket.
 type hashNode[K comparable, V any] struct {
 	bitmap   uint16
+	ends     [16]uint16
 	children []*hashNode[K, V]
 	entries  []binding[K, V]
 	owner    *editOwner
 }
 
 const bucketSize = 16
+
+func (n *hashNode[K, V]) bucket(slot int, shift uint) (int, int) {
+	if shift == 64 {
+		// All hash bits have been consumed. True collisions use one bucket.
+		return 0, len(n.entries)
+	}
+	start := 0
+	if slot != 0 {
+		start = int(n.ends[slot-1])
+	}
+	return start, int(n.ends[slot])
+}
+
+func (n *hashNode[K, V]) replaceBucket(slot int, shift uint, start, end int, entries []binding[K, V]) {
+	n.entries = slices.Replace(n.entries, start, end, entries...)
+	if shift != 64 {
+		delta := len(entries) - (end - start)
+		for i := slot; i < len(n.ends); i++ {
+			n.ends[i] = uint16(int(n.ends[i]) + delta)
+		}
+	}
+}
 
 func (m RefMap[K, V]) Lookup(k K) (*K, V, bool) {
 	entry, ok := m.data.lookup(k)
@@ -66,22 +93,21 @@ func (m *RefMapEditor[K, V]) Lookup(k K) (*K, V, bool) {
 func (m hashMap[K, R, V, P]) get(k K) (V, bool) { entry, ok := m.lookup(k); return entry.value, ok }
 func (m hashMap[K, R, V, P]) lookup(key K) (binding[R, V], bool) {
 	var policy P
-	h := maphash.Comparable(hashSeed, key)
-	for node := m.root; node != nil; {
-		if node.bitmap == 0 {
-			for _, entry := range node.entries {
-				if policy.key(entry.key) == key {
-					return entry, true
-				}
+	hash := maphash.Comparable(hashSeed, key)
+	for node, shift := m.root, uint(0); node != nil; shift += 4 {
+		slot := int((hash >> shift) & 15)
+		mask := uint16(1) << slot
+		if node.bitmap&mask != 0 {
+			node = node.children[bits.OnesCount16(node.bitmap&(mask-1))]
+			continue
+		}
+		start, end := node.bucket(slot, shift)
+		for _, entry := range node.entries[start:end] {
+			if policy.key(entry.key) == key {
+				return entry, true
 			}
-			break
 		}
-		mask := uint16(1) << (h & 15)
-		if node.bitmap&mask == 0 {
-			break
-		}
-		node = node.children[bits.OnesCount16(node.bitmap&(mask-1))]
-		h >>= 4
+		break
 	}
 	return binding[R, V]{}, false
 }
@@ -98,115 +124,105 @@ func (m hashMap[K, R, V, P]) set(key R, value V, owner *editOwner) hashMap[K, R,
 
 func setHashNode[K, R comparable, V any, P interface{ key(R) K }](n *hashNode[R, V], entry binding[R, V], hash uint64, shift uint, policy P, owner *editOwner) (*hashNode[R, V], bool) {
 	if n == nil {
-		return &hashNode[R, V]{owner: owner, entries: []binding[R, V]{entry}}, true
-	}
-	if n.bitmap == 0 {
-		value := policy.key(entry.key)
-		for i, existing := range n.entries {
-			if policy.key(existing.key) == value {
-				n = n.writable(owner)
-				n.entries[i] = entry
-				return n, false
-			}
-		}
+		n = &hashNode[R, V]{owner: owner}
+	} else {
 		n = n.writable(owner)
-		n.entries = append(n.entries, entry)
-		if len(n.entries) > bucketSize && shift < 64 {
-			return buildHashNode(n.entries, shift, policy, owner), true
-		}
-		return n, true
 	}
-	mask := uint16(1) << ((hash >> shift) & 15)
+	slot := int((hash >> shift) & 15)
+	mask := uint16(1) << slot
 	index := bits.OnesCount16(n.bitmap & (mask - 1))
-	n = n.writable(owner)
-	if n.bitmap&mask == 0 {
-		child := &hashNode[R, V]{owner: owner, entries: []binding[R, V]{entry}}
-		n.children = slices.Insert(n.children, index, child)
-		n.bitmap |= mask
+	if n.bitmap&mask != 0 {
+		var added bool
+		n.children[index], added = setHashNode(n.children[index], entry, hash, shift+4, policy, owner)
+		return n, added
+	}
+	start, end := n.bucket(slot, shift)
+	key := policy.key(entry.key)
+	for i := start; i < end; i++ {
+		if policy.key(n.entries[i].key) == key {
+			n.entries[i] = entry
+			return n, false
+		}
+	}
+	if end-start < bucketSize || shift == 64 {
+		n.replaceBucket(slot, shift, end, end, []binding[R, V]{entry})
 		return n, true
 	}
-	child, added := setHashNode(n.children[index], entry, hash, shift+4, policy, owner)
-	n.children[index] = child
-	return n, added
+	// Split only the overflowing bucket. All other buckets stay packed.
+	// The new child is private even for a non-editor Set.
+	builder := owner
+	if builder == nil {
+		builder = &editOwner{}
+	}
+	var child *hashNode[R, V]
+	for _, existing := range n.entries[start:end] {
+		child, _ = setHashNode(child, existing, maphash.Comparable(hashSeed, policy.key(existing.key)), shift+4, policy, builder)
+	}
+	child, _ = setHashNode(child, entry, hash, shift+4, policy, builder)
+	n.replaceBucket(slot, shift, start, end, nil)
+	n.children = slices.Insert(n.children, index, child)
+	n.bitmap |= mask
+	return n, true
 }
 
 func (n *hashNode[K, V]) writable(owner *editOwner) *hashNode[K, V] {
 	if owner != nil && n.owner == owner {
 		return n
 	}
-	return &hashNode[K, V]{owner: owner, bitmap: n.bitmap, children: slices.Clone(n.children), entries: slices.Clone(n.entries)}
-}
-
-// buildHashNode partitions its scratch entries into independently owned buckets.
-func buildHashNode[K, R comparable, V any, P interface{ key(R) K }](entries []binding[R, V], shift uint, policy P, owner *editOwner) *hashNode[R, V] {
-	if len(entries) <= bucketSize || shift == 64 {
-		return &hashNode[R, V]{owner: owner, entries: slices.Clone(entries)}
-	}
-	var bins [16][]binding[R, V]
-	node := hashNode[R, V]{owner: owner}
-	for _, entry := range entries {
-		i := (maphash.Comparable(hashSeed, policy.key(entry.key)) >> shift) & 15
-		bins[i] = append(bins[i], entry)
-		node.bitmap |= 1 << i
-	}
-	node.children = make([]*hashNode[R, V], 0, bits.OnesCount16(node.bitmap))
-	for _, bin := range bins {
-		if len(bin) > 0 {
-			node.children = append(node.children, buildHashNode(bin, shift+4, policy, owner))
-		}
-	}
-	return &node
+	return &hashNode[K, V]{owner: owner, bitmap: n.bitmap, ends: n.ends, children: slices.Clone(n.children), entries: slices.Clone(n.entries)}
 }
 
 func (m hashMap[K, R, V, P]) delete(key R, owner *editOwner) hashMap[K, R, V, P] {
 	var removed bool
 	var policy P
 	value := policy.key(key)
-	m.root, removed = deleteHashNode(m.root, value, maphash.Comparable(hashSeed, value), policy, owner)
+	m.root, removed = deleteHashNode(m.root, value, maphash.Comparable(hashSeed, value), 0, policy, owner)
 	if removed {
 		m.size--
 	}
 	return m
 }
 
-func deleteHashNode[K, R comparable, V any, P interface{ key(R) K }](n *hashNode[R, V], key K, hash uint64, policy P, owner *editOwner) (*hashNode[R, V], bool) {
+func deleteHashNode[K, R comparable, V any, P interface{ key(R) K }](n *hashNode[R, V], key K, hash uint64, shift uint, policy P, owner *editOwner) (*hashNode[R, V], bool) {
 	if n == nil {
 		return nil, false
 	}
-	if n.bitmap == 0 {
-		for i, entry := range n.entries {
-			if policy.key(entry.key) == key {
-				if len(n.entries) == 1 {
-					return nil, true
-				}
+	slot := int((hash >> shift) & 15)
+	mask := uint16(1) << slot
+	if n.bitmap&mask != 0 {
+		index := bits.OnesCount16(n.bitmap & (mask - 1))
+		child, removed := deleteHashNode(n.children[index], key, hash, shift+4, policy, owner)
+		if !removed {
+			return n, false
+		}
+		n = n.writable(owner)
+		if child == nil || (child.bitmap == 0 && len(child.entries) <= bucketSize) {
+			if child != nil {
+				start, end := n.bucket(slot, shift)
+				n.replaceBucket(slot, shift, start, end, child.entries)
+			}
+			n.children = slices.Delete(n.children, index, index+1)
+			n.bitmap &^= mask
+		} else {
+			n.children[index] = child
+		}
+	} else {
+		start, end := n.bucket(slot, shift)
+		found := false
+		for i := start; i < end; i++ {
+			if policy.key(n.entries[i].key) == key {
 				n = n.writable(owner)
-				n.entries = slices.Delete(n.entries, i, i+1)
-				return n, true
+				n.replaceBucket(slot, shift, i, i+1, nil)
+				found = true
+				break
 			}
 		}
-		return n, false
+		if !found {
+			return n, false
+		}
 	}
-	mask := uint16(1) << (hash & 15)
-	if n.bitmap&mask == 0 {
-		return n, false
-	}
-	index := bits.OnesCount16(n.bitmap & (mask - 1))
-	child, removed := deleteHashNode(n.children[index], key, hash>>4, policy, owner)
-	if !removed {
-		return n, false
-	}
-	n = n.writable(owner)
-	if child == nil {
-		n.children = slices.Delete(n.children, index, index+1)
-		n.bitmap &^= mask
-	} else {
-		n.children[index] = child
-	}
-	if len(n.children) == 0 {
+	if n.bitmap == 0 && len(n.entries) == 0 {
 		return nil, true
-	}
-	if len(n.children) == 1 && n.children[0].bitmap == 0 {
-		return n.children[0], true
 	}
 	return n, true
 }
