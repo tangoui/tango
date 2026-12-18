@@ -277,7 +277,7 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 		pt := *at
 		edge, rtl := p.edge, c.IsRTL()
 		c.afterLayout(holder.n, func() {
-			view, rect := holder.n.ln.Rect, inner.n.ln.Rect
+			view, rect := c.layoutBoxNode(holder.n).Rect, c.layoutBoxNode(inner.n).Rect
 			x, y := pt.X, pt.Y
 			if edge {
 				x, y = navEdgePlace(pt, rect.W, rect.H, view.W, view.H, rtl)

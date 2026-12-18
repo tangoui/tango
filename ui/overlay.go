@@ -189,30 +189,31 @@ func (c *Context) anchorRect(id ID) (geom.Rect, bool) {
 
 func (c *Context) layoutOverlay(o *overlay) {
 	at := c.placeOverlay(o)
-	o.root.ln.Rect.X, o.root.ln.Rect.Y = at.X+o.opts.ShiftX, at.Y+o.opts.ShiftY
+	ln := c.layoutBoxNode(o.root)
+	ln.Rect.X, ln.Rect.Y = at.X+o.opts.ShiftX, at.Y+o.opts.ShiftY
 }
 
 func (c *Context) placeOverlay(o *overlay) geom.Point {
 	vw, vh := c.size.W, c.size.H
-	ln := &o.root.ln
+	ln := c.layoutBoxNode(o.root)
 	m := o.opts.Margin
 	phys := o.opts.Place.Resolve(o.rtl)
 	switch phys {
 	case ScreenFill:
-		flexbox.SolveIncremental(ln, vw, vh)
+		c.solveFrameBox(o.root, vw, vh)
 		return geom.Point{}
 	case ScreenRight, ScreenLeft:
-		sz := flexbox.SolveAtIncremental(ln, vw, vh, false, true)
+		sz := c.solveFrameBoxAt(o.root, vw, vh, false, true)
 		if phys == ScreenRight {
 			return geom.Pt(vw-sz.W, 0)
 		}
 		return geom.Point{}
 	case ScreenCenter, ScreenTop, ScreenTopRight, ScreenTopLeft, ScreenTopCenter:
 		if o.opts.exactTop && phys == ScreenTopCenter {
-			sz := flexbox.SolveAtIncremental(ln, vw, max(0, vh-m), false, false)
+			sz := c.solveFrameBoxAt(o.root, vw, max(0, vh-m), false, false)
 			return geom.Pt((vw-sz.W)/2, m)
 		}
-		sz := flexbox.SolveAtIncremental(ln, vw-2*m, vh-2*m, false, false)
+		sz := c.solveFrameBoxAt(o.root, vw-2*m, vh-2*m, false, false)
 		switch phys {
 		case ScreenTop:
 			return geom.Pt((vw-sz.W)/2, m)
@@ -238,7 +239,7 @@ func (c *Context) placeOverlay(o *overlay) geom.Point {
 		style.MinW = a.W
 		ln.SetStyle(style)
 	}
-	sz := flexbox.SolveAtIncremental(ln, vw, vh, false, false)
+	sz := c.solveFrameBoxAt(o.root, vw, vh, false, false)
 	off := o.opts.Offset
 	if phys == InsideTopRight {
 		return geom.Pt(a.Right()-sz.W-off, a.Y+off)

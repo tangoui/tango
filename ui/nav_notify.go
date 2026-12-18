@@ -1240,7 +1240,7 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 
 func (c *Context) placeNotificationColumn(holder, col *node, pl NotifyPlacement, bottom bool, margin, bump float32) {
 	c.afterLayout(holder, func() {
-		view, rect := holder.ln.Rect, col.ln.Rect
+		view, rect := c.layoutBoxNode(holder).Rect, c.layoutBoxNode(col).Rect
 		switch pl {
 		case NotifyTopRight, NotifyBottomRight:
 			rect.X = view.W - rect.W - margin

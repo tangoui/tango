@@ -13,7 +13,7 @@ import (
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
-	"github.com/tangoui/tango/ui/internal/flexbox"
+	"github.com/tangoui/tango/ui/internal/fontrevision"
 	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
@@ -97,8 +97,10 @@ type Runner struct {
 	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
-	layoutDirtyMu sync.Mutex
-	layoutDirty   []*node
+	layoutFull       bool
+	lastFontRevision uint64
+	layoutDirtyMu    sync.Mutex
+	layoutDirty      []*node
 
 	life         sync.Mutex
 	inUI         int
@@ -448,6 +450,10 @@ func (r *Runner) Frame() error {
 	loc := defaultLocaleNow()
 	fullBuild := c.root == nil || invalidated || a11yChanged || c.Theme != c.envRoot.th ||
 		c.envRoot.rtl != resolveRTL(DirAuto, nil) || r.lastLocale != loc
+	fontRevision := fontrevision.Current()
+	r.layoutFull = fullBuild || oldRenderScale != r.renderScale ||
+		oldScale != r.uiScale || fontRevision != r.lastFontRevision
+	r.lastFontRevision = fontRevision
 	r.lastLocale = loc
 	r.beginPurityFrame(!fullBuild)
 	if fullBuild {
@@ -971,9 +977,17 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.linkTouched()
 	r.flushLayoutDirty()
-	c.syncLayoutSubtrees()
-	flexbox.Solve(&c.root.ln, c.size.W, c.size.H)
-	c.runAfterLayout(c.root)
+	if r.layoutFull {
+		clear(c.layoutSubtrees)
+	} else {
+		c.syncLayoutSubtrees()
+	}
+	layoutRoot := func() {
+		c.solveFrameBox(c.root, c.size.W, c.size.H)
+		c.runAfterLayout(c.root)
+	}
+	layoutRoot()
+	c.compareLayoutShadow(c.root, layoutRoot)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	c.contentSize = geom.Size{}
 	for _, k := range c.root.kids {
@@ -988,8 +1002,12 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.nextOverlayLayer[o.root.id] = i + 1
 		overlayAt := wintrace.Stamp()
 		listNS += overlayAt - paintAt
-		c.layoutOverlay(o)
-		c.runAfterLayout(o.root)
+		layoutLayer := func() {
+			c.layoutOverlay(o)
+			c.runAfterLayout(o.root)
+		}
+		layoutLayer()
+		c.compareLayoutShadow(o.root, layoutLayer)
 		paintAt = wintrace.Stamp()
 		layoutNS += paintAt - overlayAt
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)

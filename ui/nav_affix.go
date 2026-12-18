@@ -124,7 +124,7 @@ func (a *AffixW) Body(fn func()) *AffixW {
 		ov := inlineOverlay(c, OverlayOptions{Place: ScreenFill}, func() {})
 		ov.n.hit, ov.n.blocks = false, false
 		c.afterLayout(ov.n, func() {
-			if on, _ := a.want(navAbsRect(ph)); on && !a.st.affixed {
+			if on, _ := a.want(navAbsRect(ph)); on && !a.st.affixed && !c.checkingLayoutShadow() {
 				a.st.affixed, a.st.changed = true, true
 				wake()
 				c.transitioning = true
@@ -152,7 +152,7 @@ func (a *AffixW) Body(fn func()) *AffixW {
 	c.afterLayout(ov.n, func() {
 		r := navAbsRect(ph)
 		on, y := a.want(r)
-		if !on && a.st.affixed {
+		if !on && a.st.affixed && !c.checkingLayoutShadow() {
 			a.st.affixed, a.st.changed = false, true
 			wake()
 			c.transitioning = true

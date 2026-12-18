@@ -263,6 +263,7 @@ type Context struct {
 	layoutUpdates  []func()
 	layoutAfters   []layoutAfter
 	layoutSubtrees map[*node]*layoutSubtree
+	layoutShadow   layoutShadow
 	activations    []activationReader
 	inlineAssembly int
 	unshown        []unshown        // Show builders of this pass (showcheck.go)

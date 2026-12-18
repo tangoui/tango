@@ -75,6 +75,9 @@ func cloneLayoutTree(n *flexbox.Node) *flexbox.Node {
 // A measured subtree has a separate layout cache. The rendered nodes retain
 // their own geometry and can subsequently be arranged in their overlay.
 func (c *Context) measureSubtree(host, root *node, w, h float32, fw, fh bool) geom.Size {
+	if c.checkingLayoutShadow() {
+		return flexbox.SolveAt(cloneLayoutTree(&root.ln), w, h, fw, fh)
+	}
 	if c.layoutSubtrees == nil {
 		c.layoutSubtrees = make(map[*node]*layoutSubtree)
 	}
@@ -100,24 +103,45 @@ func (c *Context) syncLayoutSubtrees() {
 }
 
 func (c *Context) placeLayoutRect(n *node, rect geom.Rect) {
-	n.ln.Rect = rect
+	c.layoutBoxNode(n).Rect = rect
 }
 
 func (c *Context) solveLayoutBox(n *node, w, h float32) {
-	flexbox.Solve(&n.ln, w, h)
+	flexbox.Solve(c.layoutBoxNode(n), w, h)
 }
 
 func (c *Context) solveLayoutBoxAt(n *node, w, h float32, fw, fh bool) geom.Size {
-	return flexbox.SolveAt(&n.ln, w, h, fw, fh)
+	return flexbox.SolveAt(c.layoutBoxNode(n), w, h, fw, fh)
+}
+
+func (c *Context) fullFrameLayout() bool {
+	return c.checkingLayoutShadow() || c.runner != nil && c.runner.layoutFull
+}
+
+func (c *Context) solveFrameBox(n *node, w, h float32) {
+	ln := c.layoutBoxNode(n)
+	if c.fullFrameLayout() {
+		flexbox.Solve(ln, w, h)
+	} else {
+		flexbox.SolveIncremental(ln, w, h)
+	}
+}
+
+func (c *Context) solveFrameBoxAt(n *node, w, h float32, fw, fh bool) geom.Size {
+	ln := c.layoutBoxNode(n)
+	if c.fullFrameLayout() {
+		return flexbox.SolveAt(ln, w, h, fw, fh)
+	}
+	return flexbox.SolveAtIncremental(ln, w, h, fw, fh)
 }
 
 // layoutAbsoluteRect uses the same ancestor arithmetic as paintNode.
 func (c *Context) layoutAbsoluteRect(n *node) geom.Rect {
-	rect := n.ln.Rect
+	rect := c.layoutBoxNode(n).Rect
 	if p := n.parent; p != nil {
 		parent := c.layoutAbsoluteRect(p)
 		if s := p.scroll; s != nil {
-			sx, sy := s.shift(parent.Size(), p.ln.Content)
+			sx, sy := s.shift(parent.Size(), c.layoutBoxNode(p).Content)
 			parent.X, parent.Y = parent.X-sx, parent.Y-sy
 		}
 		rect.X, rect.Y = rect.X+parent.X, rect.Y+parent.Y

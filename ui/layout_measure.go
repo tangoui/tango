@@ -47,7 +47,7 @@ func (c *Context) wrapNodeMeasure(n *node) {
 
 func readLayoutSignal[T any](c *Context, source any, read func(*reactive.Graph) T) T {
 	n := c.measuring
-	if n == nil {
+	if n == nil || c.checkingLayoutShadow() {
 		return read(c.graph)
 	}
 	// Reads inside a computed are its dependencies.
