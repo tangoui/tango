@@ -26,8 +26,10 @@ type Change[K comparable] struct {
 }
 
 type collectionItem[K comparable, V any] struct {
-	key   *K
+	// Keep zero-sized values first so key-only collections need one pointer
+	// per sequence entry, without Go's trailing zero-sized-field padding.
 	value V
+	key   *K
 }
 
 // Snapshot is an immutable version of a collection.
@@ -87,7 +89,7 @@ func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
 		if k != k {
 			panic("reactive: non-reflexive collection key")
 		}
-		items[i] = collectionItem[K, V]{new(k), values[i]}
+		items[i] = collectionItem[K, V]{value: values[i], key: new(k)}
 	}
 	seq := pcoll.NewOrder(items)
 	var empty pcoll.RefMap[K, pcoll.LeafID]
@@ -227,7 +229,7 @@ func (b *CollectionBatch[K, V]) Insert(at int, key K, v V) {
 	if at == -1 {
 		at = b.order.View().Len()
 	}
-	b.order.Insert(at, collectionItem[K, V]{new(key), v})
+	b.order.Insert(at, collectionItem[K, V]{value: v, key: new(key)})
 	b.record(Change[K]{Kind: Inserted, Key: key, From: -1, To: at})
 }
 
