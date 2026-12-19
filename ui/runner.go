@@ -61,13 +61,16 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	scrollPaint    scrollLayerState
-	noScrollLayers bool
-	tracedBuild    bool
-	traceInput     int64
-	measureBuild   bool
-	buildElapsed   time.Duration
-	_              [0]func()
+	scrollPaint        scrollLayerState
+	noScrollLayers     bool
+	animLayers         map[ID]animationLayerState
+	animationCandidate bool
+
+	tracedBuild  bool
+	traceInput   int64
+	measureBuild bool
+	buildElapsed time.Duration
+	_            [0]func()
 
 	purity           purityState
 	c                *Context
@@ -574,6 +577,7 @@ func (r *Runner) Frame() error {
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
 	r.measurePaintWork(true)
+	r.recordAnimationLayers()
 	r.damageScrollLayers()
 	dirty := r.collectDamage(r.renderScale, inferDamage)
 	if c.fullPaint {
@@ -1001,6 +1005,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.paintFrameBegun = false
 	c.frameSeq++
 	r.beginScrollLayers()
+	r.animationCandidate = false
 	c.fullPaint = r.chooseFullPaint()
 	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
 	r.paintNeedsSeed = c.fullPaint
@@ -1138,13 +1143,16 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	rr := n.ln.Rect
 	r := geom.Rect{X: rr.X + ox, Y: rr.Y + oy, W: rr.W, H: rr.H}
 	n.abs = r
+	if c.runner != nil && (n.xf != nil || n.opacity > 0) {
+		c.runner.animationCandidate = true
+	}
 	if n.xf != nil {
 		c.recordPaintOwner(n)
 		if c.paintTransformed(l, n, r, ox, oy, clip, layer) {
 			return
 		}
 	}
-	paintInputChanged := n.paintDirty
+	paintInputChanged, oldGeometry := n.paintDirty, n.paintGeometry
 	c.updatePaintGeometry(n, r, clip, layer)
 	if c.retainPaintSubtree(l, n) {
 		return
@@ -1172,6 +1180,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
 	last, retained := c.priorPaint(n, l, n.retainedPaint)
+	if !retained && l.IconNote == nil {
+		last, retained = c.priorAnimationPaint(n, r, clip, oldGeometry, paintInputChanged)
+	}
 	fi := c.fpOpen(n, r, clip, c.paintCommandCount(l))
 	n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: fi}
 	if n.opacity > 0 {

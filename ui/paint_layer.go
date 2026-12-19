@@ -19,14 +19,17 @@ type scrollLayerInfo struct {
 
 type scrollLayer struct {
 	scrollLayerInfo
-	content     geom.Rect
-	clear       color.NRGBA
-	begin, end  int
-	parent      int
-	shifts      int
-	first, last int
-	eligible    bool
-	ink         map[ID]scrollLayerInk
+	content            geom.Rect
+	clear              color.NRGBA
+	begin, end         int
+	bodyBegin, bodyEnd int
+	animation          bool
+	opacity            float32
+	parent             int
+	shifts             int
+	first, last        int
+	eligible           bool
+	ink                map[ID]scrollLayerInk
 }
 
 type scrollLayerInk struct {
@@ -183,6 +186,8 @@ func (c *Context) closeScrollLayer(l *paint.List, i int) {
 	commands := c.paintCommands(l.Ops)
 	rec.end = commands.len()
 	rec.last = len(c.fp.cur)
+	rec.bodyBegin, rec.bodyEnd = rec.begin, rec.end
+	rec.opacity = 1
 	rec.eligible = rec.end > rec.begin && len(c.shifts) == rec.shifts
 	depth := 0
 	commands.visit(rec.begin, rec.end, func(ops []paint.Op) {
@@ -298,9 +303,12 @@ func (r *Runner) damageScrollLayers() {
 			if visible != nil {
 				visible[layer.ID] = struct{}{}
 			}
-			if !seen || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear {
+			if !seen || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
 				s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
 			}
+		}
+		if layer.animation {
+			continue
 		}
 		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
 		oldView := old.Viewport.Offset(-old.Offset.X, -old.Offset.Y)
@@ -371,7 +379,9 @@ func (r *Runner) publishScrollLayers() {
 		}
 		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
 		prev, ok := s.previous[layer.ID]
-		if !ok || r.layoutFull || r.c.fullPaint || prev.Viewport.Size() != layer.Viewport.Size() {
+		if layer.animation {
+			layer.Exposed = nil
+		} else if !ok || r.layoutFull || r.c.fullPaint || prev.Viewport.Size() != layer.Viewport.Size() {
 			layer.Exposed = []geom.Rect{view}
 		} else {
 			layer.Exposed = appendExposed(layer.Exposed, view,
@@ -413,11 +423,15 @@ func (r *Runner) publishScrollLayers() {
 						ID:       uint64(layer.ID),
 						Viewport: layer.Viewport.Offset(-offset.X, -offset.Y),
 						Offset:   layer.Offset.Sub(offset),
-						Opacity:  1,
+						Opacity:  layer.opacity,
 						Content:  layer.content,
 						Clear:    layer.clear,
 					})
-					appendRange(begin, layer.end, layer.Offset)
+					origin := layer.Offset
+					if layer.animation {
+						origin = geom.Point{}
+					}
+					appendRange(layer.bodyBegin, layer.bodyEnd, origin)
 					for _, dirty := range layer.Damage {
 						list = append(list, paint.Damage{Rect: dirty})
 					}
