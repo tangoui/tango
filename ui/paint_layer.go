@@ -217,11 +217,7 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		inputChanged || c.paintVisualChanged(n) {
 		return false
 	}
-	painter, code := n.paint, boxPaintCode
-	if over {
-		painter, code = n.over, scrollPaintCode
-	}
-	if !n.translationInvariantPaint && !appendOnlyPainter(painter, code) {
+	if !scrollPaintRegistered(n, over, l.RoundShapeBounds) {
 		return false
 	}
 	// fpOpen has replaced the node's retained index with the current record.
