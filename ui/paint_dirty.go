@@ -20,12 +20,28 @@ type paintGeometry struct {
 	valid      bool
 }
 
+func (g paintGeometry) equal(other paintGeometry) bool {
+	return g.valid == other.valid && g.layer == other.layer &&
+		paintRectBits(g.rect) == paintRectBits(other.rect) && paintRectBits(g.clip) == paintRectBits(other.clip) &&
+		paintAffineBits(g.transform) == paintAffineBits(other.transform) &&
+		paintFloat(g.opacity) == paintFloat(other.opacity)
+}
+
+func paintRectBits(r geom.Rect) [4]uint32 {
+	return [4]uint32{paintFloat(r.X), paintFloat(r.Y), paintFloat(r.W), paintFloat(r.H)}
+}
+
+func paintAffineBits(x geom.Affine) [6]uint32 {
+	return [6]uint32{paintFloat(x.A), paintFloat(x.B), paintFloat(x.C), paintFloat(x.D), paintFloat(x.E), paintFloat(x.F)}
+}
+
 type paintNodeDeps struct {
 	observer *reactive.Observer
 	sources  map[any]struct{}
 	visual   map[nodeRead]paintVisualRead
 	input    inputReads
 	clock    bool
+	effect   bool
 }
 
 type paintVisualRead struct {
@@ -47,11 +63,13 @@ func (c *Context) paintTransform() geom.Affine {
 func (c *Context) markPaintDirty(n *node) {
 	if n != nil && !n.paintDirty {
 		n.paintDirty = true
+		c.notePaintBranch(n)
 		c.paintMarked = append(c.paintMarked, n)
 	}
 }
 
 func (c *Context) beginPaintFrame(clockChanged bool) {
+	c.paintEpoch++
 	for _, n := range c.paintMarked {
 		n.paintDirty = false
 	}
@@ -81,7 +99,7 @@ func (c *Context) preparePaint(n *node, touch layoutTouch) {
 
 func (c *Context) updatePaintGeometry(n *node, rect, clip geom.Rect, layer int) {
 	g := paintGeometry{rect, clip, c.paintTransform(), c.paintOpacity, layer, true}
-	if g != n.paintGeometry {
+	if !g.equal(n.paintGeometry) {
 		c.markPaintDirty(n)
 		n.paintGeometry = g
 	}
@@ -104,12 +122,11 @@ func (c *Context) beginNodePaint(n *node) {
 	if d == nil {
 		return
 	}
-	for read, previous := range d.visual {
-		if c.paintVisualValue(read, previous.subtree) != previous.value {
-			c.markPaintDirty(n)
-		}
+	if c.paintVisualChanged(n) {
+		c.markPaintDirty(n)
 	}
 	clear(d.visual)
+	d.effect = false
 	d.input = 0
 	if d.clock {
 		delete(c.paintClock, n)
@@ -120,6 +137,23 @@ func (c *Context) beginNodePaint(n *node) {
 		c.paintResetting = true
 		d.observer.Run()
 		c.paintResetting = false
+	}
+}
+
+func (c *Context) paintVisualChanged(n *node) bool {
+	if d := c.paintDeps[n]; d != nil {
+		for read, prev := range d.visual {
+			if c.paintVisualValue(read, prev.subtree) != prev.value {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c *Context) notePaintEffect() {
+	if c.painting != nil {
+		c.depsForPaint(c.painting).effect = true
 	}
 }
 

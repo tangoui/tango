@@ -84,6 +84,7 @@ func (c *Context) finishLayoutTouches() {
 		if touch.styleIndex != 0 && !c.inFullLayoutFrame {
 			n.ln.InvalidateStyleChange(&c.layoutTouchStyles[touch.styleIndex-1])
 		}
+		c.notePaintBranch(n)
 		c.prepareMeasure(n, touch)
 		c.preparePaint(n, touch)
 		n.layoutTouchIndex = 0

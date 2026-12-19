@@ -74,6 +74,8 @@ type node struct {
 	paintKey         any
 	paintDirty       bool
 	paintGeometry    paintGeometry
+	retainedPaint    retainedPaintIndex
+	paintBranch      uint64
 	measureFunc      func(float32, float32) geom.Size
 	measureWrapper   func(float32, float32) geom.Size
 	measureEnv       *env
@@ -307,6 +309,8 @@ type Context struct {
 	paintMarked     []*node
 	paintResetting  bool
 	paintFrameBegun bool
+	paintEpoch      uint64
+	paintSubtrees   paintSubtrees
 
 	// Accessibility and focus management (a11y_tree.go, focus.go).
 	a11yOn       bool
@@ -408,6 +412,7 @@ func Invalidate(w Window) {
 
 // WakeAt asks for a frame at t (timers, auto-dismiss, caret blink).
 func (c *Context) WakeAt(t time.Time) {
+	c.notePaintEffect()
 	c.checkThread()
 	if c.wakeAt.IsZero() || t.Before(c.wakeAt) {
 		c.wakeAt = t

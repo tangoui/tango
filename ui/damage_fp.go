@@ -65,6 +65,7 @@ type fpNode struct {
 	a0, a1, b0, b1 int32
 	sh, shKids     int16 // c.shifts index the node / its kids move with, -1 none
 	self           bool  // declared its own damage while painting
+	paintEffects   bool  // callback schedules work beyond this display list
 	clips          bool  // paintNode pushed a clip around the children
 	xfOn           bool
 	opacity        float32
@@ -73,6 +74,7 @@ type fpNode struct {
 	clip           geom.Rect  // screen-space clip it was painted under
 	xf             geom.Affine
 	clipRadii      geom.Radii
+	subtree        paintSubtreeSpan
 
 	// Filled in by fpState.hash.
 	inh uint64    // inherited opacity and transform

@@ -51,7 +51,7 @@ func (c *Context) resetNode(n *node) {
 	ln.Style, ln.Measure = flexbox.Style{}, nil
 	*n = node{
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,
-		paintDirty: n.paintDirty, paintGeometry: n.paintGeometry,
+		paintDirty: n.paintDirty, paintGeometry: n.paintGeometry, retainedPaint: n.retainedPaint, paintBranch: n.paintBranch,
 		boxWidget: n.boxWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
 	}
 }

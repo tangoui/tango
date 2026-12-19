@@ -66,6 +66,7 @@ func readLayoutSignal[T any](c *Context, source any, read func(*reactive.Graph) 
 		deps = &layoutMeasureDeps{sources: make(map[any]struct{})}
 		deps.observer = c.graph.NewObserver(0, func() {
 			clear(deps.sources)
+			c.notePaintBranch(n)
 			n.ln.MarkDirty()
 		})
 		c.layoutMeasures[n] = deps
@@ -142,6 +143,7 @@ func (c *Context) markLayoutDirty(n *node) {
 func (r *Runner) flushLayoutDirty() {
 	r.layoutDirtyMu.Lock()
 	for _, n := range r.layoutDirty {
+		r.c.notePaintBranch(n)
 		n.ln.MarkDirty()
 	}
 	clear(r.layoutDirty)

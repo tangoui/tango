@@ -76,6 +76,7 @@ type Runner struct {
 	clock            func() time.Time
 	queue            []input.Event
 	list             paint.List
+	paintBuffer      paintListBuffer
 	presentCallbacks []func(bool)
 	videoTexture     bool
 	lastCur          input.Cursor
@@ -560,6 +561,7 @@ func (r *Runner) Frame() error {
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
 	dirty := r.collectDamage(r.renderScale, inferDamage)
+	r.list.Ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
 	r.lastDirty = dirty
 	r.afterFrame()
 	if a11yOn {
@@ -973,8 +975,9 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.paintFrameBegun = false
 	c.frameSeq++
+	c.paintSubtrees.begin(c.owner != nil)
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
-	r.list.Ops = c.fp.fpBegin(r.list.Ops)
+	r.list.Ops = c.fp.fpBegin(r.paintBuffer.work)
 	r.list.Background = c.Theme.BgLayout
 	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
@@ -1003,6 +1006,11 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	for _, k := range c.root.kids {
 		c.contentSize.W = max(c.contentSize.W, k.ln.Rect.Right()+k.ln.Margin.Right)
 		c.contentSize.H = max(c.contentSize.H, k.ln.Rect.Bottom()+k.ln.Margin.Bottom)
+	}
+	for n := range c.paintDeps {
+		if c.paintVisualChanged(n) {
+			c.markPaintDirty(n)
+		}
 	}
 	paintAt := r.layoutStamp()
 	layoutNS = paintAt - start
@@ -1037,17 +1045,7 @@ func (r *Runner) layoutStamp() int64 {
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
-	if c.owner != nil {
-		for parent := n; parent != nil; parent = parent.parent {
-			if parent.rs != nil {
-				c.owner[n.id] = parent.rs
-				if n.scroll != nil {
-					c.owner[n.id^scrollTag] = parent.rs
-				}
-				break
-			}
-		}
-	}
+	c.paintSubtrees.visited++
 	if e := n.env; e != nil && e != c.env {
 		// Paint (and the subtree) in the scope the node was built in.
 		prev, prevTh := c.enterEnv(e)
@@ -1061,11 +1059,19 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	rr := n.ln.Rect
 	r := geom.Rect{X: rr.X + ox, Y: rr.Y + oy, W: rr.W, H: rr.H}
 	n.abs = r
-	if n.xf != nil && c.paintTransformed(l, n, r, ox, oy, clip, layer) {
-		return
+	if n.xf != nil {
+		c.recordPaintOwner(n)
+		if c.paintTransformed(l, n, r, ox, oy, clip, layer) {
+			return
+		}
 	}
 	c.updatePaintGeometry(n, r, clip, layer)
-	c.nextRects[n.id] = c.screenRect(r)
+	if c.retainPaintSubtree(l, n) {
+		return
+	}
+	span := c.paintSpanStart()
+	c.recordPaintOwner(n)
+	c.setPaintRect(n.id, c.screenRect(r))
 	vis := r.Intersect(clip)
 	if vis.Empty() && !n.ln.Absolute {
 		// Not painted, but the subtree's boxes are still recorded: the
@@ -1084,12 +1090,18 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
+	last, retained := c.priorPaint(n, l, n.retainedPaint)
 	fi := c.fpOpen(n, r, clip, len(l.Ops))
+	n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: fi}
 	if n.opacity > 0 {
 		l.Opacity(n.opacity)
 	}
 	decl := len(c.damage) + len(c.shifts)
-	c.runPaint(n, l, r, vis)
+	if retained {
+		c.appendRetainedPre(l, last)
+	} else {
+		c.runPaint(n, l, r, vis)
+	}
 	self := len(c.damage)+len(c.shifts) != decl
 	if n.hit {
 		c.nextHits = append(c.nextHits, hit{id: n.id, label: n.label, rect: c.screenRect(vis), layer: layer, cursor: n.cursor, blocks: n.blocks})
@@ -1143,7 +1155,11 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	if n.over != nil {
 		decl = len(c.damage) + len(c.shifts)
-		c.runPaintOver(n, l, r)
+		if retained {
+			c.appendRetainedOver(l, last)
+		} else {
+			c.runPaintOver(n, l, r)
+		}
 		self = self || len(c.damage)+len(c.shifts) != decl
 	}
 	if n.opacity > 0 {
@@ -1151,6 +1167,10 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	fr := &c.fp.cur[fi]
 	fr.b1, fr.self = int32(len(l.Ops)), self
+	if deps := c.paintDeps[n]; deps != nil {
+		fr.paintEffects = deps.effect || deps.input != 0
+	}
+	fr.subtree = c.closePaintSpan(span, n, fr)
 }
 
 // paintTransformed paints a node that carries a transform: the subtree is
@@ -1235,13 +1255,13 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 				} else {
 					c.paintXf, c.paintXfOn = xf, true
 				}
-				c.nextRects[k.id] = c.screenRect(kr)
+				c.setPaintRect(k.id, c.screenRect(kr))
 				c.recordRects(k, kr)
 				c.paintXf, c.paintXfOn = prevXf, prevOn
 				continue
 			}
 		}
-		c.nextRects[k.id] = c.screenRect(kr)
+		c.setPaintRect(k.id, c.screenRect(kr))
 		c.recordRects(k, kr)
 	}
 }

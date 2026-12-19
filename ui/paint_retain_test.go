@@ -1,0 +1,305 @@
+package ui
+
+import (
+	"image/color"
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/paintstate"
+	"github.com/tangoui/tango/ui/layout"
+	"github.com/tangoui/tango/ui/paint"
+)
+
+type retainedTestLeaf struct {
+	tint  *Signal[uint8]
+	extra *Signal[bool]
+	calls *int
+}
+
+func buildRetainedTestLeaf(c *Context, config retainedTestLeaf) {
+	n := c.add("retained-test-leaf", "")
+	n.ln.Width, n.ln.Height = 20, 16
+	c.interact(n, true, input.CursorPointer)
+	n.paintKey = config
+	n.paint = func(l *paint.List, r geom.Rect) {
+		(*config.calls)++
+		l.Fill(r, geom.Radii{}, color.NRGBA{R: config.tint.Get(c), A: 255})
+		if config.extra != nil && config.extra.Get(c) {
+			l.Fill(r.Expand(-3), geom.Radii{}, color.NRGBA{B: 195, A: 255})
+		}
+	}
+}
+
+func TestCleanSubtreeNotRepainted(t *testing.T) {
+	changed := NewSignal(false)
+	tint := NewSignal(uint8(40))
+	var calls int
+	const count = 1000
+	g := newDamageRig(t, func(c *Context) {
+		label := "A"
+		if changed.Get(c) {
+			label = "B"
+		}
+		Text(c, label).Layout(layout.Size(20, 20))
+		for range count {
+			Comp(c, buildRetainedTestLeaf, retainedTestLeaf{tint: tint, calls: &calls})
+		}
+	}, &damageWin{size: geom.Size{W: 400, H: count*17 + 100}, scale: 1}, RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	if calls != count {
+		t.Fatalf("first frame painted %d of %d nodes", calls, count)
+	}
+	calls = 0
+	changed.Set(true)
+	g.frame(t)
+	if calls != 0 {
+		t.Fatalf("editing one label repainted %d stable siblings", calls)
+	}
+	if got := g.r.c.paintSubtrees.reused; got < count {
+		t.Fatalf("retained %d stable node outputs, want at least %d", got, count)
+	}
+}
+
+func TestInPlaceOverwriteVsSplice(t *testing.T) {
+	a, b := NewSignal(uint8(81)), NewSignal(uint8(94))
+	extra := NewSignal(false)
+	var calls int
+	g := newDamageRig(t, func(c *Context) {
+		buildRetainedTestLeaf(c, retainedTestLeaf{tint: a, extra: extra, calls: &calls})
+		buildRetainedTestLeaf(c, retainedTestLeaf{tint: b, calls: &calls})
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	ops := g.r.List().Ops
+	first := &ops[0]
+	a.Set(82)
+	g.frame(t)
+	if &g.r.List().Ops[0] != first {
+		t.Fatal("same-length edit replaced the command buffer")
+	}
+	extra.Set(true)
+	g.frame(t)
+	b.Set(95)
+	g.frame(t)
+	list := drawingCommands(g.r.List().Ops)
+	want := []color.NRGBA{{R: 82, A: 255}, {B: 195, A: 255}, {R: 95, A: 255}}
+	if len(list) != len(want) {
+		t.Fatalf("recorded %d draw commands, want %d", len(list), len(want))
+	}
+	for i, op := range list {
+		if fill, ok := op.(paint.FillRect); !ok || fill.Color != want[i] {
+			t.Errorf("command %d = %v, want fill color %v", i, op, want[i])
+		}
+	}
+}
+
+type retainedRandomState struct {
+	tint     uint8
+	mask     uint8
+	inset    int
+	shift    int
+	reversed bool
+}
+
+func TestRetainedPaintMatchesFull(t *testing.T) {
+	state := NewSignal(retainedRandomState{mask: 255})
+	page := func(c *Context) {
+		settings := state.Get(c)
+		Scroll(c, func() {
+			for i := range 8 {
+				if settings.reversed {
+					i = 7 - i
+				}
+				if settings.mask&(1<<i) == 0 {
+					continue
+				}
+				Key(c, i, func() {
+					Button(c, string(rune('A'+i))).Layout(layout.Size(80+float32(settings.inset), 28))
+				})
+			}
+		}, layout.Size(160, 120)).ScrollTo(0, float64(settings.shift))
+		Div(c, layout.Size(20, 20)).Bg(color.NRGBA{R: settings.tint, A: 255})
+	}
+	makeRig := func() *damageRig {
+		g := newDamageRig(t, page, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+		t.Cleanup(g.r.Close)
+		return g
+	}
+	incremental, full := makeRig(), makeRig()
+	random := rand.New(rand.NewPCG(4, 2))
+	for frame := range 2000 {
+		settings := retainedRandomState{
+			tint: uint8(random.Uint32()), mask: uint8(random.Uint32()),
+			inset: random.IntN(12), shift: random.IntN(60), reversed: random.IntN(2) == 0,
+		}
+		state.Set(settings)
+		if frame%7 == 0 {
+			event := input.Pointer{Kind: input.Move, Pos: geom.Pt(16, float32(random.IntN(150)))}
+			incremental.r.HandleEvent(event)
+			full.r.HandleEvent(event)
+		}
+		incremental.frame(t)
+		full.r.Invalidate()
+		full.frame(t)
+		checkPaintFrameMatch(t, frame, incremental.r, full.r)
+		incremental.now = incremental.now.Add(time.Millisecond)
+		full.now = incremental.now
+	}
+}
+
+func checkPaintFrameMatch(t *testing.T, frame int, got, want *Runner) {
+	t.Helper()
+	a, b := drawingCommands(got.List().Ops), drawingCommands(want.List().Ops)
+	if len(a) != len(b) {
+		t.Fatalf("frame %d recorded %d and %d drawing commands", frame, len(a), len(b))
+	}
+	for i, op := range a {
+		if !paintstate.EqualOp(op, b[i]) {
+			t.Fatalf("frame %d command %d differs: %v vs %v", frame, i, op, b[i])
+		}
+	}
+	x, y := got.c, want.c
+	if !slices.Equal(x.hits, y.hits) || !slices.Equal(x.focusList, y.focusList) ||
+		!maps.Equal(x.rects, y.rects) || !slices.Equal(x.ptr.regions, y.ptr.regions) {
+		t.Fatalf("frame %d differs in hits, focus, geometry or pointer regions", frame)
+	}
+	if len(x.prevScroll) != len(y.prevScroll) {
+		t.Fatalf("frame %d has %d and %d scroll targets", frame, len(x.prevScroll), len(y.prevScroll))
+	}
+	for i, target := range x.prevScroll {
+		ref := y.prevScroll[i]
+		if target.s.kbPad != ref.s.kbPad {
+			t.Fatalf("frame %d target %d keyboard padding differs", frame, i)
+		}
+		target.s, ref.s = nil, nil
+		if target != ref {
+			t.Fatalf("frame %d target %d differs: %v vs %v", frame, i, target, ref)
+		}
+	}
+}
+
+func TestRetainedPaintOverlayLayers(t *testing.T) {
+	order := NewSignal([2]int{1, 2})
+	var ids [3]ID
+	g := newDamageRig(t, func(c *Context) {
+		for _, panel := range order.Get(c) {
+			if panel == 0 {
+				continue
+			}
+			Key(c, panel, func() {
+				Overlay(c, OverlayOptions{Place: ScreenCenter}, func() {
+					ids[panel] = Button(c, "Overlay target").n.id
+				}, layout.Size(120, 70))
+			})
+		}
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	for _, next := range [][2]int{{1, 2}, {2, 1}, {2, 0}, {1, 2}} {
+		order.Set(next)
+		g.frame(t)
+		for layer, panel := range next {
+			if panel == 0 {
+				continue
+			}
+			if got := g.r.c.layerOf(ids[panel]); got != layer+1 {
+				t.Fatalf("panels %v: hit layer=%d, want %d", next, got, layer+1)
+			}
+			at := slices.IndexFunc(g.r.c.focusList, func(e focusEntry) bool { return e.id == ids[panel] })
+			if at != layer || g.r.c.focusList[at].layer != layer+1 {
+				t.Fatalf("panels %v: focus order/layer differs: %v", next, g.r.c.focusList)
+			}
+		}
+	}
+}
+
+func TestRetainedPaintClippedFocus(t *testing.T) {
+	shift := NewSignal(0)
+	var button ID
+	g := newDamageRig(t, func(c *Context) {
+		scroll := Scroll(c, func() {
+			Column(c, func() {
+				button = Button(c, "Visible again").n.id
+				Div(c, layout.H(360))
+			}).n.keepFocus = true
+		}, layout.Size(160, 100))
+		scroll.ScrollTo(0, float64(shift.Get(c)))
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	for _, offset := range []int{0, 140, 0} {
+		shift.Set(offset)
+		g.frame(t)
+		c := g.r.c
+		got := slices.ContainsFunc(c.hits, func(h hit) bool { return h.id == button })
+		if got != (offset == 0) || !c.focusOrder.Contains(button) {
+			t.Fatalf("scroll %d: hit=%v focus=%v", offset, got, c.focusOrder.Contains(button))
+		}
+		rect, ok := c.rects[button]
+		if !ok || (rect.Y < 0) != (offset > 0) {
+			t.Fatalf("scroll %d: semantic rect=%v present=%v", offset, rect, ok)
+		}
+	}
+}
+
+func TestRetainedPaintUnmountAndReuseID(t *testing.T) {
+	show, tint := NewSignal(true), NewSignal(uint8(91))
+	var id ID
+	var calls int
+	g := newDamageRig(t, func(c *Context) {
+		if show.Get(c) {
+			buildRetainedTestLeaf(c, retainedTestLeaf{tint: tint, calls: &calls})
+			id = c.root.kids[0].id
+		}
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	first := id
+	show.Set(false)
+	g.frame(t)
+	if len(drawingCommands(g.r.List().Ops)) != 0 || g.r.c.layerOf(id) >= 0 || g.r.c.focusOrder.Contains(id) {
+		t.Fatal("unmounted node still contributes drawing, hits or focus order")
+	}
+	tint.Set(123)
+	show.Set(true)
+	g.frame(t)
+	drawing := drawingCommands(g.r.List().Ops)
+	if id != first || len(drawing) != 1 || drawing[0].(paint.FillRect).Color.R != 123 || !g.r.c.focusOrder.Contains(id) {
+		t.Fatalf("remount ID=%v first=%v drawing=%v focus=%v", id, first, drawing, g.r.c.focusOrder.Contains(id))
+	}
+}
+
+func TestRetainedPaintExpiresScrollShift(t *testing.T) {
+	shift := NewSignal(false)
+	tint := NewSignal(uint8(40))
+	var calls int
+	view := geom.Rect{W: 60, H: 60}
+	g := newDamageRig(t, func(c *Context) {
+		Div(c, layout.Size(60, 60)).Body(func() {
+			if shift.Get(c) {
+				c.ScrollShift(view, geom.Pt(0, 5))
+			}
+			Comp(c, buildRetainedTestLeaf, retainedTestLeaf{tint: tint, calls: &calls})
+		})
+		c.Damage(geom.Rect{X: 80, W: 2, H: 2})
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	shift.Set(true)
+	g.frame(t)
+	found := slices.ContainsFunc(g.r.c.fp.prev, func(rec fpNode) bool {
+		return rec.n.kind == "retained-test-leaf" && rec.sh >= 0
+	})
+	if !found {
+		t.Fatal("scroll shift did not reach the retained child")
+	}
+	shift.Set(false)
+	g.frame(t)
+	if got := g.r.c.paintSubtrees.reused; got == 0 {
+		t.Fatal("frame did not reuse the child from the shifted frame")
+	}
+}

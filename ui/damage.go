@@ -140,6 +140,7 @@ func (b *Box) ScrollShift(r geom.Rect, d geom.Point) {
 //
 // UI thread only, during the page build or paint.
 func (c *Context) WakeAtDamaged(t time.Time) {
+	c.notePaintEffect()
 	c.checkThread()
 	if c.wakeAtDamaged.IsZero() || t.Before(c.wakeAtDamaged) {
 		c.wakeAtDamaged = t
