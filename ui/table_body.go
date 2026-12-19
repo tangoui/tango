@@ -1259,12 +1259,16 @@ func (f *tblFrame) summaryBar() {
 			}
 		})
 		bar.Bg(th.BgContainer)
-		if f.footY < 0 {
-			bar.Transform(geom.Translate(0, f.footY))
+		if t.stickySum {
+			bar.n.paintOffsetY = func() float32 {
+				_, y := f.stickyOffsets()
+				return y
+			}
 		}
-		if top && (f.bounded || f.footY < 0) {
+		if top && (f.bounded || t.stickySum) {
 			bar.PaintOver(func(l *paint.List, rr geom.Rect) {
-				if f.footY < 0 || f.sy < f.offsetOf(f.n)-float64(f.viewH)-0.5 {
+				_, y := f.stickyOffsets()
+				if y < 0 || f.bounded && f.sy < f.offsetOf(f.n)-float64(f.viewH)-0.5 {
 					l.Fill(geom.Rect{X: rr.X, Y: rr.Y, W: rr.W, H: 1}, geom.Radii{}, f.spl)
 				}
 			})

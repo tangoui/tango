@@ -95,6 +95,7 @@ func (w *InfiniteScrollW) ID() ID { return w.sb.n.id }
 
 func (w *InfiniteScrollW) finish() {
 	c := w.c
+	c.readInput(readScroll)
 	if w.loading || w.done {
 		w.footer()
 	}

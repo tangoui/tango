@@ -39,7 +39,11 @@ func (f *tblFrame) header() {
 	hdr.n.clip = true
 	if f.t.sticky {
 		hdr.n.ln.Absolute = true
-		hdr.n.ln.Pos = flexbox.Pos{Left: 0, Top: f.headY, Right: 0, Bottom: layout.Unset}
+		hdr.n.ln.Pos = flexbox.Pos{Left: 0, Top: 0, Right: 0, Bottom: layout.Unset}
+		hdr.n.paintOffsetY = func() float32 {
+			y, _ := f.stickyOffsets()
+			return y
+		}
 		hdr.n.hit = true // covers the rows scrolled under it
 	}
 	// Ant rounds the header's top corners. Nothing clips to the rounded

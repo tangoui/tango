@@ -67,6 +67,7 @@ type node struct {
 	slots                     []*scopeSlot
 	paint                     PaintFunc
 	translationInvariantPaint bool
+	paintOffsetY              func() float32 // dynamic placement in the parent coordinate space
 
 	layoutLinked     bool
 	measureWrapped   bool

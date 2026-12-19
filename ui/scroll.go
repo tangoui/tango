@@ -42,6 +42,7 @@ type scrollState struct {
 	view    geom.Size
 
 	always   bool // keep the bars visible
+	plain    bool // scrolling only translates already-built children
 	barStyle theme.ScrollbarToken
 	// Scrollbar dragging: which axis and where the thumb was grabbed.
 	dragX, dragY bool
@@ -307,7 +308,9 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		s.off.X += float64(ldx)
 		s.off.Y += float64(dy)
 		s.clampOffset()
-		c.dirtyOwners(h.id)
+		if !s.plain {
+			c.dirtyOwners(h.id)
+		}
 		c.dirtySubtreeInput(h.id^scrollTag, false)
 		return
 	}
@@ -378,6 +381,7 @@ func Scroll(c *Context, fn func(), opts ...layout.Option) *ScrollBox {
 	b := c.box("scroll", layout.Column, opts)
 	b.n.ln.ScrollY = true
 	sb := c.finishScroll(b, nil)
+	sb.s.plain = true
 	b.Body(fn)
 	return sb
 }
@@ -387,6 +391,7 @@ func ScrollH(c *Context, fn func(), opts ...layout.Option) *ScrollBox {
 	b := c.box("scrollh", layout.Row, opts)
 	b.n.ln.ScrollX = true
 	sb := c.finishScroll(b, nil)
+	sb.s.plain = true
 	b.Body(fn)
 	return sb
 }
@@ -395,6 +400,7 @@ func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
 	s := state[scrollState](c, scrollStateKey(b.n.id), nil)
 	b.n.scroll = s
 	s.base, s.extent = vec64{}, vec64{}
+	s.plain = false
 	s.ln = &b.n.ln
 	s.barStyle = c.ThemeFor(theme.CompScrollbar).Components.Scrollbar
 	id := b.n.id
@@ -421,7 +427,10 @@ func (s *ScrollBox) Offset() (x, y float64) {
 
 // PaintedOffset returns the logical scroll offset used by the last paint.
 // It stays at that position until scheduled scrolling is drawn.
-func (s *ScrollBox) PaintedOffset() (x, y float64) { return s.s.painted.X, s.s.painted.Y }
+func (s *ScrollBox) PaintedOffset() (x, y float64) {
+	s.c.readInput(readScroll)
+	return s.s.painted.X, s.s.painted.Y
+}
 
 // MaxOffset returns the maximum logical offsets measured by the last
 // paint. Subtract PaintedOffset from it to get the remaining scroll range.

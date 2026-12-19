@@ -167,9 +167,6 @@ type tblFrame struct {
 	linked  bool         // tree selection with parent/child linkage
 	treePar map[int]int  // tree node → parent (linked selection)
 	half    map[int]bool // half-checked tree nodes
-	headY   float32      // sticky header shift
-	footY   float32      // sticky summary shift (<= 0)
-	stickyS *scrollState // container of a sticky table
 
 	byKey bool // the selection change comes from the keyboard (no Shift range)
 
@@ -996,7 +993,6 @@ func (f *tblFrame) build() {
 	f.keys()
 	f.pendingReveal()
 	f.frameN = frame.n
-	f.stickyShift(frame.n)
 	c.inlineBody(frame.n, func() {
 		if t.sticky {
 			// The header paints above the rows it covers: build it last,
@@ -1267,45 +1263,30 @@ func (f *tblFrame) fixedShadow(l *paint.List, x, y, h float32, right bool) {
 	l.Pop()
 }
 
-// stickyShift computes the sticky header and summary offsets from the
-// table's rect in its scroll container (last paint, corrected by the
-// scrolling since).
-func (f *tblFrame) stickyShift(frame *node) {
+// stickyOffsets uses this frame's solved boxes and scroll translations.
+func (f *tblFrame) stickyOffsets() (header, footer float32) {
 	t, c := f.t, f.c
-	f.headY, f.footY = 0, 0
-	if !t.sticky && !t.stickySum {
-		return
-	}
-	cid := t.stickyIn
-	var s *scrollState
-	if cid != 0 {
-		s = scrollStateOf(c, cid)
-	} else if p := scrollAncestor(frame); p != nil {
-		cid, s = p.id, p.scroll
-	}
-	f.stickyS = s
-	fr, ok := c.rects[frame.id]
-	if !ok {
-		return
-	}
-	v := geom.Rect{W: c.Size().W, H: c.Size().H}
-	if cid != 0 {
-		if v, ok = c.rects[cid]; !ok {
-			return
+	view := geom.Rect{W: c.size.W, H: c.size.H}
+	if t.stickyIn != 0 {
+		view = c.nextRects[t.stickyIn]
+		if view.Empty() {
+			view = c.rects[t.stickyIn]
 		}
+		if view.Empty() {
+			return 0, 0
+		}
+	} else if parent := scrollAncestor(f.frameN); parent != nil {
+		view = parent.abs
 	}
-	dy := float32(0)
-	if s != nil {
-		dy = float32(max(0, min(s.off.Y, s.maxY())) - s.painted.Y)
-	}
-	top, bot := fr.Y-dy, fr.Bottom()-dy
-	room := max(0, fr.H-f.hh*float32(f.depth)-f.rh*float32(len(t.summary)))
+	frame := f.frameN.abs
+	room := max(0, frame.H-f.hh*float32(f.depth)-f.rh*float32(len(t.summary)))
 	if t.sticky {
-		f.headY = max(0, min(v.Y+t.stickyTop-top, room))
+		header = max(0, min(view.Y+t.stickyTop-frame.Y, room))
 	}
 	if t.stickySum && len(t.summary) > 0 {
-		f.footY = min(0, max(v.Bottom()-t.stickyBot-bot, -room))
+		footer = min(0, max(view.Bottom()-t.stickyBot-frame.Bottom(), -room))
 	}
+	return header, footer
 }
 
 // textCell draws single-line text with ellipsis inside r (padding applied

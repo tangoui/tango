@@ -1143,6 +1143,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	rr := n.ln.Rect
 	r := geom.Rect{X: rr.X + ox, Y: rr.Y + oy, W: rr.W, H: rr.H}
+	if n.paintOffsetY != nil {
+		r.Y += n.paintOffsetY()
+	}
 	n.abs = r
 	if c.runner != nil && (n.xf != nil || n.opacity > 0) {
 		c.runner.animationCandidate = true
@@ -1351,6 +1354,9 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 	for _, k := range n.kids {
 		kr := k.ln.Rect
 		kr = geom.Rect{X: kr.X + r.X - sx, Y: kr.Y + r.Y - sy, W: kr.W, H: kr.H}
+		if k.paintOffsetY != nil {
+			kr.Y += k.paintOffsetY()
+		}
 		k.abs = kr
 		if k.xf != nil {
 			c.paintSubtrees.cullSafe = false

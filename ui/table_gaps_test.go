@@ -309,6 +309,11 @@ func TestStickyScrollRetainsLayout(t *testing.T) {
 	if err := r.Frame(); err != nil {
 		t.Fatal(err)
 	}
+	for range 3 {
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before := *builds
 	stop := flexbox.StartFlexCallCount()
 	r.HandleEvent(input.Scroll{Pos: pos, DY: 120})
@@ -317,7 +322,7 @@ func TestStickyScrollRetainsLayout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *builds-before != 1 || calls != 2 {
+	if *builds-before != 0 || calls != 0 {
 		t.Fatalf("sticky scroll: %d rebuilds, %d flex calls", *builds-before, calls)
 	}
 }
