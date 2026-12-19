@@ -401,7 +401,7 @@ func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
 	navScrollStep(c, id)
 	c.dragScrollbars(id, s)
 	c.touchScroll(b, s) // scroll_touch.go
-	b.n.over = func(l *paint.List, r geom.Rect) { c.paintScrollbars(l, id, s, r) }
+	b.n.over = (scrollBarPainter{c, id, s}).paint
 	c.inlineBody(b.n, fn)
 	return &ScrollBox{Box: b, s: s}
 }
@@ -620,6 +620,16 @@ func (c *Context) dragScrollbars(id ID, s *scrollState) {
 // paintScrollbars draws the overlay scrollbars: shown while the pointer is
 // over the area (or always), wider and darker while the pointer is on the
 // bar strip or dragging.
+type scrollBarPainter struct {
+	context *Context
+	id      ID
+	state   *scrollState
+}
+
+func (p scrollBarPainter) paint(list *paint.List, rect geom.Rect) {
+	p.context.paintScrollbars(list, p.id, p.state, rect)
+}
+
 func (c *Context) paintScrollbars(l *paint.List, id ID, s *scrollState, r geom.Rect) {
 	th := c.Theme
 	bar, onBar := c.scrollbarAt(c.pointer)

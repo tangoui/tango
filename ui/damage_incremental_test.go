@@ -37,7 +37,7 @@ func TestIncrementalDamageCoversFingerprint(t *testing.T) {
 	for frame := range 200 {
 		i := random.IntN(boxes)
 		previous := slices.Clone(h.r.c.fp.prev)
-		previousOps := slices.Clone(h.r.paintBuffer.work)
+		previousOps := slices.Clone(h.r.List().Ops)
 		colors[i].Set(uint8(frame + 71))
 		if !h.frame() {
 			t.Fatalf("frame %d did not exercise the partial renderer", frame)
@@ -47,7 +47,7 @@ func TestIncrementalDamageCoversFingerprint(t *testing.T) {
 			cur:  slices.Clone(h.r.c.fp.prev),
 			prev: previous, prevOps: previousOps,
 		}}
-		want, ok := reference.fingerprintDamage(nil, h.r.paintBuffer.work, true)
+		want, ok := reference.fingerprintDamage(nil, h.r.List().Ops, true)
 		if !ok || len(want) == 0 {
 			t.Fatalf("reference frame %d did not find damage: %v (ordered=%v)", frame, want, ok)
 		}

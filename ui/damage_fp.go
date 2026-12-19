@@ -105,10 +105,8 @@ type fpState struct {
 	unknown       uint64 // makes unhashable ops differ every time
 }
 
-// fpBegin starts the records of a frame and returns the ops slice the frame
-// should record into: the one of the frame before last (the last frame's
-// stays in prevOps).
-func (s *fpState) fpBegin(last []paint.Op) []paint.Op {
+// fpBegin starts a frame with the previous renderer buffer still readable.
+func (s *fpState) fpBegin(last []paint.Op) {
 	s.cur = s.cur[:0]
 	s.frameFlags = 0
 	s.frameReady = true
@@ -116,9 +114,7 @@ func (s *fpState) fpBegin(last []paint.Op) []paint.Op {
 	s.paintEnd = 0
 	s.ownedImages = s.ownedImages[:0]
 	s.parent = -1
-	ops := s.prevOps[:0]
 	s.prevOps = last
-	return ops
 }
 
 // fpEnd ends a frame: its records become the baseline of the next one.
@@ -172,19 +168,22 @@ func (s *fpState) hash(recs []fpNode, ops []paint.Op) {
 	for i := range recs {
 		rec := &recs[i]
 		rec.setInheritance(recs)
-		s.hashNode(rec, ops)
+		s.hashNode(rec, paintCommands{recorded: ops})
 	}
 }
 
 // hashNode visits only the two spans contributed by this node.
-func (s *fpState) hashNode(rec *fpNode, ops []paint.Op) {
+func (s *fpState) hashNode(rec *fpNode, ops paintCommands) {
 	m := geom.Identity()
 	if rec.xfOn {
 		m = rec.xf
 	}
 	h := fpMix(fpMix(fpSeed, rec.inh), fpPair(rec.rect.W, rec.rect.H))
 	s.stack = append(s.stack[:0], m)
-	h, bounds := s.scan(rec, ops[rec.a0:rec.a1], h, geom.Rect{})
+	var bounds geom.Rect
+	ops.visit(int(rec.a0), int(rec.a1), func(span []paint.Op) {
+		h, bounds = s.scan(rec, span, h, bounds)
+	})
 	// Only paintNode's own clip and opacity may span the children.
 	wantDepth := 1
 	if rec.clips {
@@ -197,14 +196,16 @@ func (s *fpState) hashNode(rec *fpNode, ops []paint.Op) {
 	// The two ranges surround the children. A draw moving across
 	// that boundary can change which pixels are visible.
 	h = fpMix(h, uint64(rec.a1-rec.a0))
-	h, bounds = s.scan(rec, ops[rec.b0:rec.b1], h, bounds)
+	ops.visit(int(rec.b0), int(rec.b1), func(span []paint.Op) {
+		h, bounds = s.scan(rec, span, h, bounds)
+	})
 	s.unbounded = s.unbounded || len(s.stack) != 1
 	rec.sum = h
 	rec.vis = bounds.Intersect(rec.clip)
 	rec.hashed = true
 }
 
-func (s *fpState) ensureNodeBounds(rec *fpNode, ops []paint.Op) {
+func (s *fpState) ensureNodeBounds(rec *fpNode, ops paintCommands) {
 	if !rec.hashed {
 		s.hashNode(rec, ops)
 	}
@@ -373,13 +374,13 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 	if strict && (s.unbounded || s.prevUnbounded) {
 		return dam, false
 	}
-	return c.damageFromRecords(dam, ops, inferred, false)
+	return c.damageFromRecords(dam, paintCommands{recorded: ops}, inferred, false)
 }
 
 // damageFromRecords matches records by paint order and by ID when the order
 // changes. Incremental frames scan draw operations only for new, edited,
 // moved or removed records.
-func (c *Context) damageFromRecords(dam []geom.Rect, ops []paint.Op, inferred, incremental bool) ([]geom.Rect, bool) {
+func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred, incremental bool) ([]geom.Rect, bool) {
 	s := &c.fp
 	strict := inferred || c.runner != nil && c.runner.cpu != nil
 	cur, prev := s.cur, s.prev
@@ -472,7 +473,7 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops []paint.Op, inferred, i
 				continue
 			}
 			s.ensureNodeBounds(cr, ops)
-			s.ensureNodeBounds(pr, s.prevOps)
+			s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps})
 		}
 		if cr.self {
 			continue // declares its own damage
@@ -515,7 +516,7 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops []paint.Op, inferred, i
 		if !used[j] {
 			pr := &prev[j] // vanished
 			if incremental {
-				s.ensureNodeBounds(pr, s.prevOps)
+				s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps})
 			}
 			old := pr.damageBounds(inferred)
 			dam = append(dam, old)

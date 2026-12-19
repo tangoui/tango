@@ -88,7 +88,7 @@ func (r *Runner) preparePaintShadow() {
 	}()
 
 	c.paintShadow = paintShadow{
-		active: true, primary: r.list.Ops,
+		active: true, primary: c.paintCommands(r.list.Ops).snapshot(),
 		source: make(map[*node]fpNode, len(saved.fp.cur)),
 	}
 	for _, rec := range saved.fp.cur {
@@ -131,7 +131,7 @@ func (r *Runner) preparePaintShadow() {
 	}
 	c.paintShadow.list = list.Ops
 	c.paintShadow.records = fpState{
-		cur: c.fp.cur, prev: slices.Clone(saved.fp.prev), prevOps: saved.fp.prevOps,
+		cur: c.fp.cur, prev: slices.Clone(saved.fp.prev), prevOps: slices.Clone(saved.fp.prevOps),
 	}
 }
 

@@ -332,8 +332,8 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		return nil
 	}
 	if !maps.Equal(oldOverlays, s.overlays) {
-		dam = c.overlayDamage(dam, c.fp.prev, c.fp.prevOps, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
-		dam = c.overlayDamage(dam, c.fp.cur, r.list.Ops, s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
+		dam = c.overlayDamage(dam, c.fp.prev, paintCommands{recorded: c.fp.prevOps}, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
+		dam = c.overlayDamage(dam, c.fp.cur, c.paintCommands(r.list.Ops), s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
 	}
 	c.fp.fpEnd(false)
 	if shifted {
@@ -346,14 +346,14 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		r.list.Damage(d)
 	}
 	if blur {
-		c.fp.addRetainedBlurDamage(&r.list, scale)
+		c.fp.addRetainedBlurDamage(&r.list, c.paintCommands(r.list.Ops), scale)
 	}
-	return dirtyRects(&r.list, scale, r.renderSize)
+	return dirtyPaintRects(c.paintCommands(r.list.Ops), scale, r.renderSize)
 }
 
 // overlayDamage covers the painted subtree on open, close and move, even
 // for nodes that declare their own smaller repaint during ordinary frames.
-func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, ops []paint.Op, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
+func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, ops paintCommands, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
 	var changed bool
 	for i := range records {
 		rec := &records[i]
@@ -781,7 +781,7 @@ func damagePixels(r geom.Rect, scale float32) image.Rectangle {
 
 // dirtyRects maps every hint of l through its transform stack to device
 // pixels (rounded outwards, clipped to the frame).
-func dirtyRects(l *paint.List, scale float32, size geom.Size) []image.Rectangle {
+func dirtyPaintRects(commands paintCommands, scale float32, size geom.Size) []image.Rectangle {
 	bounds := image.Rect(0, 0, int(math.Ceil(float64(size.W*scale))), int(math.Ceil(float64(size.H*scale))))
 	stack := []geom.Affine{geom.Identity()}
 	var out []image.Rectangle
@@ -792,22 +792,24 @@ func dirtyRects(l *paint.List, scale float32, size geom.Size) []image.Rectangle 
 			out = append(out, ir)
 		}
 	}
-	for _, op := range l.Ops {
-		switch o := op.(type) {
-		case paint.PushTransform:
-			stack = append(stack, stack[len(stack)-1].Mul(o.M))
-		case paint.PushClip, paint.PushOpacity:
-			stack = append(stack, stack[len(stack)-1])
-		case paint.Pop:
-			if len(stack) > 1 {
-				stack = stack[:len(stack)-1]
+	commands.visit(0, commands.len(), func(span []paint.Op) {
+		for _, op := range span {
+			switch o := op.(type) {
+			case paint.PushTransform:
+				stack = append(stack, stack[len(stack)-1].Mul(o.M))
+			case paint.PushClip, paint.PushOpacity:
+				stack = append(stack, stack[len(stack)-1])
+			case paint.Pop:
+				if len(stack) > 1 {
+					stack = stack[:len(stack)-1]
+				}
+			case paint.Damage:
+				add(o.Rect)
+			case paint.ScrollRegion:
+				add(o.Rect)
 			}
-		case paint.Damage:
-			add(o.Rect)
-		case paint.ScrollRegion:
-			add(o.Rect)
 		}
-	}
+	})
 	return out
 }
 

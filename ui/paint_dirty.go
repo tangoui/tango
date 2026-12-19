@@ -185,6 +185,9 @@ func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
 	if c.shadowPainter(n, list, r, vis, false) {
 		return
 	}
+	if c.paintSubtrees.omitted != 0 && n.paintKey == nil && (n.paintClipped != nil || !appendOnlyPainter(n.paint, boxPaintCode)) {
+		c.materializePaintPrefix(list)
+	}
 	c.beginNodePaint(n)
 	c.painting = n
 	if n.paint != nil {
@@ -199,6 +202,9 @@ func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
 func (c *Context) runPaintOver(n *node, list *paint.List, r geom.Rect) {
 	if c.shadowPainter(n, list, r, geom.Rect{}, true) {
 		return
+	}
+	if c.paintSubtrees.omitted != 0 && n.paintKey == nil && !appendOnlyPainter(n.over, scrollPaintCode) {
+		c.materializePaintPrefix(list)
 	}
 	c.painting = n
 	n.over(list, r)

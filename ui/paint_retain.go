@@ -19,57 +19,60 @@ type paintListBuffer struct {
 	overwrites, splices, movedBytes int
 }
 
-// commit keeps the renderer's contiguous backing buffer across frames. The
-// fingerprint code continues to own its separate pair of working lists.
+// commit patches the retained list after damage has read the old spans.
 func (b *paintListBuffer) commit(ops []paint.Op, kept []retainedOps) []paint.Op {
 	b.work = ops
 	b.overwrites, b.splices, b.movedBytes = 0, 0, 0
 	if b.ops == nil {
-		// Leave room for the first frame's subsequent damage hints.
 		b.ops = make([]paint.Op, 0, len(ops)+8)
 	}
-	// A reordered group cannot anchor an in-place patch. Rebuild that
-	// frame's buffer in paint order.
-	var oldEnd, newEnd int
+	var oldEnd int
 	for _, span := range kept {
-		if span.old.lo < oldEnd || span.old.hi > len(b.ops) ||
-			span.next.lo < newEnd || span.next.hi > len(ops) {
+		if span.old.lo < oldEnd {
+			// Reordering spans can overwrite a future source.
+			ops = (paintCommands{ops, b.ops, kept}).snapshot()
 			kept = nil
 			break
 		}
-		oldEnd, newEnd = span.old.hi, span.next.hi
+		oldEnd = span.old.hi
 	}
-	oldEnd, newEnd = len(b.ops), len(ops)
-	// Work backwards so an earlier old index stays valid after a splice.
+	oldEnd, newEnd := len(b.ops), len(ops)
 	for i := len(kept) - 1; i >= 0; i-- {
 		span := kept[i]
-		b.replace(span.old.hi, oldEnd, ops[span.next.hi:newEnd])
-		oldEnd, newEnd = span.old.lo, span.next.lo
+		b.replace(span.old.hi, oldEnd, ops[span.recordedAt:newEnd])
+		oldEnd, newEnd = span.old.lo, span.recordedAt
 	}
 	b.replace(0, oldEnd, ops[:newEnd])
 	return b.ops
 }
 
 type retainedOps struct {
-	old, next paintRange
+	old             paintRange
+	end, recordedAt int
 }
 
 func (c *Context) appendKeptOps(list *paint.List, lo, hi int32) {
+	if c.paintSubtrees.recordWholeList {
+		list.Ops = append(list.Ops, c.fp.prevOps[lo:hi]...)
+		return
+	}
 	if lo == hi {
 		return
 	}
-	old := paintRange{int(lo), int(hi)}
-	at := len(list.Ops)
-	list.Ops = append(list.Ops, c.fp.prevOps[lo:hi]...)
-	kept := &c.paintSubtrees.kept
-	if count := len(*kept); count != 0 {
-		prior := &(*kept)[count-1]
-		if prior.old.hi == old.lo && prior.next.hi == at {
-			prior.old.hi, prior.next.hi = old.hi, len(list.Ops)
+	s := &c.paintSubtrees
+	s.omitted += int(hi - lo)
+	span := retainedOps{
+		old: paintRange{int(lo), int(hi)},
+		end: len(list.Ops) + s.omitted, recordedAt: len(list.Ops),
+	}
+	if count := len(s.kept); count != 0 {
+		prior := &s.kept[count-1]
+		if prior.old.hi == span.old.lo && prior.recordedAt == span.recordedAt {
+			prior.old.hi, prior.end = span.old.hi, span.end
 			return
 		}
 	}
-	*kept = append(*kept, retainedOps{old, paintRange{at, len(list.Ops)}})
+	s.kept = append(s.kept, span)
 }
 
 func (b *paintListBuffer) replace(from, to int, ops []paint.Op) {
@@ -144,6 +147,8 @@ type paintOwnerEntry struct {
 }
 
 type paintSubtrees struct {
+	recordWholeList                   bool
+	omitted                           int
 	nextRectTail, currentRectTail     uint64
 	preserveTail                      bool
 	tail, previousTail                culledPaintTail
@@ -159,6 +164,8 @@ type paintSubtrees struct {
 func (s *paintSubtrees) begin(owned bool) {
 	s.owned, s.priorOwned = owned, s.owned
 	s.kept = s.kept[:0]
+	s.omitted = 0
+	s.recordWholeList = false
 	s.tail, s.previousTail = s.previousTail.empty(), s.tail
 	clear(s.cullScrolls)
 	s.cullScrolls = s.cullScrolls[:0]
@@ -258,7 +265,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	focusDelta := len(c.nextFocus) - span.focus.lo
 	rectDelta := len(s.rects) - span.rects.lo
 	ownerDelta := len(s.owners) - span.owners.lo
-	opDelta := int32(len(list.Ops)) - last.a0
+	opDelta := int32(c.paintCommandCount(list)) - last.a0
 	fpDelta := int32(len(c.fp.cur)) - index.index
 	c.appendKeptOps(list, last.a0, last.b1)
 	c.nextHits = append(c.nextHits, c.hits[span.hits.lo:span.hits.hi]...)

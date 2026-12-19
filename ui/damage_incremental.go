@@ -23,35 +23,39 @@ func (s *fpState) damageFlags(ops []paint.Op) (hints, unsafe, blur bool) {
 	return s.frameFlags&damageHints != 0, s.frameFlags&damageUnsafe != 0, s.frameFlags&damageBlur != 0
 }
 
-func (s *fpState) classifyNode(index int32, ops []paint.Op) {
+func (s *fpState) classifyNode(index int32, ops paintCommands) {
 	rec := &s.cur[index]
 	var depth int
 	var flags damageOpFlags
 	classify := func(start, end int32) {
-		for at := start; at < end; at++ {
-			switch ops[at].(type) {
-			case paint.Damage, paint.ScrollRegion:
-				flags |= damageHints
-			case paint.BackdropBlur:
-				flags |= damageBlur | damageUnsafe
-			case paint.Image:
-				if _, found := slices.BinarySearch(s.ownedImages, int(at)); !found {
+		at := int(start)
+		ops.visit(at, int(end), func(span []paint.Op) {
+			for _, op := range span {
+				switch op.(type) {
+				case paint.Damage, paint.ScrollRegion:
+					flags |= damageHints
+				case paint.BackdropBlur:
+					flags |= damageBlur | damageUnsafe
+				case paint.Image:
+					if _, found := slices.BinarySearch(s.ownedImages, at); !found {
+						flags |= damageUnsafe
+					}
+				case paint.PushClip, paint.PushTransform, paint.PushOpacity:
+					depth++
+				case paint.Pop:
+					if depth == 0 {
+						flags |= damageUnbounded
+					} else {
+						depth--
+					}
+				case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath,
+					paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text:
+				default:
 					flags |= damageUnsafe
 				}
-			case paint.PushClip, paint.PushTransform, paint.PushOpacity:
-				depth++
-			case paint.Pop:
-				if depth == 0 {
-					flags |= damageUnbounded
-				} else {
-					depth--
-				}
-			case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath,
-				paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text:
-			default:
-				flags |= damageUnsafe
+				at++
 			}
-		}
+		})
 	}
 	classify(rec.a0, rec.a1)
 	wantDepth := 0
@@ -84,17 +88,20 @@ func (c *Context) incrementalDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 	if !c.fp.frameReady {
 		return c.fingerprintDamage(dam, ops, inferred)
 	}
-	return c.damageFromRecords(dam, ops, inferred, true)
+	return c.damageFromRecords(dam, c.paintCommands(ops), inferred, true)
 }
 
 // addRetainedBlurDamage reads only records that emitted hints or backdrop
 // filters. A custom group open across child painters needs the full stack.
-func (s *fpState) addRetainedBlurDamage(l *paint.List, scale float32) {
+func (s *fpState) addRetainedBlurDamage(l *paint.List, commands paintCommands, scale float32) {
 	if !s.frameReady || s.frameFlags&damageUnbounded != 0 {
-		addBlurDamage(l, scale)
+		geometry := blurDamageGeometry{stack: []geom.Affine{geom.Identity()}}
+		commands.visit(0, commands.len(), func(span []paint.Op) { geometry.scan(span, scale) })
+		geometry.appendDamage(l)
 		return
 	}
 	var geometry blurDamageGeometry
+	scan := func(span []paint.Op) { geometry.scan(span, scale) }
 	for _, index := range s.hintRecords {
 		rec := &s.prev[index]
 		m := geom.Identity()
@@ -102,10 +109,10 @@ func (s *fpState) addRetainedBlurDamage(l *paint.List, scale float32) {
 			m = rec.xf
 		}
 		geometry.stack = append(geometry.stack[:0], m)
-		geometry.scan(l.Ops[rec.a0:rec.a1], scale)
-		geometry.scan(l.Ops[rec.b0:rec.b1], scale)
+		commands.visit(int(rec.a0), int(rec.a1), scan)
+		commands.visit(int(rec.b0), int(rec.b1), scan)
 	}
 	geometry.stack = append(geometry.stack[:0], geom.Identity())
-	geometry.scan(l.Ops[s.paintEnd:], scale)
+	commands.visit(s.paintEnd, commands.len(), scan)
 	geometry.appendDamage(l)
 }

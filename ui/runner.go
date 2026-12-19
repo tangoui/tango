@@ -982,7 +982,9 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.paintSubtrees.begin(c.owner != nil)
 	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
-	r.list.Ops = c.fp.fpBegin(r.paintBuffer.work)
+	c.fp.fpBegin(r.paintBuffer.ops)
+	clear(r.paintBuffer.work)
+	r.list.Ops = r.paintBuffer.work[:0]
 	r.list.Background = c.Theme.BgLayout
 	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
@@ -1038,7 +1040,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
 	}
 	listNS += r.layoutStamp() - paintAt
-	c.fp.paintEnd = len(r.list.Ops)
+	c.fp.paintEnd = c.paintCommandCount(&r.list)
 	if r.measureLayout != nil {
 		*r.measureLayout += layoutNS
 	}
@@ -1100,7 +1102,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
 	last, retained := c.priorPaint(n, l, n.retainedPaint)
-	fi := c.fpOpen(n, r, clip, len(l.Ops))
+	fi := c.fpOpen(n, r, clip, c.paintCommandCount(l))
 	n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: fi}
 	if n.opacity > 0 {
 		l.Opacity(n.opacity)
@@ -1139,7 +1141,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: len(c.nextHits) - 1})
 	}
 	ti := len(c.scrollTargets) - 1
-	c.fp.cur[fi].a1 = int32(len(l.Ops))
+	c.fp.cur[fi].a1 = int32(c.paintCommandCount(l))
 	parent := c.fp.parent
 	c.fp.parent = fi
 	oldOpacity := c.paintOpacity
@@ -1159,7 +1161,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	c.paintOpacity = oldOpacity
 	c.fp.parent = parent
-	c.fp.cur[fi].b0 = int32(len(l.Ops))
+	c.fp.cur[fi].b0 = int32(c.paintCommandCount(l))
 	if n.scroll != nil {
 		c.scrollTargets[ti].to = len(c.nextHits)
 	}
@@ -1180,11 +1182,11 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		l.Pop()
 	}
 	fr := &c.fp.cur[fi]
-	fr.b1, fr.self = int32(len(l.Ops)), self || c.shadowPaintDeclared(n)
+	fr.b1, fr.self = int32(c.paintCommandCount(l)), self || c.shadowPaintDeclared(n)
 	if deps := c.paintDeps[n]; deps != nil {
 		fr.paintEffects = deps.effect || deps.input != 0
 	}
-	c.fp.classifyNode(fi, l.Ops)
+	c.fp.classifyNode(fi, c.paintCommands(l.Ops))
 	fr.subtree = c.closePaintSpan(span, n, fr)
 }
 
