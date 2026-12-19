@@ -978,6 +978,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.paintFrameBegun = false
 	c.frameSeq++
+	c.beginPaintRectMap(r.layoutFull)
 	c.paintSubtrees.begin(c.owner != nil)
 	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
@@ -986,7 +987,6 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
 	c.nextHits = c.nextHits[:0]
-	clear(c.nextRects)
 	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
 	clear(c.owner)
@@ -1000,7 +1000,10 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.syncLayoutSubtrees()
 	}
 	layoutRoot := func() {
-		c.solveFrameBox(c.root, c.size.W, c.size.H)
+		arranged := c.solveFrameBox(c.root, c.size.W, c.size.H)
+		if !c.checkingLayoutShadow() {
+			c.paintSubtrees.rootArranged = arranged
+		}
 		c.runAfterLayout(c.root)
 	}
 	layoutRoot()
@@ -1083,6 +1086,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		// semantics tree is built from them, so content nested inside a
 		// box scrolled or clipped out of view stays reachable (Offscreen)
 		// for screen readers, not only the box's direct children.
+		c.paintSubtrees.cullSafe = true
 		c.recordRects(n, r)
 		if c.keepFocusIn > 0 {
 			c.keepFocusables(n, layer)
@@ -1146,8 +1150,12 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 			c.paintOpacity *= n.opacity
 		}
 	}
-	for _, k := range n.kids {
-		c.paintNode(l, k, r.X-sx, r.Y-sy, childClip, layer)
+	if n == c.root {
+		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)
+	} else {
+		for _, k := range n.kids {
+			c.paintNode(l, k, r.X-sx, r.Y-sy, childClip, layer)
+		}
 	}
 	c.paintOpacity = oldOpacity
 	c.fp.parent = parent
@@ -1245,6 +1253,7 @@ func (c *Context) keepFocusables(n *node, layer int) {
 func (c *Context) recordRects(n *node, r geom.Rect) {
 	var sx, sy float32
 	if s := n.scroll; s != nil {
+		c.paintSubtrees.cullScrolls = append(c.paintSubtrees.cullScrolls, culledScrollInput{s, s.off, s.base, s.extent, s.kbPad})
 		sx, sy = s.shift(r.Size(), n.ln.Content)
 	}
 	for _, k := range n.kids {
@@ -1252,6 +1261,7 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 		kr = geom.Rect{X: kr.X + r.X - sx, Y: kr.Y + r.Y - sy, W: kr.W, H: kr.H}
 		k.abs = kr
 		if k.xf != nil {
+			c.paintSubtrees.cullSafe = false
 			if xf := k.xf(kr); !xf.IsIdentity() {
 				if _, ok := xf.Invert(); !ok {
 					continue // collapsed: paint skips it too
@@ -1278,6 +1288,7 @@ func (r *Runner) afterFrame() {
 	r.hitScale = r.uiScale
 	c.hits, c.nextHits = c.nextHits, c.hits
 	c.rects, c.nextRects = c.nextRects, c.rects
+	c.paintSubtrees.currentRectTail, c.paintSubtrees.nextRectTail = c.paintSubtrees.nextRectTail, c.paintSubtrees.currentRectTail
 	c.focusOrder, c.nextFocusOrder = c.nextFocusOrder, c.focusOrder
 	c.prevScroll, c.scrollTargets = c.scrollTargets, c.prevScroll[:0]
 	c.overlayLayer, c.nextOverlayLayer = c.nextOverlayLayer, c.overlayLayer

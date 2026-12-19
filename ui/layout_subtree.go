@@ -118,13 +118,13 @@ func (c *Context) fullFrameLayout() bool {
 	return c.checkingLayoutShadow() || c.runner != nil && c.runner.layoutFull
 }
 
-func (c *Context) solveFrameBox(n *node, w, h float32) {
+func (c *Context) solveFrameBox(n *node, w, h float32) bool {
 	ln := c.layoutBoxNode(n)
 	if c.fullFrameLayout() {
 		flexbox.Solve(ln, w, h)
-	} else {
-		flexbox.SolveIncremental(ln, w, h)
+		return true
 	}
+	return flexbox.SolveIncremental(ln, w, h)
 }
 
 func (c *Context) solveFrameBoxAt(n *node, w, h float32, fw, fh bool) geom.Size {

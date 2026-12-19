@@ -4,14 +4,16 @@ import "github.com/tangoui/tango/ui/geom"
 
 // SolveIncremental lays out a root with a definite size, preserving clean
 // subtrees. Use SetStyle, SetChildren and MarkDirty to record input changes.
-func SolveIncremental(root *Node, w, h float32) {
+func SolveIncremental(root *Node, w, h float32) (rootArranged bool) {
 	if !root.arranged {
 		Solve(root, w, h)
-		return
+		return true
 	}
 	settle(root)
 	root.Rect = geom.Rect{W: w, H: h}
+	rootArranged = root.dirtySelf || !sameSize(root.lastSize, geom.Size{W: w, H: h})
 	incrementalPass.arrange(root, w, h)
+	return rootArranged
 }
 
 // SolveAtIncremental is the incremental counterpart to SolveAt.

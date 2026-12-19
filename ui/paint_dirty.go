@@ -61,7 +61,7 @@ func (c *Context) paintTransform() geom.Affine {
 }
 
 func (c *Context) markPaintDirty(n *node) {
-	if n != nil && !n.paintDirty {
+	if !c.inFullLayoutFrame && n != nil && !n.paintDirty {
 		n.paintDirty = true
 		c.notePaintBranch(n)
 		c.paintMarked = append(c.paintMarked, n)
@@ -70,6 +70,7 @@ func (c *Context) markPaintDirty(n *node) {
 
 func (c *Context) beginPaintFrame(clockChanged bool) {
 	c.paintEpoch++
+	c.paintSubtrees.tailDirty = false
 	for _, n := range c.paintMarked {
 		n.paintDirty = false
 	}
@@ -92,13 +93,17 @@ func (c *Context) preparePaint(n *node, touch layoutTouch) {
 			n.paintKey = key()
 		}
 	}
-	if touch.rebuilt && (n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
+	if !c.inFullLayoutFrame && touch.rebuilt && (n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
 		c.markPaintDirty(n)
 	}
 }
 
 func (c *Context) updatePaintGeometry(n *node, rect, clip geom.Rect, layer int) {
 	g := paintGeometry{rect, clip, c.paintTransform(), c.paintOpacity, layer, true}
+	if c.inFullLayoutFrame {
+		n.paintGeometry = g
+		return
+	}
 	if !g.equal(n.paintGeometry) {
 		c.markPaintDirty(n)
 		n.paintGeometry = g
