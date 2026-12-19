@@ -30,6 +30,7 @@ type scrollLayer struct {
 	shifts             int
 	first, last        int
 	eligible           bool
+	output             bool
 	ink                map[ID]scrollLayerInk
 }
 
@@ -281,6 +282,51 @@ func stablePaintRounding(n *node, old, next geom.Rect, delta geom.Point) bool {
 	return true
 }
 
+// selectRenderLayers separates paint reuse from renderer retention. A nested
+// viewport spanning its ancestor's width shares the same vertical clipping
+// boundary as it scrolls through the ancestor (for example a sticky Table's
+// tbody). Retaining both causes repeated container insertion and removal.
+// The kind-aware backends use the ordinary list for that combination. CPU
+// also cannot copy overlapping scroll layers independently in its main image.
+func (r *Runner) selectRenderLayers() {
+	layers := r.scrollPaint.frame.layers
+	renderer, ok := r.renderer.(paint.LayerRenderer)
+	if !ok || !renderer.SupportsLayers() {
+		return
+	}
+	kinds, perKind := r.renderer.(paint.LayerKindRenderer)
+	for i := range layers {
+		layer := &layers[i]
+		layer.output = layer.eligible && (!perKind || kinds.SupportsLayerKind(layer.kind))
+	}
+	if !perKind {
+		return
+	}
+	for i := range layers {
+		a := &layers[i]
+		if !a.output {
+			continue
+		}
+		for j := i + 1; j < len(layers); j++ {
+			b := &layers[j]
+			if !b.output {
+				continue
+			}
+			nested := !a.animation && !b.animation && a.begin < b.begin && b.end <= a.end &&
+				a.Viewport.X == b.Viewport.X && a.Viewport.W == b.Viewport.W &&
+				!a.Viewport.Intersect(b.Viewport).Empty()
+			if nested || r.cpu != nil && !a.Viewport.Intersect(b.Viewport).Empty() {
+				if !a.animation {
+					a.output = false
+				}
+				if !b.animation {
+					b.output = false
+				}
+			}
+		}
+	}
+}
+
 func (r *Runner) damageScrollLayers() {
 	s, c := &r.scrollPaint, r.c
 	s.compositeDamage = s.compositeDamage[:0]
@@ -288,11 +334,13 @@ func (r *Runner) damageScrollLayers() {
 		return
 	}
 	var state fpState
-	layerRenderer, supported := r.renderer.(paint.LayerRenderer)
-	layerOutput := supported && layerRenderer.SupportsLayers()
+	r.selectRenderLayers()
 	var visible map[ID]struct{}
-	if layerOutput && len(s.previous) != 0 {
-		visible = make(map[ID]struct{}, len(s.previous))
+	for _, old := range s.previous {
+		if old.output {
+			visible = make(map[ID]struct{}, len(s.previous))
+			break
+		}
 	}
 	commands := c.paintCommands(r.list.Ops)
 	for i := range s.frame.layers {
@@ -301,11 +349,11 @@ func (r *Runner) damageScrollLayers() {
 			continue
 		}
 		old, seen := s.previous[layer.ID]
-		if layerOutput {
+		if layer.output {
 			if visible != nil {
 				visible[layer.ID] = struct{}{}
 			}
-			if !seen || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
+			if !seen || !old.output || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
 				s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
 			}
 		}
@@ -348,9 +396,9 @@ func (r *Runner) damageScrollLayers() {
 			}
 		}
 	}
-	if layerOutput {
+	if visible != nil {
 		for id, old := range s.previous {
-			if _, stillVisible := visible[id]; !stillVisible {
+			if _, stillVisible := visible[id]; old.output && !stillVisible {
 				s.compositeDamage = append(s.compositeDamage, old.Viewport)
 			}
 		}
@@ -395,13 +443,14 @@ func (r *Runner) publishScrollLayers() {
 		s.previous = make(map[ID]scrollLayer, len(s.active))
 	}
 	clear(s.previous)
+	hasOutput := false
 	for _, layer := range s.frame.layers {
 		if layer.eligible {
 			s.previous[layer.ID] = layer
+			hasOutput = hasOutput || layer.output
 		}
 	}
-	renderer, ok := r.renderer.(paint.LayerRenderer)
-	if len(s.active) == 0 || !ok || !renderer.SupportsLayers() {
+	if !hasOutput {
 		clear(s.list.Ops)
 		s.list.Ops = s.list.Ops[:0]
 		return
@@ -411,11 +460,10 @@ func (r *Runner) publishScrollLayers() {
 	list := s.list.Ops[:0]
 	ops := r.list.Ops
 	next := 0
-	kinds, perKind := r.renderer.(paint.LayerKindRenderer)
 	var appendRange func(int, int, geom.Point)
 	appendRange = func(begin, end int, offset geom.Point) {
 		for begin < end {
-			for next < len(s.frame.layers) && (!s.frame.layers[next].eligible || perKind && !kinds.SupportsLayerKind(s.frame.layers[next].kind)) {
+			for next < len(s.frame.layers) && !s.frame.layers[next].output {
 				next++
 			}
 			if next < len(s.frame.layers) {

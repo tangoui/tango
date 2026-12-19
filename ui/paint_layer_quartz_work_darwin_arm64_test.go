@@ -61,3 +61,55 @@ func TestQuartzScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 		root.Send(objc.RegisterName("release"))
 	}
 }
+
+// Recorded per-frame update setters at 2f291bb1, including its two
+// redundant root geometry setters. The wheel trace repeats every 16 frames.
+func TestQuartzStickyScrollKeepsBaselineWork(t *testing.T) {
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	t.Setenv("TANGO_PAINT_SHADOW", "0")
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := purego.Dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer purego.Dlclose(lib)
+	root := objc.ID(objc.GetClass("CALayer")).Send(objc.RegisterName("new"))
+	defer root.Send(objc.RegisterName("release"))
+	renderer, _, err := quartz.NewPresenter(uintptr(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, pos, _ := makeStickyScrollRunner(t, true)
+	r.renderer = renderer
+	r.dmg.started = false
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	scroll := func(i int) {
+		dy := float32(120)
+		if i%16 >= 8 {
+			dy = -dy
+		}
+		r.HandleEvent(input.Scroll{Pos: pos, DY: dy})
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 16 {
+		scroll(i)
+	}
+	scroll(0)
+	scroll(8)
+	baseline := [16]int64{50, 32, 38, 35, 37, 31, 35, 32, 35, 32, 37, 37, 35, 35, 32, 38}
+	for i := range 64 {
+		scroll(i)
+		if r.List() != &r.list {
+			t.Fatal("published redundant nested scroll layers")
+		}
+		got := reflect.ValueOf(renderer).Elem().FieldByName("layerWrites").Int()
+		if got > baseline[i%16] {
+			t.Fatalf("frame %d setters=%d exceed baseline %d", i, got, baseline[i%16])
+		}
+	}
+}

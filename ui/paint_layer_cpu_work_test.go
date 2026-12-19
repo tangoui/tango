@@ -120,3 +120,38 @@ func TestCPUScrollLayerRealFontWork(t *testing.T) {
 	}
 	t.Log("32 real-font frames: 4800 pixels/frame, byte equality")
 }
+
+// The ordinary TableSticky list was replayed once per wheel frame at 2f291bb1.
+// Its two coincident scroll viewports cannot be copied independently in
+// the CPU framebuffer. Publication must preserve the inexpensive flat path.
+func TestCPUStickyScrollKeepsFlatReplay(t *testing.T) {
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	t.Setenv("TANGO_PAINT_SHADOW", "0")
+	cpu := paint.NewCPU()
+	r, pos, _ := makeStickyScrollRunner(t, true)
+	r.renderer, r.cpu = cpu, cpu
+	r.dmg.started = false
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 32 {
+		dy := float32(120)
+		if i%16 >= 8 {
+			dy = -dy
+		}
+		r.HandleEvent(input.Scroll{Pos: pos, DY: dy})
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if len(r.layers()) < 2 {
+			t.Fatalf("fixture lost nested candidates: %+v", r.layers())
+		}
+		if r.renderList() != &r.list {
+			t.Fatal("published redundant nested scroll layers")
+		}
+		commands := reflect.ValueOf(cpu).Elem().FieldByName("repaintCommands").Int()
+		if commands > int64(len(r.list.Ops)) {
+			t.Fatalf("replayed %d commands for %d ordinary ops", commands, len(r.list.Ops))
+		}
+	}
+}
