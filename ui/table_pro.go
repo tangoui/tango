@@ -1023,7 +1023,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 	if st.dragOn {
 		target := -1
 		for i, id := range rowIDs {
-			if r, ok := c.rects[id]; ok && c.pointerPos().Y >= r.Y {
+			if r, ok := c.RectOf(id); ok && c.pointerPos().Y >= r.Y {
 				target = i
 			}
 		}
@@ -1050,7 +1050,7 @@ func (p *ProTableW[T]) columnSettings(anchor ID) {
 			st.dragOn = false
 			c.touch()
 		} else if target < len(rowIDs) {
-			if r, ok := c.rects[rowIDs[target]]; ok {
+			if r, ok := c.RectOf(rowIDs[target]); ok {
 				ov.PaintOver(func(l *paint.List, _ geom.Rect) {
 					l.Fill(geom.Rect{X: r.X + 8, Y: r.Y - 1, W: r.W - 16, H: 2}, geom.Radii{}, th.Primary.Base)
 				})
@@ -1095,7 +1095,7 @@ func (p *ProTableW[T]) settingItem(col ProColumn[T], group int) ID {
 		}
 		Spacer(c)
 		hov := false
-		if r, ok := c.rects[c.cur.id]; ok && r.Contains(c.pointerPos()) && c.pointerIn {
+		if r, ok := c.RectOf(c.cur.id); ok && r.Contains(c.pointerPos()) && c.pointerIn {
 			hov = true
 		}
 		pin := func(label, tip string, ic *icon.Icon, fx string) {

@@ -105,7 +105,7 @@ func (w *ListW) virtItems(sb *ScrollBox, a, b int, after bool, fn func(i int)) {
 			heights.sync(c, id, w.rows, w.n, est+extra)
 			if st.laidOut {
 				for _, item := range st.built {
-					if r, ok := c.rects[item.id]; ok && r.H > 0 {
+					if r, ok := c.RectOf(item.id); ok && r.H > 0 {
 						heights.measure(c, w.rows, item.key, r.H+extra)
 					}
 				}
@@ -206,7 +206,7 @@ func (w *ListW) measure(st *listVirtState, k listVirtKey, m int, est, extra floa
 	}
 	st.laidOut = false
 	for _, bt := range built {
-		r, ok := c.rects[bt.id]
+		r, ok := c.RectOf(bt.id)
 		if !ok || r.H <= 0 {
 			continue
 		}
@@ -344,8 +344,8 @@ func (w *ListW) scrollFull(sb *ScrollBox, a, b int) {
 		c.WakeAt(c.now) // not laid out yet
 		return
 	}
-	vr, ok1 := c.rects[sb.n.id]
-	ir, ok2 := c.rects[rows[u].id]
+	vr, ok1 := c.RectOf(sb.n.id)
+	ir, ok2 := c.RectOf(rows[u].id)
 	if !ok1 || !ok2 {
 		c.WakeAt(c.now)
 		return

@@ -246,7 +246,7 @@ func (w *SenderW) build() {
 	if w.files != nil && len(w.files.Get(w.c)) > 0 {
 		w.buildFiles(th, tk)
 	}
-	wid := c.rects[w.ID()].W
+	wid := c.oldPaintRect(w.ID()).W
 	if wid <= 0 {
 		wid = 200
 	}
@@ -380,7 +380,7 @@ func (w *SenderW) reveal() {
 	}
 	st.lastCur, st.lastLen = e.cur, n
 	wid := float32(200)
-	if r, ok := c.rects[w.ed.id]; ok && r.W > 0 {
+	if r, ok := c.RectOf(w.ed.id); ok && r.W > 0 {
 		wid = r.W
 	}
 	lay := text.Shape(w.val.Peek(), w.font(), text.Options{MaxWidth: wid})

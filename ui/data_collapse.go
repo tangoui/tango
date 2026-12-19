@@ -34,7 +34,7 @@ func collMotion(c *Context, kind string, open bool, fn func(), opts ...layout.Op
 	if a < 1 {
 		outer.Clip()
 		h := float32(0)
-		if r, ok := c.rects[inner.n.id]; ok {
+		if r, ok := c.RectOf(inner.n.id); ok {
 			h = r.H
 		}
 		// Height 0 means "auto" for the solver, so keep a hairline minimum.

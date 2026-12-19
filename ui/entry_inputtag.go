@@ -304,7 +304,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 	// pointer on its row, after it past its middle.
 	best, bestD := -1, float32(0)
 	for i, n := range tags {
-		r, ok := c.rects[n.id]
+		r, ok := c.RectOf(n.id)
 		if !ok {
 			continue
 		}
@@ -325,7 +325,7 @@ func (w *InputTagW) dragTags(st *inputTagState) bool {
 		}
 	}
 	if best >= 0 {
-		r := c.rects[tags[best].id]
+		r := c.oldPaintRect(tags[best].id)
 		st.to = best
 		if c.inline(r).Off(c.pointerPos().X) > r.W/2 {
 			st.to = best + 1

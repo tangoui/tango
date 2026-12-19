@@ -1490,7 +1490,7 @@ func (w *TreeW) dragOver() {
 	d.over = ""
 	rowH, _, _, _ := w.metrics()
 	for k, id := range st.rows {
-		r, ok := c.rects[id]
+		r, ok := c.RectOf(id)
 		if !ok || !r.Contains(c.pointerPos()) || k == d.key {
 			continue
 		}

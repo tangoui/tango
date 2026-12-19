@@ -479,7 +479,7 @@ func (w *SliderW) finish() {
 		return
 	}
 	// Rail presses pick the nearest handle and drag it.
-	tr, ok := c.rects[w.track.id]
+	tr, ok := c.RectOf(w.track.id)
 	if ok && w.ia.PressedNow && tr.Expand(6).Contains(c.pointerPos()) {
 		v := w.fromPoint(tr, c.pointerPos())
 		i := 0

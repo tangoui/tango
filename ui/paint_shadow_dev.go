@@ -99,6 +99,7 @@ func (r *Runner) preparePaintShadow() {
 	c.scrollPaint = &scrollLayerFrame{current: -1}
 	c.nextHits, c.nextFocus, c.ptr.next, c.scrollTargets = nil, nil, nil, nil
 	c.nextRects = make(map[ID]geom.Rect, len(saved.nextRects))
+	c.nextScrollRows = nil
 	if saved.owner != nil {
 		c.owner = make(map[ID]*rscope, len(saved.owner))
 	}
@@ -117,7 +118,7 @@ func (r *Runner) preparePaintShadow() {
 
 	checkPaintOutput("hits", slices.Equal(snapshotArtifacts(saved.hits, saved.nextHits, saved.paintSubtrees.hitRanges), c.nextHits), c.root)
 	checkPaintOutput("focus order", slices.Equal(snapshotArtifacts(saved.focusList, saved.nextFocus, saved.paintSubtrees.focusRanges), c.nextFocus), c.root)
-	checkPaintOutput("semantic rects", maps.Equal(saved.nextRects, c.nextRects), c.root)
+	checkPaintOutput("semantic rects", maps.Equal(saved.nextRects, c.nextRects) && sameScrollRowViews(saved.nextScrollRows, c.nextScrollRows), c.root)
 	checkPaintOutput("pointer regions", slices.Equal(snapshotArtifacts(saved.ptr.regions, saved.ptr.next, saved.paintSubtrees.regionRanges), c.ptr.next), c.root)
 	checkPaintOutput("owners", maps.Equal(saved.owner, c.owner), c.root)
 	checkPaintOutput("scroll targets", slices.Equal(saved.scrollTargets, c.scrollTargets), c.root)

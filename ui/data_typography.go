@@ -53,11 +53,11 @@ func (t *Label) typoButton(st *typoState, key, name string, r geom.Rect) (*node,
 	n := c.add("typo-"+key, "")
 	n.setRole(a11y.RoleButton).setName(name)
 	n.ln.NoStretch = true
-	lr, ok1 := c.rects[t.n.id]
+	lr, ok1 := c.RectOf(t.n.id)
 	var pr geom.Rect
 	ok2 := false
 	if t.n.parent != nil {
-		pr, ok2 = c.rects[t.n.parent.id]
+		pr, ok2 = c.RectOf(t.n.parent.id)
 	}
 	if ok1 && ok2 && !r.Empty() {
 		x := lr.X - pr.X + r.X - st.origin.X

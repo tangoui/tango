@@ -20,19 +20,23 @@ func TestScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
 	t.Setenv("TANGO_PAINT_SHADOW", "0")
 	type work struct {
-		callbacks, commands, pixels int
+		callbacks, commands, pixels, rects, hits int
 	}
 	var expected [32]work
 	for sizeIndex, height := range []int{10_000, 100_000, 1_000_000} {
 		var box *ScrollBox
 		var paints int
+		var offscreen ID
 		device := cpuexec.NewDevice()
 		renderer := gpu.NewRenderer(device)
 		renderer.SetVerify(false)
 		r := NewRunner(func(c *Context) {
 			box = Scroll(c, func() {
-				for range height / 40 {
+				for rowIndex := range height / 40 {
 					row := Div(c, layout.H(40), layout.Shrink(0))
+					if rowIndex == 240 {
+						offscreen = row.ID()
+					}
 					row.n.paintKey, row.n.translationInvariantPaint = true, true
 					row.n.paint = func(l *paint.List, r geom.Rect) {
 						paints++
@@ -51,7 +55,7 @@ func TestScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 		start := time.Now()
 		for frame := range expected {
 			paints = 0
-			box.ScrollTo(0, float64((frame+1)*40))
+			r.HandleEvent(input.Scroll{Pos: geom.Pt(60, 60), DY: 40})
 			if err := r.Frame(); err != nil {
 				t.Fatal(err)
 			}
@@ -59,7 +63,7 @@ func TestScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 			if len(layers) != 1 {
 				t.Fatalf("height %d frame %d: %d retained layers", height, frame, len(layers))
 			}
-			got := work{paints, r.c.fp.paintEnd, layers[0].UpdatedPixels}
+			got := work{paints, r.c.fp.paintEnd, layers[0].UpdatedPixels, len(r.c.paintSubtrees.rects), len(r.c.hits)}
 			if got.callbacks != 1 || got.pixels != 120*40 {
 				t.Logf("layers=%+v fullLayout=%v fullPaint=%v ops=%d", r.layers(), r.layoutFull, r.c.fullPaint, len(r.List().Ops))
 
@@ -71,12 +75,17 @@ func TestScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 			if got != expected[frame] {
 				t.Fatalf("height %d frame %d: work %+v vs %+v", height, frame, got, expected[frame])
 			}
+			if rect, ok := r.c.RectOf(offscreen); !ok || rect.Y != float32((240-frame-1)*40) {
+				t.Fatalf("height %d frame %d: lazy offscreen rectangle %v, present %v", height, frame, rect, ok)
+			}
+			total.rects += got.rects
+			total.hits += got.hits
 			total.callbacks += got.callbacks
 			total.commands += got.commands
 			total.pixels += got.pixels
 		}
-		t.Logf("height=%d callbacks=%d commands=%d updated_pixels=%d retained_bytes=%d node_bytes=%d reference_us_per_frame=%.3f", height, total.callbacks,
-			total.commands, total.pixels, renderer.ResourceStats().RetainedBytes, unsafe.Sizeof(node{}),
+		t.Logf("height=%d callbacks=%d commands=%d updated_pixels=%d rects/frame=%d hits/frame=%d retained_bytes=%d node_bytes=%d reference_us_per_frame=%.3f", height, total.callbacks,
+			total.commands, total.pixels, total.rects/32, total.hits/32, renderer.ResourceStats().RetainedBytes, unsafe.Sizeof(node{}),
 			float64(time.Since(start).Nanoseconds())/1000/float64(len(expected)))
 		r.Close()
 	}

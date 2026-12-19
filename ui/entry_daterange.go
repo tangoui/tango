@@ -371,7 +371,7 @@ func (w *RangePickerW) hasValue() bool {
 // segment returns which half of the trigger x falls into (the start input
 // is at the inline start: the right half in RTL).
 func (w *RangePickerW) segment(x float32) int {
-	r := w.c.rects[w.n.id]
+	r := w.c.oldPaintRect(w.n.id)
 	if (x > r.X+r.W/2) != w.c.IsRTL() {
 		return 1
 	}

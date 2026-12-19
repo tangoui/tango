@@ -762,7 +762,7 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 		h.S = v / 100
 		w.apply(h)
 	}
-	if r, ok := c.rects[n.id]; ok && (ia.PressedNow || c.Dragging(n.id)) && r.W > 0 {
+	if r, ok := c.RectOf(n.id); ok && (ia.PressedNow || c.Dragging(n.id)) && r.W > 0 {
 		h := st.hsva
 		h.S = cpClamp01(float64((c.pointerPos().X - r.X) / r.W))
 		h.V = 1 - cpClamp01(float64((c.pointerPos().Y-r.Y)/r.H))
@@ -882,7 +882,7 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 	// like Slider); vertical bars and the saturation palette (a color
 	// space, not reading order) stay physical.
 	rtl := c.IsRTL() && !vert
-	if r, ok := c.rects[n.id]; ok && (ia.PressedNow || c.Dragging(n.id)) {
+	if r, ok := c.RectOf(n.id); ok && (ia.PressedNow || c.Dragging(n.id)) {
 		if vert && r.H > 0 {
 			set(float64((c.pointerPos().Y - r.Y) / r.H))
 		} else if r.W > 2*inset {
@@ -1339,7 +1339,7 @@ func (w *ColorPickerW) gradBar() {
 		}))
 	}
 	inset := tk.HandleSize / 2
-	r, ok := c.rects[n.id]
+	r, ok := c.RectOf(n.id)
 	toT := func(px float32) float64 {
 		if r.W <= 2*inset {
 			return 0

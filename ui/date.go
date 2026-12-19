@@ -280,7 +280,7 @@ func (w *DatePickerW) finish() {
 	if w.ia.Clicked {
 		setOpen(!st.open)
 	}
-	if st.open && c.pressedAny && c.focusedOn(0) && c.rects[st.panel].Contains(c.pressPos) {
+	if st.open && c.pressedAny && c.focusedOn(0) && c.oldPaintRect(st.panel).Contains(c.pressPos) {
 		// Clicks inside the panel keep the keyboard on the picker.
 		c.SetFocus(w.n.id)
 	}

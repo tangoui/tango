@@ -367,7 +367,7 @@ func (f *tblFrame) body() {
 	}
 	f.rowPaint = t.span == nil
 	f.bodyID = b.n.id
-	f.bodyRect = c.rects[b.n.id]
+	f.bodyRect = c.oldPaintRect(b.n.id)
 	f.dragUpdate()
 	f.window()
 	c.inlineBody(b.n, func() {
@@ -617,7 +617,7 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 		// Activate the cell under the pointer (fixed cells sit on top, so
 		// search from the end).
 		for i := len(cellIDs) - 1; i >= 0; i-- {
-			if rr, ok := c.rects[cellIDs[i]]; ok && rr.Contains(c.pointerPos()) {
+			if rr, ok := c.RectOf(cellIDs[i]); ok && rr.Contains(c.pointerPos()) {
 				st.actPos, st.actCol, st.actOn, st.kbd = pos, cellLeaf[i], true, false
 				break
 			}
@@ -739,7 +739,7 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 					in.ln.Align = layout.AlignCenter
 					in.ln.Width = max(1, w-2*f.ph-txtX)
 					c.body(in, func() { render(r.data) })
-					if rr, ok := c.rects[in.id]; ok && rr.H > 0 {
+					if rr, ok := c.RectOf(in.id); ok && rr.H > 0 {
 						f.noteRendered(r.data, rr.H)
 					}
 					return
@@ -994,7 +994,7 @@ func (f *tblFrame) panel(r tblRow) {
 		}
 		l.Fill(geom.Rect{X: rr.X, Y: rr.Bottom() - 1, W: rr.W, H: 1}, geom.Radii{}, f.spl)
 	})
-	if rr, ok := c.rects[p.n.id]; ok && rr.H > 0 {
+	if rr, ok := c.RectOf(p.n.id); ok && rr.H > 0 {
 		if old, ok := st.panelH[r.key]; !ok || math.Abs(float64(old-rr.H)) > 0.5 {
 			st.panelH[r.key] = rr.H
 			c.animating = true // re-run with the measured height
@@ -1064,7 +1064,7 @@ func (f *tblFrame) autoScroll() {
 		s, top, bot = f.scroll, f.bodyRect.Y, f.bodyRect.Bottom()
 		maxY = f.offsetOf(f.n) - float64(f.viewH)
 	} else if p := scrollAncestor(f.frameN); p != nil {
-		v, ok := c.rects[p.id]
+		v, ok := c.RectOf(p.id)
 		if !ok {
 			return
 		}

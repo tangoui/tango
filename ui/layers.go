@@ -101,7 +101,7 @@ func (c *Context) PressedOutside(ids ...ID) bool {
 	top := -1
 	for _, id := range ids {
 		top = max(top, c.layerOf(id))
-		if r, ok := c.rects[id]; ok && r.Contains(c.pressPos) {
+		if r, ok := c.RectOf(id); ok && r.Contains(c.pressPos) {
 			return false
 		}
 	}
@@ -151,7 +151,7 @@ func (c *Context) ContextMenuFor(id ID) (geom.Point, bool) {
 	if !c.ctxPressed {
 		return geom.Point{}, false
 	}
-	r, ok := c.rects[id]
+	r, ok := c.RectOf(id)
 	if !ok || !r.Contains(c.ctxPos) {
 		return geom.Point{}, false
 	}

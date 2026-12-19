@@ -964,7 +964,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 		}))
 	}
 	if ia.Clicked {
-		x := c.inline(c.rects[n.id]).Off(c.pointerPos().X) // from the start edge
+		x := c.inline(c.oldPaintRect(n.id)).Off(c.pointerPos().X) // from the start edge
 		if act, _, ok := c.A11yAction(n.id); ok && (act == a11y.Expand || act == a11y.Collapse) {
 			x = 0 // expand / collapse from assistive technology: the switcher
 		}

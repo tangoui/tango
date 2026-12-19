@@ -131,7 +131,7 @@ func (q *QueryFilterW) Show() *QueryFilterW {
 		proInitial(q.fields, vals)
 	}
 	w := float32(0)
-	if r, ok := c.rects[q.id]; ok {
+	if r, ok := c.RectOf(q.id); ok {
 		w = r.W
 	}
 	per := queryPerRow(w)

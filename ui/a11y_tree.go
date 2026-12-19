@@ -383,7 +383,7 @@ func interactiveUnannotated(n *node) bool {
 // ancestors: nodes entirely outside it are Offscreen.
 func (b *a11yBuilder) visit0(n *node, parent *a11y.Node, f *fieldCtx, clip geom.Rect) {
 	c := b.c
-	r, painted := c.rects[n.id]
+	r, painted := c.RectOf(n.id)
 	if !painted {
 		return
 	}
@@ -642,7 +642,7 @@ func (c *Context) applyAction(a a11yAction) {
 		}
 		c.clicked[target] = 1
 		c.lastClick, c.lastClickID = c.now, target
-		if r, ok := c.rects[target]; ok {
+		if r, ok := c.RectOf(target); ok {
 			c.pressPos = r.Center() // dialogs zoom from the activated control
 		}
 	case a11y.Increment, a11y.Decrement:

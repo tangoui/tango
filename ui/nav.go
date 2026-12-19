@@ -862,7 +862,7 @@ func (t *TabsW) bar() {
 			// Done once the last layout shows the tab inside the viewport;
 			// the viewport may still change (the more button appearing), so
 			// check again on the next frames, a bounded number of times.
-			vr, ir := c.rects[sb.n.id], c.rects[nodes[activeIdx].id]
+			vr, ir := c.oldPaintRect(sb.n.id), c.oldPaintRect(nodes[activeIdx].id)
 			in := ir.X >= vr.X-0.5 && ir.Right() <= vr.Right()+0.5
 			if vert {
 				in = ir.Y >= vr.Y-0.5 && ir.Bottom() <= vr.Bottom()+0.5
@@ -1087,17 +1087,17 @@ func (t *TabsW) overflow(st *tabsState, sb *ScrollBox, nodes []*node) {
 		st.reveal, st.tries = true, 0 // the more button changes the viewport: reveal again once laid out
 		c.touch()
 	}
-	if _, ok := c.rects[sb.n.id]; !ok {
+	if _, ok := c.RectOf(sb.n.id); !ok {
 		st.wake(c) // measure the list first
 	}
 	if !st.more {
 		return
 	}
-	vr := c.rects[sb.n.id]
+	vr := c.oldPaintRect(sb.n.id)
 	hidden := func() []MenuItem {
 		var out []MenuItem
 		for i, n := range nodes {
-			r, ok := c.rects[n.id]
+			r, ok := c.RectOf(n.id)
 			off := !ok || r.X < vr.X-0.5 || r.Right() > vr.Right()+0.5
 			if vert {
 				off = !ok || r.Y < vr.Y-0.5 || r.Bottom() > vr.Bottom()+0.5

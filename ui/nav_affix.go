@@ -85,10 +85,10 @@ func (a *AffixW) Changed() bool { return a.changed }
 func (a *AffixW) view() geom.Rect {
 	c := a.c
 	if a.target != 0 {
-		if r, ok := c.nextRects[a.target]; ok {
+		if r, ok := c.nextPaintRect(a.target); ok {
 			return r
 		}
-		if r, ok := c.rects[a.target]; ok {
+		if r, ok := c.RectOf(a.target); ok {
 			return r
 		}
 	}
@@ -306,7 +306,7 @@ type anchorFlat struct {
 // computeActive picks the last section whose top passed the offset line.
 func (a *AnchorW) computeActive(flat []anchorFlat) string {
 	c := a.c
-	view, ok := c.rects[a.target]
+	view, ok := c.RectOf(a.target)
 	if !ok {
 		view = geom.Rect{W: c.Size().W, H: c.Size().H}
 	}
@@ -318,7 +318,7 @@ func (a *AnchorW) computeActive(flat []anchorFlat) string {
 		if !ok {
 			continue
 		}
-		r, ok := c.rects[id]
+		r, ok := c.RectOf(id)
 		if !ok {
 			continue
 		}
@@ -412,8 +412,8 @@ func (a *AnchorW) Show() *AnchorW {
 			a.st.clicked = it.Key
 			if id, ok := c.anchorReg().ids[it.Key]; ok && a.target != 0 {
 				if s := scrollStateOf(c, a.target); s != nil {
-					sr, ok1 := c.rects[id]
-					vr, ok2 := c.rects[a.target]
+					sr, ok1 := c.RectOf(id)
+					vr, ok2 := c.RectOf(a.target)
 					if ok1 && ok2 {
 						navScrollTo(c, a.target, float32(s.off.Y)+sr.Y-vr.Y-a.offset, tk.ScrollDuration)
 					}

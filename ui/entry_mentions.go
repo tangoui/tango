@@ -492,7 +492,7 @@ func (w *MentionsW) insert(o Option) {
 // caretAt returns the absolute position below rune index i of the editor
 // (from the last frame's geometry).
 func (w *MentionsW) caretAt(i int) (geom.Point, bool) {
-	r, ok := w.c.rects[w.ed.id]
+	r, ok := w.c.RectOf(w.ed.id)
 	if !ok {
 		return geom.Point{}, false
 	}
@@ -509,14 +509,14 @@ func (w *MentionsW) dropdown(pos int, q string, opts msView, busy bool) {
 	top := w.place == TopStart || w.place == TopEnd
 	var sx, sy float32
 	if p, ok := w.caretAt(pos); ok {
-		er := c.rects[w.ed.id]
+		er := c.oldPaintRect(w.ed.id)
 		sx, sy = p.X-er.X, p.Y-er.Bottom()
 		if c.IsRTL() {
 			sx = p.X - er.Right() // BottomStart aligns the right edges in RTL
 		}
-		sy = max(sy, c.rects[w.box.id].Bottom()-er.Bottom())
+		sy = max(sy, c.oldPaintRect(w.box.id).Bottom()-er.Bottom())
 		if top {
-			sy = c.rects[w.box.id].Y - er.Y // above the frame
+			sy = c.oldPaintRect(w.box.id).Y - er.Y // above the frame
 		}
 	} else {
 		c.animating = true // no geometry yet: ask for one more frame

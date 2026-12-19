@@ -134,7 +134,7 @@ func (g *ProFormGroupW) Body(fn func()) *ProFormGroupW {
 		body.Body(fn)
 		if g.cols > 1 {
 			w := float32(0)
-			if r, ok := c.rects[body.n.id]; ok {
+			if r, ok := c.RectOf(body.n.id); ok {
 				w = r.W
 			}
 			wake := c.wakeScope()

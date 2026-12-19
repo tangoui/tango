@@ -149,7 +149,7 @@ func (f *dtField) process(hasValue bool) (nav []input.KeyEvent, edited, submitte
 		c.SetFocus(f.ed.id)
 		c.touch()
 	}
-	if st.pop.open && c.pressedAny && c.focusedOn(0) && c.rects[st.pop.panel].Contains(c.pressPos) {
+	if st.pop.open && c.pressedAny && c.focusedOn(0) && c.oldPaintRect(st.pop.panel).Contains(c.pressPos) {
 		// Clicks on the (non-focusable) panel options keep the keyboard
 		// in the field.
 		c.SetFocus(f.ed.id)
@@ -425,7 +425,7 @@ func dtFocusIn(c *Context, panel ID) bool {
 	if c.focusedOn(0) || panel == 0 {
 		return false
 	}
-	pr, fr := c.rects[panel], c.rects[c.focusID()]
+	pr, fr := c.oldPaintRect(panel), c.oldPaintRect(c.focusID())
 	return !fr.Empty() && pr.Contains(fr.Center())
 }
 

@@ -334,7 +334,7 @@ func (s *SplitterW) Body(fn func()) *Box {
 	b := c.box("splitter", dir, s.opts)
 	s.st = state[splitterState](c, b.n.id, nil)
 	n := len(panels)
-	prevRect, known := c.rects[b.n.id]
+	prevRect, known := c.RectOf(b.n.id)
 	if !known {
 		prevRect = geom.Rect{W: c.Size().W, H: c.Size().H}
 	}

@@ -457,7 +457,7 @@ func (s *StepsW) Show() *StepsW {
 		if navEl(c) {
 			// Element simple: a light rounded strip, 13px / 8% padding.
 			b.n.ln.Padding = geom.VH(13, 0)
-			if r, ok := c.rects[b.n.id]; ok {
+			if r, ok := c.RectOf(b.n.id); ok {
 				b.n.ln.Padding.Left, b.n.ln.Padding.Right = r.W*0.08, r.W*0.08
 			}
 			b.Bg(s.tk.NavBg).Radius(s.tk.NavRadius)

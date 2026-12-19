@@ -407,7 +407,7 @@ func (w *TextAreaW) visibleRows() int {
 		return w.rows
 	}
 	wid := float32(200)
-	if r, ok := w.c.rects[w.ed.id]; ok && r.W > 0 {
+	if r, ok := w.c.RectOf(w.ed.id); ok && r.W > 0 {
 		wid = r.W
 	}
 	h := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid}).Height
@@ -492,7 +492,7 @@ func (w *TextAreaW) finish() {
 	n := len(w.val.Get(w.c))
 	if (e.cur != w.st.lastCur || n != w.st.lastLen) && c.nodeState(nodeFocus, w.ed.id) {
 		wid := float32(200)
-		if r, ok := c.rects[w.ed.id]; ok && r.W > 0 {
+		if r, ok := c.RectOf(w.ed.id); ok && r.W > 0 {
 			wid = r.W
 		}
 		lay := text.Shape(w.val.Get(w.c), w.font(), text.Options{MaxWidth: wid})

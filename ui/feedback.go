@@ -1399,7 +1399,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 			nx := st.from.X + c.pointerPos().X - st.dragFrom.X
 			ny := st.from.Y + c.pointerPos().Y - st.dragFrom.Y
 			// Keep the header reachable.
-			if r, ok := c.rects[dlg.n.id]; ok {
+			if r, ok := c.RectOf(dlg.n.id); ok {
 				baseX, baseY := r.X-st.off.X, r.Y-st.off.Y
 				nx = max(-baseX, min(nx, c.Size().W-baseX-r.W))
 				ny = max(-baseY, min(ny, c.Size().H-baseY-40))

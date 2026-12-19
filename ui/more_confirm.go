@@ -432,7 +432,7 @@ func (d *ConfirmRef) drag(c *Context, dlg ID) {
 	}
 	nx := d.from.X + c.pointerPos().X - d.at0.X
 	ny := d.from.Y + c.pointerPos().Y - d.at0.Y
-	if r, ok := c.rects[dlg]; ok {
+	if r, ok := c.RectOf(dlg); ok {
 		baseX, baseY := r.X-d.off.X, r.Y-d.off.Y
 		nx = max(-baseX, min(nx, c.Size().W-baseX-r.W))
 		ny = max(-baseY, min(ny, c.Size().H-baseY-40))

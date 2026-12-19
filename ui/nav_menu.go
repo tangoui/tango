@@ -246,7 +246,7 @@ func (m *MenuW) Show() *MenuW {
 	if m.mode == MenuHorizontal {
 		// Items that do not fit the bar collapse into a "…" submenu.
 		w := float32(0)
-		if r, ok := c.rects[b.n.id]; ok {
+		if r, ok := c.RectOf(b.n.id); ok {
 			w = r.W - b.n.ln.Padding.Horizontal()
 		} else if !m.st.woke {
 			m.st.woke = true

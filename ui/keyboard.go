@@ -178,7 +178,7 @@ func (r *Runner) checkKeyboard() {
 	if caret.Bottom() <= limit {
 		return
 	}
-	k.reveal = KeyboardReveal{Field: c.focusID(), Rect: c.rects[c.focusID()], Caret: caret, Limit: limit}
+	k.reveal = KeyboardReveal{Field: c.focusID(), Rect: c.oldPaintRect(c.focusID()), Caret: caret, Limit: limit}
 	k.pending = true
 	r.win.Invalidate()
 }
@@ -205,7 +205,7 @@ func (r *Runner) applyKeyboardReveal() {
 	}
 	in := k.cur
 	in.Bottom += keyboardMargin
-	vr := c.rects[sid]
+	vr := c.oldPaintRect(sid)
 	top := max(vr.Y, in.Top)
 	if changed, _ := c.revealInset(sid, k.reveal.Target(top), in); changed {
 		r.dmg.started = false

@@ -103,7 +103,7 @@ func (c *Context) nodeState(kind visualRead, id ID) bool {
 	case nodeHover:
 		return c.hovered(id)
 	case nodePointerBounds:
-		r, ok := c.rects[id]
+		r, ok := c.RectOf(id)
 		return ok && c.pointerIn && r.Contains(c.pointer)
 	case nodePress:
 		return c.active == id && c.hot == id
@@ -281,7 +281,7 @@ func (c *Context) dirtyOwners(ids ...ID) bool {
 		if c.owner == nil {
 			// The root-only tree already indexes its nodes. Rects also
 			// includes overlay roots, which are built outside that index.
-			_, painted := c.rects[id]
+			_, painted := c.RectOf(id)
 			if c.rootScope.nextNodes[id] != nil || painted || c.scrollTargetOf(id) != nil {
 				s = c.rootScope
 			}

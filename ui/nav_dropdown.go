@@ -1298,7 +1298,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 		fn.fill(semFunc(func(s *a11y.Node) { popupSem(s, st.open, st.panels) }))
 	}
 	inside := func(p geom.Point) bool {
-		if r, ok := c.rects[b.n.id]; ok && r.Contains(p) {
+		if r, ok := c.RectOf(b.n.id); ok && r.Contains(p) {
 			return true
 		}
 		return false
@@ -1316,7 +1316,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 			if d.trigger == TriggerContextMenu {
 				if k.Key == input.KeyContextMenu || k.Key == input.KeyF10 && k.Mods&input.ModShift != 0 ||
 					fn == b.n && (k.Key == input.KeyEnter || k.Key == input.KeySpace) {
-					if r, ok := c.rects[b.n.id]; ok {
+					if r, ok := c.RectOf(b.n.id); ok {
 						d.OpenAt(geom.Pt(r.X+r.W/2, r.Y+r.H/2))
 					} else {
 						d.OpenAt(c.pointerPos())

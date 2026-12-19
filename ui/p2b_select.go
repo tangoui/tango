@@ -170,7 +170,7 @@ func (w *SelectW) finishRich(ed *node) {
 		st.listShown = true
 	}
 	if w.ia.Clicked {
-		if r := c.rects[w.n.id]; w.allowClear && w.val.Get(w.c) != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
+		if r := c.oldPaintRect(w.n.id); w.allowClear && w.val.Get(w.c) != "" && c.inline(r).Off(c.pointerPos().X) > r.W-30 {
 			w.val.Set("")
 			w.changed = true
 			es.pop.open = false

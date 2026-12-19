@@ -139,7 +139,7 @@ func (st *contextMenuState) outside(c *Context) bool {
 		return false
 	}
 	for _, id := range st.panels {
-		if r, ok := c.rects[id]; ok && r.Contains(c.ctxPos) {
+		if r, ok := c.RectOf(id); ok && r.Contains(c.ctxPos) {
 			return false
 		}
 	}

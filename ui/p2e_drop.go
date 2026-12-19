@@ -216,7 +216,7 @@ func (z *DropZoneW) collect(id ID) {
 		st.pass, st.next, st.dropNext = c.pass, 0, 0
 		c.deferred = append(c.deferred, func() { st.resolve(c) })
 	}
-	r, ok := c.rects[id]
+	r, ok := c.RectOf(id)
 	if !ok {
 		return
 	}

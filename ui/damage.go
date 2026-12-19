@@ -207,8 +207,8 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 
 	var auto []geom.Rect
 	node := func(id ID, pad float32) bool {
-		a, okA := c.rects[id]
-		b, okB := c.nextRects[id]
+		a, okA := c.RectOf(id)
+		b, okB := c.nextPaintRect(id)
 		if declared && !full && okA {
 			auto = append(auto, a.Expand(pad))
 		}
@@ -481,7 +481,7 @@ func (c *Context) layoutShiftDamage(dam []geom.Rect) []geom.Rect {
 	// for an ancestor.
 	var walk func(n *node, sh *scrollShift, pa, pb, pg geom.Rect)
 	walk = func(n *node, sh *scrollShift, pa, pb, pg geom.Rect) {
-		b, ok := c.nextRects[n.id]
+		b, ok := c.nextPaintRect(n.id)
 		if !ok {
 			return // not laid out this frame (neither are its kids)
 		}
@@ -495,7 +495,7 @@ func (c *Context) layoutShiftDamage(dam []geom.Rect) []geom.Rect {
 		if own != nil && n.scroll == nil {
 			sh = own // the content moves itself
 		}
-		a, okA := c.rects[n.id]
+		a, okA := c.RectOf(n.id)
 		if okA && sh != nil && a.Offset(sh.d.X, sh.d.Y) == b {
 			if a != b {
 				dam = appendOutside(dam, a.Expand(damagePadNode), sh.r)
@@ -528,7 +528,7 @@ func (c *Context) layoutShiftDamage(dam []geom.Rect) []geom.Rect {
 		walk(o.root, nil, geom.Rect{}, geom.Rect{}, geom.Rect{})
 	}
 	for id, a := range c.rects {
-		if _, ok := c.nextRects[id]; !ok {
+		if _, ok := c.nextPaintRect(id); !ok {
 			ea := a.Expand(damagePadNode) // disappeared
 			dam = append(dam, ea)
 			dam, _ = c.appendShiftGhosts(dam, ea, geom.Rect{})

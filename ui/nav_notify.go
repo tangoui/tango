@@ -1222,7 +1222,7 @@ func sonnerStack(c *Context, key ID, pl NotifyPlacement, cards []sonnerCard, sty
 	})
 	holder.n.hit, holder.n.blocks = false, false
 	if n := len(col.kids); n > 0 && !expanded {
-		if r, ok := c.rects[col.kids[n-1].id]; ok {
+		if r, ok := c.RectOf(col.kids[n-1].id); ok {
 			st.front = r.H
 		}
 	}

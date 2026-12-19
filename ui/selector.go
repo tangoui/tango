@@ -546,7 +546,7 @@ func selectorTag(c *Context, label, shown string, closable, disabled bool, size 
 	res := 0
 	if ia.Clicked && !disabled {
 		res = 1
-		if r := c.rects[n.id]; closable && c.inline(r).Off(c.pointerPos().X) > r.W-pad-14 {
+		if r := c.oldPaintRect(n.id); closable && c.inline(r).Off(c.pointerPos().X) > r.W-pad-14 {
 			res = 2
 			c.touch()
 		}

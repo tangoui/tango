@@ -293,7 +293,7 @@ func (w *CarouselW) Show() *Box {
 		}
 		c.WakeAt(st.since.Add(w.autoplay))
 	}
-	r := c.rects[box.n.id]
+	r := c.oldPaintRect(box.n.id)
 	size := r.W
 	if w.vertical {
 		size = r.H
@@ -707,7 +707,7 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 	n.ln.Width, n.ln.Height = size, size
 	if w.vertical {
 		x := float32(0)
-		if r, ok := c.rects[c.cur.id]; ok {
+		if r, ok := c.RectOf(c.cur.id); ok {
 			x = (r.W - size) / 2
 		}
 		if left {

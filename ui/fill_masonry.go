@@ -273,7 +273,7 @@ func (w *MasonryW) Show() *MasonryW {
 								b.n.ln.Height = hs[i]
 							} else {
 								b.PaintOver(func(_ *paint.List, r geom.Rect) {
-									if last, ok := c.rects[b.n.id]; !ok || last.H != r.H {
+									if last, ok := c.RectOf(b.n.id); !ok || last.H != r.H {
 										wake()
 										c.transitioning = true
 									}
@@ -306,7 +306,7 @@ func (w *MasonryW) syncIndexedPlacement(cols int) {
 	c, st := w.c, w.st
 	if w.height == nil {
 		for k, id := range st.ids {
-			if r, ok := c.rects[id]; ok && r.H > 0 && st.heights[k] != r.H {
+			if r, ok := c.RectOf(id); ok && r.H > 0 && st.heights[k] != r.H {
 				st.heights[k] = r.H
 				st.ver++
 			}
@@ -373,7 +373,7 @@ func (w *MasonryW) syncViewPlacement(cols int) {
 	})
 	if w.height == nil {
 		for key, id := range st.ids {
-			if r, ok := c.rects[id]; ok && r.H > 0 && st.heights[key] != r.H {
+			if r, ok := c.RectOf(id); ok && r.H > 0 && st.heights[key] != r.H {
 				if i := w.rows.indexOf(c, key); i >= 0 {
 					st.heights[key] = r.H
 					start = min(start, i)

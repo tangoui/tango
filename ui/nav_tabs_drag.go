@@ -265,7 +265,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 			}
 			dx, dy := c.pointerPos().X-c.pressPos.X, c.pointerPos().Y-c.pressPos.Y
 			if dx*dx+dy*dy >= DragSlop*DragSlop {
-				r := c.rects[n.id]
+				r := c.oldPaintRect(n.id)
 				*st = tabDragState{on: true, src: n.id, key: t.items[i].Key, from: i, to: i,
 					grab: geom.Pt(c.pressPos.X-r.X, c.pressPos.Y-r.Y), size: r.Size()}
 			}
@@ -333,7 +333,7 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 func (t *TabsW) rectsOf(nodes []*node) []geom.Rect {
 	rs := make([]geom.Rect, len(nodes))
 	for i, n := range nodes {
-		rs[i] = t.c.rects[n.id]
+		rs[i] = t.c.oldPaintRect(n.id)
 	}
 	return rs
 }

@@ -368,7 +368,7 @@ func (w *BubbleW) buildContent(th *theme.Theme, tk *theme.ChatToken) {
 		n.ln.Padding = geom.VH(tk.BubblePaddingBlock, tk.BubblePaddingInl)
 		box.Radius(tk.BubbleRadius)
 		n.ln.NoStretch = true
-		if r, ok := c.rects[w.st.bodyID]; ok && r.W > 0 {
+		if r, ok := c.RectOf(w.st.bodyID); ok && r.W > 0 {
 			n.ln.MaxW = max(120, r.W*tk.BubbleMaxWidth)
 		}
 	} else {

@@ -227,7 +227,7 @@ func (w *MarkdownEditorW) build() {
 		}
 	}, layout.H(bodyH), layout.AlignItems(layout.AlignStretch))
 	if len(w.b.n.kids) > 0 {
-		if r, ok := c.rects[w.b.n.kids[0].id]; ok {
+		if r, ok := c.RectOf(w.b.n.kids[0].id); ok {
 			if r.H != st2.bar {
 				st2.bar = r.H
 				c.WakeAt(c.now) // relayout the body with the new toolbar height

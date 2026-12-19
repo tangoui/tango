@@ -326,7 +326,7 @@ func (w *TimeSelectW) clearHit() bool {
 	if !w.clearable || w.val.Get(w.c) == "" {
 		return false
 	}
-	r := w.c.rects[w.n.id]
+	r := w.c.oldPaintRect(w.n.id)
 	if w.c.IsRTL() { // clear at the inline end
 		return w.c.pointerPos().X < r.X+30
 	}

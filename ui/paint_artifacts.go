@@ -150,6 +150,9 @@ func (c *Context) finishPaintMaps() {
 }
 
 func (c *Context) recordedPaintRect(id ID) (geom.Rect, bool) {
+	if rect, ok := scrollRowRect(c.nextScrollRows, id); ok {
+		return rect, true
+	}
 	if c.fullPaint {
 		rect, ok := c.nextRects[id]
 		return rect, ok

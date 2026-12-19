@@ -172,13 +172,13 @@ func (c *Context) audit(t *a11y.Tree, contrast bool) AuditReport {
 // auditNode walks the widget tree for role and keyboard findings. reach
 // is true inside a focusable composite (its keys move between items).
 func (c *Context) auditNode(rep *AuditReport, n *node, reach bool) {
-	if _, painted := c.rects[n.id]; !painted || n.aHidden {
+	if _, painted := c.RectOf(n.id); !painted || n.aHidden {
 		return
 	}
 	disabled := n.disabled || n.cursor == input.CursorNotAllowed
 	pointer := n.hit && n.cursor == input.CursorPointer && !n.blocks
 	if pointer && !disabled {
-		r := c.rects[n.id]
+		r := c.oldPaintRect(n.id)
 		if interactiveUnannotated(n) {
 			rep.Issues = append(rep.Issues, AuditIssue{Kind: AuditNoRole, Label: n.label, Rect: r})
 		}

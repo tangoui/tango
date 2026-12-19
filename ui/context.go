@@ -210,39 +210,40 @@ type Context struct {
 	anims  map[animKey]*anim
 
 	// Interaction, evaluated against the previous frame's hits.
-	hits, nextHits []hit
-	rects          map[ID]geom.Rect
-	nextRects      map[ID]geom.Rect
-	pointer        geom.Point
-	pointerIn      bool
-	hot            ID
-	topLayer       int
-	active         ID
-	pressPos       geom.Point
-	pressMods      input.Modifiers // modifiers held at the last primary press
-	pointerMods    input.Modifiers // modifiers of the latest pointer or key event (PointerMods)
-	pressed        map[ID]bool
-	clicked        map[ID]int
-	released       map[ID]bool
-	releasePos     map[ID]geom.Point // position of each primary release this frame (ReleasePos)
-	pressedAny     bool
-	lastClick      time.Time
-	lastClickID    ID
-	clickCount     int
-	tabCap         tabCapture    // CaptureTab declarations (tab_capture.go)
-	escClaim       escapeClaim   // ClaimEscape declarations (escape_claim.go)
-	events         []input.Event // ordered key / text / composition events of this frame (events_for.go)
-	terminalEvents map[ID]func(input.Event) bool
-	terminalFocus  *terminalFocusHooks
-	winBlurred     bool     // the window lost key focus (WindowFocused)
-	dir            dirState // resolved layout direction of the current scope (direction.go)
-	env            *env     // current configuration scope (env.go); swapped during paint / measure
-	envRoot        env      // the window's root scope, refreshed every build
-	focus          ID
-	focusVisible   bool
-	focusOrder     focusEntries
-	keepFocusIn    int // paintNode depth inside keepFocus nodes
-	keys           []input.KeyEvent
+	hits, nextHits             []hit
+	rects                      map[ID]geom.Rect
+	nextRects                  map[ID]geom.Rect
+	scrollRows, nextScrollRows []scrollRowView
+	pointer                    geom.Point
+	pointerIn                  bool
+	hot                        ID
+	topLayer                   int
+	active                     ID
+	pressPos                   geom.Point
+	pressMods                  input.Modifiers // modifiers held at the last primary press
+	pointerMods                input.Modifiers // modifiers of the latest pointer or key event (PointerMods)
+	pressed                    map[ID]bool
+	clicked                    map[ID]int
+	released                   map[ID]bool
+	releasePos                 map[ID]geom.Point // position of each primary release this frame (ReleasePos)
+	pressedAny                 bool
+	lastClick                  time.Time
+	lastClickID                ID
+	clickCount                 int
+	tabCap                     tabCapture    // CaptureTab declarations (tab_capture.go)
+	escClaim                   escapeClaim   // ClaimEscape declarations (escape_claim.go)
+	events                     []input.Event // ordered key / text / composition events of this frame (events_for.go)
+	terminalEvents             map[ID]func(input.Event) bool
+	terminalFocus              *terminalFocusHooks
+	winBlurred                 bool     // the window lost key focus (WindowFocused)
+	dir                        dirState // resolved layout direction of the current scope (direction.go)
+	env                        *env     // current configuration scope (env.go); swapped during paint / measure
+	envRoot                    env      // the window's root scope, refreshed every build
+	focus                      ID
+	focusVisible               bool
+	focusOrder                 focusEntries
+	keepFocusIn                int // paintNode depth inside keepFocus nodes
+	keys                       []input.KeyEvent
 	// frameKeys are the key events of this frame, never consumed (KeysFor
 	// empties keys): for window-wide shortcuts handled by widgets built
 	// after the focused one (Menubar's Alt / F10). keySeq counts the
@@ -549,6 +550,9 @@ func state[T any](c *Context, id ID, init func() T) *T {
 // RectOf returns the absolute rectangle id had in the last painted frame,
 // in UI logical pixels.
 func (c *Context) RectOf(id ID) (geom.Rect, bool) {
+	if r, ok := scrollRowRect(c.scrollRows, id); ok {
+		return r, true
+	}
 	r, ok := c.rects[id]
 	return r, ok
 }
@@ -875,7 +879,7 @@ func (b *Box) Clicked() bool { return b.Interact(input.CursorPointer).Clicked }
 func (b *Box) ID() ID { return b.n.id }
 
 // Rect returns the box's absolute rect from the previous frame.
-func (b *Box) Rect() geom.Rect { return b.c.rects[b.n.id] }
+func (b *Box) Rect() geom.Rect { return b.c.oldPaintRect(b.n.id) }
 
 // Div creates an empty styled box (Column by default); add children with Body.
 func Div(c *Context, opts ...layout.Option) *Box { return c.box("div", layout.Column, opts) }

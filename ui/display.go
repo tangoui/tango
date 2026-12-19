@@ -424,7 +424,7 @@ func (t *TagW) Closed() bool {
 		return false
 	}
 	// The close icon sits in the last 18px at the inline end.
-	r := t.c.rects[t.n.id]
+	r := t.c.oldPaintRect(t.n.id)
 	return t.c.inline(r).Off(t.c.pointerPos().X) > r.W-18
 }
 

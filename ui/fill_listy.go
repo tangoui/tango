@@ -329,7 +329,7 @@ func (w *ListyW) Show() *ListyW {
 	}
 	n := w.rowCount()
 	for key, id := range st.ids {
-		if r, ok := c.rects[id]; ok && r.H > 0 && w.itemH <= 0 {
+		if r, ok := c.RectOf(id); ok && r.H > 0 && w.itemH <= 0 {
 			switch {
 			case heights != nil:
 				heights.measure(c, w.rowsOf, key, r.H)

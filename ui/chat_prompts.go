@@ -92,7 +92,7 @@ func (w *PromptsW) build() {
 	if w.wrap && !w.vertical {
 		list.n.ln.Wrap = true
 		cw = w.minW
-		if r, ok := c.rects[list.n.id]; ok && r.W > 0 {
+		if r, ok := c.RectOf(list.n.id); ok && r.W > 0 {
 			// Equal columns: as many minimum-width cards as fit per row.
 			const gap = 8
 			cols := max(1, int((r.W+gap)/(w.minW+gap)))

@@ -1011,6 +1011,8 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
 	r.paintNeedsSeed = c.fullPaint
 	c.beginPaintRectMap()
+	clear(c.nextScrollRows)
+	c.nextScrollRows = c.nextScrollRows[:0]
 	c.paintSubtrees.begin(c.owner != nil)
 	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
@@ -1248,8 +1250,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if n == c.root {
 		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)
 	} else {
-		for _, k := range n.kids {
-			c.paintNode(l, k, r.X-sx, r.Y-sy, childClip, layer)
+		origin := geom.Pt(r.X-sx, r.Y-sy)
+		for _, k := range c.scrollPaintRows(n, scrollLayer, origin, childClip) {
+			c.paintNode(l, k, origin.X, origin.Y, childClip, layer)
 		}
 	}
 	c.closeScrollLayer(l, scrollLayer)
@@ -1396,6 +1399,7 @@ func (r *Runner) afterFrame() {
 		clear(c.rects)
 	}
 	c.rects, c.nextRects = c.nextRects, c.rects
+	c.scrollRows, c.nextScrollRows = c.nextScrollRows, c.scrollRows
 	c.focusOrder = c.focusList
 	c.prevScroll, c.scrollTargets = c.scrollTargets, c.prevScroll[:0]
 	c.overlayLayer, c.nextOverlayLayer = c.nextOverlayLayer, c.overlayLayer

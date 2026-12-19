@@ -180,10 +180,10 @@ func buildOverlay(c *Context, o OverlayOptions, fn func(), scoped bool, opts ...
 }
 
 func (c *Context) anchorRect(id ID) (geom.Rect, bool) {
-	if r, ok := c.nextRects[id]; ok {
+	if r, ok := c.nextPaintRect(id); ok {
 		return r, true
 	}
-	r, ok := c.rects[id]
+	r, ok := c.RectOf(id)
 	return r, ok
 }
 

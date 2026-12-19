@@ -41,9 +41,10 @@ type scrollState struct {
 	painted vec64 // offset used by the last paint
 	view    geom.Size
 
-	always   bool // keep the bars visible
-	plain    bool // scrolling only translates already-built children
-	barStyle theme.ScrollbarToken
+	always    bool // keep the bars visible
+	plain     bool // scrolling only translates already-built children
+	paintRows *scrollRows
+	barStyle  theme.ScrollbarToken
 	// Scrollbar dragging: which axis and where the thumb was grabbed.
 	dragX, dragY bool
 	grab         float32
@@ -468,8 +469,8 @@ func (s *ScrollBox) Reveal(y, h float64) *ScrollBox {
 // returns false when either was not painted yet (call it again next frame).
 func (c *Context) ScrollIntoView(scrollID, id ID) bool {
 	s := scrollStateOf(c, scrollID)
-	vr, ok1 := c.rects[scrollID]
-	ir, ok2 := c.rects[id]
+	vr, ok1 := c.RectOf(scrollID)
+	ir, ok2 := c.RectOf(id)
 	if s == nil || !ok1 || !ok2 || s.view.H <= 0 {
 		return false
 	}
@@ -498,7 +499,7 @@ func (c *Context) ScrollIntoView(scrollID, id ID) bool {
 // content's end by the covered height. Like ScrollIntoView it returns
 // false when either widget was not painted yet.
 func (c *Context) ScrollIntoViewInset(scrollID, id ID, inset geom.Insets) bool {
-	ir, ok := c.rects[id]
+	ir, ok := c.RectOf(id)
 	if !ok {
 		return false
 	}
@@ -512,7 +513,7 @@ func (c *Context) ScrollIntoViewInset(scrollID, id ID, inset geom.Insets) bool {
 // false when the container was not painted yet.
 func (c *Context) revealInset(scrollID ID, target geom.Rect, inset geom.Insets) (changed, ok bool) {
 	s := scrollStateOf(c, scrollID)
-	vr, ok := c.rects[scrollID]
+	vr, ok := c.RectOf(scrollID)
 	if s == nil || !ok || s.view.H <= 0 {
 		return false, false
 	}
@@ -575,7 +576,7 @@ func (s *scrollState) canX() bool { return s.content.X > float64(s.view.W)+0.5 }
 // id (vertical along the inline end edge, horizontal along the bottom). A press
 // on the track outside the thumb jumps the thumb under the pointer.
 func (c *Context) dragScrollbars(id ID, s *scrollState) {
-	r, ok := c.rects[id]
+	r, ok := c.RectOf(id)
 	if !ok {
 		return
 	}
@@ -696,7 +697,7 @@ func (c *Context) scrollbarAt(p geom.Point) (ID, bool) {
 			continue
 		}
 		s := t.s
-		r, ok := c.rects[t.id]
+		r, ok := c.RectOf(t.id)
 		if !ok {
 			r = t.rect
 		}

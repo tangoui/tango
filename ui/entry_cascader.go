@@ -887,7 +887,7 @@ func (w *CascaderW) item(ci int, o CascaderOption, prefix []string, set map[stri
 			expand()
 		}
 		if ia.Clicked {
-			r := c.rects[it.id]
+			r := c.oldPaintRect(it.id)
 			onBox := c.inline(r).Off(c.pointerPos().X) < padL
 			switch {
 			case multi && (!hasKids || onBox) && !loading:

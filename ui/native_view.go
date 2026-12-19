@@ -112,7 +112,7 @@ func (r *Runner) NativeRegions() []NativeRegion {
 	}
 	out := make([]NativeRegion, 0, len(c.natives.nodes))
 	for _, n := range c.natives.nodes {
-		reg := NativeRegion{ID: n.id, Rect: c.rects[n.id], Focused: c.focusedOn(n.id)}
+		reg := NativeRegion{ID: n.id, Rect: c.oldPaintRect(n.id), Focused: c.focusedOn(n.id)}
 		layer := -1
 		for i := range c.hits {
 			if h := &c.hits[i]; h.id == n.id {
@@ -125,7 +125,7 @@ func (r *Runner) NativeRegions() []NativeRegion {
 				if i+1 <= layer {
 					continue
 				}
-				or, ok := c.rects[o.root.id]
+				or, ok := c.RectOf(o.root.id)
 				if !ok {
 					continue
 				}

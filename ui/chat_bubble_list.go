@@ -160,7 +160,7 @@ func (w *BubbleListW) viewH() float64 {
 	if h := w.sb.s.view.H; h > 0 {
 		return float64(h)
 	}
-	if r, ok := w.c.rects[w.outer.n.id]; ok && r.H > 0 {
+	if r, ok := w.c.RectOf(w.outer.n.id); ok && r.H > 0 {
 		return float64(r.H)
 	}
 	return float64(w.c.Size().H)
@@ -185,7 +185,7 @@ func (w *BubbleListW) build() {
 	}
 	changed := false
 	for _, b := range st.built {
-		r, ok := c.rects[b.id]
+		r, ok := c.RectOf(b.id)
 		if !ok {
 			continue
 		}

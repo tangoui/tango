@@ -238,7 +238,7 @@ func (d *DockW) gutter(s *DockNode, i int, b *Box) {
 		n.setState(a11y.Horizontal)
 	}
 	gs := state[dockGutterState](c, n.id, nil)
-	br := c.rects[b.n.id]
+	br := c.oldPaintRect(b.n.id)
 	total := br.H
 	if row {
 		total = br.W
@@ -347,7 +347,7 @@ func (d *DockW) group(g *DockNode, share float64) {
 	box.n.setRole(a11y.RoleGroup).setName(label)
 	// A press anywhere in the group focuses it.
 	if c.pressedAny && d.l.Focus != g.ID && c.pressLayer == c.buildLayer() {
-		if r, ok := c.rects[box.n.id]; ok && r.Contains(c.pressPos) {
+		if r, ok := c.RectOf(box.n.id); ok && r.Contains(c.pressPos) {
 			d.l.Focus = g.ID
 			d.changed = true
 		}
@@ -483,14 +483,14 @@ func (d *DockW) target(src string, p geom.Point) dockDrop {
 		return dockDrop{ok: d.onTear != nil, tear: true}
 	}
 	for _, g := range d.st.geo {
-		if hr, ok := c.rects[g.header]; ok && hr.Contains(p) {
+		if hr, ok := c.RectOf(g.header); ok && hr.Contains(p) {
 			rs := make([]geom.Rect, len(g.tabs))
 			for i, id := range g.tabs {
-				rs[i] = c.rects[id]
+				rs[i] = c.oldPaintRect(id)
 			}
 			return dockDrop{ok: true, group: g.group, insert: tabInsertIndex(c, rs, p, false)}
 		}
-		br, ok := c.rects[g.body]
+		br, ok := c.RectOf(g.body)
 		if !ok || !br.Contains(p) {
 			continue
 		}

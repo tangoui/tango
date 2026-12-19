@@ -272,7 +272,7 @@ func (w *StatusBarItemW) build() {
 	}
 	enter := Prop(c, "Tooltip", "mouseEnterDelay", time.Duration(0))
 	if HoverDelay(c, n.id, w.ia.Hovered() || w.ia.FocusVisible(), enter, 0) {
-		if r, ok := c.rects[n.id]; ok {
+		if r, ok := c.RectOf(n.id); ok {
 			typoTip(c, n.id, r, w.tip)
 		}
 	}

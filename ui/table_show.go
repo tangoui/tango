@@ -945,7 +945,7 @@ func (f *tblFrame) build() {
 		border = 2
 	}
 	vw := st.viewW
-	if r, ok := c.rects[frame.n.id]; ok && r.W > 0 {
+	if r, ok := c.RectOf(frame.n.id); ok && r.W > 0 {
 		vw = r.W - border
 	}
 	if vw <= 0 {
@@ -1268,9 +1268,9 @@ func (f *tblFrame) stickyOffsets() (header, footer float32) {
 	t, c := f.t, f.c
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	if t.stickyIn != 0 {
-		view = c.nextRects[t.stickyIn]
+		view = c.nextPaintRectValue(t.stickyIn)
 		if view.Empty() {
-			view = c.rects[t.stickyIn]
+			view = c.oldPaintRect(t.stickyIn)
 		}
 		if view.Empty() {
 			return 0, 0

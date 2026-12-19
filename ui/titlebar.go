@@ -418,7 +418,7 @@ func (t *TitleBarW) build() {
 		}
 	}
 	if a := c.hostBarAct; a.act != "" {
-		if r, ok := c.rects[n.id]; ok && r.Contains(a.pos) {
+		if r, ok := c.RectOf(n.id); ok && r.Contains(a.pos) {
 			t.act, t.hostDone = a.act, true // already performed by the host
 			c.hostBarAct = hostBarAct{}
 		}

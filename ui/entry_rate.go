@@ -176,7 +176,7 @@ func (w *RateW) hoveredValue() float64 {
 	if w.dis() || !w.ia.Hovered() {
 		return 0
 	}
-	if r, ok := w.c.rects[w.n.id]; ok {
+	if r, ok := w.c.RectOf(w.n.id); ok {
 		return w.valueAt(r, w.c.pointerPos().X)
 	}
 	return 0
@@ -305,7 +305,7 @@ func (w *RateW) finish() {
 	if v, ok := c.takeSetNumber(w.n.id); ok {
 		w.set(v)
 	}
-	r, ok := c.rects[w.n.id]
+	r, ok := c.RectOf(w.n.id)
 	if len(w.tips) != 0 {
 		if i := int(math.Ceil(w.hoveredValue())) - 1; i >= 0 && i < len(w.tips) && w.tips[i] != "" {
 			s, g := w.starSize(), w.gap()
