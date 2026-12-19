@@ -8,6 +8,17 @@ import (
 	"github.com/tangoui/tango/ui/internal/paintstate"
 )
 
+// LayerKind identifies the purpose of a retained layer.
+//
+// Experimental: layer kinds may change in a future release.
+type LayerKind uint8
+
+const (
+	LayerScroll LayerKind = iota
+	LayerOpacity
+	LayerTranslate
+)
+
 // PushLayer opens a uniquely identified layer. Its Viewport clips it in the
 // enclosing coordinate space. Offset translates its local drawing commands
 // into that space and must be aligned to device pixels. Content is its local
@@ -16,6 +27,7 @@ import (
 // Experimental: available to renderers that opt into layer support.
 type PushLayer struct {
 	ID       uint64
+	Kind     LayerKind
 	Viewport geom.Rect
 	Offset   geom.Point
 	Opacity  float32
@@ -50,6 +62,15 @@ type LayerRenderer interface {
 	SupportsLayers() bool
 }
 
+// LayerKindRenderer optionally limits layer support to particular kinds.
+// A LayerRenderer without this interface supports all kinds.
+//
+// Experimental: layer support may change in a future release.
+type LayerKindRenderer interface {
+	LayerRenderer
+	SupportsLayerKind(LayerKind) bool
+}
+
 // FlattenCache retains the translated commands of live layers between calls.
 // Like List, it borrows immutable resources referenced by recorded commands.
 //
@@ -75,6 +96,15 @@ type flattenedOp struct {
 //
 // Experimental: accepts lists containing PushLayer and PopLayer.
 func FlattenLayers(dst, src *List, cache *FlattenCache) {
+	FlattenLayersExcept(dst, src, cache, nil)
+}
+
+// FlattenLayersExcept expands layers for which keep returns false, retaining
+// the coordinate space of layers that remain. A nil keep expands every layer.
+// dst and src must have independent Ops backing arrays.
+//
+// Experimental: accepts lists containing PushLayer and PopLayer.
+func FlattenLayersExcept(dst, src *List, cache *FlattenCache, keep func(LayerKind) bool) {
 	clear(dst.Ops)
 	out := dst.Ops[:0]
 	*dst = *src
@@ -84,7 +114,7 @@ func FlattenLayers(dst, src *List, cache *FlattenCache) {
 			cache.layers = make(map[uint64]*flattenedLayer)
 		}
 	}
-	dst.Ops, _ = flattenLayerOps(out, src.Ops, geom.Point{}, nil, cache)
+	dst.Ops, _ = flattenLayerOps(out, src.Ops, geom.Point{}, nil, cache, keep)
 	if cache != nil {
 		for id, layer := range cache.layers {
 			if layer.frame != cache.frame {
@@ -125,17 +155,17 @@ func (c *flattenedLayer) translate(op Op, index int) Op {
 	return translated
 }
 
-func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, cache *FlattenCache) ([]Op, []Op) {
+func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, cache *FlattenCache, keep func(LayerKind) bool) ([]Op, []Op) {
 	n := 0
 	for len(ops) != 0 {
 		op := ops[0]
 		ops = ops[1:]
 		switch o := op.(type) {
 		case PushLayer:
-			out, ops = flattenChildLayer(out, ops, offset, o, cache)
+			out, ops = flattenChildLayer(out, ops, offset, o, cache, keep)
 		case *PushLayer:
 			if o != nil {
-				out, ops = flattenChildLayer(out, ops, offset, *o, cache)
+				out, ops = flattenChildLayer(out, ops, offset, *o, cache, keep)
 			}
 		case PopLayer, *PopLayer:
 			if layer != nil {
@@ -159,13 +189,20 @@ func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, ca
 	return out, nil
 }
 
-func flattenChildLayer(out, ops []Op, offset geom.Point, child PushLayer, cache *FlattenCache) ([]Op, []Op) {
+func flattenChildLayer(out, ops []Op, offset geom.Point, child PushLayer, cache *FlattenCache, keep func(LayerKind) bool) ([]Op, []Op) {
+	if keep != nil && keep(child.Kind) {
+		child.Viewport = child.Viewport.Offset(offset.X, offset.Y)
+		child.Offset = child.Offset.Add(offset)
+		out = append(out, child)
+		out, ops = flattenLayerOps(out, ops, geom.Point{}, nil, cache, keep)
+		return append(out, PopLayer{}), ops
+	}
 	out = append(out, PushClip{Rect: child.Viewport.Offset(offset.X, offset.Y)})
 	if child.Opacity < 1 {
 		out = append(out, PushOpacity{Alpha: child.Opacity})
 	}
 	d := offset.Add(child.Offset)
-	out, ops = flattenLayerOps(out, ops, d, cache.begin(child.ID, d), cache)
+	out, ops = flattenLayerOps(out, ops, d, cache.begin(child.ID, d), cache, keep)
 	if child.Opacity < 1 {
 		out = append(out, Pop{})
 	}

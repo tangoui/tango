@@ -4,6 +4,9 @@ pkg github.com/tangoui/tango/ui/paint, const CapSquare Cap = 2
 pkg github.com/tangoui/tango/ui/paint, const GradientConic GradientKind = 2
 pkg github.com/tangoui/tango/ui/paint, const GradientLinear GradientKind = 0
 pkg github.com/tangoui/tango/ui/paint, const GradientRadial GradientKind = 1
+pkg github.com/tangoui/tango/ui/paint, const LayerOpacity LayerKind = 1
+pkg github.com/tangoui/tango/ui/paint, const LayerScroll LayerKind = 0
+pkg github.com/tangoui/tango/ui/paint, const LayerTranslate LayerKind = 2
 pkg github.com/tangoui/tango/ui/paint, const MaxBackdropBlur untyped int = 64
 pkg github.com/tangoui/tango/ui/paint, const MaxBlurDown untyped int = 32
 pkg github.com/tangoui/tango/ui/paint, const MaxBlurTaps untyped int = 24
@@ -24,6 +27,7 @@ pkg github.com/tangoui/tango/ui/paint, func DecodeImage(io.Reader) (image.Image,
 pkg github.com/tangoui/tango/ui/paint, func Dither4x4(int, int) float32
 pkg github.com/tangoui/tango/ui/paint, func DitherPremul([4]float32, float32) [4]float32
 pkg github.com/tangoui/tango/ui/paint, func FlattenLayers(*List, *List, *FlattenCache)
+pkg github.com/tangoui/tango/ui/paint, func FlattenLayersExcept(*List, *List, *FlattenCache, func(LayerKind) bool)
 pkg github.com/tangoui/tango/ui/paint, func GlyphPlacement(ui/geom.Point, Glyph, float32) (int, int, uint8)
 pkg github.com/tangoui/tango/ui/paint, func GradientDrawable(Gradient) bool
 pkg github.com/tangoui/tango/ui/paint, func GradientRamp([]Stop) [256]image/color.NRGBA64
@@ -180,6 +184,10 @@ pkg github.com/tangoui/tango/ui/paint, type Image struct
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Img image.Image
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type LayerKind uint8
+pkg github.com/tangoui/tango/ui/paint, type LayerKindRenderer interface { SupportsLayerKind, SupportsLayers }
+pkg github.com/tangoui/tango/ui/paint, type LayerKindRenderer interface, SupportsLayerKind(LayerKind) bool
+pkg github.com/tangoui/tango/ui/paint, type LayerKindRenderer interface, SupportsLayers() bool
 pkg github.com/tangoui/tango/ui/paint, type LayerRenderer interface { SupportsLayers }
 pkg github.com/tangoui/tango/ui/paint, type LayerRenderer interface, SupportsLayers() bool
 pkg github.com/tangoui/tango/ui/paint, type LinearGradient struct
@@ -213,6 +221,7 @@ pkg github.com/tangoui/tango/ui/paint, type PushLayer struct
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Clear image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Content ui/geom.Rect
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, ID uint64
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Kind LayerKind
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Offset ui/geom.Point
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Opacity float32
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Viewport ui/geom.Rect

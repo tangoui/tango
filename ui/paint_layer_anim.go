@@ -16,6 +16,7 @@ type animationLayerState struct {
 	alpha        float32
 	moving, idle int
 	active       bool
+	kind         paint.LayerKind
 	frame        uint64
 }
 
@@ -155,6 +156,11 @@ func (r *Runner) recordAnimationLayers() {
 		if !same || before.frame == 0 {
 			before.body = slices.Clone(scratch)
 		}
+		kind := paint.LayerOpacity
+		if n.xf != nil || alpha == 1 && before.kind == paint.LayerTranslate {
+			kind = paint.LayerTranslate
+		}
+		before.kind = kind
 		before.shift, before.alpha, before.frame = shift, alpha, c.frameSeq
 		before.active, before.moving, before.idle = active, moving, idle
 		r.animLayers[rec.id] = before
@@ -165,7 +171,7 @@ func (r *Runner) recordAnimationLayers() {
 		localBounds := viewport.Offset(-shift.X, -shift.Y)
 		layer := scrollLayer{
 			scrollLayerInfo: scrollLayerInfo{ID: rec.id, Viewport: viewport, Offset: shift},
-			content:         localBounds, clear: clearColor, opacity: alpha, animation: true,
+			content:         localBounds, clear: clearColor, opacity: alpha, animation: true, kind: kind,
 			begin: begin, end: end, bodyBegin: bodyBegin, bodyEnd: bodyEnd, eligible: true,
 		}
 		if !same {

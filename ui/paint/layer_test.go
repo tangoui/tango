@@ -113,3 +113,40 @@ func TestCPURejectsUnflattenedLayer(t *testing.T) {
 		t.Fatal("CPU accepted local coordinates without flattening")
 	}
 }
+
+func TestFlattenLayersExceptNested(t *testing.T) {
+	var l, partial, flat, expanded List
+	l.Background = white
+	l.PushLayer(PushLayer{ID: 1, Kind: LayerScroll, Viewport: geom.R(4, 4, 40, 40), Offset: geom.Pt(4, -5), Opacity: 1})
+	l.PushLayer(PushLayer{ID: 2, Kind: LayerOpacity, Viewport: geom.R(0, 8, 20, 20), Offset: geom.Pt(2, 8), Opacity: .4})
+	l.Fill(geom.R(1, 1, 12, 12), geom.Radii{}, red)
+	l.PopLayer()
+	l.PopLayer()
+	var cache FlattenCache
+	FlattenLayersExcept(&partial, &l, &cache, func(kind LayerKind) bool { return kind == LayerScroll })
+	count := 0
+	for _, op := range partial.Ops {
+		if layer, ok := op.(PushLayer); ok {
+			count++
+			if layer.ID != 1 {
+				t.Fatal("unsupported inner layer retained")
+			}
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d retained layers", count)
+	}
+	FlattenLayers(&flat, &partial, &cache)
+	FlattenLayers(&expanded, &l, nil)
+	a, b := NewCPU(), NewCPU()
+	size := geom.Size{W: 60, H: 60}
+	if err := a.Render(&flat, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Render(&expanded, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a.Image().Pix, b.Image().Pix) {
+		t.Fatal("partial flatten changes pixels")
+	}
+}

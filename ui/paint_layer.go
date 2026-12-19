@@ -24,6 +24,7 @@ type scrollLayer struct {
 	begin, end         int
 	bodyBegin, bodyEnd int
 	animation          bool
+	kind               paint.LayerKind
 	opacity            float32
 	parent             int
 	shifts             int
@@ -410,10 +411,11 @@ func (r *Runner) publishScrollLayers() {
 	list := s.list.Ops[:0]
 	ops := r.list.Ops
 	next := 0
+	kinds, perKind := r.renderer.(paint.LayerKindRenderer)
 	var appendRange func(int, int, geom.Point)
 	appendRange = func(begin, end int, offset geom.Point) {
 		for begin < end {
-			for next < len(s.frame.layers) && !s.frame.layers[next].eligible {
+			for next < len(s.frame.layers) && (!s.frame.layers[next].eligible || perKind && !kinds.SupportsLayerKind(s.frame.layers[next].kind)) {
 				next++
 			}
 			if next < len(s.frame.layers) {
@@ -422,6 +424,7 @@ func (r *Runner) publishScrollLayers() {
 					next++
 					list = append(list, paint.PushLayer{
 						ID:       uint64(layer.ID),
+						Kind:     layer.kind,
 						Viewport: layer.Viewport.Offset(-offset.X, -offset.Y),
 						Offset:   layer.Offset.Sub(offset),
 						Opacity:  layer.opacity,
