@@ -25,26 +25,19 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 
 	r.repaintPixels, r.repaintCommands = 0, 0
 	r.animationReplayOps = 0
-	r.prepare(scale)
 	original := l
+	hasLayers := slices.ContainsFunc(l.Ops, isLayerOp)
 	var next map[uint64]*cpuScrollLayer
 	var flat List
-	if slices.ContainsFunc(l.Ops, isLayerOp) {
+	if hasLayers {
+		// Cross-target reads require a full frame before any in-place move.
+		if r.requiresFullReplay(l) {
+			return false, r.Render(l, size, scale)
+		}
+		r.prepare(scale)
 		next = r.scanScrollLayers(l)
 		FlattenLayersExcept(&flat, l, nil, animationKind)
 		l = &flat
-	}
-	for _, op := range original.Ops {
-		switch o := op.(type) {
-		case BackdropBlur, ExternalTexture:
-			return false, r.Render(original, size, scale)
-		case Image:
-			if src, ok := o.Img.(*image.RGBA); ok && src != nil && imagePixelsOverlap(src, r.img) {
-				return false, r.Render(original, size, scale)
-			}
-		}
-	}
-	if len(next) != 0 || len(r.scrollLayers) != 0 {
 		dirty = r.shiftScrollLayers(next, dirty)
 	}
 	r.scrollLayers = next
@@ -65,6 +58,11 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	if area > r.img.Rect.Dx()*r.img.Rect.Dy()/2 {
 		return false, r.Render(original, size, scale)
 	}
+	// For an ordinary list keep the inexpensive damage-area rejection ahead
+	// of the resource scan, as in the original partial renderer.
+	if !hasLayers && r.requiresFullReplay(l) {
+		return false, r.Render(l, size, scale)
+	}
 	if n == 0 {
 		// A frame can change content outside the window. Its local damage
 		// must invalidate an animation bitmap before that content moves in.
@@ -73,7 +71,9 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		}
 		return true, nil
 	}
-	r.prepare(scale)
+	if !hasLayers {
+		r.prepare(scale)
+	}
 	r.gen++
 	for _, rect := range rects[:n] {
 		target := r.img.SubImage(rect).(*image.RGBA)
@@ -82,6 +82,20 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	r.cur = r.img
 	r.trimCaches()
 	return true, nil
+}
+
+func (r *CPU) requiresFullReplay(l *List) bool {
+	for _, op := range l.Ops {
+		switch o := op.(type) {
+		case BackdropBlur, ExternalTexture:
+			return true
+		case Image:
+			if src, ok := o.Img.(*image.RGBA); ok && src != nil && imagePixelsOverlap(src, r.img) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (r *CPU) drawFrame(l *List, dst *image.RGBA) {
