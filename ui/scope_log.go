@@ -51,7 +51,7 @@ func (c *Context) beforeLayout(update func(), nodes ...*node) {
 			apply()
 			for i, n := range nodes {
 				// Rebuilt nodes already have the pre-build snapshot.
-				if index, ok := c.layoutTouched[n]; ok && c.layoutTouchInputs[index].rebuilt {
+				if index := n.layoutTouchIndex; index != 0 && c.layoutTouchInputs[index-1].rebuilt {
 					continue
 				}
 				style := n.ln.Style

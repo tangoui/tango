@@ -3,6 +3,7 @@ package ui
 import "github.com/tangoui/tango/ui/internal/flexbox"
 
 type layoutTouch struct {
+	node     *node
 	style    flexbox.Style
 	env      *env
 	key      any
@@ -11,23 +12,18 @@ type layoutTouch struct {
 }
 
 func (c *Context) touchLayout(n *node) *layoutTouch {
-	index, ok := c.layoutTouched[n]
-	if !ok {
-		if c.layoutTouched == nil {
-			c.layoutTouched = make(map[*node]int)
-		}
-		index = len(c.layoutTouchInputs)
-		c.layoutTouched[n] = index
-		c.layoutTouchInputs = append(c.layoutTouchInputs, layoutTouch{})
+	if n.layoutTouchIndex == 0 {
+		c.layoutTouchInputs = append(c.layoutTouchInputs, layoutTouch{node: n})
+		n.layoutTouchIndex = len(c.layoutTouchInputs)
 	}
-	return &c.layoutTouchInputs[index]
+	return &c.layoutTouchInputs[n.layoutTouchIndex-1]
 }
 
 func (c *Context) linkTouched() {
 	var children map[*node][]*flexbox.Node
 	var moved map[*flexbox.Node]*flexbox.Node
-	for n := range c.layoutTouched {
-		c.collectLayoutChildren(n, &children, &moved)
+	for i := range c.layoutTouchInputs {
+		c.collectLayoutChildren(c.layoutTouchInputs[i].node, &children, &moved)
 	}
 
 	// A retained child may move to a different host in the same build.
@@ -67,16 +63,17 @@ func (c *Context) linkTouched() {
 		}
 	}
 	c.retireOverlayMeasurements()
-	for n, index := range c.layoutTouched {
-		touch := c.layoutTouchInputs[index]
+	for i := range c.layoutTouchInputs {
+		touch := c.layoutTouchInputs[i]
+		n := touch.node
 		if touch.rebuilt {
 			style := n.ln.Style
 			n.ln.Style = touch.style
 			n.ln.SetStyle(style)
 		}
 		c.prepareMeasure(n, touch)
+		n.layoutTouchIndex = 0
 	}
-	clear(c.layoutTouched)
 	clear(c.layoutTouchInputs)
 	c.layoutTouchInputs = c.layoutTouchInputs[:0]
 }

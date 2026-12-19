@@ -67,9 +67,10 @@ type node struct {
 	slots    []*scopeSlot
 	paint    PaintFunc
 
-	layoutLinked   bool
-	measureWrapped bool
-	measureKey     any
+	layoutLinked     bool
+	measureWrapped   bool
+	layoutTouchIndex int // one-based index into Context.layoutTouchInputs while pending
+	measureKey       any
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
 	paintClipped func(*paint.List, geom.Rect, geom.Rect)
@@ -165,7 +166,6 @@ type Context struct {
 	buildHost             *node
 	keyHost               *node
 	buildAt               int
-	layoutTouched         map[*node]int
 	layoutTouchInputs     []layoutTouch
 	measuring             *node
 	layoutMeasures        map[*node]*layoutMeasureDeps

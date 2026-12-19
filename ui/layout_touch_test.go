@@ -87,7 +87,7 @@ func TestSkippedScopeNodesNotTouched(t *testing.T) {
 		if !r.walkRound() {
 			t.Fatal("updated scope did not build")
 		}
-		if got := len(r.c.layoutTouched); got == 0 || got > 4 {
+		if got := len(r.c.layoutTouchInputs); got == 0 || got > 4 {
 			t.Fatalf("touched %d nodes for one two-child scope", got)
 		}
 		d.Frame()
