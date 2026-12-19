@@ -539,6 +539,7 @@ func (l *List) Scroll(r geom.Rect, d geom.Point) {
 //
 // Implementations must handle every drawing Op type in this package; the
 // hint ops Damage and ScrollRegion may be ignored (redraw everything).
+// PushLayer and PopLayer require opt-in through LayerRenderer.
 // Push* ops
 // (PushClip, PushOpacity, PushTransform) form a stack closed by Pop in LIFO
 // order; a renderer keeps the current transform on that stack (identity at

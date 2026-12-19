@@ -41,6 +41,8 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	}
 	for _, op := range l.Ops {
 		switch o := op.(type) {
+		case PushLayer, PopLayer, *PushLayer, *PopLayer:
+			return false, errUnflattenedLayer
 		case BackdropBlur, ExternalTexture:
 			// Blur reads the current target, and a texture may call back to its
 			// owner. Both need the ordinary full-frame replay.

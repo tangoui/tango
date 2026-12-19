@@ -1024,6 +1024,8 @@ var allPaintOps = []paint.Op{
 	paint.PushTransform{M: geom.Scale(2, 2)},
 	paint.PushTransform{M: geom.Identity()},
 	paint.Pop{},
+	paint.PushLayer{},
+	paint.PopLayer{},
 	paint.Damage{Rect: geom.R(0, 0, 4, 4)},
 	paint.ScrollRegion{},
 }

@@ -183,11 +183,11 @@ func TestGoldenTextStyleGPU(t *testing.T) {
 		}},
 	} {
 		t.Run(option.name, func(t *testing.T) {
-			var enabled bool
+			enabled := ui.NewSignal(false)
 			driver := ui.NewDriver(func(c *ui.Context) {
 				label := ui.Text(c, "Tango 视觉").Size(26).FontFamily("Style Test Sans").
 					NoWrap().Layout(layout.Margin(geom.All(10)))
-				if enabled {
+				if enabled.Get(c) {
 					option.apply(label)
 				}
 			}, ui.DriverOptions{Width: size.W, Height: size.H, Scale: 2})
@@ -206,7 +206,7 @@ func TestGoldenTextStyleGPU(t *testing.T) {
 				return got
 			}
 			before := render()
-			enabled = true
+			enabled.Set(true)
 			after := render()
 			if string(before.Pix) == string(after.Pix) {
 				t.Fatal("option must affect Metal pixels")

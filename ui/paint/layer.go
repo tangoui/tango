@@ -1,0 +1,242 @@
+package paint
+
+import (
+	"errors"
+
+	"github.com/tangoui/tango/ui/geom"
+)
+
+// PushLayer opens a uniquely identified layer. Its Viewport clips it in the
+// enclosing coordinate space. Offset translates its local drawing commands
+// into that space and must be aligned to device pixels. Content is its local
+// content extent. Opacity is the group's alpha in [0, 1].
+//
+// Experimental: available to renderers that opt into layer support.
+type PushLayer struct {
+	ID       uint64
+	Viewport geom.Rect
+	Offset   geom.Point
+	Opacity  float32
+	Content  geom.Rect
+}
+
+// PopLayer closes the nearest PushLayer.
+//
+// Experimental: available to renderers that opt into layer support.
+type PopLayer struct{}
+
+func (PushLayer) isOp() {}
+func (PopLayer) isOp()  {}
+
+// PushLayer appends a layer opener. Pair it with PopLayer.
+//
+// Experimental: available to renderers that opt into layer support.
+func (l *List) PushLayer(layer PushLayer) { l.Add(layer) }
+
+// PopLayer closes the innermost layer.
+//
+// Experimental: available to renderers that opt into layer support.
+func (l *List) PopLayer() { l.Add(PopLayer{}) }
+
+// LayerRenderer reports whether a Renderer accepts PushLayer and PopLayer.
+//
+// Experimental: layer support may change in a future release.
+type LayerRenderer interface {
+	SupportsLayers() bool
+}
+
+// FlattenCache retains the translated commands of live layers between calls.
+// Like List, it borrows immutable resources referenced by recorded commands.
+//
+// Experimental: the zero value is ready to use.
+type FlattenCache struct {
+	layers map[uint64]*flattenedLayer
+	frame  uint64
+}
+
+type flattenedLayer struct {
+	offset geom.Point
+	frame  uint64
+	ops    []flattenedOp
+}
+
+type flattenedOp struct {
+	source, translated Op
+}
+
+// FlattenLayers expands src into an ordinary display list. dst and src must
+// be distinct lists with independent Ops backing arrays. An optional cache
+// can be reused across frames from the same producer.
+//
+// Experimental: accepts lists containing PushLayer and PopLayer.
+func FlattenLayers(dst, src *List, cache *FlattenCache) {
+	clear(dst.Ops)
+	out := dst.Ops[:0]
+	*dst = *src
+	if cache != nil {
+		cache.frame++
+		if cache.layers == nil {
+			cache.layers = make(map[uint64]*flattenedLayer)
+		}
+	}
+	dst.Ops, _ = flattenLayerOps(out, src.Ops, geom.Point{}, nil, cache)
+	if cache != nil {
+		for id, layer := range cache.layers {
+			if layer.frame != cache.frame {
+				delete(cache.layers, id)
+			}
+		}
+	}
+}
+
+func (c *FlattenCache) begin(id uint64, offset geom.Point) *flattenedLayer {
+	if c == nil {
+		return nil
+	}
+	layer := c.layers[id]
+	if layer == nil {
+		layer = new(flattenedLayer)
+		c.layers[id] = layer
+	}
+	if layer.offset != offset {
+		clear(layer.ops)
+		layer.ops = layer.ops[:0]
+		layer.offset = offset
+	}
+	layer.frame = c.frame
+	return layer
+}
+
+func (c *flattenedLayer) translate(op Op, index int) Op {
+	if index < len(c.ops) {
+		entry := &c.ops[index]
+		if !equalOp(op, entry.source) {
+			*entry = flattenedOp{op, translateLayerOp(op, c.offset)}
+		}
+		return entry.translated
+	}
+	translated := translateLayerOp(op, c.offset)
+	c.ops = append(c.ops, flattenedOp{op, translated})
+	return translated
+}
+
+func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, cache *FlattenCache) ([]Op, []Op) {
+	n := 0
+	for len(ops) != 0 {
+		op := ops[0]
+		ops = ops[1:]
+		switch o := op.(type) {
+		case PushLayer:
+			out, ops = flattenChildLayer(out, ops, offset, o, cache)
+		case *PushLayer:
+			if o != nil {
+				out, ops = flattenChildLayer(out, ops, offset, *o, cache)
+			}
+		case PopLayer, *PopLayer:
+			if layer != nil {
+				clear(layer.ops[n:])
+				layer.ops = layer.ops[:n]
+			}
+			return out, ops
+		default:
+			if layer != nil {
+				out = append(out, layer.translate(op, n))
+				n++
+			} else {
+				out = append(out, translateLayerOp(op, offset))
+			}
+		}
+	}
+	if layer != nil {
+		clear(layer.ops[n:])
+		layer.ops = layer.ops[:n]
+	}
+	return out, nil
+}
+
+func flattenChildLayer(out, ops []Op, offset geom.Point, child PushLayer, cache *FlattenCache) ([]Op, []Op) {
+	out = append(out, PushClip{Rect: child.Viewport.Offset(offset.X, offset.Y)})
+	if child.Opacity < 1 {
+		out = append(out, PushOpacity{Alpha: child.Opacity})
+	}
+	d := offset.Add(child.Offset)
+	out, ops = flattenLayerOps(out, ops, d, cache.begin(child.ID, d), cache)
+	if child.Opacity < 1 {
+		out = append(out, Pop{})
+	}
+	return append(out, Pop{}), ops
+}
+
+func translateLayerOp(op Op, d geom.Point) Op {
+	if d == (geom.Point{}) {
+		return op
+	}
+	rect := func(r geom.Rect) geom.Rect { return r.Offset(d.X, d.Y) }
+	path := func(p *Path) *Path {
+		if p == nil {
+			return nil
+		}
+		return p.Transformed(1, d.X, d.Y)
+	}
+	switch o := op.(type) {
+	case FillRect:
+		o.Rect = rect(o.Rect)
+		return o
+	case StrokeRect:
+		o.Rect = rect(o.Rect)
+		return o
+	case ShadowRect:
+		o.Rect = rect(o.Rect)
+		return o
+	case FillPath:
+		o.Path = path(o.Path)
+		return o
+	case LinearGradient:
+		o.Rect, o.P0, o.P1 = rect(o.Rect), o.P0.Add(d), o.P1.Add(d)
+		return o
+	case Gradient:
+		o.Rect, o.Path, o.Start, o.End = rect(o.Rect), path(o.Path), o.Start.Add(d), o.End.Add(d)
+		return o
+	case Checker:
+		o.Rect = rect(o.Rect)
+		return o
+	case Text:
+		o.Origin = o.Origin.Add(d)
+		return o
+	case Image:
+		o.Rect = rect(o.Rect)
+		return o
+	case ExternalTexture:
+		o.Rect = rect(o.Rect)
+		return o
+	case BackdropBlur:
+		o.Rect = rect(o.Rect)
+		return o
+	case PushClip:
+		o.Rect = rect(o.Rect)
+		return o
+	case PushTransform:
+		// Geometry below this transform was also translated by d.
+		// Conjugation keeps it in the translated coordinate space.
+		o.M = geom.Translate(d.X, d.Y).Mul(o.M).Mul(geom.Translate(-d.X, -d.Y))
+		return o
+	case Damage:
+		o.Rect = rect(o.Rect)
+		return o
+	case ScrollRegion:
+		o.Rect = rect(o.Rect)
+		return o
+	default:
+		return op
+	}
+}
+
+var errUnflattenedLayer = errors.New("paint: layer operations require FlattenLayers before CPU rendering")
+
+func isLayerOp(op Op) bool {
+	switch op.(type) {
+	case PushLayer, PopLayer, *PushLayer, *PopLayer:
+		return true
+	}
+	return false
+}

@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"math"
+	"slices"
 
 	"github.com/tangoui/tango/ui/geom"
 	"golang.org/x/image/vector"
@@ -92,6 +93,9 @@ func (r *CPU) Image() *image.RGBA { return r.img }
 
 // Render rasterizes l into an internal RGBA of ceil(size*scale) pixels.
 func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
+	if slices.ContainsFunc(l.Ops, isLayerOp) {
+		return errUnflattenedLayer
+	}
 	if scale <= 0 {
 		scale = 1
 	}

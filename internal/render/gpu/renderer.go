@@ -397,6 +397,15 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	r.renders++
 	ops := r.values(l.Ops)
 	defer clear(r.ops) // drop references to the list
+	if slices.ContainsFunc(ops, func(op paint.Op) bool {
+		switch op.(type) {
+		case paint.PushLayer, paint.PopLayer:
+			return true
+		}
+		return false
+	}) {
+		return errors.New("gpu: layer operations require paint.FlattenLayers")
+	}
 
 	r.scale = scale
 	partial := r.planPartial(ops, fs, scale, l.Background)
@@ -719,6 +728,7 @@ const (
 	opPatch  opKind = iota // rasterized by paint.CPU into a patch
 	opNative               // drawn with shader instances (or a clip/group the Renderer tracks)
 	opHint                 // not drawn (renderer hints)
+	opLayer                // requires the retained-layer planner
 )
 
 var opHandling = map[string]opKind{
@@ -729,6 +739,8 @@ var opHandling = map[string]opKind{
 	"PushOpacity":     opNative, // a layer, or the body drawn directly (see Renderer)
 	"PushTransform":   opNative, // translate/uniform scale: native; other transforms: the subtree is one patch
 	"Pop":             opNative,
+	"PushLayer":       opLayer,
+	"PopLayer":        opLayer,
 	"ShadowRect":      opNative,
 	"FillPath":        opNative, // too large or no atlas room: a patch (Render's fillPath)
 	"LinearGradient":  opNative, // a two-stop linear Gradient

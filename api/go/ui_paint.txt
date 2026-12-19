@@ -23,6 +23,7 @@ pkg github.com/tangoui/tango/ui/paint, func CheckerSelect(ui/geom.Point, ui/geom
 pkg github.com/tangoui/tango/ui/paint, func DecodeImage(io.Reader) (image.Image, error)
 pkg github.com/tangoui/tango/ui/paint, func Dither4x4(int, int) float32
 pkg github.com/tangoui/tango/ui/paint, func DitherPremul([4]float32, float32) [4]float32
+pkg github.com/tangoui/tango/ui/paint, func FlattenLayers(*List, *List, *FlattenCache)
 pkg github.com/tangoui/tango/ui/paint, func GlyphPlacement(ui/geom.Point, Glyph, float32) (int, int, uint8)
 pkg github.com/tangoui/tango/ui/paint, func GradientDrawable(Gradient) bool
 pkg github.com/tangoui/tango/ui/paint, func GradientRamp([]Stop) [256]image/color.NRGBA64
@@ -78,6 +79,8 @@ pkg github.com/tangoui/tango/ui/paint, method (*List) LinearStops(ui/geom.Rect, 
 pkg github.com/tangoui/tango/ui/paint, method (*List) Opacity(float32)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Path(*Path, image/color.NRGBA)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Pop()
+pkg github.com/tangoui/tango/ui/paint, method (*List) PopLayer()
+pkg github.com/tangoui/tango/ui/paint, method (*List) PushLayer(PushLayer)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Reset()
 pkg github.com/tangoui/tango/ui/paint, method (*List) Scroll(ui/geom.Rect, ui/geom.Point)
 pkg github.com/tangoui/tango/ui/paint, method (*List) Shadows(ui/geom.Rect, ui/geom.Radii, []Shadow)
@@ -150,6 +153,8 @@ pkg github.com/tangoui/tango/ui/paint, type FillRect struct
 pkg github.com/tangoui/tango/ui/paint, type FillRect struct, Color image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type FillRect struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type FillRect struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type FlattenCache struct
+pkg github.com/tangoui/tango/ui/paint, type FlattenCache struct, noncomparable
 pkg github.com/tangoui/tango/ui/paint, type Glyph struct
 pkg github.com/tangoui/tango/ui/paint, type Glyph struct, ID uint32
 pkg github.com/tangoui/tango/ui/paint, type Glyph struct, Size float32
@@ -175,6 +180,8 @@ pkg github.com/tangoui/tango/ui/paint, type Image struct
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Img image.Image
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type Image struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type LayerRenderer interface { SupportsLayers }
+pkg github.com/tangoui/tango/ui/paint, type LayerRenderer interface, SupportsLayers() bool
 pkg github.com/tangoui/tango/ui/paint, type LinearGradient struct
 pkg github.com/tangoui/tango/ui/paint, type LinearGradient struct, From image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type LinearGradient struct, P0 ui/geom.Point
@@ -198,9 +205,16 @@ pkg github.com/tangoui/tango/ui/paint, type Polyline struct, Closed bool
 pkg github.com/tangoui/tango/ui/paint, type Polyline struct, Pts []ui/geom.Point
 pkg github.com/tangoui/tango/ui/paint, type Polyline struct, noncomparable
 pkg github.com/tangoui/tango/ui/paint, type Pop struct
+pkg github.com/tangoui/tango/ui/paint, type PopLayer struct
 pkg github.com/tangoui/tango/ui/paint, type PushClip struct
 pkg github.com/tangoui/tango/ui/paint, type PushClip struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type PushClip struct, Rect ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Content ui/geom.Rect
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, ID uint64
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Offset ui/geom.Point
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Opacity float32
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Viewport ui/geom.Rect
 pkg github.com/tangoui/tango/ui/paint, type PushOpacity struct
 pkg github.com/tangoui/tango/ui/paint, type PushOpacity struct, Alpha float32
 pkg github.com/tangoui/tango/ui/paint, type PushTransform struct
