@@ -335,6 +335,7 @@ func (d *Device) encode(f *gpu.Frame, instOff, nInst int) {
 	}
 	clear(d.started)
 	d.started = append(d.started[:0], make([]bool, len(f.Layers)+1)...)
+	devkit.MarkRetainedStarted(f, d.started)
 
 	stride := uint32(gen.QuadInstanceStride)
 	buf := d.inst.buf
@@ -630,3 +631,5 @@ var (
 	_ gpu.PixelReader = (*Device)(nil)
 	_ gpu.Retainer    = (*Device)(nil)
 )
+
+func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }

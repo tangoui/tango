@@ -124,7 +124,8 @@ import (
 //
 // Methods are serialized by a mutex; a Device serves one Renderer.
 type Device struct {
-	mu sync.Mutex
+	retainedTextures devkit.RetainedTextures[id]
+	mu               sync.Mutex
 
 	dev, queue, pipeline id
 	presentPipeline      id // RGBA target → BGRA drawable copy (presenter_darwin.go)
@@ -555,6 +556,7 @@ func (d *Device) Execute(f *gpu.Frame) error {
 	var enc id
 	cur := -1                                // the open pass's target
 	started := make([]bool, len(f.Layers)+1) // targets cleared already
+	devkit.MarkRetainedStarted(f, started)
 	base := uint64(0)
 	nextDraw := 0
 	for i := range f.Batches {
@@ -1002,6 +1004,12 @@ func (d *Device) assignLayers(f *gpu.Frame) error {
 	clear(d.layerTex)
 	d.layerTex = append(d.layerTex[:0], make([]id, len(f.Layers)+1)...)
 	d.layerSize = append(d.layerSize[:0], make([]image.Point, len(f.Layers)+1)...)
+	if err := d.retainedTextures.Bind(f, d.layerTex, d.layerSize, func(size image.Point) (id, error) {
+		return d.newTexture(size.X, size.Y, pixelFormatRGBA8Unorm, usageRenderTarget|usageShaderRead)
+	}, release); err != nil {
+		return err
+	}
+
 	if len(f.Layers) > 0 {
 		last := make([]int, len(f.Layers)+1)
 		for i := range f.Batches {
@@ -1785,6 +1793,7 @@ func (d *Device) Close() {
 }
 
 func (d *Device) release() {
+	d.retainedTextures.Close(release)
 	d.imagePool.clear()
 	d.dropCopyTarget()
 	d.copyKeep, d.copyNext = nil, nil
@@ -1806,3 +1815,5 @@ func (d *Device) release() {
 }
 
 var _ gpu.Device = (*Device)(nil)
+
+func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }

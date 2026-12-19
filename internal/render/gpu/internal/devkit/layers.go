@@ -67,10 +67,11 @@ type PooledLayer[T comparable] struct {
 // Assign). T is the device's texture handle; NewTex creates one of a size
 // and Free releases one.
 type LayerPool[T comparable] struct {
-	texs   []PooledLayer[T]
-	frames int // frames assigned (the pool's clock)
-	NewTex func(size image.Point) (T, error)
-	Free   func(T)
+	retained RetainedTextures[T]
+	texs     []PooledLayer[T]
+	frames   int // frames assigned (the pool's clock)
+	NewTex   func(size image.Point) (T, error)
+	Free     func(T)
 
 	// Per frame, indexed by layer number (1-based; entry 0 unused):
 	Tex  []T           // the layer's texture
@@ -112,6 +113,12 @@ func (p *LayerPool[T]) Assign(f *gpu.Frame) error {
 	p.Has = append(p.Has[:0], make([]bool, n)...)
 	for i := range p.Tex {
 		p.Tex[i] = zero
+	}
+	if err := p.retained.Bind(f, p.Tex, p.Size, p.NewTex, p.Free); err != nil {
+		return err
+	}
+	for _, layer := range f.Retained {
+		p.Has[layer.Target] = true
 	}
 	if len(f.Layers) > 0 {
 		last := make([]int, n)
@@ -256,6 +263,7 @@ func (p *LayerPool[T]) FreeAll() {
 
 // ReleaseAll releases every texture (Close).
 func (p *LayerPool[T]) ReleaseAll() {
+	p.retained.Close(p.Free)
 	for _, l := range p.texs {
 		p.Free(l.Tex)
 	}

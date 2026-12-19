@@ -439,6 +439,7 @@ func (d *Device) encode(fr *gpu.Frame, ins [][]shaders.Instance, n int) {
 	}
 	clear(d.started)
 	d.started = append(d.started[:0], make([]bool, len(fr.Layers)+1)...)
+	devkit.MarkRetainedStarted(fr, d.started)
 	scissor := func(r image.Rectangle) {
 		f.Scissor(int32(r.Min.X), int32(r.Min.Y), int32(r.Dx()), int32(r.Dy()))
 	}
@@ -762,3 +763,5 @@ var (
 	_ gpu.PixelReader = (*Device)(nil)
 	_ gpu.Retainer    = (*Device)(nil)
 )
+
+func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }

@@ -414,9 +414,9 @@ func TestNewDeviceDebugEnv(t *testing.T) {
 // galleryPage is ui's golden test page, rebuilt through the public ui API
 // (as internal/render/gpu/metal's gallery test does).
 func galleryPage(c *ui.Context) {
-	open := true
-	val, empty := "Tango", ""
-	ck := true
+	open := ui.NewSignal(true)
+	val, empty := ui.NewSignal("Tango"), ui.NewSignal("")
+	ck := ui.NewSignal(true)
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			ui.Button(c, "主按钮").Primary()
@@ -427,10 +427,10 @@ func galleryPage(c *ui.Context) {
 			ui.Button(c, "禁用").Disabled(true)
 		}, uilayout.Gap(8))
 		ui.Row(c, func() {
-			ui.Input(c, &val).Width(160)
-			ui.Input(c, &empty).Placeholder("请输入").Status("error").Width(160)
-			ui.Checkbox(c, "复选框", &ck)
-			ui.Switch(c, &open)
+			ui.Input(c, val).Width(160)
+			ui.Input(c, empty).Placeholder("请输入").Status("error").Width(160)
+			ui.Checkbox(c, "复选框", ck)
+			ui.Switch(c, open)
 		}, uilayout.Gap(12), uilayout.Middle())
 		ui.Row(c, func() {
 			ui.Tag(c, "默认")
