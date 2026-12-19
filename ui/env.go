@@ -101,17 +101,27 @@ func wrapMeasure(n *node) {
 	if n.measureWrapped || e == nil || e.c == nil || n.ln.Measure == nil {
 		return
 	}
-	m := n.ln.Measure
-	n.measureWrapped = true
-	n.ln.Measure = func(maxW, maxH float32) geom.Size {
-		c := e.c
-		previous := c.measuring
-		c.measuring = n
-		defer func() { c.measuring = previous }()
-		if c.env != e {
-			prev, prevTh := c.enterEnv(e)
-			defer c.leaveEnv(prev, prevTh)
-		}
-		return m(maxW, maxH)
+	n.measureFunc, n.measureEnv = n.ln.Measure, e
+	if n.measureWrapper == nil {
+		n.measureWrapper = n.measureInEnv
 	}
+	n.measureWrapped = true
+	n.ln.Measure = n.measureWrapper
+}
+
+func (n *node) measureInEnv(maxW, maxH float32) geom.Size {
+	e := n.measureEnv
+	c := e.c
+	previous := c.measuring
+	c.measuring = n
+	if c.env == e {
+		defer func() { c.measuring = previous }()
+		return n.measureFunc(maxW, maxH)
+	}
+	prev, prevTh := c.enterEnv(e)
+	defer func() {
+		c.measuring = previous
+		c.leaveEnv(prev, prevTh)
+	}()
+	return n.measureFunc(maxW, maxH)
 }

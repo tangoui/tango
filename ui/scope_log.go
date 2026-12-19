@@ -43,6 +43,10 @@ func (c *Context) beforeLayout(update func(), nodes ...*node) {
 	if len(nodes) != 0 {
 		apply := update
 		update = func() {
+			if c.inFullLayoutFrame {
+				apply()
+				return
+			}
 			var stack [4]flexbox.Style
 			previous := stack[:0]
 			for _, n := range nodes {

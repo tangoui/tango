@@ -454,6 +454,8 @@ func (r *Runner) Frame() error {
 	fontRevision := fontrevision.Current()
 	r.layoutFull = fullBuild || oldRenderScale != r.renderScale ||
 		oldScale != r.uiScale || fontRevision != r.lastFontRevision
+	c.inFullLayoutFrame = r.layoutFull
+	defer func() { c.inFullLayoutFrame = false }()
 	r.lastFontRevision = fontRevision
 	r.lastLocale = loc
 	r.beginPurityFrame(!fullBuild)

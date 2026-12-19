@@ -37,13 +37,19 @@ func (c *Context) takeNode(id ID) *node {
 func (c *Context) resetNode(n *node) {
 	touch := c.touchLayout(n)
 	if !touch.rebuilt {
-		touch.style, touch.rebuilt = n.ln.Style, true
-		touch.env, touch.key, touch.measured = n.env, n.measureKey, n.ln.Measure != nil
+		touch.rebuilt = true
+		if !c.inFullLayoutFrame && n.layoutLinked {
+			c.layoutTouchStyles = append(c.layoutTouchStyles, n.ln.Style)
+			touch.styleIndex = len(c.layoutTouchStyles)
+		}
+		if !c.inFullLayoutFrame || len(c.layoutMeasures) != 0 {
+			touch.env, touch.key, touch.measured = n.env, n.measureKey, n.ln.Measure != nil
+		}
 	}
 	ln := n.ln
 	ln.Style, ln.Measure = flexbox.Style{}, nil
 	*n = node{
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,
-		boxWidget: n.boxWidget, labelWidget: n.labelWidget,
+		boxWidget: n.boxWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
 	}
 }

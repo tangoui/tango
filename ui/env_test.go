@@ -170,6 +170,44 @@ func TestEnvMeasureWrapperReusedWhenRelinking(t *testing.T) {
 	}
 }
 
+func TestEnvMeasureWrapperReusedWhenRebuilding(t *testing.T) {
+	c := newContext(theme.AntDesign())
+	dark := theme.AntDesign(theme.Dark())
+	n := &node{}
+	first, second := 0, 0
+	defaultEnv, darkEnv := c.rootEnvPtr(), c.deriveEnv(ID(1), dark, true, EnUS)
+	a := func(_, _ float32) geom.Size {
+		first++
+		if c.env != defaultEnv || c.measuring != n {
+			t.Fatal("default measurement ran outside its node and environment")
+		}
+		return geom.Size{W: 10}
+	}
+	b := func(_, _ float32) geom.Size {
+		second++
+		if c.env != darkEnv || c.measuring != n {
+			t.Fatal("dark measurement ran outside its node and environment")
+		}
+		return geom.Size{W: 20}
+	}
+	rebuild := func(e *env, measure func(float32, float32) geom.Size) float32 {
+		c.resetNode(n)
+		n.env, n.ln.Measure = e, measure
+		c.linkTouched()
+		return n.ln.Measure(0, 0).W
+	}
+	if allocs := testing.AllocsPerRun(100, func() {
+		if rebuild(defaultEnv, a) != 10 || rebuild(darkEnv, b) != 20 {
+			t.Fatal("rebuild used the wrong measurement callback")
+		}
+	}); allocs != 0 {
+		t.Fatalf("two retained rebuilds allocated %g times", allocs)
+	}
+	if first != 101 || second != 101 || c.measuring != nil || c.env != defaultEnv {
+		t.Fatalf("calls and environment after rebuilds: %d/%d, %p, %p", first, second, c.measuring, c.env)
+	}
+}
+
 func TestLocaleRTL(t *testing.T) {
 	cases := map[string]bool{
 		"ar": true, "ar-EG": true, "AR_sa": true, "he-IL": true, "iw": true, "fa_IR.UTF-8": true,

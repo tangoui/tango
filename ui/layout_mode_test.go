@@ -5,10 +5,65 @@ import (
 	"testing"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/internal/fontrevision"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/theme"
 )
+
+func TestThemeRebuildLeavesStyleInvalidationToFullSolve(t *testing.T) {
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	first, second := theme.AntDesign(), theme.AntDesign(theme.Dark())
+	var item *node
+	var beforeSolveChecks int
+	d := NewDriver(func(c *Context) {
+		width := float32(35)
+		if c.Theme == second {
+			width = 50
+		}
+		item = Div(c, layout.W(width), layout.H(12)).n
+		c.beforeLayout(func() {
+			if c.Theme != second {
+				return
+			}
+			beforeSolveChecks++
+			if got := len(c.layoutTouchStyles); got != 0 {
+				t.Errorf("full frame retained %d previous styles", got)
+			}
+		})
+	}, DriverOptions{})
+	r := d.Runner()
+	t.Cleanup(r.Close)
+	r.SetTheme(first)
+	d.Frame()
+	r.SetTheme(second)
+	finish := flexbox.StartFlexCallCount()
+	d.Frame()
+	calls := finish()
+	if !r.layoutFull || beforeSolveChecks != 1 || calls != 1 || item.ln.Rect.W != 50 {
+		t.Fatalf("theme frame: full=%v checks=%d flex=%d width=%v", r.layoutFull, beforeSolveChecks, calls, item.ln.Rect.W)
+	}
+}
+
+func BenchmarkThemeLayoutRebuild(b *testing.B) {
+	themes := [2]*theme.Theme{theme.AntDesign(), theme.AntDesign(theme.Dark())}
+	d := NewDriver(func(c *Context) {
+		Column(c, func() {
+			for range 24 {
+				Button(c, "保存").Primary()
+			}
+		})
+	}, DriverOptions{Width: 300, Height: 900})
+	r := d.Runner()
+	b.Cleanup(r.Close)
+	d.Frame()
+	i := 1
+	for b.Loop() {
+		r.SetTheme(themes[i])
+		d.Frame()
+		i ^= 1
+	}
+}
 
 func TestFullSolveOnGlobalInputs(t *testing.T) {
 	global := defaultLocaleNow()

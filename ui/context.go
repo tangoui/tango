@@ -71,6 +71,9 @@ type node struct {
 	measureWrapped   bool
 	layoutTouchIndex int // one-based index into Context.layoutTouchInputs while pending
 	measureKey       any
+	measureFunc      func(float32, float32) geom.Size
+	measureWrapper   func(float32, float32) geom.Size
+	measureEnv       *env
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
 	paintClipped func(*paint.List, geom.Rect, geom.Rect)
@@ -167,6 +170,8 @@ type Context struct {
 	keyHost               *node
 	buildAt               int
 	layoutTouchInputs     []layoutTouch
+	layoutTouchStyles     []flexbox.Style
+	inFullLayoutFrame     bool
 	measuring             *node
 	layoutMeasures        map[*node]*layoutMeasureDeps
 	layoutMeasureNodes    map[*reactive.Observer]bool

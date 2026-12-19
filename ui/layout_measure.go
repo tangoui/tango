@@ -26,8 +26,12 @@ func (c *Context) prepareMeasure(n *node, old layoutTouch) {
 	measured := n.ln.Measure != nil
 	if old.rebuilt && (measured || old.measured) &&
 		(measured != old.measured || n.env != old.env || n.measureKey == nil || old.key != n.measureKey) {
-		c.disposeLayoutMeasurement(n)
-		n.ln.MarkDirty()
+		if len(c.layoutMeasures) != 0 {
+			c.disposeLayoutMeasurement(n)
+		}
+		if !c.inFullLayoutFrame {
+			n.ln.MarkDirty()
+		}
 	}
 	if measured {
 		c.wrapNodeMeasure(n)

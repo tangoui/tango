@@ -3,12 +3,12 @@ package ui
 import "github.com/tangoui/tango/ui/internal/flexbox"
 
 type layoutTouch struct {
-	node     *node
-	style    flexbox.Style
-	env      *env
-	key      any
-	measured bool
-	rebuilt  bool
+	node       *node
+	styleIndex int
+	env        *env
+	key        any
+	measured   bool
+	rebuilt    bool
 }
 
 func (c *Context) touchLayout(n *node) *layoutTouch {
@@ -20,6 +20,15 @@ func (c *Context) touchLayout(n *node) *layoutTouch {
 }
 
 func (c *Context) linkTouched() {
+	if c.inFullLayoutFrame && len(c.layoutMeasures) == 0 {
+		// The solver will refresh parent links and memo generations. The
+		// incremental path below also retires detached measurement observers.
+		for i := range c.layoutTouchInputs {
+			c.linkFullLayoutChildren(c.layoutTouchInputs[i].node)
+		}
+		c.finishLayoutTouches()
+		return
+	}
 	var children map[*node][]*flexbox.Node
 	var moved map[*flexbox.Node]*flexbox.Node
 	for i := range c.layoutTouchInputs {
@@ -62,13 +71,17 @@ func (c *Context) linkTouched() {
 			c.retireLayoutMeasurements(child)
 		}
 	}
+	c.finishLayoutTouches()
+}
+
+func (c *Context) finishLayoutTouches() {
 	c.retireOverlayMeasurements()
 	for i := range c.layoutTouchInputs {
 		touch := c.layoutTouchInputs[i]
 		n := touch.node
-		if touch.rebuilt {
+		if touch.styleIndex != 0 && !c.inFullLayoutFrame {
 			style := n.ln.Style
-			n.ln.Style = touch.style
+			n.ln.Style = c.layoutTouchStyles[touch.styleIndex-1]
 			n.ln.SetStyle(style)
 		}
 		c.prepareMeasure(n, touch)
@@ -76,6 +89,24 @@ func (c *Context) linkTouched() {
 	}
 	clear(c.layoutTouchInputs)
 	c.layoutTouchInputs = c.layoutTouchInputs[:0]
+	c.layoutTouchStyles = c.layoutTouchStyles[:0]
+}
+
+func (c *Context) linkFullLayoutChildren(n *node) {
+	old := n.ln.Children
+	kids := old[:0]
+	for _, child := range n.kids {
+		kids = append(kids, &child.ln)
+		if !child.layoutLinked {
+			c.touchLayout(child)
+			c.linkFullLayoutChildren(child)
+		}
+	}
+	if len(kids) < len(old) {
+		clear(old[len(kids):])
+	}
+	n.ln.Children = kids
+	n.layoutLinked = true
 }
 
 func (c *Context) collectLayoutChildren(n *node, children *map[*node][]*flexbox.Node, moved *map[*flexbox.Node]*flexbox.Node) {
