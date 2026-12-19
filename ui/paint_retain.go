@@ -304,10 +304,12 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	}
 	s.rectRanges.keep(len(s.rects), span.rects)
 	s.ownerRanges.keep(len(s.owners), span.owners)
+	start := len(c.fp.cur)
+	sameInheritance := true
 	for i := index.index; i < span.end; i++ {
 		rec := c.fp.prev[i]
 		rec.sh, rec.shKids = -1, -1
-		rec.reusedFrom = i
+		rec.reusedFrom, rec.priorIndex = i, i
 		c.fp.noteDamageRecord(i+fpDelta, rec.flags)
 		if i == index.index {
 			rec.parent = c.fp.parent
@@ -325,7 +327,17 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 		rec.n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: i + fpDelta}
 		rec.n.drawn = c.frameSeq
 		rec.setInheritance(c.fp.cur)
+		sameInheritance = sameInheritance && rec.inh == c.fp.prev[i].inh
 		c.fp.cur = append(c.fp.cur, rec)
+	}
+	if sameInheritance && fpParent(c.fp.cur, &c.fp.cur[start]) == fpParent(c.fp.prev, &last) {
+		kept := &c.fp.recordRanges
+		next := matchedPaintRecords{paintRange{int(index.index), int(span.end)}, paintRange{start, len(c.fp.cur)}}
+		if count := len(*kept); count != 0 && (*kept)[count-1].old.hi == next.old.lo && (*kept)[count-1].next.hi == next.next.lo {
+			(*kept)[count-1].old.hi, (*kept)[count-1].next.hi = next.old.hi, next.next.hi
+		} else {
+			*kept = append(*kept, next)
+		}
 	}
 	s.reused += int(span.end - index.index)
 	return true
