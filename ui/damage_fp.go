@@ -75,6 +75,9 @@ type fpNode struct {
 	xf             geom.Affine
 	clipRadii      geom.Radii
 	subtree        paintSubtreeSpan
+	flags          damageOpFlags
+	reusedFrom     int32
+	hashed         bool
 
 	// Filled in by fpState.hash.
 	inh uint64    // inherited opacity and transform
@@ -86,9 +89,14 @@ type fpNode struct {
 type fpState struct {
 	cur, prev     []fpNode   // this frame's records, the last frame's
 	prevOps       []paint.Op // the last frame's display list (records index it)
-	ownedImages   []int      // draw indices of immutable widget-owned bitmaps
-	prevHashed    bool       // prev's sums are computed
-	unbounded     bool       // a record uses drawing we cannot safely bound
+	frameFlags    damageOpFlags
+	prevFlags     damageOpFlags
+	frameReady    bool
+	hintRecords   []int32
+	paintEnd      int
+	ownedImages   []int // draw indices of immutable widget-owned bitmaps
+	prevHashed    bool  // prev's sums are computed
+	unbounded     bool  // a record uses drawing we cannot safely bound
 	prevUnbounded bool
 	parent        int32 // record of the node being painted (-1: none)
 	idx           map[ID]int32
@@ -102,6 +110,10 @@ type fpState struct {
 // stays in prevOps).
 func (s *fpState) fpBegin(last []paint.Op) []paint.Op {
 	s.cur = s.cur[:0]
+	s.frameFlags = 0
+	s.frameReady = true
+	s.hintRecords = s.hintRecords[:0]
+	s.paintEnd = 0
 	s.ownedImages = s.ownedImages[:0]
 	s.parent = -1
 	ops := s.prevOps[:0]
@@ -113,6 +125,7 @@ func (s *fpState) fpBegin(last []paint.Op) []paint.Op {
 func (s *fpState) fpEnd(hashed bool) {
 	s.prev, s.cur = s.cur, s.prev[:0]
 	s.prevHashed = hashed
+	s.prevFlags = s.frameFlags
 	s.prevUnbounded = hashed && s.unbounded
 }
 
@@ -121,55 +134,79 @@ func (s *fpState) fpEnd(hashed bool) {
 func (c *Context) fpOpen(n *node, r, clip geom.Rect, ops int) int32 {
 	s := &c.fp
 	s.cur = append(s.cur, fpNode{
-		id: n.id, n: n, parent: s.parent, a0: int32(ops), sh: -1, shKids: -1,
+		id: n.id, n: n, parent: s.parent, a0: int32(ops), sh: -1, shKids: -1, reusedFrom: -1,
 		xfOn: c.paintXfOn, xf: c.paintXf, opacity: n.opacity, clips: n.clip || n.scroll != nil,
 		org: r.Min(), rect: n.scr, clip: c.screenRect(clip),
 	})
 	if n.clip || n.scroll != nil {
 		s.cur[len(s.cur)-1].clipRadii = n.radii
 	}
-	return int32(len(s.cur) - 1)
+	index := int32(len(s.cur) - 1)
+	s.cur[index].setInheritance(s.cur)
+	return index
 }
 
-// hash computes inh, sum and vis of recs from ops.
+// setInheritance records the part of a fingerprint supplied by ancestors.
+func (rec *fpNode) setInheritance(recs []fpNode) {
+	var inh uint64
+	if p := rec.parent; p >= 0 {
+		parent := &recs[p]
+		inh = fpRadii(fpMix(parent.inh, uint64(math.Float32bits(parent.opacity))), parent.clipRadii)
+		if !parent.clipRadii.IsZero() {
+			inh = fpMix(fpMix(inh, fpPair(parent.rect.X-rec.rect.X, parent.rect.Y-rec.rect.Y)), fpPair(parent.rect.W, parent.rect.H))
+		}
+	}
+	if rec.xfOn {
+		m := rec.xf
+		inh = fpMix(fpMix(fpMix(inh, fpPair(m.A, m.B)), fpPair(m.C, m.D)), fpPair(m.E, m.F))
+	}
+	if inh != rec.inh {
+		rec.hashed = false
+		rec.inh = inh
+	}
+}
+
+// hash computes the complete reference, including nodes with cached bounds.
 func (s *fpState) hash(recs []fpNode, ops []paint.Op) {
 	s.unbounded = false
 	for i := range recs {
 		rec := &recs[i]
-		var inh uint64
-		if p := rec.parent; p >= 0 {
-			parent := &recs[p]
-			inh = fpRadii(fpMix(parent.inh, uint64(math.Float32bits(parent.opacity))), parent.clipRadii)
-			if !parent.clipRadii.IsZero() {
-				inh = fpMix(fpMix(inh, fpPair(parent.rect.X-rec.rect.X, parent.rect.Y-rec.rect.Y)), fpPair(parent.rect.W, parent.rect.H))
-			}
-		}
-		m := geom.Identity()
-		if rec.xfOn {
-			m = rec.xf
-			inh = fpMix(fpMix(fpMix(inh, fpPair(m.A, m.B)), fpPair(m.C, m.D)), fpPair(m.E, m.F))
-		}
-		rec.inh = inh
-		h := fpMix(fpMix(fpSeed, inh), fpPair(rec.rect.W, rec.rect.H))
-		s.stack = append(s.stack[:0], m)
-		var b geom.Rect
-		h, b = s.scan(rec, ops[rec.a0:rec.a1], h, b)
-		// Only paintNode's own clip and opacity may span the children.
-		wantDepth := 1
-		if rec.clips {
-			wantDepth++
-		}
-		if rec.opacity > 0 {
-			wantDepth++
-		}
-		s.unbounded = s.unbounded || len(s.stack) != wantDepth
-		// The two ranges surround the children. A draw moving across
-		// that boundary can change which pixels are visible.
-		h = fpMix(h, uint64(rec.a1-rec.a0))
-		h, b = s.scan(rec, ops[rec.b0:rec.b1], h, b)
-		s.unbounded = s.unbounded || len(s.stack) != 1
-		rec.sum = h
-		rec.vis = b.Intersect(rec.clip)
+		rec.setInheritance(recs)
+		s.hashNode(rec, ops)
+	}
+}
+
+// hashNode visits only the two spans contributed by this node.
+func (s *fpState) hashNode(rec *fpNode, ops []paint.Op) {
+	m := geom.Identity()
+	if rec.xfOn {
+		m = rec.xf
+	}
+	h := fpMix(fpMix(fpSeed, rec.inh), fpPair(rec.rect.W, rec.rect.H))
+	s.stack = append(s.stack[:0], m)
+	h, bounds := s.scan(rec, ops[rec.a0:rec.a1], h, geom.Rect{})
+	// Only paintNode's own clip and opacity may span the children.
+	wantDepth := 1
+	if rec.clips {
+		wantDepth++
+	}
+	if rec.opacity > 0 {
+		wantDepth++
+	}
+	s.unbounded = s.unbounded || len(s.stack) != wantDepth
+	// The two ranges surround the children. A draw moving across
+	// that boundary can change which pixels are visible.
+	h = fpMix(h, uint64(rec.a1-rec.a0))
+	h, bounds = s.scan(rec, ops[rec.b0:rec.b1], h, bounds)
+	s.unbounded = s.unbounded || len(s.stack) != 1
+	rec.sum = h
+	rec.vis = bounds.Intersect(rec.clip)
+	rec.hashed = true
+}
+
+func (s *fpState) ensureNodeBounds(rec *fpNode, ops []paint.Op) {
+	if !rec.hashed {
+		s.hashNode(rec, ops)
 	}
 }
 
@@ -336,7 +373,22 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 	if strict && (s.unbounded || s.prevUnbounded) {
 		return dam, false
 	}
+	return c.damageFromRecords(dam, ops, inferred, false)
+}
+
+// damageFromRecords matches records by paint order and by ID when the order
+// changes. Incremental frames scan draw operations only for new, edited,
+// moved or removed records.
+func (c *Context) damageFromRecords(dam []geom.Rect, ops []paint.Op, inferred, incremental bool) ([]geom.Rect, bool) {
+	s := &c.fp
+	strict := inferred || c.runner != nil && c.runner.cpu != nil
 	cur, prev := s.cur, s.prev
+	if incremental {
+		s.unbounded = false
+		if strict && (s.frameFlags|s.prevFlags)&damageUnbounded != 0 {
+			return dam, false
+		}
+	}
 
 	// The ScrollShift each node moves with, as layoutShiftDamage decides
 	// it: the content of a Box.ScrollShift moves with its kids, the kids
@@ -391,6 +443,9 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 			}
 		}
 		if j < 0 {
+			if incremental {
+				s.ensureNodeBounds(cr, ops)
+			}
 			if !cr.self {
 				if bounds := cr.damageBounds(inferred); !bounds.Empty() {
 					dam = append(dam, bounds)
@@ -412,6 +467,13 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 			used[j] = true
 		}
 		last = j
+		if incremental {
+			if len(c.shifts) == 0 && cr.reusedFrom == j && cr.inh == pr.inh {
+				continue
+			}
+			s.ensureNodeBounds(cr, ops)
+			s.ensureNodeBounds(pr, s.prevOps)
+		}
 		if cr.self {
 			continue // declares its own damage
 		}
@@ -452,6 +514,9 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 	for j := range prev {
 		if !used[j] {
 			pr := &prev[j] // vanished
+			if incremental {
+				s.ensureNodeBounds(pr, s.prevOps)
+			}
 			old := pr.damageBounds(inferred)
 			dam = append(dam, old)
 			dam, _ = c.appendShiftGhosts(dam, old, geom.Rect{})

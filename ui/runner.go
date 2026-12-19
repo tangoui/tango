@@ -554,6 +554,7 @@ func (r *Runner) Frame() error {
 		// Opt into paint fingerprints even when the only animation is
 		// a new video generation. An empty hint permits a no-damage frame.
 		r.list.Add(paint.Damage{})
+		c.fp.frameFlags |= damageHints
 	}
 	r.renderSize = c.size
 	if r.uiScale != 1 {
@@ -1031,6 +1032,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
 	}
 	listNS += r.layoutStamp() - paintAt
+	c.fp.paintEnd = len(r.list.Ops)
 	if r.measureLayout != nil {
 		*r.measureLayout += layoutNS
 	}
@@ -1170,6 +1172,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if deps := c.paintDeps[n]; deps != nil {
 		fr.paintEffects = deps.effect || deps.input != 0
 	}
+	c.fp.classifyNode(fi, l.Ops)
 	fr.subtree = c.closePaintSpan(span, n, fr)
 }
 

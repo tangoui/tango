@@ -265,6 +265,8 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	for i := index.index; i < span.end; i++ {
 		rec := c.fp.prev[i]
 		rec.sh, rec.shKids = -1, -1
+		rec.reusedFrom = i
+		c.fp.noteDamageRecord(i+fpDelta, rec.flags)
 		if i == index.index {
 			rec.parent = c.fp.parent
 		} else {
@@ -280,6 +282,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 		rec.subtree.owners = rec.subtree.owners.shifted(ownerDelta)
 		rec.n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: i + fpDelta}
 		rec.n.drawn = c.frameSeq
+		rec.setInheritance(c.fp.cur)
 		c.fp.cur = append(c.fp.cur, rec)
 	}
 	s.reused += int(span.end - index.index)

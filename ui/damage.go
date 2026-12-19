@@ -191,7 +191,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		c.WakeAt(c.wakeAtDamaged)
 	}
 
-	paintHints, unsafe, blur := scanDamageOps(r.list.Ops, c.fp.ownedImages)
+	paintHints, unsafe, blur := c.fp.damageFlags(r.list.Ops)
 	declared := c.declared || paintHints
 	full = full || !declared && (!infer && !c.transitioning || unsafe || s.unsafe || c.animating)
 	if r.cpu != nil && blur {
@@ -294,9 +294,9 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	}
 
 	if !declared {
-		dam, ordered := c.fingerprintDamage(s.inferred[:0], r.list.Ops, true)
+		dam, ordered := c.incrementalDamage(s.inferred[:0], r.list.Ops, true)
 		s.inferred = dam
-		c.fp.fpEnd(true)
+		c.fp.fpEnd(false)
 		if !ordered {
 			return nil
 		}
@@ -325,17 +325,17 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	regions := c.resolveShifts(&dam)
 	dam = append(dam, auto...)
 	// Whatever changed without a declaration (damage_fp.go).
-	dam, ordered := c.fingerprintDamage(dam, r.list.Ops, false)
+	dam, ordered := c.incrementalDamage(dam, r.list.Ops, false)
 	if !ordered {
-		c.fp.fpEnd(true)
+		c.fp.fpEnd(false)
 		r.list.Damage(geom.Rect{W: r.renderSize.W, H: r.renderSize.H})
 		return nil
 	}
 	if !maps.Equal(oldOverlays, s.overlays) {
-		dam = c.overlayDamage(dam, c.fp.prev, oldOverlays, s.overlays, c.fp.prevUnbounded, true)
-		dam = c.overlayDamage(dam, c.fp.cur, s.overlays, oldOverlays, c.fp.unbounded, false)
+		dam = c.overlayDamage(dam, c.fp.prev, c.fp.prevOps, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
+		dam = c.overlayDamage(dam, c.fp.cur, r.list.Ops, s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
 	}
-	c.fp.fpEnd(true)
+	c.fp.fpEnd(false)
 	if shifted {
 		dam = c.layoutShiftDamage(dam)
 	}
@@ -346,16 +346,17 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		r.list.Damage(d)
 	}
 	if blur {
-		addBlurDamage(&r.list, scale)
+		c.fp.addRetainedBlurDamage(&r.list, scale)
 	}
 	return dirtyRects(&r.list, scale, r.renderSize)
 }
 
 // overlayDamage covers the painted subtree on open, close and move, even
 // for nodes that declare their own smaller repaint during ordinary frames.
-func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
+func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, ops []paint.Op, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
 	var changed bool
-	for _, rec := range records {
+	for i := range records {
+		rec := &records[i]
 		if rec.parent < 0 {
 			r, exists := side[rec.id]
 			peer, same := other[rec.id]
@@ -367,6 +368,9 @@ func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, side, other m
 					dam, _ = c.appendShiftGhosts(dam, b, geom.Rect{})
 				}
 			}
+		}
+		if changed {
+			c.fp.ensureNodeBounds(rec, ops)
 		}
 		if changed && !rec.vis.Empty() {
 			dam = append(dam, rec.vis)
@@ -390,28 +394,38 @@ func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, side, other m
 // blur's whole source on top of this (internal/render/gpu's planPartial);
 // the damage here is what a presenter must update.
 func addBlurDamage(l *paint.List, scale float32) {
-	type blur struct {
-		out, reach geom.Rect
-		done       bool
-	}
-	var blurs []blur
-	var hints []geom.Rect
-	stack := []geom.Affine{geom.Identity()}
-	for _, op := range l.Ops {
-		m := stack[len(stack)-1]
+	geometry := blurDamageGeometry{stack: []geom.Affine{geom.Identity()}}
+	geometry.scan(l.Ops, scale)
+	geometry.appendDamage(l)
+}
+
+type blurDamageRegion struct {
+	out, reach geom.Rect
+	done       bool
+}
+
+type blurDamageGeometry struct {
+	stack []geom.Affine
+	blurs []blurDamageRegion
+	hints []geom.Rect
+}
+
+func (g *blurDamageGeometry) scan(ops []paint.Op, scale float32) {
+	for _, op := range ops {
+		m := g.stack[len(g.stack)-1]
 		switch o := op.(type) {
 		case paint.PushTransform:
-			stack = append(stack, m.Mul(o.M))
+			g.stack = append(g.stack, m.Mul(o.M))
 		case paint.PushClip, paint.PushOpacity:
-			stack = append(stack, m)
+			g.stack = append(g.stack, m)
 		case paint.Pop:
-			if len(stack) > 1 {
-				stack = stack[:len(stack)-1]
+			if len(g.stack) > 1 {
+				g.stack = g.stack[:len(g.stack)-1]
 			}
 		case paint.Damage:
-			hints = append(hints, m.Bounds(o.Rect))
+			g.hints = append(g.hints, m.Bounds(o.Rect))
 		case paint.ScrollRegion:
-			hints = append(hints, m.Bounds(o.Rect))
+			g.hints = append(g.hints, m.Bounds(o.Rect))
 		case paint.BackdropBlur:
 			if !m.AxisAligned() || m.A != m.D {
 				continue
@@ -419,22 +433,25 @@ func addBlurDamage(l *paint.List, scale float32) {
 			out := m.Bounds(o.Rect)
 			reach := paint.BackdropBlurReach(o.Radius*abs32(m.A), scale)
 			if reach > 0 && !out.Empty() {
-				blurs = append(blurs, blur{out: out, reach: out.Expand(reach)})
+				g.blurs = append(g.blurs, blurDamageRegion{out: out, reach: out.Expand(reach)})
 			}
 		}
 	}
-	for grew := len(blurs) > 0; grew; {
+}
+
+func (g *blurDamageGeometry) appendDamage(l *paint.List) {
+	for grew := len(g.blurs) > 0; grew; {
 		grew = false
-		for i := range blurs {
-			b := &blurs[i]
-			if b.done {
+		for i := range g.blurs {
+			blur := &g.blurs[i]
+			if blur.done {
 				continue
 			}
-			for _, h := range hints {
-				if !h.Intersect(b.reach).Empty() {
-					b.done, grew = true, true
-					hints = append(hints, b.out)
-					l.Damage(b.out)
+			for _, hint := range g.hints {
+				if !hint.Intersect(blur.reach).Empty() {
+					blur.done, grew = true, true
+					g.hints = append(g.hints, blur.out)
+					l.Damage(blur.out)
 					break
 				}
 			}
