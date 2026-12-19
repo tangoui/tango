@@ -406,7 +406,10 @@ func (r *Runner) Frame() error {
 	scheduled := r.schedPending.Swap(false)
 	oldSize, oldRenderScale := c.size, r.renderScale
 	oldSafe, oldKeyboard := c.safe.cur, c.kb.cur
+	oldNow := c.now
 	c.now = r.clock()
+	c.beginPaintFrame(c.now != oldNow)
+	c.paintFrameBegun = true
 	windowSize := r.win.Size()
 	deviceScale := r.win.Scale()
 	if !(deviceScale > 0) {
@@ -965,6 +968,10 @@ func link(n *node) {
 func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	start := r.layoutStamp()
 	c := r.c
+	if !c.paintFrameBegun {
+		c.beginPaintFrame(false)
+	}
+	c.paintFrameBegun = false
 	c.frameSeq++
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
 	r.list.Ops = c.fp.fpBegin(r.list.Ops)
@@ -1057,6 +1064,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if n.xf != nil && c.paintTransformed(l, n, r, ox, oy, clip, layer) {
 		return
 	}
+	c.updatePaintGeometry(n, r, clip, layer)
 	c.nextRects[n.id] = c.screenRect(r)
 	vis := r.Intersect(clip)
 	if vis.Empty() && !n.ln.Absolute {
@@ -1081,12 +1089,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		l.Opacity(n.opacity)
 	}
 	decl := len(c.damage) + len(c.shifts)
-	if n.paint != nil {
-		n.paint(l, r)
-	}
-	if n.paintClipped != nil {
-		n.paintClipped(l, r, vis)
-	}
+	c.runPaint(n, l, r, vis)
 	self := len(c.damage)+len(c.shifts) != decl
 	if n.hit {
 		c.nextHits = append(c.nextHits, hit{id: n.id, label: n.label, rect: c.screenRect(vis), layer: layer, cursor: n.cursor, blocks: n.blocks})
@@ -1117,9 +1120,18 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	c.fp.cur[fi].a1 = int32(len(l.Ops))
 	parent := c.fp.parent
 	c.fp.parent = fi
+	oldOpacity := c.paintOpacity
+	if n.opacity > 0 {
+		if oldOpacity == 0 {
+			c.paintOpacity = n.opacity
+		} else {
+			c.paintOpacity *= n.opacity
+		}
+	}
 	for _, k := range n.kids {
 		c.paintNode(l, k, r.X-sx, r.Y-sy, childClip, layer)
 	}
+	c.paintOpacity = oldOpacity
 	c.fp.parent = parent
 	c.fp.cur[fi].b0 = int32(len(l.Ops))
 	if n.scroll != nil {
@@ -1131,7 +1143,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	if n.over != nil {
 		decl = len(c.damage) + len(c.shifts)
-		n.over(l, r)
+		c.runPaintOver(n, l, r)
 		self = self || len(c.damage)+len(c.shifts) != decl
 	}
 	if n.opacity > 0 {

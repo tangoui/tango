@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/editor/buffer"
 	"github.com/tangoui/tango/ui/editor/theme"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -422,7 +423,7 @@ func (w *ViewW) declareDamage(l *paint.List, pf *paintFrame) {
 		// The input can move within one device pixel without moving the
 		// drawn rows. An empty damage hint lets a retaining renderer skip
 		// the frame if the Runner and other paint changes add no damage.
-		l.Ops = append(l.Ops, paint.Damage{})
+		l.Add(paint.Damage{})
 	}
 
 	if !prev.sticky.Empty() && shift != (geom.Point{}) {
@@ -513,7 +514,7 @@ func (w *ViewW) declareDamage(l *paint.List, pf *paintFrame) {
 			x := full
 			if narrow && !checkedTransform {
 				checkedTransform = true
-				narrow = !transformedPaint(l)
+				narrow = !paintstate.Transformed(c)
 			}
 			if narrow {
 				if bounds, ok := ink.changedRows(prev, &cur, k); ok {

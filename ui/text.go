@@ -102,6 +102,7 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	n.ln.Measure = t.measure
 	n.measureKey = layoutMeasureKey(t.layoutKey)
 	n.paint = t.paint
+	n.paintKey = paintKeyFunc(t.paintInputs)
 	return t
 }
 
@@ -627,6 +628,7 @@ func Icon(c *Context, ic *icon.Icon) *IconW {
 	w.n = c.add("icon", ic.Name)
 	w.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: w.size, H: w.size} }
 	w.n.measureKey = layoutMeasureKey(func() any { return math.Float32bits(w.size) })
+	w.n.paintKey = paintKeyFunc(w.paintInputs)
 	w.n.ln.AlignSelf = layout.AlignCenter
 	w.n.paint = func(l *paint.List, r geom.Rect) {
 		col := c.Theme.Text
@@ -647,7 +649,7 @@ func spinAngle(c *Context) float64 {
 		return 0 // deterministic frame for screenshots/tests (or reduced motion); no frame requests
 	}
 	c.animating = true
-	ms := c.now.UnixMilli() % 1000
+	ms := c.Now().UnixMilli() % 1000
 	return float64(ms) / 1000 * 2 * math.Pi
 }
 

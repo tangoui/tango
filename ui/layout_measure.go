@@ -89,11 +89,12 @@ func (c *Context) disposeLayoutMeasurement(n *node) {
 }
 
 func (c *Context) retireLayoutMeasurements(n *flexbox.Node) {
-	if len(c.layoutMeasures) == 0 {
+	if len(c.layoutMeasures) == 0 && len(c.paintDeps) == 0 {
 		return
 	}
 	if ref, ok := n.Ref.(*node); ok {
 		c.disposeLayoutMeasurement(ref)
+		c.retirePaintDeps(ref)
 	}
 	for _, child := range n.Children {
 		c.retireLayoutMeasurements(child)

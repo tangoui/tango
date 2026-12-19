@@ -71,6 +71,9 @@ type node struct {
 	measureWrapped   bool
 	layoutTouchIndex int // one-based index into Context.layoutTouchInputs while pending
 	measureKey       any
+	paintKey         any
+	paintDirty       bool
+	paintGeometry    paintGeometry
 	measureFunc      func(float32, float32) geom.Size
 	measureWrapper   func(float32, float32) geom.Size
 	measureEnv       *env
@@ -294,8 +297,16 @@ type Context struct {
 	ctxLayer         int
 
 	// Paint-time transform of the subtree being painted (see paintNode).
-	paintXf   geom.Affine
-	paintXfOn bool
+	paintXf         geom.Affine
+	paintXfOn       bool
+	paintOpacity    float32
+	painting        *node
+	paintDeps       map[*node]*paintNodeDeps
+	paintObservers  map[*reactive.Observer]bool
+	paintClock      map[*node]struct{}
+	paintMarked     []*node
+	paintResetting  bool
+	paintFrameBegun bool
 
 	// Accessibility and focus management (a11y_tree.go, focus.go).
 	a11yOn       bool
@@ -356,7 +367,12 @@ func newContext(th *theme.Theme) *Context {
 }
 
 // Now returns the frame time (use it for timers, not time.Now).
-func (c *Context) Now() time.Time { return c.now }
+func (c *Context) Now() time.Time {
+	if c.painting != nil {
+		c.readPaintClock()
+	}
+	return c.now
+}
 
 // Size returns the viewport size in UI logical pixels, after UI scaling.
 func (c *Context) Size() geom.Size {
@@ -814,13 +830,18 @@ func (b *Box) Cursor(cursor input.Cursor) *Box { b.n.cursor = cursor; return b }
 
 // Paint adds a custom painter drawn above the background, below children.
 func (b *Box) Paint(fn PaintFunc) *Box {
+	b.n.paintKey = nil
 	prev := b.n.paint
 	b.n.paint = func(l *paint.List, r geom.Rect) { prev(l, r); fn(l, r) }
 	return b
 }
 
 // PaintOver adds a painter drawn above children.
-func (b *Box) PaintOver(fn PaintFunc) *Box { b.n.over = fn; return b }
+func (b *Box) PaintOver(fn PaintFunc) *Box {
+	b.n.paintKey = nil
+	b.n.over = fn
+	return b
+}
 
 // Interact makes the box hoverable/clickable and returns its state.
 func (b *Box) Interact(cursor input.Cursor) Interaction {

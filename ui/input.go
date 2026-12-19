@@ -209,6 +209,7 @@ func inputWidget(c *Context, val *Signal[string], draft *string) *InputW {
 	w.ed.measureKey = layoutMeasureKey(func() any { return w.measureEditor() })
 	w.box.paint = w.paintBox
 	w.ed.paint = w.paintText
+	w.box.paintKey, w.ed.paintKey = paintKeyFunc(w.paintFrameInputs), paintKeyFunc(w.paintTextInputs)
 	w.ed.setRole(a11y.RoleTextbox).fill(w)
 	w.ed.ownKeys = true
 	w.edIA = c.interact(w.ed, true, input.CursorText)

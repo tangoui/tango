@@ -42,26 +42,6 @@ const (
 	inkNumberActive
 )
 
-// transformedPaint reports whether the current device-space glyph placement
-// depends on an enclosing transform. Only open scopes affect this paint.
-func transformedPaint(l *paint.List) bool {
-	closed := 0
-	for i := len(l.Ops) - 1; i >= 0; i-- {
-		switch l.Ops[i].(type) {
-		case paint.Pop:
-			closed++
-		case paint.PushTransform:
-			if closed == 0 {
-				return true
-			}
-			closed--
-		case paint.PushClip, paint.PushOpacity:
-			closed = max(0, closed-1)
-		}
-	}
-	return false
-}
-
 func (r *damageRec) recordInk(f *paintFrame, spare *damageRec) {
 	clear(spare.rowOps)
 	r.rowOps, r.ink = spare.rowOps[:0], spare.ink[:0]

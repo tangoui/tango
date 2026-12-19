@@ -73,6 +73,7 @@ func Divider(c *Context, title ...string) *DividerW {
 		d.Vertical()
 	}
 	d.margins()
+	b.n.paintKey = paintKeyFunc(d.paintInputs)
 	font := func() text.Style {
 		size, w := tk.TextFontSize, text.Weight(tk.TextFontWeight)
 		if d.plain {
@@ -330,6 +331,7 @@ func Tag(c *Context, label string) *TagW {
 	t.n.ln.NoStretch = true
 	t.n.ln.Measure = t.measure
 	t.n.paint = t.paint
+	t.n.paintKey = paintKeyFunc(t.paintInputs)
 	t.applyDisabled() // ConfigProvider.ComponentDisabled / Defaults "disabled"
 	return t
 }

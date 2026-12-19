@@ -227,6 +227,11 @@ func (w *CardW) Body(fn func()) *CardW {
 			paintBox(l, r)
 		}
 	}
+	b.n.paintKey = struct {
+		theme    *theme.Theme
+		mode     string
+		bordered bool
+	}{th, mode, w.bordered}
 	pad := geom.All(tk.BodyPadding)
 	if w.small {
 		pad = geom.All(tk.BodyPaddingSM)

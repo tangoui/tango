@@ -74,6 +74,11 @@ type damageState struct {
 // UI thread only, during the page build or a paint function (before the
 // Runner collects the hints at the end of the frame).
 func (c *Context) Damage(r geom.Rect) {
+	n := c.painting
+	if n == nil && c.running {
+		n = c.cur
+	}
+	c.markPaintDirty(n)
 	c.declared = true
 	if !r.Empty() {
 		c.damage = append(c.damage, r)
@@ -104,6 +109,7 @@ func (c *Context) ScrollShift(r geom.Rect, d geom.Point) {
 		c.damage = append(c.damage, r)
 		return
 	}
+	c.markPaintDirty(c.cur)
 	c.shifts = append(c.shifts, scrollShift{r: r, d: d, content: c.cur})
 }
 
@@ -122,6 +128,7 @@ func (b *Box) ScrollShift(r geom.Rect, d geom.Point) {
 	if r.Empty() {
 		return
 	}
+	c.markPaintDirty(b.n)
 	c.shifts = append(c.shifts, scrollShift{r: r, d: d, content: b.n})
 }
 

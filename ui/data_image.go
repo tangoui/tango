@@ -11,6 +11,7 @@ import (
 	"github.com/tangoui/tango/ui/icon"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
+	"github.com/tangoui/tango/ui/internal/paintrecord"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
@@ -800,9 +801,9 @@ func (w *ImageW) drawPreview(l *paint.List, r geom.Rect, src *image.RGBA, cen ge
 // drawOwnedImage marks a private snapshot safe for fingerprint inference.
 // Its pixels must stay immutable for the lifetime of the display list.
 func (w *ImageW) drawOwnedImage(l *paint.List, img *image.RGBA, r geom.Rect, rad geom.Radii) {
-	i := len(l.Ops)
+	i := paintrecord.Mark(l)
 	l.DrawImage(img, r, rad)
-	if len(l.Ops) != i {
+	if paintrecord.Mark(l) != i {
 		w.c.fp.ownedImages = append(w.c.fp.ownedImages, i)
 	}
 }

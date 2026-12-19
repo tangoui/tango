@@ -131,6 +131,10 @@ func (c *Context) watchPointer(id ID, changed func() bool) {
 }
 
 func (c *Context) readVisualState(kind visualRead, id ID, value bool, subtree *node) {
+	if c.painting != nil {
+		c.recordPaintVisual(kind, id, value, subtree)
+		return
+	}
 	if c.recording == nil && !c.renderingGlobals {
 		return
 	}
@@ -224,6 +228,10 @@ func (c *Context) dirtyVisualNodes(kind visualRead, a, b ID) (marked bool) {
 }
 
 func (c *Context) readInput(read inputReads) {
+	if c.painting != nil {
+		c.depsForPaint(c.painting).input |= read
+		return
+	}
 	if c.recording == nil && !c.renderingGlobals {
 		return
 	}

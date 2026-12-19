@@ -9,6 +9,8 @@ type layoutTouch struct {
 	key        any
 	measured   bool
 	rebuilt    bool
+	paintKey   any
+	paintEnv   *env
 }
 
 func (c *Context) touchLayout(n *node) *layoutTouch {
@@ -20,7 +22,7 @@ func (c *Context) touchLayout(n *node) *layoutTouch {
 }
 
 func (c *Context) linkTouched() {
-	if c.inFullLayoutFrame && len(c.layoutMeasures) == 0 {
+	if c.inFullLayoutFrame && len(c.layoutMeasures) == 0 && len(c.paintDeps) == 0 {
 		// The solver will refresh parent links and memo generations. The
 		// incremental path below also retires detached measurement observers.
 		for i := range c.layoutTouchInputs {
@@ -58,7 +60,7 @@ func (c *Context) linkTouched() {
 	for n, kids := range children {
 		old := n.ln.Children
 		n.ln.SetChildren(kids)
-		if len(c.layoutMeasures) != 0 {
+		if len(c.layoutMeasures) != 0 || len(c.paintDeps) != 0 {
 			for _, child := range old {
 				if child.Parent() == nil {
 					removed = append(removed, child)
@@ -83,6 +85,7 @@ func (c *Context) finishLayoutTouches() {
 			n.ln.InvalidateStyleChange(&c.layoutTouchStyles[touch.styleIndex-1])
 		}
 		c.prepareMeasure(n, touch)
+		c.preparePaint(n, touch)
 		n.layoutTouchIndex = 0
 	}
 	clear(c.layoutTouchInputs)

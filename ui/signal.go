@@ -41,7 +41,7 @@ func (s *Signal[T]) Get(c *Context) T {
 	if s.draft {
 		return s.src.Peek()
 	}
-	value := readLayoutSignal(c, s.src, s.src.Read)
+	value := readPaintSignal(c, s.src, s.src.Read)
 	if s.watchSlice {
 		c.recordWidgetSlice(value, s.src, s.src.Version(c.graph))
 	}
@@ -94,7 +94,7 @@ func NewComputed[T any](fn func(c *Context) T) *Computed[T] {
 // the UI thread.
 func (m *Computed[T]) Get(c *Context) T {
 	c.checkThread()
-	return readLayoutSignal(c, m.value, m.value.Read)
+	return readPaintSignal(c, m.value, m.value.Read)
 }
 
 // The lookup must not root abandoned headless runners or their graphs.

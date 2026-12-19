@@ -442,7 +442,7 @@ func (r *Runner) walkRound() bool {
 	var pending *reactive.Observer
 	buildCount := 0
 	for _, observer := range batch {
-		if c.layoutMeasureNodes[observer] {
+		if c.layoutMeasureNodes[observer] || c.paintObservers[observer] {
 			observer.Run()
 			continue
 		}

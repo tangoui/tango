@@ -65,6 +65,7 @@ func Badge(c *Context) *BadgeW {
 	b.dot = Prop(c, "Badge", "dot", false)
 	b.n = c.add("badge", "")
 	b.n.ln.NoStretch = true
+	b.n.paintKey = paintKeyFunc(b.paintInputs)
 	b.n.ln.AlignSelf = layout.AlignAuto
 	dataLazy(c, b.n, b.finish)
 	return b

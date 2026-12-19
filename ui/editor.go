@@ -809,7 +809,7 @@ func lineEnd(rs []rune, i int, multi bool) int {
 // (already clipped by the caller). It scrolls to keep the caret visible.
 func (c *Context) paintEditor(l *paint.List, r geom.Rect, id ID, e *editState, val string, st text.Style, col theme.Color, placeholder string, password bool, multiline bool) {
 	th := c.Theme
-	focused := c.focus == id
+	focused := c.focusedOn(id)
 	shown := val
 	if password {
 		shown = strings.Repeat("•", len([]rune(val)))
@@ -990,12 +990,13 @@ func (c *Context) paintEditor(l *paint.List, r geom.Rect, id ID, e *editState, v
 		}
 		a, b := e.sel()
 		c.WantTextInputState(caret, editTextState(srs, a, b, cur, comp, compCur, h))
-		phase := c.now.Sub(e.activity) % (1060 * time.Millisecond)
+		now := c.Now()
+		phase := now.Sub(e.activity) % (1060 * time.Millisecond)
 		if phase < 530*time.Millisecond {
 			l.Fill(caret, geom.Radii{}, th.Text)
-			c.WakeAt(c.now.Add(530*time.Millisecond - phase))
+			c.WakeAt(now.Add(530*time.Millisecond - phase))
 		} else {
-			c.WakeAt(c.now.Add(1060*time.Millisecond - phase))
+			c.WakeAt(now.Add(1060*time.Millisecond - phase))
 		}
 	}
 }

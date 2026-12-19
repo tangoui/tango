@@ -38,6 +38,7 @@ func (c *Context) resetNode(n *node) {
 	touch := c.touchLayout(n)
 	if !touch.rebuilt {
 		touch.rebuilt = true
+		touch.paintKey, touch.paintEnv = n.paintKey, n.env
 		if !c.inFullLayoutFrame && n.layoutLinked {
 			c.layoutTouchStyles = append(c.layoutTouchStyles, n.ln.Style)
 			touch.styleIndex = len(c.layoutTouchStyles)
@@ -50,6 +51,7 @@ func (c *Context) resetNode(n *node) {
 	ln.Style, ln.Measure = flexbox.Style{}, nil
 	*n = node{
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,
+		paintDirty: n.paintDirty, paintGeometry: n.paintGeometry,
 		boxWidget: n.boxWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/tangoui/tango/ui/editor/monarch"
 	"github.com/tangoui/tango/ui/editor/theme"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintrecord"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
 )
@@ -414,23 +415,23 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 	if w.opts.RenderControlCharacters {
 		for k := range lines {
 			if lines[k].zone == nil {
-				start := len(l.Ops)
+				start := paintrecord.Mark(l)
 				w.paintControlBackgrounds(l, &lines[k], tx, lineY(lines[k].vi), lh)
-				lines[k].damageInk.fallback = len(l.Ops) != start
+				lines[k].damageInk.fallback = paintrecord.Mark(l) != start
 			}
 		}
 	}
 
 	// 4. Text, the whitespace marks and the placeholder after folded lines.
 	wsColor := defaultColor(th, "editorWhitespace.foreground")
-	textStart := len(l.Ops)
+	textStart := paintrecord.Mark(l)
 	for k := range lines {
 		lv := &lines[k]
 		if lv.zone != nil {
 			continue
 		}
 		y := lineY(lv.vi)
-		lv.damageInk.start = len(l.Ops) - textStart
+		lv.damageInk.start = paintrecord.Mark(l) - textStart
 		vs.udIn = inlineSpans(snap, lv, ud, k, vs.udIn[:0])
 		for _, sg := range lv.segs {
 			drawSegInline(l, sg, tx, y, vs.udIn)
@@ -442,11 +443,11 @@ func (w *ViewW) paint(l *paint.List, r geom.Rect) {
 		if fold[k]&foldPlaceholder != 0 {
 			w.paintPlaceholder(l, lv, tx, y, th)
 		}
-		lv.damageInk.end = len(l.Ops) - textStart
+		lv.damageInk.end = paintrecord.Mark(l) - textStart
 	}
 	var rowOps []paint.Op
 	if boundRows {
-		rowOps = l.Ops[textStart:]
+		rowOps = paintrecord.Since(l, textStart)
 	}
 	// Links' underlines and the color swatches.
 	w.paintDecoOver(l, snap, lines, decos, tx, colW, lh, lineY)

@@ -8,6 +8,7 @@ import (
 	"github.com/tangoui/tango/ui/editor/theme"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/paintrecord"
 	"github.com/tangoui/tango/ui/paint"
 )
 
@@ -346,13 +347,13 @@ func (w *ViewW) paintZones(l *paint.List, lines []lineView, lineY func(int) floa
 			return
 		}
 		l.Clip(clip, geom.Radii{})
-		at := len(l.Ops)
+		at := paintrecord.Mark(l)
 		fn(l, ZonePaint{Rect: r, OriginX: origin, RowH: lh, FirstRow: first, Theme: th, view: w})
 		if z.Version == 0 {
 			// Relative to content x 0 and the zone's top: a drawing that
 			// moves with the text is unchanged by scrolling (the scroll
 			// copies it).
-			fp, ok := opsFingerprint(l.Ops[at:], geom.Pt(origin, r.Y))
+			fp, ok := opsFingerprint(paintrecord.Since(l, at), geom.Pt(origin, r.Y))
 			if !ok {
 				vs.zoneOpaque++ // undescribed drawing: redraw everything
 			}
