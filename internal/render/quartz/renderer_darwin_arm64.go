@@ -200,20 +200,27 @@ func (r *renderer) apply(size geom.Size) (err error) {
 		r.layerWrites++
 	}
 	old := r.nodes
-	oldChildren, oldParents := layerChildren(old)
 	next := r.spare[:0]
+	layered := false
 	needed := make(map[string]int, len(s.items))
 	for _, it := range s.items {
 		needed[it.key]++
+		layered = layered || it.kind == itemContainer
 	}
 	buckets := make(map[string]*reuseBucket, len(old))
 	for _, n := range old {
+		layered = layered || n.kind == itemContainer
 		b := buckets[n.key]
 		if b == nil {
 			b = &reuseBucket{}
 			buckets[n.key] = b
 		}
 		b.nodes = append(b.nodes, n)
+	}
+	var oldChildren map[string][]*node
+	var oldParents map[string]*node
+	if layered {
+		oldChildren, oldParents = layerChildren(old)
 	}
 	for i, it := range s.items {
 		needed[it.key]--
@@ -251,21 +258,22 @@ func (r *renderer) apply(size geom.Size) (err error) {
 		}
 		next = append(next, n)
 	}
-	children, parents := layerChildren(next)
-	for key, parent := range parents {
-		layer := r.layer
-		if parent != nil {
-			layer = parent.layer
+	if !layered {
+		if !slices.Equal(old, next) {
+			r.setChildLayers(r.layer, next)
 		}
-		if oldParents[key] == parent && slices.Equal(oldChildren[key], children[key]) {
-			continue
+	} else {
+		children, parents := layerChildren(next)
+		for key, parent := range parents {
+			layer := r.layer
+			if parent != nil {
+				layer = parent.layer
+			}
+			if oldParents[key] == parent && slices.Equal(oldChildren[key], children[key]) {
+				continue
+			}
+			r.setChildLayers(layer, children[key])
 		}
-		array := objc.ID(objc.GetClass("NSMutableArray")).Send(sel("arrayWithCapacity:"), uintptr(len(children[key])))
-		for _, n := range children[key] {
-			array.Send(sel("addObject:"), n.layer)
-		}
-		layer.Send(sel("setSublayers:"), array)
-		r.layerWrites++
 	}
 	for _, n := range old {
 		if n.used != r.epoch {
@@ -295,6 +303,15 @@ func (r *renderer) apply(size geom.Size) (err error) {
 	clear(old)
 	r.spare = old[:0]
 	return nil
+}
+
+func (r *renderer) setChildLayers(parent objc.ID, children []*node) {
+	array := objc.ID(objc.GetClass("NSMutableArray")).Send(sel("arrayWithCapacity:"), uintptr(len(children)))
+	for _, n := range children {
+		array.Send(sel("addObject:"), n.layer)
+	}
+	parent.Send(sel("setSublayers:"), array)
+	r.layerWrites++
 }
 
 // The flat retained order is a preorder traversal; each parent has its own

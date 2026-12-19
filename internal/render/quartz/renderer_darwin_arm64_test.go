@@ -867,3 +867,27 @@ func TestQuartzScrollLayerNestedAndClipped(t *testing.T) {
 		}
 	}
 }
+
+// The flat scene needs no parent grouping allocations. At 2f291bb1 a stable
+// 24-item apply allocated 62 objects including both root geometry setters.
+func TestNativeFlatApplyAllocationBudget(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	l := &paint.List{}
+	size := geom.Size{W: 240, H: 160}
+	for i := range 24 {
+		l.Fill(geom.R(float32(i%6)*40, float32(i/6)*40, 40, 40), geom.Radii{}, color.NRGBA{R: uint8(i * 3), A: 255})
+	}
+	if err := r.scene.plan(l, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	apply := func() {
+		r.epoch++
+		if err := r.apply(size); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply()
+	if got := testing.AllocsPerRun(100, apply); got > 62 {
+		t.Fatalf("stable flat apply allocs %.0f, baseline 62", got)
+	}
+}
