@@ -573,6 +573,10 @@ func (f *tblFrame) buildRow(pos int, r tblRow, cells []tblCell) *node {
 		n.over = func(l *paint.List, rr geom.Rect) {
 			l.Fill(geom.Rect{X: rr.X, Y: rr.Bottom() - 1, W: rr.W, H: 1}, geom.Radii{}, f.spl)
 		}
+		n.translationInvariantPaint = true
+		n.paintKey = paintKeyFunc(func() any {
+			return [2]theme.Color{f.rowBg(rv, false), f.spl}
+		})
 	}
 	// Only pointer activation and focus reveal need the previous cell hit
 	// order. Reuse the row scratch space for those paths.
@@ -823,7 +827,29 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 			l.Stroke(rr.Inset(geom.All(0.5)), geom.Radii{}, 2, th.Primary.Base)
 		}
 	}
+	if !rowHead {
+		n.translationInvariantPaint = true
+		n.paintKey = paintKeyFunc(func() any {
+			return tableCellPaintKey{
+				text: txt, style: ts, align: align, inset: f.ph + txtX, width: innerW,
+				bg: f.rowBg(rv, sorted), unsorted: f.rowBg(rv, false),
+				base: th.BgContainer, separator: f.spl, foreground: tc, outline: th.Primary.Base,
+				fixed: fixed, rowPaint: rowPaint, sorted: sorted, border: t.bordered && !lastLeaf,
+				painted: painted, wrapped: wrap, rtl: f.rtl, dragged: rv.drag, active: active(),
+			}
+		})
+	}
 	return n.id, true
+}
+
+// tableCellPaintKey captures the regular cell's fill, text and focus outline.
+type tableCellPaintKey struct {
+	text                                                                    string
+	style                                                                   text.Style
+	align                                                                   TextAlign
+	inset, width                                                            float32
+	bg, unsorted, base, separator, foreground, outline                      theme.Color
+	fixed, rowPaint, sorted, border, painted, wrapped, rtl, dragged, active bool
 }
 
 // selPad is the inline padding of a selection cell of width w: the token

@@ -269,7 +269,7 @@ func hasInt(s []int, v int) bool {
 // ---------------------------------------------------------------------------
 // Sticky header and summary.
 
-func makeStickyScrollRunner(t testing.TB) (*Runner, geom.Point, *int) {
+func makeStickyScrollRunner(t testing.TB, hover bool) (*Runner, geom.Point, *int) {
 	t.Helper()
 	builds := new(int)
 	columns := []TableColumn{
@@ -281,7 +281,11 @@ func makeStickyScrollRunner(t testing.TB) (*Runner, geom.Point, *int) {
 		box = Scroll(c, func() {
 			*builds++
 			Text(c, "向下滚动查看吸顶效果")
-			Table(c, columns, 40).Sticky(0).StickySummary(0).
+			table := Table(c, columns, 40).Sticky(0).StickySummary(0)
+			if !hover {
+				table.NoHover()
+			}
+			table.
 				Summary(func(col string, _ []int) string {
 					if col == "name" {
 						return "合计"
@@ -300,7 +304,7 @@ func makeStickyScrollRunner(t testing.TB) (*Runner, geom.Point, *int) {
 
 func TestStickyScrollRetainsLayout(t *testing.T) {
 	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
-	r, pos, builds := makeStickyScrollRunner(t)
+	r, pos, builds := makeStickyScrollRunner(t, true)
 	r.HandleEvent(input.Scroll{Pos: pos, DY: 120})
 	if err := r.Frame(); err != nil {
 		t.Fatal(err)
@@ -319,7 +323,7 @@ func TestStickyScrollRetainsLayout(t *testing.T) {
 }
 
 func BenchmarkTableStickyScroll(b *testing.B) {
-	r, pos, _ := makeStickyScrollRunner(b)
+	r, pos, _ := makeStickyScrollRunner(b, true)
 	i := 0
 	for b.Loop() {
 		dy := float32(120)

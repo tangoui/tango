@@ -279,7 +279,7 @@ func TestScrollLayerAppendAndRTLMatchLegacy(t *testing.T) {
 
 func TestScrollLayerStickyMatchesLegacy(t *testing.T) {
 	run := func(disabled bool) (*image.RGBA, []scrollLayerInfo) {
-		r, at, _ := makeStickyScrollRunner(t)
+		r, at, _ := makeStickyScrollRunner(t, true)
 		r.noScrollLayers = disabled
 		device := &flattenedTestLayerRenderer{cpu: paint.NewCPU()}
 		r.renderer = device

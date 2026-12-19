@@ -25,6 +25,8 @@ type retainedLayers struct {
 	enabled, verifying bool
 	previous, next     map[uint64]retainedTexture
 	targets            map[uint64]int
+	reserved           map[uint64]int64
+	reservedBytes      int64
 	frameSize          image.Point
 	scale              float32
 	budget, used       int64
@@ -49,7 +51,7 @@ func (s *retainedLayers) beginFrame(device Device, size image.Point, scale float
 		clear(s.previous)
 	}
 	s.frameSize, s.scale = size, scale
-	s.used, s.demoted = 0, 0
+	s.used, s.demoted, s.reservedBytes = 0, 0, 0
 	if !s.enabled {
 		return
 	}
@@ -61,6 +63,43 @@ func (s *retainedLayers) beginFrame(device Device, size image.Point, scale float
 	}
 	clear(s.next)
 	clear(s.targets)
+	clear(s.reserved)
+}
+
+// reserveRecentLayers gives last frame's composited textures priority over
+// first-use layers. Equal recency is resolved in paint order.
+func (r *Renderer) reserveRecentLayers(ops []paint.Op) {
+	s := &r.retained
+	if !s.enabled || len(s.previous) == 0 {
+		return
+	}
+	if s.reserved == nil {
+		s.reserved = make(map[uint64]int64)
+	}
+	for i, cmd := range ops {
+		layer, ok := cmd.(paint.PushLayer)
+		if !ok {
+			continue
+		}
+		if _, resident := s.previous[layer.ID]; !resident || s.reserved[layer.ID] != 0 {
+			continue
+		}
+		alpha := retainedAlpha(layer.Opacity)
+		if layer.Opacity <= 0 || layer.Clear.A != 255 && alpha >= 1 ||
+			!retainableBody(ops[i+1:closeLayer(ops, i)]) {
+			continue
+		}
+		view := r.devRect(layer.Viewport)
+		bytes := int64(alignRing(view.Dx())) * int64(alignRing(view.Dy())) * 4
+		if bytes > 0 && s.reservedBytes+bytes <= s.budget {
+			s.reserved[layer.ID] = bytes
+			s.reservedBytes += bytes
+		}
+	}
+}
+
+func retainedAlpha(opacity float32) float32 {
+	return float32(math.Round(float64(min(1, opacity)*255))) / 255
 }
 
 func (s *retainedLayers) finishFrame() {
@@ -78,7 +117,8 @@ func (s *retainedLayers) invalidate() {
 	clear(s.previous)
 	clear(s.next)
 	clear(s.targets)
-	s.used, s.demoted = 0, 0
+	clear(s.reserved)
+	s.used, s.demoted, s.reservedBytes = 0, 0, 0
 }
 
 func closeLayer(ops []paint.Op, start int) int {
@@ -109,11 +149,15 @@ func (r *Renderer) drawRetained(op paint.PushLayer, ops []paint.Op, start int) i
 	size := image.Pt(alignRing(view.Dx()), alignRing(view.Dy()))
 	bytes := int64(size.X) * int64(size.Y) * 4
 	s := &r.retained
+	alpha := retainedAlpha(op.Opacity)
 	target := s.targets[op.ID]
 	if target == 0 {
-		if s.used+bytes > s.budget || op.ID == 0 || op.Clear.A != 255 && op.Opacity >= 1 ||
+		s.reservedBytes -= s.reserved[op.ID]
+		delete(s.reserved, op.ID)
+		overBudget := s.used+bytes+s.reservedBytes > s.budget
+		if overBudget || op.ID == 0 || op.Clear.A != 255 && alpha >= 1 ||
 			r.clip().xf || op.Clear.A == 255 && r.clip().rect.Z > 0 || !retainableBody(body) {
-			if s.used+bytes > s.budget {
+			if overBudget {
 				s.demoted++
 			}
 			var fallback paint.List
@@ -169,7 +213,7 @@ func (r *Renderer) drawRetained(op paint.PushLayer, ops []paint.Op, start int) i
 		r.frame.Retained = append(r.frame.Retained, retained)
 	}
 	texture := s.next[op.ID]
-	a := float32(math.Round(float64(min(1, op.Opacity)*255))) / 255
+	a := alpha
 	compositeClip := r.clip()
 	compositeClip.scissor = compositeClip.scissor.Intersect(dst)
 	r.clips = append(r.clips, compositeClip)

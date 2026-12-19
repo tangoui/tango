@@ -107,6 +107,7 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		content:         geom.Rect{W: n.ln.Content.W, H: n.ln.Content.H},
 		clear:           backdrop,
 		begin:           begin,
+		first:           len(c.fp.cur),
 		parent:          f.current,
 		shifts:          len(c.shifts),
 	})
@@ -236,6 +237,10 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		return false
 	}
 	delta := layer.Offset.Sub(prev.Offset)
+	if _, cell := n.paintKey.(tableCellPaintKey); cell && delta.X != 0 {
+		// Table glyph origins round their absolute horizontal position.
+		return false
+	}
 	if delta == (geom.Point{}) || old.rect.Min().Add(delta) != r.Min() ||
 		l.RoundShapeBounds && !stablePaintRounding(n, old.rect, r, delta) {
 		return false

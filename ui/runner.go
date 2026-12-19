@@ -61,10 +61,11 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	scrollPaint        scrollLayerState
-	noScrollLayers     bool
-	animLayers         map[ID]animationLayerState
-	animationCandidate bool
+	scrollPaint          scrollLayerState
+	noScrollLayers       bool
+	animLayers           map[ID]animationLayerState
+	animationCandidate   bool
+	observeScrollPainter func(n *node, retained bool)
 
 	tracedBuild  bool
 	traceInput   int64
@@ -1189,12 +1190,17 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		l.Opacity(n.opacity)
 	}
 	decl := len(c.damage) + len(c.shifts)
+	translated := false
 	if retained {
 		c.appendRetainedPre(l, last)
 	} else {
-		if !c.reuseTranslatedPaint(n, l, r, false, paintInputChanged) {
+		translated = c.reuseTranslatedPaint(n, l, r, false, paintInputChanged)
+		if !translated {
 			c.runPaint(n, l, r, vis)
 		}
+	}
+	if c.runner != nil && c.runner.observeScrollPainter != nil && c.scrollPaint != nil && c.scrollPaint.current >= 0 {
+		c.runner.observeScrollPainter(n, retained || translated)
 	}
 	self := len(c.damage)+len(c.shifts) != decl
 	if n.hit {
@@ -1233,7 +1239,8 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	scrollLayer := c.openScrollLayer(l, n, childClip, geom.Pt(r.X-sx, r.Y-sy))
 	if scrollLayer >= 0 {
 		sx, sy = c.snapScroll(sx, sy)
-		c.scrollPaint.layers[scrollLayer].Offset = geom.Pt(r.X-sx, r.Y-sy)
+		oxLayer, oyLayer := c.snapScroll(r.X-sx, r.Y-sy)
+		c.scrollPaint.layers[scrollLayer].Offset = geom.Pt(oxLayer, oyLayer)
 	}
 	if n == c.root {
 		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)

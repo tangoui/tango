@@ -163,3 +163,39 @@ func TestRetainedLayerVerifyDetectsMissingDamage(t *testing.T) {
 		t.Fatalf("the failed verification must rebuild the retained texture: %v", err)
 	}
 }
+
+func TestRetainedLayerOpacityRoundedToOpaqueUsesDirectBlending(t *testing.T) {
+	device := cpuexec.NewDevice()
+	r := gpu.NewRenderer(device)
+	r.SetVerify(false)
+	size := geom.Size{W: 64, H: 64}
+	rect := geom.R(0, 0, 16, 16)
+	l := &paint.List{Background: color.NRGBA{R: 127, G: 127, B: 127, A: 255}}
+	l.PushLayer(paint.PushLayer{ID: 12, Viewport: rect, Opacity: 0.9995, Content: rect})
+	for range 16 {
+		l.Fill(rect, geom.Radii{}, color.NRGBA{A: 1})
+	}
+	l.PopLayer()
+	compareRetainedFrame(t, r, device, l, size, 1)
+}
+
+func TestRetainedLayerBudgetPrefersPreviouslyComposited(t *testing.T) {
+	device := limitedRetainedDevice{cpuexec.NewDevice()}
+	r := gpu.NewRenderer(device)
+	r.SetVerify(false)
+	size := geom.Size{W: 180, H: 130}
+	bg := color.NRGBA{R: 127, G: 127, B: 127, A: 255}
+	right := retainedScene(0, bg)
+	layer := right.Ops[0].(paint.PushLayer)
+	layer.ID = 2
+	layer.Viewport = layer.Viewport.Offset(90, 0)
+	layer.Offset.X += 90
+	right.Ops[0] = layer
+	compareRetainedFrame(t, r, device.Device, right, size, 1)
+	both := retainedScene(0, bg)
+	both.Ops = append(both.Ops, right.Ops...)
+	compareRetainedFrame(t, r, device.Device, both, size, 1)
+	if got := device.Last().Retained; len(got) != 1 || got[0].ID != 2 || got[0].UpdatedPixels != 0 {
+		t.Fatalf("resident layer should keep its texture; retained=%+v", got)
+	}
+}

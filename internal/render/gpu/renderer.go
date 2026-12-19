@@ -411,6 +411,7 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	defer r.retained.finishFrame()
 
 	r.scale = scale
+	r.reserveRecentLayers(ops)
 	partial := !hasLayers && r.planPartial(ops, fs, scale, l.Background)
 	r.res.ok = false // until this frame has executed
 	err := r.frame1(l.Background, ops, fs, scale, partial)
