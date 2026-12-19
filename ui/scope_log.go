@@ -58,9 +58,7 @@ func (c *Context) beforeLayout(update func(), nodes ...*node) {
 				if index := n.layoutTouchIndex; index != 0 && c.layoutTouchInputs[index-1].rebuilt {
 					continue
 				}
-				style := n.ln.Style
-				n.ln.Style = previous[i]
-				n.ln.SetStyle(style)
+				n.ln.InvalidateStyleChange(&previous[i])
 			}
 		}
 	}

@@ -67,7 +67,14 @@ func (n *Node) SetChildren(kids []*Node) {
 func (n *Node) SetStyle(s Style) {
 	old := n.Style
 	n.Style = s
-	if parentStyleChanged(old, s) {
+	n.InvalidateStyleChange(&old)
+}
+
+// InvalidateStyleChange records changes after a caller rebuilds Style in place.
+func (n *Node) InvalidateStyleChange(old *Style) {
+	current := &n.Style
+	dimensions := dimensionsChanged(old, current)
+	if dimensions || parentStyleChanged(old, current) {
 		if p := n.Parent(); p != nil {
 			p.MarkDirty()
 		}
@@ -77,13 +84,13 @@ func (n *Node) SetStyle(s Style) {
 			n.MarkDirty()
 		}
 	}
-	if ownStyleChanged(old, s) {
+	if dimensions || ownStyleChanged(old, current) {
 		n.MarkDirty()
 	}
 }
 
-func ownStyleChanged(a, b Style) bool {
-	return dimensionsChanged(a, b) || a.Dir != b.Dir || !sameInsets(a.Padding, b.Padding) ||
+func ownStyleChanged(a, b *Style) bool {
+	return a.Dir != b.Dir || !sameInsets(a.Padding, b.Padding) ||
 		!sameFloat(a.Gap, b.Gap) || !sameFloat(a.LineGap, b.LineGap) ||
 		a.Align != b.Align || a.Justify != b.Justify || a.Wrap != b.Wrap ||
 		a.ScrollX != b.ScrollX || a.ScrollY != b.ScrollY || a.RTL != b.RTL
@@ -92,8 +99,8 @@ func ownStyleChanged(a, b Style) bool {
 // parentStyleChanged lists inputs read directly by flex/stack (alignment,
 // basis, margins, explicit dimensions), resolveFlexible (grow, shrink,
 // min/max), placeAbsolute (offsets) and mirror (NoMirror).
-func parentStyleChanged(a, b Style) bool {
-	return dimensionsChanged(a, b) || !sameInsets(a.Margin, b.Margin) ||
+func parentStyleChanged(a, b *Style) bool {
+	return !sameInsets(a.Margin, b.Margin) ||
 		!sameFloat(a.Grow, b.Grow) || !sameFloat(a.Shrink, b.Shrink) ||
 		!sameFloat(a.Basis, b.Basis) || a.HasBasis != b.HasBasis ||
 		a.AlignSelf != b.AlignSelf || a.NoStretch != b.NoStretch ||
@@ -102,7 +109,7 @@ func parentStyleChanged(a, b Style) bool {
 		!sameOffset(a.Pos.Right, b.Pos.Right) || !sameOffset(a.Pos.Bottom, b.Pos.Bottom)
 }
 
-func dimensionsChanged(a, b Style) bool {
+func dimensionsChanged(a, b *Style) bool {
 	return !sameFloat(a.Width, b.Width) || !sameFloat(a.Height, b.Height) ||
 		!sameFloat(a.MinW, b.MinW) || !sameFloat(a.MaxW, b.MaxW) ||
 		!sameFloat(a.MinH, b.MinH) || !sameFloat(a.MaxH, b.MaxH)

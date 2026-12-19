@@ -80,9 +80,7 @@ func (c *Context) finishLayoutTouches() {
 		touch := c.layoutTouchInputs[i]
 		n := touch.node
 		if touch.styleIndex != 0 && !c.inFullLayoutFrame {
-			style := n.ln.Style
-			n.ln.Style = c.layoutTouchStyles[touch.styleIndex-1]
-			n.ln.SetStyle(style)
+			n.ln.InvalidateStyleChange(&c.layoutTouchStyles[touch.styleIndex-1])
 		}
 		c.prepareMeasure(n, touch)
 		n.layoutTouchIndex = 0
@@ -111,6 +109,19 @@ func (c *Context) linkFullLayoutChildren(n *node) {
 
 func (c *Context) collectLayoutChildren(n *node, children *map[*node][]*flexbox.Node, moved *map[*flexbox.Node]*flexbox.Node) {
 	same := len(n.kids) == len(n.ln.Children)
+	if same {
+		for i, child := range n.kids {
+			if n.ln.Children[i] != &child.ln || !child.layoutLinked {
+				same = false
+				break
+			}
+		}
+		if same {
+			n.layoutLinked = true
+			return
+		}
+	}
+	same = len(n.kids) == len(n.ln.Children)
 	for i, child := range n.kids {
 		same = same && n.ln.Children[i] == &child.ln
 		if old := child.ln.Parent(); old != nil && old != &n.ln {

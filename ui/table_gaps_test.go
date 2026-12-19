@@ -10,6 +10,7 @@ import (
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 )
@@ -267,6 +268,71 @@ func hasInt(s []int, v int) bool {
 
 // ---------------------------------------------------------------------------
 // Sticky header and summary.
+
+func makeStickyScrollRunner(t testing.TB) (*Runner, geom.Point, *int) {
+	t.Helper()
+	builds := new(int)
+	columns := []TableColumn{
+		{Key: "name", Title: "姓名", Width: 120, Text: func(i int) string { return "n" + strconv.Itoa(i) }},
+		{Key: "amount", Title: "数值", Text: func(i int) string { return strconv.Itoa(i) }},
+	}
+	var box *ScrollBox
+	r := NewRunner(func(c *Context) {
+		box = Scroll(c, func() {
+			*builds++
+			Text(c, "向下滚动查看吸顶效果")
+			Table(c, columns, 40).Sticky(0).StickySummary(0).
+				Summary(func(col string, _ []int) string {
+					if col == "name" {
+						return "合计"
+					}
+					return ""
+				}).Show()
+		}, layout.H(400))
+	}, RunnerOptions{NoAnimations: true, Renderer: nopRenderer{}})
+	r.Attach(&damageWin{size: geom.Size{W: 800, H: 600}, scale: 1})
+	t.Cleanup(r.Close)
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	return r, r.c.rects[box.ID()].Center(), builds
+}
+
+func TestStickyScrollRetainsLayout(t *testing.T) {
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	r, pos, builds := makeStickyScrollRunner(t)
+	r.HandleEvent(input.Scroll{Pos: pos, DY: 120})
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	before := *builds
+	stop := flexbox.StartFlexCallCount()
+	r.HandleEvent(input.Scroll{Pos: pos, DY: 120})
+	err := r.Frame()
+	calls := stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *builds-before != 1 || calls != 2 {
+		t.Fatalf("sticky scroll: %d rebuilds, %d flex calls", *builds-before, calls)
+	}
+}
+
+func BenchmarkTableStickyScroll(b *testing.B) {
+	r, pos, _ := makeStickyScrollRunner(b)
+	i := 0
+	for b.Loop() {
+		dy := float32(120)
+		if i%40 >= 20 {
+			dy = -dy
+		}
+		r.HandleEvent(input.Scroll{Pos: pos, DY: dy})
+		if err := r.Frame(); err != nil {
+			b.Fatal(err)
+		}
+		i++
+	}
+}
 
 func TestTableStickyHeaderAndSummary(t *testing.T) {
 	var box *ScrollBox
