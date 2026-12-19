@@ -96,6 +96,7 @@ func (r *Runner) preparePaintShadow() {
 	c.inFullLayoutFrame = true
 	c.fp = fpState{parent: -1}
 	c.paintSubtrees = paintSubtrees{}
+	c.scrollPaint = &scrollLayerFrame{current: -1}
 	c.nextHits, c.nextFocus, c.ptr.next, c.scrollTargets = nil, nil, nil, nil
 	c.nextRects = make(map[ID]geom.Rect, len(saved.nextRects))
 	if saved.owner != nil {

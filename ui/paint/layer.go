@@ -2,8 +2,10 @@ package paint
 
 import (
 	"errors"
+	"image/color"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 )
 
 // PushLayer opens a uniquely identified layer. Its Viewport clips it in the
@@ -18,6 +20,9 @@ type PushLayer struct {
 	Offset   geom.Point
 	Opacity  float32
 	Content  geom.Rect
+	// Clear is the verified uniform backdrop of an opaque scrolling layer.
+	// Expanded commands already draw over this backdrop in the parent.
+	Clear color.NRGBA
 }
 
 // PopLayer closes the nearest PushLayer.
@@ -239,4 +244,10 @@ func isLayerOp(op Op) bool {
 		return true
 	}
 	return false
+}
+
+func init() {
+	paintstate.TranslateOp = func(op any, dx, dy float32) any {
+		return translateLayerOp(op.(Op), geom.Pt(dx, dy))
+	}
 }

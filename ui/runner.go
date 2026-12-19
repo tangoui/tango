@@ -61,11 +61,13 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	tracedBuild  bool
-	traceInput   int64
-	measureBuild bool
-	buildElapsed time.Duration
-	_            [0]func()
+	scrollPaint    scrollLayerState
+	noScrollLayers bool
+	tracedBuild    bool
+	traceInput     int64
+	measureBuild   bool
+	buildElapsed   time.Duration
+	_              [0]func()
 
 	purity           purityState
 	c                *Context
@@ -390,7 +392,12 @@ func (r *Runner) wakeSignals() {
 
 // List returns the display list in UI logical pixels (debugging, GPU hosts).
 // FrameMetrics gives the parameters for rendering it.
-func (r *Runner) List() *paint.List { return &r.list }
+func (r *Runner) List() *paint.List {
+	if r.scrollPaint.published != nil {
+		return r.scrollPaint.published
+	}
+	return &r.list
+}
 
 // Frame processes queued input, rebuilds the UI and presents it.
 func (r *Runner) Frame() error {
@@ -567,6 +574,7 @@ func (r *Runner) Frame() error {
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
 	r.measurePaintWork(true)
+	r.damageScrollLayers()
 	dirty := r.collectDamage(r.renderScale, inferDamage)
 	if c.fullPaint {
 		r.paintBuffer.ops = r.list.Ops
@@ -576,6 +584,7 @@ func (r *Runner) Frame() error {
 	}
 	r.measurePaintWork(false)
 	r.checkPaintShadow(dirty)
+	r.publishScrollLayers()
 	r.lastDirty = dirty
 	r.afterFrame()
 	if a11yOn {
@@ -586,9 +595,9 @@ func (r *Runner) Frame() error {
 	if r.cpu != nil {
 		// A full CPU replay can still supply the pixels for a partial
 		// presentation, for example when a backdrop blur reads its source.
-		_, err = r.cpu.RenderDamage(&r.list, r.renderSize, r.renderScale, dirty)
+		_, err = r.cpu.RenderDamage(r.List(), r.renderSize, r.renderScale, dirty)
 	} else {
-		err = r.renderer.Render(&r.list, r.renderSize, r.renderScale)
+		err = r.renderer.Render(r.List(), r.renderSize, r.renderScale)
 	}
 	presentAt := wintrace.Stamp()
 	if err == nil {
@@ -991,6 +1000,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.paintFrameBegun = false
 	c.frameSeq++
+	r.beginScrollLayers()
 	c.fullPaint = r.chooseFullPaint()
 	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
 	r.paintNeedsSeed = c.fullPaint
@@ -1077,6 +1087,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	listNS += r.layoutStamp() - paintAt
 	c.fp.paintEnd = c.paintCommandCount(&r.list)
+	c.scrollPaint = nil
 	if !c.fullPaint {
 		r.lastRecordedPaintNodes = len(c.fp.cur)
 		c.finishPaintMaps()
@@ -1133,6 +1144,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 			return
 		}
 	}
+	paintInputChanged := n.paintDirty
 	c.updatePaintGeometry(n, r, clip, layer)
 	if c.retainPaintSubtree(l, n) {
 		return
@@ -1169,7 +1181,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if retained {
 		c.appendRetainedPre(l, last)
 	} else {
-		c.runPaint(n, l, r, vis)
+		if !c.reuseTranslatedPaint(n, l, r, false, paintInputChanged) {
+			c.runPaint(n, l, r, vis)
+		}
 	}
 	self := len(c.damage)+len(c.shifts) != decl
 	if n.hit {
@@ -1205,6 +1219,11 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 			c.paintOpacity *= n.opacity
 		}
 	}
+	scrollLayer := c.openScrollLayer(l, n, childClip, geom.Pt(r.X-sx, r.Y-sy))
+	if scrollLayer >= 0 {
+		sx, sy = c.snapScroll(sx, sy)
+		c.scrollPaint.layers[scrollLayer].Offset = geom.Pt(r.X-sx, r.Y-sy)
+	}
 	if n == c.root {
 		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)
 	} else {
@@ -1212,6 +1231,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 			c.paintNode(l, k, r.X-sx, r.Y-sy, childClip, layer)
 		}
 	}
+	c.closeScrollLayer(l, scrollLayer)
 	c.paintOpacity = oldOpacity
 	c.fp.parent = parent
 	c.fp.cur[fi].b0 = int32(c.paintCommandCount(l))
@@ -1227,7 +1247,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		if retained {
 			c.appendRetainedOver(l, last)
 		} else {
-			c.runPaintOver(n, l, r)
+			if !c.reuseTranslatedPaint(n, l, r, true, paintInputChanged) {
+				c.runPaintOver(n, l, r)
+			}
 		}
 		self = self || len(c.damage)+len(c.shifts) != decl
 	}

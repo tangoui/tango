@@ -54,18 +54,19 @@ func hashID(parts ...any) ID {
 type PaintFunc func(l *paint.List, r geom.Rect)
 
 type node struct {
-	ln       flexbox.Node
-	id       ID
-	kind     string
-	idLabel  string
-	label    string
-	parentID ID
-	ordinal  int
-	parent   *node
-	kids     []*node
-	rs       *rscope
-	slots    []*scopeSlot
-	paint    PaintFunc
+	ln                        flexbox.Node
+	id                        ID
+	kind                      string
+	idLabel                   string
+	label                     string
+	parentID                  ID
+	ordinal                   int
+	parent                    *node
+	kids                      []*node
+	rs                        *rscope
+	slots                     []*scopeSlot
+	paint                     PaintFunc
+	translationInvariantPaint bool
 
 	layoutLinked     bool
 	measureWrapped   bool
@@ -149,7 +150,8 @@ type stateEntry struct {
 // and answers interaction queries. It is only valid on the UI goroutine
 // during a frame.
 type Context struct {
-	_ [0]func()
+	scrollPaint *scrollLayerFrame
+	_           [0]func()
 
 	Theme *theme.Theme
 
@@ -838,6 +840,7 @@ func (b *Box) Cursor(cursor input.Cursor) *Box { b.n.cursor = cursor; return b }
 
 // Paint adds a custom painter drawn above the background, below children.
 func (b *Box) Paint(fn PaintFunc) *Box {
+	b.n.translationInvariantPaint = false
 	b.n.paintKey = nil
 	prev := b.n.paint
 	b.n.paint = func(l *paint.List, r geom.Rect) { prev(l, r); fn(l, r) }
@@ -846,6 +849,7 @@ func (b *Box) Paint(fn PaintFunc) *Box {
 
 // PaintOver adds a painter drawn above children.
 func (b *Box) PaintOver(fn PaintFunc) *Box {
+	b.n.translationInvariantPaint = false
 	b.n.paintKey = nil
 	b.n.over = fn
 	return b

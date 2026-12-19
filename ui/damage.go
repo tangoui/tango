@@ -303,6 +303,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 			return nil
 		}
 		view.W, view.H = min(view.W, r.renderSize.W), min(view.H, r.renderSize.H)
+		dam = append(dam, r.scrollPaint.compositeDamage...)
 		dam = mergeDamage(dam, view)
 		dirty := s.pixels[:0]
 		if r.cpu != nil {
@@ -326,6 +327,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	dam := append([]geom.Rect(nil), c.damage...)
 	regions := c.resolveShifts(&dam)
 	dam = append(dam, auto...)
+	dam = append(dam, r.scrollPaint.compositeDamage...)
 	// Whatever changed without a declaration (damage_fp.go).
 	dam, ordered := c.incrementalDamage(dam, r.list.Ops, false)
 	if !ordered {

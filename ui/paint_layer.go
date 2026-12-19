@@ -1,0 +1,455 @@
+package ui
+
+import (
+	"image/color"
+	"math"
+
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
+	"github.com/tangoui/tango/ui/paint"
+)
+
+type scrollLayerInfo struct {
+	ID       ID
+	Viewport geom.Rect
+	Offset   geom.Point
+	Damage   []geom.Rect
+	Exposed  []geom.Rect
+}
+
+type scrollLayer struct {
+	scrollLayerInfo
+	content     geom.Rect
+	clear       color.NRGBA
+	begin, end  int
+	parent      int
+	shifts      int
+	first, last int
+	eligible    bool
+	ink         map[ID]scrollLayerInk
+}
+
+type scrollLayerInk struct {
+	bounds geom.Rect
+	origin geom.Point
+	sum    uint64
+}
+
+type scrollLayerFrame struct {
+	layers  []scrollLayer
+	current int
+	rounded int
+}
+
+type scrollLayerState struct {
+	frame           scrollLayerFrame
+	previous        map[ID]scrollLayer
+	active          []scrollLayerInfo
+	list            paint.List
+	published       *paint.List
+	compositeDamage []geom.Rect
+}
+
+func (r *Runner) layers() []scrollLayerInfo { return r.scrollPaint.active }
+
+func (r *Runner) beginScrollLayers() {
+	f := &r.scrollPaint.frame
+	clear(f.layers)
+	f.layers = f.layers[:0]
+	f.current = -1
+	f.rounded = 0
+	r.c.scrollPaint = f
+}
+
+func (c *Context) snapScroll(x, y float32) (float32, float32) {
+	scale := c.runner.renderScale
+	if !(scale > 0) {
+		return x, y
+	}
+	return float32(math.Round(float64(x*scale))) / scale,
+		float32(math.Round(float64(y*scale))) / scale
+}
+
+func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset geom.Point) int {
+	f := c.scrollPaint
+	if f == nil || n.scroll == nil || view.Empty() || len(n.kids) == 0 ||
+		!n.ln.ScrollX && !n.ln.ScrollY || c.paintXfOn || l.IconNote != nil {
+		return -1
+	}
+	for p := n; p != nil; p = p.parent {
+		if (p.scroll != nil || p.clip) && !p.radii.IsZero() {
+			f.rounded++
+			return -1
+		}
+		if p.opacity > 0 || p.xf != nil {
+			return -1
+		}
+	}
+	for _, shift := range c.shifts {
+		for p := shift.content; p != nil; p = p.parent {
+			if p == n {
+				return -1
+			}
+		}
+	}
+	commands := c.paintCommands(l.Ops)
+	begin := commands.len()
+	backdrop, ok := solidScrollBackdrop(commands, begin, l.Background, view)
+	if !ok {
+		return -1
+	}
+	i := len(f.layers)
+	f.layers = append(f.layers, scrollLayer{
+		scrollLayerInfo: scrollLayerInfo{ID: n.id, Viewport: view, Offset: offset},
+		content:         geom.Rect{W: n.ln.Content.W, H: n.ln.Content.H},
+		clear:           backdrop,
+		begin:           begin,
+		parent:          f.current,
+		shifts:          len(c.shifts),
+	})
+	f.current = i
+	return i
+}
+
+// solidScrollBackdrop proves a uniform backdrop for every point in view.
+// An opaque covering fill reestablishes the proof after earlier drawing.
+func solidScrollBackdrop(commands paintCommands, end int, background color.NRGBA, view geom.Rect) (color.NRGBA, bool) {
+	type clipState struct {
+		rect geom.Rect
+		safe bool
+	}
+	var local [12]clipState
+	stack := append(local[:0], clipState{view, true})
+	col := background
+	ok := col.A == 255
+	commands.visit(0, end, func(ops []paint.Op) {
+		for _, op := range ops {
+			top := stack[len(stack)-1]
+			switch o := op.(type) {
+			case paint.PushClip:
+				if top.safe {
+					top.rect = top.rect.Intersect(o.Rect)
+				}
+				top.safe = top.safe && o.Radii.IsZero()
+				stack = append(stack, top)
+			case paint.PushTransform, paint.PushOpacity:
+				stack = append(stack, clipState{top.rect, false})
+			case paint.Pop:
+				if len(stack) > 1 {
+					stack = stack[:len(stack)-1]
+				} else {
+					ok = false
+				}
+			case paint.Damage, paint.ScrollRegion:
+			case paint.FillRect:
+				if top.rect.Empty() || top.safe && o.Rect.Intersect(top.rect).Empty() {
+					continue
+				}
+				ok = top.safe && top.rect == view && o.Radii.IsZero() &&
+					o.Color.A == 255 && o.Rect.Intersect(view) == view
+				if ok {
+					col = o.Color
+				}
+			default:
+				if !top.rect.Empty() && (!top.safe || scrollOpMayTouch(op, top.rect)) {
+					ok = false
+				}
+			}
+		}
+	})
+	top := stack[len(stack)-1]
+	return col, ok && top.safe && top.rect == view
+}
+
+func scrollOpMayTouch(op paint.Op, view geom.Rect) bool {
+	var state fpState
+	state.stack = append(state.stack, geom.Identity())
+	switch op.(type) {
+	case paint.StrokeRect, paint.ShadowRect, paint.FillPath, paint.LinearGradient,
+		paint.Gradient, paint.Checker, paint.Text, paint.Image, paint.ExternalTexture, paint.BackdropBlur:
+		_, bounds := state.scan(&fpNode{}, []paint.Op{op}, 0, geom.Rect{})
+		return state.unbounded || !bounds.Intersect(view).Empty()
+	}
+	return true
+}
+
+func (c *Context) closeScrollLayer(l *paint.List, i int) {
+	if i < 0 {
+		return
+	}
+	f := c.scrollPaint
+	rec := &f.layers[i]
+	f.current = rec.parent
+	commands := c.paintCommands(l.Ops)
+	rec.end = commands.len()
+	rec.last = len(c.fp.cur)
+	rec.eligible = rec.end > rec.begin && len(c.shifts) == rec.shifts
+	depth := 0
+	commands.visit(rec.begin, rec.end, func(ops []paint.Op) {
+		for _, op := range ops {
+			switch op.(type) {
+			case paint.PushClip, paint.PushOpacity, paint.PushTransform:
+				depth++
+			case paint.Pop:
+				depth--
+				rec.eligible = rec.eligible && depth >= 0
+			case paint.FillRect, paint.StrokeRect, paint.ShadowRect, paint.FillPath,
+				paint.LinearGradient, paint.Gradient, paint.Checker, paint.Text, paint.Image:
+			default:
+				// Readback, external textures and redraw declarations depend
+				// on the original target or its coordinates.
+				rec.eligible = false
+			}
+		}
+	})
+	rec.eligible = rec.eligible && depth == 0
+}
+
+func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over, inputChanged bool) bool {
+	if c.inFullLayoutFrame || c.scrollPaint == nil || c.scrollPaint.current < 0 ||
+		c.runner.noScrollLayers || c.paintXfOn || n.scroll != nil || n.xf != nil || n.paintClipped != nil ||
+		inputChanged || c.paintVisualChanged(n) {
+		return false
+	}
+	painter, code := n.paint, boxPaintCode
+	if over {
+		painter, code = n.over, scrollPaintCode
+	}
+	if !n.translationInvariantPaint && !appendOnlyPainter(painter, code) {
+		return false
+	}
+	// fpOpen has replaced the node's retained index with the current record.
+	current := &c.fp.cur[n.retainedPaint.index]
+	if current.priorIndex < 0 {
+		return false
+	}
+	old := &c.fp.prev[current.priorIndex]
+	layer := &c.scrollPaint.layers[c.scrollPaint.current]
+	prev, ok := c.runner.scrollPaint.previous[layer.ID]
+	if !ok || old.self || old.paintEffects || old.inh != current.inh || old.opacity != current.opacity ||
+		old.clips != current.clips || old.clipRadii != current.clipRadii || old.rect.Size() != r.Size() {
+		return false
+	}
+	delta := layer.Offset.Sub(prev.Offset)
+	if delta == (geom.Point{}) || old.rect.Min().Add(delta) != r.Min() ||
+		l.RoundShapeBounds && !stablePaintRounding(n, old.rect, r, delta) {
+		return false
+	}
+	lo, hi := old.a0, old.a1
+	if over {
+		lo, hi = old.b0, old.b1
+		if old.clips {
+			lo++
+		}
+		if old.opacity > 0 {
+			hi--
+		}
+	} else {
+		if old.opacity > 0 {
+			lo++
+		}
+		if old.clips {
+			hi--
+		}
+	}
+	for _, op := range c.fp.prevOps[lo:hi] {
+		l.Add(paintstate.TranslateOp(op, delta.X, delta.Y).(paint.Op))
+	}
+	return true
+}
+
+// Rounded Box geometry is snapped in absolute coordinates. A half-pixel
+// tie crossing zero can round differently even after an integer move.
+func stablePaintRounding(n *node, old, next geom.Rect, delta geom.Point) bool {
+	round := func(x float32) float32 { return float32(math.Round(float64(x))) }
+	if delta.X != round(delta.X) || delta.Y != round(delta.Y) {
+		return false
+	}
+	if box := n.boxWidget; box != nil && (!n.radii.IsZero() || len(box.shadows) != 0) {
+		return round(old.X)+delta.X == round(next.X) &&
+			round(old.Right())+delta.X == round(next.Right()) &&
+			round(old.Y)+delta.Y == round(next.Y) &&
+			round(old.Bottom())+delta.Y == round(next.Bottom())
+	}
+	return true
+}
+
+func (r *Runner) damageScrollLayers() {
+	s, c := &r.scrollPaint, r.c
+	s.compositeDamage = s.compositeDamage[:0]
+	if r.noScrollLayers {
+		return
+	}
+	var state fpState
+	layerRenderer, supported := r.renderer.(paint.LayerRenderer)
+	layerOutput := supported && layerRenderer.SupportsLayers()
+	var visible map[ID]struct{}
+	if layerOutput && len(s.previous) != 0 {
+		visible = make(map[ID]struct{}, len(s.previous))
+	}
+	commands := c.paintCommands(r.list.Ops)
+	for i := range s.frame.layers {
+		layer := &s.frame.layers[i]
+		if !layer.eligible {
+			continue
+		}
+		old, seen := s.previous[layer.ID]
+		if layerOutput {
+			if visible != nil {
+				visible[layer.ID] = struct{}{}
+			}
+			if !seen || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear {
+				s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
+			}
+		}
+		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
+		oldView := old.Viewport.Offset(-old.Offset.X, -old.Offset.Y)
+		common := view.Intersect(oldView)
+		if !seen || old.clear != layer.clear || r.layoutFull || c.fullPaint {
+			layer.Damage = append(layer.Damage, view)
+			common = geom.Rect{}
+		}
+		layer.ink = make(map[ID]scrollLayerInk, layer.last-layer.first)
+		for at := layer.first; at < layer.last; at++ {
+			rec := c.fp.cur[at]
+			state.unbounded = false
+			state.hashNode(&rec, commands)
+			if state.unbounded {
+				layer.Damage = append(layer.Damage, view)
+				common = geom.Rect{}
+			}
+			ink := scrollLayerInk{
+				bounds: rec.vis.Offset(-layer.Offset.X, -layer.Offset.Y).Intersect(view),
+				origin: rec.org.Sub(layer.Offset),
+				sum:    rec.sum,
+			}
+			before, existed := old.ink[rec.id]
+			layer.ink[rec.id] = ink
+			if existed && before.sum == ink.sum && before.origin == ink.origin &&
+				before.bounds.Intersect(common) == ink.bounds.Intersect(common) {
+				continue
+			}
+			addLayerDamage(layer, before.bounds.Intersect(common))
+			addLayerDamage(layer, ink.bounds.Intersect(common))
+		}
+		for id, before := range old.ink {
+			if _, kept := layer.ink[id]; !kept {
+				addLayerDamage(layer, before.bounds.Intersect(common))
+			}
+		}
+	}
+	if layerOutput {
+		for id, old := range s.previous {
+			if _, stillVisible := visible[id]; !stillVisible {
+				s.compositeDamage = append(s.compositeDamage, old.Viewport)
+			}
+		}
+	}
+}
+
+func addLayerDamage(layer *scrollLayer, dirty geom.Rect) {
+	if !dirty.Empty() {
+		layer.Damage = append(layer.Damage, dirty)
+	}
+}
+
+func (r *Runner) publishScrollLayers() {
+	s := &r.scrollPaint
+	s.published = nil
+	clear(s.active)
+	s.active = s.active[:0]
+	if r.noScrollLayers {
+		clear(s.previous)
+		clear(s.list.Ops)
+		s.list.Ops = s.list.Ops[:0]
+		return
+	}
+	for i := range s.frame.layers {
+		layer := &s.frame.layers[i]
+		if !layer.eligible {
+			continue
+		}
+		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
+		prev, ok := s.previous[layer.ID]
+		if !ok || r.layoutFull || r.c.fullPaint || prev.Viewport.Size() != layer.Viewport.Size() {
+			layer.Exposed = []geom.Rect{view}
+		} else {
+			layer.Exposed = appendExposed(layer.Exposed, view,
+				prev.Viewport.Offset(-prev.Offset.X, -prev.Offset.Y))
+		}
+		s.active = append(s.active, layer.scrollLayerInfo)
+	}
+	if s.previous == nil && len(s.active) != 0 {
+		s.previous = make(map[ID]scrollLayer, len(s.active))
+	}
+	clear(s.previous)
+	for _, layer := range s.frame.layers {
+		if layer.eligible {
+			s.previous[layer.ID] = layer
+		}
+	}
+	renderer, ok := r.renderer.(paint.LayerRenderer)
+	if len(s.active) == 0 || !ok || !renderer.SupportsLayers() {
+		clear(s.list.Ops)
+		s.list.Ops = s.list.Ops[:0]
+		return
+	}
+
+	clear(s.list.Ops)
+	list := s.list.Ops[:0]
+	ops := r.list.Ops
+	next := 0
+	var appendRange func(int, int, geom.Point)
+	appendRange = func(begin, end int, offset geom.Point) {
+		for begin < end {
+			for next < len(s.frame.layers) && !s.frame.layers[next].eligible {
+				next++
+			}
+			if next < len(s.frame.layers) {
+				layer := &s.frame.layers[next]
+				if layer.begin == begin && layer.end <= end {
+					next++
+					list = append(list, paint.PushLayer{
+						ID:       uint64(layer.ID),
+						Viewport: layer.Viewport.Offset(-offset.X, -offset.Y),
+						Offset:   layer.Offset.Sub(offset),
+						Opacity:  1,
+						Content:  layer.content,
+						Clear:    layer.clear,
+					})
+					appendRange(begin, layer.end, layer.Offset)
+					for _, dirty := range layer.Damage {
+						list = append(list, paint.Damage{Rect: dirty})
+					}
+					list = append(list, paint.PopLayer{})
+					begin = layer.end
+					continue
+				}
+			}
+			list = append(list, paintstate.TranslateOp(ops[begin], -offset.X, -offset.Y).(paint.Op))
+			begin++
+		}
+	}
+	appendRange(0, len(ops), geom.Point{})
+	s.list = r.list
+	s.list.Ops = list
+	s.published = &s.list
+}
+
+func appendExposed(dst []geom.Rect, view, previous geom.Rect) []geom.Rect {
+	same := view.Intersect(previous)
+	if same.Empty() {
+		return append(dst, view)
+	}
+	for _, strip := range [...]geom.Rect{
+		geom.R(view.X, view.Y, view.W, same.Y-view.Y),
+		geom.R(view.X, same.Bottom(), view.W, view.Bottom()-same.Bottom()),
+		geom.R(view.X, same.Y, same.X-view.X, same.H),
+		geom.R(same.Right(), same.Y, view.Right()-same.Right(), same.H),
+	} {
+		if !strip.Empty() {
+			dst = append(dst, strip)
+		}
+	}
+	return dst
+}

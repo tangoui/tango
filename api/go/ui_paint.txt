@@ -210,6 +210,7 @@ pkg github.com/tangoui/tango/ui/paint, type PushClip struct
 pkg github.com/tangoui/tango/ui/paint, type PushClip struct, Radii ui/geom.Radii
 pkg github.com/tangoui/tango/ui/paint, type PushClip struct, Rect ui/geom.Rect
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct
+pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Clear image/color.NRGBA
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Content ui/geom.Rect
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, ID uint64
 pkg github.com/tangoui/tango/ui/paint, type PushLayer struct, Offset ui/geom.Point

@@ -119,9 +119,15 @@ func (c *Context) paintFullNode(l *paint.List, n *node, ox, oy float32, clip geo
 		scrollIndex = len(c.scrollTargets)
 		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: len(c.nextHits) - 1})
 	}
+	scrollLayer := c.openScrollLayer(l, n, clip, geom.Pt(r.X-sx, r.Y-sy))
+	if scrollLayer >= 0 {
+		sx, sy = c.snapScroll(sx, sy)
+		c.scrollPaint.layers[scrollLayer].Offset = geom.Pt(r.X-sx, r.Y-sy)
+	}
 	for _, child := range n.kids {
 		c.paintFullNode(l, child, r.X-sx, r.Y-sy, clip, layer, owner)
 	}
+	c.closeScrollLayer(l, scrollLayer)
 	if n.scroll != nil {
 		c.scrollTargets[scrollIndex].to = len(c.nextHits)
 	}
