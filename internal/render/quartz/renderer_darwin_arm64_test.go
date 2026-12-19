@@ -796,3 +796,74 @@ func TestNativeBulkTextParityAlphaOverlapAndEntry(t *testing.T) {
 		}
 	}
 }
+
+func TestQuartzScrollLayerUpdatesOnlyContainer(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	ref := newNativeTestRenderer(t)
+	size := geom.Size{W: 190, H: 180}
+	var flat paint.List
+	for _, offset := range []float32{0, 37, 12, 0} {
+		l := scrollPlanFixture(offset, false)
+		nativeFrame(t, r, l, size, 1)
+		paint.FlattenLayers(&flat, l, nil)
+		nativeFrame(t, ref, &flat, size, 1)
+		nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, ref), 1)
+		cpu := paint.NewCPU()
+		if err := cpu.Render(&flat, size, 1); err != nil {
+			t.Fatal(err)
+		}
+		nearImage(t, nativeSnapshot(t, r), cpu.Image(), 1)
+		if offset != 0 && r.layerWrites != 1 {
+			t.Fatalf("scroll wrote %d CALayer properties, want 1", r.layerWrites)
+		}
+	}
+}
+
+func TestQuartzScrollLayerReuseStaysInParent(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	ref := newNativeTestRenderer(t)
+	size := geom.Size{W: 190, H: 180}
+	nativeFrame(t, r, scrollPlanFixture(0, false), size, 1)
+	if len(r.nodes) != 3 {
+		t.Fatal("missing native layers")
+	}
+	moved := r.nodes[2]
+	container := r.nodes[0]
+	if objc.ID(moved.layer.Send(sel("superlayer"))) != container.layer {
+		t.Fatal("wrong initial parent")
+	}
+	l := scrollPlanFixture(37, true)
+	nativeFrame(t, r, l, size, 1)
+	if len(r.nodes) != 3 || r.nodes[2] == moved || objc.ID(r.nodes[2].layer.Send(sel("superlayer"))) != r.layer {
+		t.Fatal("child reused across parent or attached incorrectly")
+	}
+	var flat paint.List
+	paint.FlattenLayers(&flat, l, nil)
+	nativeFrame(t, ref, &flat, size, 1)
+	nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, ref), 1)
+}
+
+func TestQuartzScrollLayerNestedAndClipped(t *testing.T) {
+	r, ref := newNativeTestRenderer(t), newNativeTestRenderer(t)
+	size := geom.Size{W: 170, H: 130}
+	for _, scale := range []float32{1, 2} {
+		for _, offset := range []float32{0, 7, 37, 62, 0} {
+			white := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+			l := &paint.List{Background: white}
+			l.Clip(geom.R(10, 4, 130, 105), geom.Radii{})
+			l.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Viewport: geom.R(0, -15, 150, 130), Offset: geom.Pt(0, -offset), Opacity: 1, Clear: white})
+			l.Fill(geom.R(4, 5, 135, 80), geom.Rad(7), color.NRGBA{R: 20, G: 50, B: 100, A: 255})
+			l.PushLayer(paint.PushLayer{ID: 2, Kind: paint.LayerScroll, Viewport: geom.R(30, 50, 100, 60), Offset: geom.Pt(30, 50-offset), Opacity: 1, Clear: white})
+			l.Fill(geom.R(0, 20, 90, 36), geom.Radii{}, color.NRGBA{G: 160, A: 255})
+			l.Add(textOp("scroll", 5, 80))
+			l.PopLayer()
+			l.PopLayer()
+			l.Pop()
+			var flat paint.List
+			paint.FlattenLayers(&flat, l, nil)
+			nativeFrame(t, r, l, size, scale)
+			nativeFrame(t, ref, &flat, size, scale)
+			nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, ref), 4)
+		}
+	}
+}

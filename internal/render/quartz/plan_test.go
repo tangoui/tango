@@ -339,3 +339,44 @@ func TestPlanDoesNotBatchDistantTextOrAcrossPaint(t *testing.T) {
 func planTestText(x, y float32) paint.Text {
 	return paint.Text{Origin: geom.Pt(x, y), Glyphs: []paint.Glyph{{Src: &planGlyphSource{}, ID: 1, Size: 10, Y: 8}}, Color: color.NRGBA{A: 255}}
 }
+
+func scrollPlanFixture(offset float32, outside bool) *paint.List {
+	l := &paint.List{Background: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}
+	view := geom.R(10, 10, 160, 150)
+	l.PushLayer(paint.PushLayer{ID: 13, Kind: paint.LayerScroll, Viewport: view, Offset: geom.Pt(10, 10-offset), Opacity: 1, Clear: l.Background})
+	l.Fill(geom.R(10, 65, 110, 20), geom.Radii{}, color.NRGBA{R: 80, G: 90, B: 110, A: 255})
+	if !outside {
+		l.Fill(geom.R(10, 95, 110, 20), geom.Rad(3), color.NRGBA{G: 160, A: 255})
+	}
+	l.PopLayer()
+	if outside {
+		l.Fill(geom.R(10, 95, 110, 20), geom.Rad(3), color.NRGBA{G: 160, A: 255})
+	}
+	return l
+}
+
+func TestPlanScrollLayerKeysAreLocal(t *testing.T) {
+	s := newScene(nil)
+	size := geom.Size{W: 190, H: 180}
+	if err := s.plan(scrollPlanFixture(0, false), size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.items) != 3 || s.items[0].kind != itemContainer {
+		t.Fatalf("missing container: %+v", s.items)
+	}
+	before := append([]item(nil), s.items...)
+	if err := s.plan(scrollPlanFixture(37, false), size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.items) != len(before) {
+		t.Fatalf("items %d vs %d", len(s.items), len(before))
+	}
+	if s.items[0].frame != before[0].frame || s.items[0].boundsOrigin.Sub(before[0].boundsOrigin) != image.Pt(0, 37) {
+		t.Fatal("wrong scroll container geometry")
+	}
+	for i := 1; i < len(before); i++ {
+		if s.items[i].key != before[i].key || s.items[i].frame != before[i].frame || s.items[i].parent != s.items[0].key {
+			t.Fatalf("moving viewport changed child %d geometry or key", i)
+		}
+	}
+}

@@ -202,3 +202,24 @@ func (s *scene) patchKey(op paint.Op, frame, clip image.Rectangle) (string, []an
 	}
 	return string(k), refs, nil
 }
+
+// A native node is reusable only within the same logical container.
+func scrollContainerKey(parent string, id uint64) string {
+	k := keyData{}
+	k.tag(byte(itemContainer))
+	k.i(len(parent))
+	k = append(k, parent...)
+	k.u64(id)
+	return string(k)
+}
+
+func scrollChildKey(parent, key string, at image.Point) string {
+	k := keyData{}
+	k.tag(249)
+	k.i(len(parent))
+	k = append(k, parent...)
+	k.i(at.X)
+	k.i(at.Y)
+	k = append(k, key...)
+	return string(k)
+}

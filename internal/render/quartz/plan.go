@@ -20,6 +20,7 @@ const (
 	itemSolid itemKind = iota
 	itemText
 	itemPatch
+	itemContainer
 )
 
 type textPart struct {
@@ -29,6 +30,10 @@ type textPart struct {
 }
 
 type item struct {
+	parent       string
+	boundsOrigin image.Point
+	rasterFrame  image.Rectangle // absolute device geometry of a child's bitmap
+
 	kind  itemKind
 	key   string
 	frame image.Rectangle
@@ -125,6 +130,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 	if s.bounds.Empty() {
 		return nil
 	}
+	hasLayers := false
 	for _, op := range l.Ops {
 		if op == nil {
 			continue
@@ -142,6 +148,13 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 		}
 		s.ops = append(s.ops, op)
 		switch o := op.(type) {
+		case paint.PushLayer:
+			hasLayers = true
+			if o.Kind != paint.LayerScroll || o.Opacity != 1 {
+				s.full = true
+			}
+		case paint.PopLayer:
+			hasLayers = true
 		case paint.PushTransform, paint.PushOpacity, paint.BackdropBlur:
 			s.full = true
 		case paint.PushClip:
@@ -159,6 +172,9 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 	}
 
 	s.cpu.BeginFrame(scale)
+	if hasLayers {
+		return s.planLayers(l, size)
+	}
 	lazy := s.bulk && !s.replan && !s.bulkOff && s.liftBackoff == 0
 	clip := s.bounds
 	var clips []image.Rectangle
@@ -177,46 +193,9 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 		case paint.Damage, paint.ScrollRegion:
 			continue
 		}
-		if clip.Empty() {
-			continue
+		if err := s.planLeaf(op, clip, lazy); err != nil {
+			return err
 		}
-		if text, ok := op.(paint.Text); ok {
-			if lazy && !text.Stroke.Visible() && len(text.Shadows) == 0 {
-				// Bulk frames draw text in Tango's rasterizer: native glyph
-				// runs, bounds and layer keys would be built and discarded.
-				if text.Color.A != 0 {
-					s.items = append(s.items, item{kind: itemText, op: op, clip: clip, hash: s.textHash(text)})
-				}
-				continue
-			}
-			if e := s.textItem(text, clip); e != nil {
-				return e
-			}
-			continue
-		}
-		frame, visible := s.opBounds(op)
-		if !visible {
-			continue
-		}
-		frame = frame.Intersect(clip).Intersect(s.bounds)
-		if frame.Empty() {
-			continue
-		}
-		if fill, ok := op.(paint.FillRect); ok && fill.Radii.IsZero() && integralRect(fill.Rect, scale) {
-			k := s.kbuf[:0]
-			k.tag(byte(itemSolid))
-			k.rgba(fill.Color)
-			k.i(frame.Dx())
-			k.i(frame.Dy())
-			s.kbuf = k
-			s.items = append(s.items, item{kind: itemSolid, key: s.intern(k), frame: frame, color: fill.Color})
-			continue
-		}
-		k, refs, e := s.patchKey(op, frame, clip)
-		if e != nil {
-			return e
-		}
-		s.items = append(s.items, item{kind: itemPatch, key: k, frame: frame, op: op, clip: clip, refs: refs})
 	}
 	if !lazy {
 		s.coalesceText()
@@ -241,12 +220,60 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 		defer func() { s.replan = false }()
 		return s.plan(l, size, scale)
 	}
+	return s.checkBitmapBudget(l, size)
+}
+
+func (s *scene) planLeaf(op paint.Op, clip image.Rectangle, lazy bool) error {
+	if clip.Empty() {
+		return nil
+	}
+	if text, ok := op.(paint.Text); ok {
+		if lazy && !text.Stroke.Visible() && len(text.Shadows) == 0 {
+			// Bulk frames draw text in Tango's rasterizer: native glyph
+			// runs, bounds and layer keys would be built and discarded.
+			if text.Color.A != 0 {
+				s.items = append(s.items, item{kind: itemText, op: op, clip: clip, hash: s.textHash(text)})
+			}
+			return nil
+		}
+		if e := s.textItem(text, clip); e != nil {
+			return e
+		}
+		return nil
+	}
+	frame, visible := s.opBounds(op)
+	if !visible {
+		return nil
+	}
+	frame = frame.Intersect(clip).Intersect(s.bounds)
+	if frame.Empty() {
+		return nil
+	}
+	if fill, ok := op.(paint.FillRect); ok && fill.Radii.IsZero() && integralRect(fill.Rect, s.scale) {
+		k := s.kbuf[:0]
+		k.tag(byte(itemSolid))
+		k.rgba(fill.Color)
+		k.i(frame.Dx())
+		k.i(frame.Dy())
+		s.kbuf = k
+		s.items = append(s.items, item{kind: itemSolid, key: s.intern(k), frame: frame, color: fill.Color})
+		return nil
+	}
+	k, refs, e := s.patchKey(op, frame, clip)
+	if e != nil {
+		return e
+	}
+	s.items = append(s.items, item{kind: itemPatch, key: k, frame: frame, op: op, clip: clip, refs: refs})
+	return nil
+}
+
+func (s *scene) checkBitmapBudget(l *paint.List, size geom.Size) error {
 	// Text backing stores and immutable image snapshots must stay bounded even
 	// when a display list stacks many large, partially transparent contents.
 	// A complete software frame preserves ordering and alpha within one bitmap.
 	var bitmapBytes uint64
 	for _, it := range s.items {
-		if it.kind == itemSolid {
+		if it.kind == itemSolid || it.kind == itemContainer {
 			continue
 		}
 		bytes := uint64(it.frame.Dx()) * uint64(it.frame.Dy()) * 4
@@ -264,7 +291,9 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 func (s *scene) fullFrame(l *paint.List, size geom.Size) error {
 	copyList := *l
 	copyList.Ops = s.ops
-	if err := s.cpu.Render(&copyList, size, s.scale); err != nil {
+	var flat paint.List
+	paint.FlattenLayers(&flat, &copyList, nil)
+	if err := s.cpu.Render(&flat, size, s.scale); err != nil {
 		return err
 	}
 	s.full = true
@@ -364,7 +393,11 @@ func (s *scene) pixels(it item) *image.RGBA {
 	c := it.clip
 	f := s.scale
 	cr := geom.Rect{X: float32(c.Min.X) / f, Y: float32(c.Min.Y) / f, W: float32(c.Dx()) / f, H: float32(c.Dy()) / f}
-	return s.cpu.RenderRegion([]paint.Op{paint.PushClip{Rect: cr}, it.op, paint.Pop{}}, it.frame, s.scale)
+	frame := it.frame
+	if !it.rasterFrame.Empty() {
+		frame = it.rasterFrame
+	}
+	return s.cpu.RenderRegion([]paint.Op{paint.PushClip{Rect: cr}, it.op, paint.Pop{}}, frame, s.scale)
 }
 
 var popOp paint.Op = paint.Pop{}

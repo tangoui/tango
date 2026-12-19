@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"runtime"
+	"slices"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
@@ -17,6 +18,9 @@ import (
 )
 
 type node struct {
+	parent       string
+	boundsOrigin image.Point
+
 	owner   *renderer
 	layer   objc.ID
 	kind    itemKind
@@ -37,6 +41,11 @@ type imageResource struct {
 	used uint64
 }
 type renderer struct {
+	layerWrites  int
+	rootSize     geom.Size
+	rootScale    float32
+	haveGeometry bool
+
 	root                   objc.ID          // retained hosted root when layer is the UI thread's child
 	thread                 *uithread.Thread // nil on the legacy main-thread path
 	layer                  objc.ID
@@ -113,6 +122,9 @@ func (b *reuseBucket) take(epoch uint64) *node {
 	return nil
 }
 
+func (*renderer) SupportsLayers() bool                        { return true }
+func (*renderer) SupportsLayerKind(kind paint.LayerKind) bool { return kind == paint.LayerScroll }
+
 func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	if r.closed {
 		return nil
@@ -125,6 +137,7 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	defer func() { r.renderCost = time.Since(start) }()
 	r.metricsReady = false
 	r.epoch++
+	r.layerWrites = 0
 	r.drawErr = nil
 	if err := r.scene.plan(l, size, scale); err != nil {
 		return err
@@ -165,8 +178,17 @@ func (r *renderer) apply(size geom.Size) (err error) {
 		}
 	}()
 	s := r.scene
-	setNativeRect(r.layer, sel("setBounds:"), nativeRect{Size: nativeSize{float64(max(0, size.W)), float64(max(0, size.H))}})
-	setNativeFloat(r.layer, sel("setContentsScale:"), float64(s.scale))
+	if !r.haveGeometry || r.rootSize != size {
+		setNativeRect(r.layer, sel("setBounds:"), nativeRect{Size: nativeSize{float64(max(0, size.W)), float64(max(0, size.H))}})
+		r.rootSize = size
+		r.layerWrites++
+	}
+	if !r.haveGeometry || r.rootScale != s.scale {
+		setNativeFloat(r.layer, sel("setContentsScale:"), float64(s.scale))
+		r.rootScale = s.scale
+		r.layerWrites++
+	}
+	r.haveGeometry = true
 	background := s.background
 	if s.full {
 		background = color.NRGBA{}
@@ -175,8 +197,10 @@ func (r *renderer) apply(size geom.Size) (err error) {
 		nativeColor(r.layer, "setBackgroundColor:", background)
 		r.background = background
 		r.haveBackground = true
+		r.layerWrites++
 	}
 	old := r.nodes
+	oldChildren, oldParents := layerChildren(old)
 	next := r.spare[:0]
 	needed := make(map[string]int, len(s.items))
 	for _, it := range s.items {
@@ -194,7 +218,7 @@ func (r *renderer) apply(size geom.Size) (err error) {
 	for i, it := range s.items {
 		needed[it.key]--
 		var n *node
-		if i < len(old) && old[i].used != r.epoch && (old[i].key == it.key || it.kind == itemSolid && old[i].kind == itemSolid && old[i].frame == it.frame) {
+		if i < len(old) && old[i].used != r.epoch && old[i].parent == it.parent && (old[i].key == it.key || it.kind == itemSolid && old[i].kind == itemSolid && old[i].frame == it.frame) {
 			// A solid at the same place keeps its layer and is only recolored:
 			// borrowing a same-colored layer from elsewhere would move it and
 			// reorder the sublayers (data grids recolor cells every frame).
@@ -202,12 +226,12 @@ func (r *renderer) apply(size geom.Size) (err error) {
 		} else if b := buckets[it.key]; b != nil {
 			n = b.take(r.epoch)
 		}
-		if n == nil && i < len(old) && old[i].used != r.epoch && old[i].kind == it.kind && needed[old[i].key] == 0 {
+		if n == nil && it.kind != itemContainer && i < len(old) && old[i].used != r.epoch && old[i].parent == it.parent && old[i].kind == it.kind && needed[old[i].key] == 0 {
 			n = old[i]
 		}
-		if n == nil {
+		if n == nil && it.kind != itemContainer {
 			for _, candidate := range old {
-				if candidate.used != r.epoch && candidate.kind == it.kind && needed[candidate.key] == 0 {
+				if candidate.used != r.epoch && candidate.parent == it.parent && candidate.kind == it.kind && needed[candidate.key] == 0 {
 					n = candidate
 					break
 				}
@@ -221,26 +245,27 @@ func (r *renderer) apply(size geom.Size) (err error) {
 			created = append(created, n)
 		}
 		n.used = r.epoch
+		n.parent = it.parent
 		if err := r.update(n, it); err != nil {
 			return err
 		}
 		next = append(next, n)
 	}
-	changed := len(next) != len(old)
-	if !changed {
-		for i, n := range next {
-			if old[i] != n {
-				changed = true
-				break
-			}
+	children, parents := layerChildren(next)
+	for key, parent := range parents {
+		layer := r.layer
+		if parent != nil {
+			layer = parent.layer
 		}
-	}
-	if changed {
-		array := objc.ID(objc.GetClass("NSMutableArray")).Send(sel("arrayWithCapacity:"), uintptr(len(next)))
-		for _, n := range next {
+		if oldParents[key] == parent && slices.Equal(oldChildren[key], children[key]) {
+			continue
+		}
+		array := objc.ID(objc.GetClass("NSMutableArray")).Send(sel("arrayWithCapacity:"), uintptr(len(children[key])))
+		for _, n := range children[key] {
 			array.Send(sel("addObject:"), n.layer)
 		}
-		r.layer.Send(sel("setSublayers:"), array)
+		layer.Send(sel("setSublayers:"), array)
+		r.layerWrites++
 	}
 	for _, n := range old {
 		if n.used != r.epoch {
@@ -271,6 +296,21 @@ func (r *renderer) apply(size geom.Size) (err error) {
 	r.spare = old[:0]
 	return nil
 }
+
+// The flat retained order is a preorder traversal; each parent has its own
+// ordered native child array.
+func layerChildren(nodes []*node) (map[string][]*node, map[string]*node) {
+	children := make(map[string][]*node)
+	parents := map[string]*node{"": nil}
+	for _, n := range nodes {
+		children[n.parent] = append(children[n.parent], n)
+		if n.kind == itemContainer {
+			parents[n.key] = n
+		}
+	}
+	return children, parents
+}
+
 func (r *renderer) newNode(kind itemKind) *node {
 	n := &node{owner: r, kind: kind, layer: objc.ID(objc.GetClass("CALayer")).Send(sel("new"))}
 	if n.layer == 0 {
@@ -298,20 +338,34 @@ func (r *renderer) update(n *node, it item) error {
 	if it.kind == itemText {
 		backing = keepTextBacking(n.backing, backing)
 	}
-	if n.frame != it.frame || n.scale != r.scene.scale || n.backing != backing {
+	geometryChanged := n.frame != it.frame || n.scale != r.scene.scale || n.backing != backing
+	if geometryChanged {
 		s := float64(r.scene.scale)
 		setNativeRect(n.layer, sel("setFrame:"), nativeRect{nativePoint{float64(it.frame.Min.X) / s, float64(it.frame.Min.Y) / s}, nativeSize{float64(backing.X) / s, float64(backing.Y) / s}})
+		r.layerWrites++
 		if n.scale != r.scene.scale {
 			setNativeFloat(n.layer, sel("setContentsScale:"), s)
+			r.layerWrites++
 		}
 		n.frame, n.backing, n.scale = it.frame, backing, r.scene.scale
 	}
 
 	switch it.kind {
+	case itemContainer:
+		if geometryChanged || n.boundsOrigin != it.boundsOrigin {
+			s := float64(r.scene.scale)
+			setNativeRect(n.layer, sel("setBounds:"), nativeRect{
+				nativePoint{float64(it.boundsOrigin.X) / s, float64(it.boundsOrigin.Y) / s},
+				nativeSize{float64(backing.X) / s, float64(backing.Y) / s},
+			})
+			n.boundsOrigin = it.boundsOrigin
+			r.layerWrites++
+		}
 	case itemSolid:
 		if changed {
 			nativeColor(n.layer, "setBackgroundColor:", it.color)
 			n.color = it.color
+			r.layerWrites++
 		}
 	case itemText:
 		if changed {
@@ -324,11 +378,13 @@ func (r *renderer) update(n *node, it item) error {
 			n.color = it.color
 			n.dirty = true
 			n.layer.Send(sel("setNeedsDisplay"))
+			r.layerWrites++
 		}
 	case itemPatch:
 		if it.bulkOps != nil {
 			if id := r.bulkSurface(it); id != 0 {
 				n.layer.Send(sel("setContents:"), id)
+				r.layerWrites++
 				break
 			}
 		}
@@ -344,6 +400,7 @@ func (r *renderer) update(n *node, it item) error {
 		resource.used = r.epoch
 		if changed {
 			n.layer.Send(sel("setContents:"), resource.id)
+			r.layerWrites++
 		}
 	}
 	n.key = it.key
