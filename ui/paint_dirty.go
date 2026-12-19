@@ -177,6 +177,9 @@ func (c *Context) recordPaintVisual(kind visualRead, id ID, value bool, subtree 
 }
 
 func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
+	if c.shadowPainter(n, list, r, vis, false) {
+		return
+	}
 	c.beginNodePaint(n)
 	c.painting = n
 	if n.paint != nil {
@@ -189,6 +192,9 @@ func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
 }
 
 func (c *Context) runPaintOver(n *node, list *paint.List, r geom.Rect) {
+	if c.shadowPainter(n, list, r, geom.Rect{}, true) {
+		return
+	}
 	c.painting = n
 	n.over(list, r)
 	c.painting = nil

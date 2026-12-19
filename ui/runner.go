@@ -545,6 +545,7 @@ func (r *Runner) Frame() error {
 	r.videoTexture = false
 	layoutAt := wintrace.Stamp()
 	layoutNS, listNS := r.layoutAndPaint()
+	r.preparePaintShadow()
 	listDone := wintrace.Stamp()
 	if traceBuild {
 		r.tracedBuild = true
@@ -563,6 +564,7 @@ func (r *Runner) Frame() error {
 	}
 	dirty := r.collectDamage(r.renderScale, inferDamage)
 	r.list.Ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
+	r.checkPaintShadow(dirty)
 	r.lastDirty = dirty
 	r.afterFrame()
 	if a11yOn {
@@ -977,6 +979,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.paintFrameBegun = false
 	c.frameSeq++
 	c.paintSubtrees.begin(c.owner != nil)
+	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
 	r.list.Ops = c.fp.fpBegin(r.paintBuffer.work)
 	r.list.Background = c.Theme.BgLayout
@@ -1124,6 +1127,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	var sx, sy float32
 	if s := n.scroll; s != nil {
+		c.recordPaintScrollInput(s)
 		s.kbPad = c.keyboardPad(c.screenRect(r)) // keyboard.go
 		sx, sy = s.frame(r.Size(), n.ln.Content)
 		sv := c.screenRect(vis)
@@ -1168,7 +1172,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		l.Pop()
 	}
 	fr := &c.fp.cur[fi]
-	fr.b1, fr.self = int32(len(l.Ops)), self
+	fr.b1, fr.self = int32(len(l.Ops)), self || c.shadowPaintDeclared(n)
 	if deps := c.paintDeps[n]; deps != nil {
 		fr.paintEffects = deps.effect || deps.input != 0
 	}

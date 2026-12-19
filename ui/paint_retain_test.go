@@ -13,6 +13,7 @@ import (
 	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
+	"github.com/tangoui/tango/ui/theme"
 )
 
 type retainedTestLeaf struct {
@@ -301,5 +302,37 @@ func TestRetainedPaintExpiresScrollShift(t *testing.T) {
 	g.frame(t)
 	if got := g.r.c.paintSubtrees.reused; got == 0 {
 		t.Fatal("frame did not reuse the child from the shifted frame")
+	}
+}
+
+func TestEditableLabelRepaintsSuffixOnPointerMove(t *testing.T) {
+	text := NewSignal("Edit this label")
+	var label *Label
+	g := newDamageRig(t, func(c *Context) {
+		label = Text(c, text.Get(c)).Editable(text)
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	st := label.typo()
+	if len(st.rects) == 0 {
+		t.Fatal("edit icon had no painted rectangle")
+	}
+	hover := g.r.c.ThemeFor(theme.CompTypography).Components.Typography.ActionHoverColor
+	hasHoverIcon := func() bool {
+		for _, op := range g.r.List().Ops {
+			if path, ok := op.(paint.FillPath); ok && path.Color == hover {
+				return true
+			}
+		}
+		return false
+	}
+	if hasHoverIcon() {
+		t.Fatal("edit icon started in its hover color")
+	}
+	rect := st.rects[0]
+	g.r.HandleEvent(input.Pointer{Kind: input.Move, Pos: geom.Pt(rect.X+rect.W/2, rect.Y+rect.H/2)})
+	g.frame(t)
+	if !hasHoverIcon() {
+		t.Fatal("edit icon retained its idle color under the pointer")
 	}
 }

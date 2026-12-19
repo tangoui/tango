@@ -11,6 +11,7 @@ import (
 
 func TestLayoutShadowReportsMismatch(t *testing.T) {
 	t.Setenv("TANGO_LAYOUT_SHADOW", "1")
+	t.Setenv("TANGO_PAINT_SHADOW", "0")
 	var reports []string
 	previous := purityReport
 	purityReport = func(message string) { reports = append(reports, message) }

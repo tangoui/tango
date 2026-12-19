@@ -310,6 +310,7 @@ type Context struct {
 	paintResetting  bool
 	paintFrameBegun bool
 	paintEpoch      uint64
+	paintShadow     paintShadow
 	paintSubtrees   paintSubtrees
 
 	// Accessibility and focus management (a11y_tree.go, focus.go).

@@ -115,6 +115,9 @@ func (t *Label) addSuffix(kind string) (*typoState, Interaction) {
 		return st, c.interact(t.n, false, input.CursorDefault)
 	}
 	measure, pnt := t.n.ln.Measure, t.n.paint
+	// The suffix painter uses live pointer coordinates and stores the
+	// positions of its action buttons for the next build.
+	t.n.paintKey = nil
 	t.n.ln.Measure = func(maxW, maxH float32) geom.Size {
 		ex := t.suffixWidth(st)
 		sz := measure(maxW-ex, maxH)

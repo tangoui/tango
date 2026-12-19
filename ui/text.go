@@ -52,24 +52,25 @@ const (
 type Label struct {
 	_ [0]func()
 
-	c        *Context
-	n        *node
-	s        string
-	st       text.Style
-	col      theme.Color
-	colSet   bool
-	stroke   paint.TextStroke
-	shadows  []paint.TextShadow
-	opt      text.Options
-	dirSet   bool // opt.Direction set by TextDir (else it follows the scope)
-	align    TextAlign
-	under    bool
-	strike   bool
-	code     bool
-	mark     bool
-	lay      *text.Layout
-	layText  string
-	disabled bool
+	c           *Context
+	n           *node
+	s           string
+	st          text.Style
+	col         theme.Color
+	colSet      bool
+	stroke      paint.TextStroke
+	shadows     []paint.TextShadow
+	opt         text.Options
+	dirSet      bool // opt.Direction set by TextDir (else it follows the scope)
+	align       TextAlign
+	under       bool
+	strike      bool
+	code        bool
+	mark        bool
+	lay         *text.Layout
+	layText     string
+	layBorrowed bool
+	disabled    bool
 }
 
 func (c *Context) style(size float32, w text.Weight) text.Style {
@@ -91,12 +92,13 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	n.label = s
 	t := n.labelWidget
 	var old *text.Layout
+	var borrowed bool
 	if t != nil {
-		old = t.lay
+		old, borrowed = t.lay, t.layBorrowed
 	} else {
 		t = c.allocLabel()
 	}
-	*t = Label{c: c, s: s, st: c.style(size, w), lay: old}
+	*t = Label{c: c, s: s, st: c.style(size, w), lay: old, layBorrowed: borrowed}
 	t.n = n
 	n.labelWidget = t
 	n.ln.Measure = t.measure
@@ -158,6 +160,13 @@ func (t *Label) shape(maxW float32) *text.Layout {
 	if t.lay != nil && t.layText == t.s && o.NoWrap && !o.Ellipsis {
 		return t.lay
 	}
+	if t.layBorrowed {
+		// Recorded paint.Text ops still reference the previous glyph slice.
+		layout := *t.lay
+		layout.Glyphs = nil
+		t.lay = &layout
+		t.layBorrowed = false
+	}
 	t.lay = text.ShapeInto(t.lay, t.s, t.st, o)
 	t.layText = t.s
 	return t.lay
@@ -210,6 +219,7 @@ func (t *Label) paint(l *paint.List, r geom.Rect) { t.paintCol(l, r, t.color()) 
 // paintCol draws the label in col.
 func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 	lay := t.shape(r.W + 0.5)
+	t.layBorrowed = true
 	x := r.X
 	if t.code || t.mark {
 		tk := &t.c.ThemeFor(theme.CompTypography).Components.Typography
