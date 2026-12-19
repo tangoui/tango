@@ -157,6 +157,7 @@ import (
 // ignored, unclosed pushes end with the list, and the depth is unbounded.
 // Renderer is not safe for concurrent use.
 type Renderer struct {
+	retained            retainedLayers
 	dev                 Device
 	cpu                 *paint.CPU
 	frame               Frame
@@ -397,18 +398,20 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	r.renders++
 	ops := r.values(l.Ops)
 	defer clear(r.ops) // drop references to the list
-	if slices.ContainsFunc(ops, func(op paint.Op) bool {
-		switch op.(type) {
-		case paint.PushLayer, paint.PopLayer:
-			return true
-		}
-		return false
-	}) {
-		return errors.New("gpu: layer operations require paint.FlattenLayers")
+	hasLayers := slices.ContainsFunc(ops, isLayerCommand)
+	if hasLayers && !r.SupportsLayers() {
+		var flat paint.List
+		src := *l
+		src.Ops = ops
+		paint.FlattenLayers(&flat, &src, nil)
+		ops, hasLayers = flat.Ops, false
 	}
+	r.retained.enabled = hasLayers
+	r.retained.beginFrame(r.dev, fs, scale)
+	defer r.retained.finishFrame()
 
 	r.scale = scale
-	partial := r.planPartial(ops, fs, scale, l.Background)
+	partial := !hasLayers && r.planPartial(ops, fs, scale, l.Background)
 	r.res.ok = false // until this frame has executed
 	err := r.frame1(l.Background, ops, fs, scale, partial)
 	if partial && errors.Is(err, ErrNotRetained) {
@@ -423,6 +426,9 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 		}
 		r.windowVideoFailures[videoErr.Source] = videoErr.Err.Error()
 		partial = false
+		if hasLayers {
+			r.retained.invalidate()
+		}
 		err = r.frame1(l.Background, ops, fs, scale, false)
 	}
 	if err == nil && partial && r.verify {
@@ -431,6 +437,16 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 		if errors.As(err, &ve) {
 			err = r.verifyFailed(ve) // nil unless strict: the target holds the full frame
 		}
+	}
+	if hasLayers && errors.Is(err, ErrNotRetained) {
+		r.retained.invalidate()
+		err = r.frame1(l.Background, ops, fs, scale, false)
+	}
+	if err != nil {
+		r.retained.invalidate()
+	}
+	if err == nil && hasLayers && r.verify {
+		err = r.verifyRetained(l.Background, ops, fs, scale)
 	}
 	r.res = resident{ok: err == nil, size: fs, scale: scale, bg: l.Background}
 	return err
@@ -499,103 +515,11 @@ func (r *Renderer) frame1(bg color.NRGBA, ops []paint.Op, fs image.Point, scale 
 	f.Batches = f.Batches[:0]
 	f.Layers = f.Layers[:0]
 
-	for i := 0; i < len(ops); i++ {
-		op := ops[i]
-		if c := r.clip(); c.xf {
-			// What paint.CPU's execTransformed does for a uniform
-			// scale+translate: these ops draw as their mapped selves.
-			op = mapOp(op, c.m)
-		}
-		switch o := op.(type) {
-		case paint.FillRect:
-			r.fillRect(o)
-		case paint.Gradient:
-			r.gradient(o)
-		case paint.LinearGradient:
-			r.gradient(paint.Gradient{Kind: paint.GradientLinear, Rect: o.Rect, Radii: o.Radii, Start: o.P0, End: o.P1,
-				Stops: []paint.Stop{{Offset: 0, Color: o.From}, {Offset: 1, Color: o.To}}})
-		case paint.Checker:
-			r.checker(o)
-		case paint.Image:
-			r.image(o)
-		case paint.ExternalTexture:
-			r.externalTexture(o)
-		case paint.StrokeRect:
-			r.strokeRect(o)
-		case paint.ShadowRect:
-			r.shadowRect(o)
-		case paint.Text:
-			r.text(o)
-		case paint.FillPath:
-			r.fillPath(o)
-		case paint.BackdropBlur:
-			r.backdropBlur(o)
-		case paint.PushClip:
-			r.pushClip(o)
-		case paint.Pop:
-			if n := len(r.groups); n > 0 && r.groups[n-1].end == i {
-				r.endGroup()
-			} else if len(r.clips) > 0 {
-				r.clips = r.clips[:len(r.clips)-1]
-			}
-		case paint.PushOpacity:
-			i = r.pushOpacity(o, ops, i)
-		case paint.PushTransform:
-			c := r.clip()
-			m := o.M
-			if c.xf {
-				m = c.m.Mul(o.M)
-			}
-			switch {
-			case m.IsIdentity():
-				// Nothing to transform: draw the body natively; the
-				// matching Pop pops this copy of the clip state.
-				c.m, c.xf = geom.Affine{}, false
-				r.clips = append(r.clips, c)
-			case nativeXform(m):
-				// Translate and uniform positive scale: the body draws
-				// natively with its geometry mapped.
-				c.m, c.xf = m, true
-				r.clips = append(r.clips, c)
-			default:
-				// Rotation, skew, mirroring, non-uniform scale: paint.CPU
-				// draws the whole subtree (transforms included).
-				end := matchingPop(ops, i)
-				group := ops[i:min(end+1, len(ops))]
-				r.patch(r.inXform(group), r.bounds(group), 1)
-				i = end
-			}
-		default:
-			kind := opHandling[opName(o)]
-			if reflect.TypeOf(o).Kind() == reflect.Pointer {
-				// A pointer values left as is (its element is not an Op):
-				// the patch draws what paint.CPU draws for it (nothing).
-				kind = opPatch
-			} else if kind == opNative {
-				// The table says native but the switch above has no case:
-				// never fail the frame, draw it as paint.CPU does.
-				r.misrouted++
-				kind = opPatch
-			}
-			switch kind {
-			case opHint:
-				// Not drawn by renderers.
-			default: // opPatch, or an op this renderer does not know yet
-				if isPush(o) {
-					end := matchingPop(ops, i)
-					group := ops[i:min(end+1, len(ops))]
-					r.patch(r.inXform(group), r.bounds(group), 1)
-					i = end
-				} else {
-					r.patch(r.inXform(ops[i:i+1]), r.opBounds(ops[i]), 1)
-				}
-			}
-		}
-	}
-
-	for len(r.groups) > 0 { // unclosed groups end with the list
-		r.endGroup()
-	}
+	f.Retained = f.Retained[:0]
+	f.PreserveRetained = r.retained.verifying
+	r.drawOps(ops)
+	r.stats.RetainedBytes = r.retained.used
+	r.stats.RetainedDemotions = r.retained.demoted
 	r.hoistLayers()
 	r.bigPaths.endFrame() // keep only the big path rasters this frame drew
 
@@ -751,6 +675,110 @@ var opHandling = map[string]opKind{
 	"BackdropBlur":    opNative, // a grab, blur passes into layers and a composite (blur.go)
 	"Damage":          opHint,
 	"ScrollRegion":    opHint,
+}
+
+func (r *Renderer) drawOps(ops []paint.Op) {
+	groupBase := len(r.groups)
+	for i := 0; i < len(ops); i++ {
+		op := ops[i]
+		if c := r.clip(); c.xf {
+			// What paint.CPU's execTransformed does for a uniform
+			// scale+translate: these ops draw as their mapped selves.
+			op = mapOp(op, c.m)
+		}
+		switch o := op.(type) {
+		case paint.FillRect:
+			r.fillRect(o)
+		case paint.Gradient:
+			r.gradient(o)
+		case paint.LinearGradient:
+			r.gradient(paint.Gradient{Kind: paint.GradientLinear, Rect: o.Rect, Radii: o.Radii, Start: o.P0, End: o.P1,
+				Stops: []paint.Stop{{Offset: 0, Color: o.From}, {Offset: 1, Color: o.To}}})
+		case paint.Checker:
+			r.checker(o)
+		case paint.Image:
+			r.image(o)
+		case paint.ExternalTexture:
+			r.externalTexture(o)
+		case paint.StrokeRect:
+			r.strokeRect(o)
+		case paint.ShadowRect:
+			r.shadowRect(o)
+		case paint.Text:
+			r.text(o)
+		case paint.FillPath:
+			r.fillPath(o)
+		case paint.BackdropBlur:
+			r.backdropBlur(o)
+		case paint.PushClip:
+			r.pushClip(o)
+		case paint.Pop:
+			if n := len(r.groups); n > groupBase && r.groups[n-1].end == i {
+				r.endGroup()
+			} else if len(r.clips) > 0 {
+				r.clips = r.clips[:len(r.clips)-1]
+			}
+		case paint.PushLayer:
+			i = r.drawRetained(o, ops, i)
+		case paint.PopLayer:
+		case paint.PushOpacity:
+			i = r.pushOpacity(o, ops, i)
+		case paint.PushTransform:
+			c := r.clip()
+			m := o.M
+			if c.xf {
+				m = c.m.Mul(o.M)
+			}
+			switch {
+			case m.IsIdentity():
+				// Nothing to transform: draw the body natively; the
+				// matching Pop pops this copy of the clip state.
+				c.m, c.xf = geom.Affine{}, false
+				r.clips = append(r.clips, c)
+			case nativeXform(m):
+				// Translate and uniform positive scale: the body draws
+				// natively with its geometry mapped.
+				c.m, c.xf = m, true
+				r.clips = append(r.clips, c)
+			default:
+				// Rotation, skew, mirroring, non-uniform scale: paint.CPU
+				// draws the whole subtree (transforms included).
+				end := matchingPop(ops, i)
+				group := ops[i:min(end+1, len(ops))]
+				r.patch(r.inXform(group), r.bounds(group), 1)
+				i = end
+			}
+		default:
+			kind := opHandling[opName(o)]
+			if reflect.TypeOf(o).Kind() == reflect.Pointer {
+				// A pointer values left as is (its element is not an Op):
+				// the patch draws what paint.CPU draws for it (nothing).
+				kind = opPatch
+			} else if kind == opNative {
+				// The table says native but the switch above has no case:
+				// never fail the frame, draw it as paint.CPU does.
+				r.misrouted++
+				kind = opPatch
+			}
+			switch kind {
+			case opHint:
+				// Not drawn by renderers.
+			default: // opPatch, or an op this renderer does not know yet
+				if isPush(o) {
+					end := matchingPop(ops, i)
+					group := ops[i:min(end+1, len(ops))]
+					r.patch(r.inXform(group), r.bounds(group), 1)
+					i = end
+				} else {
+					r.patch(r.inXform(ops[i:i+1]), r.opBounds(ops[i]), 1)
+				}
+			}
+		}
+	}
+
+	for len(r.groups) > groupBase { // unclosed groups end with the list
+		r.endGroup()
+	}
 }
 
 // values returns ops with every pointer op (&paint.FillRect{…}) replaced

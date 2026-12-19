@@ -50,6 +50,7 @@ type Device struct {
 	// liveLayers is the number of layer images still held after the last
 	// Execute (each is dropped after its last use: always 0).
 	liveLayers int
+	retained   map[uint64]*image.RGBA
 }
 
 // NewDevice returns a Device holding no frame.
@@ -93,6 +94,8 @@ func (d *Device) Images() map[int]*image.RGBA { return d.images }
 func (d *Device) Last() *gpu.Frame { return d.last }
 
 // Execute implements gpu.Device.
+func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }
+
 func (d *Device) Execute(f *gpu.Frame) error {
 	d.calls++
 	if d.mask == nil || d.mask.Rect.Size() != f.MaskSize {
@@ -174,6 +177,30 @@ func (d *Device) Execute(f *gpu.Frame) error {
 		}
 	}
 	layers := make([]*image.RGBA, len(f.Layers)+1)
+	var retainedTarget []bool
+	var next map[uint64]*image.RGBA
+	if len(f.Retained) != 0 {
+		retainedTarget = make([]bool, len(layers))
+		next = make(map[uint64]*image.RGBA, len(f.Retained))
+	}
+	for _, layer := range f.Retained {
+		if layer.Target <= 0 || layer.Target >= len(layers) || layer.Size != f.Layers[layer.Target-1].Size || retainedTarget[layer.Target] {
+			return fmt.Errorf("invalid retained layer %+v", layer)
+		}
+		img := d.retained[layer.ID]
+		if img == nil || layer.Fresh || img.Rect.Size() != layer.Size {
+			if !layer.Fresh {
+				return gpu.ErrNotRetained
+			}
+			img = image.NewRGBA(image.Rectangle{Max: layer.Size})
+		}
+		layers[layer.Target] = img
+		retainedTarget[layer.Target] = true
+		next[layer.ID] = img
+	}
+	if !f.PreserveRetained {
+		d.retained = next
+	}
 	d.liveLayers = 0
 	for i, b := range f.Batches {
 		if err := d.upload(f, b.Uploads); err != nil {
@@ -211,7 +238,7 @@ func (d *Device) Execute(f *gpu.Frame) error {
 		}
 		release := func() {
 			for _, n := range []int{b.Target, b.Layer} {
-				if n != 0 && last[n] == i && layers[n] != nil {
+				if n != 0 && last[n] == i && layers[n] != nil && (retainedTarget == nil || !retainedTarget[n]) {
 					layers[n] = nil
 					d.liveLayers--
 				}
@@ -262,6 +289,7 @@ func (d *Device) Execute(f *gpu.Frame) error {
 		d.partial++
 	}
 	cp := *f
+	cp.Retained = append([]gpu.RetainedLayer(nil), f.Retained...)
 	cp.Dirty = append([]image.Rectangle(nil), f.Dirty...)
 	cp.Copies = append([]gpu.CopyRegion(nil), f.Copies...)
 	cp.Batches = append([]gpu.Batch(nil), f.Batches...)

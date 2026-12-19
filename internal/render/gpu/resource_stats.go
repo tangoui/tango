@@ -8,6 +8,8 @@ type ResourceStats struct {
 	ImageCount        int
 	ImageBytes        int64
 	RenderTargetBytes int64
+	RetainedBytes     int64
+	RetainedDemotions int
 	Uploads           uint64
 	Evictions         uint64
 	Reuploads         uint64

@@ -44,6 +44,21 @@ const (
 // least Bounds.Size() (the Renderer rounds it up so a device can reuse
 // textures of one size for different groups); texels beyond Bounds are
 // never sampled.
+// RetainedLayer describes a live cross-frame texture. Target is its
+// one-based index in Frame.Layers. Origin is the current viewport's
+// top-left texel in the ring.
+type RetainedLayer struct {
+	ID                    uint64
+	Size, Origin          image.Point
+	Target, UpdatedPixels int
+	Fresh                 bool
+}
+
+// RetainedLayerDevice opts into Frame.Retained.
+type RetainedLayerDevice interface {
+	MaxRetainedBytes() int64
+}
+
 type LayerDesc struct {
 	Size   image.Point
 	Bounds image.Rectangle // device pixels, main-target coordinates
@@ -204,7 +219,10 @@ type Frame struct {
 	// (and so do the pixel positions the shader evaluates gradients,
 	// dithering and checkerboards at, as paint.CPU evaluates them inside
 	// groups); for the frame's target Origin is zero.
-	Layers []LayerDesc
+	Layers   []LayerDesc
+	Retained []RetainedLayer
+	// PreserveRetained keeps layer residency while drawing a reference frame.
+	PreserveRetained bool
 }
 
 // CopyRegion copies the pixels of Src to Dst (same size; both inside the

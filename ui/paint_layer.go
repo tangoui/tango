@@ -432,6 +432,8 @@ func (r *Runner) publishScrollLayers() {
 						origin = geom.Point{}
 					}
 					appendRange(layer.bodyBegin, layer.bodyEnd, origin)
+					// An empty marker states that the layer producer tracks content changes.
+					list = append(list, paint.Damage{})
 					for _, dirty := range layer.Damage {
 						list = append(list, paint.Damage{Rect: dirty})
 					}
