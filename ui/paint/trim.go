@@ -11,4 +11,5 @@ func (r *CPU) Trim() {
 	r.imgs = map[imgCacheKey]*imgCacheEntry{}
 	r.shadows = map[shadowKey]*image.Alpha{}
 	r.filter = imageFilterScratch{}
+	r.clearAnimations()
 }

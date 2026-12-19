@@ -46,7 +46,15 @@ func (r *CPU) releaseGroup(buf *image.RGBA) {
 }
 
 func (r *CPU) replay(ops []Op) {
-	for i, op := range ops {
+	base := len(r.stack)
+	for i := 0; i < len(ops); i++ {
+		op := ops[i]
+		if layer, ok := op.(PushLayer); ok {
+			end := animationLayerEnd(ops, i)
+			r.replayAnimation(layer, ops[i+1:end])
+			i = end
+			continue
+		}
 		if group, ok := op.(PushOpacity); ok {
 			// Rounded clips outside the group are applied at composite time.
 			// Keep the logical scissor so path rasterization uses the same
@@ -57,7 +65,7 @@ func (r *CPU) replay(ops []Op) {
 		}
 		r.exec(op)
 	}
-	for len(r.stack) > 0 {
+	for len(r.stack) > base {
 		r.pop()
 	}
 }

@@ -13,15 +13,18 @@ import (
 
 // CPU is the pure-Go reference renderer. It is not safe for concurrent use.
 type CPU struct {
-	img           *image.RGBA
-	scale         float32
-	size          geom.Size
-	background    color.NRGBA
-	frameScale    float32
-	frameGamma    float64
-	scrollLayers  map[uint64]*cpuScrollLayer
-	repaintPixels int
-	z             vector.Rasterizer
+	img                                                                     *image.RGBA
+	scale                                                                   float32
+	size                                                                    geom.Size
+	background                                                              color.NRGBA
+	frameScale                                                              float32
+	frameGamma                                                              float64
+	scrollLayers                                                            map[uint64]*cpuScrollLayer
+	repaintPixels                                                           int
+	animationLayers                                                         map[uint64]*cpuAnimationLayer
+	animationBudget, animationBytes, animationReplayOps, animationEvictions int
+	animationUse                                                            uint64
+	z                                                                       vector.Rasterizer
 
 	stack      []layer
 	groups     []*image.RGBA // free opacity targets, bounded by groupCacheBytes
@@ -100,6 +103,10 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	}
 	w := int(math.Ceil(float64(size.W * scale)))
 	h := int(math.Ceil(float64(size.H * scale)))
+	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h ||
+		r.frameScale != scale || r.frameGamma != r.TextGamma {
+		r.clearAnimations()
+	}
 	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h {
 		r.img = image.NewRGBA(image.Rect(0, 0, w, h))
 		r.groups, r.groupBytes = nil, 0
@@ -112,10 +119,11 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	if slices.ContainsFunc(l.Ops, isLayerOp) {
 		r.scrollLayers = r.scanScrollLayers(l)
 		var flat List
-		FlattenLayers(&flat, l, nil)
+		FlattenLayersExcept(&flat, l, nil, animationKind)
 		l = &flat
 	}
 	r.repaintPixels = 0
+	r.animationReplayOps = 0
 	r.drawFrame(l, r.img)
 	r.trimCaches()
 	return nil

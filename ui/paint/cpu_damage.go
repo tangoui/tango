@@ -24,16 +24,17 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	}
 
 	r.repaintPixels = 0
+	r.animationReplayOps = 0
 	r.prepare(scale)
 	original := l
 	var next map[uint64]*cpuScrollLayer
 	var flat List
 	if slices.ContainsFunc(l.Ops, isLayerOp) {
 		next = r.scanScrollLayers(l)
-		FlattenLayers(&flat, l, nil)
+		FlattenLayersExcept(&flat, l, nil, animationKind)
 		l = &flat
 	}
-	for _, op := range l.Ops {
+	for _, op := range original.Ops {
 		switch o := op.(type) {
 		case BackdropBlur, ExternalTexture:
 			return false, r.Render(original, size, scale)

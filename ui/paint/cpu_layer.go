@@ -12,7 +12,7 @@ import (
 func (*CPU) SupportsLayers() bool { return true }
 
 // SupportsLayerKind reports the retained layer kinds CPU optimizes. Experimental.
-func (*CPU) SupportsLayerKind(kind LayerKind) bool { return kind == LayerScroll }
+func (*CPU) SupportsLayerKind(kind LayerKind) bool { return kind == LayerScroll || animationKind(kind) }
 
 type cpuScrollLayer struct {
 	view   image.Rectangle
