@@ -110,8 +110,12 @@ func (c *Context) closeRegion(i int) {
 
 // swapRegions makes this frame's regions current (after paint).
 func (c *Context) swapRegions() {
-	c.ptr.regions = spliceArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges)
-	c.ptr.next = c.ptr.next[:0]
+	if c.fullPaint {
+		c.ptr.regions, c.ptr.next = c.ptr.next, c.ptr.regions[:0]
+	} else {
+		c.ptr.regions = spliceArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges)
+		c.ptr.next = c.ptr.next[:0]
+	}
 	c.ptr.cap.keep, c.ptr.cap.keepNext = c.ptr.cap.keepNext, 0
 }
 

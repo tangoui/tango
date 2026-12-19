@@ -160,14 +160,13 @@ func (t *Label) shape(maxW float32) *text.Layout {
 	if t.lay != nil && t.layText == t.s && o.NoWrap && !o.Ellipsis {
 		return t.lay
 	}
+	dst := t.lay
 	if t.layBorrowed {
 		// Recorded paint.Text ops still reference the previous glyph slice.
-		layout := *t.lay
-		layout.Glyphs = nil
-		t.lay = &layout
+		dst = nil
 		t.layBorrowed = false
 	}
-	t.lay = text.ShapeInto(t.lay, t.s, t.st, o)
+	t.lay = text.ShapeInto(dst, t.s, t.st, o)
 	t.layText = t.s
 	return t.lay
 }

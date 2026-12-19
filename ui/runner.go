@@ -98,11 +98,14 @@ type Runner struct {
 	schedPending   atomic.Bool
 	wakeWindow     atomic.Pointer[Window]
 
-	measureLayout    *int64
-	layoutFull       bool
-	lastFontRevision uint64
-	layoutDirtyMu    sync.Mutex
-	layoutDirty      []*node
+	measureLayout          *int64
+	lastRecordedPaintNodes int
+	observePaintWork       func(start bool)
+	paintNeedsSeed         bool
+	layoutFull             bool
+	lastFontRevision       uint64
+	layoutDirtyMu          sync.Mutex
+	layoutDirty            []*node
 
 	life         sync.Mutex
 	inUI         int
@@ -403,6 +406,7 @@ func (r *Runner) Frame() error {
 	inputAt := r.traceInput
 	r.traceInput = 0
 	c := r.c
+	c.fullPaint = false
 	sigPending := r.sigPending.Swap(false)
 	scheduled := r.schedPending.Swap(false)
 	oldSize, oldRenderScale := c.size, r.renderScale
@@ -562,8 +566,15 @@ func (r *Runner) Frame() error {
 		r.renderSize.W = renderExtent(windowSize.W*deviceScale, r.renderScale)
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
+	r.measurePaintWork(true)
 	dirty := r.collectDamage(r.renderScale, inferDamage)
-	r.list.Ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
+	if c.fullPaint {
+		r.paintBuffer.ops = r.list.Ops
+	} else {
+		r.paintBuffer.ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
+		r.list.Ops = r.paintBuffer.ops
+	}
+	r.measurePaintWork(false)
 	r.checkPaintShadow(dirty)
 	r.lastDirty = dirty
 	r.afterFrame()
@@ -971,6 +982,8 @@ func link(n *node) {
 // layoutAndPaint also returns the separate layout and display-list wall times
 // when tracing. Overlay layout and paint interleave, so time each pass.
 func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
+	r.measurePaintWork(true)
+	r.paintBuffer.copiedCommands = 0
 	start := r.layoutStamp()
 	c := r.c
 	if !c.paintFrameBegun {
@@ -978,19 +991,32 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.paintFrameBegun = false
 	c.frameSeq++
+	c.fullPaint = r.chooseFullPaint()
+	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
+	r.paintNeedsSeed = c.fullPaint
 	c.beginPaintRectMap()
 	c.paintSubtrees.begin(c.owner != nil)
 	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
-	c.fp.fpBegin(r.paintBuffer.ops)
-	clear(r.paintBuffer.work)
-	r.list.Ops = r.paintBuffer.work[:0]
+	if c.fullPaint {
+		clear(c.fp.prev)
+		c.fp.prev = c.fp.prev[:0]
+		c.fp.fpBegin(nil)
+		c.fp.frameReady = false
+		clear(r.paintBuffer.ops)
+		r.list.Ops = r.paintBuffer.ops[:0]
+	} else {
+		c.fp.fpBegin(r.paintBuffer.ops)
+		clear(r.paintBuffer.work)
+		r.list.Ops = r.paintBuffer.work[:0]
+	}
 	r.list.Background = c.Theme.BgLayout
 	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
 	clear(c.nextHits)
 	c.nextHits = c.nextHits[:0]
 	c.nextFocus = c.nextFocus[:0]
+	r.measurePaintWork(false)
 	c.runLayoutUpdates()
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.linkTouched()
@@ -1015,36 +1041,61 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.contentSize.W = max(c.contentSize.W, k.ln.Rect.Right()+k.ln.Margin.Right)
 		c.contentSize.H = max(c.contentSize.H, k.ln.Rect.Bottom()+k.ln.Margin.Bottom)
 	}
-	for n := range c.paintDeps {
-		if c.paintVisualChanged(n) {
-			c.markPaintDirty(n)
+	r.measurePaintWork(true)
+	if !c.fullPaint {
+		for n := range c.paintDeps {
+			if c.paintVisualChanged(n) {
+				c.markPaintDirty(n)
+			}
 		}
+	}
+	if c.fullPaint {
+		if c.fullPaintObserver == nil {
+			c.fullPaintObserver = c.graph.NewObserver(0, func() {})
+		}
+		c.fullPaintObserver.Run()
 	}
 	paintAt := r.layoutStamp()
 	layoutNS = paintAt - start
-	c.paintNode(&r.list, c.root, 0, 0, view, 0)
+	c.paintLayer(&r.list, c.root, view, 0)
 	clear(c.nextOverlayLayer)
 	for i, o := range c.overlays {
 		c.nextOverlayLayer[o.root.id] = i + 1
 		overlayAt := r.layoutStamp()
 		listNS += overlayAt - paintAt
+		r.measurePaintWork(false)
 		layoutLayer := func() {
 			c.layoutOverlay(o)
 			c.runAfterLayout(o.root)
 		}
 		layoutLayer()
 		c.compareLayoutShadow(o.root, layoutLayer)
+		r.measurePaintWork(true)
 		paintAt = r.layoutStamp()
 		layoutNS += paintAt - overlayAt
-		c.paintNode(&r.list, o.root, 0, 0, view, i+1)
+		c.paintLayer(&r.list, o.root, view, i+1)
 	}
 	listNS += r.layoutStamp() - paintAt
 	c.fp.paintEnd = c.paintCommandCount(&r.list)
-	c.finishPaintMaps()
+	if !c.fullPaint {
+		r.lastRecordedPaintNodes = len(c.fp.cur)
+		c.finishPaintMaps()
+		if c.fullPaintObserver != nil {
+			c.fullPaintObserver.Dispose()
+			c.fullPaintObserver = nil
+		}
+	}
 	if r.measureLayout != nil {
 		*r.measureLayout += layoutNS
 	}
+	r.measurePaintWork(false)
 	return layoutNS, listNS
+}
+
+func (r *Runner) measurePaintWork(start bool) {
+	if observe := r.observePaintWork; observe != nil {
+		observe(start)
+	}
 }
 
 func (r *Runner) layoutStamp() int64 {
@@ -1055,6 +1106,13 @@ func (r *Runner) layoutStamp() int64 {
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
+	if c.fullPaint {
+		c.paintFullNode(l, n, ox, oy, clip, layer, c.parentPaintOwner(n))
+		return
+	}
+	if c.seedPaint {
+		c.resolvePaintKey(n)
+	}
 	c.paintSubtrees.visited++
 	if e := n.env; e != nil && e != c.env {
 		// Paint (and the subtree) in the scope the node was built in.
@@ -1245,7 +1303,9 @@ func (c *Context) keepFocusables(n *node, layer int) {
 func (c *Context) recordRects(n *node, r geom.Rect) {
 	var sx, sy float32
 	if s := n.scroll; s != nil {
-		c.paintSubtrees.cullScrolls = append(c.paintSubtrees.cullScrolls, culledScrollInput{s, s.off, s.base, s.extent, s.kbPad})
+		if !c.fullPaint {
+			c.paintSubtrees.cullScrolls = append(c.paintSubtrees.cullScrolls, culledScrollInput{s, s.off, s.base, s.extent, s.kbPad})
+		}
 		sx, sy = s.shift(r.Size(), n.ln.Content)
 	}
 	for _, k := range n.kids {
@@ -1278,13 +1338,23 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 func (r *Runner) afterFrame() {
 	c := r.c
 	r.hitScale = r.uiScale
-	c.hits = spliceArtifacts(c.hits, c.nextHits, c.paintSubtrees.hitRanges)
+	r.measurePaintWork(true)
+	if c.fullPaint {
+		c.hits, c.nextHits = c.nextHits, c.hits[:0]
+		c.focusList, c.nextFocus = c.nextFocus, c.focusList[:0]
+	} else {
+		c.hits = spliceArtifacts(c.hits, c.nextHits, c.paintSubtrees.hitRanges)
+		c.focusList = spliceArtifacts(c.focusList, c.nextFocus, c.paintSubtrees.focusRanges)
+	}
+	if c.seedPaint {
+		clear(c.rects)
+	}
 	c.rects, c.nextRects = c.nextRects, c.rects
-	c.focusList = spliceArtifacts(c.focusList, c.nextFocus, c.paintSubtrees.focusRanges)
 	c.focusOrder = c.focusList
 	c.prevScroll, c.scrollTargets = c.scrollTargets, c.prevScroll[:0]
 	c.overlayLayer, c.nextOverlayLayer = c.nextOverlayLayer, c.overlayLayer
 	c.swapRegions()
+	r.measurePaintWork(false)
 	c.tabCap.cur, c.tabCap.next = c.tabCap.next, 0       // tab_capture.go
 	c.escClaim.cur, c.escClaim.next = c.escClaim.next, 0 // escape_claim.go
 	for _, id := range c.escPending {

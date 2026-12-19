@@ -114,6 +114,14 @@ func (c *Context) nextHitCount() int {
 
 func (c *Context) beginPaintRectMap() {
 	s := &c.paintSubtrees
+	if c.fullPaint || c.seedPaint {
+		clear(c.nextRects)
+		clear(c.owner)
+		clear(s.priorOwners)
+		s.priorOwners, s.priorRects, s.rectChanges = s.priorOwners[:0], s.priorRects[:0], s.rectChanges[:0]
+		s.tail, s.previousTail = s.tail.empty(), s.previousTail.empty()
+		return
+	}
 	for _, change := range s.rectChanges {
 		if change.removed {
 			delete(c.nextRects, change.id)
@@ -142,6 +150,10 @@ func (c *Context) finishPaintMaps() {
 }
 
 func (c *Context) recordedPaintRect(id ID) (geom.Rect, bool) {
+	if c.fullPaint {
+		rect, ok := c.nextRects[id]
+		return rect, ok
+	}
 	s := &c.paintSubtrees
 	if hasPaintID(s.rectWritten, id) {
 		rect, ok := c.nextRects[id]
@@ -159,7 +171,7 @@ func (c *Context) recordedPaintRect(id ID) (geom.Rect, bool) {
 
 func (c *Context) paintOwner(id ID) *rscope {
 	s := &c.paintSubtrees
-	if c.painting == nil || hasPaintID(s.ownerWritten, id) {
+	if c.fullPaint || c.painting == nil || hasPaintID(s.ownerWritten, id) {
 		return c.owner[id]
 	}
 	for _, span := range s.ownerRanges.kept {

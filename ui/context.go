@@ -298,19 +298,22 @@ type Context struct {
 	ctxLayer         int
 
 	// Paint-time transform of the subtree being painted (see paintNode).
-	paintXf         geom.Affine
-	paintXfOn       bool
-	paintOpacity    float32
-	painting        *node
-	paintDeps       map[*node]*paintNodeDeps
-	paintObservers  map[*reactive.Observer]bool
-	paintClock      map[*node]struct{}
-	paintMarked     []*node
-	paintResetting  bool
-	paintFrameBegun bool
-	paintEpoch      uint64
-	paintShadow     paintShadow
-	paintSubtrees   paintSubtrees
+	paintXf           geom.Affine
+	paintXfOn         bool
+	paintOpacity      float32
+	painting          *node
+	paintDeps         map[*node]*paintNodeDeps
+	paintObservers    map[*reactive.Observer]bool
+	paintClock        map[*node]struct{}
+	paintMarked       []*node
+	paintResetting    bool
+	paintFrameBegun   bool
+	paintEpoch        uint64
+	paintShadow       paintShadow
+	paintSubtrees     paintSubtrees
+	fullPaint         bool
+	fullPaintObserver *reactive.Observer
+	seedPaint         bool
 
 	// Accessibility and focus management (a11y_tree.go, focus.go).
 	a11yOn       bool

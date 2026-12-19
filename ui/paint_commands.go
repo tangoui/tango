@@ -12,6 +12,7 @@ import (
 type paintCommands struct {
 	recorded, previous []paint.Op
 	kept               []retainedOps
+	scanned            *int
 }
 
 func (p paintCommands) len() int {
@@ -23,6 +24,9 @@ func (p paintCommands) len() int {
 }
 
 func (p paintCommands) visit(start, end int, visit func([]paint.Op)) {
+	if p.scanned != nil {
+		*p.scanned += end - start
+	}
 	if start == end {
 		return
 	}
@@ -58,13 +62,14 @@ func (p paintCommands) visit(start, end int, visit func([]paint.Op)) {
 }
 
 func (p paintCommands) snapshot() []paint.Op {
+	p.scanned = nil
 	ops := make([]paint.Op, 0, p.len())
 	p.visit(0, p.len(), func(span []paint.Op) { ops = append(ops, span...) })
 	return ops
 }
 
 func (c *Context) paintCommands(recorded []paint.Op) paintCommands {
-	return paintCommands{recorded: recorded, previous: c.fp.prevOps, kept: c.paintSubtrees.kept}
+	return paintCommands{recorded: recorded, previous: c.fp.prevOps, kept: c.paintSubtrees.kept, scanned: &c.fp.scannedCommands}
 }
 
 func (c *Context) paintCommandCount(l *paint.List) int {
@@ -78,6 +83,7 @@ func (c *Context) materializePaintPrefix(l *paint.List) {
 		return
 	}
 	l.Ops = c.paintCommands(l.Ops).snapshot()
+	c.paintSubtrees.copiedCommands += len(l.Ops)
 	c.paintSubtrees.kept = c.paintSubtrees.kept[:0]
 	c.paintSubtrees.omitted = 0
 	c.paintSubtrees.recordWholeList = true

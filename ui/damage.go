@@ -40,6 +40,7 @@ type scrollShift struct {
 // changes.
 type damageState struct {
 	started  bool // a frame was presented (false: next frame is full)
+	declared bool
 	now      time.Time
 	timed    bool      // last frame needed updates outside Anim/AnimFrom
 	unsafe   bool      // last list contained drawing unsafe to infer damage for
@@ -172,7 +173,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	c := r.c
 	s := &r.dmg
 	view := geom.Rect{W: c.size.W, H: c.size.H}
-	full := !s.started || s.theme != c.Theme || s.bg != r.list.Background ||
+	full := c.fullPaint || c.seedPaint || !s.started || s.theme != c.Theme || s.bg != r.list.Background ||
 		s.reduce != c.reduceMotion || s.size != c.size || s.scale != scale
 	// Time-driven visuals (caret blink, shimmer, auto-dismiss, anything
 	// drawn from c.Now) are not tracked: once the clock has moved past a
@@ -193,6 +194,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 
 	paintHints, unsafe, blur := c.fp.damageFlags(r.list.Ops)
 	declared := c.declared || paintHints
+	s.declared = declared
 	full = full || !declared && (!infer && !c.transitioning || unsafe || s.unsafe || c.animating)
 	if r.cpu != nil && blur {
 		// CPU replays the whole frame for backdrop blur. Only a damage
@@ -332,7 +334,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		return nil
 	}
 	if !maps.Equal(oldOverlays, s.overlays) {
-		dam = c.overlayDamage(dam, c.fp.prev, paintCommands{recorded: c.fp.prevOps}, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
+		dam = c.overlayDamage(dam, c.fp.prev, paintCommands{recorded: c.fp.prevOps, scanned: &c.fp.scannedCommands}, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
 		dam = c.overlayDamage(dam, c.fp.cur, c.paintCommands(r.list.Ops), s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
 	}
 	c.fp.fpEnd(false)

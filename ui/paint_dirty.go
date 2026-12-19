@@ -61,7 +61,7 @@ func (c *Context) paintTransform() geom.Affine {
 }
 
 func (c *Context) markPaintDirty(n *node) {
-	if !c.inFullLayoutFrame && n != nil && !n.paintDirty {
+	if !c.fullPaint && !c.inFullLayoutFrame && n != nil && !n.paintDirty {
 		n.paintDirty = true
 		c.notePaintBranch(n)
 		c.paintMarked = append(c.paintMarked, n)
@@ -84,6 +84,16 @@ func (c *Context) beginPaintFrame(clockChanged bool) {
 }
 
 func (c *Context) preparePaint(n *node, touch layoutTouch) {
+	if c.fullPaint {
+		return
+	}
+	c.resolvePaintKey(n)
+	if !c.inFullLayoutFrame && touch.rebuilt && (n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
+		c.markPaintDirty(n)
+	}
+}
+
+func (c *Context) resolvePaintKey(n *node) {
 	if key, ok := n.paintKey.(paintKeyFunc); ok {
 		if n.env != nil && n.env != c.env {
 			prev, th := c.enterEnv(n.env)
@@ -92,9 +102,6 @@ func (c *Context) preparePaint(n *node, touch layoutTouch) {
 		} else {
 			n.paintKey = key()
 		}
-	}
-	if !c.inFullLayoutFrame && touch.rebuilt && (n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
-		c.markPaintDirty(n)
 	}
 }
 
@@ -127,7 +134,7 @@ func (c *Context) beginNodePaint(n *node) {
 	if d == nil {
 		return
 	}
-	if c.paintVisualChanged(n) {
+	if !c.fullPaint && c.paintVisualChanged(n) {
 		c.markPaintDirty(n)
 	}
 	clear(d.visual)

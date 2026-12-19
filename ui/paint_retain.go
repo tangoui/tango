@@ -14,6 +14,7 @@ type retainedPaintIndex struct {
 }
 
 type paintListBuffer struct {
+	copiedCommands                  int
 	ops                             []paint.Op
 	work                            []paint.Op
 	overwrites, splices, movedBytes int
@@ -30,7 +31,8 @@ func (b *paintListBuffer) commit(ops []paint.Op, kept []retainedOps) []paint.Op 
 	for _, span := range kept {
 		if span.old.lo < oldEnd {
 			// Reordering spans can overwrite a future source.
-			ops = (paintCommands{ops, b.ops, kept}).snapshot()
+			ops = (paintCommands{recorded: ops, previous: b.ops, kept: kept}).snapshot()
+			b.copiedCommands += len(ops)
 			kept = nil
 			break
 		}
@@ -54,6 +56,7 @@ type retainedOps struct {
 func (c *Context) appendKeptOps(list *paint.List, lo, hi int32) {
 	if c.paintSubtrees.recordWholeList {
 		list.Ops = append(list.Ops, c.fp.prevOps[lo:hi]...)
+		c.paintSubtrees.copiedCommands += int(hi - lo)
 		return
 	}
 	if lo == hi {
@@ -79,12 +82,17 @@ func (b *paintListBuffer) replace(from, to int, ops []paint.Op) {
 	if from == to && len(ops) == 0 {
 		return
 	}
+	b.copiedCommands += len(ops)
 	if to-from == len(ops) {
 		copy(b.ops[from:to], ops)
 		b.overwrites++
 		return
 	}
 	b.splices++
+	b.copiedCommands += len(b.ops) - to
+	if len(b.ops)-to+from+len(ops) > cap(b.ops) {
+		b.copiedCommands += from
+	}
 	b.movedBytes += (len(b.ops) - to) * int(unsafe.Sizeof(paint.Op(nil)))
 	b.ops = slices.Replace(b.ops, from, to, ops...)
 }
@@ -147,6 +155,7 @@ type paintOwnerEntry struct {
 }
 
 type paintSubtrees struct {
+	copiedCommands                       int
 	recordWholeList                      bool
 	omitted                              int
 	hitRanges, focusRanges, regionRanges artifactRanges
@@ -165,6 +174,7 @@ type paintSubtrees struct {
 }
 
 func (s *paintSubtrees) begin(owned bool) {
+	s.copiedCommands = 0
 	s.owned, s.priorOwned = owned, s.owned
 	s.kept = s.kept[:0]
 	s.omitted = 0
@@ -187,7 +197,7 @@ func (s *paintSubtrees) begin(owned bool) {
 }
 
 func (c *Context) notePaintBranch(n *node) {
-	if c.inFullLayoutFrame {
+	if c.fullPaint || c.inFullLayoutFrame {
 		return
 	}
 	for n != nil && n.paintBranch != c.paintEpoch {
@@ -220,6 +230,9 @@ func (c *Context) recordPaintOwner(n *node) {
 
 func (c *Context) setPaintOwner(id ID, scope *rscope) {
 	c.owner[id] = scope
+	if c.fullPaint {
+		return
+	}
 	s := &c.paintSubtrees
 	if s.ownerWritten == nil {
 		s.ownerWritten = make(map[ID]struct{})
@@ -229,6 +242,10 @@ func (c *Context) setPaintOwner(id ID, scope *rscope) {
 }
 
 func (c *Context) setPaintRect(id ID, rect geom.Rect) {
+	if c.fullPaint {
+		c.nextRects[id] = rect
+		return
+	}
 	s := &c.paintSubtrees
 	if s.rectWritten == nil {
 		s.rectWritten = make(map[ID]struct{})

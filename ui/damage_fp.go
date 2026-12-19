@@ -88,24 +88,25 @@ type fpNode struct {
 
 // fpState is the Runner's fingerprint bookkeeping.
 type fpState struct {
-	matchedRecords int
-	recordRanges   []matchedPaintRecords
-	cur, prev      []fpNode   // this frame's records, the last frame's
-	prevOps        []paint.Op // the last frame's display list (records index it)
-	frameFlags     damageOpFlags
-	prevFlags      damageOpFlags
-	frameReady     bool
-	hintRecords    []int32
-	paintEnd       int
-	ownedImages    []int // draw indices of immutable widget-owned bitmaps
-	prevHashed     bool  // prev's sums are computed
-	unbounded      bool  // a record uses drawing we cannot safely bound
-	prevUnbounded  bool
-	parent         int32 // record of the node being painted (-1: none)
-	idx            map[ID]int32
-	used           []bool
-	stack          []geom.Affine
-	unknown        uint64 // makes unhashable ops differ every time
+	scannedCommands int
+	matchedRecords  int
+	recordRanges    []matchedPaintRecords
+	cur, prev       []fpNode   // this frame's records, the last frame's
+	prevOps         []paint.Op // the last frame's display list (records index it)
+	frameFlags      damageOpFlags
+	prevFlags       damageOpFlags
+	frameReady      bool
+	hintRecords     []int32
+	paintEnd        int
+	ownedImages     []int // draw indices of immutable widget-owned bitmaps
+	prevHashed      bool  // prev's sums are computed
+	unbounded       bool  // a record uses drawing we cannot safely bound
+	prevUnbounded   bool
+	parent          int32 // record of the node being painted (-1: none)
+	idx             map[ID]int32
+	used            []bool
+	stack           []geom.Affine
+	unknown         uint64 // makes unhashable ops differ every time
 }
 
 // fpBegin starts a frame with the previous renderer buffer still readable.
@@ -113,6 +114,7 @@ func (s *fpState) fpBegin(last []paint.Op) {
 	s.cur = s.cur[:0]
 	s.recordRanges = s.recordRanges[:0]
 	s.matchedRecords = 0
+	s.scannedCommands = 0
 	s.frameFlags = 0
 	s.frameReady = true
 	s.hintRecords = s.hintRecords[:0]
@@ -526,7 +528,7 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 				continue
 			}
 			s.ensureNodeBounds(cr, ops)
-			s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps})
+			s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
 		}
 		if cr.self {
 			continue // declares its own damage
@@ -569,7 +571,7 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 		if !used[j-old.lo] {
 			pr := &prev[j] // vanished
 			if incremental {
-				s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps})
+				s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
 			}
 			old := pr.damageBounds(inferred)
 			dam = append(dam, old)
