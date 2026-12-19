@@ -15,9 +15,10 @@ func (*CPU) SupportsLayers() bool { return true }
 func (*CPU) SupportsLayerKind(kind LayerKind) bool { return kind == LayerScroll || animationKind(kind) }
 
 type cpuScrollLayer struct {
-	view   image.Rectangle
-	offset image.Point
-	clear  color.NRGBA
+	view    image.Rectangle
+	offset  image.Point
+	clear   color.NRGBA
+	logical geom.Point
 	// Later drawing contaminates the pixels used as the source of a move.
 	// Unsafe drawing inside the layer has device-position-dependent coverage.
 	overlay, unsafe []image.Rectangle
@@ -35,8 +36,9 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 	layers := make(map[uint64]*cpuScrollLayer)
 	state := scrollScanState{boundsState{geom.Identity(), r.img.Rect}, true}
 	var stack []scrollScanState
-	var current *cpuScrollLayer
-	var offset geom.Point
+	var current, prior *cpuScrollLayer
+	var offset, previousOffset geom.Point
+	var delta image.Point
 	var depth, layerStack int
 	for _, op := range l.Ops {
 		switch o := op.(type) {
@@ -50,7 +52,7 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 			}
 			view := r.devRect(o.Viewport).Intersect(state.clip)
 			at, aligned := r.scrollPixelOffset(o.Offset)
-			current = &cpuScrollLayer{view: view, offset: at, clear: o.Clear,
+			current = &cpuScrollLayer{view: view, offset: at, clear: o.Clear, logical: o.Offset,
 				usable: o.Kind == LayerScroll && o.ID != 0 && o.Opacity == 1 && o.Clear.A == 255 &&
 					state.safe && aligned && r.integralScrollRect(o.Viewport)}
 			if _, duplicate := layers[o.ID]; duplicate {
@@ -60,6 +62,12 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 				layers[o.ID] = current
 			}
 			offset = o.Offset
+			previousOffset, delta = offset, image.Point{}
+			prior = r.scrollLayers[o.ID]
+			if prior != nil {
+				previousOffset = prior.logical
+				delta = current.offset.Sub(prior.offset)
+			}
 			layerStack = len(stack)
 			stack = append(stack, state)
 			state.clip = view
@@ -85,6 +93,7 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 		if depth > 1 {
 			continue
 		}
+		localOp := op
 		op = translateLayerOp(op, offset)
 		switch o := op.(type) {
 		case PushClip:
@@ -132,13 +141,19 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 				current.usable = false
 			}
 		default:
-			if current != nil && r.scrollInvariantOp(op) || current == nil && len(layers) == 0 {
-				continue
-			}
-			bounds := r.groupOpBounds(op, state.boundsState).Intersect(state.clip)
 			if current != nil {
+				before := translateLayerOp(localOp, previousOffset)
+				if r.scrollInvariantOp(before, op, delta) {
+					continue
+				}
+				bounds := r.groupOpBounds(op, state.boundsState).Intersect(state.clip)
 				current.unsafe = addScrollRect(current.unsafe, bounds)
-			} else {
+				if prior != nil {
+					beforeBounds := r.groupOpBounds(before, boundsState{geom.Identity(), prior.view}).Intersect(prior.view)
+					current.damage = addScrollRect(current.damage, beforeBounds.Add(delta).Intersect(current.view))
+				}
+			} else if len(layers) != 0 {
+				bounds := r.groupOpBounds(op, state.boundsState).Intersect(state.clip)
 				for _, previous := range layers {
 					previous.overlay = addScrollRect(previous.overlay, bounds.Intersect(previous.view))
 				}
@@ -172,20 +187,23 @@ func (r *CPU) integralScrollRect(rect geom.Rect) bool {
 	return true
 }
 
-func (r *CPU) scrollInvariantOp(op Op) bool {
-	// Fractional coordinates, gradients (ordered dithering), paths and
-	// transformed rasterization can change coverage when translated. Repaint
-	// their ink as well as exposed strips.
-	switch o := op.(type) {
+func (r *CPU) scrollInvariantOp(before, after Op, delta image.Point) bool {
+	// Integer-device translations must preserve the exact raster placement.
+	// Gradients, paths and other position-dependent coverage are repainted.
+	switch o := after.(type) {
 	case FillRect:
-		return o.Radii.IsZero() && r.integralScrollRect(o.Rect)
+		old := before.(FillRect)
+		return o.Radii.IsZero() && r.integralScrollRect(o.Rect) &&
+			r.integralScrollRect(old.Rect) && r.devRect(old.Rect).Add(delta) == r.devRect(o.Rect)
 	case Text:
+		old := before.(Text)
 		if o.Stroke.Visible() || len(o.Shadows) != 0 {
 			return false
 		}
 		for _, glyph := range o.Glyphs {
-			x, y := float64((o.Origin.X+glyph.X)*r.scale), float64((o.Origin.Y+glyph.Y)*r.scale)
-			if x != math.Floor(x) || y != math.Round(y) {
+			x, y, sub := GlyphPlacement(o.Origin, glyph, r.scale)
+			px, py, oldSub := GlyphPlacement(old.Origin, glyph, r.scale)
+			if x-px != delta.X || y-py != delta.Y || sub != oldSub {
 				return false
 			}
 		}

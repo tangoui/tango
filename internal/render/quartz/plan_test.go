@@ -380,3 +380,21 @@ func TestPlanScrollLayerKeysAreLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanScrollLayerBoundsLongPatch(t *testing.T) {
+	s := newScene(nil)
+	size := geom.Size{W: 180, H: 180}
+	l := &paint.List{}
+	l.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Viewport: geom.R(0, 0, 160, 160), Offset: geom.Pt(0, -3000), Opacity: 1})
+	l.Fill(geom.R(0, 0, 160, 100000), geom.Rad(3), color.NRGBA{B: 200, A: 255})
+	l.PopLayer()
+	if err := s.plan(l, size, 2); err != nil {
+		t.Fatal(err)
+	}
+	if s.full || len(s.items) != 2 || s.items[1].kind != itemPatch {
+		t.Fatal("long patch forced full-frame fallback")
+	}
+	if s.items[1].frame.Dy() > 320 {
+		t.Fatalf("retained a %d-pixel high patch for a 320-pixel viewport", s.items[1].frame.Dy())
+	}
+}

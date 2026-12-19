@@ -172,10 +172,10 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 	}
 
 	s.cpu.BeginFrame(scale)
-	if hasLayers {
-		return s.planLayers(l, size)
-	}
 	lazy := s.bulk && !s.replan && !s.bulkOff && s.liftBackoff == 0
+	if hasLayers {
+		return s.planLayers(l, size, lazy)
+	}
 	clip := s.bounds
 	var clips []image.Rectangle
 	for _, op := range s.ops {
@@ -197,9 +197,12 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 			return err
 		}
 	}
-	if !lazy {
-		s.coalesceText()
-	}
+	return s.finishPlan(l, size, lazy)
+}
+
+func (s *scene) finishPlan(l *paint.List, size geom.Size, lazy bool) error {
+	// Local text can be coalesced even while root text is planned lazily.
+	s.coalesceText()
 	if s.replan {
 		s.bulkMerged = false
 	} else {
@@ -218,7 +221,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 		}
 		s.replan = true
 		defer func() { s.replan = false }()
-		return s.plan(l, size, scale)
+		return s.plan(l, size, s.scale)
 	}
 	return s.checkBitmapBudget(l, size)
 }
@@ -479,7 +482,7 @@ func (s *scene) bulkText(lazy bool) {
 	texts, changed := 0, 0
 	compared := s.prevText != nil && s.prevLazy == lazy
 	for _, it := range s.items {
-		if it.kind != itemText {
+		if it.kind != itemText || it.parent != "" {
 			continue
 		}
 		texts++
@@ -513,7 +516,7 @@ func (s *scene) bulkText(lazy bool) {
 	out := s.items[:0]
 	keep := s.keepScratch[:0]
 	for _, it := range s.items {
-		if it.kind != itemText {
+		if it.kind != itemText || it.parent != "" {
 			keep = append(keep, it)
 			continue
 		}
@@ -556,6 +559,9 @@ func (s *scene) textLiftSafe() bool {
 	defer func() { s.inkScratch = before[:0] }()
 	var union image.Rectangle
 	for _, it := range s.items {
+		if it.parent != "" {
+			continue
+		}
 		if it.kind == itemText {
 			ink := s.textInk(it)
 			if ink.Empty() {
@@ -667,7 +673,7 @@ func (s *scene) coalesceText() {
 	out := in[:0]
 	for i := 0; i < len(in); {
 		first := in[i]
-		if first.kind != itemText {
+		if first.kind != itemText || first.frame.Empty() {
 			out = append(out, first)
 			i++
 			continue
@@ -675,7 +681,7 @@ func (s *scene) coalesceText() {
 		frame := first.frame
 		area := uint64(frame.Dx()) * uint64(frame.Dy())
 		j := i + 1
-		for j < len(in) && j-i < 8 && in[j].kind == itemText {
+		for j < len(in) && j-i < 8 && in[j].kind == itemText && in[j].parent == first.parent && !in[j].frame.Empty() {
 			next := in[j].frame
 			overlap := min(frame.Max.Y, next.Max.Y) - max(frame.Min.Y, next.Min.Y)
 			if overlap <= 0 || 2*overlap < min(frame.Dy(), next.Dy()) {
@@ -694,7 +700,7 @@ func (s *scene) coalesceText() {
 			i = j
 			continue
 		}
-		batch := item{kind: itemText, frame: frame}
+		batch := item{kind: itemText, frame: frame, parent: first.parent}
 		k := keyData{}
 		k.tag(253)
 		k.i(frame.Dx())

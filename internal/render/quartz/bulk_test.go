@@ -214,3 +214,23 @@ func TestPlanBulkBacksOffWhenLiftKeepsFailing(t *testing.T) {
 		t.Fatalf("planned twice on %d of 40 frames with an unliftable grid", replans)
 	}
 }
+
+func TestPlanScrollLayerKeepsRootBulkText(t *testing.T) {
+	s := newScene(planGlyphs{})
+	size := geom.Size{W: 800, H: 600}
+	for _, id := range []uint32{100, 1000, 2000} {
+		l := bulkGrid(40, id, false)
+		l.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Viewport: geom.R(0, 450, 100, 100), Offset: geom.Pt(0, 450), Opacity: 1})
+		l.Add(planTestText(10, 10))
+		l.PopLayer()
+		if err := s.plan(l, size, 1); err != nil {
+			t.Fatal(err)
+		}
+		if id != 100 {
+			labels, bulks := labels(s)
+			if labels != 1 || bulks != 1 {
+				t.Fatalf("root bulk text disabled or contained text lifted: labels=%d bulks=%d", labels, bulks)
+			}
+		}
+	}
+}

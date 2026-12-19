@@ -103,7 +103,7 @@ func (r *CPU) animationBitmap(layer PushLayer, body []Op) *image.RGBA {
 				}
 			case Pop:
 			default:
-				if !r.scrollInvariantOp(op) || !r.scrollInvariantOp(translateLayerOp(op, layer.Offset)) {
+				if !r.scrollInvariantOp(op, translateLayerOp(op, layer.Offset), offset) {
 					return nil
 				}
 			}

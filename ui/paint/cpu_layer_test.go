@@ -18,7 +18,7 @@ func scrollLayerScene(view geom.Rect, offset float32, ancestor geom.Rect, overla
 	for row := range 40 {
 		y := float32(row * 20)
 		l.Fill(geom.R(0, y, view.W, 20), geom.Radii{}, color.NRGBA{R: uint8(row * 31), G: 100, B: 150, A: 100})
-		l.Glyphs(geom.Pt(8, y+14), []Glyph{{Src: squareGlyphs{}, Size: 8}}, red)
+		l.Glyphs(geom.Pt(8, y+14), []Glyph{{Src: squareGlyphs{}, Size: 8, X: .25}, {Src: squareGlyphs{}, Size: 8, X: 10.75}}, red)
 	}
 	l.Add(Damage{})
 	l.PopLayer()
@@ -78,6 +78,9 @@ func checkCPUScrollFrames(t *testing.T, view, ancestor geom.Rect, scale float32,
 					}
 				}
 			}
+		}
+		if frame > 0 && frame != 12 && r.repaintPixels >= r.img.Rect.Dx()*r.img.Rect.Dy() {
+			t.Fatalf("frame %d replayed the complete frame instead of moving pixels", frame)
 		}
 		if checkWork && frame > 0 && frame != 12 {
 			want := int(view.W * 7 * scale * scale)

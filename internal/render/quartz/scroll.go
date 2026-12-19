@@ -11,18 +11,16 @@ import (
 // Only the container clips against the visible viewport. Child geometry is
 // planned in absolute coordinates (preserving raster rounding and dither),
 // then expressed in the parent's local device coordinates.
-func (s *scene) planLayers(l *paint.List, size geom.Size) error {
-	s.bulkMerged, s.bulk, s.prevLazy = false, false, false
-	clear(s.prevText)
+func (s *scene) planLayers(l *paint.List, size geom.Size, lazy bool) error {
 	window := s.bounds
-	if err := s.planLayerOps(s.ops, window, window, image.Point{}, ""); err != nil {
+	if err := s.planLayerOps(s.ops, window, window, image.Point{}, "", lazy); err != nil {
 		return err
 	}
 	s.bounds = window
 	if s.full {
 		return s.fullFrame(l, size)
 	}
-	return s.checkBitmapBudget(l, size)
+	return s.finishPlan(l, size, lazy)
 }
 
 func scrollPlanEnd(ops []paint.Op, start int) int {
@@ -43,7 +41,7 @@ func scrollPlanEnd(ops []paint.Op, start int) int {
 
 var scrollPlanUnbounded = image.Rect(-1<<25, -1<<25, 1<<25, 1<<25)
 
-func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, parentOffset image.Point, parent string) error {
+func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, parentOffset image.Point, parent string, lazy bool) error {
 	var clips []image.Rectangle
 	for i := 0; i < len(ops); i++ {
 		op := ops[i]
@@ -81,7 +79,7 @@ func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, pare
 				// Discard the synthetic opener's clip and matching Pop.
 				oldBounds := s.bounds
 				s.bounds = scrollPlanUnbounded
-				err := s.planLayerOps(translated.Ops[1:len(translated.Ops)-1], scrollPlanUnbounded, view, offset, key)
+				err := s.planLayerOps(translated.Ops[1:len(translated.Ops)-1], scrollPlanUnbounded, view, offset, key, false)
 				s.bounds = oldBounds
 				if err != nil {
 					return err
@@ -96,13 +94,30 @@ func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, pare
 				continue
 			}
 			at := len(s.items)
-			if err := s.planLeaf(op, clip, false); err != nil {
+			if err := s.planLeaf(op, clip, lazy); err != nil {
 				return err
 			}
 			if len(s.items) == at {
 				continue
 			}
 			it := &s.items[at]
+			if lazy && it.kind == itemText && it.frame.Empty() {
+				continue
+			}
+			// Preserve full item geometry for normal rows. Oversized patches
+			// and text backing stores are limited to the visible viewport.
+			if parent != "" && it.kind != itemSolid &&
+				(it.frame.Dx() > visible.Dx() || it.frame.Dy() > visible.Dy()) {
+				*it = item{}
+				s.items = s.items[:at]
+				if err := s.planLeaf(op, clip.Intersect(visible), false); err != nil {
+					return err
+				}
+				if len(s.items) == at {
+					continue
+				}
+				it = &s.items[at]
+			}
 			if !it.frame.Overlaps(visible) {
 				*it = item{}
 				s.items = s.items[:at]

@@ -101,3 +101,21 @@ func TestCPULayerCacheBudget(t *testing.T) {
 		t.Fatal("no cache entries evicted")
 	}
 }
+
+func TestCPUAnimationDamageInInvisibleFrame(t *testing.T) {
+	r, ref := NewCPU(), NewCPU()
+	build := func(dx float32, first, second color.NRGBA, damage geom.Rect) *List {
+		l := &List{Background: white}
+		view := geom.R(0, 0, 64, 42)
+		l.PushLayer(PushLayer{ID: 9, Kind: LayerTranslate, Viewport: view.Offset(dx, 0), Offset: geom.Pt(dx, 0), Opacity: 1, Clear: white})
+		l.Fill(view, geom.Radii{}, white)
+		l.Fill(geom.R(0, 0, 20, 20), geom.Radii{}, first)
+		l.Fill(geom.R(40, 0, 20, 20), geom.Radii{}, second)
+		l.Add(Damage{Rect: damage})
+		l.PopLayer()
+		return l
+	}
+	assertLayerAnimationPixels(t, r, ref, build(-30, red, red, geom.Rect{}), nil)
+	assertLayerAnimationPixels(t, r, ref, build(-30, blu, red, geom.R(0, 0, 20, 20)), []image.Rectangle{})
+	assertLayerAnimationPixels(t, r, ref, build(0, blu, blu, geom.R(40, 0, 20, 20)), []image.Rectangle{image.Rect(0, 0, 64, 42)})
+}

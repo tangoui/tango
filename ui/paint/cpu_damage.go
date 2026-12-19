@@ -66,6 +66,11 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		return false, r.Render(original, size, scale)
 	}
 	if n == 0 {
+		// A frame can change content outside the window. Its local damage
+		// must invalidate an animation bitmap before that content moves in.
+		if len(r.animationLayers) > 0 {
+			r.gen++
+		}
 		return true, nil
 	}
 	r.prepare(scale)
