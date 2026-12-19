@@ -1,5 +1,7 @@
 package ui
 
+import "slices"
+
 // Focus management shared by every widget: Tab order per layer, focus
 // traps for modal panels, and returning focus when a popup closes.
 
@@ -8,6 +10,12 @@ type focusEntry struct {
 	id    ID
 	layer int
 	tab   bool // reachable with Tab (not a pointer-only focus target)
+}
+
+type focusEntries []focusEntry
+
+func (f focusEntries) Contains(id ID) bool {
+	return slices.ContainsFunc(f, func(entry focusEntry) bool { return entry.id == id })
 }
 
 // trapEntry is an open focus-trapping panel.

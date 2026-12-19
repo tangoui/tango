@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/tangoui/tango/ui/geom"
-	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/paint"
 )
@@ -98,7 +97,6 @@ func (r *Runner) preparePaintShadow() {
 	c.fp = fpState{parent: -1}
 	c.paintSubtrees = paintSubtrees{}
 	c.nextHits, c.nextFocus, c.ptr.next, c.scrollTargets = nil, nil, nil, nil
-	c.nextFocusOrder = input.FocusOrder[ID]{}
 	c.nextRects = make(map[ID]geom.Rect, len(saved.nextRects))
 	if saved.owner != nil {
 		c.owner = make(map[ID]*rscope, len(saved.owner))
@@ -116,10 +114,10 @@ func (r *Runner) preparePaintShadow() {
 		c.paintNode(&list, o.root, 0, 0, view, i+1)
 	}
 
-	checkPaintOutput("hits", slices.Equal(saved.nextHits, c.nextHits), c.root)
-	checkPaintOutput("focus order", slices.Equal(saved.nextFocus, c.nextFocus), c.root)
+	checkPaintOutput("hits", slices.Equal(snapshotArtifacts(saved.hits, saved.nextHits, saved.paintSubtrees.hitRanges), c.nextHits), c.root)
+	checkPaintOutput("focus order", slices.Equal(snapshotArtifacts(saved.focusList, saved.nextFocus, saved.paintSubtrees.focusRanges), c.nextFocus), c.root)
 	checkPaintOutput("semantic rects", maps.Equal(saved.nextRects, c.nextRects), c.root)
-	checkPaintOutput("pointer regions", slices.Equal(saved.ptr.next, c.ptr.next), c.root)
+	checkPaintOutput("pointer regions", slices.Equal(snapshotArtifacts(saved.ptr.regions, saved.ptr.next, saved.paintSubtrees.regionRanges), c.ptr.next), c.root)
 	checkPaintOutput("owners", maps.Equal(saved.owner, c.owner), c.root)
 	checkPaintOutput("scroll targets", slices.Equal(saved.scrollTargets, c.scrollTargets), c.root)
 	for n, actual := range nodes {

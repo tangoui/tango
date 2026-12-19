@@ -37,8 +37,10 @@ func (c *Context) anim(id ID, slot string, initial, target float32, dur time.Dur
 	a := c.anims[k]
 	if a == nil {
 		owner := c.rs
-		if !c.running && c.owner[id] != nil {
-			owner = c.owner[id]
+		if !c.running {
+			if paintedOwner := c.paintOwner(id); paintedOwner != nil {
+				owner = paintedOwner
+			}
 		}
 		a = &anim{from: initial, to: target, val: initial, start: c.now, dur: dur, ease: ease, owner: owner}
 		c.anims[k] = a

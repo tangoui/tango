@@ -237,8 +237,7 @@ type Context struct {
 	envRoot        env      // the window's root scope, refreshed every build
 	focus          ID
 	focusVisible   bool
-	focusOrder     input.FocusOrder[ID]
-	nextFocusOrder input.FocusOrder[ID]
+	focusOrder     focusEntries
 	keepFocusIn    int // paintNode depth inside keepFocus nodes
 	keys           []input.KeyEvent
 	// frameKeys are the key events of this frame, never consumed (KeysFor
@@ -324,7 +323,7 @@ type Context struct {
 	actNow       []a11yAction  // actions applied this frame (A11yAction)
 	traps        []ID          // focus-trapping panels built this frame
 	trapPrev     []trapEntry   // trapping panels of the last frame
-	focusList    []focusEntry  // focusable widgets of the last frame, paint order
+	focusList    focusEntries  // focusable widgets of the last frame, paint order
 	nextFocus    []focusEntry  // being collected
 	focusReturn  ID            // where focus goes if its overlay closes (anchor)
 

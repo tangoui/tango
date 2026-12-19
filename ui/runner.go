@@ -978,7 +978,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	c.paintFrameBegun = false
 	c.frameSeq++
-	c.beginPaintRectMap(r.layoutFull)
+	c.beginPaintRectMap()
 	c.paintSubtrees.begin(c.owner != nil)
 	r.beginPaintShadow()
 	// The last frame's ops stay with the fingerprints (damage_fp.go).
@@ -988,10 +988,9 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	r.list.Background = c.Theme.BgLayout
 	r.list.RoundShapeBounds = c.Theme.RoundShapeBounds
 	r.list.IconStyle = c.Theme.Icons
+	clear(c.nextHits)
 	c.nextHits = c.nextHits[:0]
-	c.nextFocusOrder.Reset()
 	c.nextFocus = c.nextFocus[:0]
-	clear(c.owner)
 	c.runLayoutUpdates()
 	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
 	c.linkTouched()
@@ -1041,6 +1040,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	listNS += r.layoutStamp() - paintAt
 	c.fp.paintEnd = c.paintCommandCount(&r.list)
+	c.finishPaintMaps()
 	if r.measureLayout != nil {
 		*r.measureLayout += layoutNS
 	}
@@ -1117,11 +1117,6 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if n.hit {
 		c.nextHits = append(c.nextHits, hit{id: n.id, label: n.label, rect: c.screenRect(vis), layer: layer, cursor: n.cursor, blocks: n.blocks})
 		if n.focus {
-			if n.noTab {
-				c.nextFocusOrder.AddNoTab(n.id)
-			} else {
-				c.nextFocusOrder.Add(n.id)
-			}
 			c.nextFocus = append(c.nextFocus, focusEntry{id: n.id, layer: layer, tab: !n.noTab})
 		}
 	}
@@ -1138,7 +1133,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		sx, sy = s.frame(r.Size(), n.ln.Content)
 		sv := c.screenRect(vis)
 		c.nextHits = append(c.nextHits, hit{id: n.id ^ scrollTag, rect: sv, layer: layer})
-		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: len(c.nextHits) - 1})
+		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: c.nextHitCount() - 1})
 	}
 	ti := len(c.scrollTargets) - 1
 	c.fp.cur[fi].a1 = int32(c.paintCommandCount(l))
@@ -1163,7 +1158,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	c.fp.parent = parent
 	c.fp.cur[fi].b0 = int32(c.paintCommandCount(l))
 	if n.scroll != nil {
-		c.scrollTargets[ti].to = len(c.nextHits)
+		c.scrollTargets[ti].to = c.nextHitCount()
 	}
 	c.closeRegion(region)
 	if clipped {
@@ -1234,11 +1229,6 @@ func (c *Context) screenRect(r geom.Rect) geom.Rect {
 // the pointer cannot reach them), as paintNode would if they were seen.
 func (c *Context) keepFocusables(n *node, layer int) {
 	if n.hit && n.focus {
-		if n.noTab {
-			c.nextFocusOrder.AddNoTab(n.id)
-		} else {
-			c.nextFocusOrder.Add(n.id)
-		}
 		c.nextFocus = append(c.nextFocus, focusEntry{id: n.id, layer: layer, tab: !n.noTab})
 	}
 	for _, k := range n.kids {
@@ -1288,10 +1278,10 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 func (r *Runner) afterFrame() {
 	c := r.c
 	r.hitScale = r.uiScale
-	c.hits, c.nextHits = c.nextHits, c.hits
+	c.hits = spliceArtifacts(c.hits, c.nextHits, c.paintSubtrees.hitRanges)
 	c.rects, c.nextRects = c.nextRects, c.rects
-	c.paintSubtrees.currentRectTail, c.paintSubtrees.nextRectTail = c.paintSubtrees.nextRectTail, c.paintSubtrees.currentRectTail
-	c.focusOrder, c.nextFocusOrder = c.nextFocusOrder, c.focusOrder
+	c.focusList = spliceArtifacts(c.focusList, c.nextFocus, c.paintSubtrees.focusRanges)
+	c.focusOrder = c.focusList
 	c.prevScroll, c.scrollTargets = c.scrollTargets, c.prevScroll[:0]
 	c.overlayLayer, c.nextOverlayLayer = c.nextOverlayLayer, c.overlayLayer
 	c.swapRegions()
@@ -1304,7 +1294,6 @@ func (r *Runner) afterFrame() {
 	}
 	c.escTop = c.escNext
 	r.updateBack() // back.go
-	c.focusList, c.nextFocus = c.nextFocus, c.focusList
 	oldFocus := c.focus
 	focusChanged := c.updateFocus()
 

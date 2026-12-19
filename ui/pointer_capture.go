@@ -98,19 +98,20 @@ func (c *Context) addRegion(n *node, vis geom.Rect, layer int) int {
 	if n.disabled {
 		return -1
 	}
-	c.ptr.next = append(c.ptr.next, ptrRegion{id: n.id, flags: n.ptr, rect: c.screenRect(vis), layer: layer, from: len(c.nextHits), to: -1})
+	c.ptr.next = append(c.ptr.next, ptrRegion{id: n.id, flags: n.ptr, rect: c.screenRect(vis), layer: layer, from: c.nextHitCount(), to: -1})
 	return len(c.ptr.next) - 1
 }
 
 func (c *Context) closeRegion(i int) {
 	if i >= 0 {
-		c.ptr.next[i].to = len(c.nextHits)
+		c.ptr.next[i].to = c.nextHitCount()
 	}
 }
 
 // swapRegions makes this frame's regions current (after paint).
 func (c *Context) swapRegions() {
-	c.ptr.regions, c.ptr.next = c.ptr.next, c.ptr.regions[:0]
+	c.ptr.regions = spliceArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges)
+	c.ptr.next = c.ptr.next[:0]
 	c.ptr.cap.keep, c.ptr.cap.keepNext = c.ptr.cap.keepNext, 0
 }
 

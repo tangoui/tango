@@ -147,18 +147,21 @@ type paintOwnerEntry struct {
 }
 
 type paintSubtrees struct {
-	recordWholeList                   bool
-	omitted                           int
-	nextRectTail, currentRectTail     uint64
-	preserveTail                      bool
-	tail, previousTail                culledPaintTail
-	tailDirty, rootArranged, cullSafe bool
-	cullScrolls                       []culledScrollInput
-	kept                              []retainedOps
-	owned, priorOwned                 bool
-	rects, priorRects                 []paintRectEntry
-	owners, priorOwners               []paintOwnerEntry
-	visited, reused                   int
+	recordWholeList                      bool
+	omitted                              int
+	hitRanges, focusRanges, regionRanges artifactRanges
+	rectRanges, ownerRanges              artifactRanges
+	rectChanges                          []paintRectChange
+	rectWritten, ownerWritten            map[ID]struct{}
+	preserveTail                         bool
+	tail, previousTail                   culledPaintTail
+	tailDirty, rootArranged, cullSafe    bool
+	cullScrolls                          []culledScrollInput
+	kept                                 []retainedOps
+	owned, priorOwned                    bool
+	rects, priorRects                    []paintRectEntry
+	owners, priorOwners                  []paintOwnerEntry
+	visited, reused                      int
 }
 
 func (s *paintSubtrees) begin(owned bool) {
@@ -170,9 +173,16 @@ func (s *paintSubtrees) begin(owned bool) {
 	clear(s.cullScrolls)
 	s.cullScrolls = s.cullScrolls[:0]
 	s.rootArranged = false
-	clear(s.priorOwners)
-	s.rects, s.priorRects = s.priorRects[:0], s.rects
-	s.owners, s.priorOwners = s.priorOwners[:0], s.owners
+	s.rects = s.rects[:0]
+	clear(s.owners)
+	s.owners = s.owners[:0]
+	s.hitRanges.reset()
+	s.focusRanges.reset()
+	s.regionRanges.reset()
+	s.rectRanges.reset()
+	s.ownerRanges.reset()
+	clear(s.rectWritten)
+	clear(s.ownerWritten)
 	s.visited, s.reused = 0, 0
 }
 
@@ -210,28 +220,42 @@ func (c *Context) recordPaintOwner(n *node) {
 
 func (c *Context) setPaintOwner(id ID, scope *rscope) {
 	c.owner[id] = scope
-	c.paintSubtrees.owners = append(c.paintSubtrees.owners, paintOwnerEntry{id, scope})
+	s := &c.paintSubtrees
+	if s.ownerWritten == nil {
+		s.ownerWritten = make(map[ID]struct{})
+	}
+	s.ownerWritten[id] = struct{}{}
+	s.owners = append(s.owners, paintOwnerEntry{id, scope})
 }
 
 func (c *Context) setPaintRect(id ID, rect geom.Rect) {
-	c.nextRects[id] = rect
-	c.paintSubtrees.rects = append(c.paintSubtrees.rects, paintRectEntry{id, rect})
+	s := &c.paintSubtrees
+	if s.rectWritten == nil {
+		s.rectWritten = make(map[ID]struct{})
+	}
+	s.rectWritten[id] = struct{}{}
+	entry := paintRectEntry{id, rect}
+	if old, ok := c.nextRects[id]; !ok || paintRectBits(old) != paintRectBits(rect) {
+		c.nextRects[id] = rect
+		s.rectChanges = append(s.rectChanges, paintRectChange{paintRectEntry: entry})
+	}
+	s.rects = append(s.rects, entry)
 }
 
 func (c *Context) paintSpanStart() paintSubtreeSpan {
 	s := &c.paintSubtrees
 	return paintSubtreeSpan{
-		hits: paintRange{lo: len(c.nextHits)}, focus: paintRange{lo: len(c.nextFocus)},
-		regions: paintRange{lo: len(c.ptr.next)}, rects: paintRange{lo: len(s.rects)},
-		owners: paintRange{lo: len(s.owners)},
+		hits: paintRange{lo: c.nextHitCount()}, focus: paintRange{lo: len(c.nextFocus) + s.focusRanges.omitted},
+		regions: paintRange{lo: len(c.ptr.next) + s.regionRanges.omitted}, rects: paintRange{lo: len(s.rects) + s.rectRanges.omitted},
+		owners: paintRange{lo: len(s.owners) + s.ownerRanges.omitted},
 	}
 }
 
 func (c *Context) closePaintSpan(span paintSubtreeSpan, n *node, record *fpNode) paintSubtreeSpan {
 	s := &c.paintSubtrees
 	span.end = int32(len(c.fp.cur))
-	span.hits.hi, span.focus.hi, span.regions.hi = len(c.nextHits), len(c.nextFocus), len(c.ptr.next)
-	span.rects.hi, span.owners.hi = len(s.rects), len(s.owners)
+	span.hits.hi, span.focus.hi, span.regions.hi = c.nextHitCount(), len(c.nextFocus)+s.focusRanges.omitted, len(c.ptr.next)+s.regionRanges.omitted
+	span.rects.hi, span.owners.hi = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 	known := n.paintKey != nil || n.paint == nil && n.paintClipped == nil && n.over == nil
 	span.reusable = known && !record.self && !record.paintEffects && n.scroll == nil && n.xf == nil && !c.paintXfOn
 	if span.reusable {
@@ -260,33 +284,26 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	}
 
 	s := &c.paintSubtrees
-	hitDelta := len(c.nextHits) - span.hits.lo
-	regionDelta := len(c.ptr.next) - span.regions.lo
-	focusDelta := len(c.nextFocus) - span.focus.lo
-	rectDelta := len(s.rects) - span.rects.lo
-	ownerDelta := len(s.owners) - span.owners.lo
+	hitDelta := c.nextHitCount() - span.hits.lo
+	regionDelta := len(c.ptr.next) + s.regionRanges.omitted - span.regions.lo
+	focusDelta := len(c.nextFocus) + s.focusRanges.omitted - span.focus.lo
+	rectDelta := len(s.rects) + s.rectRanges.omitted - span.rects.lo
+	ownerDelta := len(s.owners) + s.ownerRanges.omitted - span.owners.lo
 	opDelta := int32(c.paintCommandCount(list)) - last.a0
 	fpDelta := int32(len(c.fp.cur)) - index.index
 	c.appendKeptOps(list, last.a0, last.b1)
-	c.nextHits = append(c.nextHits, c.hits[span.hits.lo:span.hits.hi]...)
-	for _, entry := range c.focusList[span.focus.lo:span.focus.hi] {
-		if entry.tab {
-			c.nextFocusOrder.Add(entry.id)
-		} else {
-			c.nextFocusOrder.AddNoTab(entry.id)
+	s.hitRanges.keep(len(c.nextHits), span.hits)
+	s.focusRanges.keep(len(c.nextFocus), span.focus)
+	if hitDelta == 0 {
+		s.regionRanges.keep(len(c.ptr.next), span.regions)
+	} else {
+		for _, region := range c.ptr.regions[span.regions.lo:span.regions.hi] {
+			region.from, region.to = region.from+hitDelta, region.to+hitDelta
+			c.ptr.next = append(c.ptr.next, region)
 		}
-		c.nextFocus = append(c.nextFocus, entry)
 	}
-	for _, region := range c.ptr.regions[span.regions.lo:span.regions.hi] {
-		region.from, region.to = region.from+hitDelta, region.to+hitDelta
-		c.ptr.next = append(c.ptr.next, region)
-	}
-	for _, entry := range s.priorRects[span.rects.lo:span.rects.hi] {
-		c.setPaintRect(entry.id, entry.rect)
-	}
-	for _, entry := range s.priorOwners[span.owners.lo:span.owners.hi] {
-		c.setPaintOwner(entry.id, entry.scope)
-	}
+	s.rectRanges.keep(len(s.rects), span.rects)
+	s.ownerRanges.keep(len(s.owners), span.owners)
 	for i := index.index; i < span.end; i++ {
 		rec := c.fp.prev[i]
 		rec.sh, rec.shKids = -1, -1
@@ -318,8 +335,6 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 // A frame need only replay their semantic rects and owners while their layout
 // and scroll translations stay the same.
 type culledPaintTail struct {
-	id            uint64
-	semantic      []paintRectEntry
 	root          *node
 	geometry      paintGeometry
 	first, count  int
@@ -331,7 +346,7 @@ type culledPaintTail struct {
 func (t culledPaintTail) empty() culledPaintTail {
 	clear(t.members)
 	clear(t.scrolls)
-	return culledPaintTail{members: t.members, scrolls: t.scrolls[:0], semantic: t.semantic[:0]}
+	return culledPaintTail{members: t.members, scrolls: t.scrolls[:0]}
 }
 
 type culledScrollInput struct {
@@ -352,18 +367,12 @@ func (c *Context) paintRootChildren(l *paint.List, n *node, ox, oy float32, clip
 	end := len(n.kids)
 	if canReuse {
 		end = prev.first
-	} else if s.preserveTail {
-		// The solver or a touched node invalidated the preserved suffix.
-		// The root itself has already recorded its rectangle.
-		for _, entry := range prev.semantic {
-			delete(c.nextRects, entry.id)
-		}
 	}
 	tail := &s.tail
 	tail.root, tail.first, tail.count, tail.geometry = n, end, len(n.kids), n.paintGeometry
 	for i := range end {
 		child := n.kids[i]
-		rects, owners := len(s.rects), len(s.owners)
+		rects, owners := len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 		s.cullSafe = false
 		s.cullScrolls = s.cullScrolls[:0]
 		c.paintNode(l, child, ox, oy, clip, layer)
@@ -388,28 +397,13 @@ func (c *Context) paintRootChildren(l *paint.List, n *node, ox, oy float32, clip
 		tail.scrolls = append(tail.scrolls, s.cullScrolls...)
 	}
 	if canReuse {
-		tail.rects.lo, tail.owners.lo = len(s.rects), len(s.owners)
-		// The membership and inputs are unchanged. Pass the backing
-		// stores forward without growing or walking the sibling run.
+		tail.rects.lo, tail.owners.lo = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 		tail.members, prev.members = prev.members, tail.members
 		tail.scrolls, prev.scrolls = prev.scrolls, tail.scrolls
-		tail.id = prev.id
-		tail.semantic, prev.semantic = prev.semantic, tail.semantic
-		if !s.preserveTail {
-			for _, entry := range tail.semantic {
-				c.nextRects[entry.id] = entry.rect
-			}
-		}
-		for _, entry := range s.priorOwners[prev.owners.lo:prev.owners.hi] {
-			c.setPaintOwner(entry.id, entry.scope)
-		}
-	} else if tail.first < tail.count {
-		tail.id = c.paintEpoch
-		tail.semantic = append(tail.semantic[:0], s.rects[tail.rects.lo:]...)
-		s.rects = s.rects[:tail.rects.lo]
+		s.rectRanges.keep(len(s.rects), prev.rects)
+		s.ownerRanges.keep(len(s.owners), prev.owners)
 	}
-	tail.owners.hi = len(s.owners)
-	s.nextRectTail = tail.id
+	tail.rects.hi, tail.owners.hi = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 }
 
 func (c *Context) canRetainCulledTail(root *node) bool {
@@ -427,22 +421,4 @@ func (c *Context) canRetainCulledTail(root *node) bool {
 		}
 	}
 	return true
-}
-
-// The two frame maps can each retain an identical culled suffix. Delete only
-// the stale visible entries once both have been filled with that suffix.
-func (c *Context) beginPaintRectMap(full bool) {
-	s := &c.paintSubtrees
-	tail := &s.tail
-	s.preserveTail = !full && tail.id != 0 && tail.id == s.nextRectTail &&
-		len(c.layoutUpdates) == 0 && len(c.layoutAfters) == 0 && len(c.overlays) == 0 &&
-		tail.geometry.rect.Size() == c.size
-	s.nextRectTail = 0
-	if !s.preserveTail {
-		clear(c.nextRects)
-		return
-	}
-	for _, entry := range s.priorRects {
-		delete(c.nextRects, entry.id)
-	}
 }

@@ -328,7 +328,7 @@ func (w *BubbleListW) build() {
 	w.sb.n.over = func(l *paint.List, r geom.Rect) {
 		w.paintScrollbars(l, r)
 		for _, row := range rows {
-			if now, laidOut := c.nextRects[row.id]; laidOut {
+			if now, laidOut := c.recordedPaintRect(row.id); laidOut {
 				old, measured := st.h[row.key]
 				if heights != nil {
 					old, measured = heights.measured[row.key]
