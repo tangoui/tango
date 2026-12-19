@@ -127,6 +127,20 @@ func clamp(v, lo, hi float32) float32 {
 // measure returns the border-box size of n. cw/ch are the available sizes;
 // fw/fh force the size on that axis to exactly cw/ch.
 func (g pass) measure(n *Node, cw, ch float32, fw, fh bool) geom.Size {
+	// Definite dimensions are independent of child measurements.
+	// Only retain constraints whose result can change on a dirty subtree.
+	if fw && fh {
+		return geom.Size{W: cw, H: ch}
+	}
+	if (fw || n.Width > 0) && (fh || n.Height > 0) {
+		if !fw {
+			cw = clamp(n.Width, n.MinW, n.MaxW)
+		}
+		if !fh {
+			ch = clamp(n.Height, n.MinH, n.MaxH)
+		}
+		return geom.Size{W: cw, H: ch}
+	}
 	if g != incrementalPass && n.gen != uint32(g) {
 		n.gen = uint32(g)
 		n.nmemo = 0

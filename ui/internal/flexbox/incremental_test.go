@@ -136,7 +136,7 @@ func TestBoundaryParentFieldForcesParent(t *testing.T) {
 }
 
 func TestMemoOverflowIsNotBoundary(t *testing.T) {
-	root, _, _ := boundaryRows(true)
+	root, _, _ := boundaryRows(false)
 	Solve(root, 100, 2500)
 	row := root.Children[23]
 	g := pass(row.gen)

@@ -46,11 +46,6 @@ func settle(n *Node) bool {
 	changed := !n.arranged
 	for i := 0; i < int(n.nmemo); i++ {
 		m := n.memoAt(i)
-		// Forced axes ignore style and content. The shortcut applies to
-		// each constraint independently, including intrinsic queries.
-		if m.fw && m.fh {
-			continue
-		}
 		out := incrementalPass.measureUncached(n, m.cw, m.ch, m.fw, m.fh)
 		changed = changed || !sameSize(out, m.out)
 		m.out = out

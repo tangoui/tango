@@ -237,6 +237,7 @@ func TestIncrementalBenchmarkFixture(t *testing.T) {
 
 func TestMemoOverflowAfterResizeConservativelyPropagates(t *testing.T) {
 	f := newLayoutFixture(10000)
+	f.block.AlignSelf = layout.AlignStart
 	Solve(f.root, 640, 480)
 	for w := float32(641); w <= 648; w++ {
 		SolveIncremental(f.root, w, 480)
