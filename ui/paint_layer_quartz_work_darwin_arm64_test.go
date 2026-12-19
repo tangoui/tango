@@ -1,0 +1,63 @@
+//go:build darwin && !ios && arm64
+
+package ui
+
+import (
+	"reflect"
+	"runtime"
+	"testing"
+
+	"github.com/ebitengine/purego"
+	"github.com/ebitengine/purego/objc"
+	"github.com/tangoui/tango/internal/render/quartz"
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
+)
+
+func TestQuartzScrollLayerWorkIsIndependentOfContent(t *testing.T) {
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	t.Setenv("TANGO_PAINT_SHADOW", "0")
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := purego.Dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer purego.Dlclose(lib)
+	var expected [32]int64
+	for index, height := range []int{10000, 100000, 1000000} {
+		root := objc.ID(objc.GetClass("CALayer")).Send(objc.RegisterName("new"))
+		renderer, _, err := quartz.NewPresenter(uintptr(root))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := layerWorkRunner(t, height, renderer)
+		total := int64(0)
+		for frame := range expected {
+			r.HandleEvent(input.Scroll{Pos: geom.Pt(60, 60), DY: 40})
+			if err := r.Frame(); err != nil {
+				t.Fatal(err)
+			}
+			value := reflect.ValueOf(renderer).Elem()
+			got := value.FieldByName("layerWrites").Int()
+			if got == 0 {
+				t.Fatal("no CALayer property writes on scroll frame")
+			}
+			if index == 0 {
+				expected[frame] = got
+			}
+			if got != expected[frame] {
+				nodes := value.FieldByName("nodes")
+				for i := 0; i < nodes.Len(); i++ {
+					n := nodes.Index(i).Elem()
+					t.Logf("node %d kind=%d frame=%v parent=%q", i, n.FieldByName("kind").Uint(), n.FieldByName("frame"), n.FieldByName("parent").String())
+				}
+				t.Fatalf("height %d frame %d writes=%d want %d", height, frame, got, expected[frame])
+			}
+			total += got
+		}
+		t.Logf("height=%d CALayer properties=%d frame0=%d", height, total, expected[0])
+		r.Close()
+		root.Send(objc.RegisterName("release"))
+	}
+}

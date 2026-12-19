@@ -23,7 +23,7 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		return false, r.Render(l, size, scale)
 	}
 
-	r.repaintPixels = 0
+	r.repaintPixels, r.repaintCommands = 0, 0
 	r.animationReplayOps = 0
 	r.prepare(scale)
 	original := l
@@ -81,6 +81,7 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 
 func (r *CPU) drawFrame(l *List, dst *image.RGBA) {
 	r.repaintPixels += dst.Rect.Dx() * dst.Rect.Dy()
+	r.repaintCommands += len(l.Ops)
 	draw.Draw(dst, dst.Rect, image.NewUniform(l.Background), image.Point{}, draw.Src)
 	r.cur, r.clip, r.frame = dst, r.img.Rect, r.img.Rect
 	r.cmask = nil

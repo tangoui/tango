@@ -20,7 +20,7 @@ type CPU struct {
 	frameScale                                                              float32
 	frameGamma                                                              float64
 	scrollLayers                                                            map[uint64]*cpuScrollLayer
-	repaintPixels                                                           int
+	repaintPixels, repaintCommands                                          int
 	animationLayers                                                         map[uint64]*cpuAnimationLayer
 	animationBudget, animationBytes, animationReplayOps, animationEvictions int
 	animationUse                                                            uint64
@@ -122,7 +122,7 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 		FlattenLayersExcept(&flat, l, nil, animationKind)
 		l = &flat
 	}
-	r.repaintPixels = 0
+	r.repaintPixels, r.repaintCommands = 0, 0
 	r.animationReplayOps = 0
 	r.drawFrame(l, r.img)
 	r.trimCaches()
