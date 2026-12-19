@@ -105,12 +105,12 @@ func TestFlattenCacheReusesUnchangedLayers(t *testing.T) {
 	}
 }
 
-func TestCPURejectsUnflattenedLayer(t *testing.T) {
+func TestCPUAcceptsUnflattenedLayer(t *testing.T) {
 	var l List
 	l.PushLayer(PushLayer{ID: 1, Viewport: geom.R(0, 0, 10, 10), Opacity: 1})
 	l.PopLayer()
-	if err := NewCPU().Render(&l, geom.Size{W: 10, H: 10}, 1); err == nil {
-		t.Fatal("CPU accepted local coordinates without flattening")
+	if err := NewCPU().Render(&l, geom.Size{W: 10, H: 10}, 1); err != nil {
+		t.Fatal(err)
 	}
 }
 

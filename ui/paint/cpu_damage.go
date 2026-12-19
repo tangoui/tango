@@ -3,6 +3,7 @@ package paint
 import (
 	"image"
 	"image/draw"
+	"slices"
 
 	"github.com/tangoui/tango/ui/geom"
 )
@@ -22,6 +23,30 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		return false, r.Render(l, size, scale)
 	}
 
+	r.repaintPixels = 0
+	r.prepare(scale)
+	original := l
+	var next map[uint64]*cpuScrollLayer
+	var flat List
+	if slices.ContainsFunc(l.Ops, isLayerOp) {
+		next = r.scanScrollLayers(l)
+		FlattenLayers(&flat, l, nil)
+		l = &flat
+	}
+	for _, op := range l.Ops {
+		switch o := op.(type) {
+		case BackdropBlur, ExternalTexture:
+			return false, r.Render(original, size, scale)
+		case Image:
+			if src, ok := o.Img.(*image.RGBA); ok && src != nil && imagePixelsOverlap(src, r.img) {
+				return false, r.Render(original, size, scale)
+			}
+		}
+	}
+	if len(next) != 0 || len(r.scrollLayers) != 0 {
+		dirty = r.shiftScrollLayers(next, dirty)
+	}
+	r.scrollLayers = next
 	var rects [16]image.Rectangle
 	n, area := 0, 0
 	for _, rect := range dirty {
@@ -30,28 +55,14 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 			continue
 		}
 		if n == len(rects) {
-			return false, r.Render(l, size, scale)
+			return false, r.Render(original, size, scale)
 		}
 		rects[n] = rect
 		n++
 		area += rect.Dx() * rect.Dy()
 	}
 	if area > r.img.Rect.Dx()*r.img.Rect.Dy()/2 {
-		return false, r.Render(l, size, scale)
-	}
-	for _, op := range l.Ops {
-		switch o := op.(type) {
-		case PushLayer, PopLayer, *PushLayer, *PopLayer:
-			return false, errUnflattenedLayer
-		case BackdropBlur, ExternalTexture:
-			// Blur reads the current target, and a texture may call back to its
-			// owner. Both need the ordinary full-frame replay.
-			return false, r.Render(l, size, scale)
-		case Image:
-			if src, ok := o.Img.(*image.RGBA); ok && src != nil && imagePixelsOverlap(src, r.img) {
-				return false, r.Render(l, size, scale)
-			}
-		}
+		return false, r.Render(original, size, scale)
 	}
 	if n == 0 {
 		return true, nil
@@ -68,6 +79,7 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 }
 
 func (r *CPU) drawFrame(l *List, dst *image.RGBA) {
+	r.repaintPixels += dst.Rect.Dx() * dst.Rect.Dy()
 	draw.Draw(dst, dst.Rect, image.NewUniform(l.Background), image.Point{}, draw.Src)
 	r.cur, r.clip, r.frame = dst, r.img.Rect, r.img.Rect
 	r.cmask = nil

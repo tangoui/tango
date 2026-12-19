@@ -13,13 +13,15 @@ import (
 
 // CPU is the pure-Go reference renderer. It is not safe for concurrent use.
 type CPU struct {
-	img        *image.RGBA
-	scale      float32
-	size       geom.Size
-	background color.NRGBA
-	frameScale float32
-	frameGamma float64
-	z          vector.Rasterizer
+	img           *image.RGBA
+	scale         float32
+	size          geom.Size
+	background    color.NRGBA
+	frameScale    float32
+	frameGamma    float64
+	scrollLayers  map[uint64]*cpuScrollLayer
+	repaintPixels int
+	z             vector.Rasterizer
 
 	stack      []layer
 	groups     []*image.RGBA // free opacity targets, bounded by groupCacheBytes
@@ -93,9 +95,6 @@ func (r *CPU) Image() *image.RGBA { return r.img }
 
 // Render rasterizes l into an internal RGBA of ceil(size*scale) pixels.
 func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
-	if slices.ContainsFunc(l.Ops, isLayerOp) {
-		return errUnflattenedLayer
-	}
 	if scale <= 0 {
 		scale = 1
 	}
@@ -109,6 +108,14 @@ func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	r.size, r.background = size, l.Background
 	r.frameScale, r.frameGamma = scale, r.TextGamma
 	r.gen++
+	r.scrollLayers = nil
+	if slices.ContainsFunc(l.Ops, isLayerOp) {
+		r.scrollLayers = r.scanScrollLayers(l)
+		var flat List
+		FlattenLayers(&flat, l, nil)
+		l = &flat
+	}
+	r.repaintPixels = 0
 	r.drawFrame(l, r.img)
 	r.trimCaches()
 	return nil

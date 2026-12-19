@@ -65,6 +65,8 @@ pkg github.com/tangoui/tango/ui/paint, method (*CPU) Render(*List, ui/geom.Size,
 pkg github.com/tangoui/tango/ui/paint, method (*CPU) RenderDamage(*List, ui/geom.Size, float32, []image.Rectangle) (bool, error)
 pkg github.com/tangoui/tango/ui/paint, method (*CPU) RenderRegion([]Op, image.Rectangle, float32) *image.RGBA
 pkg github.com/tangoui/tango/ui/paint, method (*CPU) RenderRegionInto(*image.RGBA, []Op, image.Rectangle, float32) *image.RGBA
+pkg github.com/tangoui/tango/ui/paint, method (*CPU) SupportsLayerKind(LayerKind) bool
+pkg github.com/tangoui/tango/ui/paint, method (*CPU) SupportsLayers() bool
 pkg github.com/tangoui/tango/ui/paint, method (*CPU) Trim()
 pkg github.com/tangoui/tango/ui/paint, method (*List) Add(Op)
 pkg github.com/tangoui/tango/ui/paint, method (*List) BackdropBlur(ui/geom.Rect, ui/geom.Radii, float32)

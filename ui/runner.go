@@ -397,6 +397,15 @@ func (r *Runner) wakeSignals() {
 // List returns the display list in UI logical pixels (debugging, GPU hosts).
 // FrameMetrics gives the parameters for rendering it.
 func (r *Runner) List() *paint.List {
+	// Software-rendered callers also use List to inspect absolute paint
+	// coordinates. Keep that view while the CPU consumes retained layers.
+	if r.cpu != nil {
+		return &r.list
+	}
+	return r.renderList()
+}
+
+func (r *Runner) renderList() *paint.List {
 	if r.scrollPaint.published != nil {
 		return r.scrollPaint.published
 	}
@@ -600,7 +609,7 @@ func (r *Runner) Frame() error {
 	if r.cpu != nil {
 		// A full CPU replay can still supply the pixels for a partial
 		// presentation, for example when a backdrop blur reads its source.
-		_, err = r.cpu.RenderDamage(r.List(), r.renderSize, r.renderScale, dirty)
+		_, err = r.cpu.RenderDamage(r.renderList(), r.renderSize, r.renderScale, dirty)
 	} else {
 		err = r.renderer.Render(r.List(), r.renderSize, r.renderScale)
 	}

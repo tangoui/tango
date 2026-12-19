@@ -1,7 +1,6 @@
 package paint
 
 import (
-	"errors"
 	"image/color"
 
 	"github.com/tangoui/tango/ui/geom"
@@ -272,8 +271,6 @@ func translateLayerOp(op Op, d geom.Point) Op {
 		return op
 	}
 }
-
-var errUnflattenedLayer = errors.New("paint: layer operations require FlattenLayers before CPU rendering")
 
 func isLayerOp(op Op) bool {
 	switch op.(type) {
