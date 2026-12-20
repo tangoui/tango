@@ -12,8 +12,11 @@ func FilterMembership[K comparable, V any](src ViewInput[K, V], keys *Collection
 }
 
 func newFilterWithMembership[K comparable, V any](src ViewInput[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
-	if source, ok := src.(*CollectionSource[K, V]); ok {
-		return newFilterProjection(source, pred, keys, member)
+	switch source := src.(type) {
+	case *CollectionSource[K, V]:
+		return newFilterProjection(src, source, pred, keys, member)
+	case collectionFilter[K, V]:
+		return newFilterProjection(src, source.source, pred, keys, member)
 	}
 	return newOperator(src, func() transformer[K, V, K, V] {
 		var mask filterMask
@@ -145,8 +148,8 @@ func newFilterWithMembership[K comparable, V any](src ViewInput[K, V], pred func
 	})
 }
 
-// Each block records up to 64 upstream positions. Weighted ranks count both
-// upstream rows and selected rows in one traversal.
+// A block records up to 64 bits, or a longer run of unselected positions.
+// Weighted ranks count upstream rows and selected rows in one traversal.
 type maskBlock struct {
 	bits uint64
 	size int32
@@ -212,6 +215,15 @@ func (m *filterMask) insert(at int, selected bool) int {
 		off++
 	}
 	b := t.nodes[i].item
+	if b.size > 64 {
+		if selected {
+			m.selectInEmptyRun(i, off, int(b.size)+1)
+		} else {
+			b.size++
+			m.replace(i, b)
+		}
+		return rank
+	}
 	if b.size == 64 {
 		if last {
 			t.insert(t.size(t.root), maskBlock{bits: bit, size: 1})
@@ -254,6 +266,12 @@ func (m *filterMask) remove(at int) bool {
 func (m *filterMask) set(at int, selected bool) int {
 	i, off, rank := m.locate(at)
 	b := m.tree.nodes[i].item
+	if b.size > 64 {
+		if selected {
+			m.selectInEmptyRun(i, off, int(b.size))
+		}
+		return rank
+	}
 	rank += bits.OnesCount64(b.bits & (uint64(1)<<off - 1))
 	if selected {
 		b.bits |= uint64(1) << off
@@ -262,4 +280,23 @@ func (m *filterMask) set(at int, selected bool) int {
 	}
 	m.replace(i, b)
 	return rank
+}
+
+// selectInEmptyRun preserves the empty prefix and suffix around a new bit.
+func (m *filterMask) selectInEmptyRun(i int32, offset, size int) {
+	t := &m.tree
+	at := t.rank(i)
+	start := offset - offset%64
+	width := min(64, size-start)
+	selected := maskBlock{bits: uint64(1) << (offset - start), size: int32(width)}
+	if start == 0 {
+		m.replace(i, selected)
+	} else {
+		m.replace(i, maskBlock{size: int32(start)})
+		at++
+		t.insert(at, selected)
+	}
+	if tail := size - start - width; tail != 0 {
+		t.insert(at+1, maskBlock{size: int32(tail)})
+	}
 }

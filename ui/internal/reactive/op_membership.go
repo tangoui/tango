@@ -9,9 +9,17 @@ type filterProjection[K comparable, V any] struct {
 	in   Snapshot[K, V]
 }
 
-func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
-	return newOperator(src, func() transformer[K, V, K, V] {
+type collectionFilter[K comparable, V any] struct {
+	ViewInput[K, V]
+	source *CollectionSource[K, V]
+}
+
+func newFilterProjection[K comparable, V any](src ViewInput[K, V], source *CollectionSource[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
+	_, direct := src.(*CollectionSource[K, V])
+	input := newOperator(src, func() transformer[K, V, K, V] {
 		view := &filterProjection[K, V]{}
+		var sourceCursor *Cursor[K]
+		var sourceEdits []Change[K]
 		var cursor *Cursor[K]
 		var members Snapshot[K, struct{}]
 		var membershipEdits []Change[K]
@@ -28,8 +36,22 @@ func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred 
 		return transformer[K, V, K, V]{
 			clearKeys: deps.clear,
 			poll: func(g *Graph) (bool, bool) {
+				var changed, rebuilt bool
+				if !direct {
+					if sourceCursor == nil {
+						sourceCursor = source.NewCursor(g)
+					}
+					sourceEdits, rebuilt = sourceCursor.NextOrder()
+					changed = len(sourceEdits) != 0
+					for _, edit := range sourceEdits {
+						if edit.Kind == Reset {
+							rebuilt = true
+							break
+						}
+					}
+				}
 				if keys == nil {
-					return false, false
+					return changed, rebuilt
 				}
 				if cursor == nil {
 					cursor = keys.NewCursor(g)
@@ -42,37 +64,68 @@ func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred 
 						return true, true
 					}
 				}
-				return len(membershipEdits) != 0, reset
+				return changed || len(membershipEdits) != 0, rebuilt || reset
 			},
 			close: func() {
+				if sourceCursor != nil {
+					sourceCursor.Close()
+				}
 				if cursor != nil {
 					cursor.Close()
 				}
 			},
-			build: func(g *Graph, _ viewReader[K, V], out *opStore[K, V]) {
-				in := src.View(g)
-				blocks := make([]maskBlock, (in.Len()+63)/64)
-				in.Range(0, in.Len(), func(i int, key K, value V) bool {
-					block := &blocks[i/64]
-					block.size++
-					if selected(g, key, value) {
-						block.bits |= uint64(1) << (i % 64)
+			build: func(g *Graph, in viewReader[K, V], out *opStore[K, V]) {
+				snapshot := source.View(g)
+				var blocks []maskBlock
+				if direct {
+					blocks = make([]maskBlock, (snapshot.Len()+63)/64)
+					in.Range(0, in.Len(), func(i int, key K, value V) bool {
+						block := &blocks[i/64]
+						block.size++
+						if selected(g, key, value) {
+							block.bits |= uint64(1) << (i % 64)
+						}
+						return true
+					})
+				} else {
+					parent := in.(*filterProjection[K, V])
+					end := 0
+					parent.rangeSelected(0, parent.Len(), func(_, i int, key K, value V) bool {
+						if !selected(g, key, value) {
+							return true
+						}
+						start := i - i%64
+						if i >= end {
+							if start > end {
+								blocks = append(blocks, maskBlock{size: int32(start - end)})
+							}
+							end = min(start+64, snapshot.Len())
+							blocks = append(blocks, maskBlock{size: int32(end - start)})
+						}
+						blocks[len(blocks)-1].bits |= uint64(1) << (i - start)
+						return true
+					})
+					if end < snapshot.Len() {
+						blocks = append(blocks, maskBlock{size: int32(snapshot.Len() - end)})
 					}
-					return true
-				})
+				}
 				view.mask.tree.measure = maskBlock.weight
 				view.mask.tree.load(blocks)
-				view.in = in
+				view.in = snapshot
 				out.projection = view
 			},
-			apply: func(g *Graph, _ viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
-				in := src.View(g)
-				view.in = in
+			apply: func(g *Graph, in viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
+				snapshot := source.View(g)
+				view.in = snapshot
+				structural := edits
+				if !direct {
+					structural = sourceEdits
+				}
 				mask := &view.mask
-				keep := cacheEditValues(len(edits), func(k K, v V) bool {
+				keep := cacheEditValues(len(edits)+len(membershipEdits)+len(sourceEdits), func(k K, v V) bool {
 					return selected(g, k, v)
 				})
-				for _, edit := range edits {
+				for _, edit := range structural {
 					switch edit.Kind {
 					case Inserted:
 						value, present := in.Get(edit.Key)
@@ -100,13 +153,13 @@ func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred 
 					}
 				}
 				reselect := func(key K, updated bool) {
-					i := in.IndexOf(key)
+					i := snapshot.IndexOf(key)
 					if i < 0 {
 						return
 					}
-					value, _ := in.Get(key)
+					value, present := in.Get(key)
 					at, before := mask.rank(i)
-					after := keep(key, value)
+					after := present && keep(key, value)
 					switch {
 					case before && after:
 						if updated {
@@ -121,8 +174,16 @@ func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred 
 					}
 				}
 				for _, edit := range edits {
-					if edit.Kind == Updated {
+					switch {
+					case edit.Kind == Updated:
 						reselect(edit.Key, true)
+					case !direct && (edit.Kind == Inserted || edit.Kind == Removed):
+						// A parent predicate can change membership without
+						// editing the source order.
+						if _, present := in.Get(edit.Key); !present {
+							deps.forget(g, edit.Key)
+						}
+						reselect(edit.Key, false)
 					}
 				}
 				for _, edit := range membershipEdits {
@@ -138,6 +199,7 @@ func newFilterProjection[K comparable, V any](src *CollectionSource[K, V], pred 
 			},
 		}
 	})
+	return collectionFilter[K, V]{ViewInput: input, source: source}
 }
 
 func (v *filterProjection[K, V]) Len() int {
@@ -203,6 +265,13 @@ func (v *filterProjection[K, V]) IndexOf(key K) int {
 }
 
 func (v *filterProjection[K, V]) Range(from, to int, fn func(int, K, V) bool) {
+	v.rangeSelected(from, to, func(at, _ int, key K, value V) bool {
+		return fn(at, key, value)
+	})
+}
+
+// rangeSelected includes each selected row's position in the collection.
+func (v *filterProjection[K, V]) rangeSelected(from, to int, fn func(int, int, K, V) bool) {
 	if from < 0 || to < from || to > v.Len() {
 		panic("reactive: bad view range")
 	}
@@ -215,8 +284,9 @@ func (v *filterProjection[K, V]) Range(from, to int, fn func(int, K, V) bool) {
 	// positions directly when iteration would visit many more rows.
 	if (last-first)/(to-from) >= 8 {
 		for at := from; at < to; at++ {
-			key, value := v.At(at)
-			if !fn(at, key, value) {
+			i, _, _ := v.sourcePosition(at)
+			key, value := v.in.At(i)
+			if !fn(at, i, key, value) {
 				break
 			}
 		}
@@ -227,7 +297,7 @@ func (v *filterProjection[K, V]) Range(from, to int, fn func(int, K, V) bool) {
 	v.in.Range(first, last+1, func(i int, key K, value V) bool {
 		n := &t.nodes[block]
 		if n.item.bits&(uint64(1)<<offset) != 0 {
-			if !fn(at, key, value) {
+			if !fn(at, i, key, value) {
 				return false
 			}
 			at++
