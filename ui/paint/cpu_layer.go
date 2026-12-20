@@ -245,7 +245,15 @@ func addScrollRect(rects []image.Rectangle, rect image.Rectangle) []image.Rectan
 
 // distinctScrollRects makes a non-overlapping union for replay and accounting.
 func distinctScrollRects(rects []image.Rectangle, frame image.Rectangle) []image.Rectangle {
+	return partitionScrollDamage(rects, frame, false)
+}
+
+// A bounded result can stop at a prefix that already requires a full
+// replay. Later input only adds disjoint pieces to the union.
+func partitionScrollDamage(rects []image.Rectangle, frame image.Rectangle, bounded bool) []image.Rectangle {
 	var out []image.Rectangle
+	var pixels int
+	pixelLimit := cpuDamagePixelLimit(frame)
 	for _, rect := range rects {
 		rect = rect.Intersect(frame)
 		if rect.Empty() {
@@ -263,6 +271,14 @@ func distinctScrollRects(rects []image.Rectangle, frame image.Rectangle) []image
 			}
 		}
 		out = append(out, pieces...)
+		if bounded {
+			for _, piece := range pieces {
+				pixels += piece.Dx() * piece.Dy()
+			}
+			if len(out) > cpuDamageRectLimit || pixels > pixelLimit {
+				break
+			}
+		}
 	}
 	return out
 }
@@ -305,5 +321,5 @@ func (r *CPU) shiftScrollLayers(next map[uint64]*cpuScrollLayer, dirty []image.R
 			dirty = addScrollRect(dirty, rect.Add(delta).Intersect(layer.view))
 		}
 	}
-	return distinctScrollRects(dirty, r.img.Rect)
+	return partitionScrollDamage(dirty, r.img.Rect, true)
 }

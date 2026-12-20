@@ -8,6 +8,8 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 )
 
+const cpuDamageRectLimit = 16
+
 // RenderDamage updates the existing frame by replaying the list within the
 // supplied device-pixel rectangles. The caller must cover all changed pixels,
 // including ScrollRegion destinations. Nil requests a full render. An empty,
@@ -41,7 +43,7 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		dirty = r.shiftScrollLayers(next, dirty)
 	}
 	r.scrollLayers = next
-	var rects [16]image.Rectangle
+	var rects [cpuDamageRectLimit]image.Rectangle
 	n, area := 0, 0
 	for _, rect := range dirty {
 		rect = rect.Intersect(r.img.Rect)
@@ -55,7 +57,7 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 		n++
 		area += rect.Dx() * rect.Dy()
 	}
-	if area > r.img.Rect.Dx()*r.img.Rect.Dy()/2 {
+	if area > cpuDamagePixelLimit(r.img.Rect) {
 		return false, r.Render(original, size, scale)
 	}
 	// For an ordinary list keep the inexpensive damage-area rejection ahead
@@ -82,6 +84,10 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	r.cur = r.img
 	r.trimCaches()
 	return true, nil
+}
+
+func cpuDamagePixelLimit(frame image.Rectangle) int {
+	return frame.Dx() * frame.Dy() / 2
 }
 
 func (r *CPU) requiresFullReplay(l *List) bool {
