@@ -29,6 +29,90 @@ func (m RefMap[K, V]) Get(k K) (V, bool)          { return m.data.get(k) }
 func (m RefMap[K, V]) Set(k *K, v V) RefMap[K, V] { m.data = m.data.set(k, v, nil); return m }
 func (m RefMap[K, V]) Delete(k *K) RefMap[K, V]   { m.data = m.data.delete(k, nil); return m }
 
+// BuildRefMap partitions immutable keys into exact-size buckets. It reports
+// whether every key was unique.
+func BuildRefMap[K comparable, V any](size int, fill func(func(*K, V))) (RefMap[K, V], bool) {
+	rows := make([]hashedBinding[K, V], 0, size)
+	fill(func(k *K, v V) {
+		rows = append(rows, hashedBinding[K, V]{binding[*K, V]{k, v}, maphash.Comparable(hashSeed, *k)})
+	})
+	root, unique := buildRefNode(rows, make([]hashedBinding[K, V], len(rows)), 0)
+	if !unique {
+		return RefMap[K, V]{}, false
+	}
+	return RefMap[K, V]{data: hashMap[K, *K, V, referenceKey[K]]{root: root, size: len(rows)}}, true
+}
+
+type hashedBinding[K comparable, V any] struct {
+	entry binding[*K, V]
+	hash  uint64
+}
+
+func buildRefNode[K comparable, V any](rows, scratch []hashedBinding[K, V], shift uint) (*hashNode[*K, V], bool) {
+	if len(rows) == 0 {
+		return nil, true
+	}
+	node := &hashNode[*K, V]{}
+	if shift == 64 {
+		seen := make(map[K]struct{}, len(rows))
+		node.entries = make([]binding[*K, V], len(rows))
+		for i, row := range rows {
+			key := *row.entry.key
+			if _, ok := seen[key]; ok {
+				return nil, false
+			}
+			seen[key] = struct{}{}
+			node.entries[i] = row.entry
+		}
+		return node, true
+	}
+	var counts, offsets [16]int
+	for _, row := range rows {
+		counts[(row.hash>>shift)&15]++
+	}
+	total, small, children := 0, 0, 0
+	for i, count := range counts {
+		offsets[i] = total
+		total += count
+		if count <= bucketSize {
+			small += count
+		} else {
+			children++
+			node.bitmap |= 1 << i
+		}
+		node.ends[i] = uint16(small)
+	}
+	node.entries = make([]binding[*K, V], 0, small)
+	node.children = make([]*hashNode[*K, V], 0, children)
+	for _, row := range rows {
+		slot := (row.hash >> shift) & 15
+		scratch[offsets[slot]] = row
+		offsets[slot]++
+	}
+	for i, count := range counts {
+		end := offsets[i]
+		start := end - count
+		if count > bucketSize {
+			child, unique := buildRefNode(scratch[start:end], rows[start:end], shift+4)
+			if !unique {
+				return nil, false
+			}
+			node.children = append(node.children, child)
+			continue
+		}
+		startOfBucket := len(node.entries)
+		for _, row := range scratch[start:end] {
+			for _, previous := range node.entries[startOfBucket:] {
+				if *previous.key == *row.entry.key {
+					return nil, false
+				}
+			}
+			node.entries = append(node.entries, row.entry)
+		}
+	}
+	return node, true
+}
+
 type directKey[K comparable] struct{}
 
 func (directKey[K]) key(k K) K { return k }

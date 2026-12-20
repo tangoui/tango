@@ -80,6 +80,9 @@ type CollectionSource[K comparable, V any] struct {
 	subs    []*collectionMirror[K, V]
 }
 
+// Single-page indexes use the editor to avoid the bulk partition buffers.
+const bulkIndexThreshold = 256
+
 func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
 	if len(keys) != len(values) {
 		panic("reactive: collection keys and values have different lengths")
@@ -92,6 +95,15 @@ func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
 		items[i] = collectionItem[K, V]{value: values[i], key: new(k)}
 	}
 	seq := pcoll.NewOrder(items)
+	if len(keys) >= bulkIndexThreshold {
+		index, unique := pcoll.BuildRefMap(len(keys), func(add func(*K, pcoll.LeafID)) {
+			seq.RangeLeaves(func(item collectionItem[K, V], leaf pcoll.LeafID) { add(item.key, leaf) })
+		})
+		if !unique {
+			panic("reactive: duplicate collection key")
+		}
+		return Snapshot[K, V]{seq: seq, index: index}
+	}
 	var empty pcoll.RefMap[K, pcoll.LeafID]
 	index := empty.Edit()
 	seq.RangeLeaves(func(item collectionItem[K, V], leaf pcoll.LeafID) { index.Set(item.key, leaf) })

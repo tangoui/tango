@@ -161,3 +161,36 @@ func TestCollectionLogCompaction(t *testing.T) {
 		t.Fatal(c, reset)
 	}
 }
+
+func TestBulkResetRejectsDuplicatesAndRetainsSnapshots(t *testing.T) {
+	const n = 1024
+	keys, values := make([]int, n), make([]int, n)
+	for i := range n {
+		keys[i], values[i] = i, i*2
+	}
+	src := NewCollectionSource(keys, values)
+	original := src.Latest()
+	keys[n-1] = keys[0]
+	func() {
+		defer func() {
+			if recover() != "reactive: duplicate collection key" {
+				t.Fatal("bulk Reset must reject duplicate keys")
+			}
+		}()
+		src.Reset(keys, values)
+	}()
+	if got := src.Latest(); got.version != original.version || got.Len() != n {
+		t.Fatalf("failed Reset published version %d with %d entries", got.version, got.Len())
+	}
+	keys[n-1] = n
+	values[n-1] = n * 2
+	src.Reset(keys, values)
+	src.Move(n, 0)
+	src.Update(n, -1)
+	if k, v := src.Latest().At(0); k != n || v != -1 {
+		t.Fatalf("after bulk Reset and edits, first row = (%d, %d)", k, v)
+	}
+	if k, v := original.At(n - 1); k != n-1 || v != (n-1)*2 {
+		t.Fatalf("original last row = (%d, %d)", k, v)
+	}
+}
