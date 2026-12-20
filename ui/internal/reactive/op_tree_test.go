@@ -146,3 +146,38 @@ func TestChildrenReportsCycleReplacingAnotherInBatch(t *testing.T) {
 		t.Fatalf("reports = %d, want 2", reports)
 	}
 }
+
+func TestChildrenIndexSurvivesArenaGrowthAndReuse(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	src := NewCollectionSource([]int{1, 2, 3}, []int{0, 1, 2})
+	tree := newChildren(src, testParent, nil)
+	g.NewObserver(0, func() { ReadLen(g, tree.Roots()) }).Run()
+
+	// Growing the order arena relocates its backing storage. Preferred paths
+	// and wanted-parent lists must still resolve through the same row IDs.
+	for k := 4; k <= 512; k++ {
+		src.Insert(-1, k, k-1)
+	}
+	g.Drain()
+
+	// Recycle an ID whose former node had both an incoming and outgoing link.
+	src.Remove(2)
+	src.Insert(-1, 513, 512)
+	g.Drain()
+	if got := snapshotEntries(tree.Roots().resolve(g).view()); !slices.Equal(got, []testEntry[int]{{1, 0}, {3, 2}}) {
+		t.Fatalf("roots after deleting parent = %v", got)
+	}
+	if got := snapshotEntries(tree.ChildrenOf(512).resolve(g).view()); !slices.Equal(got, []testEntry[int]{{513, 512}}) {
+		t.Fatalf("children after recycling row = %v", got)
+	}
+
+	src.Insert(1, 2, 1)
+	g.Drain()
+	if got := snapshotEntries(tree.ChildrenOf(2).resolve(g).view()); !slices.Equal(got, []testEntry[int]{{3, 2}}) {
+		t.Fatalf("children after reinserting parent = %v", got)
+	}
+	if got := snapshotEntries(tree.Roots().resolve(g).view()); !slices.Equal(got, []testEntry[int]{{1, 0}}) {
+		t.Fatalf("roots = %v", got)
+	}
+}

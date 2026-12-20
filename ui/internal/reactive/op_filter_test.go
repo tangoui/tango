@@ -92,3 +92,78 @@ func TestOrderCursorAdvancesThroughValueOnlyRounds(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterChainRandom(t *testing.T) {
+	checkOperatorRandom(t, 10000, func(src ViewInput[int, int]) ViewInput[int, int] {
+		first := Filter(src, func(_ *Graph, k, v int) bool { return (k^v)&1 == 0 })
+		return Filter(first, func(_ *Graph, _, v int) bool { return v%3 != 0 })
+	}, func(rows []testEntry[int]) []testEntry[int] {
+		result := rows[:0]
+		for _, row := range rows {
+			if (row.key^row.val)&1 == 0 && row.val%3 != 0 {
+				result = append(result, row)
+			}
+		}
+		return result
+	})
+}
+
+func TestFilterChainShiftsUnselectedSourcePositions(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	src := NewCollectionSource([]int{1, 2, 3, 4}, []int{10, 20, 30, 40})
+	first := Filter(src, func(_ *Graph, k, _ int) bool { return k%2 != 0 })
+	next := Filter(first, func(_ *Graph, _, v int) bool { return v >= 30 })
+	observer := g.NewObserver(0, func() { ReadIndexOf(g, next, 3) })
+	observer.Run()
+	src.Insert(0, 6, 60)
+	g.Post(observer.Dispose)
+	g.Drain()
+	if k, v := ReadAt(g, next, 0); k != 3 || v != 30 {
+		t.Fatalf("row after position shift = (%d, %d)", k, v)
+	}
+	src.Update(1, 50)
+	g.Drain()
+	if k, v := ReadAt(g, next, 0); k != 1 || v != 50 {
+		t.Fatalf("updated selected row = (%d, %d)", k, v)
+	}
+}
+
+func TestFilterChainAcrossSparseRuns(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	keys, values := make([]int, 2000), make([]int, 2000)
+	for i := range keys {
+		keys[i] = i
+	}
+	values[100], values[1900] = 1, 1
+	src := NewCollectionSource(keys, values)
+	first := Filter(src, func(_ *Graph, _, v int) bool { return v > 0 })
+	next := Filter(first, func(_ *Graph, _, v int) bool { return v%2 == 1 })
+	g.NewObserver(0, func() { ReadLen(g, next) }).Run()
+	check := func(want ...testEntry[int]) {
+		t.Helper()
+		g.Drain()
+		view := next.resolve(g).view()
+		if got := snapshotEntries(view); !slices.Equal(got, want) {
+			t.Fatalf("rows = %v, want %v", got, want)
+		}
+		for i, row := range want {
+			if got := view.IndexOf(row.key); got != i {
+				t.Errorf("index of %d = %d, want %d", row.key, got, i)
+			}
+		}
+	}
+	check(testEntry[int]{100, 1}, testEntry[int]{1900, 1})
+	src.Insert(950, 2001, 3)
+	check(testEntry[int]{100, 1}, testEntry[int]{2001, 3}, testEntry[int]{1900, 1})
+	src.Batch(func(b *CollectionBatch[int, int]) {
+		b.Update(700, 5)
+		b.Move(1900, 550)
+		b.Remove(2001)
+		b.Insert(0, 2002, 2)
+	})
+	check(testEntry[int]{100, 1}, testEntry[int]{1900, 1}, testEntry[int]{700, 5})
+	src.Reset([]int{7, 8}, []int{2, 3})
+	check(testEntry[int]{8, 3})
+}

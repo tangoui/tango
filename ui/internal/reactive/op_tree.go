@@ -31,8 +31,9 @@ func (t *childTree[K, V]) ChildrenOf(k K) ViewInput[K, V] {
 func (t *childTree[K, V]) Parent(g *Graph, k K) (K, bool) {
 	_, ok := ReadKey(g, t.events, k)
 	if ok {
-		if row := t.state(g).row(k); row != nil && row.parent != nil {
-			return row.parent.key, true
+		state := t.state(g)
+		if row := state.row(k); row != nil && row.parent != 0 {
+			return state.treeRow(row.parent).key, true
 		}
 	}
 	var key K
@@ -55,11 +56,11 @@ func (t *childTree[K, V]) state(g *Graph) *treeState[K, V] {
 type treeRow[K comparable, V any] struct {
 	key                             K
 	wanted                          treeParent[K]
-	parent                          *treeRow[K, V]
-	prev, next                      *treeRow[K, V] // In the wanted parent's list, even when orphaned.
-	pathLeft, pathRight, pathParent *treeRow[K, V]
-	closingEdge                     *treeRow[K, V]
-	cyclic                          bool
+	parent                          int32
+	prev, next                      int32 // In the wanted parent's list, even when orphaned.
+	pathLeft, pathRight, pathParent int32
+	closingEdge                     int32
+	cyclic, present                 bool
 	bucket                          *treeBucket[K, V]
 }
 
@@ -70,12 +71,14 @@ type treeBucket[K comparable, V any] struct {
 }
 
 type treeState[K comparable, V any] struct {
-	parent       func(K, V) (K, bool)
-	report       func(*Graph)
-	events       *opStore[K, struct{}]
-	source       viewReader[K, V]
-	order        orderLabels[K, *treeRow[K, V]]
-	wants        map[K]*treeRow[K, V]
+	parent func(K, V) (K, bool)
+	report func(*Graph)
+	events *opStore[K, struct{}]
+	source viewReader[K, V]
+	// The source order label arena owns the tree rows. Its stable, recycled
+	// int32 IDs also identify nodes in the link-cut tree.
+	order        orderLabels[K, treeRow[K, V]]
+	wants        map[K]int32
 	branches     map[treeParent[K]]*treeBucket[K, V]
 	touched      []*opStore[K, V]
 	cycleCreated bool
@@ -83,8 +86,23 @@ type treeState[K comparable, V any] struct {
 	building     bool
 }
 
+func (s *treeState[K, V]) treeRow(id int32) *treeRow[K, V] {
+	return &s.order.nodes[id].meta
+}
+
+func (s *treeState[K, V]) rowID(k K) int32 {
+	id := s.order.index[k]
+	if id != 0 && s.treeRow(id).present {
+		return id
+	}
+	return 0
+}
+
 func (s *treeState[K, V]) row(k K) *treeRow[K, V] {
-	return s.order.row(k).meta
+	if id := s.rowID(k); id != 0 {
+		return s.treeRow(id)
+	}
+	return nil
 }
 
 func (s *treeState[K, V]) branch(p treeParent[K]) *treeBucket[K, V] {
@@ -123,28 +141,23 @@ func (s *treeState[K, V]) rebuild(g *Graph, in viewReader[K, V], out *opStore[K,
 	if s.branches == nil {
 		s.branches = make(map[treeParent[K]]*treeBucket[K, V])
 	}
-	s.wants = make(map[K]*treeRow[K, V])
+	s.wants = make(map[K]int32)
 	keys := make([]K, in.Len())
 	in.Range(0, in.Len(), func(i int, k K, _ V) bool { keys[i] = k; return true })
 	s.order.load(keys)
 	in.Range(0, in.Len(), func(_ int, k K, v V) bool {
-		r := &treeRow[K, V]{key: k, wanted: s.wanted(k, v)}
-		s.order.row(k).meta = r
-		s.register(r)
+		id := s.order.index[k]
+		*s.treeRow(id) = treeRow[K, V]{key: k, wanted: s.wanted(k, v), present: true}
+		s.register(id)
 		return true
 	})
 	for _, k := range keys {
-		r := s.row(k)
-		if r.wanted.present {
-			if p := s.row(r.wanted.key); p != nil {
-				s.link(r, p)
-			}
-		}
+		s.attach(s.rowID(k))
 	}
 	rows := make(map[treeParent[K]][]opEntry[K, V])
 	in.Range(0, in.Len(), func(_ int, k K, v V) bool {
 		r := s.row(k)
-		destination := r.effectiveParent()
+		destination := s.effectiveParent(r)
 		r.bucket = s.branch(destination)
 		rows[destination] = append(rows[destination], opEntry[K, V]{k, v})
 		return true
@@ -173,22 +186,24 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 		case Inserted:
 			s.order.insert(edit.To, k)
 			if v, ok := in.Get(k); ok {
-				r := &treeRow[K, V]{key: k, wanted: s.wanted(k, v)}
-				s.order.row(k).meta = r
-				s.register(r)
-				s.attach(r)
+				id := s.order.index[k]
+				r := s.treeRow(id)
+				*r = treeRow[K, V]{key: k, wanted: s.wanted(k, v), present: true}
+				s.register(id)
+				s.attach(id)
 				s.relocate(r)
-				for child := s.wants[k]; child != nil; child = child.next {
-					if child.parent == nil {
-						s.link(child, r)
+				for child := s.wants[k]; child != 0; child = s.treeRow(child).next {
+					if s.treeRow(child).parent == 0 {
+						s.link(child, id)
 					}
 				}
 			}
 		case Removed:
-			if r := s.row(k); r != nil {
-				s.unlink(r)
-				s.unregister(r)
-				for child := s.wants[k]; child != nil; child = child.next {
+			if id := s.rowID(k); id != 0 {
+				r := s.treeRow(id)
+				s.unlink(id)
+				s.unregister(id)
+				for child := s.wants[k]; child != 0; child = s.treeRow(child).next {
 					s.unlink(child)
 				}
 				s.unplace(r)
@@ -200,13 +215,14 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 			if !ok {
 				continue
 			}
-			r := s.row(k)
+			id := s.rowID(k)
+			r := s.treeRow(id)
 			if wanted := s.wanted(k, v); wanted != r.wanted {
-				s.unlink(r)
-				s.unregister(r)
+				s.unlink(id)
+				s.unregister(id)
 				r.wanted = wanted
-				s.register(r)
-				s.attach(r)
+				s.register(id)
+				s.attach(id)
 				s.relocate(r)
 			}
 			s.changeValue(r, v)
@@ -236,47 +252,50 @@ func (s *treeState[K, V]) apply(g *Graph, in viewReader[K, V], _ *opStore[K, str
 	}
 }
 
-func (s *treeState[K, V]) attach(r *treeRow[K, V]) {
+func (s *treeState[K, V]) attach(id int32) {
+	r := s.treeRow(id)
 	if r.wanted.present {
-		if p := s.row(r.wanted.key); p != nil {
-			s.link(r, p)
+		if parent := s.rowID(r.wanted.key); parent != 0 {
+			s.link(id, parent)
 		}
 	}
 }
 
-func (s *treeState[K, V]) register(r *treeRow[K, V]) {
+func (s *treeState[K, V]) register(id int32) {
+	r := s.treeRow(id)
 	if !r.wanted.present {
 		return
 	}
 	r.next = s.wants[r.wanted.key]
-	if r.next != nil {
-		r.next.prev = r
+	if r.next != 0 {
+		s.treeRow(r.next).prev = id
 	}
-	s.wants[r.wanted.key] = r
+	s.wants[r.wanted.key] = id
 }
 
-func (s *treeState[K, V]) unregister(r *treeRow[K, V]) {
+func (s *treeState[K, V]) unregister(id int32) {
+	r := s.treeRow(id)
 	if !r.wanted.present {
 		return
 	}
-	if r.prev != nil {
-		r.prev.next = r.next
-	} else if r.next != nil {
+	if r.prev != 0 {
+		s.treeRow(r.prev).next = r.next
+	} else if r.next != 0 {
 		s.wants[r.wanted.key] = r.next
 	} else {
 		delete(s.wants, r.wanted.key)
 	}
-	if r.next != nil {
-		r.next.prev = r.prev
+	if r.next != 0 {
+		s.treeRow(r.next).prev = r.prev
 	}
-	r.prev, r.next = nil, nil
+	r.prev, r.next = 0, 0
 }
 
-func (r *treeRow[K, V]) effectiveParent() treeParent[K] {
-	if r.parent == nil || r.cyclic {
+func (s *treeState[K, V]) effectiveParent(r *treeRow[K, V]) treeParent[K] {
+	if r.parent == 0 || r.cyclic {
 		return treeParent[K]{}
 	}
-	return treeParent[K]{r.parent.key, true}
+	return treeParent[K]{s.treeRow(r.parent).key, true}
 }
 
 func (s *treeState[K, V]) before(k K) func(opEntry[K, V]) bool {
@@ -288,7 +307,7 @@ func (s *treeState[K, V]) relocate(r *treeRow[K, V]) {
 	if s.building {
 		return
 	}
-	p := r.effectiveParent()
+	p := s.effectiveParent(r)
 	previous := r.bucket
 	if previous != nil && p == previous.parent {
 		return
