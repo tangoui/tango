@@ -81,6 +81,14 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		!n.ln.ScrollX && !n.ln.ScrollY || c.paintXfOn || l.IconNote != nil {
 		return -1
 	}
+	scroll := n.scroll
+	canX := n.ln.ScrollX && scroll.maxX() > 0
+	canY := n.ln.ScrollY && scroll.maxY() > 0
+	// Nested candidates still participate in the overlap check, even
+	// when the inner viewport currently has no scroll range.
+	if f.current < 0 && !canX && !canY {
+		return -1
+	}
 	for p := n; p != nil; p = p.parent {
 		if (p.scroll != nil || p.clip) && !p.radii.IsZero() {
 			f.rounded++
