@@ -336,3 +336,30 @@ func TestEditableLabelRepaintsSuffixOnPointerMove(t *testing.T) {
 		t.Fatal("edit icon retained its idle color under the pointer")
 	}
 }
+
+func TestRetainedPaintChecksInheritanceOncePerStableSubtree(t *testing.T) {
+	changed := NewSignal(uint8(10))
+	tint := NewSignal(uint8(40))
+	var calls, edited int
+	const stableCount = 400
+	g := newDamageRig(t, func(c *Context) {
+		buildRetainedTestLeaf(c, retainedTestLeaf{tint: changed, calls: &edited})
+		Column(c, func() {
+			for range stableCount {
+				buildRetainedTestLeaf(c, retainedTestLeaf{tint: tint, calls: &calls})
+			}
+		}).n.paintKey = true
+	}, &damageWin{size: geom.Size{W: 400, H: 10000}, scale: 1}, RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	changed.Set(20)
+	calls = 0
+	g.frame(t)
+	s := &g.r.c.paintSubtrees
+	if calls != 0 || s.reused < stableCount {
+		t.Fatalf("stable children repainted=%d reused=%d", calls, s.reused)
+	}
+	if s.inheritanceChecks > 4 {
+		t.Fatalf("checked paint inheritance for %d retained records, visited %d nodes", s.inheritanceChecks, s.visited)
+	}
+}

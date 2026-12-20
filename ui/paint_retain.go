@@ -170,11 +170,12 @@ type paintSubtrees struct {
 	owned, priorOwned                    bool
 	rects, priorRects                    []paintRectEntry
 	owners, priorOwners                  []paintOwnerEntry
-	visited, reused                      int
+	visited, reused, inheritanceChecks   int
 }
 
 func (s *paintSubtrees) begin(owned bool) {
 	s.copiedCommands = 0
+	s.inheritanceChecks = 0
 	s.owned, s.priorOwned = owned, s.owned
 	s.kept = s.kept[:0]
 	s.omitted = 0
@@ -322,17 +323,27 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	s.rectRanges.keep(len(s.rects), span.rects)
 	s.ownerRanges.keep(len(s.owners), span.owners)
 	start := len(c.fp.cur)
-	sameInheritance := true
+	root := last
+	root.parent = c.fp.parent
+	s.inheritanceChecks++
+	root.setInheritance(c.fp.cur)
+	// Every descendant retains its geometry, clip, and local opacity.
+	// Its inherited fingerprint only changes if the subtree root's did.
+	sameInheritance := root.inh == last.inh
 	for i := index.index; i < span.end; i++ {
 		rec := c.fp.prev[i]
+		if i == index.index {
+			rec = root
+		} else {
+			rec.parent += fpDelta
+			if !sameInheritance {
+				s.inheritanceChecks++
+				rec.setInheritance(c.fp.cur)
+			}
+		}
 		rec.sh, rec.shKids = -1, -1
 		rec.reusedFrom, rec.priorIndex = i, i
 		c.fp.noteDamageRecord(i+fpDelta, rec.flags)
-		if i == index.index {
-			rec.parent = c.fp.parent
-		} else {
-			rec.parent += fpDelta
-		}
 		rec.a0, rec.a1 = rec.a0+opDelta, rec.a1+opDelta
 		rec.b0, rec.b1 = rec.b0+opDelta, rec.b1+opDelta
 		rec.subtree.end += fpDelta
@@ -343,8 +354,6 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 		rec.subtree.owners = rec.subtree.owners.shifted(ownerDelta)
 		rec.n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: i + fpDelta}
 		rec.n.drawn = c.frameSeq
-		rec.setInheritance(c.fp.cur)
-		sameInheritance = sameInheritance && rec.inh == c.fp.prev[i].inh
 		c.fp.cur = append(c.fp.cur, rec)
 	}
 	if sameInheritance && fpParent(c.fp.cur, &c.fp.cur[start]) == fpParent(c.fp.prev, &last) {
