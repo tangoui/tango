@@ -56,7 +56,7 @@ import (
 // Images. Each gpu.ImageUpload creates an immutable R8G8B8A8_UNORM
 // texture from its pixels (replacing one of the same ID), kept in
 // d.images until Frame.ImageFrees names it (freed first). Every batch
-// binds its Batch.Image texture to slot TexImage, or a 1×1 placeholder.
+// binds its Batch.Image texture to slot TexImage when present.
 //
 // Layers. Each gpu.Frame.Layers entry is drawn into a render-target
 // texture from a pool (layerPool, layers.go: Metal's assignLayers with
@@ -112,7 +112,6 @@ type Device struct {
 	inst          instBuffer
 	target        texture    // the frame's render target (RTV)
 	tex           [3]texture // gpu.TexMask, gpu.TexColor, gpu.TexRamp (SRV)
-	placeholder   texture    // 1×1 transparent texture bound to gpu.TexImage and gpu.TexLayer when unused
 	readback      texture    // staging copy of the target for ReadPixels
 	images        map[int]texture
 	videoTextures map[uintptr]*VideoTexture
@@ -198,12 +197,6 @@ func newDeviceOn(dev, ctx uintptr, fl uint32) (*Device, error) {
 	d.layers = d.newLayerPool()
 	var err error
 	if d.pipe, err = newPipeline(dev, fl); err != nil {
-		d.release()
-		return nil, err
-	}
-	// Transparent black: what a batch binding no image or layer gets
-	// (nothing samples it).
-	if d.placeholder, err = newTexture(dev, image.Pt(1, 1), colorSpec, make([]byte, 4), 4); err != nil {
 		d.release()
 		return nil, err
 	}
@@ -326,8 +319,6 @@ func (d *Device) encode(f *gpu.Frame, instOff, nInst int) {
 		gpu.TexMask:  d.tex[gpu.TexMask].srv,
 		gpu.TexColor: d.tex[gpu.TexColor].srv,
 		gpu.TexRamp:  d.tex[gpu.TexRamp].srv,
-		gpu.TexImage: d.placeholder.srv,
-		gpu.TexLayer: d.placeholder.srv,
 	}
 	comCall(ctx, ctxPSSetShaderResources, 0, uintptr(len(srvs)), uintptr(unsafe.Pointer(&srvs[0])))
 	if partial {
@@ -408,7 +399,10 @@ func (d *Device) encode(f *gpu.Frame, instOff, nInst int) {
 		if n == 0 || !ok {
 			continue
 		}
-		views := [2]uintptr{d.placeholder.srv, d.placeholder.srv}
+		// Leave unused slots unbound. Intel Iris Xe 31.0.101.4146 can
+		// keep sampling the transparent placeholder after an image or
+		// layer replaces it when both slots share that placeholder.
+		var views [2]uintptr
 		if b.Image != 0 {
 			views[0] = d.images[b.Image].srv // held: checked by checkImages
 		}
@@ -449,7 +443,7 @@ func (d *Device) grab(f *gpu.Frame, b *gpu.Batch) {
 		comCall(ctx, ctxClearRenderTargetView, d.layers.Tex[b.Target].rtv, uintptr(unsafe.Pointer(&transparent)))
 		d.started[b.Target] = true
 	}
-	none := [2]uintptr{d.placeholder.srv, d.placeholder.srv}
+	var none [2]uintptr
 	comCall(ctx, ctxPSSetShaderResources, gpu.TexImage, 2, uintptr(unsafe.Pointer(&none[0])))
 	comCall(ctx, ctxOMSetRenderTargets, 0, 0, 0)
 	src := d.target.tex
@@ -467,12 +461,12 @@ func (d *Device) grab(f *gpu.Frame, b *gpu.Batch) {
 
 // bindTarget makes target (0: the frame's target, n: layer n) the render
 // target, with the viewport and FrameU for it. The image and layer slots
-// are reset to the placeholder first, so no texture is bound as a shader
+// are unbound first, so no texture is bound as a shader
 // resource while it becomes the render target (a pooled layer texture
 // may have been sampled by an earlier batch under another layer number).
 func (d *Device) bindTarget(f *gpu.Frame, target int) {
 	ctx := d.ctx
-	none := [2]uintptr{d.placeholder.srv, d.placeholder.srv}
+	var none [2]uintptr
 	comCall(ctx, ctxPSSetShaderResources, gpu.TexImage, 2, uintptr(unsafe.Pointer(&none[0])))
 	rtv := d.target.rtv
 	size := f.Size
@@ -616,7 +610,6 @@ func (d *Device) release() {
 	for i := range d.tex {
 		d.tex[i].release()
 	}
-	d.placeholder.release()
 	d.inst.release()
 	d.pipe.release()
 	d.pipe = nil
