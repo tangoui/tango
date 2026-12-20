@@ -333,6 +333,20 @@ func (r *Runner) selectRenderLayers() {
 			}
 		}
 	}
+	if r.cpu != nil {
+		for i := range layers {
+			layer := &layers[i]
+			if !layer.output || layer.kind != paint.LayerScroll {
+				continue
+			}
+			view, frame := layer.Viewport, r.c.size
+			// A large shallow viewport may cost more to partition and copy
+			// than to repaint, especially when rows are already virtualized.
+			if view.W*view.H >= frame.W*frame.H/3 && layer.content.H <= 2*view.H {
+				layer.output = false
+			}
+		}
+	}
 	if policy, ok := r.renderer.(interface{ MinScrollLayerDeviceArea() float32 }); ok {
 		minArea := policy.MinScrollLayerDeviceArea()
 		for i := range layers {
