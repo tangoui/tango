@@ -14,6 +14,7 @@ import (
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/fontrevision"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
@@ -609,7 +610,12 @@ func (r *Runner) Frame() error {
 	if r.cpu != nil {
 		// A full CPU replay can still supply the pixels for a partial
 		// presentation, for example when a backdrop blur reads its source.
-		_, err = r.cpu.RenderDamage(r.renderList(), r.renderSize, r.renderScale, dirty)
+		retained := dirty != nil && len(dirty) == 0 && c.fp.frameReady &&
+			c.fp.prevFlags&(damageUnsafe|damageCPUReplay) == 0 &&
+			paintstate.RetainCPUFrame(r.cpu, r.renderSize, r.renderScale, r.list.Background)
+		if !retained {
+			_, err = r.cpu.RenderDamage(r.renderList(), r.renderSize, r.renderScale, dirty)
+		}
 	} else {
 		err = r.renderer.Render(r.List(), r.renderSize, r.renderScale)
 	}

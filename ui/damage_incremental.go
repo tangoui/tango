@@ -14,6 +14,7 @@ const (
 	damageUnsafe
 	damageBlur
 	damageUnbounded
+	damageCPUReplay
 )
 
 func (s *fpState) damageFlags(ops []paint.Op) (hints, unsafe, blur bool) {
@@ -37,6 +38,7 @@ func (s *fpState) classifyNode(index int32, ops paintCommands) {
 				case paint.BackdropBlur:
 					flags |= damageBlur | damageUnsafe
 				case paint.Image:
+					flags |= damageCPUReplay
 					if _, found := slices.BinarySearch(s.ownedImages, at); !found {
 						flags |= damageUnsafe
 					}

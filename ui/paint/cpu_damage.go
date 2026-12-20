@@ -2,13 +2,32 @@ package paint
 
 import (
 	"image"
+	"image/color"
 	"image/draw"
 	"slices"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 )
 
 const cpuDamageRectLimit = 16
+
+func init() {
+	paintstate.RetainCPUFrame = func(renderer any, size geom.Size, scale float32, background color.NRGBA) bool {
+		r := renderer.(*CPU)
+		if r.img == nil || r.size != size || r.frameScale != scale || r.background != background || r.frameGamma != r.TextGamma {
+			return false
+		}
+		r.repaintPixels, r.repaintCommands = 0, 0
+		r.animationReplayOps = 0
+		// Keep scroll metadata for the pixels that are still on screen.
+		// Animation textures may also include off-screen content.
+		if len(r.animationLayers) > 0 {
+			r.gen++
+		}
+		return true
+	}
+}
 
 // RenderDamage updates the existing frame by replaying the list within the
 // supplied device-pixel rectangles. The caller must cover all changed pixels,
