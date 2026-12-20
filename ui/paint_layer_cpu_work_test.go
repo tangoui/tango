@@ -15,6 +15,11 @@ import (
 
 func layerWorkRunner(t testing.TB, height int, renderer paint.Renderer) *Runner {
 	t.Helper()
+	return layerWorkRunnerSized(t, height, 120, renderer)
+}
+
+func layerWorkRunnerSized(t testing.TB, height int, side float32, renderer paint.Renderer) *Runner {
+	t.Helper()
 	r := NewRunner(func(c *Context) {
 		box := Scroll(c, func() {
 			for rowIndex := range height / 40 {
@@ -24,13 +29,13 @@ func layerWorkRunner(t testing.TB, height int, renderer paint.Renderer) *Runner 
 					l.Fill(rect, geom.Radii{}, color.NRGBA{R: uint8(rowIndex * 17), G: 149, A: 255})
 				}
 			}
-		}, layout.Size(120, 120))
+		}, layout.Size(side, side))
 		box.Bg(color.NRGBA{A: 255})
 		// The thumb's proportional position intentionally depends on content
 		// height. Isolate content work; overlay correctness is tested separately.
 		box.n.over = nil
 	}, RunnerOptions{Renderer: renderer, NoAnimations: true})
-	r.Attach(&damageWin{size: geom.Size{W: 130, H: 130}, scale: 1})
+	r.Attach(&damageWin{size: geom.Size{W: side + 10, H: side + 10}, scale: 1})
 	if err := r.Frame(); err != nil {
 		t.Fatal(err)
 	}

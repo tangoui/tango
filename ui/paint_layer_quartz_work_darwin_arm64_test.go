@@ -14,6 +14,37 @@ import (
 	"github.com/tangoui/tango/ui/input"
 )
 
+func TestQuartzScrollLayerSkipsSmallDeviceViewport(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := purego.Dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer purego.Dlclose(lib)
+	root := objc.ID(objc.GetClass("CALayer")).Send(objc.RegisterName("new"))
+	defer root.Send(objc.RegisterName("release"))
+	renderer, _, err := quartz.NewPresenter(uintptr(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer renderer.(interface{ Close() error }).Close()
+	r := layerWorkRunner(t, 100_000, renderer)
+	defer r.Close()
+
+	if r.List() != &r.list {
+		t.Fatal("small viewport published a retained quartz layer")
+	}
+	// The 120x120 logical viewport reaches the measured threshold at 4x.
+	r.win.(*damageWin).scale = 4
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if r.List() == &r.list {
+		t.Fatal("viewport at the device-pixel threshold did not retain its layer")
+	}
+}
+
 func TestQuartzScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
 	t.Setenv("TANGO_PAINT_SHADOW", "0")
@@ -31,7 +62,10 @@ func TestQuartzScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := layerWorkRunner(t, height, renderer)
+		r := layerWorkRunnerSized(t, height, 480, renderer)
+		if r.List() == &r.list {
+			t.Fatal("workload must publish a quartz container")
+		}
 		total := int64(0)
 		for frame := range expected {
 			r.HandleEvent(input.Scroll{Pos: geom.Pt(60, 60), DY: 40})

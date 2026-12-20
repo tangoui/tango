@@ -325,6 +325,17 @@ func (r *Runner) selectRenderLayers() {
 			}
 		}
 	}
+	if policy, ok := r.renderer.(interface{ MinScrollLayerDeviceArea() float32 }); ok {
+		minArea := policy.MinScrollLayerDeviceArea()
+		for i := range layers {
+			layer := &layers[i]
+			if !layer.output || layer.kind != paint.LayerScroll {
+				continue
+			}
+			view := layer.Viewport
+			layer.output = view.W*r.renderScale*view.H*r.renderScale >= minArea
+		}
+	}
 }
 
 func (r *Runner) damageScrollLayers() {

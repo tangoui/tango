@@ -125,6 +125,10 @@ func (b *reuseBucket) take(epoch uint64) *node {
 func (*renderer) SupportsLayers() bool                        { return true }
 func (*renderer) SupportsLayerKind(kind paint.LayerKind) bool { return kind == paint.LayerScroll }
 
+// MinScrollLayerDeviceArea is the smallest viewport where retained
+// containers met the flat renderer's frame budget in the scroll area sweep.
+func (*renderer) MinScrollLayerDeviceArea() float32 { return 480 * 480 }
+
 func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	if r.closed {
 		return nil
