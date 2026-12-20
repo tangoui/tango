@@ -32,7 +32,9 @@ type InfiniteScrollW struct {
 }
 
 type moreInfState struct {
-	firedH float64 // content height when NeedMore last fired (-1: re-armed)
+	firedH   float64 // content height when NeedMore last fired (-1: re-armed)
+	distance float64
+	loadable bool
 }
 
 // InfiniteScroll builds fn (the items) inside a vertical scroll area. Give
@@ -93,9 +95,21 @@ func (w *InfiniteScrollW) NeedMore() bool { w.z.run(); return w.need }
 // ID returns the scroll container's ID.
 func (w *InfiniteScrollW) ID() ID { return w.sb.n.id }
 
+// A plain scroll only needs to build this widget when the wheel reaches
+// the load threshold or leaves it after a request. The build decides
+// whether to fire after all the queued input has been applied.
+func (m *moreInfState) wheelNeedsBuild(s *scrollState) bool {
+	if m == nil || s.view.H <= 0 {
+		return false
+	}
+	if s.content.Y-float64(s.view.H)-s.off.Y > m.distance {
+		return m.firedH >= 0
+	}
+	return m.loadable && m.firedH != s.content.Y
+}
+
 func (w *InfiniteScrollW) finish() {
 	c := w.c
-	c.readInput(readScroll)
 	if w.loading || w.done {
 		w.footer()
 	}
@@ -103,20 +117,23 @@ func (w *InfiniteScrollW) finish() {
 		w.sb.n.setRole(a11y.RoleGroup).setState(a11y.Busy)
 	}
 	s := w.sb.s
+	s.infinite = w.st
+	w.st.distance = float64(w.distance) + 0.5
+	w.st.loadable = !w.loading && !w.done && !w.disabled && !w.sb.n.disabled
 	if s.view.H <= 0 {
 		// Not laid out yet: ask for a frame so the check runs with sizes.
-		if !w.loading && !w.done && !w.disabled && !w.sb.n.disabled {
+		if w.st.loadable {
 			c.WakeAt(c.now)
 		}
 		return
 	}
 	rest := s.content.Y - float64(s.view.H) - s.off.Y
-	near := rest <= float64(w.distance)+0.5
+	near := rest <= w.st.distance
 	if !near {
 		w.st.firedH = -1 // re-arm after the user scrolls away
 		return
 	}
-	if w.loading || w.done || w.disabled || w.sb.n.disabled {
+	if !w.st.loadable {
 		return
 	}
 	if w.st.firedH == s.content.Y {

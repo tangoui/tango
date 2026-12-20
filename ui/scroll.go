@@ -44,6 +44,7 @@ type scrollState struct {
 	always    bool // keep the bars visible
 	plain     bool // scrolling only translates already-built children
 	paintRows *scrollRows
+	infinite  *moreInfState
 	barStyle  theme.ScrollbarToken
 	// Scrollbar dragging: which axis and where the thumb was grabbed.
 	dragX, dragY bool
@@ -309,7 +310,7 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 		s.off.X += float64(ldx)
 		s.off.Y += float64(dy)
 		s.clampOffset()
-		if !s.plain {
+		if !s.plain || s.infinite.wheelNeedsBuild(s) {
 			c.dirtyOwners(h.id)
 		}
 		c.dirtySubtreeInput(h.id^scrollTag, false)
@@ -402,6 +403,7 @@ func (c *Context) finishScroll(b *Box, fn func()) *ScrollBox {
 	b.n.scroll = s
 	s.base, s.extent = vec64{}, vec64{}
 	s.plain = false
+	s.infinite = nil
 	s.ln = &b.n.ln
 	s.barStyle = c.ThemeFor(theme.CompScrollbar).Components.Scrollbar
 	id := b.n.id
