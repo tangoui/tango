@@ -1649,16 +1649,19 @@ func (r *Renderer) pushOpacity(o paint.PushOpacity, ops []paint.Op, i int) int {
 			}
 			return end
 		}
-		r.frame.Layers = append(r.frame.Layers, LayerDesc{Size: image.Pt(alignUp(b.Dx()), alignUp(b.Dy())), Bounds: b})
+		// The dirty scissor limits writes. Keep the same layer origin and
+		// composite geometry as a full frame so partial clipping cannot
+		// change texture interpolation and rounding.
+		full := b
+		if r.partial {
+			full = ub.Intersect(c.full)
+		}
+		r.frame.Layers = append(r.frame.Layers, LayerDesc{Size: image.Pt(alignUp(full.Dx()), alignUp(full.Dy())), Bounds: full})
 		r.layerDrawn = append(r.layerDrawn, false)
 		g.kind, g.layer, g.prev = groupLayer, len(r.frame.Layers), r.target
 		// paint.CPU draws the body unclipped by the enclosing rounded
 		// clips (they apply when the layer is composited).
-		fb := b
-		if r.partial && r.verify {
-			fb = r.bounds(body).Intersect(c.full) // the layer a full frame has (see patch)
-		}
-		r.clips = append(r.clips, clipState{scissor: b, full: fb, m: c.m, xf: c.xf})
+		r.clips = append(r.clips, clipState{scissor: b, full: full, m: c.m, xf: c.xf})
 		r.target = g.layer
 	}
 	r.groups = append(r.groups, g)

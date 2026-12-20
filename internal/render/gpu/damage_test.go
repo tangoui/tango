@@ -781,3 +781,39 @@ func TestPatchRasterExtent(t *testing.T) {
 		})
 	}
 }
+
+// An opacity group must sample the same layer geometry when only an
+// interior rectangle is damaged. Otherwise the offscreen origin and
+// composite quad differ and can change the GPU's pixel rounding.
+func TestPartialOpacityKeepsLayerGeometry(t *testing.T) {
+	device := &cpuDevice{}
+	r := NewRenderer(device)
+	r.SetVerify(false)
+	size := geom.Size{W: 200, H: 120}
+	var list paint.List
+	list.Background = white
+	list.Opacity(0.42)
+	list.Fill(geom.R(12, 15, 80, 55), geom.Rad(3), red)
+	list.Fill(geom.R(36, 24, 64, 65), geom.Rad(4), ink)
+	list.Pop()
+	if err := r.Render(&list, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if len(device.last.Layers) != 1 {
+		t.Fatalf("full frame layers = %v, want one opacity layer", device.last.Layers)
+	}
+	fullLayer := device.last.Layers[0]
+	list.Damage(geom.R(20, 23, 45, 40))
+	if err := r.Render(&list, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	frame := device.last
+	wantDirty := image.Rect(20, 23, 65, 63)
+	if len(frame.Dirty) != 1 || frame.Dirty[0] != wantDirty {
+		t.Fatalf("target damage = %v, want [%v]", frame.Dirty, wantDirty)
+	}
+	if len(frame.Layers) != 1 || frame.Layers[0] != fullLayer {
+		t.Fatalf("partial opacity geometry %v, want [%v]", frame.Layers, fullLayer)
+	}
+	mustSame(t, "partial opacity", device.img, fullRender(t, &list, size, 1))
+}
