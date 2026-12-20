@@ -239,6 +239,8 @@ type Renderer struct {
 	scanStack    []scanState       // planPartial's scratch
 	scanClips    []scanClip
 	prevClips    []scanClip // the clips of the last frame planPartial scanned
+	scanLayers   []image.Rectangle
+	prevLayers   []image.Rectangle // composited viewports in the previous frame
 	scanGroups   []scanGroup
 	scanScrolls  []scanScroll
 	scanBlurs    []scanBlur
@@ -408,15 +410,20 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	}
 	r.retained.enabled = hasLayers
 	r.retained.beginFrame(r.dev, fs, scale)
-	defer r.retained.finishFrame()
 
 	r.scale = scale
-	r.reserveRecentLayers(ops)
-	partial := !hasLayers && r.planPartial(ops, fs, scale, l.Background)
+	partial := r.planPartial(ops, fs, scale, l.Background)
+	if !partial || len(r.dirty) != 0 {
+		r.reserveRecentLayers(ops)
+		defer r.retained.finishFrame()
+	}
 	r.res.ok = false // until this frame has executed
 	err := r.frame1(l.Background, ops, fs, scale, partial)
 	if partial && errors.Is(err, ErrNotRetained) {
 		partial = false
+		if hasLayers {
+			r.retained.invalidate()
+		}
 		err = r.frame1(l.Background, ops, fs, scale, false)
 	}
 	defer clear(r.windowVideoFailures)
@@ -432,7 +439,7 @@ func (r *Renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 		}
 		err = r.frame1(l.Background, ops, fs, scale, false)
 	}
-	if err == nil && partial && r.verify {
+	if err == nil && partial && !hasLayers && r.verify {
 		err = r.verifyPartial(l.Background, ops, fs, scale)
 		var ve *VerifyError
 		if errors.As(err, &ve) {

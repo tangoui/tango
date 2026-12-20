@@ -183,6 +183,7 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 	rt, ok := r.dev.(Retainer)
 	if !ok {
 		r.prevClips = r.prevClips[:0]
+		r.prevLayers = r.prevLayers[:0]
 		r.prevBlurs = r.prevBlurs[:0]
 		return false
 	}
@@ -194,6 +195,7 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 	externals := r.scanExternals[:0]
 	previousExternals := r.prevExternals
 	clips, groups, scrolls := r.scanClips[:0], r.scanGroups[:0], r.scanScrolls[:0]
+	layers := r.scanLayers[:0]
 	blurs := r.scanBlurs[:0]
 	prev := r.prevClips
 	prevBlurs := r.prevBlurs
@@ -201,6 +203,7 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 		clear(scrolls) // drop references to the list
 		// This frame's clips and blurs become the previous frame's.
 		r.prevClips, r.scanClips = clips, prev[:0]
+		r.prevLayers, r.scanLayers = layers, r.prevLayers[:0]
 		r.scanGroups, r.scanScrolls = groups[:0], scrolls[:0]
 		r.prevBlurs = r.prevBlurs[:0]
 		for _, b := range blurs {
@@ -212,8 +215,22 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 	}()
 	st := r.scanStack[:0]
 	cur := scanState{m: geom.Identity(), native: true, sc: full}
-	for i, op := range ops {
+	for i := 0; i < len(ops); i++ {
+		op := ops[i]
 		switch o := op.(type) {
+		case paint.PushLayer:
+			externalOnly = false
+			if o.Opacity > 0 {
+				view := r.hintBounds(o.Viewport, cur).Intersect(full)
+				layers = append(layers, view)
+			}
+			end := closeLayer(ops, i)
+			// The producer supplies the layer's target damage outside
+			// its body. Damage inside the body is in texture coordinates.
+			if !retainableBody(ops[i+1 : end]) {
+				forceFull = true
+			}
+			i = end
 		case paint.PushClip:
 			externalOnly = false
 			st = append(st, cur)
@@ -341,7 +358,9 @@ func (r *Renderer) planPartial(ops []paint.Op, size image.Point, scale float32, 
 			r.dirty = r.dirty[:0]
 			return false
 		}
-		if s.st.alpha || !s.st.native || g.outer.Empty() {
+		// A target copy must not carry already composited pixels along.
+		if s.st.alpha || !s.st.native || g.outer.Empty() ||
+			overlapsAny(g.outer, layers) || overlapsAny(g.outer, r.prevLayers) {
 			continue
 		}
 		ks := float64(r.scale * s.st.m.A)

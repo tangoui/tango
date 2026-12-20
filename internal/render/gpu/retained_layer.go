@@ -251,8 +251,10 @@ func (r *Renderer) retainedOffset(p geom.Point) image.Point {
 func (r *Renderer) drawRetainedPart(target int, size image.Point, body []paint.Op, local, texels image.Rectangle, clearColor color.NRGBA) {
 	oldTarget, oldAlpha := r.target, r.alpha
 	oldFull, oldRoot := r.full, r.root
+	oldPartial := r.partial
 	oldClips := len(r.clips)
 	r.full, r.root = image.Rectangle{Max: size}, texels
+	r.partial = false // Texture updates have their own scissor.
 	r.target, r.alpha = target, 1
 	r.clips = append(r.clips, clipState{scissor: texels, full: r.full})
 	if clearColor.A == 255 {
@@ -276,6 +278,7 @@ func (r *Renderer) drawRetainedPart(target int, size image.Point, body []paint.O
 	r.clips = r.clips[:oldClips]
 	r.target, r.alpha = oldTarget, oldAlpha
 	r.full, r.root = oldFull, oldRoot
+	r.partial = oldPartial
 }
 
 func alignRing(n int) int { return (n + 63) &^ 63 }

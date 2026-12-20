@@ -89,3 +89,91 @@ func RetainedLayers(t *testing.T, newDevice func(testing.TB) RetainedTestDevice)
 		})
 	}
 }
+
+type countedDevice struct {
+	RetainedTestDevice
+	gpu.Retainer
+	calls, dirty, updated int
+}
+
+func (d *countedDevice) MaxRetainedBytes() int64 {
+	return d.RetainedTestDevice.(gpu.RetainedLayerDevice).MaxRetainedBytes()
+}
+
+func (d *countedDevice) Execute(f *gpu.Frame) error {
+	d.calls++
+	if len(f.Dirty) == 0 {
+		d.dirty += f.Size.X * f.Size.Y
+	}
+	for _, rect := range f.Dirty {
+		d.dirty += rect.Dx() * rect.Dy()
+	}
+	for _, layer := range f.Retained {
+		d.updated += layer.UpdatedPixels
+	}
+	return d.RetainedTestDevice.Execute(f)
+}
+
+// LayerDamage checks the same retained table viewport and target damage on
+// each backend. The top-level damage hints are what Runner publishes.
+func LayerDamage(t *testing.T, device RetainedTestDevice) {
+	t.Helper()
+	d := &countedDevice{RetainedTestDevice: device, Retainer: device.(gpu.Retainer)}
+	r := gpu.NewRenderer(d)
+	r.SetVerify(false)
+	size := geom.Size{W: 288, H: 180}
+	background := color.NRGBA{R: 120, G: 120, B: 120, A: 255}
+	viewport := geom.R(16, 16, 96, 72)
+	marker := geom.R(136, 12, 10, 9)
+	for _, step := range []struct {
+		name                   string
+		y                      float32
+		damage                 geom.Rect
+		markerColor            uint8
+		calls, pixels, updated int
+	}{
+		{"open", 0, geom.Rect{}, 0, 1, 288 * 180, 96 * 72},
+		{"unchanged", 0, geom.Rect{}, 0, 0, 0, 0},
+		{"outside viewport", 0, marker, 255, 1, 90, 0},
+		{"scroll", 12, viewport, 255, 1, 96 * 72, 96 * 12},
+		{"copy across fixed layer", 12, geom.Rect{}, 255, 1, 120 * 100, 0},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			d.calls, d.dirty, d.updated = 0, 0, 0
+			list := paint.List{Background: background}
+			list.Add(paint.Damage{Rect: step.damage})
+			if step.name == "copy across fixed layer" {
+				list.Scroll(geom.R(0, 0, 120, 100), geom.Pt(5, 0))
+			}
+			list.PushLayer(paint.PushLayer{ID: 1, Viewport: viewport,
+				Offset: geom.Pt(16, 16-step.y), Opacity: 1, Clear: background})
+			for row := range 15 {
+				list.Fill(geom.R(0, float32(row*12), 96, 10), geom.Radii{},
+					color.NRGBA{R: uint8(15 * row), A: 255})
+			}
+			list.Add(paint.Damage{}) // Layer-local marker, separate from outer hints.
+			list.PopLayer()
+			list.Fill(marker, geom.Radii{}, color.NRGBA{B: step.markerColor, A: 255})
+			if err := r.Render(&list, size, 1); err != nil {
+				t.Fatal(err)
+			}
+			if d.calls != step.calls || d.dirty != step.pixels || d.updated != step.updated {
+				t.Errorf("Execute=%d, target pixels=%d, updated layer pixels=%d, want %d/%d/%d",
+					d.calls, d.dirty, d.updated, step.calls, step.pixels, step.updated)
+			}
+			got, err := device.ReadPixels()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var flat paint.List
+			paint.FlattenLayers(&flat, &list, nil)
+			ref := cpuexec.NewDevice()
+			if err := gpu.NewRenderer(ref).Render(&flat, size, 1); err != nil {
+				t.Fatal(err)
+			}
+			if diff := gputest.Compare(got, ref.Target(), 1); diff.Over != 0 {
+				t.Errorf("%d pixels differ from full redraw, max delta %d", diff.Over, diff.MaxDiff)
+			}
+		})
+	}
+}

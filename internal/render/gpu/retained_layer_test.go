@@ -7,6 +7,7 @@ import (
 
 	"github.com/tangoui/tango/internal/render/gpu"
 	"github.com/tangoui/tango/internal/render/gpu/cpuexec"
+	"github.com/tangoui/tango/internal/render/gpu/internal/retainedtest"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/paint"
 )
@@ -198,4 +199,8 @@ func TestRetainedLayerBudgetPrefersPreviouslyComposited(t *testing.T) {
 	if got := device.Last().Retained; len(got) != 1 || got[0].ID != 2 || got[0].UpdatedPixels != 0 {
 		t.Fatalf("resident layer should keep its texture; retained=%+v", got)
 	}
+}
+
+func TestRetainedLayerDamage(t *testing.T) {
+	retainedtest.LayerDamage(t, cpuexec.NewDevice())
 }
