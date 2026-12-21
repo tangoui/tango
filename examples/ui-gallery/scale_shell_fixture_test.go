@@ -67,6 +67,8 @@ func prepareShellPage(t *testing.T, p gallery.Page) (gallery.Page, func(*ui.Runn
 	case "Table":
 		withShellSignal(t, &tableSel, []int{1})
 		withShellSignal(t, &tableSort, ui.SortState{Column: "age", Order: ui.SortAsc})
+	case "ListAlign":
+		withShellSignal(t, &b2fListPage, 2)
 	case "Pagination":
 		withShellSignal(t, &navState.page, 6)
 		withShellSignal(t, &navState.page2, 1)
