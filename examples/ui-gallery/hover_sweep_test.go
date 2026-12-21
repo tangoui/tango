@@ -20,35 +20,9 @@ import (
 var visualRebuildDebt = map[string]string{
 	"PopupMenu/子菜单":       "移动到子菜单触发器时挂载有独立键盘导航的菜单。",
 	"PopupList/候选列表":      "自动完成和提及控件根据聚焦状态挂载候选项。",
-	"HotkeyInput/录制":      "聚焦进入录制模式，替换快捷键标签与录制提示，并移除清除按钮。",
-	"FormItem/失焦校验":       "失焦校验可挂载或卸载校验消息，改变表单项高度。",
 	"Conversations/行操作":   "出现或移除重命名和删除按钮，改变标题的可用宽度。",
 	"VirtualSelect/自定义选项": "高亮项改变时重新调用自定义渲染闭包，闭包可以返回不同的子树。",
 	"ColorPicker/调色板":     "悬停触发挂载和卸载含编辑器的调色板。",
-}
-
-func hotkeyFields(r *ui.Runner) map[uint64][]string {
-	result := make(map[uint64][]string)
-	var walk func(reflect.Value, uint64)
-	walk = func(ptr reflect.Value, field uint64) {
-		if ptr.IsNil() {
-			return
-		}
-		n := ptr.Elem()
-		kind := n.FieldByName("kind").String()
-		if kind == "hotkey-field" {
-			field = n.FieldByName("id").Uint()
-		}
-		if field != 0 {
-			result[field] = append(result[field], kind, n.FieldByName("label").String())
-		}
-		children := n.FieldByName("kids")
-		for i := 0; i < children.Len(); i++ {
-			walk(children.Index(i), field)
-		}
-	}
-	walk(reflect.ValueOf(r.Context()).Elem().FieldByName("root"), 0)
-	return result
 }
 
 type visualOverlay struct {
@@ -149,11 +123,6 @@ func visualFrame(r *ui.Runner, event input.Event, trace *visualReadTrace) (int, 
 		return 0, err
 	}
 	overlays := visualOverlays(r)
-	var hotkeys map[uint64][]string
-	focus := r.Context().Focused()
-	if _, ok := event.(input.KeyEvent); ok {
-		hotkeys = hotkeyFields(r)
-	}
 	trace.beginEvent()
 	r.HandleEvent(event)
 	if err := r.Frame(); err != nil {
@@ -165,14 +134,6 @@ func visualFrame(r *ui.Runner, event input.Event, trace *visualReadTrace) (int, 
 	}
 	if builds > 0 && trace.structuralDebt() {
 		return 0, nil
-	}
-	if builds > 0 && len(hotkeys) > 0 {
-		changed := hotkeyFields(r)
-		for _, id := range []ui.ID{focus, r.Context().Focused()} {
-			if previous, ok := hotkeys[uint64(id)]; ok && !slices.Equal(previous, changed[uint64(id)]) {
-				return 0, nil
-			}
-		}
 	}
 	if builds > 0 {
 		trace.rememberFailure()

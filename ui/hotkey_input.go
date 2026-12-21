@@ -37,6 +37,7 @@ type HotkeyInputW struct {
 	name        string
 	msg         string
 	changed     bool
+	observe     bool
 	ia          Interaction
 	z           *lazy
 }
@@ -87,11 +88,18 @@ func HotkeyInput(c *Context, accel *Signal[string]) *HotkeyInputW {
 	// Esc that cancels recording is taken now, before an enclosing dialog
 	// (built around this field) checks for it at the end of its body.
 	f := w.frame.n
-	if st := state[hotkeyState](c, f.id, nil); st.recording && c.focusedOn(f.id) && !f.disabled && c.Escape() {
+	c.readInput(readEscape)
+	if st := state[hotkeyState](c, f.id, nil); c.escape && st.recording && c.nodeState(nodeFocus, f.id) && !f.disabled && c.Escape() {
 		st.recording, st.mods = false, 0
 		c.touch()
 	}
-	w.z = c.lazy(w.wrap.n, w.build)
+	w.z = c.lazy(w.wrap.n, func() {
+		if w.observe {
+			w.build()
+			return
+		}
+		c.body(w.wrap.n, w.build)
+	})
 	return w
 }
 
@@ -130,16 +138,25 @@ func (w *HotkeyInputW) Conflict(fn func(accel string) string) *HotkeyInputW {
 func (w *HotkeyInputW) A11yLabel(s string) *HotkeyInputW { w.name = s; return w }
 
 // Changed reports that the value was recorded or cleared this frame.
-func (w *HotkeyInputW) Changed() bool { w.z.run(); return w.changed }
+func (w *HotkeyInputW) Changed() bool {
+	w.observe = true
+	w.z.run()
+	return w.changed
+}
 
 // Recording reports whether the field is waiting for a key.
 func (w *HotkeyInputW) Recording() bool {
+	w.observe = true
 	w.z.run()
 	return state[hotkeyState](w.c, w.frame.n.id, nil).recording
 }
 
 // ConflictText returns the message of the Conflict check ("" for none).
-func (w *HotkeyInputW) ConflictText() string { w.z.run(); return w.msg }
+func (w *HotkeyInputW) ConflictText() string {
+	w.observe = true
+	w.z.run()
+	return w.msg
+}
 
 // ID returns the field's ID (the focusable frame).
 func (w *HotkeyInputW) ID() ID { w.z.run(); return w.frame.n.id }
@@ -158,6 +175,11 @@ func (w *HotkeyInputW) build() {
 	h := c.controlHeight(w.size)
 	w.frame.Style(layout.H(h), layout.W(w.width), layout.PadVH(0, tk.PaddingInline))
 	f := w.frame.n
+	f.rs, f.aFill = c.rs, nil
+	clear(f.kids)
+	f.kids = f.kids[:0]
+	c.touchLayout(f)
+	w.changed, w.msg = false, ""
 	disabled := w.disabled || f.disabled
 	f.disabled = disabled
 	f.ownKeys = true

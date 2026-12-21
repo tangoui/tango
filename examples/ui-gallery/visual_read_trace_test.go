@@ -119,7 +119,7 @@ func (t *visualReadTrace) beginEvent() { t.marked = make(map[any]visualReadSites
 func (t *visualReadTrace) builtinRuns() int {
 	total := 0
 	for scope, mark := range t.marked {
-		if len(mark.builtins) != 0 && !scopedOverlayReads(scope, mark.builtins) {
+		if len(mark.builtins) != 0 && !scopedVisualReads(scope, mark.builtins) {
 			after := reflect.ValueOf(scope).Elem().FieldByName("runs").Uint()
 			total += int(after - mark.run)
 		}
@@ -129,7 +129,7 @@ func (t *visualReadTrace) builtinRuns() int {
 
 // A structural visual read may rebuild its own component. Reads from
 // the page or a shared container still count as regressions.
-func scopedOverlayReads(scope any, sites map[string]bool) bool {
+func scopedVisualReads(scope any, sites map[string]bool) bool {
 	value := reflect.ValueOf(scope).Elem()
 	host, body := value.FieldByName("host"), value.FieldByName("body")
 	if value.FieldByName("parent").IsNil() || host.IsNil() || body.IsNil() {
@@ -146,6 +146,14 @@ func scopedOverlayReads(scope any, sites map[string]bool) bool {
 			}
 		case "(*PopoverW).build":
 			if !strings.HasPrefix(owner, "(*PopoverW).Body.func") {
+				return false
+			}
+		case "(*FormItemW).trackBlur":
+			if !strings.HasPrefix(owner, "(*FormItemW).Body.func") {
+				return false
+			}
+		case "(*HotkeyInputW).build":
+			if kind != "hotkey-input" {
 				return false
 			}
 		case "(*CarouselW).build", "(*CarouselW).indicators.func1":
@@ -173,8 +181,6 @@ func (t *visualReadTrace) structuralDebt() bool {
 				debt = "PopupMenu/子菜单"
 			case "(*ColorPickerW).hoverOpen":
 				debt = "ColorPicker/调色板"
-			case "(*FormItemW).trackBlur":
-				debt = "FormItem/失焦校验"
 			case "(*MentionsW).Open":
 				debt = "PopupList/候选列表"
 			case "(*VirtualSelectW).dropdown.func1":

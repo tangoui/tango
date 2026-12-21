@@ -420,6 +420,21 @@ func (it *FormItemW) check() string {
 // Body builds the control(s) of the item.
 func (it *FormItemW) Body(fn func()) {
 	f, c := it.f, it.f.c
+	if it.hidden || it.value == nil || it.validateTrigger() != ValidateOnBlur {
+		it.build(fn, true)
+		return
+	}
+	f.items = append(f.items, it)
+	props := *it
+	c.mountClosure(c.cur, c.newID("blur-form-item-scope", it.key()), func() {
+		item := props
+		item.build(fn, false)
+		it.row = item.row
+	})
+}
+
+func (it *FormItemW) build(fn func(), register bool) {
+	f, c := it.f, it.f.c
 	th := c.ThemeFor(theme.CompForm)
 	tk := &th.Components.Form
 	key := it.key()
@@ -456,7 +471,9 @@ func (it *FormItemW) Body(fn func()) {
 	}
 	trig := it.validateTrigger()
 	if it.value != nil {
-		f.items = append(f.items, it)
+		if register {
+			f.items = append(f.items, it)
+		}
 		st := f.st
 		if it.snap != nil {
 			if _, ok := st.init[key]; !ok {
