@@ -179,3 +179,58 @@ func TestPaintRecordPositionIndexRebasesLazyOffsets(t *testing.T) {
 		}
 	}
 }
+
+func TestDensePaintOpeningUsesRankOnly(t *testing.T) {
+	const boxes = 128
+	revision := NewSignal(uint8(0))
+	h := newFPHost(t, func(c *Context) {
+		value := revision.Get(c)
+		for i := range boxes {
+			n := c.add("paint-rank-probe", "")
+			flexLayoutAbsolute(n, geom.R(float32(i%16*10), float32(i/16*10), 8, 8))
+			n.paint = func(l *paint.List, r geom.Rect) {
+				l.Fill(r, geom.Radii{}, color.NRGBA{R: value, A: 255})
+			}
+		}
+	}, geom.Size{W: 320, H: 220})
+	t.Cleanup(h.r.Close)
+	h.frame()
+	revision.Set(23)
+	h.frame()
+	if got := h.r.c.fp.ranges.store.offsetLookups; got > 4 {
+		t.Fatalf("opening %d rebuilt records requested %d full offset lookups", boxes, got)
+	}
+}
+
+func TestPaintRecordRankAfterMove(t *testing.T) {
+	var f paintRecordFrame
+	f.begin()
+	nodes := make([]node, 32)
+	indices := make([]retainedPaintIndex, len(nodes))
+	for i := range nodes {
+		slot := f.append(1, fpNode{n: &nodes[i], id: ID(i + 1), a0: int32(i), parent: -1})
+		indices[i] = retainedPaintIndex{frame: 1, index: slot}
+	}
+	f.commit()
+	s := &f.store
+	left, right := s.split(s.root, 8)
+	s.offset(right, paintRecordOffsets{op: 11, record: -8, hit: 2})
+	s.root = s.join(right, left)
+	for i, index := range indices {
+		want := int32((i + 24) % 32)
+		rank, ok := s.lookupPosition(index, &nodes[i], nil)
+		if !ok || rank != want {
+			t.Fatalf("rank %d: got %d, %t, want %d", i, rank, ok, want)
+		}
+		at, rec, ok := s.lookup(index, &nodes[i])
+		_, expected := s.at(want)
+		if !ok || at != want || rec != expected {
+			t.Fatalf("full offset lookup differs after moving record %d", i)
+		}
+	}
+	bad := indices[0]
+	bad.frame++
+	if _, ok := s.lookupPosition(bad, &nodes[0], nil); ok {
+		t.Fatal("rank lookup accepted a stale slot generation")
+	}
+}

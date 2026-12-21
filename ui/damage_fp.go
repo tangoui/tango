@@ -115,6 +115,7 @@ type fpState struct {
 func (s *fpState) fpBegin(last []paint.Op) {
 	s.cur = s.cur[:0]
 	s.ranges.begin()
+	s.ranges.store.offsetLookups = 0
 	s.recordRanges = s.recordRanges[:0]
 	s.matchedRecords = 0
 	s.scannedCommands = 0
@@ -242,6 +243,14 @@ func (c *Context) previousPaintRecord(n *node, index retainedPaintIndex) (int32,
 	return 0, fpNode{}, false
 }
 
+func (c *Context) previousPaintIndex(n *node, index retainedPaintIndex) (int32, bool) {
+	if c.fp.ranges.active {
+		return c.fp.ranges.store.lookupPosition(index, n, nil)
+	}
+	at, _, ok := c.previousPaintRecord(n, index)
+	return at, ok
+}
+
 func (c *Context) currentPaintIndex(n *node, descendants bool) (int32, bool) {
 	f := &c.fp.ranges
 	index := n.retainedPaint
@@ -255,7 +264,7 @@ func (c *Context) currentPaintIndex(n *node, descendants bool) (int32, bool) {
 		return direct, true
 	}
 	if descendants && f.active && !c.fullPaint {
-		old, _, ok := c.previousPaintRecord(n, index)
+		old, ok := c.previousPaintIndex(n, index)
 		if ok {
 			if f.published {
 				return old, true
@@ -286,7 +295,7 @@ func (c *Context) fpOpen(n *node, r, clip geom.Rect, ops int) int32 {
 	s := &c.fp
 	previous := int32(-1)
 	old := n.retainedPaint
-	if index, _, ok := c.previousPaintRecord(n, old); ok {
+	if index, ok := c.previousPaintIndex(n, old); ok {
 		previous = index
 	}
 	rec := fpNode{

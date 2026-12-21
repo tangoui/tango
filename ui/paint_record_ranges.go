@@ -56,7 +56,8 @@ type paintRecordStore struct {
 	root  int32
 	// byPosition is scratch for dense damage matching. The tree remains
 	// unchanged in order until the match finishes.
-	byPosition []int32
+	byPosition    []int32
+	offsetLookups int
 }
 
 type paintRecordSlot struct {
@@ -229,29 +230,46 @@ func (s *paintRecordStore) indexSubtree(root int32) {
 }
 
 func (s *paintRecordStore) lookup(index retainedPaintIndex, n *node) (int32, fpNode, bool) {
+	s.offsetLookups++
+	var delta paintRecordOffsets
+	rank, ok := s.lookupPosition(index, n, &delta)
+	if !ok {
+		return 0, fpNode{}, false
+	}
+	rec := s.nodes[index.index].record
+	delta.apply(&rec)
+	return rank, rec, true
+}
+
+// lookupPosition finds the published rank for a stable slot. Callers
+// interested only in the rank can omit the accumulated paint offsets.
+func (s *paintRecordStore) lookupPosition(index retainedPaintIndex, n *node, delta *paintRecordOffsets) (int32, bool) {
 	slot := index.index
 	if slot <= 0 || int(slot) >= len(s.nodes) {
-		return 0, fpNode{}, false
+		return 0, false
 	}
 	entry := &s.nodes[slot]
 	if index.frame != entry.frame || entry.record.n != n {
-		return 0, fpNode{}, false
+		return 0, false
 	}
-	rec, delta := entry.record, entry.offset
+	if delta != nil {
+		*delta = entry.offset
+	}
 	rank := s.count(entry.left)
 	for parent := entry.parent; parent != 0; parent = s.nodes[parent].parent {
 		entry = &s.nodes[parent]
-		delta = delta.plus(entry.offset)
+		if delta != nil && entry.offset != (paintRecordOffsets{}) {
+			*delta = delta.plus(entry.offset)
+		}
 		if entry.right == slot {
 			rank += s.count(entry.left) + 1
 		}
 		slot = parent
 	}
 	if slot != s.root {
-		return 0, fpNode{}, false
+		return 0, false
 	}
-	delta.apply(&rec)
-	return rank, rec, true
+	return rank, true
 }
 
 func (s *paintRecordStore) first(root int32) *fpNode {
