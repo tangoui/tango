@@ -24,6 +24,7 @@ type CarouselW struct {
 	_ [0]func()
 
 	c        *Context
+	outer    *node
 	n        int
 	slide    func(i int)
 	cur      *Signal[int]
@@ -190,7 +191,12 @@ func (w *CarouselW) SwipeThreshold(frac float32) *CarouselW { w.swipe = frac; re
 const carouselFlick = 400
 
 // Changed reports a slide change in the last Show.
-func (w *CarouselW) Changed() bool { return w.changed }
+func (w *CarouselW) Changed() bool {
+	if w.outer != nil {
+		w.c.observeSubtreeInput(w.outer, false)
+	}
+	return w.changed
+}
 
 func (w *CarouselW) mod(i int) int { return ((i % w.n) + w.n) % w.n }
 
@@ -199,6 +205,14 @@ func (w *CarouselW) Show() *Box {
 	w.c.didShow(w)
 	c := w.c
 	outer := c.box("carousel-outer", layout.Column, nil)
+	w.outer = outer.n
+	c.body(outer.n, func() { w.build(outer) })
+	return outer
+}
+
+func (w *CarouselW) build(outer *Box) {
+	c := w.c
+	w.changed = false
 	var box *Box
 	c.inlineBody(outer.n, func() { box = c.box("carousel", layout.Stack, []layout.Option{layout.H(w.height)}) })
 	box.Clip().Radius(0)
@@ -206,7 +220,7 @@ func (w *CarouselW) Show() *Box {
 		box.Radius(w.tk.Radius) // shadcn carousel items sit in rounded cards
 	}
 	if w.n <= 0 {
-		return outer
+		return
 	}
 	st := state[carouselState](c, box.n.id, nil)
 	current := 0
@@ -377,7 +391,6 @@ func (w *CarouselW) Show() *Box {
 		w.cur.Set(w.mod(st.seq))
 	}
 	st.focusIn = (autoAdvance || w.arrows == "hover" && !w.card && w.n > 1) && c.visibleFocusWithin(outer.n)
-	return outer
 }
 
 // swipeDrag runs the pointer swipe of a Draggable carousel and returns the

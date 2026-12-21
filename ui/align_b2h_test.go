@@ -427,10 +427,10 @@ func TestCarouselDisabledArrows(t *testing.T) {
 // running under the pointer.
 func TestCarouselHoverTriggerPause(t *testing.T) {
 	cur := NewSignal[int](0)
-	pause := true
+	pause := NewSignal(true)
 	d := NewDriver(func(c *Context) {
 		w := Carousel(c, 3, b2hSlide(c)).Current(cur).Trigger("hover")
-		if !pause {
+		if !pause.Get(c) {
 			w.Autoplay(time.Second).PauseOnHover(false)
 		}
 		w.Show()
@@ -444,7 +444,7 @@ func TestCarouselHoverTriggerPause(t *testing.T) {
 	if cur.Peek() != 2 {
 		t.Fatalf("hover trigger: %d", cur.Peek())
 	}
-	pause = false
+	pause.Set(false)
 	d.Move(geom.Pt(200, 60)) // over the frame
 	d.Frame()
 	d.Advance(1100 * time.Millisecond)
@@ -705,9 +705,9 @@ func TestTabsDockLegacy(t *testing.T) {
 // last slide of Loop(false).
 func TestCarouselDotDurationIdle(t *testing.T) {
 	cur := NewSignal[int](0)
-	loop := true
+	loop := NewSignal(true)
 	d := NewDriver(func(c *Context) {
-		Carousel(c, 3, b2hSlide(c)).Current(cur).Autoplay(time.Second).DotDuration(true).Loop(loop).Height(160).Show()
+		Carousel(c, 3, b2hSlide(c)).Current(cur).Autoplay(time.Second).DotDuration(true).Loop(loop.Get(c)).Height(160).Show()
 	}, DriverOptions{Width: 400, Height: 300, Animations: true})
 	d.Move(geom.Pt(390, 290)) // outside
 	d.Frame()
@@ -720,7 +720,7 @@ func TestCarouselDotDurationIdle(t *testing.T) {
 		t.Fatal("hover-paused autoplay keeps animating")
 	}
 	d.Move(geom.Pt(390, 290))
-	loop = false
+	loop.Set(false)
 	cur.Set(2) // stopped on the last slide
 	d.Settle()
 	if d.NeedsFrame() {

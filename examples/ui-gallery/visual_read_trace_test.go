@@ -151,7 +151,7 @@ func (t *visualReadTrace) structuralDebt() bool {
 				debt = "PopupList/候选列表"
 			case "(*VirtualSelectW).dropdown.func1":
 				debt = "VirtualSelect/自定义选项"
-			case "(*CarouselW).Show", "(*CarouselW).indicators.func1":
+			case "(*CarouselW).build", "(*CarouselW).indicators.func1":
 				debt = "Carousel/导航箭头与幻灯片"
 			case "(*ConversationsW).item.func5":
 				debt = "Conversations/行操作"
