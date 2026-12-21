@@ -67,6 +67,40 @@ func TestPaintShadowCoversSliderTooltip(t *testing.T) {
 	TestP2BSliderRangeDragKeys(t)
 }
 
+func TestEmptyNoWrapLabelClearsPreviouslyPaintedGlyphs(t *testing.T) {
+	checkNoPaintShadowMismatch(t)
+	value := NewSignal("Previous")
+	d := NewDriver(func(c *Context) {
+		DropZone(c, func(bool) {
+			Text(c, value.Get(c)).NoWrap().Layout(layout.Size(100, 24))
+		})
+	}, DriverOptions{})
+	r := d.Runner()
+	t.Cleanup(r.Close)
+
+	glyphs := func() int {
+		d.Frame()
+		count := 0
+		for _, op := range r.List().Ops {
+			if draw, ok := op.(paint.Text); ok {
+				count += len(draw.Glyphs)
+			}
+		}
+		return count
+	}
+	if got := glyphs(); got == 0 {
+		t.Fatal("first frame had no glyphs")
+	}
+	value.Set("")
+	if got := glyphs(); got != 0 {
+		t.Errorf("empty label emitted %d glyphs", got)
+	}
+	value.Set("New")
+	if got := glyphs(); got != 3 {
+		t.Errorf("changed label emitted %d glyphs, want 3", got)
+	}
+}
+
 func checkNoPaintShadowMismatch(t *testing.T) {
 	t.Helper()
 	t.Setenv("TANGO_PAINT_SHADOW", "1")

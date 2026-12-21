@@ -157,7 +157,8 @@ func (t *Label) opts(maxW float32) text.Options {
 
 func (t *Label) shape(maxW float32) *text.Layout {
 	o := t.opts(maxW)
-	if t.lay != nil && t.layText == t.s && o.NoWrap && !o.Ellipsis {
+	// A rebuilt label keeps its layout buffer and resets layText to empty.
+	if t.s != "" && t.lay != nil && t.layText == t.s && o.NoWrap && !o.Ellipsis {
 		return t.lay
 	}
 	dst := t.lay
