@@ -20,9 +20,7 @@ import (
 var visualRebuildDebt = map[string]string{
 	"PopupMenu/子菜单":       "移动到子菜单触发器时挂载有独立键盘导航的菜单。",
 	"PopupList/候选列表":      "自动完成和提及控件根据聚焦状态挂载候选项。",
-	"Conversations/行操作":   "出现或移除重命名和删除按钮，改变标题的可用宽度。",
 	"VirtualSelect/自定义选项": "高亮项改变时重新调用自定义渲染闭包，闭包可以返回不同的子树。",
-	"ColorPicker/调色板":     "悬停触发挂载和卸载含编辑器的调色板。",
 }
 
 type visualOverlay struct {

@@ -311,35 +311,42 @@ func (w *ConversationsW) item(th *theme.Theme, tk *theme.ChatToken, it Conversat
 		}
 		t := Text(c, title).Color(col).Ellipsis().Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0))
 		t.n.aHidden = true
-		showActions := false
 		if (!w.noRename || !w.noDelete) && !it.Disabled {
-			visible := func() bool {
-				return c.hovered(n.id) || c.nodeState(nodePointerBounds, n.id) || c.nodeHasFocus(n)
-			}
-			showActions = visible()
-			changed := func() bool { return visible() != showActions }
-			c.watchVisual(nodePointerStructure, n.id, changed)
-			c.watchVisual(nodeFocusStructure, n.id, changed)
-		}
-		if showActions {
-			act := func(ic *icon.Icon, label string) bool {
-				var clicked bool
-				Tooltip(c, label, func() {
-					b := IconButton(c, ic, label).Size(24, 14)
-					b.n.noTab, b.n.aKbd = true, true // F2 / Delete on the row
-					clicked = b.Clicked()
-				})
-				return clicked
-			}
-			if !w.noRename && act(icon.Edit, loc.Chat.Rename) {
-				w.startRename(it.Key, it.Title)
-			}
-			if !w.noDelete && act(icon.Delete, loc.Delete) {
-				w.deleted = it.Key
-			}
+			wake := c.wakeScope()
+			c.body(n, func() { w.rowActions(n, ia, it, wake) })
 		}
 	})
 	return n
+}
+
+func (w *ConversationsW) rowActions(n *node, ia Interaction, it Conversation, wake func()) {
+	c, loc := w.c, w.loc
+	visible := func() bool {
+		return ia.Hovered() || c.nodeState(nodePointerBounds, n.id) || c.nodeHasFocus(n)
+	}
+	show := visible()
+	changed := func() bool { return visible() != show }
+	c.watchVisual(nodePointerStructure, n.id, changed)
+	c.watchVisual(nodeFocusStructure, n.id, changed)
+	if !show {
+		return
+	}
+	action := func(ic *icon.Icon, label string) bool {
+		var clicked bool
+		Tooltip(c, label, func() {
+			b := IconButton(c, ic, label).Size(24, 14)
+			b.n.noTab, b.n.aKbd = true, true // F2 / Delete on the row
+			clicked = b.Clicked()
+		})
+		return clicked
+	}
+	if !w.noRename && action(icon.Edit, loc.Chat.Rename) {
+		w.startRename(it.Key, it.Title)
+		wake()
+	}
+	if !w.noDelete && action(icon.Delete, loc.Delete) {
+		w.deleted = it.Key
+	}
 }
 
 func (w *ConversationsW) startRename(key, title string) {

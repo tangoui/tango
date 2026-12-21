@@ -115,6 +115,7 @@ type ColorPickerW struct {
 	status     string
 	size       ControlSize
 	changed    bool
+	observe    bool
 	cleared    bool
 	z          *lazy
 	th         *theme.Theme // ColorPicker Alias applied
@@ -146,7 +147,6 @@ func ColorPicker(c *Context, val *Signal[theme.Color]) *ColorPickerW {
 	w.n.ln.Measure = w.measure
 	w.n.paint = w.paint
 	w.st = state[cpState](c, w.n.id, func() cpState { return cpState{format: NewSignal[string]("hex")} })
-	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.configDefaults()
 	// Further Defaults("ColorPicker", ...) keys: "placement",
@@ -155,7 +155,13 @@ func ColorPicker(c *Context, val *Signal[theme.Color]) *ColorPickerW {
 	if v, ok := p2bBool(c, "ColorPicker", "disabledFormat"); ok {
 		w.noFormat = v
 	}
-	w.z = c.lazy(w.n, w.finish)
+	w.z = c.lazy(w.n, func() {
+		if w.observe || !w.hoverTrig {
+			w.finish()
+			return
+		}
+		c.body(w.n, w.finish)
+	})
 	return w
 }
 
@@ -240,10 +246,18 @@ func (w *ColorPickerW) Open() *ColorPickerW { w.st.pop.open = true; return w }
 func (w *ColorPickerW) IsOpen() bool { return w.st.pop.open }
 
 // Changed reports a new color this frame (Element: on confirm or clear).
-func (w *ColorPickerW) Changed() bool { w.z.run(); return w.changed }
+func (w *ColorPickerW) Changed() bool {
+	w.observe = true
+	w.z.run()
+	return w.changed
+}
 
 // Cleared reports that the value was cleared this frame.
-func (w *ColorPickerW) Cleared() bool { w.z.run(); return w.cleared }
+func (w *ColorPickerW) Cleared() bool {
+	w.observe = true
+	w.z.run()
+	return w.cleared
+}
 
 func (w *ColorPickerW) el() bool { return w.c.Theme.Flavor == theme.Element }
 
@@ -339,6 +353,9 @@ func (w *ColorPickerW) applyColor(col theme.Color) {
 
 func (w *ColorPickerW) finish() {
 	c := w.c
+	w.n.rs = c.rs
+	w.ia = c.interact(w.n, true, input.CursorPointer)
+	w.changed, w.cleared = false, false
 	st := w.st
 	if w.grad != nil {
 		w.gradLoad()

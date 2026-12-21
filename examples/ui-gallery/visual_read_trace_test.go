@@ -152,6 +152,14 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if !strings.HasPrefix(owner, "(*FormItemW).Body.func") {
 				return false
 			}
+		case "(*ColorPickerW).hoverOpen":
+			if kind != "colorpicker" {
+				return false
+			}
+		case "(*ConversationsW).rowActions", "(*ConversationsW).rowActions.func1":
+			if !strings.HasPrefix(owner, "(*ConversationsW).item.func") {
+				return false
+			}
 		case "(*HotkeyInputW).build":
 			if kind != "hotkey-input" {
 				return false
@@ -179,14 +187,10 @@ func (t *visualReadTrace) structuralDebt() bool {
 			switch fn {
 			case "(*MenuW).horizontal", "(*MenuW).popups":
 				debt = "PopupMenu/子菜单"
-			case "(*ColorPickerW).hoverOpen":
-				debt = "ColorPicker/调色板"
 			case "(*MentionsW).Open":
 				debt = "PopupList/候选列表"
 			case "(*VirtualSelectW).dropdown.func1":
 				debt = "VirtualSelect/自定义选项"
-			case "(*ConversationsW).item.func5":
-				debt = "Conversations/行操作"
 			}
 			if _, allowed := visualRebuildDebt[debt]; !allowed {
 				return false
