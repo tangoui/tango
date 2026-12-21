@@ -18,10 +18,8 @@ import (
 // scaleDebt lists page/action pairs whose scope or node work grows with the shell.
 var scaleDebt = map[string]string{
 	"CellEditorTable/click": "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"DrawerAlign/click":     "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
 	"ERDiagram/click":       "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
 	"ERDiagram/scroll":      "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
-	"ModalAlign/click":      "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
 	"ProFieldMore/type":     "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
 	"RowEditorTable/click":  "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"TopNavHeader/click":    "控件交互重跑外层作用域，连带重建全部填充节点。",

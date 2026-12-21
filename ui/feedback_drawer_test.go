@@ -15,9 +15,9 @@ func TestDrawerResizeDrag(t *testing.T) {
 	var size = NewSignal[float32](300)
 	var dw *DrawerW
 	resized := 0
-	place := DrawerRight
+	place := NewSignal(DrawerRight)
 	d := navDriver(func(c *Context) {
-		dw = Drawer(c, open, "抽屉").Placement(place).Resizable(true).SizeLimits(200, 500).BindSize(size)
+		dw = Drawer(c, open, "抽屉").Placement(place.Get(c)).Resizable(true).SizeLimits(200, 500).BindSize(size)
 		dw.Body(func() { Text(c, "内容") })
 		if dw.Resized() {
 			resized++
@@ -53,7 +53,7 @@ func TestDrawerResizeDrag(t *testing.T) {
 	}
 
 	// Bottom drawer: dragging the top edge up grows the height.
-	place = DrawerBottom
+	place.Set(DrawerBottom)
 	size.Set(250)
 	d.Frame()
 	d.Frame()

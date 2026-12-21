@@ -1114,7 +1114,8 @@ type modalState struct {
 // ModalW is a dialog over a mask: centered or top placement, draggable,
 // fullscreen, custom footer and close options.
 type ModalW struct {
-	_ [0]func()
+	buildScope *rscope
+	_          [0]func()
 
 	c          *Context
 	open       *Signal[bool]
@@ -1208,16 +1209,41 @@ func (m *ModalW) Loading(on bool) *ModalW { m.skeleton = on; return m }
 // AfterOpenChanged reports, after Body, that the open or close transition
 // finished this frame (antd afterOpenChange; read *open for the new
 // state, false is antd afterClose).
-func (m *ModalW) AfterOpenChanged() bool { return m.settled }
+func (m *ModalW) AfterOpenChanged() bool {
+	c := m.c
+	c.observeDialogInput()
+	if c.recording != nil {
+		m.open.Get(c)
+		if m.buildScope != nil && m.buildScope != c.rs {
+			schedule := c.takeSchedule()
+			schedule.merge(m.buildScope.schedule)
+			c.useSchedule(schedule)
+		}
+	}
+	return m.settled
+}
 
 // Ok reports the OK button this frame.
-func (m *ModalW) Ok() bool { return m.ok }
+func (m *ModalW) Ok() bool { m.c.observeDialogInput(); return m.ok }
 
 // Cancelled reports cancel / close / mask click / Escape this frame.
-func (m *ModalW) Cancelled() bool { return m.cancel }
+func (m *ModalW) Cancelled() bool { m.c.observeDialogInput(); return m.cancel }
+
+// The controls of a dialog are in detached overlay trees.
+func (c *Context) observeDialogInput() {
+	c.readInput(readPointers | readKeys | readEscape)
+}
 
 // Body builds the dialog content.
 func (m *ModalW) Body(fn func()) *ModalW {
+	c := m.c
+	c.mountClosure(c.cur, c.newID("modal-scope", ""), func() { m.build(fn) })
+	return m
+}
+
+func (m *ModalW) build(fn func()) {
+	m.buildScope = m.c.rs
+	m.ok, m.cancel, m.settled = false, false, false
 	c := m.c
 	th := c.ThemeFor(theme.CompModal)
 	tk := &th.Components.Modal
@@ -1230,7 +1256,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 			// afterClose fires on every close).
 			st.shown, st.opened, m.settled = false, false, true
 		}
-		return m
+		return
 	}
 	if m.open.Get(m.c) {
 		st.opened = true
@@ -1387,7 +1413,7 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		// The panel is fading out: it still blocks the page, but its
 		// buttons, Escape and the mask no longer act.
 		m.ok, m.cancel = false, false
-		return m
+		return
 	}
 	if m.draggable && !full && header != nil {
 		header.label = m.title // lets tests and screenshots locate the drag handle
@@ -1417,7 +1443,6 @@ func (m *ModalW) Body(fn func()) *ModalW {
 		m.open.Set(false)
 		c.touch()
 	}
-	return m
 }
 
 // modalCloseButton builds the close button of a Modal, absolutely placed
@@ -1513,7 +1538,9 @@ var drawerStackKey = hashID("drawer-stack")
 // DrawerW is a panel sliding from a window edge: four placements, nested
 // drawers push their parent aside, header extra, footer, sizes.
 type DrawerW struct {
-	_ [0]func()
+	buildScope *rscope
+	panelRoot  *node
+	_          [0]func()
 
 	c         *Context
 	open      *Signal[bool]
@@ -1603,10 +1630,22 @@ func (d *DrawerW) Push(px float32) *DrawerW { d.push = px; return d }
 
 // AfterOpenChanged reports, after Body, that the open or close slide
 // finished this frame (antd afterOpenChange; read *open for the state).
-func (d *DrawerW) AfterOpenChanged() bool { return d.settled }
+func (d *DrawerW) AfterOpenChanged() bool {
+	c := d.c
+	c.observeDialogInput()
+	if c.recording != nil {
+		d.open.Get(c)
+		if d.buildScope != nil && d.buildScope != c.rs {
+			schedule := c.takeSchedule()
+			schedule.merge(d.buildScope.schedule)
+			c.useSchedule(schedule)
+		}
+	}
+	return d.settled
+}
 
 // Closed reports close / mask / Escape this frame.
-func (d *DrawerW) Closed() bool { return d.closed }
+func (d *DrawerW) Closed() bool { d.c.observeDialogInput(); return d.closed }
 
 // Resizable lets the user drag the edge facing the page to change the
 // width (left / right) or height (top / bottom). The edge is also a
@@ -1624,7 +1663,13 @@ func (d *DrawerW) SizeLimits(min, max float32) *DrawerW { d.minSize, d.maxSize =
 func (d *DrawerW) BindSize(px *Signal[float32]) *DrawerW { d.bind = px; return d }
 
 // Resized reports a size change by the user this frame.
-func (d *DrawerW) Resized() bool { return d.resized }
+func (d *DrawerW) Resized() bool {
+	d.c.observeDialogInput()
+	if d.panelRoot != nil {
+		d.c.observeSubtreeInput(d.panelRoot, false)
+	}
+	return d.resized
+}
 
 // CurrentSize returns the width / height used this frame (after Body).
 func (d *DrawerW) CurrentSize() float32 { return d.cur }
@@ -1648,6 +1693,19 @@ func (d *DrawerW) sizeLimits(horiz bool) (lo, hi float32) {
 // Body builds the drawer content.
 func (d *DrawerW) Body(fn func()) *DrawerW {
 	c := d.c
+	if entry := c.states[drawerStackKey]; entry != nil && len(*entry.v.(*[]*drawerCtx)) != 0 {
+		d.build(fn)
+		return d
+	}
+	c.mountClosure(c.cur, c.newID("drawer-scope", ""), func() { d.build(fn) })
+	return d
+}
+
+func (d *DrawerW) build(fn func()) {
+	d.buildScope = d.c.rs
+	d.closed, d.resized, d.settled = false, false, false
+	d.panelRoot = nil
+	c := d.c
 	th := c.ThemeFor(theme.CompDrawer)
 	tk := &th.Components.Drawer
 	stack := state[[]*drawerCtx](c, drawerStackKey, nil)
@@ -1662,7 +1720,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		if *shown != 0 {
 			*shown, d.settled = 0, true // every close, as antd afterOpenChange(false)
 		}
-		return d
+		return
 	}
 	if d.open.Get(d.c) {
 		if a >= 1 && *shown != 2 {
@@ -1772,6 +1830,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		c.TrapFocus(holder.n.id)
 	}
 	holder.n.hit, holder.n.blocks = false, false
+	d.panelRoot = holder.n
 	d.cur = size
 	push := c.Anim(id, "push", b2f(ctx.childOpen)*d.push, th.DurationSlow)
 	ln := &panel.ln
@@ -1813,7 +1872,7 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 	}
 	if leaving {
 		d.closed = false // sliding out: the panel no longer acts
-		return d
+		return
 	}
 	if c.EscapeAt(holder.n.id) && d.keyboard {
 		d.closed = true
@@ -1822,7 +1881,6 @@ func (d *DrawerW) Body(fn func()) *DrawerW {
 		d.open.Set(false)
 		c.touch()
 	}
-	return d
 }
 
 // resizeHandle builds the drag edge of a resizable drawer and returns the
