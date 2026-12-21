@@ -54,6 +54,9 @@ type paintRecordStore struct {
 	nodes []paintRecordSlot
 	free  []int32
 	root  int32
+	// byPosition is scratch for dense damage matching. The tree remains
+	// unchanged in order until the match finishes.
+	byPosition []int32
 }
 
 type paintRecordSlot struct {
@@ -182,6 +185,10 @@ func (s *paintRecordStore) join(left, right int32) int32 {
 }
 
 func (s *paintRecordStore) at(index int32) (int32, fpNode) {
+	if len(s.byPosition) != 0 {
+		slot := s.byPosition[index]
+		return slot, s.nodes[slot].record
+	}
 	var delta paintRecordOffsets
 	for root := s.root; root != 0; {
 		slot := &s.nodes[root]
@@ -200,6 +207,25 @@ func (s *paintRecordStore) at(index int32) (int32, fpNode) {
 		root = slot.right
 	}
 	return 0, fpNode{}
+}
+
+// indexPositions resolves lazy offsets once during an in-order traversal.
+// Dense damage matching repeatedly looks up both records and their parents.
+// When all old records need matching, this avoids a tree walk per lookup.
+func (s *paintRecordStore) indexPositions() {
+	s.byPosition = s.byPosition[:0]
+	s.indexSubtree(s.root)
+}
+
+func (s *paintRecordStore) indexSubtree(root int32) {
+	if root == 0 {
+		return
+	}
+	s.push(root)
+	slot := &s.nodes[root]
+	s.indexSubtree(slot.left)
+	s.byPosition = append(s.byPosition, root)
+	s.indexSubtree(slot.right)
 }
 
 func (s *paintRecordStore) lookup(index retainedPaintIndex, n *node) (int32, fpNode, bool) {

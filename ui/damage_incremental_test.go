@@ -108,3 +108,74 @@ func TestScrollShiftDamageUnchanged(t *testing.T) {
 	t.Run("sticky header and copied ghost", TestScrollShiftStickyHeaderDamaged)
 	t.Run("declaration expired", TestRetainedPaintExpiresScrollShift)
 }
+
+func TestDenseDamageIndexesPreviousRecords(t *testing.T) {
+	const boxes = 128
+	revision := NewSignal(uint8(0))
+	h := newFPHost(t, func(c *Context) {
+		value := revision.Get(c)
+		for i := range boxes {
+			n := c.add("dense-damage-probe", "")
+			flexLayoutAbsolute(n, geom.R(float32(i%16*10), float32(i/16*10), 8, 8))
+			n.paint = func(l *paint.List, r geom.Rect) {
+				l.Fill(r, geom.Radii{}, color.NRGBA{R: value, A: 255})
+			}
+		}
+	}, geom.Size{W: 320, H: 220})
+	t.Cleanup(h.r.Close)
+	h.frame()
+	for _, value := range []uint8{12, 25, 37} {
+		previous := h.r.c.fp.previousSnapshot()
+		previousOps := slices.Clone(h.r.List().Ops)
+		revision.Set(value)
+		h.frame()
+		store := &h.r.c.fp.ranges.store
+		if len(store.byPosition) != 0 || cap(store.byPosition) < len(previous) {
+			t.Fatalf("dense match did not index %d previous records or retained its index after commit", len(previous))
+		}
+		reference := Context{fp: fpState{
+			cur: h.r.c.fp.previousSnapshot(), prev: previous, prevOps: previousOps,
+		}}
+		want, ok := reference.fingerprintDamage(nil, h.r.List().Ops, true)
+		damage, _ := hints(h.r)
+		if !ok || len(want) == 0 {
+			t.Fatalf("reference damage is empty or unordered: %v", want)
+		}
+		for _, bounds := range want {
+			if !covered(damage, bounds) {
+				t.Fatalf("dense match missed %v: %v", bounds, damage)
+			}
+		}
+	}
+}
+
+func TestPaintRecordPositionIndexRebasesLazyOffsets(t *testing.T) {
+	var f paintRecordFrame
+	f.begin()
+	for i := range 64 {
+		f.append(1, fpNode{id: ID(i + 1), a0: int32(i), parent: -1})
+	}
+	f.commit()
+	store := &f.store
+	left, right := store.split(store.root, 17)
+	store.offset(right, paintRecordOffsets{op: 7, record: 3, hit: 2})
+	store.root = store.join(right, left)
+	type entry struct {
+		slot int32
+		rec  fpNode
+	}
+	want := make([]entry, 64)
+	for i := range want {
+		want[i].slot, want[i].rec = store.at(int32(i))
+	}
+	store.indexPositions()
+	if len(store.byPosition) != len(want) {
+		t.Fatalf("indexed %d records, want %d", len(store.byPosition), len(want))
+	}
+	for i, entry := range want {
+		slot, rec := store.at(int32(i))
+		if slot != entry.slot || rec != entry.rec || store.nodes[slot].offset != (paintRecordOffsets{}) {
+			t.Fatalf("indexed record %d differs from tree lookup", i)
+		}
+	}
+}

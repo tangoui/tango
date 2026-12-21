@@ -569,6 +569,11 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 		if strict && (s.frameFlags|s.prevFlags)&damageUnbounded != 0 {
 			return dam, false
 		}
+		if s.ranges.active && len(s.recordRanges) == 0 {
+			store := &s.ranges.store
+			store.indexPositions()
+			defer func() { store.byPosition = store.byPosition[:0] }()
+		}
 	}
 
 	// The ScrollShift each node moves with, as layoutShiftDamage decides
