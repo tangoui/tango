@@ -342,6 +342,17 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	if !ok || !span.reusable || c.paintSubtrees.owned != c.paintSubtrees.priorOwned {
 		return false
 	}
+	// A parent painter can change a child's Tab stop before reaching it.
+	// The root's own focus entry, when present, leads its retained range.
+	if n.hit && n.focus && !last.culled {
+		if span.focus.lo == span.focus.hi {
+			return false
+		}
+		old := c.focusList[span.focus.lo]
+		if old.id != n.id || old.tab != !n.noTab {
+			return false
+		}
+	}
 	if !c.retainedPaintInputsMatch(list, last) {
 		return false
 	}
