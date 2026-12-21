@@ -57,7 +57,8 @@ func main() {
 
 ```go
 type profile struct {
-    Name string
+    Name  string
+    Email string
 }
 
 var form = ui.NewSignal(profile{Name: "小林"})
@@ -68,7 +69,32 @@ func profilePage(c *ui.Context) {
 }
 ```
 
-选择器须返回传入结构体内部的字段地址。同一父信号的同一字段复用同一个信号。输入控件把编辑写回父信号，应用也可以通过 `form.Update` 修改字段。对于可比较的字段，值变化时才通知订阅者。切片、映射等不可比较字段随父值的每次发布通知。大量条目或频繁局部更新的数据用 `ui.Collection`。
+父信号应持有值类型结构体，选择器须返回传入结构体内部的固定字段地址。同一父信号的同一字段复用同一个信号。动态列表元素用 `ui.Collection` 或每项一个信号。输入控件把编辑写回父信号，每次写入都会复制整个父值，因此大型切片、map 和文档数据应由独立信号或集合持有。
+
+对于可比较的字段，值变化时才通知订阅者，指针字段比较的是指针值。切片和 map 等不可比较字段随父值的每次发布通知，它们只复制描述符，底层数据仍共享。原地修改后需要同步访问并显式发布（`Set` 新值或 `Notify`）。
+
+同一父信号的多个字段可以在一次 `Update` 中提交。
+
+```go
+func clearProfile() {
+    form.Update(func(p profile) profile {
+        p.Name = ""
+        p.Email = ""
+        return p
+    })
+}
+```
+
+表单也可以先绑定零值，等数据加载完成或打开对话框时再初始化。
+
+```go
+var draft = ui.NewSignal(profile{})
+var draftName = ui.Field(draft, func(p *profile) *string { return &p.Name })
+
+func loadDraft(name, email string) {
+    draft.Set(profile{Name: name, Email: email})
+}
+```
 
 ### 用 Watch 监听变化
 
@@ -243,7 +269,7 @@ att.Detach()
 
 - 界面状态只在 UI 线程上读写。`uihost.Open`、`uihost.Attach` 和 `tan dev` 的 UI 线程是应用主线程。macOS 的独立 UI 线程目前只用于内部验证。
 - 耗时或会阻塞的操作（文件、网络、子进程、`ipc` 的流）放到 goroutine 里做，不要在页面函数里做，否则整个窗口卡住。
-- 在后台取得结果后，用 `runner.Post(func() { rows.Set(res) })` 交回 UI 线程并更新 `rows` 信号。`Post` 可以从任意 goroutine 调用，在 UI 线程按顺序执行任务，之后请求一帧。信号会更新读取它们的作用域。宿主层变化需要整树重建时，在回调内显式调用 `runner.Invalidate()`。开发构建中，回调结束时若无待处理更新，会按调用点提示一次。`App.Post` 将任务投递到主线程，适用于 `uihost.Open`、`uihost.FollowSystemTheme` 等需要主线程的调用。`Invalidate` 可以从任意 goroutine 调用。
+- 在后台取得结果后，用 `runner.Post(func() { rows.Set(res) })` 交回 UI 线程并更新 `rows` 信号。`Post` 可以从任意 goroutine 调用，在 UI 线程按顺序执行任务，之后请求一帧。信号会更新读取它们的作用域。宿主层变化需要整树重建时，在回调内显式调用 `runner.Invalidate()`。开发构建中，回调未发布信号、未执行帧且没有待处理更新时，会按调用点提示一次。`App.Post` 将任务投递到主线程，适用于 `uihost.Open`、`uihost.FollowSystemTheme` 等需要主线程的调用。`Invalidate` 可以从任意 goroutine 调用。
 - 快捷键、菜单、托盘、`App.OnMessage` 和 `Surface.OnClose` 等主线程回调也可以用 `Runner.Post` 更新页面状态。开发构建（`-tags tango_dev`）的线程检查只作用于实际绑定了独立 UI 线程的 `Runner`。分阶段安排见 [迁移说明](https://github.com/tangoui/tango/blob/main/docs/release.md#迁移说明)。
 
 **流式数据**用 Go 原生的手段：channel、`io.Reader`/`io.Writer`、回调。阻塞读写本身就是背压：goroutine 读得慢，生产者就会被挡住。比如一个终端面板：goroutine 读 shell 的输出，交回 UI 线程追加到缓冲区并 `Invalidate`；按键在事件处理里写给 shell。写本地管道一般很快，但它也可能阻塞，写入可能等待的目标（比如下面的 `ipc` 流，要等信用）应当经 channel 交给一个专门写的 goroutine。

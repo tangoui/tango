@@ -53,7 +53,8 @@ The page function runs once per frame on the main thread. It builds nodes and re
 
 ```go
 type profile struct {
-    Name string
+    Name  string
+    Email string
 }
 
 var form = ui.NewSignal(profile{Name: "Sam"})
@@ -64,7 +65,32 @@ func profilePage(c *ui.Context) {
 }
 ```
 
-The selector must return the address of a field within the supplied struct. Repeated calls for the same parent and field return the same signal. The input writes edits back to the parent, and application code can change the field through `form.Update`. Comparable fields notify readers when their values change. For slices, maps, and other noncomparable fields, readers are notified whenever the parent publishes a change. Use `ui.Collection` for large sets of items or frequent partial updates.
+The parent signal should hold a struct value, and the selector must return the address of a fixed field within that struct. Repeated calls for the same parent and field return the same signal. Use `ui.Collection` or one signal per item for dynamic lists. The input writes edits back to the parent. Each field write copies the entire parent value, so keep large slices, maps, and document data in separate signals or collections.
+
+Comparable fields notify readers when their values change. Pointer fields compare the pointer values. Readers of slices, maps, and other noncomparable fields are notified whenever the parent publishes a change. Slice and map copies share the underlying data. Synchronize in-place mutations and explicitly publish the change with `Set` of a new value or `Notify`.
+
+Update several fields of the same parent in a single `Update` call.
+
+```go
+func clearProfile() {
+    form.Update(func(p profile) profile {
+        p.Name = ""
+        p.Email = ""
+        return p
+    })
+}
+```
+
+Bind a zero-value form first and initialize it later when data is loaded or the dialog opens.
+
+```go
+var draft = ui.NewSignal(profile{})
+var draftName = ui.Field(draft, func(p *profile) *string { return &p.Name })
+
+func loadDraft(name, email string) {
+    draft.Set(profile{Name: name, Email: email})
+}
+```
 
 ### Observe changes with Watch
 
@@ -161,7 +187,7 @@ A Go-drawn UI runs in the same process as the backend: call Go functions and rea
 
 - Read and write UI state on the UI thread. With `uihost.Open`, `uihost.Attach`, and `tan dev`, the UI thread is the app's main thread. Dedicated macOS UI threads are currently used only for internal testing.
 - Slow or blocking work (files, network, child processes, `ipc` streams) goes on a goroutine, never into the page function, or the whole window freezes.
-- Deliver background results with `runner.Post(func() { rows.Set(res) })`, where `rows` is a signal. `Post` is safe from any goroutine, runs tasks in order on the UI thread, and requests a frame. Signals update the scopes that read them. For host-level changes that require a tree rebuild, call `runner.Invalidate()` explicitly from the callback. Development builds log once per call site when a callback finishes without pending UI work. `App.Post` schedules work on the main thread for calls such as `uihost.Open` and `uihost.FollowSystemTheme`. `Invalidate` is safe from any goroutine.
+- Deliver background results with `runner.Post(func() { rows.Set(res) })`, where `rows` is a signal. `Post` is safe from any goroutine, runs tasks in order on the UI thread, and requests a frame. Signals update the scopes that read them. For host-level changes that require a tree rebuild, call `runner.Invalidate()` explicitly from the callback. Development builds log once per call site when a callback finishes without publishing a signal, executing a frame, or leaving pending UI work. `App.Post` schedules work on the main thread for calls such as `uihost.Open` and `uihost.FollowSystemTheme`. `Invalidate` is safe from any goroutine.
 - Main-thread callbacks such as `uihost.Shortcut`, menus, tray, `App.OnMessage`, and `Surface.OnClose` can also update page state through `Runner.Post`. Development builds (`-tags tango_dev`) check thread affinity only for runners bound to a dedicated UI thread during internal testing.
 
 **Streaming data** uses plain Go: channels, `io.Reader`/`io.Writer`, callbacks. Blocking reads and writes are the back-pressure: when the goroutine reads slowly, the producer is held back. A terminal panel, for example, has a goroutine read the shell's output and hand it to the UI thread, which appends it to a buffer and calls `Invalidate`; key presses are written to the shell from the event handler. Writing to a local pipe is usually quick but may block; a target that can make writes wait (such as an `ipc` stream waiting for credit, below) should get them through a channel read by a goroutine that does the writing.

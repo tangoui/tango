@@ -46,7 +46,37 @@
 
 ### 字段绑定
 
-`ui.Field(form, func(v *FormState) *string { return &v.Name })` 返回普通控件可直接绑定的 `*ui.Signal[string]`。选择器须返回传入结构体中的字段地址。同一父信号的同一字段复用同一个信号。控件写入字段时会在父信号的 `Update` 里修改结构体副本。可比较字段按 Go 相等性判断，切片和映射等不可比较字段会随父值的每次发布通知。大数据列表或频繁局部更新的数据用 `ui.Collection`。
+`ui.Field(form, func(v *FormState) *string { return &v.Name })` 返回普通控件可直接绑定的 `*ui.Signal[string]`。父信号应持有值类型结构体，选择器须返回传入结构体中的固定字段地址。同一父信号的同一字段复用同一个信号。动态列表的元素用 `ui.Collection` 或每项一个信号。控件写入字段时会在父信号的 `Update` 里复制整个父值并修改字段，因此大型切片、map 和文档数据应由独立信号或集合持有。
+
+可比较字段按 Go 相等性判断，指针字段只比较指针本身。切片和 map 只复制描述符，底层数据仍共享。原地修改后必须同步访问并显式发布（`Set` 新值或 `Notify`）。不可比较字段随父值的每次发布通知。
+
+一个表单可先以零值初始化父信号并绑定字段，等加载数据时再设置初始值：
+
+```go
+type FormState struct {
+    Name  string
+    Email string
+}
+
+var form = ui.NewSignal(FormState{})
+var formName = ui.Field(form, func(v *FormState) *string { return &v.Name })
+
+func loadForm(name, email string) {
+    form.Set(FormState{Name: name, Email: email})
+}
+```
+
+同一父信号的多个字段一起提交时，调用一次 `Update`：
+
+```go
+func clearForm() {
+    form.Update(func(v FormState) FormState {
+        v.Name = ""
+        v.Email = ""
+        return v
+    })
+}
+```
 
 ### 监听版本
 
@@ -54,7 +84,7 @@
 
 ### UI 线程回调
 
-`Runner.Post` 在 UI 线程执行回调并请求一帧。回调通过信号发布页面状态，由读取它们的作用域更新。宿主层需要整树重建时，在回调内显式调用 `Runner.Invalidate()`。开发构建会按调用点提示未产生待处理更新的回调。
+`Runner.Post` 在 UI 线程执行回调并请求一帧。回调通过信号发布页面状态，由读取它们的作用域更新。宿主层需要整树重建时，在回调内显式调用 `Runner.Invalidate()`。开发构建会按调用点提示既未发布信号、也未执行帧且没有待处理更新的回调。
 
 ## 4. 布局
 
