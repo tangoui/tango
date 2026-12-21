@@ -160,6 +160,10 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if !strings.HasPrefix(owner, "(*SliderW).tooltips.func") || kind != "slider-handle" {
 				return false
 			}
+		case "(*Label).suffixHovered":
+			if owner != "(*Label).suffixTip.func1" || kind != "text" {
+				return false
+			}
 		case "(*StatusBarItemW).buildTip":
 			if owner != fn+"-fm" || kind != "statusbar-item" {
 				return false

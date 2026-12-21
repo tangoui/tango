@@ -220,6 +220,15 @@ func (t *Label) suffixHovered(st *typoState, ia Interaction, kind string) (geom.
 // typoTip shows a small tooltip above rect r (relative to anchor id),
 // styled by the Tooltip token like Tooltip (shadcn: px-3 py-1.5 text-xs,
 // no shadow).
+func (t *Label) suffixTip(st *typoState, ia Interaction, kind, tip string) {
+	c := t.c
+	c.mountClosure(t.n, hashID(t.n.id, "typography-tip", kind), func() {
+		if r, ok := t.suffixHovered(st, ia, kind); ok {
+			typoTip(c, t.n.id, r, tip)
+		}
+	})
+}
+
 func typoTip(c *Context, anchor ID, r geom.Rect, tip string) {
 	tth := c.ThemeFor(theme.CompTooltip)
 	tk := &tth.Components.Tooltip
@@ -267,13 +276,11 @@ func (t *Label) CopyText(payload string) *Label {
 	if copied {
 		c.WakeAt(st.copiedAt.Add(3 * time.Second))
 	}
-	if r, ok := t.suffixHovered(st, ia, "copy"); ok {
-		tip := c.Locale().Copy
-		if copied {
-			tip = c.Locale().Copied
-		}
-		typoTip(c, t.n.id, r, tip)
+	tip := c.Locale().Copy
+	if copied {
+		tip = c.Locale().Copied
 	}
+	t.suffixTip(st, ia, "copy", tip)
 	return t
 }
 
@@ -328,9 +335,7 @@ func (t *Label) Editable(val *Signal[string]) *Label {
 		st.draft = val.Get(t.c)
 		c.touch()
 	}
-	if r, ok := t.suffixHovered(st, ia, "edit"); ok {
-		typoTip(c, t.n.id, r, c.Locale().Edit)
-	}
+	t.suffixTip(st, ia, "edit", c.Locale().Edit)
 	return t
 }
 
