@@ -18,6 +18,7 @@ import (
 // variant so interactions in one screenshot never leak into another.
 // Output: components/<Name>.png, <Name>-element.png, <Name>-dark.png.
 func tbPage(name, title string, order int, width, height float32, elementDark bool, mk func() (func(c *ui.Context), func(d *ui.Driver))) {
+	registerGalleryFactory(name, mk)
 	variants := []struct {
 		suffix string
 		th     func() *theme.Theme

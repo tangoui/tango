@@ -10,6 +10,7 @@ import (
 // Element Plus, Ant Design dark). mk builds a fresh page for every variant.
 // Output: components/<Name>.png, <Name>-element.png, <Name>-dark.png.
 func fpPage(name, title string, order int, width, height float32, mk func() (func(c *ui.Context), func(d *ui.Driver))) {
+	registerGalleryFactory(name, mk)
 	variants := []struct {
 		suffix string
 		th     func() *theme.Theme

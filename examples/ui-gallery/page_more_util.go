@@ -11,6 +11,7 @@ import (
 // Design (Name) and Element Plus (Name-Element). reset restores the demo
 // state before each screenshot so the variants start alike.
 func morePage(p gallery.Page, reset func()) {
+	registerGalleryReset(p.Name, reset)
 	setup := p.Setup
 	base := p
 	base.Setup = func(d *ui.Driver) {

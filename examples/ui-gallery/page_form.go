@@ -39,7 +39,7 @@ type formDemo struct {
 
 // choiceFill holds the demo state of the Checkbox / Radio / Switch
 // additions (border, buttons, min/max, any-value switch...).
-var choiceFill = struct {
+type choiceFillDemo struct {
 	bord1     *ui.Signal[bool]
 	bord2     *ui.Signal[bool]
 	bord3     *ui.Signal[bool]
@@ -56,11 +56,20 @@ var choiceFill = struct {
 	outer     *ui.Signal[bool]
 	guard     *ui.Signal[bool]
 	async     *ui.Signal[bool]
-}{bord1: ui.NewSignal[bool](true), btnCities: ui.NewSignal[[]string]([]string{"上海"}), minMax: ui.NewSignal[[]string]([]string{"Go", "Rust"}), locked: ui.NewSignal[[]string]([]string{"Go"}),
-	radioBord: ui.NewSignal[string]("B"), radioDis: ui.NewSignal[string]("A"), mode: ui.NewSignal[string]("auto"), large: ui.NewSignal[bool](true), wide: ui.NewSignal[bool](true), outer: ui.NewSignal[bool](true), async: ui.NewSignal[bool](false), bord2: ui.NewSignal[bool](false), bord3: ui.NewSignal[bool](false), level: ui.NewSignal[int](0), ic: ui.NewSignal[bool](false), guard: ui.NewSignal[bool](false)}
+}
 
-var fd = &formDemo{a: ui.NewSignal[string]("Tango"), d: ui.NewSignal[string]("无效输入"), pwd: ui.NewSignal[string]("secret123"), num: ui.NewSignal[float64](3), ck2: ui.NewSignal[bool](true), group: ui.NewSignal[[]string]([]string{"Go"}), radio: ui.NewSignal[string]("B"), radio2: ui.NewSignal[string]("上海"), sw1: ui.NewSignal[bool](true), slider: ui.NewSignal[float64](40), sel2: ui.NewSignal[string]("杭州"),
-	date: time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC), intro: ui.NewSignal[string](""), b: ui.NewSignal[string](""), c: ui.NewSignal[string](""), e: ui.NewSignal[string](""), area: ui.NewSignal[string](""), sel: ui.NewSignal[string](""), ck1: ui.NewSignal[bool](false), ck3: ui.NewSignal[bool](false), sw2: ui.NewSignal[bool](false), user: ui.NewSignal[string](""), email: ui.NewSignal[string]("")}
+func newChoiceFillDemo() choiceFillDemo {
+	return choiceFillDemo{bord1: ui.NewSignal[bool](true), btnCities: ui.NewSignal[[]string]([]string{"上海"}), minMax: ui.NewSignal[[]string]([]string{"Go", "Rust"}), locked: ui.NewSignal[[]string]([]string{"Go"}),
+		radioBord: ui.NewSignal[string]("B"), radioDis: ui.NewSignal[string]("A"), mode: ui.NewSignal[string]("auto"), large: ui.NewSignal[bool](true), wide: ui.NewSignal[bool](true), outer: ui.NewSignal[bool](true), async: ui.NewSignal[bool](false), bord2: ui.NewSignal[bool](false), bord3: ui.NewSignal[bool](false), level: ui.NewSignal[int](0), ic: ui.NewSignal[bool](false), guard: ui.NewSignal[bool](false)}
+}
+
+func newFormDemo() *formDemo {
+	return &formDemo{a: ui.NewSignal[string]("Tango"), d: ui.NewSignal[string]("无效输入"), pwd: ui.NewSignal[string]("secret123"), num: ui.NewSignal[float64](3), ck2: ui.NewSignal[bool](true), group: ui.NewSignal[[]string]([]string{"Go"}), radio: ui.NewSignal[string]("B"), radio2: ui.NewSignal[string]("上海"), sw1: ui.NewSignal[bool](true), slider: ui.NewSignal[float64](40), sel2: ui.NewSignal[string]("杭州"),
+		date: time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC), intro: ui.NewSignal[string](""), b: ui.NewSignal[string](""), c: ui.NewSignal[string](""), e: ui.NewSignal[string](""), area: ui.NewSignal[string](""), sel: ui.NewSignal[string](""), ck1: ui.NewSignal[bool](false), ck3: ui.NewSignal[bool](false), sw2: ui.NewSignal[bool](false), user: ui.NewSignal[string](""), email: ui.NewSignal[string]("")}
+}
+
+var choiceFill = newChoiceFillDemo()
+var fd = newFormDemo()
 
 var (
 	selLong     = ui.NewSignal[string]("")

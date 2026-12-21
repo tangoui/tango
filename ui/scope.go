@@ -27,6 +27,7 @@ type rscope struct {
 	log              scopeLog
 	depth            int
 	runs, mountedAt  uint64
+	stats            *scopeStats // enabled on the root scope by work-count tests
 	body             func()
 	props            any
 	inputReads       inputReads
@@ -198,6 +199,9 @@ func (c *Context) beginScope(s *rscope) {
 	s.hookIndex = 0
 	s.interactive, s.usesState = false, false
 	s.runs++
+	if stats := c.rootScope.stats; stats != nil {
+		stats.scopes++
+	}
 	s.log.clear()
 	c.recording = &s.log
 	clear(s.kids)
@@ -456,6 +460,11 @@ func (r *Runner) walkRound() bool {
 	if buildCount == 0 && !probed {
 		return false
 	}
+	stats := c.rootScope.stats
+	var before int
+	if stats != nil {
+		before = c.scopeBuildNodes()
+	}
 	replay := c.hasScopeRegistrations || probed || buildCount != 1
 	r.resetBuild()
 	c.running = true
@@ -468,6 +477,9 @@ func (r *Runner) walkRound() bool {
 	}
 	if c.rootScope.runs == runs {
 		r.finishBuild()
+	}
+	if stats != nil {
+		stats.nodes += c.scopeBuildNodes() - before
 	}
 	if c.rootScope.runs != runs {
 		c.rootScope.finishHooks(c)

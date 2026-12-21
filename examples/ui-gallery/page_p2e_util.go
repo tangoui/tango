@@ -12,6 +12,7 @@ import (
 // (Ant Design, Element Plus, Ant Design dark); parent
 // files the page under an existing component page ("" for a new one).
 func p2ePage(name, title, group, parent string, order int, width, height float32, mk func() (func(c *ui.Context), func(d *ui.Driver))) {
+	registerGalleryFactory(name, mk)
 	variants := []struct {
 		suffix string
 		th     func() *theme.Theme

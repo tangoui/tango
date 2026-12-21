@@ -16,6 +16,7 @@ import (
 // next to the default Ant Design screenshot. reset restores the page's
 // app state before every variant so Setup interactions start fresh.
 func navPage(p gallery.Page, reset func()) {
+	registerGalleryReset(p.Name, reset)
 	orig := p.Setup
 	p.Interact = func(d *ui.Driver) {
 		if reset != nil {

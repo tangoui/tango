@@ -11,6 +11,7 @@ import (
 // page for every variant; the components' texts come from the built-in
 // zh-CN pack (the gallery's default locale).
 func pro3Page(name, title, group string, order int, width, height float32, mk func() (func(c *ui.Context), func(d *ui.Driver))) {
+	registerGalleryFactory(name, mk)
 	variants := []struct {
 		suffix string
 		th     func() *theme.Theme
