@@ -648,12 +648,17 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 	case tgt < 0 && collapsible && (arrows[0].Clicked || arrows[1].Clicked):
 		collapse(arrows[1].Clicked)
 	}
-	if tgt >= 0 && arrows[0].Hovered() && !c.Dragging(n.id) {
+	if tgt >= 0 {
+		arrow := arrowNodes[0]
 		place := Bottom
 		if s.vertical {
 			place = InlineEnd
 		}
-		navTooltipBubble(c, arrowNodes[0].id, s.toggleTip(panels[tgt], folded(tgt)), place)
+		c.mountClosure(arrow, hashID(arrow.id, "splitter-tip"), func() {
+			if arrows[0].Hovered() && !c.Dragging(n.id) {
+				navTooltipBubble(c, arrow.id, s.toggleTip(panels[tgt], folded(tgt)), place)
+			}
+		})
 	}
 	// clampA returns the fractions of panes a and b when the bar moves so
 	// that pane a gets na, honoring both panes' limits.

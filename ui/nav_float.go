@@ -169,11 +169,16 @@ func (f *FloatButtonW) build() {
 		if f.desc != "" {
 			f.n.ln.Height = tk.DescriptionHeight
 		}
-		if f.tip == "" || !f.ia.Hovered() {
-			return
+		if f.tip != "" {
+			c.mountClosure(f.n, hashID(f.n.id, "float-button-tip"), f.hoverTip)
 		}
-		navTooltipBubble(c, f.n.id, f.tip, InlineStart) // towards the page
 	})
+}
+
+func (f *FloatButtonW) hoverTip() {
+	if f.ia.Hovered() {
+		navTooltipBubble(f.c, f.n.id, f.tip, InlineStart) // towards the page
+	}
 }
 
 func (f *FloatButtonW) radii(r geom.Rect, tk *theme.FloatButtonToken) geom.Radii {

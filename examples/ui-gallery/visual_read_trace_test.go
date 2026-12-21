@@ -148,6 +148,18 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if !strings.HasPrefix(owner, "(*PopoverW).Body.func") {
 				return false
 			}
+		case "(*FloatButtonW).hoverTip":
+			if owner != fn+"-fm" || kind != "float-button" {
+				return false
+			}
+		case "(*SplitterW).bar.func4":
+			if owner != fn || kind != "splitter-arrow" {
+				return false
+			}
+		case "(*StatusBarItemW).buildTip":
+			if owner != fn+"-fm" || kind != "statusbar-item" {
+				return false
+			}
 		case "(*tblFrame).hoverTip.func1":
 			if owner != fn || (kind != "th" && kind != "pro-tool") {
 				return false
