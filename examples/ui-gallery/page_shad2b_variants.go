@@ -80,9 +80,11 @@ func init() {
 			nodes := shad2bBigTree()
 			ui.Text(c, "Height(320) 后只构建视口内的行：1000 个一级节点、每个 5 个子节点。").Tertiary()
 			ui.Column(c, nil, layout.H(12))
-			w := ui.Tree(c, nodes).Checkable(nil).Expanded(shad2bTreeExpanded).Height(320).A11yLabel("virtual tree").Show()
-			ui.Column(c, nil, layout.H(8))
-			ui.Text(c, fmt.Sprintf("本帧构建行数：%d", w.Built())).Tertiary()
+			ui.Scope(c, "virtual tree and row count", func() {
+				w := ui.Tree(c, nodes).Checkable(nil).Expanded(shad2bTreeExpanded).Height(320).A11yLabel("virtual tree").Show()
+				ui.Column(c, nil, layout.H(8))
+				ui.Text(c, fmt.Sprintf("本帧构建行数：%d", w.Built())).Tertiary()
+			})
 		}})
 }
 

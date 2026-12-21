@@ -188,7 +188,17 @@ func (w *TreeW) Height(px float32) *TreeW { w.height = max(0, px); return w }
 
 // Built returns how many rows the last Show built. With virtual scrolling
 // it counts the viewport rows and overscan.
-func (w *TreeW) Built() int { return w.built }
+func (w *TreeW) Built() int {
+	w.observeInput()
+	w.c.readInput(readScroll)
+	return w.built
+}
+
+func (w *TreeW) observeInput() {
+	if w.box != nil && w.height > 0 && w.virtual {
+		w.c.observeSubtreeInput(w.box.n, false)
+	}
+}
 
 // A11yLabel sets the tree's accessible name (inside a FormItem the item
 // label is used).
@@ -298,18 +308,20 @@ func (w *TreeW) Search(keyword string) *TreeW { w.search = keyword; return w }
 func (w *TreeW) Filter() *TreeW { w.filter = true; return w }
 
 // SelectChanged / CheckChanged / ExpandChanged report changes in the last Show.
-func (w *TreeW) SelectChanged() bool { return w.selCh }
-func (w *TreeW) CheckChanged() bool  { return w.checkCh }
-func (w *TreeW) ExpandChanged() bool { return w.expCh }
+func (w *TreeW) SelectChanged() bool { w.observeInput(); return w.selCh }
+func (w *TreeW) CheckChanged() bool  { w.observeInput(); return w.checkCh }
+func (w *TreeW) ExpandChanged() bool { w.observeInput(); return w.expCh }
 
 // Dropped reports a completed drag in the last Show: the dragged key, the
 // key it was dropped on and the position (TreeDropBefore/Inside/After).
 func (w *TreeW) Dropped() (drag, drop string, pos int, ok bool) {
+	w.observeInput()
 	return w.dropDrag, w.dropOn, w.dropPos, w.dropped
 }
 
 // HalfChecked returns the keys drawn half-checked after the last Show.
 func (w *TreeW) HalfChecked() []string {
+	w.observeInput()
 	var out []string
 	treeWalk(w.nodes, func(n *TreeNode, _ []string) {
 		if w.half[n.Key] {
@@ -672,16 +684,29 @@ func (w *TreeW) searchParents() []string {
 
 // Show builds the tree.
 func (w *TreeW) Show() *TreeW {
-	w.c.didShow(w)
-	if w.disabled {
-		Disabled(w.c, true, func() { w.show() })
-		return w
+	c := w.c
+	c.didShow(w)
+	build := func() {
+		if w.disabled {
+			Disabled(c, true, func() { w.show() })
+			return
+		}
+		w.show()
 	}
-	return w.show()
+	if w.height > 0 && w.virtual {
+		c.mountClosure(c.cur, c.newID("viewport-tree-scope", ""), build)
+	} else {
+		build()
+	}
+	return w
 }
 
 func (w *TreeW) show() *TreeW {
 	c := w.c
+	w.built, w.selCh, w.checkCh, w.expCh, w.dropped, w.reveal = 0, false, false, false, false, false
+	if w.legacyView {
+		w.view, w.legacyView = nil, false
+	}
 	st := w.st
 	if w.view == nil && len(w.nodes) != 0 && w.height > 0 && w.virtual &&
 		!w.draggable && !w.checkable && w.loadData == nil && w.search == "" && !w.filter && !w.expandAll {
