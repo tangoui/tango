@@ -68,6 +68,11 @@ func readLayoutSignal[T any](c *Context, source any, read func(*reactive.Graph) 
 			clear(deps.sources)
 			c.notePaintBranch(n)
 			n.ln.MarkDirty()
+			if c.runner != nil && !c.paintFrameBegun {
+				// The next frame advances the paint epoch before solving.
+				// Carry the invalidation into its traversal as well.
+				c.markLayoutDirty(n)
+			}
 		})
 		c.layoutMeasures[n] = deps
 		c.layoutMeasureNodes[deps.observer] = true

@@ -337,6 +337,10 @@ func (s *fpState) hash(recs []fpNode, ops []paint.Op) {
 
 // hashNode visits only the two spans contributed by this node.
 func (s *fpState) hashNode(rec *fpNode, ops paintCommands) {
+	if rec.culled {
+		rec.sum, rec.vis, rec.hashed = 0, geom.Rect{}, true
+		return
+	}
 	m := geom.Identity()
 	if rec.xfOn {
 		m = rec.xf
@@ -760,6 +764,9 @@ func (s *fpState) resetUsed(n, prefix int) []bool {
 }
 
 func (n *fpNode) damageBounds(inferred bool) geom.Rect {
+	if n.culled {
+		return geom.Rect{}
+	}
 	if inferred {
 		return n.vis
 	}

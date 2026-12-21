@@ -68,6 +68,11 @@ func TestMeasureSignalDependency(t *testing.T) {
 	if builds != 1 || leaf.ln.Rect.H != 28 {
 		t.Errorf("builds=%d height=%v, want 1 and 28", builds, leaf.ln.Rect.H)
 	}
+	for _, n := range []*node{leaf, peer} {
+		if rect, ok := r.c.RectOf(n.id); !ok || rect != n.ln.Rect {
+			t.Errorf("painted rectangle %v, present %v, want solved rectangle %v", rect, ok, n.ln.Rect)
+		}
+	}
 	show.Set(false)
 	d.Frame()
 	if got := r.c.graph.ObserverCount(); got != 1 {
