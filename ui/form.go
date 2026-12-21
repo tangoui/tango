@@ -44,6 +44,7 @@ type FormW struct {
 	trigger        FormTrigger
 	hiddenKeys     []string
 	finishedReader *rscope
+	scopedFields   bool
 	disabled       bool // Disabled: every control in the form
 	noStar         bool // RequiredMark(false): hide the required asterisk
 	optional       bool // RequiredMarkOptional: "(optional)" after optional labels
@@ -123,7 +124,9 @@ func (f *FormW) Body(fn func()) *FormW {
 		fn = func() { Disabled(f.c, true, inner) }
 	}
 	f.c.body(f.n, func() {
-		f.c.observeSubtreeInput(f.n, false)
+		if !f.scopedFields {
+			f.c.observeSubtreeInput(f.n, false)
+		}
 		clear(f.items)
 		f.items = f.items[:0]
 		f.hiddenKeys = f.hiddenKeys[:0]
@@ -199,7 +202,9 @@ func (f *FormW) Submit() {
 
 // Finished reports (once) that a Submit passed validation.
 func (f *FormW) Finished() bool {
-	f.c.observeSubtreeInput(f.n, false)
+	if !f.scopedFields {
+		f.c.observeSubtreeInput(f.n, false)
+	}
 	if f.c.recording != nil {
 		f.finishedReader = f.c.rs
 	}

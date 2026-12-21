@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/layout"
 )
 
@@ -39,9 +40,10 @@ type ProFormW struct {
 	readonly   bool
 	id         ID
 
-	st       *proFormState
-	form     *FormW
-	finished bool
+	fieldValues *Signal[ProValues]
+	st          *proFormState
+	form        *FormW
+	finished    bool
 }
 
 // ProSubmitter is passed to a custom submitter.
@@ -65,7 +67,7 @@ func (s *ProSubmitter) Reset() { s.p.Reset() }
 func (s *ProSubmitter) Loading() bool { return s.p.Submitting() }
 
 type proFormState struct {
-	vals       ProValues
+	vals       *Signal[ProValues]
 	init       ProValues // values after the initial request (reset target)
 	requested  bool
 	loading    bool
@@ -229,13 +231,21 @@ func (p *ProFormW) Show() *ProFormW {
 	c := p.c
 	root := c.box("proform", layout.Column, nil)
 	p.id = root.n.id
-	st := state[proFormState](c, p.id, func() proFormState { return proFormState{vals: ProValues{}} })
+	st := state[proFormState](c, p.id, func() proFormState { return proFormState{vals: NewSignal(ProValues{})} })
 	p.st = st
-	vals := st.vals
-	if p.vals != nil {
-		before := p.vals.Get(c)
-		vals = before.Clone()
-		defer publishProValues(p.vals, before, vals)
+	binding := p.vals
+	if binding == nil {
+		binding = st.vals
+	}
+	before := binding.Peek()
+	if c.recording != nil && c.inlineAssembly == 0 && p.independentFields() {
+		p.fieldValues = binding
+	} else if p.vals != nil {
+		before = binding.Get(c)
+	}
+	vals := before.Clone()
+	if p.fieldValues == nil {
+		defer publishProValues(binding, before, vals)
 	}
 	p.poll(vals)
 	if !st.requested {
@@ -262,7 +272,7 @@ func (p *ProFormW) Show() *ProFormW {
 	}
 	root.inline(func() {
 		c.assembleInline(func() {
-			Loading(c, st.loading).Body(func() { p.content(vals) })
+			Loading(c, st.loading).Body(func() { p.content(before, vals) })
 		})
 	})
 	return p
@@ -291,7 +301,7 @@ func (p *ProFormW) poll(vals ProValues) {
 	}
 }
 
-func (p *ProFormW) content(vals ProValues) {
+func (p *ProFormW) content(before, vals ProValues) {
 	c, th := p.c, p.c.Theme
 	st := p.st
 	loc := c.Locale()
@@ -300,6 +310,7 @@ func (p *ProFormW) content(vals ProValues) {
 		f.Vertical()
 	}
 	p.form = f
+	f.scopedFields = p.fieldValues != nil
 	if st.reset {
 		st.reset = false
 		for k := range vals {
@@ -310,6 +321,9 @@ func (p *ProFormW) content(vals ProValues) {
 		}
 		f.ResetValidation()
 		st.err = nil
+	}
+	if p.fieldValues != nil {
+		publishProValues(p.fieldValues, before, vals)
 	}
 	f.Body(func() {
 		p.fieldsGrid(f, vals)
@@ -357,6 +371,10 @@ func (p *ProFormW) content(vals ProValues) {
 		} else {
 			st.submitting, st.err = true, nil
 			wake := c.wakeScope()
+			if p.fieldValues != nil {
+				before = p.fieldValues.Peek()
+				vals = before.Clone()
+			}
 			p.onFinish(vals.Clone(), func(err error) {
 				st.mu.Lock()
 				st.subRes = &proSubResult{err}
@@ -364,10 +382,82 @@ func (p *ProFormW) content(vals ProValues) {
 				wake()
 			})
 			p.poll(vals)
+			if p.fieldValues != nil {
+				publishProValues(p.fieldValues, before, vals)
+			}
 		}
 		c.touch()
 	}
 	_ = th
+}
+
+// Whole-form callbacks share one build snapshot. Async validation also
+// uses the form's scope to continue a pending submission after validation.
+func (p *ProFormW) independentFields() bool {
+	if p.children != nil {
+		return false
+	}
+	for _, field := range p.fields {
+		if len(field.Dependencies) != 0 || field.Hide != nil || field.Disable != nil ||
+			field.Options != nil || field.Validate != nil || field.AsyncValidate != nil ||
+			field.Render != nil || field.OnCaptcha != nil || field.Captcha != nil ||
+			field.List != nil || field.Segmented != nil {
+			return false
+		}
+		for _, rule := range field.Rules {
+			if rule.async != nil {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+type proFieldValue struct {
+	value   any
+	present bool
+}
+
+func (p *ProFormW) field(f *FormW, fd *ProField, vals ProValues) {
+	c := p.c
+	if p.fieldValues == nil {
+		proFieldItemAs(c, f, fd, vals, fd.Key, p.readonly)
+		return
+	}
+	// Reserve the registration in form order. A local rebuild replaces
+	// the same entry so Submit still sees the current value and rules.
+	index := len(f.items)
+	if !p.readonly && !fd.Readonly {
+		f.items = append(f.items, nil)
+	}
+	depth := c.inlineAssembly
+	c.inlineAssembly = 0
+	defer func() { c.inlineAssembly = depth }()
+	c.mountClosure(c.cur, c.newID("pro-form-field", fd.Key), func() {
+		binding := UseSignal(c, p.fieldValues)
+		binding.Set(p.fieldValues)
+		slot := nextHook(c, func() *computedHook[proFieldValue] {
+			value := reactive.NewComputed(func(*reactive.Graph) proFieldValue {
+				v, ok := binding.Get(c).Get(c)[fd.Key]
+				return proFieldValue{value: v, present: ok}
+			}, func(a, b proFieldValue) bool {
+				return a.present == b.present && equalProFieldValue(a.value, b.value)
+			})
+			return &computedHook[proFieldValue]{computed: &Computed[proFieldValue]{value: value}}
+		})
+		value := slot.computed.Get(c)
+		before := ProValues{}
+		if value.present {
+			before[fd.Key] = value.value
+		}
+		draft := before.Clone()
+		it, control := newProFieldItem(c, f, fd, draft, fd.Key, p.readonly)
+		if it.value != nil {
+			f.items[index] = it
+		}
+		c.assembleInline(func() { it.build(control, false) })
+		publishProValues(p.fieldValues, before, draft)
+	})
 }
 
 // fieldsGrid lays the fields out in the grid; consecutive fields sharing
@@ -401,12 +491,12 @@ func (p *ProFormW) fieldsRun(f *FormW, fields []ProField, vals ProValues) {
 			fd := &fields[i]
 			if fd.Span > 0 && fd.Span < 24 {
 				Row(c, func() {
-					Column(c, func() { proFieldItemAs(c, f, fd, vals, fd.Key, p.readonly) }, layout.Grow(float32(fd.Span)), layout.Basis(0), layout.MinW(0))
+					Column(c, func() { p.field(f, fd, vals) }, layout.Grow(float32(fd.Span)), layout.Basis(0), layout.MinW(0))
 					Div(c, layout.Grow(float32(24-fd.Span)), layout.Basis(0))
 				})
 				continue
 			}
-			proFieldItemAs(c, f, fd, vals, fd.Key, p.readonly)
+			p.field(f, fd, vals)
 		}
 		return
 	}
@@ -422,7 +512,7 @@ func (p *ProFormW) fieldsRun(f *FormW, fields []ProField, vals ProValues) {
 			if fd.Span > 0 {
 				s = fd.Span
 			}
-			Col(c, s).Body(func() { proFieldItemAs(c, f, fd, vals, fd.Key, p.readonly) })
+			Col(c, s).Body(func() { p.field(f, fd, vals) })
 		}
 	})
 }

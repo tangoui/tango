@@ -332,6 +332,15 @@ func proFieldItemAs(c *Context, f *FormW, fd *ProField, vals ProValues, name str
 		f.Item(fd.Label).Name(name).Hidden(true).Body(nil)
 		return
 	}
+	if !readonly && !fd.Readonly && fd.ValueType == ValueFormList && fd.List != nil {
+		proFormListItem(c, f, fd, vals)
+		return
+	}
+	it, control := newProFieldItem(c, f, fd, vals, name, readonly)
+	it.Body(control)
+}
+
+func newProFieldItem(c *Context, f *FormW, fd *ProField, vals ProValues, name string, readonly bool) (*FormItemW, func()) {
 	if readonly || fd.Readonly {
 		// Read-only: the formatted value, no rules (Ant ProForm readonly).
 		it := f.Item(fd.Label)
@@ -340,15 +349,10 @@ func proFieldItemAs(c *Context, f *FormW, fd *ProField, vals ProValues, name str
 		}
 		view := *fd
 		view.ValueEnum = proOptions(fd, vals) // linked options (Options) label the value too
-		it.Body(func() {
+		return it, func() {
 			Row(c, func() { proFieldView(c, &view, vals[fd.Key], 48) },
 				layout.MinH(c.Theme.ControlHeight), layout.Middle(), layout.Grow(1), layout.MinW(0))
-		})
-		return
-	}
-	if fd.ValueType == ValueFormList && fd.List != nil {
-		proFormListItem(c, f, fd, vals)
-		return
+		}
 	}
 	it := f.Item(fd.Label).Name(name).RulesFunc(func() string { return proValueText(vals[fd.Key]) }, proFieldRules(c, fd, vals)...)
 	if fd.Help != "" {
@@ -360,7 +364,7 @@ func proFieldItemAs(c *Context, f *FormW, fd *ProField, vals ProValues, name str
 	if fd.Disable != nil {
 		it.Disabled(fd.Disable(vals))
 	}
-	it.Body(func() {
+	return it, func() {
 		view := *fd
 		if fd.Captcha != nil && fd.Captcha.PhoneKey != "" {
 			view.beforeCaptcha = func() (bool, bool) {
@@ -375,7 +379,7 @@ func proFieldItemAs(c *Context, f *FormW, fd *ProField, vals ProValues, name str
 			}
 		}
 		proFieldControl(c, &view, vals)
-	})
+	}
 }
 
 // proDropStale clears a choice value the refreshed options no longer offer.

@@ -92,3 +92,35 @@ func TestProListSelectionResultAndRebinding(t *testing.T) {
 		t.Fatalf("selection changes = %d, bindings = %v / %v", changes, first.Peek(), second.Peek())
 	}
 }
+
+func TestProFormFieldScopeCount(t *testing.T) {
+	measure := func(n int) (scopeStats, uint64) {
+		fields := make([]ProField, n)
+		for i := range fields {
+			fields[i] = ProField{Key: fmt.Sprintf("field-%d", i), Label: fmt.Sprintf("Field %d", i), ValueType: ValueText}
+		}
+		values := NewSignal(ProValues{})
+		d := NewDriver(func(c *Context) {
+			Text(c, "Sibling")
+			ProForm(c, fields).Values(values).Show()
+		}, DriverOptions{Width: 640, Height: 400, Accessibility: true})
+		defer d.Runner().Close()
+		d.Settle()
+		edit, ok := d.A11yFind(a11y.RoleTextbox, "Field 0")
+		if !ok {
+			t.Fatal("first field missing")
+		}
+		d.Click(geom.R(edit.Bounds.X, edit.Bounds.Y, edit.Bounds.W, edit.Bounds.H).Center())
+		stats, root := countProInteraction(d, func() { d.Type("a") })
+		if got := values.Peek().String("field-0"); got != "a" {
+			t.Fatalf("field = %q, want a", got)
+		}
+		return stats, root
+	}
+	small, rootSmall := measure(10)
+	large, rootLarge := measure(100)
+	t.Logf("10 fields: %+v, page runs %d. 100 fields: %+v, page runs %d", small, rootSmall, large, rootLarge)
+	if small != large || rootSmall != 0 || rootLarge != 0 {
+		t.Fatalf("10 fields: %+v, page runs %d. 100 fields: %+v, page runs %d", small, rootSmall, large, rootLarge)
+	}
+}
