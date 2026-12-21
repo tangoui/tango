@@ -139,9 +139,13 @@ func (w *NotificationCenterW) build() {
 	name := loc.A11y.Notifications
 	p := Popover(c).Trigger("click").Open(open).NoPadding().NoArrow().Placement(w.place).Width(w.width).
 		Content(w.panel)
-	p.Body(func() {
-		Badge(c).Count(unread).Small().Offset(-4, 4).Body(func() {
-			IconButton(c, icon.Bell, name).Size(tk.TriggerSize, tk.TriggerIconSize)
+	// The panel produces the results read by Clicked, Action and Changed.
+	// Assemble it in this build so these queries see the activation.
+	c.assembleInline(func() {
+		p.Body(func() {
+			Badge(c).Count(unread).Small().Offset(-4, 4).Body(func() {
+				IconButton(c, icon.Bell, name).Size(tk.TriggerSize, tk.TriggerIconSize)
+			})
 		})
 	})
 	w.isOpen = open.Get(w.c)
@@ -173,11 +177,12 @@ func (w *NotificationCenterW) panel() {
 		Spacer(c)
 		hb := func(ic *icon.Icon, label string, enabled bool) bool {
 			clicked := false
-			Tooltip(c, label, func() {
+			hint := Tooltip(c, label, func() {
 				Disabled(c, !enabled, func() {
 					clicked = IconButton(c, ic, label).Size(24, 16).Clicked()
 				})
 			}).Placement("bottom")
+			hint.scopedVisibility = true
 			return clicked && enabled
 		}
 		if hb(icon.CheckAll, loc.NotificationCenter.MarkAllRead, unread > 0) {

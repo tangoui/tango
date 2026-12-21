@@ -1030,26 +1030,27 @@ type TooltipW struct {
 	_ [0]func()
 
 	*Box
-	c       *Context
-	tip     string
-	content func()
-	place   string
-	trigger string
-	color   string
-	effect  string
-	enter   time.Duration
-	leave   time.Duration
-	arrow   bool
-	ia      Interaction
-	z       *lazy
-	isOpen  bool
-	panel   ID
-	observe bool
-	open    *Signal[bool] // controlled open state (Open)
-	changed bool
-	off     bool // Disabled
-	th      *theme.Theme
-	tk      *theme.TooltipToken
+	c                *Context
+	tip              string
+	content          func()
+	place            string
+	trigger          string
+	color            string
+	effect           string
+	enter            time.Duration
+	leave            time.Duration
+	arrow            bool
+	ia               Interaction
+	z                *lazy
+	isOpen           bool
+	panel            ID
+	observe          bool
+	open             *Signal[bool] // controlled open state (Open)
+	changed          bool
+	off              bool // Disabled
+	th               *theme.Theme
+	tk               *theme.TooltipToken
+	scopedVisibility bool // retain the tip separately when the trigger is assembled inline
 }
 
 type tooltipState struct {
@@ -1091,6 +1092,11 @@ func Tooltip(c *Context, tip string, fn func()) *TooltipW {
 		if t.observe {
 			t.build()
 			return
+		}
+		if t.scopedVisibility {
+			depth := c.inlineAssembly
+			c.inlineAssembly = 0
+			defer func() { c.inlineAssembly = depth }()
 		}
 		c.mountClosure(b.n.parent, hashID(b.n.id, "tooltip-visibility"), t.build)
 	})
