@@ -61,6 +61,7 @@ type ProListW[T any] struct {
 	est           float32
 
 	id      ID
+	root    *node
 	st      *pro3ListState
 	changed bool
 	list    *ListW
@@ -219,7 +220,12 @@ func (p *ProListW[T]) Err() error {
 func (p *ProListW[T]) IsLoading() bool { return p.st != nil && p.st.loading }
 
 // SelectionChanged reports a selection change in the last Show.
-func (p *ProListW[T]) SelectionChanged() bool { return p.changed }
+func (p *ProListW[T]) SelectionChanged() bool {
+	if p.root != nil {
+		p.c.observeSubtreeInput(p.root, true)
+	}
+	return p.changed
+}
 
 // Page returns the current page (1-based).
 func (p *ProListW[T]) Page() int {
@@ -240,20 +246,56 @@ func (p *ProListW[T]) key(i int) string {
 }
 
 func (p *ProListW[T]) selected(k string) bool {
-	return p.sel != nil && slices.Contains(p.sel.Get(p.c), k)
+	if p.sel == nil {
+		return false
+	}
+	c := p.c
+	if c.recording == nil || c.inlineAssembly != 0 {
+		return slices.Contains(p.sel.Get(c), k)
+	}
+	binding := UseSignal(c, p.sel)
+	binding.Set(p.sel)
+	return UseComputed(c, func(c *Context) bool {
+		return slices.Contains(binding.Get(c).Get(c), k)
+	}).Get(c)
 }
 
 func (p *ProListW[T]) toggle(k string) {
-	if p.sel == nil {
+	p.sel.Update(func(keys []string) []string {
+		next := slices.Clone(keys)
+		if i := slices.Index(next, k); i >= 0 {
+			return slices.Delete(next, i, i+1)
+		}
+		return append(next, k)
+	})
+	p.changed = true
+}
+
+func (p *ProListW[T]) selectionBar() {
+	c, th := p.c, p.c.Theme
+	count := len(p.sel.Get(c))
+	if count == 0 {
 		return
 	}
-	if i := slices.Index(p.sel.Get(p.c), k); i >= 0 {
-		p.sel.Set(slices.Delete(p.sel.Get(p.c), i, i+1))
-	} else {
-		p.sel.Set(append(slices.Clone(p.sel.Get(p.c)), k))
+	clear := func() {
+		p.sel.Update(func(keys []string) []string { return keys[:0] })
+		p.changed = true
 	}
-	p.changed = true
-	p.c.touch()
+	if shad2d(c) {
+		c.assembleInline(func() {
+			if shad2dSelectionBar(c, count, nil, nil) {
+				clear()
+			}
+		})
+		return
+	}
+	inlineRow(c, func() {
+		Text(c, c.Locale().Selected(count))
+		if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
+			clear()
+		}
+	}, layout.PadVH(9, 24), layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16})).
+		Bg(th.Primary.Bg).Border(1, th.Primary.Border).Radius(th.RadiusLG)
 }
 
 // Show builds the list.
@@ -261,7 +303,7 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 	p.c.didShow(p)
 	c, th := p.c, p.c.Theme
 	root := c.box("pro-list", layout.Column, nil)
-	p.id = root.n.id
+	p.id, p.root = root.n.id, root.n
 	st := state[pro3ListState](c, p.id, func() pro3ListState { return pro3ListState{page: NewSignal[int](1), expanded: map[string]bool{}} })
 	p.st = st
 	if p.request != nil {
@@ -295,22 +337,8 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 				}
 			}, layout.Middle(), layout.MinH(56)).Semantics(a11y.RoleToolbar, p.title)
 		}
-		if p.sel != nil && len(p.sel.Get(p.c)) > 0 && shad2d(c) {
-			if shad2dSelectionBar(c, len(p.sel.Get(p.c)), nil, nil) {
-				p.sel.Set((p.sel.Get(p.c))[:0])
-				p.changed = true
-				c.touch()
-			}
-		} else if p.sel != nil && len(p.sel.Get(p.c)) > 0 {
-			inlineRow(c, func() {
-				Text(c, c.Locale().Selected(len(p.sel.Get(p.c))))
-				if Link(c, c.Locale().ProTable.ClearSelection).Clicked() {
-					p.sel.Set((p.sel.Get(p.c))[:0])
-					p.changed = true
-					c.touch()
-				}
-			}, layout.PadVH(9, 24), layout.Gap(16), layout.Middle(), layout.Margin(geom.Insets{Bottom: 16})).
-				Bg(th.Primary.Bg).Border(1, th.Primary.Border).Radius(th.RadiusLG)
+		if p.sel != nil {
+			c.mountClosure(c.cur, c.newID("pro-list-selection", ""), p.selectionBar)
 		}
 		if p.request != nil && st.err != nil {
 			inlineRow(c, func() {
@@ -349,10 +377,17 @@ func (p *ProListW[T]) Show() *ProListW[T] {
 		}
 		p.list = w
 		w.Item(func(i int) {
-			if p.grid > 0 {
-				p.card(i)
+			render := func() {
+				if p.grid > 0 {
+					p.card(i)
+				} else {
+					p.item(i)
+				}
+			}
+			if p.sel != nil {
+				c.mountClosure(c.cur, c.newID("pro-list-item", p.key(i)), render)
 			} else {
-				p.item(i)
+				render()
 			}
 		})
 		if p.request != nil && st.total > 0 {
@@ -496,12 +531,13 @@ func (p *ProListW[T]) item(i int) {
 	m := p.metas
 	can := p.canExpand(row)
 	open := !can || p.isExpanded(k)
+	selected := p.selected(k)
 	col := inlineColumn(c, func() {
 		inlineRow(c, func() {
 			inlineColumn(c, func() {
 				inlineRow(c, func() {
 					if p.sel != nil {
-						if checkbox(c, "", p.selected(k)).A11yLabel(p.selectName(i, row)).Changed() {
+						if checkbox(c, "", selected).A11yLabel(p.selectName(i, row)).Changed() {
 							p.toggle(k)
 						}
 					}
@@ -533,7 +569,7 @@ func (p *ProListW[T]) item(i int) {
 		}, layout.Gap(12), layout.Middle())
 	}, layout.Grow(1), layout.MinW(0))
 	col.Semantics(a11y.RoleListItem, p.titleOf(row))
-	if p.sel != nil && p.selected(k) {
+	if selected {
 		col.A11yState(a11y.Selected)
 	}
 	if can {
