@@ -110,7 +110,7 @@ func init() {
 		}
 		jobs := []job{{"构建", 95, "go build ./..."}, {"测试", 1840, "go test ./ui/"}, {"截图", 7260, "go run ./examples/ui-gallery"}}
 		return func(c *ui.Context) {
-			if vals.Get(c) == nil {
+			if vals.Peek() == nil {
 				vals.Set(fpMoreValues(c.Now()))
 				view.Set(fpMoreValues(c.Now()))
 				seen = c.Now().Add(-3 * time.Hour)

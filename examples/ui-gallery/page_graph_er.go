@@ -52,7 +52,9 @@ var (
 func init() {
 	graphPage(gallery.Page{Name: "ERDiagram", Title: "ER 图（graph.ER）", Order: 301,
 		Render: func(c *ui.Context) {
-			erView = graph.ER(c, erTables, erRelations).Height(620).MiniMap().Grid(20).Show()
+			ui.Scope(c, "ER diagram", func() {
+				erView = graph.ER(c, erTables, erRelations).Height(620).MiniMap().Grid(20).Show()
+			})
 		},
 		Setup: func(d *ui.Driver) {
 			if erView == nil {

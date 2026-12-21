@@ -16,11 +16,7 @@ import (
 )
 
 // scaleDebt lists page/action pairs whose scope or node work grows with the shell.
-var scaleDebt = map[string]string{
-	"ERDiagram/click":       "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
-	"ERDiagram/scroll":      "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
-	"ProFieldMore/type":     "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
-}
+var scaleDebt = map[string]string{}
 
 type shellAction struct {
 	name string
