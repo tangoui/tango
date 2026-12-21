@@ -450,7 +450,9 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 	if sf.Current() != 0 {
 		t.Fatal("moved on with an invalid step")
 	}
-	vals.Peek()["a"] = "1"
+	next := vals.Peek().Clone()
+	next["a"] = "1"
+	vals.Set(next)
 	d.Settle()
 	d.ClickLabel(loc.NextStep)
 	d.Settle()
@@ -463,7 +465,9 @@ func TestStepsFormValidatesEachStep(t *testing.T) {
 	}
 	d.ClickLabel(loc.NextStep)
 	d.Settle()
-	vals.Peek()["b"] = "2"
+	next = vals.Peek().Clone()
+	next["b"] = "2"
+	vals.Set(next)
 	d.Settle()
 	d.ClickLabel(loc.Submit)
 	d.Settle()
@@ -517,7 +521,9 @@ func TestDrawerFormSubmit(t *testing.T) {
 			OnFinish(func(v ProValues, done func(error)) { got = v; done(nil) }).Show()
 	}, DriverOptions{Width: 900, Height: 700})
 	d.Settle()
-	vals.Peek()["name"] = "y"
+	next := vals.Peek().Clone()
+	next["name"] = "y"
+	vals.Set(next)
 	d.Settle()
 	d.ClickLabel(ZhCN.OK)
 	d.Settle()
