@@ -334,7 +334,7 @@ func BenchmarkFingerprint(b *testing.B) {
 		for b.Loop() {
 			r.Frame()
 		}
-		b.ReportMetric(float64(len(r.c.fp.prev)), "nodes")
+		b.ReportMetric(float64(r.c.fp.previousLen()), "nodes")
 	})
 	b.Run("frame-hinted", func(b *testing.B) {
 		r := run(b, true)
@@ -342,15 +342,16 @@ func BenchmarkFingerprint(b *testing.B) {
 		for b.Loop() {
 			r.Frame()
 		}
-		b.ReportMetric(float64(len(r.c.fp.prev)), "nodes")
+		b.ReportMetric(float64(r.c.fp.previousLen()), "nodes")
 		b.ReportMetric(float64(len(r.list.Ops)), "ops")
 	})
 	b.Run("hash", func(b *testing.B) {
 		r := run(b, true)
 		s := &r.c.fp
+		records := s.previousSnapshot()
 		b.ReportAllocs()
 		for b.Loop() {
-			s.hash(s.prev, r.list.Ops)
+			s.hash(records, r.list.Ops)
 		}
 	})
 	b.Run("hash+compare", func(b *testing.B) {
@@ -358,6 +359,8 @@ func BenchmarkFingerprint(b *testing.B) {
 		c := r.c
 		s := &c.fp
 		// Compare the last frame's records with themselves.
+		s.prev = s.previousSnapshot()
+		s.ranges = paintRecordFrame{}
 		s.cur = append(s.cur[:0], s.prev...)
 		var dam []geom.Rect
 		b.ReportAllocs()

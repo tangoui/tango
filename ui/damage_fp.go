@@ -91,12 +91,13 @@ type fpState struct {
 	scannedCommands int
 	matchedRecords  int
 	recordRanges    []matchedPaintRecords
-	cur, prev       []fpNode   // this frame's records, the last frame's
+	cur, prev       []fpNode // full reference records used by the paint shadow
+	ranges          paintRecordFrame
 	prevOps         []paint.Op // the last frame's display list (records index it)
 	frameFlags      damageOpFlags
 	prevFlags       damageOpFlags
 	frameReady      bool
-	hintRecords     []int32
+	hintRecords     []paintRange
 	paintEnd        int
 	ownedImages     []int // draw indices of immutable widget-owned bitmaps
 	prevHashed      bool  // prev's sums are computed
@@ -112,6 +113,7 @@ type fpState struct {
 // fpBegin starts a frame with the previous renderer buffer still readable.
 func (s *fpState) fpBegin(last []paint.Op) {
 	s.cur = s.cur[:0]
+	s.ranges.begin()
 	s.recordRanges = s.recordRanges[:0]
 	s.matchedRecords = 0
 	s.scannedCommands = 0
@@ -126,10 +128,149 @@ func (s *fpState) fpBegin(last []paint.Op) {
 
 // fpEnd ends a frame: its records become the baseline of the next one.
 func (s *fpState) fpEnd(hashed bool) {
-	s.prev, s.cur = s.cur, s.prev[:0]
+	if s.ranges.active {
+		s.ranges.commit()
+		s.ranges.begin()
+		s.ranges.published = true
+	} else {
+		s.prev, s.cur = s.cur, s.prev[:0]
+	}
 	s.prevHashed = hashed
 	s.prevFlags = s.frameFlags
 	s.prevUnbounded = hashed && s.unbounded
+}
+
+func (s *fpState) currentLen() int {
+	if s.ranges.active {
+		return int(s.ranges.count)
+	}
+	return len(s.cur)
+}
+
+func (s *fpState) previousLen() int {
+	if s.ranges.active {
+		return int(s.ranges.store.count(s.ranges.store.root))
+	}
+	return len(s.prev)
+}
+
+func (s *fpState) currentRecord(index int32) fpNode {
+	if !s.ranges.active {
+		return s.cur[index]
+	}
+	f := &s.ranges
+	run := f.runAt(index)
+	position := index - run.start
+	if run.prior < 0 {
+		return f.store.nodes[f.slots[run.fresh+position]].record
+	}
+	if patch, ok := f.patches[index]; ok {
+		return patch
+	}
+	old := run.prior + position
+	rec := s.previousRecord(old)
+	run.delta.apply(&rec)
+	if position == 0 {
+		rec.parent = run.parent
+	}
+	rec.sh, rec.shKids = -1, -1
+	rec.priorIndex, rec.reusedFrom = old, old
+	return rec
+}
+
+func (s *fpState) setCurrentRecord(index int32, rec fpNode) {
+	if !s.ranges.active {
+		s.cur[index] = rec
+		return
+	}
+	f := &s.ranges
+	run := f.runAt(index)
+	if run.prior < 0 {
+		f.store.nodes[f.slots[run.fresh+index-run.start]].record = rec
+		return
+	}
+	if f.patches == nil {
+		f.patches = make(map[int32]fpNode)
+	}
+	f.patches[index] = rec
+}
+
+func (s *fpState) freshRecord(index int32) *fpNode {
+	if !s.ranges.active {
+		return &s.cur[index]
+	}
+	run := s.ranges.runAt(index)
+	return &s.ranges.store.nodes[s.ranges.slots[run.fresh+index-run.start]].record
+}
+
+func (s *fpState) previousRecord(index int32) fpNode {
+	if !s.ranges.active {
+		return s.prev[index]
+	}
+	_, rec := s.ranges.store.at(index)
+	return rec
+}
+
+func (s *fpState) previousSnapshot() []fpNode {
+	result := make([]fpNode, s.previousLen())
+	for i := range result {
+		result[i] = s.previousRecord(int32(i))
+	}
+	return result
+}
+
+func (s *fpState) appendRecord(frame uint64, rec fpNode) (int32, retainedPaintIndex) {
+	index := int32(s.currentLen())
+	slot := index
+	if s.ranges.active {
+		slot = s.ranges.append(frame, rec)
+	} else {
+		s.cur = append(s.cur, rec)
+	}
+	return index, retainedPaintIndex{frame: frame, index: slot}
+}
+
+func (c *Context) previousPaintRecord(n *node, index retainedPaintIndex) (int32, fpNode, bool) {
+	if c.fp.ranges.active {
+		return c.fp.ranges.store.lookup(index, n)
+	}
+	if index.frame+1 == c.frameSeq && index.index >= 0 && int(index.index) < len(c.fp.prev) {
+		rec := c.fp.prev[index.index]
+		return index.index, rec, rec.n == n
+	}
+	return 0, fpNode{}, false
+}
+
+func (c *Context) currentPaintIndex(n *node, descendants bool) (int32, bool) {
+	f := &c.fp.ranges
+	index := n.retainedPaint
+	if index.frame == c.frameSeq {
+		if !f.active {
+			return index.index, true
+		}
+		return f.store.nodes[index.index].position, true
+	}
+	if direct, ok := f.roots[n]; ok {
+		return direct, true
+	}
+	if descendants && f.active && !c.fullPaint {
+		old, _, ok := c.previousPaintRecord(n, index)
+		if ok {
+			if f.published {
+				return old, true
+			}
+			return f.currentIndex(old)
+		}
+	}
+	return 0, false
+}
+
+func (c *Context) nodeDrawn(n *node) bool {
+	if n.drawn == c.frameSeq {
+		return true
+	}
+	_, ok := c.currentPaintIndex(n, true)
+	return ok
 }
 
 // fpOpen appends the record of n, painted at r (paint space) under clip
@@ -138,27 +279,29 @@ func (c *Context) fpOpen(n *node, r, clip geom.Rect, ops int) int32 {
 	s := &c.fp
 	previous := int32(-1)
 	old := n.retainedPaint
-	if old.frame+1 == c.frameSeq && int(old.index) < len(s.prev) && s.prev[old.index].n == n {
-		previous = old.index
+	if index, _, ok := c.previousPaintRecord(n, old); ok {
+		previous = index
 	}
-	s.cur = append(s.cur, fpNode{
+	rec := fpNode{
 		id: n.id, n: n, parent: s.parent, a0: int32(ops), sh: -1, shKids: -1, reusedFrom: -1, priorIndex: previous,
 		xfOn: c.paintXfOn, xf: c.paintXf, opacity: n.opacity, clips: n.clip || n.scroll != nil,
 		org: r.Min(), rect: n.scr, clip: c.screenRect(clip),
-	})
-	if n.clip || n.scroll != nil {
-		s.cur[len(s.cur)-1].clipRadii = n.radii
 	}
-	index := int32(len(s.cur) - 1)
-	s.cur[index].setInheritance(s.cur)
+	if n.clip || n.scroll != nil {
+		rec.clipRadii = n.radii
+	}
+	rec.setInheritance(s.currentRecord)
+	index, retained := s.appendRecord(c.frameSeq, rec)
+	n.retainedPaint = retained
+	c.paintSubtrees.indexWrites++
 	return index
 }
 
 // setInheritance records the part of a fingerprint supplied by ancestors.
-func (rec *fpNode) setInheritance(recs []fpNode) {
+func (rec *fpNode) setInheritance(at func(int32) fpNode) {
 	var inh uint64
 	if p := rec.parent; p >= 0 {
-		parent := &recs[p]
+		parent := at(p)
 		inh = fpRadii(fpMix(parent.inh, uint64(math.Float32bits(parent.opacity))), parent.clipRadii)
 		if !parent.clipRadii.IsZero() {
 			inh = fpMix(fpMix(inh, fpPair(parent.rect.X-rec.rect.X, parent.rect.Y-rec.rect.Y)), fpPair(parent.rect.W, parent.rect.H))
@@ -177,9 +320,10 @@ func (rec *fpNode) setInheritance(recs []fpNode) {
 // hash computes the complete reference, including nodes with cached bounds.
 func (s *fpState) hash(recs []fpNode, ops []paint.Op) {
 	s.unbounded = false
+	at := func(index int32) fpNode { return recs[index] }
 	for i := range recs {
 		rec := &recs[i]
-		rec.setInheritance(recs)
+		rec.setInheritance(at)
 		s.hashNode(rec, paintCommands{recorded: ops})
 	}
 }
@@ -215,6 +359,20 @@ func (s *fpState) hashNode(rec *fpNode, ops paintCommands) {
 	rec.sum = h
 	rec.vis = bounds.Intersect(rec.clip)
 	rec.hashed = true
+}
+
+func (s *fpState) ensurePreviousBounds(index int32, rec *fpNode) {
+	if rec.hashed {
+		return
+	}
+	s.hashNode(rec, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
+	if s.ranges.active {
+		slot, _ := s.ranges.store.at(index)
+		original := &s.ranges.store.nodes[slot].record
+		original.sum, original.vis, original.hashed = rec.sum, rec.vis, true
+	} else {
+		s.prev[index] = *rec
+	}
 }
 
 func (s *fpState) ensureNodeBounds(rec *fpNode, ops paintCommands) {
@@ -395,7 +553,6 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred, incremental bool) ([]geom.Rect, bool) {
 	s := &c.fp
 	strict := inferred || c.runner != nil && c.runner.cpu != nil
-	cur, prev := s.cur, s.prev
 	if incremental {
 		s.unbounded = false
 		if strict && (s.frameFlags|s.prevFlags)&damageUnbounded != 0 {
@@ -407,11 +564,11 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 	// it: the content of a Box.ScrollShift moves with its kids, the kids
 	// of a scroll container move.
 	if len(c.shifts) > 0 {
-		for i := range cur {
-			rec := &cur[i]
+		for i := range s.currentLen() {
+			rec := s.currentRecord(int32(i))
 			in := int16(-1)
 			if rec.parent >= 0 {
-				in = cur[rec.parent].shKids
+				in = s.currentRecord(rec.parent).shKids
 			}
 			own := int16(-1)
 			for k := range c.shifts {
@@ -428,6 +585,7 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 			default:
 				rec.sh, rec.shKids = in, own
 			}
+			s.setCurrentRecord(int32(i), rec)
 		}
 	}
 
@@ -441,9 +599,9 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 			}
 			oldEnd, newEnd = span.old.hi, span.next.hi
 		}
-		return c.damageRecordGap(dam, ops, paintRange{oldEnd, len(prev)}, paintRange{newEnd, len(cur)}, inferred, strict, incremental)
+		return c.damageRecordGap(dam, ops, paintRange{oldEnd, s.previousLen()}, paintRange{newEnd, s.currentLen()}, inferred, strict, incremental)
 	}
-	return c.damageRecordGap(dam, ops, paintRange{0, len(prev)}, paintRange{0, len(cur)}, inferred, strict, incremental)
+	return c.damageRecordGap(dam, ops, paintRange{0, s.previousLen()}, paintRange{0, s.currentLen()}, inferred, strict, incremental)
 }
 
 type matchedPaintRecords struct {
@@ -460,12 +618,12 @@ func (s *fpState) recordsInOrder() bool {
 		}
 		oldEnd, newEnd = span.old.hi, span.next.hi
 	}
-	return s.matchGapOrder(oldEnd, len(s.prev), newEnd, len(s.cur))
+	return s.matchGapOrder(oldEnd, s.previousLen(), newEnd, s.currentLen())
 }
 
 func (s *fpState) matchGapOrder(oldStart, oldEnd, newStart, newEnd int) bool {
 	for i := newStart; i < newEnd; i++ {
-		previous := int(s.cur[i].priorIndex)
+		previous := int(s.currentRecord(int32(i)).priorIndex)
 		if previous >= 0 && (previous < oldStart || previous >= oldEnd) {
 			return false
 		}
@@ -475,16 +633,15 @@ func (s *fpState) matchGapOrder(oldStart, oldEnd, newStart, newEnd int) bool {
 
 func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next paintRange, inferred, strict, incremental bool) ([]geom.Rect, bool) {
 	s := &c.fp
-	cur, prev := s.cur, s.prev
 	var used []bool
 	byIndex := true // records still line up with last frame's
 	last := int32(old.lo - 1)
 	for i := next.lo; i < next.hi; i++ {
 		s.matchedRecords++
-		cr := &cur[i]
+		cr := s.currentRecord(int32(i))
 		j := int32(-1)
 		aligned := old.lo + i - next.lo
-		if byIndex && aligned < old.hi && prev[aligned].id == cr.id {
+		if byIndex && aligned < old.hi && s.previousRecord(int32(aligned)).id == cr.id {
 			j = int32(aligned)
 		} else {
 			if byIndex {
@@ -495,7 +652,7 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 				}
 				clear(s.idx)
 				for k := old.lo; k < old.hi; k++ {
-					s.idx[prev[k].id] = int32(k)
+					s.idx[s.previousRecord(int32(k)).id] = int32(k)
 				}
 			}
 			if k, ok := s.idx[cr.id]; ok && !used[int(k)-old.lo] {
@@ -504,7 +661,8 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 		}
 		if j < 0 {
 			if incremental {
-				s.ensureNodeBounds(cr, ops)
+				s.ensureNodeBounds(&cr, ops)
+				s.setCurrentRecord(int32(i), cr)
 			}
 			if !cr.self {
 				if bounds := cr.damageBounds(inferred); !bounds.Empty() {
@@ -513,10 +671,10 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 			}
 			continue
 		}
-		pr := &prev[j]
+		pr := s.previousRecord(int32(j))
 		// Equal paint still changes pixels when overlapping nodes trade
 		// places, or when a node crosses a parent's over-paint or group.
-		if strict && (j <= last || fpParent(cur, cr) != fpParent(prev, pr)) {
+		if strict && (j <= last || fpParent(s.currentRecord, &cr) != fpParent(s.previousRecord, &pr)) {
 			return dam, false
 		}
 		if !byIndex {
@@ -527,8 +685,9 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 			if len(c.shifts) == 0 && cr.reusedFrom == j && cr.inh == pr.inh {
 				continue
 			}
-			s.ensureNodeBounds(cr, ops)
-			s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
+			s.ensureNodeBounds(&cr, ops)
+			s.setCurrentRecord(int32(i), cr)
+			s.ensurePreviousBounds(int32(j), &pr)
 		}
 		if cr.self {
 			continue // declares its own damage
@@ -569,9 +728,9 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 	}
 	for j := old.lo; j < old.hi; j++ {
 		if !used[j-old.lo] {
-			pr := &prev[j] // vanished
+			pr := s.previousRecord(int32(j)) // vanished
 			if incremental {
-				s.ensureNodeBounds(pr, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
+				s.ensurePreviousBounds(int32(j), &pr)
 			}
 			old := pr.damageBounds(inferred)
 			dam = append(dam, old)
@@ -600,11 +759,11 @@ func (n *fpNode) damageBounds(inferred bool) geom.Rect {
 	return n.vis.Union(n.rect.Intersect(n.clip))
 }
 
-func fpParent(recs []fpNode, n *fpNode) ID {
+func fpParent(at func(int32) fpNode, n *fpNode) ID {
 	if n.parent < 0 {
 		return 0
 	}
-	return recs[n.parent].id
+	return at(n.parent).id
 }
 
 // Inline 64-bit FNV-style hashing over words: every step is a bijection of

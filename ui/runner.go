@@ -1034,6 +1034,8 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	if c.fullPaint {
 		clear(c.fp.prev)
 		c.fp.prev = c.fp.prev[:0]
+		c.fp.ranges.store.discard(c.fp.ranges.store.root)
+		c.fp.ranges.store.root = 0
 		c.fp.fpBegin(nil)
 		c.fp.frameReady = false
 		clear(r.paintBuffer.ops)
@@ -1112,7 +1114,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.fp.paintEnd = c.paintCommandCount(&r.list)
 	c.scrollPaint = nil
 	if !c.fullPaint {
-		r.lastRecordedPaintNodes = len(c.fp.cur)
+		r.lastRecordedPaintNodes = c.fp.currentLen()
 		c.finishPaintMaps()
 		if c.fullPaintObserver != nil {
 			c.fullPaintObserver.Dispose()
@@ -1205,8 +1207,6 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		last, retained = c.priorAnimationPaint(n, r, clip, oldGeometry, paintInputChanged)
 	}
 	fi := c.fpOpen(n, r, clip, c.paintCommandCount(l))
-	n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: fi}
-	c.paintSubtrees.indexWrites++
 	if n.opacity > 0 {
 		l.Opacity(n.opacity)
 	}
@@ -1246,7 +1246,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: c.nextHitCount() - 1})
 	}
 	ti := len(c.scrollTargets) - 1
-	c.fp.cur[fi].a1 = int32(c.paintCommandCount(l))
+	c.fp.freshRecord(fi).a1 = int32(c.paintCommandCount(l))
 	parent := c.fp.parent
 	c.fp.parent = fi
 	oldOpacity := c.paintOpacity
@@ -1274,7 +1274,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	c.closeScrollLayer(l, scrollLayer)
 	c.paintOpacity = oldOpacity
 	c.fp.parent = parent
-	c.fp.cur[fi].b0 = int32(c.paintCommandCount(l))
+	c.fp.freshRecord(fi).b0 = int32(c.paintCommandCount(l))
 	if n.scroll != nil {
 		c.scrollTargets[ti].to = c.nextHitCount()
 	}
@@ -1296,7 +1296,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if n.opacity > 0 {
 		l.Pop()
 	}
-	fr := &c.fp.cur[fi]
+	fr := c.fp.freshRecord(fi)
 	fr.b1, fr.self = int32(c.paintCommandCount(l)), self || c.shadowPaintDeclared(n)
 	if deps := c.paintDeps[n]; deps != nil {
 		fr.paintEffects = deps.effect || deps.input != 0

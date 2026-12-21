@@ -26,7 +26,7 @@ func TestScrollLayerReusesAuditedLabelPainter(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, rec := range r.c.fp.prev {
+	for _, rec := range r.c.fp.previousSnapshot() {
 		if rec.n.kind != "text" {
 			continue
 		}

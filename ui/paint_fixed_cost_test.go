@@ -14,7 +14,6 @@ type paintFixedCostWork struct {
 }
 
 func TestPaintFixedCostIndependentOfShell(t *testing.T) {
-	t.Skip("5a Task 2 enables the scale-independence assertion")
 	for _, name := range []string{"Tabs", "OTP", "Switch", "Button"} {
 		t.Run(name, func(t *testing.T) {
 			var results [2]paintFixedCostWork

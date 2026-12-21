@@ -99,12 +99,11 @@ func (b *paintListBuffer) replace(from, to int, ops []paint.Op) {
 
 func (c *Context) priorPaint(n *node, l *paint.List, index retainedPaintIndex) (fpNode, bool) {
 	if c.inFullLayoutFrame || l.IconNote != nil || n.paintKey == nil || n.paintDirty ||
-		n.scroll != nil || n.xf != nil || c.paintVisualChanged(n) ||
-		index.frame+1 != c.frameSeq || int(index.index) >= len(c.fp.prev) {
+		n.scroll != nil || n.xf != nil || c.paintVisualChanged(n) {
 		return fpNode{}, false
 	}
-	last := c.fp.prev[index.index]
-	if last.n != n || last.self || last.paintEffects {
+	_, last, ok := c.previousPaintRecord(n, index)
+	if !ok || last.self || last.paintEffects {
 		return fpNode{}, false
 	}
 	return last, true
@@ -142,6 +141,7 @@ type paintSubtreeSpan struct {
 	end                                 int32 // exclusive index in the frame's fingerprint records
 	hits, focus, regions, rects, owners paintRange
 	reusable                            bool
+	flags                               damageOpFlags
 }
 
 type paintRectEntry struct {
@@ -273,33 +273,38 @@ func (c *Context) paintSpanStart() paintSubtreeSpan {
 
 func (c *Context) closePaintSpan(span paintSubtreeSpan, n *node, record *fpNode) paintSubtreeSpan {
 	s := &c.paintSubtrees
-	span.end = int32(len(c.fp.cur))
+	span.end = int32(c.fp.currentLen())
 	span.hits.hi, span.focus.hi, span.regions.hi = c.nextHitCount(), len(c.nextFocus)+s.focusRanges.omitted, len(c.ptr.next)+s.regionRanges.omitted
 	span.rects.hi, span.owners.hi = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 	known := n.paintKey != nil || n.paint == nil && n.paintClipped == nil && n.over == nil
 	span.reusable = known && !record.self && !record.paintEffects && n.scroll == nil && n.xf == nil && !c.paintXfOn
+	span.flags = record.flags
 	if span.reusable {
 		for _, child := range n.kids {
-			index := child.retainedPaint
-			if index.frame != c.frameSeq || !c.fp.cur[index.index].subtree.reusable {
+			index, ok := c.currentPaintIndex(child, false)
+			if !ok {
 				span.reusable = false
 				break
 			}
+			piece := c.fp.currentRecord(index).subtree
+			if !piece.reusable {
+				span.reusable = false
+				break
+			}
+			span.flags |= piece.flags
 		}
 	}
 	return span
 }
 
 func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
-	index := n.retainedPaint
 	if c.inFullLayoutFrame || n.paintBranch == c.paintEpoch || len(c.layoutAfters) != 0 ||
-		list.IconNote != nil || n.xf != nil || c.paintXfOn ||
-		index.frame+1 != c.frameSeq || int(index.index) >= len(c.fp.prev) {
+		list.IconNote != nil || n.xf != nil || c.paintXfOn {
 		return false
 	}
-	last := c.fp.prev[index.index]
+	index, last, ok := c.previousPaintRecord(n, n.retainedPaint)
 	span := last.subtree
-	if last.n != n || !span.reusable || c.paintSubtrees.owned != c.paintSubtrees.priorOwned {
+	if !ok || !span.reusable || c.paintSubtrees.owned != c.paintSubtrees.priorOwned {
 		return false
 	}
 
@@ -309,67 +314,64 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	focusDelta := len(c.nextFocus) + s.focusRanges.omitted - span.focus.lo
 	rectDelta := len(s.rects) + s.rectRanges.omitted - span.rects.lo
 	ownerDelta := len(s.owners) + s.ownerRanges.omitted - span.owners.lo
-	opDelta := int32(c.paintCommandCount(list)) - last.a0
-	fpDelta := int32(len(c.fp.cur)) - index.index
+	start := c.fp.currentLen()
+	delta := paintRecordOffsets{
+		record: int32(start) - index, op: int32(c.paintCommandCount(list)) - last.a0,
+		hit: hitDelta, focus: focusDelta, region: regionDelta, rect: rectDelta, owner: ownerDelta,
+	}
 	c.appendKeptOps(list, last.a0, last.b1)
 	s.hitRanges.keep(len(c.nextHits), span.hits)
 	s.focusRanges.keep(len(c.nextFocus), span.focus)
-	if hitDelta == 0 {
-		s.regionRanges.keep(len(c.ptr.next), span.regions)
-	} else {
-		for _, region := range c.ptr.regions[span.regions.lo:span.regions.hi] {
-			region.from, region.to = region.from+hitDelta, region.to+hitDelta
-			c.ptr.next = append(c.ptr.next, region)
-		}
-	}
+	s.regionRanges.keep(len(c.ptr.next), span.regions)
 	s.rectRanges.keep(len(s.rects), span.rects)
 	s.ownerRanges.keep(len(s.owners), span.owners)
-	start := len(c.fp.cur)
 	root := last
 	root.parent = c.fp.parent
 	s.inheritanceChecks++
-	root.setInheritance(c.fp.cur)
+	root.setInheritance(c.fp.currentRecord)
 	// Every descendant retains its geometry, clip, and local opacity.
 	// Its inherited fingerprint only changes if the subtree root's did.
 	sameInheritance := root.inh == last.inh
-	for i := index.index; i < span.end; i++ {
-		rec := c.fp.prev[i]
-		s.recordsCopied++
-		if i == index.index {
-			rec = root
-		} else {
-			rec.parent += fpDelta
-			if !sameInheritance {
-				s.inheritanceChecks++
-				rec.setInheritance(c.fp.cur)
-			}
+	if sameInheritance {
+		c.fp.ranges.retain(n, paintRange{int(index), int(span.end)}, delta, c.fp.parent)
+		c.fp.frameFlags |= span.flags
+		if span.flags&damageBlur != 0 {
+			c.fp.hintRecords = append(c.fp.hintRecords, paintRange{start, c.fp.currentLen()})
 		}
-		rec.sh, rec.shKids = -1, -1
-		rec.reusedFrom, rec.priorIndex = i, i
-		c.fp.noteDamageRecord(i+fpDelta, rec.flags)
-		rec.a0, rec.a1 = rec.a0+opDelta, rec.a1+opDelta
-		rec.b0, rec.b1 = rec.b0+opDelta, rec.b1+opDelta
-		rec.subtree.end += fpDelta
-		rec.subtree.hits = rec.subtree.hits.shifted(hitDelta)
-		rec.subtree.focus = rec.subtree.focus.shifted(focusDelta)
-		rec.subtree.regions = rec.subtree.regions.shifted(regionDelta)
-		rec.subtree.rects = rec.subtree.rects.shifted(rectDelta)
-		rec.subtree.owners = rec.subtree.owners.shifted(ownerDelta)
-		rec.n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: i + fpDelta}
-		s.indexWrites++
-		rec.n.drawn = c.frameSeq
-		c.fp.cur = append(c.fp.cur, rec)
+	} else {
+		for i := index; i < span.end; i++ {
+			rec := c.fp.previousRecord(i)
+			if i == index {
+				rec = root
+			}
+			delta.apply(&rec)
+			if i == index {
+				rec.parent = c.fp.parent
+			} else {
+				s.inheritanceChecks++
+				rec.setInheritance(c.fp.currentRecord)
+			}
+			rec.sh, rec.shKids = -1, -1
+			rec.hashed = false
+			rec.reusedFrom, rec.priorIndex = i, i
+			next, retained := c.fp.appendRecord(c.frameSeq, rec)
+			c.fp.noteDamageRecord(next, rec.flags)
+			rec.n.retainedPaint = retained
+			rec.n.drawn = c.frameSeq
+			s.recordsCopied++
+			s.indexWrites++
+		}
 	}
-	if sameInheritance && fpParent(c.fp.cur, &c.fp.cur[start]) == fpParent(c.fp.prev, &last) {
+	if sameInheritance && fpParent(c.fp.currentRecord, &root) == fpParent(c.fp.previousRecord, &last) {
 		kept := &c.fp.recordRanges
-		next := matchedPaintRecords{paintRange{int(index.index), int(span.end)}, paintRange{start, len(c.fp.cur)}}
+		next := matchedPaintRecords{paintRange{int(index), int(span.end)}, paintRange{start, c.fp.currentLen()}}
 		if count := len(*kept); count != 0 && (*kept)[count-1].old.hi == next.old.lo && (*kept)[count-1].next.hi == next.next.lo {
 			(*kept)[count-1].old.hi, (*kept)[count-1].next.hi = next.old.hi, next.next.hi
 		} else {
 			*kept = append(*kept, next)
 		}
 	}
-	s.reused += int(span.end - index.index)
+	s.reused += int(span.end - index)
 	return true
 }
 

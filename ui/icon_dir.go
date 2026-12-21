@@ -139,7 +139,7 @@ func (c *Context) iconNode(r geom.Rect) *node {
 				return d
 			}
 		}
-		if n.drawn == c.frameSeq && n.abs.Contains(p) {
+		if c.nodeDrawn(n) && n.abs.Contains(p) {
 			return n
 		}
 		return nil

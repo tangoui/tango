@@ -117,7 +117,7 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		content:         geom.Rect{W: n.ln.Content.W, H: n.ln.Content.H},
 		clear:           backdrop,
 		begin:           begin,
-		first:           len(c.fp.cur),
+		first:           c.fp.currentLen(),
 		parent:          f.current,
 		shifts:          len(c.shifts),
 	})
@@ -196,7 +196,7 @@ func (c *Context) closeScrollLayer(l *paint.List, i int) {
 	f.current = rec.parent
 	commands := c.paintCommands(l.Ops)
 	rec.end = commands.len()
-	rec.last = len(c.fp.cur)
+	rec.last = c.fp.currentLen()
 	rec.bodyBegin, rec.bodyEnd = rec.begin, rec.end
 	rec.opacity = 1
 	rec.eligible = rec.end > rec.begin && len(c.shifts) == rec.shifts
@@ -231,11 +231,12 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		return false
 	}
 	// fpOpen has replaced the node's retained index with the current record.
-	current := &c.fp.cur[n.retainedPaint.index]
+	index, _ := c.currentPaintIndex(n, false)
+	current := c.fp.currentRecord(index)
 	if current.priorIndex < 0 {
 		return false
 	}
-	old := &c.fp.prev[current.priorIndex]
+	old := c.fp.previousRecord(current.priorIndex)
 	layer := &c.scrollPaint.layers[c.scrollPaint.current]
 	prev, ok := c.runner.scrollPaint.previous[layer.ID]
 	if !ok || old.self || old.paintEffects || old.inh != current.inh || old.opacity != current.opacity ||
@@ -402,7 +403,7 @@ func (r *Runner) damageScrollLayers() {
 		}
 		layer.ink = make(map[ID]scrollLayerInk, layer.last-layer.first)
 		for at := layer.first; at < layer.last; at++ {
-			rec := c.fp.cur[at]
+			rec := c.fp.currentRecord(int32(at))
 			state.unbounded = false
 			state.hashNode(&rec, commands)
 			if state.unbounded {

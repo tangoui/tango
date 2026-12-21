@@ -34,10 +34,10 @@ func (c *Context) priorAnimationPaint(n *node, rect, clip geom.Rect, old paintGe
 			continue
 		}
 		index := n.retainedPaint
-		if index.frame+1 != c.frameSeq || int(index.index) >= len(c.fp.prev) {
+		_, rec, ok := c.previousPaintRecord(n, index)
+		if !ok {
 			break
 		}
-		rec := c.fp.prev[index.index]
 		if rec.n == n && !rec.self && !rec.paintEffects {
 			return rec, true
 		}
@@ -61,14 +61,15 @@ func (r *Runner) recordAnimationLayers() {
 	commands := c.paintCommands(r.list.Ops)
 	var scratch []paint.Op
 	last := 0
-	for _, rec := range c.fp.cur {
+	for i := range c.fp.currentLen() {
+		rec := c.fp.currentRecord(int32(i))
 		n := rec.n
 		before, known := r.animLayers[rec.id]
 		if int(rec.a0) < last || rec.b1 <= rec.a0 || n.scroll != nil ||
 			!known && n.xf == nil && n.opacity == 0 {
 			continue
 		}
-		if rec.parent >= 0 && c.fp.cur[rec.parent].xfOn || rec.xfOn && n.xf == nil {
+		if rec.parent >= 0 && c.fp.currentRecord(rec.parent).xfOn || rec.xfOn && n.xf == nil {
 			continue
 		}
 		mode := geom.Identity()
@@ -79,7 +80,7 @@ func (r *Runner) recordAnimationLayers() {
 				continue
 			}
 		}
-		if n.xf != nil && roundAnimationClip(c.fp.cur, rec.parent) {
+		if n.xf != nil && roundAnimationClip(c.fp.currentRecord, rec.parent) {
 			delete(r.animLayers, rec.id)
 			continue
 		}
@@ -120,7 +121,7 @@ func (r *Runner) recordAnimationLayers() {
 			continue
 		}
 		if !known && n.xf == nil && alpha < 1 && rec.priorIndex >= 0 {
-			old := c.fp.prev[rec.priorIndex]
+			old := c.fp.previousRecord(rec.priorIndex)
 			if old.opacity == 0 && !old.xfOn {
 				before.body = c.fp.prevOps[old.a0:old.b1]
 				before.alpha = 1
@@ -226,9 +227,9 @@ func animationLayerBounds(ops []paint.Op, rec fpNode, shift geom.Point, translat
 	return view, first.Color, !view.Empty()
 }
 
-func roundAnimationClip(records []fpNode, parent int32) bool {
+func roundAnimationClip(at func(int32) fpNode, parent int32) bool {
 	for parent >= 0 {
-		rec := &records[parent]
+		rec := at(parent)
 		if !rec.clipRadii.IsZero() {
 			return true
 		}

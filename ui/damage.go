@@ -256,7 +256,7 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 	}
 	clear(s.next)
 	for _, o := range c.overlays {
-		if o.root.drawn == c.frameSeq {
+		if c.nodeDrawn(o.root) {
 			s.next[o.root.id] = o.root.scr
 		}
 	}
@@ -336,8 +336,8 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 		return nil
 	}
 	if !maps.Equal(oldOverlays, s.overlays) {
-		dam = c.overlayDamage(dam, c.fp.prev, paintCommands{recorded: c.fp.prevOps, scanned: &c.fp.scannedCommands}, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
-		dam = c.overlayDamage(dam, c.fp.cur, c.paintCommands(r.list.Ops), s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
+		dam = c.overlayDamage(dam, c.fp.previousLen(), c.fp.previousRecord, paintCommands{recorded: c.fp.prevOps, scanned: &c.fp.scannedCommands}, oldOverlays, s.overlays, c.fp.prevFlags&damageUnbounded != 0, true)
+		dam = c.overlayDamage(dam, c.fp.currentLen(), c.fp.currentRecord, c.paintCommands(r.list.Ops), s.overlays, oldOverlays, c.fp.frameFlags&damageUnbounded != 0, false)
 	}
 	c.fp.fpEnd(false)
 	if shifted {
@@ -357,10 +357,10 @@ func (r *Runner) collectDamage(scale float32, infer bool) []image.Rectangle {
 
 // overlayDamage covers the painted subtree on open, close and move, even
 // for nodes that declare their own smaller repaint during ordinary frames.
-func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, ops paintCommands, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
+func (c *Context) overlayDamage(dam []geom.Rect, count int, at func(int32) fpNode, ops paintCommands, side, other map[ID]geom.Rect, unbounded, old bool) []geom.Rect {
 	var changed bool
-	for i := range records {
-		rec := &records[i]
+	for i := range count {
+		rec := at(int32(i))
 		if rec.parent < 0 {
 			r, exists := side[rec.id]
 			peer, same := other[rec.id]
@@ -374,7 +374,7 @@ func (c *Context) overlayDamage(dam []geom.Rect, records []fpNode, ops paintComm
 			}
 		}
 		if changed {
-			c.fp.ensureNodeBounds(rec, ops)
+			c.fp.ensureNodeBounds(&rec, ops)
 		}
 		if changed && !rec.vis.Empty() {
 			dam = append(dam, rec.vis)
@@ -637,7 +637,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	// The scrolled pixels are the content (for a scroll container, its
 	// children); it must have been laid out and painted in this pass and
 	// overlap the region.
-	if content.drawn != c.frameSeq {
+	if !c.nodeDrawn(content) {
 		return nil, false
 	}
 	ancestor := map[*node]bool{}
@@ -650,7 +650,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	if content.scroll != nil {
 		seen := false
 		for _, k := range content.kids {
-			if k.drawn == c.frameSeq && !k.scr.Intersect(r).Empty() {
+			if c.nodeDrawn(k) && !k.scr.Intersect(r).Empty() {
 				seen = true
 			}
 		}
@@ -676,7 +676,7 @@ func (c *Context) shiftDamage(sh scrollShift) ([]geom.Rect, bool) {
 	ok := true
 	var walk func(n *node)
 	walk = func(n *node) {
-		if !ok || n.drawn != c.frameSeq {
+		if !ok || !c.nodeDrawn(n) {
 			return // culled subtrees paint nothing
 		}
 		switch {

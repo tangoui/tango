@@ -54,6 +54,32 @@ func snapshotArtifacts[T any](old, recorded []T, ranges artifactRanges) []T {
 	return append(all, recorded[start:]...)
 }
 
+// Pointer regions use the hit range of their fingerprint record. The
+// region itself can then be kept even when earlier hits move the range.
+func (c *Context) pointerRegionHits(g *ptrRegion) (int, int) {
+	if g.node == nil {
+		return g.from, g.to
+	}
+	if index, ok := c.currentPaintIndex(g.node, true); ok {
+		at := c.fp.currentRecord
+		if c.fp.ranges.published {
+			at = c.fp.previousRecord
+		}
+		hits := at(index).subtree.hits
+		return hits.lo, hits.hi
+	}
+	return g.from, g.to
+}
+
+func (c *Context) resolvedPointerRegions(regions []ptrRegion) []ptrRegion {
+	for i := range regions {
+		g := &regions[i]
+		g.from, g.to = c.pointerRegionHits(g)
+		g.node = nil
+	}
+	return regions
+}
+
 func spliceArtifacts[T any](old, recorded []T, ranges artifactRanges) []T {
 	if !ranges.ordered() {
 		return snapshotArtifacts(old, recorded, ranges)

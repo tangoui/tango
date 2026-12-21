@@ -43,7 +43,7 @@ func g6Node(d *Driver, label string) *node {
 		if found != nil {
 			return
 		}
-		if n.label == label && n.drawn == c.frameSeq {
+		if n.label == label && c.nodeDrawn(n) {
 			found = n
 			return
 		}

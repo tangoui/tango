@@ -52,7 +52,9 @@ func (r *Runner) preparePaintShadow() {
 	}
 
 	saved := *c
+	primaryRegions := c.resolvedPointerRegions(snapshotArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges))
 	nodes := map[*node]node{}
+	drawn := map[*node]bool{}
 	scrolls := map[*scrollState]scrollState{}
 	var snapshot func(*node)
 	snapshot = func(n *node) {
@@ -60,6 +62,7 @@ func (r *Runner) preparePaintShadow() {
 			return
 		}
 		nodes[n] = *n
+		drawn[n] = c.nodeDrawn(n)
 		if n.scroll != nil {
 			scrolls[n.scroll] = *n.scroll
 		}
@@ -88,9 +91,10 @@ func (r *Runner) preparePaintShadow() {
 
 	c.paintShadow = paintShadow{
 		active: true, primary: c.paintCommands(r.list.Ops).snapshot(),
-		source: make(map[*node]fpNode, len(saved.fp.cur)),
+		source: make(map[*node]fpNode, saved.fp.currentLen()),
 	}
-	for _, rec := range saved.fp.cur {
+	for i := range saved.fp.currentLen() {
+		rec := saved.fp.currentRecord(int32(i))
 		c.paintShadow.source[rec.n] = rec
 	}
 	c.inFullLayoutFrame = true
@@ -119,19 +123,19 @@ func (r *Runner) preparePaintShadow() {
 	checkPaintOutput("hits", slices.Equal(snapshotArtifacts(saved.hits, saved.nextHits, saved.paintSubtrees.hitRanges), c.nextHits), c.root)
 	checkPaintOutput("focus order", slices.Equal(snapshotArtifacts(saved.focusList, saved.nextFocus, saved.paintSubtrees.focusRanges), c.nextFocus), c.root)
 	checkPaintOutput("semantic rects", maps.Equal(saved.nextRects, c.nextRects) && sameScrollRowViews(saved.nextScrollRows, c.nextScrollRows), c.root)
-	checkPaintOutput("pointer regions", slices.Equal(snapshotArtifacts(saved.ptr.regions, saved.ptr.next, saved.paintSubtrees.regionRanges), c.ptr.next), c.root)
+	checkPaintOutput("pointer regions", slices.Equal(primaryRegions, c.ptr.next), c.root)
 	checkPaintOutput("owners", maps.Equal(saved.owner, c.owner), c.root)
 	checkPaintOutput("scroll targets", slices.Equal(saved.scrollTargets, c.scrollTargets), c.root)
 	for n, actual := range nodes {
 		checkPaintOutput("node geometry", paintRectBits(actual.abs) == paintRectBits(n.abs) &&
-			paintRectBits(actual.scr) == paintRectBits(n.scr) && actual.drawn == n.drawn, n)
+			paintRectBits(actual.scr) == paintRectBits(n.scr) && drawn[n] == c.nodeDrawn(n), n)
 		if n.scroll != nil {
 			checkPaintOutput("keyboard padding", paintFloat(scrolls[n.scroll].kbPad) == paintFloat(n.scroll.kbPad), n)
 		}
 	}
 	c.paintShadow.list = list.Ops
 	c.paintShadow.records = fpState{
-		cur: c.fp.cur, prev: slices.Clone(saved.fp.prev), prevOps: slices.Clone(saved.fp.prevOps),
+		cur: c.fp.cur, prev: saved.fp.previousSnapshot(), prevOps: slices.Clone(saved.fp.prevOps),
 	}
 }
 

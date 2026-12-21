@@ -25,7 +25,7 @@ func (s *fpState) damageFlags(ops []paint.Op) (hints, unsafe, blur bool) {
 }
 
 func (s *fpState) classifyNode(index int32, ops paintCommands) {
-	rec := &s.cur[index]
+	rec := s.freshRecord(index)
 	var depth int
 	var flags damageOpFlags
 	classify := func(start, end int32) {
@@ -82,7 +82,7 @@ func (s *fpState) classifyNode(index int32, ops paintCommands) {
 func (s *fpState) noteDamageRecord(index int32, flags damageOpFlags) {
 	s.frameFlags |= flags
 	if flags&(damageHints|damageBlur) != 0 {
-		s.hintRecords = append(s.hintRecords, index)
+		s.hintRecords = append(s.hintRecords, paintRange{int(index), int(index) + 1})
 	}
 }
 
@@ -104,8 +104,7 @@ func (s *fpState) addRetainedBlurDamage(l *paint.List, commands paintCommands, s
 	}
 	var geometry blurDamageGeometry
 	scan := func(span []paint.Op) { geometry.scan(span, scale) }
-	for _, index := range s.hintRecords {
-		rec := &s.prev[index]
+	scanRecord := func(rec fpNode) {
 		m := geom.Identity()
 		if rec.xfOn {
 			m = rec.xf
@@ -113,6 +112,14 @@ func (s *fpState) addRetainedBlurDamage(l *paint.List, commands paintCommands, s
 		geometry.stack = append(geometry.stack[:0], m)
 		commands.visit(int(rec.a0), int(rec.a1), scan)
 		commands.visit(int(rec.b0), int(rec.b1), scan)
+	}
+	for _, span := range s.hintRecords {
+		for i := span.lo; i < span.hi; i++ {
+			rec := s.previousRecord(int32(i))
+			if rec.flags&(damageHints|damageBlur) != 0 {
+				scanRecord(rec)
+			}
+		}
 	}
 	geometry.stack = append(geometry.stack[:0], geom.Identity())
 	commands.visit(s.paintEnd, commands.len(), scan)

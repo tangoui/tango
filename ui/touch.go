@@ -90,7 +90,7 @@ func (r *Runner) expandTouches(q []input.Event) []input.Event {
 			idx, top := c.hitAt(ev.Pos)
 			for k := range c.ptr.regions {
 				g := &c.ptr.regions[k]
-				if g.flags&(ptrTouch|ptrRawTouch) == 0 || !g.covers(ev.Pos, idx, top) {
+				if g.flags&(ptrTouch|ptrRawTouch) == 0 || !c.pointerRegionCovers(g, ev.Pos, idx, top, false) {
 					continue
 				}
 				if g.flags&ptrTouch != 0 {

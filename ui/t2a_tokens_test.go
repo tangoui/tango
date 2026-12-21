@@ -146,7 +146,7 @@ func TestT2aTokenSizes(t *testing.T) {
 	var bars []geom.Rect
 	var walk func(n *node)
 	walk = func(n *node) {
-		if n.label == "splitter-bar-1" && n.drawn == d.r.c.frameSeq {
+		if n.label == "splitter-bar-1" && d.r.c.nodeDrawn(n) {
 			bars = append(bars, n.abs)
 		}
 		for _, k := range n.kids {

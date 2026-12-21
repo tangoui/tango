@@ -103,7 +103,7 @@ func TestTableStickyScrollPaintWork(t *testing.T) {
 		t.Fatal("TableSticky never produced a layer")
 	}
 	prior := make(map[ID]geom.Rect)
-	for _, rec := range r.c.fp.prev {
+	for _, rec := range r.c.fp.previousSnapshot() {
 		if rec.n.kind == "tr" || rec.n.kind == "td" {
 			prior[rec.id] = rec.rect
 		}
@@ -151,7 +151,7 @@ func TestTableStickyScrollPaintWork(t *testing.T) {
 func TestScrollLayerTablePainterTranslation(t *testing.T) {
 	r, _, _ := makeStickyScrollRunner(t, false)
 	tested := make(map[string]int)
-	for _, rec := range r.c.fp.prev {
+	for _, rec := range r.c.fp.previousSnapshot() {
 		n := rec.n
 		if !n.translationInvariantPaint || n.kind != "tr" && n.kind != "td" {
 			continue

@@ -167,7 +167,9 @@ func checkPaintFrameMatch(t *testing.T, frame int, got, want *Runner) {
 	}
 	x, y := got.c, want.c
 	if !slices.Equal(x.hits, y.hits) || !slices.Equal(x.focusList, y.focusList) ||
-		!maps.Equal(x.rects, y.rects) || !slices.Equal(x.ptr.regions, y.ptr.regions) {
+		!maps.Equal(x.rects, y.rects) || !slices.Equal(
+		x.resolvedPointerRegions(slices.Clone(x.ptr.regions)), y.resolvedPointerRegions(slices.Clone(y.ptr.regions)),
+	) {
 		t.Fatalf("frame %d differs in hits, focus, geometry or pointer regions", frame)
 	}
 	if len(x.prevScroll) != len(y.prevScroll) {
@@ -182,6 +184,192 @@ func checkPaintFrameMatch(t *testing.T, frame int, got, want *Runner) {
 		if target != ref {
 			t.Fatalf("frame %d target %d differs: %v vs %v", frame, i, target, ref)
 		}
+	}
+}
+
+func TestRetainedSubtreeChildRemoved(t *testing.T) {
+	checkRetainedSubtreeChildChange(t, -1)
+}
+
+func TestRetainedSubtreeChildReparented(t *testing.T) {
+	checkRetainedSubtreeChildChange(t, 1)
+}
+
+func TestRetainedSubtreePointerHitOffset(t *testing.T) {
+	prefix := NewSignal(false)
+	g := newDamageRig(t, func(c *Context) {
+		if prefix.Get(c) {
+			n := Div(c).n
+			flexLayoutAbsolute(n, geom.R(140, 0, 40, 40))
+			c.interact(n, true, input.CursorPointer)
+		}
+		Comp(c, buildRetainedPointerRegion, struct{}{})
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	c := g.r.c
+	if len(c.ptr.regions) != 1 {
+		t.Fatalf("painted %d pointer regions, want one", len(c.ptr.regions))
+	}
+	initial := c.ptr.regions[0]
+	for _, on := range []bool{true, false, true} {
+		prefix.Set(on)
+		g.frame(t)
+		if c.paintSubtrees.regionRanges.omitted != 1 || c.ptr.regions[0] != initial {
+			t.Fatal("copied a retained pointer region when its hit indices moved")
+		}
+		want := 0
+		if on {
+			want = 1
+		}
+		region := &c.ptr.regions[0]
+		from, to := c.pointerRegionHits(region)
+		p := geom.Pt(10, 10)
+		hit, layer := c.hitAt(p)
+		if from != want || to != want+1 || hit != want || !c.pointerRegionCovers(region, p, hit, layer, true) {
+			t.Fatalf("prefix=%v: region hits=[%d,%d), hit=%d, want [%d,%d)", on, from, to, hit, want, want+1)
+		}
+	}
+}
+
+func buildRetainedPointerRegion(c *Context, _ struct{}) {
+	b := Div(c, layout.Size(60, 60)).TakePointer(PanXY)
+	b.n.paintKey = true
+	b.inline(func() {
+		n := Div(c, layout.Size(30, 30)).n
+		n.paintKey = true
+		c.interact(n, true, input.CursorPointer)
+	})
+}
+
+func checkRetainedSubtreeChildChange(t *testing.T, destination int) {
+	t.Helper()
+	host := NewSignal(0)
+	makeRig := func() (*damageRig, **node) {
+		var child *node
+		g := newDamageRig(t, func(c *Context) {
+			left := Div(c, layout.Size(150, 80)).n
+			right := Div(c, layout.Size(150, 80)).n
+			left.paintKey, right.paintKey = true, true
+			child = nil
+			i := host.Get(c)
+			if i < 0 {
+				return
+			}
+			parent := [2]*node{left, right}[i]
+			// Keep the key scope fixed as the same child changes layout hosts.
+			prev := c.cur
+			c.cur = parent
+			Key(c, "moving child", func() {
+				b := Div(c, layout.Size(40, 28)).Bg(color.NRGBA{R: 90, A: 255})
+				child = b.n
+				child.paintKey = true
+				c.interact(child, true, input.CursorPointer)
+			})
+			c.cur = prev
+		}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+		t.Cleanup(g.r.Close)
+		return g, &child
+	}
+	retained, child := makeRig()
+	full, _ := makeRig()
+	var original *node
+	var originalHost *node
+	for frame := range 5 {
+		if frame == 2 {
+			host.Set(destination)
+		}
+		retained.frame(t)
+		full.r.Invalidate()
+		full.frame(t)
+		checkPaintFrameMatch(t, frame, retained.r, full.r)
+		c := retained.r.c
+		if frame == 0 {
+			original = *child
+			originalHost = original.parent
+		}
+		if frame < 2 {
+			continue
+		}
+		if destination == -1 {
+			if _, ok := c.RectOf(original.id); ok || c.focusOrder.Contains(original.id) || c.layerOf(original.id) >= 0 {
+				t.Fatalf("frame %d still exposes the removed child", frame)
+			}
+		} else if *child != original || original.parent == originalHost || mirrorCollect(c)[original.id].n != original {
+			t.Fatalf("frame %d did not paint the retained child in its new parent", frame)
+		}
+	}
+}
+
+func TestRetainedSubtreeHundredFrames(t *testing.T) {
+	marker := NewSignal(uint8(0))
+	var calls int
+	const count = 100
+	g := newDamageRig(t, func(c *Context) {
+		buildRetainedTestLeaf(c, retainedTestLeaf{tint: marker, calls: &calls})
+		Comp(c, buildPaintFixedCostShell, count)
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	c := g.r.c
+	shell := c.root.kids[1]
+	last := shell.kids[count-1]
+	lastIndex := last.retainedPaint
+	var peak, recorded, slots int
+	g.r.observePaintWork = func(bool) { peak = max(peak, len(c.fp.ranges.slots)) }
+	for frame := range 100 {
+		peak = 0
+		marker.Set(uint8(frame + 1))
+		g.frame(t)
+		s := &c.paintSubtrees
+		if s.reused < count || s.recordsCopied > 1 || s.indexWrites > 4 {
+			t.Fatalf("frame %d reused %d, copied %d records and wrote %d indices", frame, s.reused, s.recordsCopied, s.indexWrites)
+		}
+		if frame == 0 {
+			recorded, slots = peak, len(c.fp.ranges.store.nodes)
+		}
+		if peak > recorded || len(c.fp.ranges.store.nodes) > slots {
+			t.Fatalf("frame %d grew paint record storage: freshly recorded %d/%d, slots %d/%d", frame, peak, recorded, len(c.fp.ranges.store.nodes), slots)
+		}
+		if last.retainedPaint != lastIndex || !c.nodeDrawn(last) {
+			t.Fatalf("frame %d lost direct access to the original leaf record", frame)
+		}
+	}
+}
+
+func TestRetainedSubtreeThemeScaleRTL(t *testing.T) {
+	dir := NewSignal(LTR)
+	makeRig := func() *damageRig {
+		g := newDamageRig(t, func(c *Context) {
+			ConfigProvider(c).Direction(dir.Get(c)).Body(func() {
+				Row(c, func() {
+					Text(c, "First").Layout(layout.Size(48, 28))
+					Button(c, "Second").Layout(layout.Size(82, 32))
+					Comp(c, buildPaintFixedCostShell, 30)
+				})
+			})
+		}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+		t.Cleanup(g.r.Close)
+		return g
+	}
+	retained, full := makeRig(), makeRig()
+	dark := theme.AntDesign(theme.Dark())
+	for frame := range 8 {
+		if frame == 2 {
+			retained.r.SetTheme(dark)
+			full.r.SetTheme(dark)
+		}
+		if frame == 4 {
+			retained.r.SetUIScale(1.25)
+			full.r.SetUIScale(1.25)
+		}
+		if frame == 6 {
+			dir.Set(RTL)
+		}
+		retained.frame(t)
+		full.r.Invalidate()
+		full.frame(t)
+		checkPaintFrameMatch(t, frame, retained.r, full.r)
 	}
 }
 
@@ -292,7 +480,7 @@ func TestRetainedPaintExpiresScrollShift(t *testing.T) {
 	g.frame(t)
 	shift.Set(true)
 	g.frame(t)
-	found := slices.ContainsFunc(g.r.c.fp.prev, func(rec fpNode) bool {
+	found := slices.ContainsFunc(g.r.c.fp.previousSnapshot(), func(rec fpNode) bool {
 		return rec.n.kind == "retained-test-leaf" && rec.sh >= 0
 	})
 	if !found {

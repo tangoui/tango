@@ -189,7 +189,7 @@ func TestMenuCollapsedClickTooltip(t *testing.T) {
 	}
 	n := 0
 	for _, o := range d.r.c.overlays {
-		if o.root.drawn == d.r.c.frameSeq {
+		if d.r.c.nodeDrawn(o.root) {
 			n++
 		}
 	}
@@ -248,7 +248,7 @@ func TestMenuTooltipOff(t *testing.T) {
 		d.Frame()
 		n := 0
 		for _, o := range d.r.c.overlays {
-			if o.root.drawn == d.r.c.frameSeq {
+			if d.r.c.nodeDrawn(o.root) {
 				n++
 			}
 		}
@@ -649,7 +649,7 @@ func TestMenubarShadcnPopupOffset(t *testing.T) {
 	tr, _ := d.Find("File")
 	var panel geom.Rect
 	for _, o := range d.r.c.overlays {
-		if o.root.drawn == d.r.c.frameSeq {
+		if d.r.c.nodeDrawn(o.root) {
 			panel = d.r.c.rects[o.root.id]
 		}
 	}

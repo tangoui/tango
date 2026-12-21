@@ -57,6 +57,7 @@ const (
 // visible screen rectangle and the range of hits its subtree produced.
 type ptrRegion struct {
 	id       ID
+	node     *node
 	flags    ptrFlags
 	rect     geom.Rect
 	layer    int
@@ -98,7 +99,11 @@ func (c *Context) addRegion(n *node, vis geom.Rect, layer int) int {
 	if n.disabled {
 		return -1
 	}
-	c.ptr.next = append(c.ptr.next, ptrRegion{id: n.id, flags: n.ptr, rect: c.screenRect(vis), layer: layer, from: c.nextHitCount(), to: -1})
+	g := ptrRegion{id: n.id, flags: n.ptr, rect: c.screenRect(vis), layer: layer, from: c.nextHitCount(), to: -1}
+	if c.fp.ranges.active && !c.fullPaint {
+		g.node = n
+	}
+	c.ptr.next = append(c.ptr.next, g)
 	return len(c.ptr.next) - 1
 }
 
@@ -137,14 +142,15 @@ func (c *Context) hitAt(p geom.Point) (idx, top int) {
 	return -1, top
 }
 
-// covers reports whether region g receives a contact at p whose hit is
+// pointerRegionCovers reports whether region g receives a contact at p whose hit is
 // idx (top layer top): p is inside g and nothing painted after g's
 // subtree, or on a higher layer, is hit there.
-func (g *ptrRegion) covers(p geom.Point, idx, top int) bool {
+func (c *Context) pointerRegionCovers(g *ptrRegion, p geom.Point, idx, top int, insideHits bool) bool {
 	if g.to < 0 || !g.rect.Contains(p) || g.layer < top {
 		return false
 	}
-	return idx < g.to
+	from, to := c.pointerRegionHits(g)
+	return idx < to && (!insideHits || idx >= from)
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +240,7 @@ func (c *Context) capMove(p geom.Point) {
 	cp.taken = true // decided once per press, taken over or not
 	for i := len(c.ptr.regions) - 1; i >= 0; i-- {
 		g := &c.ptr.regions[i]
-		if g.flags&ptrFlags(PanXY) == 0 || !g.covers(cp.from, cp.hitIdx, top) || cp.hitIdx < g.from {
+		if g.flags&ptrFlags(PanXY) == 0 || !c.pointerRegionCovers(g, cp.from, cp.hitIdx, top, true) {
 			continue
 		}
 		if g.id == c.active {

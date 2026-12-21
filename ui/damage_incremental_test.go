@@ -36,7 +36,7 @@ func TestIncrementalDamageCoversFingerprint(t *testing.T) {
 	random := rand.New(rand.NewPCG(43, 88))
 	for frame := range 200 {
 		i := random.IntN(boxes)
-		previous := slices.Clone(h.r.c.fp.prev)
+		previous := h.r.c.fp.previousSnapshot()
 		previousOps := slices.Clone(h.r.List().Ops)
 		colors[i].Set(uint8(frame + 71))
 		if !h.frame() {
@@ -44,7 +44,7 @@ func TestIncrementalDamageCoversFingerprint(t *testing.T) {
 		}
 		damage, shift := hints(h.r)
 		reference := Context{fp: fpState{
-			cur:  slices.Clone(h.r.c.fp.prev),
+			cur:  h.r.c.fp.previousSnapshot(),
 			prev: previous, prevOps: previousOps,
 		}}
 		want, ok := reference.fingerprintDamage(nil, h.r.List().Ops, true)

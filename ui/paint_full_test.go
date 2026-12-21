@@ -16,20 +16,20 @@ func TestThemePaintSkipsIncrementalRecords(t *testing.T) {
 	r := d.Runner()
 	t.Cleanup(r.Close)
 	d.Frame()
-	if len(r.c.fp.prev) == 0 {
+	if r.c.fp.previousLen() == 0 {
 		t.Fatal("first frame did not establish a regular baseline")
 	}
 	r.SetTheme(theme.AntDesign(theme.Dark()))
 	d.Frame()
-	if len(r.c.fp.prev) != 0 {
-		t.Fatalf("theme frame registered %d incremental records", len(r.c.fp.prev))
+	if r.c.fp.previousLen() != 0 {
+		t.Fatalf("theme frame registered %d incremental records", r.c.fp.previousLen())
 	}
 	if len(drawingCommands(r.List().Ops)) == 0 || len(r.c.focusList) == 0 {
 		t.Fatal("theme frame lost rendering or focus output")
 	}
 	text.Set("after")
 	d.Frame()
-	if _, ok := d.FindText("after"); !ok || len(r.c.fp.prev) == 0 {
+	if _, ok := d.FindText("after"); !ok || r.c.fp.previousLen() == 0 {
 		t.Fatal("first edit after theme paint did not refresh the baseline")
 	}
 }
