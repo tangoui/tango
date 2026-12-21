@@ -174,7 +174,7 @@ func (f *tblFrame) editor(r tblRow, col *TableColumn, w, h float32) {
 		if col.Editor.Precision > 0 {
 			in.Precision(col.Editor.Precision)
 		}
-		edID = in.ed.id
+		edID = in.editorID()
 	case "select":
 		s := Select(c, d.v, col.Editor.Options).Size(size).Status(status).A11yLabel(col.Title).Layout(layout.Grow(1), layout.MinW(0))
 		if fresh {

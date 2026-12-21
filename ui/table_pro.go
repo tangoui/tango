@@ -184,32 +184,34 @@ func (f ColumnsStateFuncs) SaveColumnsState(key string, s TableColumnState) {
 }
 
 type proState[T any] struct {
-	page       *Signal[int]
-	pageSize   *Signal[int]
-	sort       *Signal[[]SortState]
-	filters    *Signal[map[string][]string]
-	query      *Signal[ProValues] // query form values (QueryFilter)
-	params     map[string]string
-	density    ControlSize
-	densitySet bool
-	colState   TableColumnState
-	full       bool
-	sel        []string
-	reload     int
-	densOpen   bool
-	densFocus  bool // move focus into the density menu once
-	densPanel  ID
-	setOpen    bool
-	setPanel   ID
-	dragKey    string
-	dragOn     bool
-	extSig     string    // signature of the last Params value
-	pollPaused bool      // PausePolling
-	lastDone   time.Time // delivery of the last result (polling)
-	silent     bool      // polling request: keep the rows, no mask
-	colSig     string    // signature of the last reported column state
-	colLoaded  bool      // persisted column state read
-	colInit    bool      // colSig holds the first built state
+	resultVersion *Signal[uint64]
+	wake          func()
+	page          *Signal[int]
+	pageSize      *Signal[int]
+	sort          *Signal[[]SortState]
+	filters       *Signal[map[string][]string]
+	query         *Signal[ProValues] // query form values (QueryFilter)
+	params        map[string]string
+	density       ControlSize
+	densitySet    bool
+	colState      TableColumnState
+	full          bool
+	sel           []string
+	reload        int
+	densOpen      bool
+	densFocus     bool // move focus into the density menu once
+	densPanel     ID
+	setOpen       bool
+	setPanel      ID
+	dragKey       string
+	dragOn        bool
+	extSig        string    // signature of the last Params value
+	pollPaused    bool      // PausePolling
+	lastDone      time.Time // delivery of the last result (polling)
+	silent        bool      // polling request: keep the rows, no mask
+	colSig        string    // signature of the last reported column state
+	colLoaded     bool      // persisted column state read
+	colInit       bool      // colSig holds the first built state
 
 	mu      sync.Mutex
 	seq     int
@@ -419,7 +421,8 @@ func (p *ProTableW[T]) RowClass(fn func(row T) RowStyle) *ProTableW[T] { p.rowSt
 func (p *ProTableW[T]) MovePageRow(from, to int) {
 	if p.st != nil {
 		p.st.rows = tblMoveSlice(p.st.rows, from, to)
-		p.c.touch()
+		p.st.resultChanged()
+		p.st.wake()
 	}
 }
 
@@ -427,7 +430,7 @@ func (p *ProTableW[T]) MovePageRow(from, to int) {
 func (p *ProTableW[T]) Reload() {
 	if p.st != nil {
 		p.st.reload++
-		p.c.touch()
+		p.st.wake()
 	}
 }
 
@@ -436,6 +439,7 @@ func (p *ProTableW[T]) Rows() []T {
 	if p.st == nil {
 		return nil
 	}
+	p.observeResult()
 	return p.st.rows
 }
 
@@ -443,7 +447,26 @@ func (p *ProTableW[T]) Rows() []T {
 func (p *ProTableW[T]) Table() *TableW { return p.table }
 
 // Loading reports a pending request.
-func (p *ProTableW[T]) Loading() bool { return p.st != nil && p.st.loading }
+func (p *ProTableW[T]) Loading() bool {
+	p.observeResult()
+	return p.st != nil && p.st.loading
+}
+
+func (p *ProTableW[T]) observeResult() {
+	if p.st == nil || p.c.recording == nil {
+		return
+	}
+	if p.st.resultVersion == nil {
+		p.st.resultVersion = NewSignal(uint64(0))
+	}
+	p.st.resultVersion.Get(p.c)
+}
+
+func (st *proState[T]) resultChanged() {
+	if st.resultVersion != nil {
+		st.resultVersion.Set(st.resultVersion.Peek() + 1)
+	}
+}
 
 // proMergeExt merges a map-shaped Params value into the query params
 // (form values win).
@@ -523,10 +546,17 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	c := p.c
 	root := c.box("protable", layout.Column, nil)
 	p.id = root.n.id
+	root.Body(func() { p.build(root) })
+	return p
+}
+
+func (p *ProTableW[T]) build(root *Box) {
+	c := p.c
 	st := state[proState[T]](c, p.id, func() proState[T] {
 		return proState[T]{page: NewSignal[int](1), pageSize: NewSignal[int](p.pageSize), query: NewSignal[ProValues](ProValues{}), params: map[string]string{}, filters: NewSignal[map[string][]string](map[string][]string{}), sort: NewSignal[[]SortState](nil)}
 	})
 	p.st = st
+	st.wake = c.wakeScope()
 	if p.colRef != nil {
 		before := p.colRef.Get(c)
 		st.colState = TableColumnState{Order: slices.Clone(before.Order), Hidden: maps.Clone(before.Hidden), Fixed: maps.Clone(before.Fixed), Widths: maps.Clone(before.Widths)}
@@ -550,7 +580,6 @@ func (p *ProTableW[T]) Show() *ProTableW[T] {
 	}
 	p.maybeRequest()
 	p.reportColumns()
-	return p
 }
 
 // extras applies Params, Polling, persisted column state and the density
@@ -633,6 +662,7 @@ func (p *ProTableW[T]) poll() {
 	}
 	st.silent = false
 	st.lastDone = p.c.Now()
+	st.resultChanged()
 	p.c.touch()
 }
 
@@ -663,7 +693,10 @@ func (p *ProTableW[T]) maybeRequest() {
 	st.seq++
 	seq := st.seq
 	st.mu.Unlock()
-	st.loading = true // a polling request (silent) hides the mask
+	if !st.loading {
+		st.loading = true // a polling request (silent) hides the mask
+		st.resultChanged()
+	}
 	wake := p.c.wakeScope()
 	p.request(req, func(r ProResult[T]) {
 		st.mu.Lock()
@@ -759,7 +792,7 @@ func (p *ProTableW[T]) toolbarRow() {
 	if p.toolbarConfig != nil {
 		p.toolbarConfig(w)
 	}
-	w.Show()
+	w.show(false)
 }
 
 // toolbarSettings retains ProTable's existing setting state and menus.

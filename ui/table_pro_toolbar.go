@@ -93,9 +93,11 @@ func (w *ListToolBarW) Menu(kind string, active *Signal[string], items []TabItem
 func (w *ListToolBarW) ID() ID { return w.id }
 
 // Show builds the toolbar.
-func (w *ListToolBarW) Show() *ListToolBarW {
+func (w *ListToolBarW) Show() *ListToolBarW { return w.show(true) }
+
+func (w *ListToolBarW) show(scoped bool) *ListToolBarW {
 	w.c.didShow(w)
-	c, th := w.c, w.c.Theme
+	c := w.c
 	root := c.box("list-toolbar", layout.Column, nil)
 	w.id = root.n.id
 	name := w.title
@@ -103,13 +105,23 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 		name = c.Locale().A11y.MoreActions
 	}
 	root.Semantics(a11y.RoleToolbar, name)
+	if scoped {
+		root.Body(w.build)
+	} else {
+		root.inline(w.build)
+	}
+	return w
+}
+
+func (w *ListToolBarW) build() {
+	c, th := w.c, w.c.Theme
 	st := state[listToolBarState](c, w.id, func() listToolBarState {
 		return listToolBarState{search: NewSignal[string](""), menu: NewSignal[string](""), tab: NewSignal[string]("")}
 	})
 	if w.searchDefault {
 		w.search = st.search
 	}
-	root.inline(func() {
+	c.inlineBody(c.cur, func() {
 		opts := []layout.Option{layout.Middle(), layout.Gap(8)}
 		if w.minH > 0 {
 			opts = append(opts, layout.MinH(w.minH))
@@ -161,8 +173,8 @@ func (w *ListToolBarW) Show() *ListToolBarW {
 			}
 		}
 	})
-	return w
 }
+
 func (w *ListToolBarW) searchView() {
 	if w.search == nil {
 		return

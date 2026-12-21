@@ -675,7 +675,7 @@ func (w *InputNumberW) build() {
 	w.changed, w.submitted = false, false
 	w.box.rs = c.rs
 	w.st = state[numState](c, w.box.id, nil)
-	w.ed = &node{id: hashID(w.box.id, "editor"), parent: w.box}
+	w.ed = &node{id: w.editorID(), parent: w.box}
 	w.ed.ln.Ref = w.ed
 	w.ed.ln.Grow = 1
 	w.ed.ln.Margin = geom.Insets{Left: 11, Right: 4}
@@ -794,6 +794,8 @@ func (w *InputNumberW) build() {
 }
 
 func (w *InputNumberW) finish() { w.z.run() }
+
+func (w *InputNumberW) editorID() ID { return hashID(w.box.id, "editor") }
 
 func (w *InputNumberW) Min(v float64) *InputNumberW      { w.min = v; return w }
 func (w *InputNumberW) Max(v float64) *InputNumberW      { w.max = v; return w }

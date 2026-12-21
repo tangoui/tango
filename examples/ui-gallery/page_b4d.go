@@ -49,7 +49,7 @@ func init() {
 	keyword := ui.NewSignal[string]("")
 	active := ui.NewSignal[string]("all")
 	onlyActive := ui.NewSignal[bool](false)
-	refresh := 0
+	refresh := ui.NewSignal(0)
 	gallery.Register(gallery.Page{Name: "ListToolBar", Title: "ListToolBar · Search, filters and table settings", Group: gallery.Display, Parent: "ProTable", Order: 113, Height: 460, Render: func(c *ui.Context) {
 		ui.ProTable(c, b4dPersonColumns()).Title("People").NoSearch().FullScreen(true).
 			ToolBar(func() { ui.Button(c, "Create") }).
@@ -58,9 +58,11 @@ func init() {
 					Filter(func() { ui.Checkbox(c, "Active only", onlyActive) }).Tabs(active, []ui.TabItem{{Key: "all", Label: "All"}, {Key: "recent", Label: "Recent"}})
 			}).
 			Request(func(_ ui.ProRequest, done func(ui.ProResult[b4dPerson])) {
-				refresh++
+				refresh.Set(refresh.Peek() + 1)
 				done(ui.ProResult[b4dPerson]{Rows: cellRows, Total: len(cellRows)})
 			}).Show()
-		ui.Text(c, fmt.Sprintf("Keyword: %s · Active: %s · Requests: %d", keyword.Get(c), active.Get(c), refresh))
+		ui.Scope(c, "toolbar status", func() {
+			ui.Text(c, fmt.Sprintf("Keyword: %s · Active: %s · Requests: %d", keyword.Get(c), active.Get(c), refresh.Get(c)))
+		})
 	}})
 }
