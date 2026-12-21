@@ -203,7 +203,7 @@ func (w *TransferW) oneWayItem(n *node, it TransferItem, ia Interaction, off boo
 		if ia.Hovered() && !off && tk.ItemHoverBg.A > 0 {
 			l.Fill(r, geom.Rad(tk.ItemBorderRadius), tk.ItemHoverBg)
 		}
-		if c.focus == n.id && c.focusVisible {
+		if c.visibleFocusOn(n.id) {
 			entFocusRing(c, l, r.Inset(geom.All(3)), th.RadiusSM)
 		}
 	}

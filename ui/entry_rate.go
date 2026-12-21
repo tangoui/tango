@@ -390,7 +390,7 @@ func (w *RateW) paint(l *paint.List, r geom.Rect) {
 	v := w.val.Get(w.c)
 	hv := float64(0)
 	if !w.dis() && w.ia.Hovered() {
-		hv = w.valueAt(r, c.pointer.X)
+		hv = w.valueAt(r, c.pointerPos().X)
 	}
 	if hv > 0 {
 		v = hv

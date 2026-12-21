@@ -43,7 +43,6 @@ func TestPaintFixedCostIndependentOfShell(t *testing.T) {
 }
 
 func TestPaintSmallPageVisitsBounded(t *testing.T) {
-	t.Skip("5a Task 3 enables the small-page visit bound")
 	for _, target := range []struct{ component, kind, label string }{
 		{"Tabs", "tab", "Beta"},
 		{"OTP", "otp-cell", "otp-0"},

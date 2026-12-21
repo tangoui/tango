@@ -829,6 +829,7 @@ func (w *CommandW) item(it CommandItem, vi int) *node {
 		c.touch()
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		c.readPaintOption()
 		active := vi == w.st.active
 		if active && !disabled {
 			l.Fill(r, geom.Rad(tk.ItemRadius), tk.ItemActiveBg)

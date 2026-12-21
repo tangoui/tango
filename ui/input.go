@@ -693,12 +693,12 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 		if w.variant == "underlined" {
 			rad = geom.Radii{}
 		}
-		c.paintFrameWith(l, r, rad, w.box.id, frameState{hover: w.ia.Hovered(), focus: c.focus == w.ed.id, disabled: w.box.disabled, status: w.status, variant: w.variant}, inputFrameTok(th))
+		c.paintFrameWith(l, r, rad, w.box.id, frameState{hover: w.ia.Hovered(), focus: c.focusedOn(w.ed.id), disabled: w.box.disabled, status: w.status, variant: w.variant}, inputFrameTok(th))
 		w.paintPrefix(l, r)
 	}
 	w.ed.paint = func(l *paint.List, r geom.Rect) {
 		if w.wheel && !w.readOnly && !w.box.disabled {
-			if c.focus == w.ed.id {
+			if c.focusedOn(w.ed.id) {
 				c.wheel().register(w.box.id, w.box.rs)
 			} else {
 				delete(c.wheel().listen, w.box.id)
@@ -732,7 +732,7 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 			w.paintHandlesShadcn(l, r)
 			return
 		}
-		a := c.Anim(w.box.id, "handles", b2f((w.ia.Hovered() || c.focus == w.ed.id) && !w.box.disabled), th.DurationMid)
+		a := c.Anim(w.box.id, "handles", b2f((w.ia.Hovered() || c.focusedOn(w.ed.id)) && !w.box.disabled), th.DurationMid)
 		if th.Flavor == theme.Element {
 			// el-input-number controls-position="right": the buttons are
 			// always shown (Ant fades them in on hover or focus).

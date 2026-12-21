@@ -41,9 +41,10 @@ type scrollLayerInk struct {
 }
 
 type scrollLayerFrame struct {
-	layers  []scrollLayer
-	current int
-	rounded int
+	priorLayers []scrollLayer
+	layers      []scrollLayer
+	current     int
+	rounded     int
 }
 
 type scrollLayerState struct {
@@ -59,8 +60,8 @@ func (r *Runner) layers() []scrollLayerInfo { return r.scrollPaint.active }
 
 func (r *Runner) beginScrollLayers() {
 	f := &r.scrollPaint.frame
-	clear(f.layers)
-	f.layers = f.layers[:0]
+	clear(f.priorLayers)
+	f.layers, f.priorLayers = f.priorLayers[:0], f.layers
 	f.current = -1
 	f.rounded = 0
 	r.c.scrollPaint = f
@@ -239,7 +240,7 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 	old := c.fp.previousRecord(current.priorIndex)
 	layer := &c.scrollPaint.layers[c.scrollPaint.current]
 	prev, ok := c.runner.scrollPaint.previous[layer.ID]
-	if !ok || old.self || old.paintEffects || old.inh != current.inh || old.opacity != current.opacity ||
+	if !ok || old.culled || old.self || old.paintEffects || old.inh != current.inh || old.opacity != current.opacity ||
 		old.clips != current.clips || old.clipRadii != current.clipRadii || old.rect.Size() != r.Size() {
 		return false
 	}

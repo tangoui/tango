@@ -875,12 +875,14 @@ func (w *TreeSelectW) dropdown(rows tsDropdownRows) {
 		w.box.listID = sb.n.id
 	})
 	ov.Paint(func(_ *paint.List, _ geom.Rect) {
-		if st.ptr == c.pointer {
+		pointer := c.pointerPos()
+		if st.ptr == pointer {
 			return
 		}
-		st.ptr = c.pointer
+		st.ptr = pointer
+		hot := c.hotID()
 		for k, id := range w.rowIDs.ids {
-			if c.hot == id {
+			if hot == id {
 				st.active = w.rowIDs.rows[k]
 				st.shown = st.active
 				w.box.activeID = id
@@ -981,6 +983,7 @@ func (w *TreeSelectW) row(i int, row tsRow, set map[string]bool) {
 		n.setState(a11y.Selectable).stateIf(state == tsOn, a11y.Selected)
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		c.readPaintOption()
 		active := st.active == i
 		x := r.X + padL + float32(row.depth)*w.indent()
 		if shad {

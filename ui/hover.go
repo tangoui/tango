@@ -67,7 +67,9 @@ func (c *Context) pointerOver(ids ...ID) bool {
 }
 
 // hovered is used by the node's owner and while painting.
-func (c *Context) hovered(id ID) bool {
+func (c *Context) hovered(id ID) bool { return c.nodeState(nodeHover, id) }
+
+func (c *Context) hoveredValue(id ID) bool {
 	if !c.pointerIn {
 		return false
 	}
@@ -128,14 +130,20 @@ func clickedWithinTree(clicked map[ID]int, n *node) bool {
 
 // focusWithin reports whether keyboard focus is on n or a descendant.
 func (c *Context) focusWithin(n *node) bool {
-	focused := c.nodeHasFocus(n)
+	focused := findFocused(n, c.focus) != nil
 	if n != nil {
 		c.readVisualState(nodeFocusWithin, n.id, focused, n)
 	}
 	return focused
 }
 
-func (c *Context) nodeHasFocus(n *node) bool { return findFocused(n, c.focus) != nil }
+func (c *Context) nodeHasFocus(n *node) bool {
+	focused := findFocused(n, c.focus) != nil
+	if c.painting != nil && n != nil {
+		c.recordPaintVisual(nodeFocusWithin, n.id, focused, n)
+	}
+	return focused
+}
 
 func (c *Context) visibleFocusWithin(n *node) bool {
 	focused := c.focusVisible && findFocused(n, c.focus) != nil
@@ -146,13 +154,13 @@ func (c *Context) visibleFocusWithin(n *node) bool {
 }
 
 func (c *Context) hoverOrVisibleFocus(n *node) bool {
-	show := !n.disabled && c.hovered(n.id) || c.focusVisible && findFocused(n, c.focus) != nil
+	show := !n.disabled && c.hoveredValue(n.id) || c.focusVisible && findFocused(n, c.focus) != nil
 	c.readVisualState(nodeHoverOrFocusVisibleWithin, n.id, show, n)
 	return show
 }
 
 func (c *Context) pointerInHoveredParent(id ID, parent *node) bool {
-	inside := c.nodeState(nodePointerBounds, id) && !parent.disabled && c.hovered(parent.id)
+	inside := c.nodeStateValue(nodePointerBounds, id) && !parent.disabled && c.hoveredValue(parent.id)
 	c.readVisualState(nodePointerInHoveredParent, id, inside, parent)
 	return inside
 }

@@ -1112,6 +1112,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	}
 	listNS += r.layoutStamp() - paintAt
 	c.fp.paintEnd = c.paintCommandCount(&r.list)
+	c.paintSubtrees.scrollProof = r.list.IconNote == nil && len(c.shifts) == 0
 	c.scrollPaint = nil
 	if !c.fullPaint {
 		r.lastRecordedPaintNodes = c.fp.currentLen()
@@ -1139,6 +1140,18 @@ func (r *Runner) layoutStamp() int64 {
 		return time.Now().UnixNano()
 	}
 	return wintrace.Stamp()
+}
+
+func (c *Context) paintChild(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
+	if !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffsetY == nil && n.opacity == 0 {
+		box := n.ln.Rect
+		r := geom.R(box.X+ox, box.Y+oy, box.W, box.H)
+		geometry := paintGeometry{r, clip, c.paintTransform(), c.paintOpacity, layer, true}
+		if geometry.equal(n.paintGeometry) && c.retainPaintSubtree(l, n) {
+			return
+		}
+	}
+	c.paintNode(l, n, ox, oy, clip, layer)
 }
 
 func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
@@ -1193,6 +1206,15 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.recordRects(n, r)
 		if c.keepFocusIn > 0 {
 			c.keepFocusables(n, layer)
+		} else if len(n.kids) == 0 && n.scroll == nil && n.xf == nil && n.paintOffsetY == nil {
+			// A clipped leaf still has semantic geometry and an owner.
+			// Keep them as a range even though it emitted no commands.
+			at := int32(c.paintCommandCount(l))
+			i := c.fpOpen(n, r, clip, int(at))
+			rec := c.fp.freshRecord(i)
+			rec.a1, rec.b0, rec.b1 = at, at, at
+			rec.rect, rec.culled = c.screenRect(r), true
+			rec.subtree = c.closePaintSpan(span, n, rec)
 		}
 		return
 	}
@@ -1241,6 +1263,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.recordPaintScrollInput(s)
 		s.kbPad = c.keyboardPad(c.screenRect(r)) // keyboard.go
 		sx, sy = s.frame(r.Size(), n.ln.Content)
+		c.paintSubtrees.scrollInputs = append(c.paintSubtrees.scrollInputs, retainedScrollInput{culledScrollInput{s, s.off, s.base, s.extent, s.kbPad}, n})
 		sv := c.screenRect(vis)
 		c.nextHits = append(c.nextHits, hit{id: n.id ^ scrollTag, rect: sv, layer: layer})
 		c.scrollTargets = append(c.scrollTargets, scrollTarget{id: n.id, rect: sv, layer: layer, s: s, from: c.nextHitCount() - 1})
@@ -1268,7 +1291,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	} else {
 		origin := geom.Pt(r.X-sx, r.Y-sy)
 		for _, k := range c.scrollPaintRows(n, scrollLayer, origin, childClip) {
-			c.paintNode(l, k, origin.X, origin.Y, childClip, layer)
+			c.paintChild(l, k, origin.X, origin.Y, childClip, layer)
 		}
 	}
 	c.closeScrollLayer(l, scrollLayer)
@@ -1299,7 +1322,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	fr := c.fp.freshRecord(fi)
 	fr.b1, fr.self = int32(c.paintCommandCount(l)), self || c.shadowPaintDeclared(n)
 	if deps := c.paintDeps[n]; deps != nil {
-		fr.paintEffects = deps.effect || deps.input != 0
+		fr.paintEffects = deps.effect || deps.input&^paintStateReads != 0
 	}
 	c.fp.classifyNode(fi, c.paintCommands(l.Ops))
 	fr.subtree = c.closePaintSpan(span, n, fr)
@@ -1312,6 +1335,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 // transform is the identity (paint normally).
 func (c *Context) paintTransformed(l *paint.List, n *node, r geom.Rect, ox, oy float32, clip geom.Rect, layer int) bool {
 	xf := n.xf(r)
+	c.paintSubtrees.transforms = append(c.paintSubtrees.transforms, retainedTransformInput{n, r, xf})
 	if xf.IsIdentity() {
 		return false
 	}

@@ -1169,7 +1169,8 @@ func (f *tblFrame) scrollThumbs() {
 			c.touch()
 		}
 		n.paint = func(l *paint.List, rr geom.Rect) {
-			pIn := f.bodyRect.Contains(c.pointerPos()) && c.pointerIn
+			pointer, inside := c.Pointer()
+			pIn := f.bodyRect.Contains(pointer) && inside
 			show := c.Anim(n.id, "show", b2f(pIn || drag), th.DurationMid)
 			if show <= 0.01 {
 				return

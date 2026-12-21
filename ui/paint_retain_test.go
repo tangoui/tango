@@ -373,6 +373,124 @@ func TestRetainedSubtreeThemeScaleRTL(t *testing.T) {
 	}
 }
 
+func TestRetainedScrollInputsInvalidate(t *testing.T) {
+	for _, input := range []struct {
+		name   string
+		change func(*scrollState)
+	}{
+		{"off", func(s *scrollState) { s.off.Y += 7 }},
+		{"base", func(s *scrollState) { s.base.Y += 7 }},
+		{"extent", func(s *scrollState) { s.extent.Y += 17 }},
+		{"kbPad", func(s *scrollState) { s.kbPad += 12 }},
+	} {
+		t.Run(input.name, func(t *testing.T) {
+			makeRig := func() (*damageRig, **node) {
+				var viewport *node
+				g := newDamageRig(t, func(c *Context) {
+					box := Scroll(c, func() {
+						Div(c, layout.Size(80, 160)).Bg(color.NRGBA{G: 155, A: 255})
+					}, layout.Size(90, 70))
+					viewport = box.n
+				}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+				t.Cleanup(g.r.Close)
+				return g, &viewport
+			}
+			retained, scroll := makeRig()
+			full, fullScroll := makeRig()
+			retained.frame(t)
+			full.frame(t)
+			prior := (*scroll).retainedPaint
+			retained.frame(t)
+			if (*scroll).retainedPaint != prior {
+				t.Error("unchanged scroll viewport was revisited")
+			}
+			input.change((*scroll).scroll)
+			input.change((*fullScroll).scroll)
+			retained.frame(t)
+			// The icon observer disables paint reuse without rebuilding
+			// the scroll widget and replacing its virtual window input.
+			full.r.list.IconNote = func(string, bool, bool, geom.Rect) {}
+			full.frame(t)
+			if (*scroll).retainedPaint == prior {
+				t.Error("scroll viewport retained its old record after input changed")
+			}
+			checkPaintFrameMatch(t, 2, retained.r, full.r)
+		})
+	}
+}
+
+func TestRetainedTransformInvalidate(t *testing.T) {
+	transform := geom.Translate(7, 3)
+	makeRig := func() (*damageRig, **node) {
+		var box *node
+		g := newDamageRig(t, func(c *Context) {
+			b := Column(c, func() {
+				Div(c, layout.Size(60, 30)).Bg(color.NRGBA{B: 180, A: 255})
+			}, layout.Size(100, 100))
+			box = b.n
+			box.xf = func(geom.Rect) geom.Affine { return transform }
+		}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+		t.Cleanup(g.r.Close)
+		return g, &box
+	}
+	retained, box := makeRig()
+	full, _ := makeRig()
+	retained.frame(t)
+	full.frame(t)
+	prior := (*box).retainedPaint
+	retained.frame(t)
+	if (*box).retainedPaint != prior {
+		t.Error("unchanged transformed subtree was revisited")
+	}
+	transform = geom.Translate(9, 5)
+	retained.frame(t)
+	full.r.Invalidate()
+	full.frame(t)
+	if (*box).retainedPaint == prior {
+		t.Error("transformed subtree retained its old record after the matrix changed")
+	}
+	checkPaintFrameMatch(t, 2, retained.r, full.r)
+}
+
+func TestRetainedScrollBackdropAffectsPlacement(t *testing.T) {
+	backdrop := NewSignal(false)
+	var viewport *node
+	g := newDamageRig(t, func(c *Context) {
+		under := Div(c).n
+		flexLayoutAbsolute(under, geom.R(0, 0, 120, 100))
+		under.paintKey = true
+		under.paint = func(l *paint.List, r geom.Rect) {
+			if backdrop.Get(c) {
+				l.Fill(r, geom.Radii{}, color.NRGBA{R: 100, A: 128})
+			}
+		}
+		box := Scroll(c, func() {
+			Div(c, layout.Size(80, 160)).Bg(color.NRGBA{G: 155, A: 255})
+		}, layout.Size(90, 70))
+		viewport = box.n
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.r.SetUIScale(1.25)
+	g.frame(t)
+	viewport.scroll.off.Y = 7
+	g.frame(t)
+	scroll := viewport.scroll
+	prior := culledScrollInput{scroll, scroll.off, scroll.base, scroll.extent, scroll.kbPad}
+	y := viewport.kids[0].abs.Y
+	layers := len(g.r.scrollPaint.frame.layers)
+	backdrop.Set(true)
+	g.frame(t)
+	if !prior.same() {
+		t.Fatal("changing only an earlier painter changed the scroll inputs")
+	}
+	got := viewport.kids[0].abs.Y
+	changedLayers := len(g.r.scrollPaint.frame.layers)
+	t.Logf("unchanged scroll inputs, child y=%g→%g, layer candidates=%d→%d", y, got, layers, changedLayers)
+	if got == y || layers == 0 || changedLayers != 0 {
+		t.Fatalf("backdrop change did not alter scroll placement: child y=%g→%g, layer candidates=%d→%d", y, got, layers, changedLayers)
+	}
+}
+
 func TestRetainedPaintOverlayLayers(t *testing.T) {
 	order := NewSignal([2]int{1, 2})
 	var ids [3]ID

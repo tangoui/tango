@@ -1013,6 +1013,7 @@ func (w *VirtualSelectW) row(i int, r fillVSRow, sel map[string]bool, rh float32
 			padL = 24
 		}
 		look := func() entOptState {
+			c.readPaintOption()
 			return entOptState{selected: on, active: st.active == i, disabled: dis, check: w.multiple, padL: padL}
 		}
 		var n *node

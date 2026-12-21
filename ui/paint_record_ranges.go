@@ -11,6 +11,7 @@ import (
 type paintRecordOffsets struct {
 	record, op                      int32
 	hit, focus, region, rect, owner int
+	scroll, row, layer, transform   int
 }
 
 func (d paintRecordOffsets) plus(other paintRecordOffsets) paintRecordOffsets {
@@ -18,7 +19,9 @@ func (d paintRecordOffsets) plus(other paintRecordOffsets) paintRecordOffsets {
 		record: d.record + other.record, op: d.op + other.op,
 		hit: d.hit + other.hit, focus: d.focus + other.focus,
 		region: d.region + other.region, rect: d.rect + other.rect,
-		owner: d.owner + other.owner,
+		owner:  d.owner + other.owner,
+		scroll: d.scroll + other.scroll, row: d.row + other.row,
+		layer: d.layer + other.layer, transform: d.transform + other.transform,
 	}
 }
 
@@ -37,6 +40,10 @@ func (d paintRecordOffsets) apply(rec *fpNode) {
 	span.regions = span.regions.shifted(d.region)
 	span.rects = span.rects.shifted(d.rect)
 	span.owners = span.owners.shifted(d.owner)
+	span.scrolls = span.scrolls.shifted(d.scroll)
+	span.rows = span.rows.shifted(d.row)
+	span.layers = span.layers.shifted(d.layer)
+	span.transforms = span.transforms.shifted(d.transform)
 }
 
 // paintRecordStore keeps the published sequence in an implicit treap. Each

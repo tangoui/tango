@@ -324,7 +324,8 @@ func (t *TabsW) dragTabs(outer *Box, nodes []*node) {
 			}
 			l.Fill(tabInsertMark(c, rects, st.to, vert), geom.Rad(1), ink)
 		}
-		gr := geom.Rect{X: c.pointer.X - st.grab.X, Y: c.pointer.Y - st.grab.Y, W: st.size.W, H: st.size.H}
+		pointer := c.pointerPos()
+		gr := geom.Rect{X: pointer.X - st.grab.X, Y: pointer.Y - st.grab.Y, W: st.size.W, H: st.size.H}
 		paintTabGhost(c, l, th, gr, th.BgElevated, th.Text, th.RadiusSM, it.Label, it.Icon, style)
 	}
 }

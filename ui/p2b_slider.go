@@ -962,7 +962,7 @@ func (w *SliderW) paintHandle(l *paint.List, p geom.Point, i int, trackC theme.C
 	h := w.thumbs[i]
 	ia := w.tia[i]
 	act := (ia.Hovered() && w.st.grab < 0) || w.st.grab == i || (w.st.drag == i && c.Dragging(w.n.id))
-	focus := c.focus == h.id
+	focus := c.focusedOn(h.id)
 	dis := w.off()
 	switch th.Flavor {
 	case theme.StyleShadcn:
@@ -973,7 +973,7 @@ func (w *SliderW) paintHandle(l *paint.List, p geom.Point, i int, trackC theme.C
 		}
 		// Thumb: size-4 rounded-full border-primary bg-white shadow-sm;
 		// hover / focus-visible: ring-4 ring-ring/50.
-		if (act || (focus && c.focusVisible)) && !dis && tk.HandleActiveOutlineColor.A > 0 {
+		if (act || c.visibleFocusOn(h.id)) && !dis && tk.HandleActiveOutlineColor.A > 0 {
 			ow := tk.HandleActiveOutlineWidth
 			l.Stroke(hr.Expand(ow), geom.Rad(hs/2+ow), ow, tk.HandleActiveOutlineColor)
 		}

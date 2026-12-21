@@ -536,7 +536,7 @@ func (w *TextAreaW) paintBox(l *paint.List, r geom.Rect) {
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
 	}
-	c.paintFrame(l, r, rad, w.box.id, frameState{hover: hover, focus: c.focus == w.ed.id, disabled: w.box.disabled, status: status, variant: w.variant})
+	c.paintFrame(l, r, rad, w.box.id, frameState{hover: hover, focus: c.focusedOn(w.ed.id), disabled: w.box.disabled, status: status, variant: w.variant})
 }
 
 func (w *TextAreaW) paintOver(l *paint.List, r geom.Rect) {
@@ -545,7 +545,7 @@ func (w *TextAreaW) paintOver(l *paint.List, r geom.Rect) {
 		is := float32(12)
 		w.st.clearRect = c.inline(r).Rect(r.W-11-is, r.Y+4+(ixLineH-is)/2, is, is) // at the inline end
 		hover := w.boxIA.Hovered() || w.edIA.Hovered()
-		if w.val.Get(w.c) != "" && (hover || c.focus == w.ed.id) && !w.box.disabled {
+		if w.val.Get(w.c) != "" && (hover || c.focusedOn(w.ed.id)) && !w.box.disabled {
 			entClearIcon(c, l, w.st.clearRect)
 		}
 	}

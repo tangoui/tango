@@ -681,7 +681,7 @@ func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 	if selA > selB {
 		selA, selB = selB, selA
 	}
-	showSel := w.sel && selA < selB && w.c.focus == w.n.id
+	showSel := w.sel && selA < selB && w.c.focusedOn(w.n.id)
 	selCol := theme.Fade(th.Primary.Base, 0.22)
 	def := th.Text
 	if w.colSet {

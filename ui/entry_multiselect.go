@@ -352,6 +352,7 @@ func msOptionList(c *Context, n int, labels func(i int) (key, label string, disa
 				onClick(i)
 			}
 			it.paint = func(l *paint.List, r geom.Rect) {
+				c.readPaintOption()
 				updateHover()
 				row(i, l, r)
 			}

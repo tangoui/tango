@@ -44,6 +44,12 @@ func (c *Context) focusedOn(id ID) bool {
 	return focused
 }
 
+func (c *Context) visibleFocusOn(id ID) bool {
+	visible := c.focus == id && c.focusVisible
+	c.readNodeState(nodeFocusVisible, id, visible)
+	return visible
+}
+
 func (c *Context) hotID() ID {
 	c.readInput(readHot)
 	return c.hot
@@ -59,7 +65,12 @@ func (c *Context) pointerPos() geom.Point {
 	return c.pointer
 }
 
-func (c *Context) pointerSnapshot() geom.Point { return c.pointer }
+func (c *Context) pointerSnapshot() geom.Point {
+	if c.painting != nil {
+		c.readInput(readPointerPos)
+	}
+	return c.pointer
+}
 
 func (c *Context) isFocusVisible() bool {
 	c.readInput(readFocusRing)
@@ -80,6 +91,7 @@ const (
 	nodePointerInHoveredParent
 	nodePointerStructure
 	nodeFocusStructure
+	nodeScrollbar
 	visualReadCount
 )
 
@@ -99,9 +111,20 @@ type visualReaders struct {
 }
 
 func (c *Context) nodeState(kind visualRead, id ID) bool {
+	value := c.nodeStateValue(kind, id)
+	if c.painting != nil {
+		c.recordPaintVisual(kind, id, value, nil)
+	}
+	return value
+}
+
+func (c *Context) nodeStateValue(kind visualRead, id ID) bool {
 	switch kind {
 	case nodeHover:
-		return c.hovered(id)
+		return c.hoveredValue(id)
+	case nodeScrollbar:
+		bar, onBar := c.scrollbarAt(c.pointer)
+		return c.pointerIn && onBar && bar == id
 	case nodePointerBounds:
 		r, ok := c.RectOf(id)
 		return ok && c.pointerIn && r.Contains(c.pointer)
@@ -229,7 +252,7 @@ func (c *Context) dirtyVisualNodes(kind visualRead, a, b ID) (marked bool) {
 
 func (c *Context) readInput(read inputReads) {
 	if c.painting != nil {
-		c.depsForPaint(c.painting).input |= read
+		c.trackPaintInput(read)
 		return
 	}
 	if c.recording == nil && !c.renderingGlobals {

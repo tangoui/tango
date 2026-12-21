@@ -596,7 +596,7 @@ func (ia Interaction) visualState(kind visualRead) bool {
 	if ia.context == nil {
 		return false
 	}
-	value := ia.context.nodeState(kind, ia.ID)
+	value := ia.context.nodeStateValue(kind, ia.ID)
 	ia.context.readNodeState(kind, ia.ID, value)
 	return value
 }
@@ -678,6 +678,7 @@ func (c *Context) CompositionFor(id ID) (string, int) {
 // caret is (for IME candidate windows). Called while painting, caret is in
 // the space being painted; it is mapped to window coordinates.
 func (c *Context) WantTextInput(caret geom.Rect) {
+	c.notePaintEffect()
 	c.wantText = true
 	c.textCaret = c.screenRect(caret)
 	if c.recording != nil {

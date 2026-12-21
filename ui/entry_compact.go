@@ -136,11 +136,12 @@ func cmpJoin(c *Context, n *node) {
 	// Raise the joined edges of the hovered / focused child above its
 	// neighbours (their borders share a pixel column).
 	n.over = func(l *paint.List, _ geom.Rect) {
+		pointer, inside := c.Pointer()
 		for i, k := range targets {
 			if origs[i] == nil || k.disabled {
 				continue
 			}
-			if !(c.pointerIn && k.abs.Contains(c.pointer)) && !c.focusWithin(k) {
+			if !(inside && k.abs.Contains(pointer)) && !c.focusWithin(k) {
 				continue
 			}
 			rtl := c.IsRTL()

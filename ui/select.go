@@ -539,6 +539,7 @@ func (w *SelectW) options(opts []Option, optH float32) {
 			}
 			sel := o.Value == w.val.Get(w.c)
 			it.paint = func(l *paint.List, r geom.Rect) {
+				c.readPaintOption()
 				if th.Flavor == theme.StyleShadcn {
 					entPaintOption(c, l, r, o.Label, entOptState{selected: sel, active: w.st.active == i, disabled: o.Disabled})
 					return
@@ -582,7 +583,7 @@ func (w *SelectW) paint(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.th
 	rad := geom.Rad(selectRadius(th, w.size))
 	dis := w.disabled || w.n.disabled
-	focus := w.st.open || c.focus == w.n.id || c.focus == w.edID
+	focus := w.st.open || c.focusedOn(w.n.id) || c.focusedOn(w.edID)
 	c.paintFrameWith(l, r, w.variant.frameRadii(rad), w.n.id, frameState{hover: w.ia.Hovered(), focus: focus, disabled: dis, status: w.status, variant: string(w.variant)}, selectFrameTok(th))
 	is, right, col := entArrowLook(c)
 	if th.Flavor == theme.Element {

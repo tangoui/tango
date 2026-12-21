@@ -626,7 +626,7 @@ func (w *SenderW) paintFrame(l *paint.List, r geom.Rect) {
 	th := c.ThemeFor(theme.CompChat)
 	tk := &th.Components.Chat
 	rad := geom.Rad(tk.SenderRadius)
-	focus := c.Anim(w.frame.id, "focus", b2f(c.focus == w.ID()), th.DurationMid)
+	focus := c.Anim(w.frame.id, "focus", b2f(c.focusedOn(w.ID())), th.DurationMid)
 	if len(tk.SenderShadow) > 0 && !w.disabled {
 		l.Shadows(r, rad, tk.SenderShadow)
 	}

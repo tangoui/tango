@@ -38,7 +38,7 @@ func (c *Context) priorAnimationPaint(n *node, rect, clip geom.Rect, old paintGe
 		if !ok {
 			break
 		}
-		if rec.n == n && !rec.self && !rec.paintEffects {
+		if !rec.culled && !rec.self && !rec.paintEffects {
 			return rec, true
 		}
 		break

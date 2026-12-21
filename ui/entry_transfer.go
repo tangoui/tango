@@ -941,7 +941,7 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		if w.render == nil {
 			treeText(c, l, r, x, it.Title, c.style(th.FontSize, text.Regular), r.Right()-x-12, treeMid, col)
 		}
-		if c.focus == n.id && c.focusVisible {
+		if c.visibleFocusOn(n.id) {
 			entFocusRing(c, l, r.Inset(geom.All(3)), th.RadiusSM)
 		}
 	}

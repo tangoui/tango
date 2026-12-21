@@ -66,7 +66,8 @@ type fpNode struct {
 	sh, shKids     int16 // c.shifts index the node / its kids move with, -1 none
 	self           bool  // declared its own damage while painting
 	paintEffects   bool  // callback schedules work beyond this display list
-	clips          bool  // paintNode pushed a clip around the children
+	clips          bool
+	culled         bool // paintNode pushed a clip around the children
 	xfOn           bool
 	opacity        float32
 	org            geom.Point // paint-space origin (the r passed to paint)
@@ -269,8 +270,14 @@ func (c *Context) nodeDrawn(n *node) bool {
 	if n.drawn == c.frameSeq {
 		return true
 	}
-	_, ok := c.currentPaintIndex(n, true)
-	return ok
+	index, ok := c.currentPaintIndex(n, true)
+	if !ok {
+		return false
+	}
+	if c.fp.ranges.published {
+		return !c.fp.previousRecord(index).culled
+	}
+	return !c.fp.currentRecord(index).culled
 }
 
 // fpOpen appends the record of n, painted at r (paint space) under clip

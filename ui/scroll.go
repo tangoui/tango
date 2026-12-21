@@ -644,8 +644,7 @@ func (p scrollBarPainter) paint(list *paint.List, rect geom.Rect) {
 
 func (c *Context) paintScrollbars(l *paint.List, id ID, s *scrollState, r geom.Rect) {
 	th := c.Theme
-	bar, onBar := c.scrollbarAt(c.pointer)
-	onBar = onBar && bar == id^scrollTag && c.pointerIn
+	onBar := c.nodeState(nodeScrollbar, id^scrollTag)
 	drag := s.dragX || s.dragY
 	a := c.Anim(id, "sb", b2f(s.always || drag || c.hovered(id^scrollTag) || onBar), th.DurationMid)
 	if a <= 0.01 {
@@ -654,15 +653,19 @@ func (c *Context) paintScrollbars(l *paint.List, id ID, s *scrollState, r geom.R
 	g := c.Anim(id, "sbw", b2f(onBar || drag), th.DurationFast)
 	tk := s.barStyle
 	if tk.TrackInset > 0 {
+		var pointer geom.Point
+		if onBar {
+			pointer = c.pointerPos()
+		}
 		if s.canY() {
 			track := s.verticalTrack(r)
 			pos, size := s.scrollThumb(track.H, s.view.H, s.content.Y, s.off.Y)
-			s.paintThumb(l, geom.R(track.X, track.Y+pos, track.W, size), c.pointer, a, onBar, s.dragY)
+			s.paintThumb(l, geom.R(track.X, track.Y+pos, track.W, size), pointer, a, onBar, s.dragY)
 		}
 		if s.canX() {
 			track := s.horizontalTrack(r)
 			pos, size := s.scrollThumb(track.W, s.view.W, s.content.X, s.physOffX())
-			s.paintThumb(l, geom.R(track.X+pos, track.Y, size, track.H), c.pointer, a, onBar, s.dragX)
+			s.paintThumb(l, geom.R(track.X+pos, track.Y, size, track.H), pointer, a, onBar, s.dragX)
 		}
 		return
 	}

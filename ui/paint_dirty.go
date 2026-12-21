@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/paint"
@@ -40,8 +41,49 @@ type paintNodeDeps struct {
 	sources  map[any]struct{}
 	visual   map[nodeRead]paintVisualRead
 	input    inputReads
+	state    paintInputState
 	clock    bool
 	effect   bool
+}
+
+// Other inputs describe frame events and consumption, so their painters
+// still run on every frame.
+const paintStateReads = visualInputReads | readWindowFocus
+
+type paintInputState struct {
+	focus, hot, active                  ID
+	pointer                             geom.Point
+	mods                                input.Modifiers
+	topLayer                            int
+	pointerIn, focusVisible, winBlurred bool
+}
+
+func (c *Context) trackPaintInput(read inputReads) {
+	d := c.depsForPaint(c.painting)
+	d.input |= read
+	if read&paintStateReads != 0 {
+		d.state = paintInputState{
+			focus: c.focus, hot: c.hot, active: c.active,
+			pointer: c.pointer, mods: c.pointerMods, topLayer: c.topLayer,
+			pointerIn: c.pointerIn, focusVisible: c.focusVisible, winBlurred: c.winBlurred,
+		}
+	}
+}
+
+func (s paintInputState) changed(c *Context, reads inputReads) bool {
+	return reads&readFocus != 0 && s.focus != c.focus ||
+		reads&readHot != 0 && s.hot != c.hot ||
+		reads&readActive != 0 && s.active != c.active ||
+		reads&readPointerPos != 0 && (s.pointer != c.pointer || s.pointerIn != c.pointerIn || s.topLayer != c.topLayer) ||
+		reads&readPointerMods != 0 && s.mods != c.pointerMods ||
+		reads&readFocusRing != 0 && s.focusVisible != c.focusVisible ||
+		reads&readWindowFocus != 0 && s.winBlurred != c.winBlurred
+}
+
+// readPaintOption records the input that also drives the list's active row.
+// Some list painters resolve the hovered option just before painting rows.
+func (c *Context) readPaintOption() {
+	c.readInput(readHot | readPointerPos)
 }
 
 type paintVisualRead struct {
@@ -154,6 +196,9 @@ func (c *Context) beginNodePaint(n *node) {
 
 func (c *Context) paintVisualChanged(n *node) bool {
 	if d := c.paintDeps[n]; d != nil {
+		if d.state.changed(c, d.input) {
+			return true
+		}
 		for read, prev := range d.visual {
 			if c.paintVisualValue(read, prev.subtree) != prev.value {
 				return true
@@ -171,13 +216,13 @@ func (c *Context) notePaintEffect() {
 
 func (c *Context) paintVisualValue(read nodeRead, subtree *node) bool {
 	if subtree == nil {
-		return c.nodeState(read.kind, read.id)
+		return c.nodeStateValue(read.kind, read.id)
 	}
 	if read.kind == nodePointerInHoveredParent {
-		return c.nodeState(nodePointerBounds, read.id) && !subtree.disabled && c.hovered(subtree.id)
+		return c.nodeStateValue(nodePointerBounds, read.id) && !subtree.disabled && c.hoveredValue(subtree.id)
 	}
 	value := (read.kind == nodeFocusWithin || c.focusVisible) && findFocused(subtree, c.focus) != nil
-	return value || read.kind == nodeHoverOrFocusVisibleWithin && !subtree.disabled && c.hovered(read.id)
+	return value || read.kind == nodeHoverOrFocusVisibleWithin && !subtree.disabled && c.hoveredValue(read.id)
 }
 
 func (c *Context) recordPaintVisual(kind visualRead, id ID, value bool, subtree *node) {

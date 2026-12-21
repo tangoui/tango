@@ -490,7 +490,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 	if w.variant == "underlined" {
 		rad = geom.Radii{}
 	}
-	focus := w.st.open || c.focus == w.n.id
+	focus := w.st.open || c.focusedOn(w.n.id)
 	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered(), focus: focus, disabled: dis, status: w.status, variant: w.variant})
 	fs := c.controlFont(w.size)
 	st := c.style(fs, text.Regular)

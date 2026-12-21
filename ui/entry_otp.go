@@ -396,7 +396,7 @@ func (w *OTPW) slotRadii(i int) geom.Radii {
 func (w *OTPW) paintGroupFocus(l *paint.List, _ geom.Rect) {
 	c, th := w.c, w.c.Theme
 	for i, cell := range w.cells {
-		if c.focus != cell.id || w.disabled || cell.disabled {
+		if !c.focusedOn(cell.id) || w.disabled || cell.disabled {
 			continue
 		}
 		r := cell.abs
@@ -417,7 +417,7 @@ func (w *OTPW) paintCell(l *paint.List, r geom.Rect, i int) {
 	c, th := w.c, w.c.Theme
 	cell := w.cells[i]
 	dis := w.disabled || cell.disabled
-	focused := c.focus == cell.id
+	focused := c.focusedOn(cell.id)
 	rad := geom.Rad(c.controlRadius(w.size))
 	if w.variant == "underlined" {
 		rad = geom.Radii{}

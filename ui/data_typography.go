@@ -156,7 +156,8 @@ func (t *Label) addSuffix(kind string) (*typoState, Interaction) {
 			}
 			ir := geom.Rect{X: x, Y: y + (lay.LineHeight-typoIcon)/2, W: typoIcon, H: typoIcon}
 			st.rects = append(st.rects, ir)
-			hov := c.pointerIn && ir.Expand(2).Contains(c.pointer) && c.hovered(t.n.id)
+			pointer, inside := c.Pointer()
+			hov := inside && ir.Expand(2).Contains(pointer) && c.hovered(t.n.id)
 			col := func(idle theme.Color) theme.Color {
 				if hov {
 					return tk.ActionHoverColor
@@ -403,7 +404,8 @@ func (t *Label) Expandable(open *Signal[bool]) *Label {
 				c.animating = true // the link button follows next frame
 			}
 			st.linkR = nr
-			hov := c.pointerIn && st.linkR.Contains(c.pointer) && ia.Hovered()
+			pointer, inside := c.Pointer()
+			hov := inside && st.linkR.Contains(pointer) && ia.Hovered()
 			lc := tk.LinkColor
 			if hov {
 				lc = tk.LinkHoverColor
