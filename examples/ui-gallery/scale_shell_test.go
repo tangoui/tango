@@ -17,7 +17,6 @@ import (
 
 // scaleDebt lists page/action pairs whose scope or node work grows with the shell.
 var scaleDebt = map[string]string{
-	"Breadcrumb/click":      "控件交互重跑外层作用域，连带重建全部填充节点。",
 	"CellEditorTable/click": "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"DrawerAlign/click":     "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
 	"ERDiagram/click":       "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",

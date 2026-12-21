@@ -1625,7 +1625,8 @@ type BreadcrumbItem struct {
 // BreadcrumbW is a breadcrumb with structured items: icons, dropdown
 // menus, click handlers and a custom separator.
 type BreadcrumbW struct {
-	_ [0]func()
+	root *node
+	_    [0]func()
 
 	c       *Context
 	items   []BreadcrumbItem
@@ -1669,28 +1670,43 @@ func (b *BreadcrumbW) SeparatorIcon(ic *icon.Icon) *BreadcrumbW { b.sepIcon = ic
 func (b *BreadcrumbW) DropdownIcon(ic *icon.Icon) *BreadcrumbW { b.ddIcon = ic; return b }
 
 // Clicked returns the index of the item clicked this frame, or -1.
-func (b *BreadcrumbW) Clicked() int { return b.clicked }
+func (b *BreadcrumbW) Clicked() int {
+	if b.root != nil {
+		b.c.observeSubtreeInput(b.root, false)
+	}
+	return b.clicked
+}
 
 // ClickedHref returns the Href of the item clicked this frame ("" when
 // none was clicked or it has no Href).
 func (b *BreadcrumbW) ClickedHref() string {
-	if b.clicked < 0 {
+	if b.Clicked() < 0 {
 		return ""
 	}
 	return b.items[b.clicked].Href
 }
 
 // MenuClicked returns the key chosen in an item's dropdown menu this frame.
-func (b *BreadcrumbW) MenuClicked() string { return b.menuKey }
+func (b *BreadcrumbW) MenuClicked() string {
+	b.c.readInput(readPointers | readKeys)
+	return b.menuKey
+}
 
 // Show builds the breadcrumb.
 func (b *BreadcrumbW) Show() *BreadcrumbW {
-	b.c.didShow(b)
 	c := b.c
+	c.didShow(b)
+	c.mountClosure(c.cur, c.newID("breadcrumb-scope", ""), b.build)
+	return b
+}
+
+func (b *BreadcrumbW) build() {
+	c := b.c
+	b.clicked, b.menuKey = -1, ""
 	b.th = c.ThemeFor(theme.CompBreadcrumb)
 	b.tk = &b.th.Components.Breadcrumb
 	gap := b.tk.ItemGap
-	inlineRow(c, func() {
+	root := inlineRow(c, func() {
 		for i, it := range b.items {
 			last := i == len(b.items)-1
 			b.item(i, it, last)
@@ -1703,7 +1719,7 @@ func (b *BreadcrumbW) Show() *BreadcrumbW {
 			}
 		}
 	}, layout.Middle(), layout.Gap(gap)).Semantics(a11y.RoleNavigation, c.Locale().A11y.Breadcrumb)
-	return b
+	b.root = root.n
 }
 
 // separator adds the separator after an item.
