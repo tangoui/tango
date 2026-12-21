@@ -126,16 +126,19 @@ type hover struct {
 // View is a shown chart: its box plus the hover / legend state of the frame.
 type View struct {
 	*ui.Box
-	tip    *Tip
+	c      *ui.Context
+	tip    *ui.Signal[*Tip]
 	hidden map[string]bool
 }
 
 // Tooltip returns the tooltip shown in this frame.
 func (v View) Tooltip() (Tip, bool) {
-	if v.tip == nil {
-		return Tip{}, false
+	if v.tip != nil {
+		if tip := v.tip.Get(v.c); tip != nil {
+			return *tip, true
+		}
 	}
-	return *v.tip, true
+	return Tip{}, false
 }
 
 // Hidden reports whether the legend has hidden series (or slice) name.
@@ -143,6 +146,7 @@ func (v View) Hidden(name string) bool { return v.hidden[name] }
 
 // chartState is retained per chart.
 type chartState struct {
+	tip    *ui.Signal[*Tip]
 	hidden map[string]bool
 	tw     tween
 	ds     dsCache
@@ -229,7 +233,7 @@ func (b *common[T]) begin() *frame {
 	mk := func() {
 		opts := append([]layout.Option{layout.H(b.height)}, b.opts...)
 		root := ui.Div(c, opts...)
-		cs := scopewake.State(c, root.ID(), func() chartState { return chartState{hidden: map[string]bool{}} })
+		cs := scopewake.State(c, root.ID(), func() chartState { return chartState{hidden: map[string]bool{}, tip: ui.NewSignal[*Tip](nil)} })
 		st := StyleOf(c.Theme)
 		if len(b.colors) > 0 {
 			st.Colors = b.colors
@@ -350,7 +354,10 @@ func (f *frame) legendPos(user LegendPos, def LegendPos, n int) LegendPos {
 // finish builds legend, plot, tooltip and the loading / empty states.
 func (f *frame) finish(sp plotSpec) View {
 	c, st := f.c, f.st
-	v := View{Box: f.root, hidden: f.cs.hidden}
+	v := View{Box: f.root, c: c, tip: f.cs.tip, hidden: f.cs.hidden}
+	if sp.empty || !sp.tooltip || sp.hit == nil {
+		f.cs.tip.Set(nil)
+	}
 	f.semantics(&sp)
 	pos := sp.legendPos
 	if sp.empty {
@@ -376,7 +383,7 @@ func (f *frame) finish(sp plotSpec) View {
 					}
 				})
 			} else {
-				f.plot(sp, &v)
+				f.plot(sp)
 			}
 			if pos == LegendBottom || pos == LegendRight {
 				legend()
@@ -390,41 +397,48 @@ func (f *frame) finish(sp plotSpec) View {
 	return v
 }
 
-func (f *frame) plot(sp plotSpec, v *View) {
+func (f *frame) plot(sp plotSpec) {
 	c := f.c
 	pb := ui.Div(c, layout.Grow(1), layout.Basis(0))
-	pb.Interact(input.CursorDefault)
+	ia := pb.Interact(input.CursorDefault)
+	pb.Paint(func(l *paint.List, r geom.Rect) {
+		var h *hover
+		if sp.tooltip && sp.hit != nil && !r.Empty() && ia.Hovered() {
+			ptr, _ := c.Pointer()
+			h = sp.hit(r, ptr)
+		}
+		sp.paint(l, r, h)
+	})
+	if sp.tooltip && sp.hit != nil {
+		scopewake.Child(pb, func() { f.plotTip(pb, sp.hit) })
+	}
+}
+
+func (f *frame) plotTip(pb *ui.Box, hitAt func(geom.Rect, geom.Point) *hover) {
+	c := f.c
 	hit := func(r geom.Rect) *hover {
-		if sp.tooltip && sp.hit != nil && !r.Empty() {
-			if ptr, in := scopewake.PointerOver(c, uint64(pb.ID())); in {
-				return sp.hit(r, ptr)
-			}
+		if ptr, in := scopewake.PointerOver(c, uint64(pb.ID())); in && !r.Empty() {
+			return hitAt(r, ptr)
 		}
 		return nil
 	}
-	pb.Paint(func(l *paint.List, r geom.Rect) {
-		sp.paint(l, r, hit(r))
-	})
-	if !sp.tooltip || sp.hit == nil {
-		return
-	}
-	// The trigger and pointer are read as one layout dependency. Motion
-	// within the same mark only affects the plot painter.
-	h := hit(pb.Rect())
+	// Motion within the same mark only affects the plot painter.
+	pr := pb.Rect()
+	h := hit(pr)
 	scopewake.WatchPointer(c, uint64(pb.ID()), func() bool {
 		return !sameTip(h, hit(pb.Rect()))
 	})
 	if h == nil || len(h.tip.Items) == 0 {
+		f.cs.tip.Set(nil)
 		return
 	}
-	v.tip = &h.tip
-	pr := pb.Rect()
-	pb.Body(func() {
-		// The plot is painted left to right in every scope, so the pointer
-		// anchor is placed physically (not mirrored in RTL parents).
-		anchor := ui.Custom(c, nil, nil, layout.Abs(h.anchor.X-pr.X, h.anchor.Y-pr.Y, layout.Unset, layout.Unset), layout.Size(1, 1), layout.Physical())
-		f.tooltip(anchor.ID(), h.tip)
-	})
+	if last := f.cs.tip.Peek(); last == nil || last.Title != h.tip.Title ||
+		last.Index != h.tip.Index || !slices.Equal(last.Items, h.tip.Items) {
+		f.cs.tip.Set(&h.tip)
+	}
+	// The plot uses physical coordinates, including in RTL scopes.
+	anchor := ui.Custom(c, nil, nil, layout.Abs(h.anchor.X-pr.X, h.anchor.Y-pr.Y, layout.Unset, layout.Unset), layout.Size(1, 1), layout.Physical())
+	f.tooltip(anchor.ID(), h.tip)
 }
 
 func sameTip(a, b *hover) bool {

@@ -61,13 +61,16 @@ func TestLegendToggle(t *testing.T) {
 func TestTooltipHitColumn(t *testing.T) {
 	rows := []Row{{"k": "A", "v": 1}, {"k": "B", "v": 2}, {"k": "C", "v": 3}}
 	var v View
+	var pageRuns int
 	d := ui.NewDriver(func(c *ui.Context) {
+		pageRuns++
 		v = Column(c, rows).X("k").Y("v").Format(Unit(" 件", 0)).Show()
 	}, ui.DriverOptions{Width: 600, Height: 400})
 	d.Settle()
 	if _, ok := v.Tooltip(); ok {
 		t.Fatal("tooltip without hover")
 	}
+	before := pageRuns
 	r := v.Rect()
 	d.Move(geom.Pt(r.X+r.W*0.55, r.Y+r.H*0.5))
 	d.Frame()
@@ -85,6 +88,9 @@ func TestTooltipHitColumn(t *testing.T) {
 	d.Frame()
 	if _, ok := v.Tooltip(); ok {
 		t.Fatal("tooltip outside the chart")
+	}
+	if pageRuns != before {
+		t.Fatalf("chart hover rebuilt the page %d times", pageRuns-before)
 	}
 }
 

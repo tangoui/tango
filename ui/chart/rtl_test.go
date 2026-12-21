@@ -39,15 +39,17 @@ func sameRows(a, b *image.RGBA, y0, y1 int) (int, bool) {
 // LTR (time / category axes still run left to right) while the legend
 // mirrors to the other side.
 func TestRTLDefaultPlotLTR(t *testing.T) {
-	var v View
-	page := func(c *ui.Context) {
-		v = Line(c, twoCities()).X("m").Y("t").Series("city").Legend(LegendTop).Show()
+	var left, right View
+	page := func(v *View) func(*ui.Context) {
+		return func(c *ui.Context) {
+			*v = Line(c, twoCities()).X("m").Y("t").Series("city").Legend(LegendTop).Show()
+		}
 	}
-	dl := renderIn(ui.LTR, page)
+	dl := renderIn(ui.LTR, page(&left))
 	imgL := cloneRGBA(dl.Image())
 	lgL, okL := dl.FindText("东京")
-	vr := v.Rect()
-	dr := renderIn(ui.RTL, page)
+	vr := left.Rect()
+	dr := renderIn(ui.RTL, page(&right))
 	imgR := dr.Image()
 	lgR, okR := dr.FindText("东京")
 	if !okL || !okR {
@@ -67,11 +69,11 @@ func TestRTLDefaultPlotLTR(t *testing.T) {
 	p := geom.Pt(vr.X+vr.W*0.3, vr.Y+vr.H*0.6)
 	dl.Move(p)
 	dl.Frame()
-	tipL, _ := v.Tooltip()
+	tipL, okLeft := left.Tooltip()
 	dr.Move(p)
 	dr.Frame()
-	tipR, ok := v.Tooltip()
-	if !ok || tipR.Title != tipL.Title {
+	tipR, ok := right.Tooltip()
+	if !okLeft || !ok || tipR.Title != tipL.Title {
 		t.Fatalf("rtl tooltip %+v, ltr %+v", tipR, tipL)
 	}
 }
@@ -156,24 +158,24 @@ func TestMirrorHit(t *testing.T) {
 	rows := []Row{{"k": "A", "v": 1}, {"k": "B", "v": 2}, {"k": "C", "v": 3}, {"k": "D", "v": 4}}
 	for _, kind := range []string{"column", "line", "tiny"} {
 		var v View
-		mirror := false
+		mirror := ui.NewSignal(false)
 		d := ui.NewDriver(func(c *ui.Context) {
 			switch kind {
 			case "column":
 				w := Column(c, rows).X("k").Y("v")
-				if mirror {
+				if mirror.Get(c) {
 					w.Mirror()
 				}
 				v = w.Show()
 			case "line":
 				w := Line(c, rows).X("k").Y("v")
-				if mirror {
+				if mirror.Get(c) {
 					w.Mirror()
 				}
 				v = w.Show()
 			default:
 				w := TinyColumn(c, []float64{1, 2, 3, 4})
-				if mirror {
+				if mirror.Get(c) {
 					w.Mirror()
 				}
 				v = w.Show()
@@ -188,7 +190,7 @@ func TestMirrorHit(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no ltr tooltip", kind)
 		}
-		mirror = true
+		mirror.Set(true)
 		d.Settle()
 		d.Move(geom.Pt(2*r.X+r.W-p.X, p.Y))
 		d.Frame()
