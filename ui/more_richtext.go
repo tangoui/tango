@@ -44,24 +44,25 @@ type Span struct {
 type RichTextW struct {
 	_ [0]func()
 
-	c       *Context
-	n       *node
-	spans   []Span
-	images  map[int]richImage // inline objects, indexed by span
-	size    float32
-	lineH   float32
-	col     theme.Color
-	colSet  bool
-	pre     bool
-	align   TextAlign
-	st      *moreRichState
-	ia      Interaction
-	links   bool
-	clicked string
-	cache   []*moreRichLayout
-	sel     bool // selectable
-	inter   bool // registered for hit testing
-	z       *lazy
+	c         *Context
+	n         *node
+	spans     []Span
+	images    map[int]richImage // inline objects, indexed by span
+	size      float32
+	lineH     float32
+	col       theme.Color
+	colSet    bool
+	pre       bool
+	align     TextAlign
+	st        *moreRichState
+	ia        Interaction
+	links     bool
+	clicked   string
+	cache     []*moreRichLayout
+	sel       bool // selectable
+	inter     bool // registered for hit testing
+	z         *lazy
+	wakeLinks func()
 
 	paragraph *bubbleParagraph
 }
@@ -119,6 +120,9 @@ func newRichText(c *Context, label string, spans []Span) *RichTextW {
 		w.ia = c.interact(w.n, false, input.CursorDefault)
 		w.inter = true
 		w.n.aKbd = true // the links are focusable child nodes
+		if !w.n.disabled && len(w.st.links) == 0 {
+			w.wakeLinks = c.wakeScope()
+		}
 	}
 	w.z = c.lazy(w.n, w.finish)
 	return w
@@ -215,9 +219,6 @@ func (w *RichTextW) finish() {
 func (w *RichTextW) linkNodes() {
 	c := w.c
 	st := w.st
-	if w.links && st.width == 0 && len(st.links) == 0 {
-		c.touch() // not painted yet: build the link nodes next frame
-	}
 	seen := -1
 	for _, l := range st.links {
 		if l.span == seen || l.span < 0 || l.span >= len(w.spans) {
@@ -772,6 +773,11 @@ func (w *RichTextW) paint(l *paint.List, r geom.Rect) {
 				w.st.links = append(w.st.links, moreRichLink{url: sp.Link, r: geom.Rect{X: x, Y: top, W: run.w, H: ln.h}, span: run.span})
 			}
 		}
+	}
+	if w.wakeLinks != nil && len(w.st.links) != 0 {
+		// The first paint provides the rectangles used for focusable links.
+		w.wakeLinks()
+		w.wakeLinks = nil
 	}
 }
 

@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"bytes"
+	"log"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
@@ -33,6 +36,37 @@ func TestMoreRichTextSelectableWithoutLinksBuildsOnce(t *testing.T) {
 	d.Frame()
 	if builds := d.r.c.pass - before; builds != 1 {
 		t.Fatalf("first frame built %d times, want one", builds)
+	}
+}
+
+func TestMoreRichTextFirstLinkedOutput(t *testing.T) {
+	var diagnostics bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(&diagnostics)
+	t.Cleanup(func() { log.SetOutput(previous) })
+
+	clicked := ""
+	d := NewDriver(func(c *Context) {
+		if link := RichText(c, Span{Text: "See "}, Span{Text: "Page 3", Link: "3"}).ClickedLink(); link != "" {
+			clicked = link
+		}
+	}, DriverOptions{Width: 400, Height: 200, Accessibility: true})
+	defer d.Runner().Close()
+	d.Frame()
+	d.Frame()
+	if _, ok := d.A11yFind(a11y.RoleLink, "Page 3"); !ok {
+		t.Fatal("missing link after two frames")
+	}
+	if strings.Contains(diagnostics.String(), "reactive cascade reached") {
+		t.Errorf("mounting the link reached the frame build limit: %s", diagnostics.String())
+	}
+	if got := d.r.c.pass; got != 2 {
+		t.Errorf("mounting the link used %d builds in two frames, want 2", got)
+	}
+	d.Key(input.KeyTab, 0)
+	d.Key(input.KeyEnter, 0)
+	if clicked != "3" {
+		t.Errorf("keyboard activation returned %q, want 3", clicked)
 	}
 }
 
