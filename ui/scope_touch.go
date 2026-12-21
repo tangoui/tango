@@ -25,6 +25,10 @@ func (c *Context) wakeScope() func() {
 	if c.recording != nil {
 		s = c.rs
 	}
+	return c.wakeForScope(s)
+}
+
+func (c *Context) wakeForScope(s *rscope) func() {
 	if s.wake == nil {
 		scope, graph := weak.Make(s), weak.Make(c.graph)
 		mark := func() {

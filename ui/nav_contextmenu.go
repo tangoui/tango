@@ -75,7 +75,7 @@ func ContextMenuAt(c *Context, owner ID, pos geom.Point, items []MenuItem, onSel
 // when the menu (re)opens.
 func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, onSelect func(key string), opts ContextMenuOptions) {
 	c.useGlobalLayer(globalContextMenu, renderContextMenu)
-	st := state[contextMenuState](c, contextMenuKey, nil)
+	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
 	st.items, st.onSelect, st.fresh = items, onSelect, true
 	if st.open && st.owner == owner && st.pos == pos {
 		return
@@ -95,7 +95,7 @@ func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, o
 // CloseContextMenu closes the context menu opened for owner, if any,
 // returning focus to owner when it was inside the menu.
 func CloseContextMenu(c *Context, owner ID) {
-	if st := state[contextMenuState](c, contextMenuKey, nil); st.open && st.owner == owner {
+	if st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil); st.open && st.owner == owner {
 		st.close(c)
 	}
 }
@@ -103,7 +103,7 @@ func CloseContextMenu(c *Context, owner ID) {
 // ContextMenuOpen reports whether a context menu opened for owner is
 // shown.
 func ContextMenuOpen(c *Context, owner ID) bool {
-	st := state[contextMenuState](c, contextMenuKey, nil)
+	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
 	return st.open && st.owner == owner
 }
 
@@ -118,12 +118,12 @@ func (st *contextMenuState) close(c *Context) {
 		}
 	}
 	if inMenu && st.owner != 0 {
-		c.SetFocus(st.owner)
+		c.changeFocus(st.owner)
 	}
 	st.open, st.fresh = false, false
 	st.items, st.onSelect, st.env, st.panels = nil, nil, nil, nil
 	st.popup = navPopupState{}
-	c.touch()
+	c.dirtyGlobalLayer(globalContextMenu)
 }
 
 // outside reports a press (primary or secondary) this frame outside the
@@ -147,7 +147,7 @@ func (st *contextMenuState) outside(c *Context) bool {
 }
 
 func renderContextMenu(c *Context) {
-	st := state[contextMenuState](c, contextMenuKey, nil)
+	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
 	if !st.open {
 		return
 	}

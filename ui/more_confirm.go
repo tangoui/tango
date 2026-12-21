@@ -135,11 +135,10 @@ func Prompt(c *Context, o ConfirmOptions) *ConfirmRef { return moreOpenBox(c, mo
 func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 	c.useGlobalLayer(globalConfirm, moreRenderBoxes)
 	o.defaults(c) // ConfigProvider "Confirm" / "Modal" defaults
-	bs := state[moreBoxes](c, moreBoxesKey, nil)
+	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
 	bs.seq++
-	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.wakeScope(), loc: c.Locale(), env: c.env}
+	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.wakeForScope(c.globalScope(globalConfirm)), loc: c.Locale(), env: c.env}
 	bs.list = append(bs.list, d)
-	c.touch()
 	return d
 }
 
@@ -179,7 +178,7 @@ func (d *ConfirmRef) Action() ConfirmAction { return d.action }
 
 // OpenDialogs returns how many Confirm/MessageBox/Prompt dialogs are open.
 func OpenDialogs(c *Context) int {
-	bs := state[moreBoxes](c, moreBoxesKey, nil)
+	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
 	n := 0
 	for _, d := range bs.list {
 		if d.IsOpen() {
@@ -190,11 +189,13 @@ func OpenDialogs(c *Context) int {
 }
 
 func moreRenderBoxes(c *Context) {
-	bs := state[moreBoxes](c, moreBoxesKey, nil)
+	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
 	keep := bs.list[:0]
-	for _, d := range bs.list {
+	for i, d := range bs.list {
 		if motionLive(c, d.id, !d.closed.Load()) { // closed boxes stay while leaving
 			keep = append(keep, d)
+		} else if i == len(bs.list)-1 {
+			d.restoreFocus(c)
 		}
 	}
 	clear(bs.list[len(keep):])
@@ -205,7 +206,7 @@ func moreRenderBoxes(c *Context) {
 	list := append([]*ConfirmRef(nil), bs.list...)
 	for i, d := range list {
 		top := i == len(list)-1
-		Key(c, d.id, func() { moreRenderBox(c, d, top) })
+		moreRenderBox(c, d, top)
 	}
 }
 
@@ -271,7 +272,9 @@ func moreRenderBox(c *Context, d *ConfirmRef, top bool) {
 	// caller: restore the scope (theme, direction) and locale captured by
 	// moreOpenBox.
 	c.withEnv(d.env, func() {
-		ConfigProvider(c).Locale(d.loc).Body(func() { moreRenderBoxIn(c, d, top) })
+		ConfigProvider(c).Locale(d.loc).Body(func() {
+			Key(c, d.id, func() { moreRenderBoxIn(c, d, top) })
+		})
 	})
 }
 

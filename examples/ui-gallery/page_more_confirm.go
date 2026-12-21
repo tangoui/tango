@@ -8,10 +8,10 @@ import (
 	"github.com/tangoui/tango/ui/icon"
 )
 
-var moreConfirmDemo struct {
-	result string
-	email  string
-}
+var moreConfirmDemo = struct {
+	result *ui.Signal[string]
+	email  *ui.Signal[string]
+}{result: ui.NewSignal(""), email: ui.NewSignal("")}
 
 func moreConfirmButtons(c *ui.Context) {
 	s := &moreConfirmDemo
@@ -19,7 +19,7 @@ func moreConfirmButtons(c *ui.Context) {
 		moreRow(c, func() {
 			if ui.Button(c, "确认对话框").Clicked() {
 				ui.Confirm(c, ui.ConfirmOptions{Title: "确定要删除这些条目吗？", Content: "删除后无法恢复，请谨慎操作。",
-					OnOk: func(*ui.ConfirmRef) { s.result = "已删除" }, OnCancel: func() { s.result = "已取消" }})
+					OnOk: func(*ui.ConfirmRef) { s.result.Set("已删除") }, OnCancel: func() { s.result.Set("已取消") }})
 			}
 			if ui.Button(c, "危险操作").Danger().Clicked() {
 				ui.Confirm(c, ui.ConfirmOptions{Title: "清空回收站", Content: "此操作将永久删除全部文件。", Status: "error", Danger: true, OkText: "清空", MaskClosable: true})
@@ -49,9 +49,9 @@ func moreConfirmButtons(c *ui.Context) {
 			if ui.Button(c, "区分取消与关闭").Clicked() {
 				ui.Confirm(c, ui.ConfirmOptions{Title: "未保存的修改", Content: "离开前是否保存？", DistinguishCancelAndClose: true,
 					OkText: "保存", CancelText: "放弃修改",
-					OnOk:     func(*ui.ConfirmRef) { s.result = "已保存" },
-					OnCancel: func() { s.result = "放弃修改" },
-					OnClose:  func() { s.result = "留在此页" }})
+					OnOk:     func(*ui.ConfirmRef) { s.result.Set("已保存") },
+					OnCancel: func() { s.result.Set("放弃修改") },
+					OnClose:  func() { s.result.Set("留在此页") }})
 			}
 			if ui.Button(c, "居中可拖动").Clicked() {
 				ui.MessageBox(c, ui.ConfirmOptions{Title: "收藏成功", Content: "可以拖动标题移动对话框。", Status: "success",
@@ -69,16 +69,19 @@ func moreConfirmButtons(c *ui.Context) {
 						}
 						return ""
 					},
-					OnOk: func(d *ui.ConfirmRef) { s.email = d.Value() }})
+					OnOk: func(d *ui.ConfirmRef) { s.email.Set(d.Value()) }})
 			}
 		})
 	})
-	if s.result != "" || s.email != "" {
-		ui.Text(c, "结果："+s.result+" "+s.email).Secondary()
+	if result, email := s.result.Get(c), s.email.Get(c); result != "" || email != "" {
+		ui.Text(c, "结果："+result+" "+email).Secondary()
 	}
 }
 
-func moreConfirmReset() { moreConfirmDemo.result, moreConfirmDemo.email = "", "" }
+func moreConfirmReset() {
+	moreConfirmDemo.result.Set("")
+	moreConfirmDemo.email.Set("")
+}
 
 func init() {
 	morePage(gallery.Page{Name: "Confirm", Title: "Confirm 确认框", Group: gallery.Feedback, Order: 6, Height: 640,

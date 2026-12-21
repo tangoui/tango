@@ -141,7 +141,7 @@ type toasts struct {
 }
 
 func (c *Context) toasts() *toasts {
-	return state[toasts](c, hashID("global-toasts"), nil)
+	return globalState[toasts](c, globalMessage, hashID("global-toasts"), nil)
 }
 
 // MessageDuration is how long Message toasts stay visible by default.
@@ -175,7 +175,11 @@ func Message(c *Context, status, content string) *MessageRef {
 		m.maxCount = int(n) // applied when rendered, after Key / Grouping (EP order)
 	}
 	t.msgs = append(t.msgs, m)
-	c.touch()
+	// An opening from a page build can have subsequent work in that
+	// build. A retained caller does not need to replay its opener.
+	if c.rs == c.rootScope {
+		c.touch()
+	}
 	return &MessageRef{t: t, m: m, now: c.now}
 }
 
@@ -323,7 +327,7 @@ func MessageDestroy(c *Context, key string) {
 			m.close(c.now)
 		}
 	}
-	c.touch()
+	c.dirtyGlobalLayer(globalMessage)
 }
 
 // Messages and notifications are drawn by global layers after the page,
@@ -351,7 +355,7 @@ func liveRole(status string) a11y.Role {
 }
 
 func renderMessages(c *Context) {
-	t := state[toasts](c, hashID("global-toasts"), nil)
+	t := globalState[toasts](c, globalMessage, hashID("global-toasts"), nil)
 	if len(t.msgs) == 0 {
 		return
 	}
@@ -654,7 +658,7 @@ type navNotes struct {
 var navNotesKey = hashID("nav-notifications")
 
 func (c *Context) navNotes() *navNotes {
-	return state[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
+	return globalState[navNotes](c, globalNotification, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
 }
 
 // NotifyStackThreshold is the count above which cards collapse into a
@@ -697,7 +701,6 @@ func Notification(c *Context, status, title string) *NotificationRef {
 			}
 		}
 	}
-	c.touch()
 	return &NotificationRef{ns: ns, n: n, now: c.now}
 }
 
@@ -784,7 +787,7 @@ func NotificationDestroy(c *Context, key string) {
 			n.closing = c.now
 		}
 	}
-	c.touch()
+	c.dirtyGlobalLayer(globalNotification)
 }
 
 func (n *navNote) duration() time.Duration {
@@ -807,7 +810,7 @@ func (n *navNote) elapsed(now time.Time) time.Duration {
 }
 
 func renderNavNotes(c *Context) {
-	ns := state[navNotes](c, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
+	ns := globalState[navNotes](c, globalNotification, navNotesKey, func() navNotes { return navNotes{groups: map[NotifyPlacement]ID{}} })
 	if len(ns.list) == 0 {
 		return
 	}

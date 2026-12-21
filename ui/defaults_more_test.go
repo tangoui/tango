@@ -445,9 +445,10 @@ func TestMessageMaxCount(t *testing.T) {
 		{Props{"maxCount": 0}, []string{"a", "b", "c"}},
 		{nil, []string{"a", "b", "c"}},
 	} {
-		var got []string
+		var ctx *Context
 		posted := false
 		d := NewDriver(func(c *Context) {
+			ctx = c
 			ConfigProvider(c).Defaults("Message", tc.props).Body(func() {
 				if !posted {
 					posted = true
@@ -455,14 +456,14 @@ func TestMessageMaxCount(t *testing.T) {
 					Message(c, "info", "b")
 					Message(c, "info", "c")
 				}
-				got = got[:0]
-				for _, m := range c.toasts().msgs {
-					got = append(got, m.title)
-				}
 			})
 		}, DriverOptions{Width: 600, Height: 400})
 		d.Frame()
 		d.Frame()
+		var got []string
+		for _, m := range ctx.toasts().msgs {
+			got = append(got, m.title)
+		}
 		if !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%v: messages %q, want %q", tc.props, got, tc.want)
 		}

@@ -97,7 +97,6 @@ type Runner struct {
 	renderSize     geom.Size
 	renderScale    float32
 	lastLocale     *Locale
-	globalSchedule scopeSchedule
 	closed         atomic.Bool // read by Post from any goroutine
 	invalidated    atomic.Bool // Runner.Invalidate requested a new frame
 	sigPending     atomic.Bool
@@ -519,9 +518,6 @@ func (r *Runner) Frame() error {
 		c.dirtyReaders(changed)
 		if scheduled {
 			c.rootScope.dirtyWhenScheduled(c.now)
-			if r.globalSchedule.due(c.now) {
-				c.rootScope.obs.MarkDirty()
-			}
 		}
 	}
 	built := false
@@ -564,7 +560,7 @@ func (r *Runner) Frame() error {
 		c.escClaim.next = c.escClaim.cur
 		c.backNext = c.backClaimed
 	}
-	c.mergeScopeSchedules(r.globalSchedule)
+	c.mergeScopeSchedules()
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
 		// retained pointer for the new frame, even if it did not move.
@@ -1003,13 +999,8 @@ func (r *Runner) finishBuild() {
 	}
 	runDeferred()
 	c.recording = nil
-	previousSchedule := c.takeSchedule()
-	c.renderingGlobals = true
-	defer func() { c.renderingGlobals = false }()
 	renderGlobals(c)
 	runDeferred() // work registered by widgets inside global layers
-	r.globalSchedule = c.takeSchedule()
-	c.useSchedule(previousSchedule)
 	c.checkShown()
 }
 

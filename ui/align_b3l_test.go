@@ -248,17 +248,21 @@ func TestMessagePauseOnHoverOff(t *testing.T) {
 		open := true
 		d := b3lMsgDriver(func(c *Context) {
 			c0 = c
-			if !open {
+			show := func() {
+				if !open {
+					return
+				}
+				open = false
+				msg := Message(c, "info", "不停").Duration(time.Second) // i18n:ok test data
+				if !viaDefaults {
+					msg.PauseOnHover(false)
+				}
+			}
+			if viaDefaults {
+				ConfigProvider(c).Defaults("Message", Props{"pauseOnHover": false}).Body(show)
 				return
 			}
-			open = false
-			if viaDefaults {
-				ConfigProvider(c).Defaults("Message", Props{"pauseOnHover": false}).Body(func() {
-					Message(c, "info", "不停").Duration(time.Second) // i18n:ok test data
-				})
-			} else {
-				Message(c, "info", "不停").Duration(time.Second).PauseOnHover(false) // i18n:ok test data
-			}
+			show()
 		})
 		d.Frame()
 		d.Frame()

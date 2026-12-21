@@ -105,6 +105,13 @@ func (c *Context) childScope(id ID) *rscope {
 		c.owner = make(map[ID]*rscope)
 	}
 	parent := c.rs
+	s := c.ensureChildScope(parent, id)
+	s.mountedAt = parent.runs
+	parent.kids = append(parent.kids, s)
+	return s
+}
+
+func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
 	s := parent.kidByID[id]
 	if s == nil {
 		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1, counters: make(map[ID]int)}
@@ -114,8 +121,6 @@ func (c *Context) childScope(id ID) *rscope {
 		}
 		parent.kidByID[id] = s
 	}
-	s.mountedAt = parent.runs
-	parent.kids = append(parent.kids, s)
 	return s
 }
 
@@ -327,9 +332,8 @@ func (s *rscope) mergeSchedule(sum *scopeSchedule) {
 	}
 }
 
-func (c *Context) mergeScopeSchedules(globals scopeSchedule) {
+func (c *Context) mergeScopeSchedules() {
 	s := c.takeSchedule()
-	s.merge(globals)
 	c.rootScope.mergeSchedule(&s)
 	c.useSchedule(s)
 }
