@@ -1332,6 +1332,17 @@ func (f *tblFrame) truncated(s string, w float32, st text.Style) bool {
 	return text.Width(s, st) > w+0.5
 }
 
+// hoverTip keeps the anchored overlay local to its trigger.
+func (f *tblFrame) hoverTip(n *node, ia Interaction, text string) {
+	f.c.mountClosure(n, hashID(n.id, "table-hover-tip"), func() {
+		if ia.Hovered() {
+			tip := tblFrame{c: f.c, th: f.th, el: f.el}
+			tip.tip(n.id, text, false)
+			tip.flushTips()
+		}
+	})
+}
+
 // tip queues a tooltip anchored to a widget (ellipsis, validation).
 func (f *tblFrame) tip(anchor ID, s string, err bool) {
 	f.tips = append(f.tips, tblTip{anchor, s, err})

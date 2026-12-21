@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -703,7 +704,19 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 		align = AlignCenter
 	}
 	n.ln.Justify = f.justify(align)
-	sorted := col != nil && f.sortOf[col.Key] != SortNone
+	sorted := func() bool {
+		if col == nil {
+			return false
+		}
+		if t.rowScopeValue != nil && t.multiSort != nil {
+			// Server-side sort can change the column shading without
+			// changing the data or geometry of this retained row.
+			return slices.ContainsFunc(t.multiSort.Get(c), func(sort SortState) bool {
+				return sort.Column == col.Key && sort.Order != SortNone
+			})
+		}
+		return f.sortOf[col.Key] != SortNone
+	}
 	lastLeaf := ce.col+ce.cs-1 == len(f.leaves)-1
 	fixed := lf.fixed != tfNone
 	var txt string
@@ -800,9 +813,9 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 			if fixed {
 				l.Fill(rr, geom.Radii{}, th.BgContainer)
 			}
-			l.Fill(rr, geom.Radii{}, f.rowBg(rv, sorted))
+			l.Fill(rr, geom.Radii{}, f.rowBg(rv, sorted()))
 			l.Fill(geom.Rect{X: rr.X, Y: rr.Bottom() - 1, W: rr.W, H: 1}, geom.Radii{}, f.spl)
-		case sorted:
+		case sorted():
 			if f.rowBg(rv, false).A == 0 {
 				l.Fill(geom.Rect{X: rr.X, Y: rr.Y, W: rr.W, H: rr.H - 1}, geom.Radii{}, f.rowBg(rv, true))
 			}
@@ -838,9 +851,9 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 		n.paintKey = paintKeyFunc(func() any {
 			return tableCellPaintKey{
 				text: txt, style: ts, align: align, inset: f.ph + txtX, width: innerW,
-				bg: f.rowBg(rv, sorted), unsorted: f.rowBg(rv, false),
+				bg: f.rowBg(rv, sorted()), unsorted: f.rowBg(rv, false),
 				base: th.BgContainer, separator: f.spl, foreground: tc, outline: th.Primary.Base,
-				fixed: fixed, rowPaint: rowPaint, sorted: sorted, border: t.bordered && !lastLeaf,
+				fixed: fixed, rowPaint: rowPaint, sorted: sorted(), border: t.bordered && !lastLeaf,
 				painted: painted, wrapped: wrap, rtl: f.rtl, dragged: rv.drag, active: active(),
 			}
 		})

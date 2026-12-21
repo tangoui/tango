@@ -110,8 +110,8 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			order = f.sortOf[col.Key]
 		}
 		// Next click's direction (SortDirections), ShowSorterTooltip.
-		if tip, ok := f.sorterTip(col); ok && ia.Hovered() {
-			f.tip(n.id, tip, false)
+		if tip, ok := f.sorterTip(col); ok {
+			f.hoverTip(n, ia, tip)
 		}
 	}
 	if c.a11yOn {

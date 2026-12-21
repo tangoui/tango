@@ -136,7 +136,8 @@ func checkProTableFullFrame(t *testing.T, d *Driver) {
 }
 
 type proScopeRow struct {
-	key, name string
+	key, name, group string
+	rank             int
 }
 
 func TestEditableProTableCellScopeCount(t *testing.T) {
@@ -189,5 +190,98 @@ func TestEditableProTableCellScopeCount(t *testing.T) {
 	large, largePage := measure(1000)
 	if small != large || smallPage != 0 || largePage != 0 {
 		t.Fatalf("100 rows: %+v, page %d; 1000 rows: %+v, page %d", small, smallPage, large, largePage)
+	}
+}
+
+func TestProTableRequestScopeCount(t *testing.T) {
+	for _, action := range []string{"sort", "filter"} {
+		t.Run(action, func(t *testing.T) {
+			measure := func(n int) (scopeStats, uint64) {
+				rows := make([]proScopeRow, n)
+				for i := range rows {
+					rows[i] = proScopeRow{key: fmt.Sprint(i), name: fmt.Sprintf("Name %d", i), group: "keep", rank: i}
+				}
+				rows[2].rank, rows[3].rank = 3, 2
+				rows[2].group, rows[3].group = "omit", "omit"
+				var rendered []string
+				var last ProRequest
+				var table *ProTableW[proScopeRow]
+				d := NewDriver(func(c *Context) {
+					table = ProTable(c, []ProColumn[proScopeRow]{
+						{Key: "rank", Title: "Rank", Sortable: true, Render: func(r proScopeRow, _ int) {
+							rendered = append(rendered, r.key)
+							Text(c, r.name)
+						}},
+						{Key: "group", Title: "Group", Filterable: true,
+							Value:     func(r proScopeRow) any { return r.group },
+							ValueEnum: []ProEnum{{Value: "keep", Label: "Keep"}, {Value: "omit", Label: "Omit"}}},
+					}).RowKey(func(r proScopeRow) string { return r.key }).NoOptions().NoSearch().PageSize(4).
+						Request(func(req ProRequest, done func(ProResult[proScopeRow])) {
+							last = req
+							result := slices.Clone(rows)
+							if len(req.Sort) > 0 {
+								slices.SortFunc(result, func(a, b proScopeRow) int { return a.rank - b.rank })
+							}
+							if groups := req.Filters["group"]; len(groups) > 0 {
+								result = slices.DeleteFunc(result, func(row proScopeRow) bool {
+									return !slices.Contains(groups, row.group)
+								})
+							}
+							done(ProResult[proScopeRow]{Rows: result[:req.PageSize], Total: len(result)})
+						}).Show()
+				}, DriverOptions{Width: 850, Height: 420})
+				defer d.Runner().Close()
+				d.Settle()
+				click := func(label string) {
+					t.Helper()
+					if err := d.ClickLabel(label); err != nil {
+						t.Fatal(err)
+					}
+				}
+				rendered = nil
+				stats, page := countProInteraction(d, func() {
+					if action == "sort" {
+						click("Rank")
+					} else {
+						click("group")
+						click("Keep")
+						click(ZhCN.OK)
+					}
+					d.Settle()
+				})
+				want := []string{"0", "1", "3", "2"}
+				if action == "sort" && !slices.Equal(last.Sort, []SortState{{"rank", SortAsc}}) {
+					t.Fatalf("sort request = %+v", last)
+				}
+				if action == "filter" {
+					want = []string{"0", "1", "4", "5"}
+					if !slices.Equal(last.Filters["group"], []string{"keep"}) {
+						t.Fatalf("filter request = %+v", last)
+					}
+				}
+				current := table.Rows()
+				var got []string
+				for _, row := range current {
+					got = append(got, row.key)
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("result rows = %v, want %v", got, want)
+				}
+				t.Logf("%d rows: %+v, page runs %d, render keys %v", n, stats, page, rendered)
+				for _, key := range rendered {
+					if key == "0" || key == "1" || !slices.Contains(want, key) {
+						t.Errorf("%d rows: unaffected row %q rendered", n, key)
+						break
+					}
+				}
+				checkProTableFullFrame(t, d)
+				return stats, page
+			}
+			small, smallPage := measure(100)
+			large, largePage := measure(1000)
+			if small != large || smallPage != 0 || largePage != 0 {
+				t.Fatalf("100 rows: %+v, page %d; 1000 rows: %+v, page %d", small, smallPage, large, largePage)
+			}
+		})
 	}
 }

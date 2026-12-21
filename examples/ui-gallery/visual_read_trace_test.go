@@ -148,6 +148,10 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if !strings.HasPrefix(owner, "(*PopoverW).Body.func") {
 				return false
 			}
+		case "(*tblFrame).hoverTip.func1":
+			if owner != fn || (kind != "th" && kind != "pro-tool") {
+				return false
+			}
 		case "(*FormItemW).trackBlur":
 			if !strings.HasPrefix(owner, "(*FormItemW).Body.func") {
 				return false

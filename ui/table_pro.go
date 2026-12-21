@@ -873,10 +873,9 @@ func (p *ProTableW[T]) toolIcon(tip string, ic *icon.Icon, on, popup bool) (bool
 		ir := geom.Rect{X: r.X + 6, Y: r.Y + 6, W: 16, H: 16}
 		icon.Draw(l, ic, ir, col, 0)
 	}
-	if ia.Hovered() && !on {
+	if !on {
 		tf := &tblFrame{c: c, th: th, el: th.Flavor == theme.Element}
-		tf.tip(n.id, tip, false)
-		tf.flushTips()
+		tf.hoverTip(n, ia, tip)
 	}
 	return ia.Clicked, n.id
 }
@@ -1248,6 +1247,10 @@ func (p *ProTableW[T]) tableView() {
 	}
 	if p.rowKey != nil {
 		t.RowKey(func(i int) string { return p.rowKey(rows[i]) })
+	}
+	if p.scrollY <= 0 && p.selection == nil && p.expand == nil && p.dragSort == nil && p.rowStyle == nil && tableRowValueType(reflect.TypeFor[T]()) {
+		t.rowScopeOwner = p
+		t.rowScopeValue = func(r tblRow) any { return rows[r.data] }
 	}
 	if p.selection != nil {
 		t.SelectedKeys(p.selection)
