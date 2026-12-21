@@ -60,6 +60,7 @@ func main() {
 		if runner != nil {
 			runner.Post(func() {
 				memWarnings++
+				runner.Invalidate()
 				log.Printf("mobile-ui: memory warning #%d", memWarnings)
 			})
 		}

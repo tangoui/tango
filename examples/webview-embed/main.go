@@ -184,8 +184,10 @@ func main() {
 			switch {
 			case strings.HasPrefix(msg, "click:"):
 				fmt.Sscan(strings.TrimPrefix(msg, "click:"), &pageClicks)
+				runner.Invalidate()
 			case strings.HasPrefix(msg, "focus:"):
 				pageFocus = strings.TrimPrefix(msg, "focus:")
+				runner.Invalidate()
 			case strings.HasPrefix(msg, "key:"):
 				pageKeys++
 			}

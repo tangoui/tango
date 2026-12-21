@@ -263,7 +263,10 @@ func runThreadedRender(mode string) error {
 				}
 				if mode == "gpu" {
 					for i := 1; i < len(colors); i++ {
-						r.Post(func() { n = i })
+						r.Post(func() {
+							n = i
+							r.Invalidate()
+						})
 						if err := waitFrame(ch, i); err != nil {
 							return err
 						}

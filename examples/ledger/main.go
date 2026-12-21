@@ -65,7 +65,7 @@ type Ledger struct {
 
 	// focusSearch moves the keyboard focus to the search box on the next
 	// frame (CmdOrCtrl+F).
-	focusSearch bool
+	focusSearch *ui.Signal[bool]
 
 	// editor
 	editing  *ui.Signal[bool]
@@ -82,6 +82,7 @@ type Ledger struct {
 
 func newLedger(s *Store) *Ledger {
 	l := &Ledger{store: s, kind: ui.NewSignal[string]("全部"), page: ui.NewSignal[int](1), size: ui.NewSignal[int](10), month: ui.NewSignal[string](allMonths), editNote: ui.NewSignal[string](""), search: ui.NewSignal[string](""), editDate: ui.NewSignal[time.Time](*new(time.Time)), editKind: ui.NewSignal[string](""), editAmt: ui.NewSignal[float64](0), amtEmpty: ui.NewSignal[bool](false), editCat: ui.NewSignal[string](""), editing: ui.NewSignal[bool](false)}
+	l.focusSearch = ui.NewSignal(false)
 	if ms := s.Months(); len(ms) > 0 {
 		l.month.Set(ms[0])
 	}
@@ -224,8 +225,8 @@ func (l *Ledger) records(c *ui.Context) {
 			if sw.Changed() {
 				l.page.Set(1)
 			}
-			if l.focusSearch {
-				l.focusSearch = false
+			if l.focusSearch.Get(c) {
+				l.focusSearch.Set(false)
 				c.SetFocus(sw.InputID())
 			}
 		}, layout.Gap(8), layout.Middle())
@@ -346,7 +347,7 @@ func (l *Ledger) newEntry() {
 // findEntries focuses the search box (not while the editor is open).
 func (l *Ledger) findEntries() {
 	if !l.editing.Peek() {
-		l.focusSearch = true
+		l.focusSearch.Set(true)
 	}
 }
 
@@ -458,7 +459,7 @@ func (l *Ledger) export(c *ui.Context) {
 		if err == nil {
 			err = writeCSVFile(path, entries)
 		}
-		l.runner.Post(func() { // Post also asks for the frame that shows it
+		l.runner.Post(func() {
 			l.notice = func(c *ui.Context) {
 				if err != nil {
 					ui.Message(c, "error", "导出失败："+err.Error())
@@ -466,6 +467,7 @@ func (l *Ledger) export(c *ui.Context) {
 					ui.Message(c, "success", fmt.Sprintf("已导出 %d 条到 %s", len(entries), filepath.Base(path)))
 				}
 			}
+			l.runner.Invalidate()
 		})
 	}()
 }

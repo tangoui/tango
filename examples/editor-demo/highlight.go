@@ -120,6 +120,7 @@ func attachHighlightNotify(life *modelHighlight, m *editor.Model) {
 			}
 			if h := m.Highlighter(); h != nil && h.Done(m.Snapshot()) {
 				hlDone = true
+				r.Invalidate()
 			}
 		})
 	})

@@ -274,7 +274,10 @@ func TestNativeHostThreaded(t *testing.T) {
 		t.Fatalf("first placement %+v, want %+v", p, want)
 	}
 	for range 3 { // frames queued while main is busy: the latest wins
-		r.Post(func() { top += 10 })
+		r.Post(func() {
+			top += 10
+			r.Invalidate()
+		})
 		tc.flush(t)
 	}
 	syncAppPosts(a)

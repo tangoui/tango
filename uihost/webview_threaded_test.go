@@ -79,7 +79,10 @@ func TestWebViewPlacementPostedEachFrame(t *testing.T) {
 	}
 	n := tasks()
 	for i := range 3 {
-		r.Post(func() { top += 10 })
+		r.Post(func() {
+			top += 10
+			r.Invalidate()
+		})
 		if !tc.flush(t) {
 			t.Fatal("no frame")
 		}
@@ -95,7 +98,10 @@ func TestWebViewPlacementPostedEachFrame(t *testing.T) {
 	n = tasks()
 	release := blockMain(t, a)
 	for range 3 {
-		r.Post(func() { top += 5 })
+		r.Post(func() {
+			top += 5
+			r.Invalidate()
+		})
 		tc.flush(t)
 	}
 	release()
@@ -110,7 +116,10 @@ func TestWebViewPlacementPostedEachFrame(t *testing.T) {
 	last := e.Placement()
 	gate := make(chan struct{})
 	a.Post(func() { <-gate; s.Close() })
-	r.Post(func() { top += 5 })
+	r.Post(func() {
+		top += 5
+		r.Invalidate()
+	})
 	tc.flush(t)
 	close(gate)
 	syncAppPosts(a)

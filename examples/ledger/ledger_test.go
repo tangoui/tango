@@ -188,7 +188,7 @@ func TestShortcutActions(t *testing.T) {
 	l.editNote.Set("draft")
 	l.newEntry() // again while open: keeps the draft
 	l.findEntries()
-	if l.editNote.Peek() != "draft" || l.focusSearch {
+	if l.editNote.Peek() != "draft" || l.focusSearch.Peek() {
 		t.Fatal("shortcuts acted behind the open editor")
 	}
 }

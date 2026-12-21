@@ -488,6 +488,7 @@ func (a *autoRun) frame(c *ui.Context) {
 		for _, e := range ev {
 			runner.HandleEvent(e)
 		}
+		runner.Invalidate()
 	})
 }
 
@@ -658,7 +659,7 @@ func main() {
 		if diffOrigHL != nil {
 			orig := diffOrigHL
 			orig.SetNotify(func() {
-				r.Post(func() {}) // Post requests a frame on the window's UI thread
+				r.Post(r.Invalidate)
 			})
 		}
 		attachHighlightNotify(background, st.Model)

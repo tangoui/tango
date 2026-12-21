@@ -37,7 +37,10 @@ func (l *Ledger) setupTray(r *ui.Runner) {
 	m.Add("显示记账本", l.showWindow)
 	m.Add("记一笔…", func() { // main thread; the editor is page state
 		l.showWindow()
-		r.Post(func() { l.openEditor(Entry{}) })
+		r.Post(func() {
+			l.openEditor(Entry{})
+			r.Invalidate()
+		})
 	})
 	m.Separator()
 	m.Add("退出", func() {

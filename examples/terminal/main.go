@@ -244,11 +244,12 @@ func (a *autoRun) frame(c *ui.Context, cx, cy int) {
 		for _, e := range ev {
 			runner.HandleEvent(e)
 		}
+		runner.Invalidate()
 	})
 }
 
-// keepFraming asks for another frame after this one. Called by the page.
-func keepFraming() { runner.Post(func() {}) } // Post requests the frame
+// keepFraming schedules the next page build for the terminal benchmark.
+func keepFraming() { runner.Post(runner.Invalidate) }
 
 // benchCat runs cat on a file in the shell and waits for the title the
 // command line sets after it.

@@ -229,7 +229,10 @@ func restoreEditorFocus() {
 // then the UI thread.
 func postFileAction(fn func()) {
 	if runner != nil {
-		runner.Post(fn)
+		runner.Post(func() {
+			fn()
+			runner.Invalidate()
+		})
 	} else if app != nil {
 		app.Post(fn)
 	}

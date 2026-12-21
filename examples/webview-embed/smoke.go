@@ -27,12 +27,18 @@ func check(name string, ok bool, detail string) {
 	fmt.Printf("%s %s %s\n", state, name, detail)
 }
 
-// onUI runs fn on the window's UI thread, which owns the page state, and
-// waits (Runner.Post also asks for a frame).
+// onUI runs fn on the window's UI thread, which owns the page state, and waits.
 func onUI(fn func()) {
 	done := make(chan struct{})
 	runner.Post(func() { fn(); close(done) })
 	<-done
+}
+
+func changePageState(fn func()) {
+	onUI(func() {
+		fn()
+		runner.Invalidate()
+	})
 }
 
 // waitFor polls cond on the UI thread until it holds or timeout.
@@ -117,23 +123,23 @@ func runSmoke() {
 	check("page-to-go", waitFor(3*time.Second, func() bool { return pageClicks == 1 }), "page button click reached Go")
 
 	// Scroll the list: the inline WebView moves and is clipped.
-	onUI(func() { scrollReq = 520 })
+	changePageState(func() { scrollReq = 520 })
 	time.Sleep(300 * time.Millisecond)
 	shot("02-scrolled-clipped.png")
-	onUI(func() { scrollReq = 2000 })
+	changePageState(func() { scrollReq = 2000 })
 	time.Sleep(300 * time.Millisecond)
 	var w2, h2 int
 	onUI(func() { w2, h2 = inlineWeb.Surface().Size() })
 	check("scrolled-out", w2 > 0 && h2 > 0, fmt.Sprintf("inline still alive %dx%d while scrolled out", w2, h2))
 	shot("03-scrolled-out.png")
-	onUI(func() { scrollReq = 0 })
+	changePageState(func() { scrollReq = 0 })
 
 	// A dropdown over the main WebView freezes it.
-	onUI(func() { menuOpen = true })
+	changePageState(func() { menuOpen = true })
 	check("menu-freezes", waitFor(3*time.Second, func() bool { return mainWeb.Frozen() }), "main WebView frozen under the menu")
 	time.Sleep(200 * time.Millisecond)
 	shot("04-menu-over-webview.png")
-	onUI(func() { menuOpen = false })
+	changePageState(func() { menuOpen = false })
 	check("menu-thaws", waitFor(3*time.Second, func() bool { return !mainWeb.Frozen() }), "native view back after closing")
 
 	// A modal covers both.
@@ -146,9 +152,9 @@ func runSmoke() {
 
 	// Focus: Tab from the menu button enters the page (inline view hidden
 	// so the main view is the next Tab stop) ...
-	onUI(func() { showInline = false })
+	changePageState(func() { showInline = false })
 	check("inline-closed", waitFor(3*time.Second, func() bool { return inlineClosed }), "removing the box closes its WebView")
-	onUI(func() { focusReq = menuID })
+	changePageState(func() { focusReq = menuID })
 	time.Sleep(200 * time.Millisecond)
 	key(input.KeyTab, 0)
 	check("tab-into-page", waitFor(3*time.Second, func() bool { return pageFocus == "btn" }), "page focused its first element: "+pageFocus)
@@ -157,7 +163,7 @@ func runSmoke() {
 		mainWeb.Surface().Eval(`document.getElementById('second').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))`)
 	})
 	check("tab-out-of-page", waitFor(3*time.Second, func() bool { return afterFocused }), "UI focus on the control after the WebView")
-	onUI(func() { focusReq = menuID })
+	changePageState(func() { focusReq = menuID })
 	time.Sleep(100 * time.Millisecond)
 	key(input.KeyTab, input.ModShift) // backwards away from the page: no page focus change
 	keysBefore := 0
@@ -167,7 +173,7 @@ func runSmoke() {
 	var keysAfter int
 	onUI(func() { keysAfter = pageKeys })
 	check("keys-stay-in-ui", keysAfter == keysBefore, "UI keys did not reach the page")
-	onUI(func() { showInline = true })
+	changePageState(func() { showInline = true })
 	waitFor(5*time.Second, func() bool { return inlineWeb != nil && inlineWeb.Surface() != nil })
 
 	// Window resize: the WebView follows its box.

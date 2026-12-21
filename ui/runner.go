@@ -287,6 +287,8 @@ func (r *Runner) pendingFocusChange() bool {
 }
 
 // Post runs fn on the UI thread, then requests a frame. It never blocks.
+// Use signals to publish page state changes. For host-level changes that
+// require a tree rebuild, call Invalidate from fn.
 // On a bound runner (BindThread) fn is queued on that thread; otherwise,
 // when the attached window implements UIPoster, it is queued through
 // PostUI. Either way any goroutine may call Post, and a Post from the page
@@ -298,13 +300,19 @@ func (r *Runner) Post(fn func()) {
 	if r.closed.Load() {
 		return
 	}
+	site := capturePostCallsite()
 	run := func() {
 		if !r.enterUI() {
 			return
 		}
 		defer r.exitUI()
 		fn()
-		r.Invalidate()
+		r.reportPostWithoutWork(site)
+		if !r.closed.Load() {
+			if w := r.wakeWindow.Load(); w != nil && *w != nil {
+				(*w).Invalidate()
+			}
+		}
 	}
 	if t := r.thread.Load(); t != nil {
 		// A stopped thread with the runner still open: the host is handing

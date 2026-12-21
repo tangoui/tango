@@ -140,6 +140,7 @@ func setUp(s *tango.Surface, hidden bool) {
 				} else {
 					st.Count += n
 				}
+				runner.Invalidate()
 				log.Printf("hotreload: menu count=%d", st.Count)
 			})
 		}
@@ -195,6 +196,7 @@ func main() {
 				for range time.Tick(500 * time.Millisecond) {
 					runner.Post(func() { // st is page state: the window's UI thread
 						st.Count++
+						runner.Invalidate()
 						log.Printf("hotreload: count=%d", st.Count)
 					})
 				}
