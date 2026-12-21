@@ -75,13 +75,13 @@ func connectAutoTB(t *testing.T) (*tango.App, *fake.Backend, func(tb testing.TB)
 
 func TestAutomationCanvas(t *testing.T) {
 	a, fb, conn := connectAuto(t)
-	clicks, text := 0, ""
+	clicks, text := 0, ui.NewSignal("")
 	_, s, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
 		if ui.Button(c, "Add").Clicked() {
 			clicks++
 		}
 		ui.Text(c, "clicks "+string(rune('0'+clicks)))
-		ui.Input(c, &text).Placeholder("Name")
+		ui.Input(c, text).Placeholder("Name")
 	})
 	pump(t, cv)
 	app := conn()
@@ -117,7 +117,7 @@ func TestAutomationCanvas(t *testing.T) {
 	if got := tb.WaitValue("hello world").Value; got != "hello world" {
 		t.Fatalf("typed %q", got)
 	}
-	if got := tango.Await(a, func() string { return text }); got != "hello world" {
+	if got := text.Peek(); got != "hello world" {
 		t.Fatalf("app state %q", got)
 	}
 

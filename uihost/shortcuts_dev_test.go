@@ -35,11 +35,11 @@ func TestRemoteHotkeyRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(uihost.ResetDev)
-	value := ""
+	value := ui.NewSignal("")
 	focused := false
 	o := tango.Await(wa, func() opened {
 		r, s, err := uihost.Open(wa, uihost.Options{Surface: tango.SurfaceOptions{Title: "Recorder", Width: 300, Height: 160}}, func(c *ui.Context) {
-			hk := ui.HotkeyInput(c, &value)
+			hk := ui.HotkeyInput(c, value)
 			if !focused {
 				c.SetFocus(hk.ID())
 				focused = true
@@ -59,7 +59,7 @@ func TestRemoteHotkeyRecording(t *testing.T) {
 	eventually(t, "remote recording", func() bool {
 		cv.FlushFrame()
 		recorded := false
-		wfb.Do(func() { recorded = value == "CmdOrCtrl+K" })
+		wfb.Do(func() { recorded = value.Peek() == "CmdOrCtrl+K" })
 		return recorded && !cv.ShortcutCapture()
 	})
 	if hits.Load() != 0 {
