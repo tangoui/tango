@@ -16,20 +16,27 @@ import (
 // open per window; opening another replaces it.
 
 type contextMenuState struct {
-	open     bool
-	owner    ID
-	pos      geom.Point
-	items    []MenuItem
-	onSelect func(key string)
-	env      *env // scope the menu was opened in (theme, locale, direction)
-	seq      int  // open count (restarts the enter animation)
-	fresh    bool // (re)opened during this build: skip the outside checks
-	panels   []ID
-	popup    navPopupState
-	width    float32
+	visibility *Signal[struct{}]
+	open       bool
+	owner      ID
+	pos        geom.Point
+	items      []MenuItem
+	onSelect   func(key string)
+	env        *env // scope the menu was opened in (theme, locale, direction)
+	seq        int  // open count (restarts the enter animation)
+	fresh      bool // (re)opened during this build: skip the outside checks
+	panels     []ID
+	popup      navPopupState
+	width      float32
 }
 
 var contextMenuKey = hashID("context-menu")
+
+func contextMenu(c *Context) *contextMenuState {
+	return globalState[contextMenuState](c, globalContextMenu, contextMenuKey, func() contextMenuState {
+		return contextMenuState{visibility: NewSignal(struct{}{})}
+	})
+}
 
 // ContextMenuOptions configure ContextMenuAtWith.
 type ContextMenuOptions struct {
@@ -75,12 +82,13 @@ func ContextMenuAt(c *Context, owner ID, pos geom.Point, items []MenuItem, onSel
 // when the menu (re)opens.
 func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, onSelect func(key string), opts ContextMenuOptions) {
 	c.useGlobalLayer(globalContextMenu, renderContextMenu)
-	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
+	st := contextMenu(c)
 	st.items, st.onSelect, st.fresh = items, onSelect, true
 	if st.open && st.owner == owner && st.pos == pos {
 		return
 	}
 	st.open, st.owner, st.pos, st.env = true, owner, pos, c.env
+	st.visibility.Notify()
 	st.width = opts.Width
 	st.seq++
 	st.panels = nil
@@ -95,7 +103,7 @@ func ContextMenuAtWith(c *Context, owner ID, pos geom.Point, items []MenuItem, o
 // CloseContextMenu closes the context menu opened for owner, if any,
 // returning focus to owner when it was inside the menu.
 func CloseContextMenu(c *Context, owner ID) {
-	if st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil); st.open && st.owner == owner {
+	if st := contextMenu(c); st.open && st.owner == owner {
 		st.close(c)
 	}
 }
@@ -103,7 +111,8 @@ func CloseContextMenu(c *Context, owner ID) {
 // ContextMenuOpen reports whether a context menu opened for owner is
 // shown.
 func ContextMenuOpen(c *Context, owner ID) bool {
-	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
+	st := contextMenu(c)
+	st.visibility.Get(c)
 	return st.open && st.owner == owner
 }
 
@@ -121,6 +130,7 @@ func (st *contextMenuState) close(c *Context) {
 		c.changeFocus(st.owner)
 	}
 	st.open, st.fresh = false, false
+	st.visibility.Notify()
 	st.items, st.onSelect, st.env, st.panels = nil, nil, nil, nil
 	st.popup = navPopupState{}
 	c.dirtyGlobalLayer(globalContextMenu)
@@ -147,7 +157,7 @@ func (st *contextMenuState) outside(c *Context) bool {
 }
 
 func renderContextMenu(c *Context) {
-	st := globalState[contextMenuState](c, globalContextMenu, contextMenuKey, nil)
+	st := contextMenu(c)
 	if !st.open {
 		return
 	}

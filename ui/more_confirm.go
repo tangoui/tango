@@ -72,6 +72,7 @@ type ConfirmOptions struct {
 
 // ConfirmRef is a handle to an open dialog.
 type ConfirmRef struct {
+	visibility *Signal[struct{}]
 	id         ID
 	kind       int
 	o          ConfirmOptions
@@ -114,11 +115,18 @@ const (
 )
 
 type moreBoxes struct {
-	list []*ConfirmRef
-	seq  int
+	list       []*ConfirmRef
+	seq        int
+	visibility *Signal[struct{}]
 }
 
 var moreBoxesKey = hashID("more-confirm-boxes")
+
+func confirmBoxes(c *Context) *moreBoxes {
+	return globalState[moreBoxes](c, globalConfirm, moreBoxesKey, func() moreBoxes {
+		return moreBoxes{visibility: NewSignal(struct{}{})}
+	})
+}
 
 // Confirm opens a confirmation dialog with Cancel and OK buttons.
 func Confirm(c *Context, o ConfirmOptions) *ConfirmRef { return moreOpenBox(c, moreBoxConfirm, o) }
@@ -135,10 +143,11 @@ func Prompt(c *Context, o ConfirmOptions) *ConfirmRef { return moreOpenBox(c, mo
 func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 	c.useGlobalLayer(globalConfirm, moreRenderBoxes)
 	o.defaults(c) // ConfigProvider "Confirm" / "Modal" defaults
-	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
+	bs := confirmBoxes(c)
 	bs.seq++
-	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.wakeForScope(c.globalScope(globalConfirm)), loc: c.Locale(), env: c.env}
+	d := &ConfirmRef{id: hashID("more-confirm", bs.seq), kind: kind, o: o, value: NewSignal[string](o.InputValue), invalidate: c.wakeForScope(c.globalScope(globalConfirm)), loc: c.Locale(), env: c.env, visibility: bs.visibility}
 	bs.list = append(bs.list, d)
+	bs.visibility.Notify()
 	return d
 }
 
@@ -147,8 +156,18 @@ func moreOpenBox(c *Context, kind int, o ConfirmOptions) *ConfirmRef {
 // state is atomic and a frame is requested through Window.Invalidate,
 // which the Window contract makes thread-safe.
 func (d *ConfirmRef) Close() {
-	d.closed.Store(true)
+	d.markClosed()
 	d.wake()
+}
+
+func (d *ConfirmRef) markClosed() bool {
+	if !d.closed.CompareAndSwap(false, true) {
+		return false
+	}
+	if d.visibility != nil {
+		d.visibility.Notify()
+	}
+	return true
 }
 
 // Loading shows (or clears) the spinner on the OK button. While loading,
@@ -178,7 +197,8 @@ func (d *ConfirmRef) Action() ConfirmAction { return d.action }
 
 // OpenDialogs returns how many Confirm/MessageBox/Prompt dialogs are open.
 func OpenDialogs(c *Context) int {
-	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
+	bs := confirmBoxes(c)
+	bs.visibility.Get(c)
 	n := 0
 	for _, d := range bs.list {
 		if d.IsOpen() {
@@ -189,7 +209,7 @@ func OpenDialogs(c *Context) int {
 }
 
 func moreRenderBoxes(c *Context) {
-	bs := globalState[moreBoxes](c, globalConfirm, moreBoxesKey, nil)
+	bs := confirmBoxes(c)
 	keep := bs.list[:0]
 	for i, d := range bs.list {
 		if motionLive(c, d.id, !d.closed.Load()) { // closed boxes stay while leaving
@@ -242,7 +262,7 @@ func (d *ConfirmRef) ok(c *Context) {
 		d.o.OnOk(d)
 	}
 	if !d.loading.Load() {
-		d.closed.Store(true)
+		d.markClosed()
 	}
 	c.touch()
 }
@@ -250,7 +270,7 @@ func (d *ConfirmRef) ok(c *Context) {
 // cancel closes the dialog through Cancel (viaClose false) or the close
 // button, Escape or the mask (viaClose true).
 func (d *ConfirmRef) cancel(c *Context, viaClose bool) {
-	if !d.closed.CompareAndSwap(false, true) {
+	if !d.markClosed() {
 		return // already closed (possibly by Close from another goroutine)
 	}
 	if viaClose && d.o.DistinguishCancelAndClose {
