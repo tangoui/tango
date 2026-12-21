@@ -849,7 +849,11 @@ func (b *Box) Paint(fn PaintFunc) *Box {
 	b.n.translationInvariantPaint = false
 	b.n.paintKey = nil
 	prev := b.n.paint
-	b.n.paint = func(l *paint.List, r geom.Rect) { prev(l, r); fn(l, r) }
+	b.n.paint = func(l *paint.List, r geom.Rect) {
+		b.c.notePaintEffect()
+		prev(l, r)
+		fn(l, r)
+	}
 	return b
 }
 
@@ -857,7 +861,13 @@ func (b *Box) Paint(fn PaintFunc) *Box {
 func (b *Box) PaintOver(fn PaintFunc) *Box {
 	b.n.translationInvariantPaint = false
 	b.n.paintKey = nil
-	b.n.over = fn
+	b.n.over = nil
+	if fn != nil {
+		b.n.over = func(l *paint.List, r geom.Rect) {
+			b.c.notePaintEffect()
+			fn(l, r)
+		}
+	}
 	return b
 }
 

@@ -7,6 +7,36 @@ import (
 	"github.com/tangoui/tango/ui/input"
 )
 
+type paintInputState struct {
+	focus, hot, active                  ID
+	pointer                             geom.Point
+	mods                                input.Modifiers
+	topLayer                            int
+	pointerIn, focusVisible, winBlurred bool
+}
+
+func (c *Context) trackPaintInput(read inputReads) {
+	d := c.depsForPaint(c.painting)
+	d.input |= read
+	if read&paintStateReads != 0 {
+		d.state = paintInputState{
+			focus: c.focus, hot: c.hot, active: c.active,
+			pointer: c.pointer, mods: c.pointerMods, topLayer: c.topLayer,
+			pointerIn: c.pointerIn, focusVisible: c.focusVisible, winBlurred: c.winBlurred,
+		}
+	}
+}
+
+func (s paintInputState) changed(c *Context, reads inputReads) bool {
+	return reads&readFocus != 0 && s.focus != c.focus ||
+		reads&readHot != 0 && s.hot != c.hot ||
+		reads&readActive != 0 && s.active != c.active ||
+		reads&readPointerPos != 0 && (s.pointer != c.pointer || s.pointerIn != c.pointerIn || s.topLayer != c.topLayer) ||
+		reads&readPointerMods != 0 && s.mods != c.pointerMods ||
+		reads&readFocusRing != 0 && s.focusVisible != c.focusVisible ||
+		reads&readWindowFocus != 0 && s.winBlurred != c.winBlurred
+}
+
 type inputReads uint32
 
 const (

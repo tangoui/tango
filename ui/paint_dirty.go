@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/tangoui/tango/ui/geom"
-	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/internal/reactive"
 	"github.com/tangoui/tango/ui/paint"
@@ -49,36 +48,6 @@ type paintNodeDeps struct {
 // Other inputs describe frame events and consumption, so their painters
 // still run on every frame.
 const paintStateReads = visualInputReads | readWindowFocus
-
-type paintInputState struct {
-	focus, hot, active                  ID
-	pointer                             geom.Point
-	mods                                input.Modifiers
-	topLayer                            int
-	pointerIn, focusVisible, winBlurred bool
-}
-
-func (c *Context) trackPaintInput(read inputReads) {
-	d := c.depsForPaint(c.painting)
-	d.input |= read
-	if read&paintStateReads != 0 {
-		d.state = paintInputState{
-			focus: c.focus, hot: c.hot, active: c.active,
-			pointer: c.pointer, mods: c.pointerMods, topLayer: c.topLayer,
-			pointerIn: c.pointerIn, focusVisible: c.focusVisible, winBlurred: c.winBlurred,
-		}
-	}
-}
-
-func (s paintInputState) changed(c *Context, reads inputReads) bool {
-	return reads&readFocus != 0 && s.focus != c.focus ||
-		reads&readHot != 0 && s.hot != c.hot ||
-		reads&readActive != 0 && s.active != c.active ||
-		reads&readPointerPos != 0 && (s.pointer != c.pointer || s.pointerIn != c.pointerIn || s.topLayer != c.topLayer) ||
-		reads&readPointerMods != 0 && s.mods != c.pointerMods ||
-		reads&readFocusRing != 0 && s.focusVisible != c.focusVisible ||
-		reads&readWindowFocus != 0 && s.winBlurred != c.winBlurred
-}
 
 // readPaintOption records the input that also drives the list's active row.
 // Some list painters resolve the hovered option just before painting rows.

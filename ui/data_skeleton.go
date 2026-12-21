@@ -271,7 +271,7 @@ func skelPaint(c *Context, l *paint.List, r geom.Rect, rad geom.Radii, active bo
 	period := int64(1400)
 	t := float32(0.45)
 	if !c.still() {
-		t = float32(c.now.UnixMilli()%period) / float32(period)
+		t = float32(c.Now().UnixMilli()%period) / float32(period)
 		c.animating = true
 	}
 	vw := max(c.Size().W, 1)
@@ -638,7 +638,7 @@ func shadPulse(c *Context) float32 {
 		return 1
 	}
 	c.animating = true
-	t := float64(c.now.UnixMilli()%2000) / 2000
+	t := float64(c.Now().UnixMilli()%2000) / 2000
 	p := 2 * t // 0 → 1 over the first second, back over the second
 	if t > .5 {
 		p = 2 * (1 - t)
