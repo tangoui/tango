@@ -52,6 +52,7 @@ type SliderW struct {
 	step     float64
 	disabled bool
 	changed  bool
+	observe  bool
 	ia       Interaction // presses on the rail
 	z        *lazy
 	st       *sliderState
@@ -99,7 +100,6 @@ func Slider(c *Context, val *Signal[float64], min, max float64) *SliderW {
 	w.n.ln.Dir = layout.Row
 	w.n.ln.Align = layout.AlignCenter
 	w.st = state(c, w.n.id, func() sliderState { return sliderState{drag: -1, grab: -1} })
-	w.ia = c.interact(w.n, false, input.CursorPointer)
 	if v, ok := p2bBool(c, "Slider", "dots"); ok {
 		w.dots = v
 	}
@@ -126,7 +126,13 @@ func Slider(c *Context, val *Signal[float64], min, max float64) *SliderW {
 			w.marks = m
 		}
 	}
-	w.z = c.lazy(w.n, w.finish)
+	w.z = c.lazy(w.n, func() {
+		if w.observe {
+			w.finish()
+			return
+		}
+		c.body(w.n, w.finish)
+	})
 	return w
 }
 
@@ -202,12 +208,20 @@ func (w *SliderW) Disabled(on bool) *SliderW {
 }
 
 // Changed reports a value change this frame.
-func (w *SliderW) Changed() bool { w.z.run(); return w.changed }
+func (w *SliderW) Changed() bool {
+	w.observe = true
+	w.z.run()
+	return w.changed
+}
 
 // ChangeComplete reports the end of a change (antd onChangeComplete): the
 // frame the pointer is released after dragging changed the value, or a
 // keyboard / number box / assistive change.
-func (w *SliderW) ChangeComplete() bool { w.z.run(); return w.complete }
+func (w *SliderW) ChangeComplete() bool {
+	w.observe = true
+	w.z.run()
+	return w.complete
+}
 
 // Reverse runs the slider the other way (antd reverse): max at the inline
 // start (at the bottom when vertical). The arrow keys follow the visual
@@ -440,6 +454,13 @@ func (w *SliderW) markExtent() float32 {
 func (w *SliderW) finish() {
 	c := w.c
 	n := w.n
+	n.rs = c.rs
+	w.changed, w.complete = false, false
+	cursor := input.CursorPointer
+	if w.disabled {
+		cursor = input.CursorNotAllowed
+	}
+	w.ia = c.interact(n, false, cursor)
 	if w.vertical {
 		n.ln.Dir = layout.Column
 		n.ln.Align = layout.AlignStart

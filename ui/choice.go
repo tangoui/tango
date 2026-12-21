@@ -1252,10 +1252,12 @@ type SwitchW struct {
 	outerOn  string     // OuterTexts: label after the track
 	outerOff string     // OuterTexts: label before the track
 	set      func(on bool)
+	refresh  func()
 	before   func(next bool) bool
 	beforeAs func(next bool, done func(ok bool))
 	pending  bool // an async BeforeChange is running
 	changed  bool
+	observe  bool
 	ia       Interaction
 	z        *lazy
 }
@@ -1275,7 +1277,6 @@ const (
 
 // Switch adds a switch bound to *val.
 func Switch(c *Context, val *Signal[bool]) *SwitchW {
-	val.Get(c)
 	s := c.defaultSize()
 	w := &SwitchW{c: c, val: val, small: s == Small, large: s == Large}
 	w.configDefaults()
@@ -1285,8 +1286,14 @@ func Switch(c *Context, val *Signal[bool]) *SwitchW {
 	w.n.ln.AlignSelf = layout.AlignAuto
 	w.n.ln.Measure = w.measure
 	w.n.paint = w.paint
-	w.ia = c.interact(w.n, true, input.CursorPointer)
-	w.z = c.lazy(w.n, w.finish)
+	w.z = c.lazy(w.n, func() {
+		if w.observe {
+			// Async acceptance must reach the caller that reads Changed.
+			w.finish()
+			return
+		}
+		c.body(w.n, w.finish)
+	})
 	return w
 }
 
@@ -1294,8 +1301,9 @@ func Switch(c *Context, val *Signal[bool]) *SwitchW {
 // active-value / inactive-value): it is on while *val == on, and toggling
 // writes on or off into *val. Any other value shows the switch off.
 func SwitchValue[T comparable](c *Context, val *Signal[T], on, off T) *SwitchW {
-	b := draftSignal(val.Get(c) == on)
+	b := draftSignal(false)
 	w := Switch(c, b)
+	w.refresh = func() { b.Set(val.Get(c) == on) }
 	w.set = func(v bool) {
 		if v {
 			val.Set(on)
@@ -1356,7 +1364,11 @@ func (w *SwitchW) Disabled(on bool) *SwitchW {
 	}
 	return w
 }
-func (w *SwitchW) Changed() bool { w.z.run(); return w.changed }
+func (w *SwitchW) Changed() bool {
+	w.observe = true
+	w.z.run()
+	return w.changed
+}
 
 // A11yLabel sets the accessible name (a switch has no visible label; inside
 // a FormItem the item label is used).
@@ -1374,6 +1386,13 @@ func (w *SwitchW) apply(next bool) {
 
 func (w *SwitchW) finish() {
 	c := w.c
+	w.n.rs = c.rs
+	w.changed, w.pending = false, false
+	if w.refresh != nil {
+		w.refresh()
+	}
+	w.val.Get(c)
+	w.ia = c.interact(w.n, true, input.CursorPointer)
 	var st *switchBefore
 	if w.beforeAs != nil {
 		st = state[switchBefore](c, hashID(w.n.id, "sw-before"), nil)

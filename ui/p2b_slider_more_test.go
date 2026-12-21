@@ -16,11 +16,11 @@ import (
 func TestSliderRangeNoCrossAndPushable(t *testing.T) {
 	lo := NewSignal[float64](20.0)
 	hi := NewSignal[float64](60.0)
-	cross, push := false, 0.0
+	cross, push := false, NewSignal(0.0)
 	var w *SliderW
 	d := fillDriver(func() *theme.Theme { return theme.AntDesign() }, func(c *Context) {
 		Column(c, func() {
-			w = SliderRange(c, lo, hi, 0, 100).AllowCross(cross).Pushable(push).Layout(layout.W(412))
+			w = SliderRange(c, lo, hi, 0, 100).AllowCross(cross).Pushable(push.Get(c)).Layout(layout.W(412))
 		}, layout.Pad(20))
 	})
 	tr := p2bRect(t, d, w.track)
@@ -34,7 +34,7 @@ func TestSliderRangeNoCrossAndPushable(t *testing.T) {
 	// Pushable(10): dragging the start handle to 70 pushes the end to 80.
 	lo.Set(20)
 	hi.Set(60)
-	push = 10
+	push.Set(10)
 	d.Settle()
 	h0 = p2bRect(t, d, w.thumbs[0])
 	d.Drag(h0.Center(), geom.Pt(at(70), h0.Center().Y))
