@@ -6,6 +6,8 @@ import (
 	"log"
 	"runtime"
 	"sync"
+
+	"github.com/tangoui/tango/ui/internal/reactive"
 )
 
 type postCallsite struct {
@@ -21,9 +23,18 @@ func capturePostCallsite() postCallsite {
 	return postCallsite{pc: pc, file: file, line: line}
 }
 
-func (r *Runner) reportPostWithoutWork(site postCallsite) {
+type postActivity struct {
+	frameSeq     uint64
+	sourceWrites uint64
+}
+
+func (r *Runner) postActivity() postActivity {
+	return postActivity{frameSeq: r.c.frameSeq, sourceWrites: reactive.SourceWriteCount()}
+}
+
+func (r *Runner) reportPostWithoutWork(site postCallsite, before postActivity) {
 	if site.pc == 0 || r.closed.Load() || r.invalidated.Load() ||
-		r.c.graph.HasPendingWork() || len(r.queue) != 0 {
+		r.postActivity() != before || r.c.graph.HasPendingWork() || len(r.queue) != 0 {
 		return
 	}
 	if _, seen := postDiagnosticSites.LoadOrStore(site.pc, struct{}{}); !seen {

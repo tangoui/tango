@@ -306,8 +306,9 @@ func (r *Runner) Post(fn func()) {
 			return
 		}
 		defer r.exitUI()
+		before := r.postActivity()
 		fn()
-		r.reportPostWithoutWork(site)
+		r.reportPostWithoutWork(site, before)
 		if !r.closed.Load() {
 			if w := r.wakeWindow.Load(); w != nil && *w != nil {
 				(*w).Invalidate()

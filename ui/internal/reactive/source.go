@@ -73,6 +73,7 @@ func (s *Source[T]) writeLocked(v T, update func(T) T, force bool, pending []*Gr
 	}
 	s.value = v
 	s.version++
+	recordSourceWrite()
 	live := s.subs[:0]
 	for _, m := range s.subs {
 		if m.graph.Stopped() {
