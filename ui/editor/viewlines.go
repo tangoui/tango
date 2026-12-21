@@ -487,7 +487,6 @@ func (vl *viewLines) sync(b *buffer.Buffer, snap buffer.Snapshot) {
 			if lb == nil {
 				vl.spare = lineBreaks{} // not a long line typed in
 			}
-			clear(vl.breaks)
 			if vl.applied(old, edits, snap) {
 				if lb != nil {
 					vl.setBreaks(l, lb)
@@ -496,7 +495,6 @@ func (vl *viewLines) sync(b *buffer.Buffer, snap buffer.Snapshot) {
 			}
 		}
 	}
-	clear(vl.breaks)
 	vl.reset(snap.LineCount())
 }
 
@@ -513,7 +511,6 @@ func (vl *viewLines) syncEdits(b *buffer.Buffer, old buffer.Snapshot, edits []bu
 	if lb == nil {
 		vl.spare = lineBreaks{} // not a long line typed in
 	}
-	clear(vl.breaks)
 	if !vl.applied(old, edits, snap) {
 		vl.reset(snap.LineCount())
 		return
@@ -560,9 +557,8 @@ func (vl *viewLines) rewrapped(old buffer.Snapshot, edits []buffer.Edit, snap bu
 		return 0, nil
 	}
 	lb, _ := rewrapEdit(vl.spare, *ob, oldText, newText, at, oldLen, newLen, vl.cfg)
-	// The old rows leave breaks with this edit (sync, syncEdits): their
-	// slices become the spare ones. Nothing keeps a line's rows across an
-	// edit (breaks is the only owner).
+	// The affected line leaves breaks when the edit is applied. Reuse
+	// its old slices as scratch for the next edit.
 	vl.spare, *ob = *ob, lineBreaks{}
 	if c := cap(vl.spare.starts); c > 64 && c > 4*len(lb.starts) {
 		// The line got much shorter (or short): keep no slices of its
@@ -628,11 +624,13 @@ func (vl *viewLines) applied(old buffer.Snapshot, edits []buffer.Edit, snap buff
 				if e := vl.wrapExtra(l); e != 0 {
 					vl.add(l, -e)
 				}
+				delete(vl.breaks, l)
 				vl.rows[l] = 0
 			}
 		}
 		return true
 	}
+	clear(vl.breaks) // Model line indexes can shift after these edits.
 	if len(spans) <= 8 {
 		// In place (a memmove per span; growing by append): an Enter in a
 		// document of millions of lines allocates nothing.
