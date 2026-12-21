@@ -175,7 +175,7 @@ func (w *MarkdownEditorW) build() {
 				ta.bare = true
 				// Shortcuts (Cmd on Apple, Ctrl elsewhere): B bold, I italic,
 				// K link, E inline code. Taken before the textarea reads keys.
-				if len(c.keys) != 0 && c.focusedOn(ta.ed.id) {
+				if len(c.keys) != 0 && c.focusedOn(ta.ID()) {
 					keep := c.keys[:0]
 					for _, k := range c.keys {
 						if k.Down && k.Mods.Shortcut() && !k.Mods.Has(input.ModShift) {
@@ -201,7 +201,7 @@ func (w *MarkdownEditorW) build() {
 					w.src.Set(s)
 					e.anc, e.cur = na, nb
 					e.wasFocused = true // keep the selection instead of select-all on refocus
-					c.SetFocus(ta.ed.id)
+					c.SetFocus(ta.ID())
 					w.changed = true
 					c.touch()
 				}

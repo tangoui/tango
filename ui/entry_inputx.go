@@ -252,7 +252,8 @@ type TextAreaW struct {
 	readOnly    bool   // ReadOnly
 	res         editResult
 	cleared     bool
-	done        bool
+	a11yLabel   string
+	z           *lazy
 	boxIA, edIA Interaction
 }
 
@@ -270,6 +271,15 @@ func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 	w := &TextAreaW{c: c, val: val, rows: 2, status: c.itemStatus} // antd (native textarea) and Element: 2 rows
 	w.n = c.add("textarea-x", "")
 	w.n.ln.Dir = layout.Column
+	w.configDefaults()
+	w.variant = propString(c, "TextArea", "variant", "") // antd useVariant('textArea'): no fallback to Input
+	w.z = dataLazy(c, w.n, func() { c.body(w.n, w.build) })
+	return w
+}
+
+func (w *TextAreaW) build() {
+	c := w.c
+	w.res, w.cleared = editResult{}, false
 	w.st = state[ixTAState](c, w.n.id, func() ixTAState { return ixTAState{lastCur: -1} })
 	c.inlineBody(w.n, func() {
 		w.box = c.add("textarea-box", "")
@@ -277,7 +287,12 @@ func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 		c.inlineBody(w.box, func() {
 			w.sb = Scroll(c, nil)
 			w.sb.inline(func() {
-				w.ed = c.add("textarea-editor", "")
+				w.ed = &node{id: w.ID(), kind: "textarea-editor", parent: c.cur, rs: c.rs, disabled: c.disabledDepth > 0}
+				w.ed.ln.Ref = w.ed
+				c.stampEnv(w.ed)
+				c.touchLayout(w.ed)
+				c.cur.kids = append(c.cur.kids, w.ed)
+				c.touchLayout(c.cur)
 				w.ed.ln.Measure = w.measureText
 			})
 		})
@@ -286,20 +301,28 @@ func TextArea(c *Context, val *Signal[string]) *TextAreaW {
 	w.box.over = w.paintOver
 	w.ed.paint = w.paintText
 	w.ed.ownKeys = true
-	w.ed.setRole(a11y.RoleTextbox).setState(a11y.Multiline).fill(w)
+	w.ed.setRole(a11y.RoleTextbox).setState(a11y.Multiline).setName(w.a11yLabel).fill(w)
 	w.edIA = c.interact(w.ed, true, input.CursorText)
 	w.boxIA = c.interact(w.box, false, input.CursorText)
-	w.configDefaults()
-	w.variant = propString(c, "TextArea", "variant", "") // antd useVariant('textArea'): no fallback to Input
-	c.deferred = append(c.deferred, w.finish)
-	return w
+	if w.disabled {
+		w.Disabled(true)
+	}
+	w.process()
 }
+
+func (w *TextAreaW) finish() { w.z.run() }
 
 func (w *TextAreaW) Placeholder(s string) *TextAreaW { w.placeholder = s; return w }
 
 // A11yLabel sets the accessible name. Inside a FormItem the item label is
 // used; otherwise the placeholder is the last resort.
-func (w *TextAreaW) A11yLabel(s string) *TextAreaW { w.ed.setName(s); return w }
+func (w *TextAreaW) A11yLabel(s string) *TextAreaW {
+	w.a11yLabel = s
+	if w.ed != nil {
+		w.ed.setName(s)
+	}
+	return w
+}
 
 func (w *TextAreaW) semantics(s *a11y.Node) {
 	s.Value, s.Placeholder = w.val.Get(w.c), w.placeholder
@@ -359,8 +382,10 @@ func (w *TextAreaW) Layout(o ...layout.Option) *TextAreaW {
 func (w *TextAreaW) Disabled(on bool) *TextAreaW {
 	if on {
 		w.disabled = true
-		w.box.disabled, w.ed.disabled, w.ed.focus = true, true, false
-		w.ed.cursor, w.box.cursor = input.CursorNotAllowed, input.CursorNotAllowed
+		if w.ed != nil {
+			w.box.disabled, w.ed.disabled, w.ed.focus = true, true, false
+			w.ed.cursor, w.box.cursor = input.CursorNotAllowed, input.CursorNotAllowed
+		}
 	}
 	return w
 }
@@ -369,10 +394,10 @@ func (w *TextAreaW) Disabled(on bool) *TextAreaW {
 func (w *TextAreaW) Changed() bool { w.finish(); return w.res.changed || w.cleared }
 
 // Focused reports keyboard focus.
-func (w *TextAreaW) Focused() bool { return w.c.focusedOn(w.ed.id) }
+func (w *TextAreaW) Focused() bool { return w.c.focusedOn(w.ID()) }
 
 // ID returns the editor ID.
-func (w *TextAreaW) ID() ID { return w.ed.id }
+func (w *TextAreaW) ID() ID { return hashID(w.n.id, "textarea-editor") }
 
 func (w *TextAreaW) font() text.Style { return w.c.style(w.c.Theme.FontSize, text.Regular) }
 
@@ -419,11 +444,7 @@ func (w *TextAreaW) visibleRows() int {
 	return n
 }
 
-func (w *TextAreaW) finish() {
-	if w.done {
-		return
-	}
-	w.done = true
+func (w *TextAreaW) process() {
 	c := w.c
 	in := w.padding()
 	w.box.ln.Padding = in
