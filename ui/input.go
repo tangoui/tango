@@ -621,7 +621,8 @@ type InputNumberW struct {
 	size       ControlSize
 	changed    bool
 	submitted  bool
-	done       bool
+	z          *lazy
+	a11yLabel  string
 	ia, edIA   Interaction
 	upIA, dnIA Interaction
 	prefixTxt  string
@@ -659,10 +660,20 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 	w := &InputNumberW{c: c, val: val, min: math.Inf(-1), max: math.Inf(1), step: 1, precision: -1, size: c.defaultSize(), status: c.itemStatus}
 	w.nth = c.ThemeFor(theme.CompInputNumber)
 	w.tk = &w.nth.Components.InputNumber
-	tk := w.tk
 	w.box = c.add("inputnumber", "")
 	w.box.ln.Dir = layout.Row
-	w.box.ln.Width = tk.ControlWidth
+	w.box.ln.Width = w.tk.ControlWidth
+	w.th = c.ThemeFor(theme.CompInput)
+	w.configDefaults()
+	w.sizeDefaults()
+	w.z = dataLazy(c, w.box, func() { c.body(w.box, w.build) })
+	return w
+}
+
+func (w *InputNumberW) build() {
+	c, th, tk := w.c, w.th, w.tk
+	w.changed, w.submitted = false, false
+	w.box.rs = c.rs
 	w.st = state[numState](c, w.box.id, nil)
 	w.ed = &node{id: hashID(w.box.id, "editor"), parent: w.box}
 	w.ed.ln.Ref = w.ed
@@ -679,15 +690,14 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 	w.up.ln.Ref, w.down.ln.Ref = w.up, w.down
 	handles.kids = []*node{w.up, w.down}
 	w.box.kids = append(w.box.kids, w.ed, handles)
-	w.ed.setRole(a11y.RoleSpinButton).fill(w)
+	w.ed.setRole(a11y.RoleSpinButton).setName(w.a11yLabel).fill(w)
 	handles.aHidden = true // Increment / Decrement actions of the spin button
 	w.ia = c.interact(w.box, false, input.CursorText)
+	w.ed.disabled, w.up.disabled, w.down.disabled = w.box.disabled, w.box.disabled, w.box.disabled
 	w.ed.ownKeys = true
 	w.edIA = c.interact(w.ed, true, input.CursorText)
 	w.upIA = c.interact(w.up, false, input.CursorPointer)
 	w.dnIA = c.interact(w.down, false, input.CursorPointer)
-	th := c.ThemeFor(theme.CompInput)
-	w.th = th
 	w.box.paint = func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(inputRadius(th, w.size))
 		if w.variant == "underlined" {
@@ -780,11 +790,10 @@ func InputNumber(c *Context, val *Signal[float64]) *InputNumberW {
 		}
 		l.Pop()
 	}
-	w.configDefaults()
-	w.sizeDefaults()
-	c.deferred = append(c.deferred, w.finish)
-	return w
+	w.process()
 }
+
+func (w *InputNumberW) finish() { w.z.run() }
 
 func (w *InputNumberW) Min(v float64) *InputNumberW      { w.min = v; return w }
 func (w *InputNumberW) Max(v float64) *InputNumberW      { w.max = v; return w }
@@ -799,7 +808,13 @@ func (w *InputNumberW) Changed() bool                    { w.finish(); return w.
 func (w *InputNumberW) Submitted() bool { w.finish(); return w.submitted }
 
 // A11yLabel sets the accessible name of the numeric input.
-func (w *InputNumberW) A11yLabel(s string) *InputNumberW { w.ed.setName(s); return w }
+func (w *InputNumberW) A11yLabel(s string) *InputNumberW {
+	w.a11yLabel = s
+	if w.ed != nil {
+		w.ed.setName(s)
+	}
+	return w
+}
 
 // Formatter formats the value for display ("$ 1,000"); the text being
 // edited keeps the formatted form. Pair it with Parser.
@@ -1038,8 +1053,11 @@ func (w *InputNumberW) shown() string {
 
 func (w *InputNumberW) Disabled(on bool) *InputNumberW {
 	if on {
-		w.box.disabled, w.ed.disabled, w.ed.focus = true, true, false
-		w.up.disabled, w.down.disabled = true, true
+		w.box.disabled = true
+		if w.ed != nil {
+			w.ed.disabled, w.ed.focus = true, false
+			w.up.disabled, w.down.disabled = true, true
+		}
 	}
 	return w
 }
@@ -1176,11 +1194,7 @@ func (w *InputNumberW) stepBy(n float64) {
 	w.setDec(cur.add(st))
 }
 
-func (w *InputNumberW) finish() {
-	if w.done {
-		return
-	}
-	w.done = true
+func (w *InputNumberW) process() {
 	c := w.c
 	w.box.ln.Height = controlHeightOf(w.th, w.size)
 	w.layoutParts()
