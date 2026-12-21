@@ -53,7 +53,17 @@ type navPopupState struct {
 }
 
 // escape reports an Escape press routed to the open panels.
-func (s *navPopupState) escape(c *Context) bool { return s.layer != 0 && c.EscapeAt(s.layer) }
+func (s *navPopupState) escape(c *Context) bool {
+	if s.layer == 0 {
+		return false
+	}
+	c.readInput(readEscape)
+	if !c.escape || c.layerOf(s.layer) < c.escTop {
+		return false
+	}
+	c.escape = false
+	return true
+}
 
 // keyboard marks keyboard navigation; it ends when the pointer moves.
 func (s *navPopupState) keyboard(c *Context) { s.kbd, s.ptr = true, c.pointerPos() }
@@ -303,6 +313,12 @@ func (p *navMenuPopup) panel(items []MenuItem, level int, anchor ID, place Place
 	if level >= p.deep {
 		p.deep = level
 		p.st.layer = layer.n.id
+	}
+	if level == 0 {
+		// Register the new deepest panel for the next frame. The old panel
+		// can disappear or shift position when the hover path changes.
+		c.escPending = append(c.escPending, p.st.layer)
+		c.recordEscapePanel(p.st.layer)
 	}
 	p.style(ov)
 	ov.n.setRole(a11y.RoleMenu).setState(a11y.Vertical)
@@ -1008,25 +1024,27 @@ type dropdownState struct {
 type DropdownW struct {
 	_ [0]func()
 
-	c        *Context
-	th       *theme.Theme         // ThemeFor(CompDropdown)
-	tk       *theme.DropdownToken // &th.Components.Dropdown
-	items    []MenuItem
-	lazy     func() []MenuItem // internal: items built only when the menu shows (Tabs' more menu)
-	trigger  Trigger
-	place    Placement
-	placeSet bool
-	arrow    bool
-	selected string
-	disabled bool
-	minW     float32
-	maxH     float32
-	st       *dropdownState
-	id       ID
-	clicked  string
-	changed  bool
-	openPtr  *Signal[bool]
-	source   string // what last opened or closed the menu ("trigger" | "menu")
+	c          *Context
+	anchor     *node
+	buildScope *rscope
+	th         *theme.Theme         // ThemeFor(CompDropdown)
+	tk         *theme.DropdownToken // &th.Components.Dropdown
+	items      []MenuItem
+	lazy       func() []MenuItem // internal: items built only when the menu shows (Tabs' more menu)
+	trigger    Trigger
+	place      Placement
+	placeSet   bool
+	arrow      bool
+	selected   string
+	disabled   bool
+	minW       float32
+	maxH       float32
+	st         *dropdownState
+	id         ID
+	clicked    string
+	changed    bool
+	openPtr    *Signal[bool]
+	source     string // what last opened or closed the menu ("trigger" | "menu")
 
 	enter, leave  time.Duration // hover trigger delays
 	pointAtCenter bool
@@ -1131,7 +1149,7 @@ func (d *DropdownW) Radio(value *Signal[string], keys ...string) *DropdownW {
 // OpenSource reports what opened or closed the menu this frame (when
 // OpenChanged): "menu" when choosing an item closed it, else "trigger"
 // (antd onOpenChange info.source).
-func (d *DropdownW) OpenSource() string { return d.source }
+func (d *DropdownW) OpenSource() string { d.observeVisibility(); return d.source }
 
 // marks returns the checkable items of the menu, or nil.
 func (d *DropdownW) marks() *navMarks {
@@ -1209,16 +1227,41 @@ func (d *DropdownW) Size(s ControlSize) *DropdownW { d.size, d.sizeSet = s, true
 func (d *DropdownW) MenuIcon(ic *icon.Icon) *DropdownW { d.ic = ic; return d }
 
 // Clicked returns the key chosen this frame ("" if none).
-func (d *DropdownW) Clicked() string { return d.clicked }
+func (d *DropdownW) Clicked() string { d.observeResults(); return d.clicked }
 
 // ButtonClicked reports a click on the main part of the Button form.
-func (d *DropdownW) ButtonClicked() bool { return d.btnClicked }
+func (d *DropdownW) ButtonClicked() bool { d.observeResults(); return d.btnClicked }
 
 // IsOpen reports whether the menu is shown.
-func (d *DropdownW) IsOpen() bool { return d.st != nil && d.st.open }
+func (d *DropdownW) IsOpen() bool {
+	d.observeVisibility()
+	return d.st != nil && d.st.open
+}
+
+func (d *DropdownW) observeVisibility() {
+	d.observeResults()
+	if d.trigger == TriggerHover && d.anchor != nil && d.buildScope != d.c.rs {
+		d.c.pointerOver(append([]ID{d.anchor.id}, d.st.panels...)...)
+	}
+}
+
+func (d *DropdownW) observeResults() {
+	if d.buildScope == nil || d.c.recording == nil || d.buildScope == d.c.rs {
+		return
+	}
+	c := d.c
+	c.observeSubtreeInput(d.anchor, false)
+	c.observeDialogInput()
+	if d.openPtr != nil {
+		d.openPtr.Get(c)
+	}
+	schedule := c.takeSchedule()
+	schedule.merge(d.buildScope.schedule)
+	c.useSchedule(schedule)
+}
 
 // OpenChanged reports that the menu opened or closed this frame.
-func (d *DropdownW) OpenChanged() bool { return d.changed }
+func (d *DropdownW) OpenChanged() bool { d.observeVisibility(); return d.changed }
 
 // ID returns the trigger box ID.
 func (d *DropdownW) ID() ID { return d.id }
@@ -1254,13 +1297,28 @@ func (d *DropdownW) setOpen(v bool) {
 
 // Body builds the trigger and, when open, the menu.
 func (d *DropdownW) Body(trigger func()) *DropdownW {
-	c, th := d.c, d.th
-	el := navEl(c)
+	c := d.c
 	b := c.box("dropdown", layout.Row, nil)
 	b.n.ln.NoStretch = true
 	b.n.ln.Align = layout.AlignCenter
 	b.Body(trigger)
-	d.id = b.n.id
+	d.id, d.anchor = b.n.id, b.n
+	if d.trigger == TriggerHover {
+		c.mountClosure(b.n.parent, hashID(b.n.id, "dropdown-visibility"), func() { d.build(b) })
+	} else {
+		d.build(b)
+	}
+	return d
+}
+
+func (d *DropdownW) build(b *Box) {
+	c, th := d.c, d.th
+	el := navEl(c)
+	if d.buildScope != nil {
+		d.clicked, d.source, d.changed = "", "", false
+	}
+	d.buildScope = c.rs
+	b.n.rs, b.n.over, b.ia = c.rs, nil, nil
 	d.st = state[dropdownState](c, b.n.id, nil)
 	if d.openPtr != nil && d.openPtr.Get(d.c) != d.st.open {
 		d.st.open = d.openPtr.Get(d.c)
@@ -1414,7 +1472,7 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 		d.st.panels = nil
 		d.st.popup.ids = d.st.popup.ids[:0]
 		d.st.popup.layer = 0
-		return d
+		return
 	}
 	if d.changed && d.autoFocus && d.st.popup.focus == 0 {
 		d.st.popup.focus = 1
@@ -1461,7 +1519,6 @@ func (d *DropdownW) Body(trigger func()) *DropdownW {
 			d.setOpen(false)
 		}
 	}
-	return d
 }
 
 // drawArrow adds the pointer triangle to the root panel.
@@ -1543,6 +1600,17 @@ func (d *DropdownW) drawArrow(panel ID) {
 //	})
 func (d *DropdownW) Button(label string) *DropdownW {
 	c := d.c
+	if d.trigger == TriggerHover {
+		c.mountClosure(c.cur, c.newID("dropdown-button-scope", ""), func() { d.buildButton(label) })
+	} else {
+		d.buildButton(label)
+	}
+	return d
+}
+
+func (d *DropdownW) buildButton(label string) {
+	c := d.c
+	d.btnClicked = false
 	size := c.navSize(d.size, d.sizeSet)
 	ic := d.ic
 	if ic == nil {
@@ -1580,5 +1648,4 @@ func (d *DropdownW) Button(label string) *DropdownW {
 			})
 		})
 	})
-	return d
 }

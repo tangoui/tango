@@ -63,6 +63,7 @@ type MenuW struct {
 	st        *menuState
 	clicked   string
 	id        ID
+	root      *node
 
 	openKeys    *Signal[[]string] // bound inline open keys (nil: internal state)
 	openChanged bool
@@ -116,7 +117,7 @@ func (m *MenuW) OpenKeys(keys *Signal[[]string]) *MenuW { m.openKeys = keys; ret
 
 // OpenChanged reports that the user opened or closed an inline submenu
 // this frame.
-func (m *MenuW) OpenChanged() bool { return m.openChanged }
+func (m *MenuW) OpenChanged() bool { m.observeResults(); return m.openChanged }
 
 // Selectable(false) leaves the selected key alone when a leaf is clicked
 // (antd selectable; Clicked still reports it).
@@ -191,7 +192,16 @@ func (m *MenuW) DefaultOpen(keys ...string) *MenuW { m.defOpen = keys; return m 
 func (m *MenuW) Width(px float32) *MenuW { m.width = px; return m }
 
 // Clicked returns the leaf key clicked this frame.
-func (m *MenuW) Clicked() string { return m.clicked }
+func (m *MenuW) Clicked() string { m.observeResults(); return m.clicked }
+
+func (m *MenuW) observeResults() {
+	if m.root != nil {
+		m.c.observeSubtreeInput(m.root, false)
+		if m.popupMode() || m.mode == MenuHorizontal {
+			m.c.observeDialogInput()
+		}
+	}
+}
 
 func (m *MenuW) el() bool { return navEl(m.c) }
 
@@ -210,15 +220,34 @@ func (m *MenuW) colors() (bg, fg, fgActive, hoverBg, selBg, selFg, subBg theme.C
 
 // Show builds the menu.
 func (m *MenuW) Show() *MenuW {
-	m.c.didShow(m)
-	c, th := m.c, m.th
-	bg, _, _, _, _, _, _ := m.colors()
+	c := m.c
+	c.didShow(m)
 	dir := layout.Column
 	if m.mode == MenuHorizontal {
 		dir = layout.Row
 	}
 	b := c.box("menu", dir, nil)
-	m.id = b.n.id
+	m.id, m.root = b.n.id, b.n
+	if m.popupMode() || m.mode == MenuHorizontal {
+		items := m.items
+		b.Body(func() {
+			m.items = items
+			m.build(b)
+		})
+	} else {
+		m.build(b)
+	}
+	return m
+}
+
+func (m *MenuW) build(b *Box) {
+	c, th := m.c, m.th
+	bg, _, _, _, _, _, _ := m.colors()
+	b.n.paint = b.paintBox
+	m.clicked, m.openChanged = "", false
+	m.act, m.actKey = -1, 0
+	clear(m.nodes)
+	m.nodes, m.ents = m.nodes[:0], m.ents[:0]
 	m.st = state[menuState](c, b.n.id, func() menuState {
 		st := menuState{open: map[string]bool{}}
 		for _, k := range m.defOpen {
@@ -264,6 +293,7 @@ func (m *MenuW) Show() *MenuW {
 			})
 		}
 		m.items = m.fitHorizontal(w)
+		b.n.ln.Grow = 0
 		b.n.ln.MinW, b.n.ln.Shrink = 0, 1
 		if n := len(m.items); n > 0 && m.items[n-1].Key == menuMoreKey {
 			b.n.ln.Grow = 1 // take the free width so the bar can grow back
@@ -314,7 +344,6 @@ func (m *MenuW) Show() *MenuW {
 	b.Paint(func(_ *paint.List, _ geom.Rect) { m.tabStop() })
 	m.keyNav()
 	m.popups()
-	return m
 }
 
 // tabStop makes the menu a single Tab stop (the focused, else the

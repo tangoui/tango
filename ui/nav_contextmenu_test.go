@@ -501,3 +501,32 @@ func TestContextMenuAtNoAutoSelect(t *testing.T) {
 		t.Fatalf("pointer select: picked=%q", p.picked)
 	}
 }
+
+func TestContextMenuEscapeAfterChildPanelCloses(t *testing.T) {
+	p := &ctxPage{opts: ContextMenuOptions{NoAutoSelect: true}}
+	d := ctxDriver(p, []MenuItem{
+		{Key: "parent", Label: "Parent", Children: []MenuItem{
+			{Key: "child", Label: "Child", Children: []MenuItem{{Key: "deep", Label: "Deep"}}},
+			{Key: "peer", Label: "Peer"},
+		}},
+	})
+	defer d.Runner().Close()
+	d.Frame()
+	d.RightClick(d.r.c.rects[p.area].Center())
+	d.Move(mustFind(t, d, "Parent").Center())
+	d.Move(mustFind(t, d, "Child").Center())
+	if menus := d.A11yFindAll(a11y.RoleMenu, ""); len(menus) != 3 {
+		t.Fatalf("open menu panels = %d, want 3", len(menus))
+	}
+	d.Move(mustFind(t, d, "Peer").Center())
+	if menus := d.A11yFindAll(a11y.RoleMenu, ""); len(menus) != 2 {
+		t.Fatalf("menu panels after moving to a leaf = %d, want 2", len(menus))
+	}
+	d.Key(input.KeyEscape, 0)
+	if ContextMenuOpen(d.r.c, p.area) {
+		t.Fatal("Escape left the menu open after a submenu closed")
+	}
+	if focus := d.r.c.focus; focus != p.area {
+		t.Errorf("focus after Escape = %v, want owner %v", focus, p.area)
+	}
+}
