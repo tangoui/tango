@@ -58,6 +58,7 @@ func settle(n *Node) bool {
 // A detached subtree has no prior parent constraints. Discard its layout
 // state so it can be safely used again, including under another parent.
 func (n *Node) invalidateSubtree() {
+	gen := n.gen
 	n.arranged = false
 	n.gen = 0
 	n.nmemo = 0
@@ -65,6 +66,12 @@ func (n *Node) invalidateSubtree() {
 	n.dirtySelf, n.dirtyDesc = false, false
 	n.dirtyChild, n.dirtyNext = nil, nil
 	for _, child := range n.Children {
+		// A full solve can leave a detached node's old Children slice
+		// pointing at nodes that have since moved to another parent.
+		// Their layout state and dirty links belong to the current tree.
+		if child.parent != n || child.parentGen != gen {
+			continue
+		}
 		child.parentGen = 0
 		child.invalidateSubtree()
 	}

@@ -344,6 +344,42 @@ func TestFullSolveRawRemovalDoesNotMarkOldParent(t *testing.T) {
 	assertFullSolve(t, root, 100, 100)
 }
 
+func TestDetachStaleSubtreePreservesMovedDirtyChild(t *testing.T) {
+	leaf, sibling := &Node{}, &Node{}
+	stale := &Node{Children: []*Node{leaf}}
+	oldHost := &Node{Children: []*Node{stale}}
+	root := &Node{Children: []*Node{oldHost}}
+	Solve(root, 100, 100)
+
+	// A full frame moves the leaf out of a removed subtree without
+	// visiting the now detached nodes to rewrite their Children slices.
+	root.Children = []*Node{leaf}
+	Solve(root, 100, 100)
+	newHost := &Node{}
+	root.SetChildren([]*Node{newHost})
+	newHost.SetChildren([]*Node{leaf, sibling})
+	SolveIncremental(root, 100, 100)
+
+	sibling.MarkDirty()
+	leaf.MarkDirty()
+	// A later build removes the stale subtree while the moved leaf is
+	// already linked in its current parent's dirty-child list.
+	oldHost.SetChildren(nil)
+	leaf.MarkDirty()
+	count := 0
+	for child := newHost.dirtyChild; child != nil; child = child.dirtyNext {
+		count++
+		if count > len(newHost.Children) {
+			t.Fatal("dirty-child list contains a cycle")
+		}
+	}
+	if count != 2 || leaf.Parent() != newHost || !leaf.dirtySelf || !sibling.dirtySelf {
+		t.Fatal("detaching a stale subtree lost the moved child's layout state")
+	}
+	SolveIncremental(root, 100, 100)
+	assertFullSolve(t, root, 100, 100)
+}
+
 func TestSetStyleInvalidatesMeasurementOfParentField(t *testing.T) {
 	leaf := &Node{Style: Style{NoStretch: true}}
 	leaf.Measure = func(w, h float32) geom.Size { return geom.Size{W: 10 + leaf.Margin.Top, H: 20} }
