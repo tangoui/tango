@@ -237,7 +237,7 @@ func TestEditorHints(t *testing.T) {
 			input.TextHints{Kind: input.TextPassword, NoAutocorrect: true}, "••••"},
 		{"textarea", func(c *Context) ID { return TextArea(c, s).ID() },
 			input.TextHints{Multiline: true, Enter: input.EnterNewline}, "pw12"},
-		{"number", func(c *Context) ID { return InputNumber(c, n).ed.id }, input.TextHints{Kind: input.TextDecimal}, ""},
+		{"number", func(c *Context) ID { return InputNumber(c, n).editorID() }, input.TextHints{Kind: input.TextDecimal}, ""},
 	}
 	for _, tt := range tests {
 		s.Set("pw12")
