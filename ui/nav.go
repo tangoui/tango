@@ -1848,6 +1848,7 @@ type PaginationW struct {
 	_ [0]func()
 
 	c          *Context
+	root       *node
 	th         *theme.Theme // Pagination tokens (c.ThemeFor(theme.CompPagination))
 	page       *Signal[int]
 	total      int
@@ -2036,7 +2037,12 @@ func (p *PaginationW) SizeChanger(size *Signal[int]) *PaginationW {
 	p.pageSize = size.Get(p.c)
 	return p
 }
-func (p *PaginationW) Changed() bool { return p.changed }
+func (p *PaginationW) Changed() bool {
+	if p.root != nil {
+		p.c.observeSubtreeInput(p.root, false)
+	}
+	return p.changed
+}
 
 // Layout arranges the pager from parts in the given order (Element's
 // layout "total, prev, pager, next, sizes, jumper"); only the listed parts
@@ -2078,14 +2084,21 @@ func (p *PaginationW) goTo(n, pages int) {
 
 // Show builds the pager.
 func (p *PaginationW) Show() *PaginationW {
-	p.c.didShow(p)
+	c := p.c
+	c.didShow(p)
+	c.mountClosure(c.cur, c.newID("pagination-scope", ""), p.build)
+	return p
+}
+
+func (p *PaginationW) build() {
+	p.root, p.changed = nil, false
 	c, th := p.c, p.th
 	tk := &th.Components.Pagination
 	pages := max(1, (p.total+p.pageSize-1)/p.pageSize)
 	empty := p.total == 0 // antd: one disabled page "1"
 	p.page.Set(max(1, min(p.page.Get(p.c), pages)))
 	if p.hideSingle && pages <= 1 {
-		return p
+		return
 	}
 	sz, gap := tk.ItemSize, tk.ItemSpacing
 	switch {
@@ -2390,7 +2403,7 @@ func (p *PaginationW) Show() *PaginationW {
 		}
 	}, p.rowOpts(gap)...)
 	nav.Semantics(a11y.RoleNavigation, loc.A11y.Pagination)
-	return p
+	p.root = nav.n
 }
 
 // rowOpts lays out the pager row; Align stretches it across a column and

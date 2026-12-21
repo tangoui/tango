@@ -32,8 +32,6 @@ var scaleDebt = map[string]string{
 	"ListToolBar/tab":       "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"ListToolBar/type":      "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"ModalAlign/click":      "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
-	"Pagination/click":      "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
-	"Pagination/type":       "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
 	"ProFieldMore/type":     "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
 	"RowEditorTable/click":  "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"ShadButtonStates/type": "控件交互重跑外层作用域，连带重建全部填充节点。",
