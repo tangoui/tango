@@ -56,6 +56,7 @@ type MultiSelectW struct {
 	changed bool
 	forced  bool
 	z       *lazy
+	observe bool
 	optIDs  fillIDs // option nodes of the open list
 
 	wasOpen    bool // dropdown state before this build
@@ -79,7 +80,13 @@ func MultiSelect(c *Context, val *Signal[[]string], opts []Option) *MultiSelectW
 	if v, ok := p2bNum(c, "Select", "maxTagTextLength"); ok {
 		w.box.tagText = int(v)
 	}
-	w.z = c.lazy(w.box.n, w.finish)
+	w.z = c.lazy(w.box.n, func() {
+		if w.rx.render == nil || w.observe {
+			w.finish()
+			return
+		}
+		c.body(w.box.n, w.finish)
+	})
 	return w
 }
 
@@ -140,7 +147,7 @@ func (w *MultiSelectW) NotFoundContent(s string) *MultiSelectW { w.box.notFound 
 
 // OpenChanged reports that the dropdown opened or closed this frame (Ant
 // onOpenChange, Element visible-change).
-func (w *MultiSelectW) OpenChanged() bool { w.z.run(); return w.openChange }
+func (w *MultiSelectW) OpenChanged() bool { w.observe = true; w.z.run(); return w.openChange }
 
 func (w *MultiSelectW) Disabled(on bool) *MultiSelectW {
 	if on {
@@ -153,10 +160,10 @@ func (w *MultiSelectW) Disabled(on bool) *MultiSelectW {
 func (w *MultiSelectW) Open() *MultiSelectW { w.st.pop.open, w.forced = true, true; return w }
 
 // IsOpen reports whether the dropdown is shown.
-func (w *MultiSelectW) IsOpen() bool { w.z.run(); return w.st.pop.open }
+func (w *MultiSelectW) IsOpen() bool { w.observe = true; w.z.run(); return w.st.pop.open }
 
 // Changed reports a selection change this frame.
-func (w *MultiSelectW) Changed() bool { w.z.run(); return w.changed }
+func (w *MultiSelectW) Changed() bool { w.observe = true; w.z.run(); return w.changed }
 
 func (w *MultiSelectW) labelOf(v string) string {
 	if w.eng != nil {
@@ -196,6 +203,10 @@ func msWithout(s []string, v string) []string {
 }
 
 func (w *MultiSelectW) finish() {
+	if w.rx.render != nil {
+		w.box.n.rs = w.c.rs
+		w.changed, w.isNew, w.created = false, false, ""
+	}
 	w.box.loading = w.rx.loading
 	defer func() { w.openChange = w.st.pop.open != w.wasOpen }()
 	if w.rx.on(w.opts) {

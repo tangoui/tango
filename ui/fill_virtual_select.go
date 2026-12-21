@@ -133,6 +133,7 @@ type VirtualSelectW struct {
 	forced      bool
 
 	changed bool
+	observe bool
 	created string
 	isNew   bool
 	z       *lazy
@@ -160,7 +161,13 @@ func VirtualSelect(c *Context, val *Signal[string], opts []Option) *VirtualSelec
 	w.qp, w.anchor = &w.box.st.query, w.box.n.id
 	p2bSelectDefaults(c, w.box, &w.listH, &w.debounce, &w.filterable)
 	selDefaults(c, "Select", &w.box.variant, &w.box.place)
-	w.z = c.lazy(w.box.n, w.finish)
+	w.z = c.lazy(w.box.n, func() {
+		if w.render == nil || w.observe {
+			w.finish()
+			return
+		}
+		c.body(w.box.n, w.finish)
+	})
 	return w
 }
 
@@ -313,13 +320,17 @@ func (w *VirtualSelectW) Disabled(on bool) *VirtualSelectW {
 func (w *VirtualSelectW) Open() *VirtualSelectW { w.st.pop.open, w.forced = true, true; return w }
 
 // IsOpen reports whether the dropdown is shown.
-func (w *VirtualSelectW) IsOpen() bool { w.z.run(); return w.st.pop.open }
+func (w *VirtualSelectW) IsOpen() bool { w.observe = true; w.z.run(); return w.st.pop.open }
 
 // Changed reports a selection change this frame.
-func (w *VirtualSelectW) Changed() bool { w.z.run(); return w.changed }
+func (w *VirtualSelectW) Changed() bool { w.observe = true; w.z.run(); return w.changed }
 
 // Created returns the value of an entry created with AllowCreate this frame.
-func (w *VirtualSelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNew }
+func (w *VirtualSelectW) Created() (string, bool) {
+	w.observe = true
+	w.z.run()
+	return w.created, w.isNew
+}
 
 // Query returns the current search text.
 func (w *VirtualSelectW) Query() string { return w.query() }
@@ -681,6 +692,8 @@ func (w *VirtualSelectW) openAt(rows virtualSelectRows) {
 
 func (w *VirtualSelectW) finish() {
 	c, b, st := w.c, w.box, w.st
+	b.n.rs = c.rs
+	w.changed, w.isNew, w.created = false, false, ""
 	w.prepare()
 	var labels []string
 	if w.multiple {

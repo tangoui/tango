@@ -168,6 +168,18 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if !strings.HasPrefix(owner, "(*ConversationsW).item.func") {
 				return false
 			}
+		case "(*AutoCompleteW).finish":
+			if owner != "(*AutoCompleteW).finish-fm" {
+				return false
+			}
+		case "(*MentionsW).finish":
+			if kind != "mentions" {
+				return false
+			}
+		case "(*VirtualSelectW).dropdown.func1":
+			if kind != "virtualselect" && kind != "select" && kind != "multiselect" {
+				return false
+			}
 		case "(*HotkeyInputW).build":
 			if kind != "hotkey-input" {
 				return false
@@ -181,30 +193,6 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 		}
 	}
 	return len(sites) != 0
-}
-
-// Only exempt a scope when each builtin read that dirtied it belongs to
-// a verified structural dependency. Unknown call sites remain failures.
-func (t *visualReadTrace) structuralDebt() bool {
-	seen := false
-	for _, mark := range t.marked {
-		for site := range mark.builtins {
-			name := strings.TrimPrefix(site, uiPackage+".")
-			fn, _, _ := strings.Cut(name, ":")
-			debt := ""
-			switch fn {
-			case "(*MentionsW).Open":
-				debt = "PopupList/候选列表"
-			case "(*VirtualSelectW).dropdown.func1":
-				debt = "VirtualSelect/自定义选项"
-			}
-			if _, allowed := visualRebuildDebt[debt]; !allowed {
-				return false
-			}
-			seen = true
-		}
-	}
-	return seen
 }
 
 func (t *visualReadTrace) logApplicationReads(test *testing.T) {

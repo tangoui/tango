@@ -148,7 +148,7 @@ func (w *SelectW) Virtual(on bool) *SelectW {
 func (w *SelectW) ListHeight(px float32) *SelectW { w.rx.listH = px; return w }
 
 // Created returns the value of an entry created with AllowCreate this frame.
-func (w *SelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNew }
+func (w *SelectW) Created() (string, bool) { w.observe = true; w.z.run(); return w.created, w.isNew }
 
 // finishRich is Select's finish when the engine drives the dropdown: the
 // trigger (value text, search editor, clear button) stays Select's own.
@@ -274,7 +274,11 @@ func (w *MultiSelectW) Virtual(on bool) *MultiSelectW {
 func (w *MultiSelectW) ListHeight(px float32) *MultiSelectW { w.rx.listH = px; return w }
 
 // Created returns the value of an entry created with AllowCreate this frame.
-func (w *MultiSelectW) Created() (string, bool) { w.z.run(); return w.created, w.isNew }
+func (w *MultiSelectW) Created() (string, bool) {
+	w.observe = true
+	w.z.run()
+	return w.created, w.isNew
+}
 
 // finishRich runs the VirtualSelect engine on MultiSelect's selector shell.
 func (w *MultiSelectW) finishRich() {

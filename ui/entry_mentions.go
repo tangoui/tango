@@ -48,6 +48,7 @@ type MentionsW struct {
 	size        ControlSize
 	disabled    bool
 	forced      bool
+	observe     bool
 	changed     bool
 	cleared     bool
 	selected    string
@@ -94,7 +95,13 @@ func Mentions(c *Context, val *Signal[string], opts []Option) *MentionsW {
 	case Bottom:
 		w.place = BottomStart
 	}
-	w.z = c.lazy(w.box, w.finish)
+	w.z = c.lazy(w.box, func() {
+		if w.observe {
+			w.finish()
+			return
+		}
+		c.body(w.box, w.finish)
+	})
 	return w
 }
 
@@ -136,7 +143,7 @@ func (w *MentionsW) Variant(v FieldVariant) *MentionsW { w.variant = v; return w
 func (w *MentionsW) AllowClear() *MentionsW { w.allowClear = true; return w }
 
 // Cleared reports that the clear button emptied the input this frame.
-func (w *MentionsW) Cleared() bool { w.z.run(); return w.cleared }
+func (w *MentionsW) Cleared() bool { w.observe = true; w.z.run(); return w.cleared }
 
 // Whole makes Backspace delete a mention as one unit (Element whole):
 // with the caret right after a mention ("@name", or "@name " as inserted
@@ -212,27 +219,24 @@ func (w *MentionsW) Virtual(on bool) *MentionsW { w.virt = p2bVirtualMode(on); r
 // screenshots).
 func (w *MentionsW) Open() *MentionsW {
 	w.forced = true
-	if !w.c.focusedOn(w.ed.id) {
-		n := len([]rune(w.val.Get(w.c)))
-		w.st.edit.cur, w.st.edit.anc = n, n
-	}
 	return w
 }
 
 // IsOpen reports whether suggestions are shown.
-func (w *MentionsW) IsOpen() bool { w.z.run(); return w.st.pop.open }
+func (w *MentionsW) IsOpen() bool { w.observe = true; w.z.run(); return w.st.pop.open }
 
 // Changed reports an edit this frame.
-func (w *MentionsW) Changed() bool { w.z.run(); return w.changed }
+func (w *MentionsW) Changed() bool { w.observe = true; w.z.run(); return w.changed }
 
 // Selected returns the option value inserted this frame ("" if none).
-func (w *MentionsW) Selected() string { w.z.run(); return w.selected }
+func (w *MentionsW) Selected() string { w.observe = true; w.z.run(); return w.selected }
 
 // Query returns the mention being typed at the caret: its trigger prefix
 // and the text after it; ok is false when the caret is not in a mention.
 // Read it after the build (or from a Remote callback) to drive
 // suggestions yourself.
 func (w *MentionsW) Query() (prefix, query string, ok bool) {
+	w.observe = true
 	w.z.run()
 	pos, p, q := w.trigger()
 	return p, q, pos >= 0
@@ -280,6 +284,18 @@ func (w *MentionsW) font() text.Style { return w.c.style(w.c.controlFont(w.size)
 
 func (w *MentionsW) finish() {
 	c, st := w.c, w.st
+	w.changed, w.cleared, w.selected = false, false, ""
+	w.box.rs, w.ed.rs = c.rs, c.rs
+	boxCursor, editCursor := input.CursorText, input.CursorText
+	if w.disabled {
+		boxCursor, editCursor = input.CursorNotAllowed, input.CursorNotAllowed
+	}
+	w.boxIA = c.interact(w.box, false, boxCursor)
+	w.edIA = c.interact(w.ed, !w.disabled, editCursor)
+	if w.forced && !c.focusedOn(w.ed.id) {
+		n := len([]rune(w.val.Get(c)))
+		st.edit.cur, st.edit.anc = n, n
+	}
 	lh := w.c.Theme.LineHeightFor(c.controlFont(w.size))
 	pv := (c.controlHeight(w.size) - lh) / 2
 	w.box.ln.Padding = geom.VH(pv, 11)

@@ -10,66 +10,13 @@ import (
 
 	"github.com/tangoui/tango/examples/ui-gallery/gallery"
 	"github.com/tangoui/tango/ui"
-	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 )
 
-var visualRebuildDebt = map[string]string{
-	"PopupList/候选列表":      "自动完成和提及控件根据聚焦状态挂载候选项。",
-	"VirtualSelect/自定义选项": "高亮项改变时重新调用自定义渲染闭包，闭包可以返回不同的子树。",
-}
-
-type visualOverlay struct {
-	role   a11y.Role
-	name   string
-	anchor geom.Rect
-}
-
-func visualOverlays(r *ui.Runner) map[uint64]visualOverlay {
-	overlays := reflect.ValueOf(r.Context()).Elem().FieldByName("overlays")
-	result := make(map[uint64]visualOverlay, overlays.Len())
-	for i := 0; i < overlays.Len(); i++ {
-		overlay := overlays.Index(i).Elem()
-		root := overlay.FieldByName("root").Elem()
-		anchor := overlay.FieldByName("anchor")
-		result[root.FieldByName("id").Uint()] = visualOverlay{
-			role: a11y.Role(root.FieldByName("role").Uint()),
-			name: root.FieldByName("aName").String(),
-			anchor: geom.R(float32(anchor.FieldByName("X").Float()), float32(anchor.FieldByName("Y").Float()),
-				float32(anchor.FieldByName("W").Float()), float32(anchor.FieldByName("H").Float())),
-		}
-	}
-	return result
-}
-
-func allowedVisualOverlayChange(before, after map[uint64]visualOverlay) bool {
-	changed := false
-	for _, pair := range [][2]map[uint64]visualOverlay{{before, after}, {after, before}} {
-		for id, overlay := range pair[0] {
-			other, retained := pair[1][id]
-			if retained && other.role == overlay.role && (overlay.role != a11y.RoleTooltip || other == overlay) {
-				continue
-			}
-			key := ""
-			switch overlay.role {
-			case a11y.RoleTooltip:
-				key = "Tooltip/提示层"
-			case a11y.RoleMenu:
-				key = "PopupMenu/子菜单"
-			case a11y.RoleListbox:
-				key = "PopupList/候选列表"
-			}
-			if _, ok := visualRebuildDebt[key]; !ok {
-				return false
-			}
-			changed = true
-		}
-	}
-	return changed
-}
+var visualRebuildDebt = map[string]string{}
 
 // Gallery tests inspect the retained runner without adding public test APIs.
 func scopeRuns(r *ui.Runner) uint64 {
@@ -119,19 +66,12 @@ func visualFrame(r *ui.Runner, event input.Event, trace *visualReadTrace) (int, 
 	if err := r.Frame(); err != nil {
 		return 0, err
 	}
-	overlays := visualOverlays(r)
 	trace.beginEvent()
 	r.HandleEvent(event)
 	if err := r.Frame(); err != nil {
 		return 0, err
 	}
 	builds := trace.builtinRuns()
-	if builds > 0 && allowedVisualOverlayChange(overlays, visualOverlays(r)) {
-		return 0, nil
-	}
-	if builds > 0 && trace.structuralDebt() {
-		return 0, nil
-	}
 	if builds > 0 {
 		trace.rememberFailure()
 	}

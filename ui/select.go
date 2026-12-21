@@ -74,6 +74,7 @@ type SelectW struct {
 	prefixText  string     // PrefixText before the value
 	suffixIcon  *icon.Icon // SuffixIcon in place of the arrow
 	z           *lazy
+	observe     bool
 	edID        ID
 	optIDs      []ID // option nodes of the open list (ActiveDescendant)
 	listID      ID
@@ -112,7 +113,13 @@ func Select(c *Context, val *Signal[string], opts []Option) *SelectW {
 	p2bSelectDefaults(c, &sb, nil, nil, nil)
 	w.allowClear, w.search, w.placeholder, w.size = sb.allowClear, sb.search, sb.placeholder, sb.size
 	selDefaults(c, "Select", &w.variant, &w.place)
-	w.z = c.lazy(w.n, w.finish)
+	w.z = c.lazy(w.n, func() {
+		if w.rx.render == nil || w.observe {
+			w.finish()
+			return
+		}
+		c.body(w.n, w.finish)
+	})
 	return w
 }
 
@@ -192,7 +199,7 @@ func (w *SelectW) NotFoundContent(s string) *SelectW { w.notFound = s; return w 
 
 // OpenChanged reports that the dropdown opened or closed this frame (Ant
 // onOpenChange, Element visible-change); read IsOpen for the new state.
-func (w *SelectW) OpenChanged() bool { w.z.run(); return w.openChange }
+func (w *SelectW) OpenChanged() bool { w.observe = true; w.z.run(); return w.openChange }
 
 // Open forces the dropdown open (screenshots, tests).
 func (w *SelectW) Open() *SelectW {
@@ -207,7 +214,7 @@ func (w *SelectW) Open() *SelectW {
 func (w *SelectW) IsOpen() bool { return w.st.open }
 
 // Changed reports a new selection this frame.
-func (w *SelectW) Changed() bool { w.z.run(); return w.changed }
+func (w *SelectW) Changed() bool { w.observe = true; w.z.run(); return w.changed }
 
 // label returns the text shown for the value: the option's label, or the
 // value itself when no option has it (as Ant; rc-select label ?? value),
@@ -245,6 +252,11 @@ func (w *SelectW) filtered() []Option {
 
 func (w *SelectW) finish() {
 	c := w.c
+	if w.rx.render != nil {
+		w.n.rs = c.rs
+		w.ia = c.interact(w.n, !w.disabled, input.CursorPointer)
+		w.changed, w.isNew, w.created = false, false, ""
+	}
 	st := w.st
 	w.n.ln.Height = controlHeightOf(w.th, w.size)
 	w.n.ln.Padding = geom.Insets{Left: 11, Right: 11 + 18}

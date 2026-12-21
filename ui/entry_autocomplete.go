@@ -44,6 +44,7 @@ type AutoCompleteW struct {
 	highlight bool
 	onFocus   bool // TriggerOnFocus
 	forced    bool
+	observe   bool
 	changed   bool
 	selected  string
 	picked    bool
@@ -76,7 +77,13 @@ func AutoComplete(c *Context, val *Signal[string], opts []Option) *AutoCompleteW
 	if v != "" {
 		w.in.Variant(string(v))
 	}
-	w.z = c.lazy(w.in.box, w.finish)
+	w.z = c.lazy(w.in.box, func() {
+		if w.observe {
+			w.finish()
+			return
+		}
+		c.mountClosure(w.in.box.parent, hashID(w.in.box.id, "autocomplete-popup"), w.finish)
+	})
 	return w
 }
 
@@ -173,13 +180,17 @@ func (w *AutoCompleteW) Open() *AutoCompleteW { w.st.pop.open, w.forced = true, 
 
 // IsOpen reports whether the dropdown (suggestions or the loading row) is
 // shown.
-func (w *AutoCompleteW) IsOpen() bool { w.z.run(); return w.shown }
+func (w *AutoCompleteW) IsOpen() bool { w.observe = true; w.z.run(); return w.shown }
 
 // Changed reports a typed edit or a picked suggestion this frame.
-func (w *AutoCompleteW) Changed() bool { w.z.run(); return w.changed }
+func (w *AutoCompleteW) Changed() bool { w.observe = true; w.z.run(); return w.changed }
 
 // Selected returns the value picked this frame and whether one was picked.
-func (w *AutoCompleteW) Selected() (string, bool) { w.z.run(); return w.selected, w.picked }
+func (w *AutoCompleteW) Selected() (string, bool) {
+	w.observe = true
+	w.z.run()
+	return w.selected, w.picked
+}
 
 func (w *AutoCompleteW) options() msView {
 	if w.source != nil {
@@ -216,6 +227,8 @@ func (w *AutoCompleteW) pick(o Option) {
 
 func (w *AutoCompleteW) finish() {
 	c, st := w.c, w.st
+	w.changed, w.picked, w.shown, w.selected = false, false, false, ""
+
 	if w.in.box.disabled {
 		st.pop.open = false
 		return
