@@ -275,10 +275,11 @@ type TableW struct {
 	clickRow                                                               int
 	dblRow                                                                 int
 
-	st  *tblState
-	fr  *tblFrame
-	id  ID
-	vis []int // data rows displayed (current page), for callbacks
+	st   *tblState
+	fr   *tblFrame
+	root *node
+	id   ID
+	vis  []int // data rows displayed (current page), for callbacks
 
 	// keepEdit (bounded body only, set by EditableProTable's ScrollY):
 	// rows being edited stay built outside the window, focus or typing in
@@ -552,34 +553,34 @@ func (t *TableW) ServerPagination(page *Signal[int], pageSize *Signal[int], tota
 func (t *TableW) PageSizes(sizes ...int) *TableW { t.pageSizes = sizes; return t }
 
 // SortChanged reports a sorter click in the last Show.
-func (t *TableW) SortChanged() bool { return t.sortedCh }
+func (t *TableW) SortChanged() bool { t.observeResults(); return t.sortedCh }
 
 // FilterChanged reports a confirmed or reset filter in the last Show.
-func (t *TableW) FilterChanged() bool { return t.filterCh }
+func (t *TableW) FilterChanged() bool { t.observeResults(); return t.filterCh }
 
 // SelectionChanged reports a selection change in the last Show.
-func (t *TableW) SelectionChanged() bool { return t.selCh }
+func (t *TableW) SelectionChanged() bool { t.observeResults(); return t.selCh }
 
 // ExpandChanged reports an expand or tree toggle in the last Show.
-func (t *TableW) ExpandChanged() bool { return t.expCh }
+func (t *TableW) ExpandChanged() bool { t.observeResults(); return t.expCh }
 
 // PageChanged reports a page or page-size change in the last Show.
-func (t *TableW) PageChanged() bool { return t.pageCh }
+func (t *TableW) PageChanged() bool { t.observeResults(); return t.pageCh }
 
 // Resized reports a column resize in the last Show.
-func (t *TableW) Resized() bool { return t.resizedCh }
+func (t *TableW) Resized() bool { t.observeResults(); return t.resizedCh }
 
 // Moved reports a drag-sort drop in the last Show.
-func (t *TableW) Moved() bool { return t.movedCh }
+func (t *TableW) Moved() bool { t.observeResults(); return t.movedCh }
 
 // Edited reports a committed cell or row edit in the last Show.
-func (t *TableW) Edited() bool { return t.editedCh }
+func (t *TableW) Edited() bool { t.observeResults(); return t.editedCh }
 
 // RowClicked returns the clicked data row or -1.
-func (t *TableW) RowClicked() int { return t.clickRow }
+func (t *TableW) RowClicked() int { t.observeResults(); return t.clickRow }
 
 // RowDoubleClicked returns the double-clicked data row or -1.
-func (t *TableW) RowDoubleClicked() int { return t.dblRow }
+func (t *TableW) RowDoubleClicked() int { t.observeResults(); return t.dblRow }
 
 // ID returns the table's widget ID (valid after Show).
 func (t *TableW) ID() ID { return t.id }
@@ -587,10 +588,32 @@ func (t *TableW) ID() ID { return t.id }
 // DisplayedRows returns the data rows shown on the current page, in order
 // (valid after Show).
 func (t *TableW) DisplayedRows() []int {
+	t.observeResults()
+	if t.c.recording != nil {
+		trackTableValue(t.c, t.sort)
+		trackTableValue(t.c, t.multiSort)
+		trackTableValue(t.c, t.filters)
+		trackTableValue(t.c, t.treeOpen)
+		trackTableValue(t.c, t.page)
+		trackTableValue(t.c, t.pageSize)
+		trackTableValue(t.c, t.colState)
+	}
 	if t.vis == nil && t.fr != nil {
 		t.vis = t.fr.dataRows()
 	}
 	return t.vis
+}
+
+func (t *TableW) observeResults() {
+	if t.root != nil {
+		t.c.observeSubtreeInput(t.root, false)
+	}
+}
+
+func trackTableValue[T any](c *Context, value *Signal[T]) {
+	if value != nil {
+		value.Get(c)
+	}
 }
 
 // tableDefaults reads the behaviour defaults of ConfigProvider.Defaults
@@ -721,7 +744,7 @@ func (t *TableW) CurrentRowKey(key *Signal[string]) *TableW {
 
 // CurrentChanged reports that the current row moved in the last Show
 // (Element Plus current-change).
-func (t *TableW) CurrentChanged() bool { return t.curCh }
+func (t *TableW) CurrentChanged() bool { t.observeResults(); return t.curCh }
 
 // ShowSummary adds Element Plus' default summary row (show-summary): the
 // first data column shows Locale().Table.SumText, columns whose displayed

@@ -50,14 +50,6 @@ var scaleDebt = map[string]string{
 	"ShadButtonStates/type": "控件交互重跑外层作用域，连带重建全部填充节点。",
 	"Switch/click":          "控件交互重跑外层作用域，连带重建全部填充节点。",
 	"Switch/hover":          "控件交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/Dark/click":      "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/Dark/hover":      "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/RTL/click":       "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/RTL/hover":       "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/Zoom/click":      "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/Zoom/hover":      "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/click":           "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"Table/hover":           "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 	"TableEdit/type":        "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
 	"Tabs/Dark/click":       "控件交互重跑外层作用域，连带重建全部填充节点。",
 	"Tabs/RTL/click":        "控件交互重跑外层作用域，连带重建全部填充节点。",
@@ -283,8 +275,15 @@ func checkGalleryScale(t *testing.T, secondSize int, debt map[string]string) {
 			if mode != "" {
 				name += "/" + mode
 			}
+			actions := []string{"click", "type", "scroll", "hover", "tab"}
+			for _, action := range actions {
+				key := name + "/" + action
+				if _, listed := debt[key]; listed {
+					seenDebt[key] = true
+				}
+			}
 			t.Run(name, func(t *testing.T) {
-				for _, action := range []string{"click", "type", "scroll", "hover", "tab"} {
+				for _, action := range actions {
 					t.Run(action, func(t *testing.T) {
 						var a, b shellCounts
 						okA := t.Run("first", func(t *testing.T) {
@@ -301,9 +300,6 @@ func checkGalleryScale(t *testing.T, secondSize int, debt map[string]string) {
 						}
 						key := name + "/" + action
 						reason, listed := debt[key]
-						if listed {
-							seenDebt[key] = true
-						}
 						switch {
 						case a.applicable != b.applicable:
 							t.Errorf("applicability differs: first=%v, second=%v", a.applicable, b.applicable)

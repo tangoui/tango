@@ -141,14 +141,14 @@ func TestTableDefaultFilter(t *testing.T) {
 func TestTableCheckStrictlyDefault(t *testing.T) {
 	var sel = NewSignal[[]int](nil)
 	var tb *TableW
-	defaults := false
+	defaults := NewSignal(false)
 	d := tblDriver(func(c *Context) {
 		build := func() {
 			cols := []TableColumn{{Key: "name", Title: "名称", Text: func(i int) string { return tcNodes[i].name }}}
 			tb = Table(c, cols, len(tcNodes)).Tree([]int{0}, func(i int) []int { return tcNodes[i].kids }).
 				TreeOpenKeys(NewSignal[[]string]([]string{"0", "1"})).Selection(sel).Show()
 		}
-		if defaults {
+		if defaults.Get(c) {
 			ConfigProvider(c).Defaults("Table", Props{"checkStrictly": false}).Body(build)
 			return
 		}
@@ -161,7 +161,7 @@ func TestTableCheckStrictlyDefault(t *testing.T) {
 	if fmt.Sprint(sel.Peek()) != "[1]" {
 		t.Fatalf("strict click: %v", sel.Peek())
 	}
-	defaults = true
+	defaults.Set(true)
 	sel.Set(nil)
 	d.Settle()
 	if !tb.fr.linked {

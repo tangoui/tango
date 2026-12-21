@@ -149,6 +149,7 @@ func (t *TableW) showTransposed() *TableW {
 	v.cols = tp.columns()
 	v.Show()
 	t.id, t.st, t.fr = v.id, v.st, v.fr
+	t.root = v.root
 	t.clickRow, t.dblRow = tp.record(v, v.clickRow), tp.record(v, v.dblRow)
 	t.vis = make([]int, t.rows)
 	for i := range t.vis {

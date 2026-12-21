@@ -212,12 +212,18 @@ func (t *TableW) Show() *TableW {
 	}
 	c := t.c
 	root := c.box("table", layout.Column, nil)
-	t.id = root.n.id
+	t.id, t.root = root.n.id, root.n
 	st := state[tblState](c, t.id, newTblState)
 	t.st = st
 	th := c.ThemeFor(theme.CompTable)
-	f := &tblFrame{t: t, c: c, th: th, tk: &th.Components.Table, st: st, rtl: c.IsRTL()}
-	c.inlineBody(root.n, f.build)
+	// Capture the options before build adds defaults and fills in the last
+	// Show results. A retained scope can run several frames with these options.
+	options := *t
+	c.body(root.n, func() {
+		*t = options
+		f := &tblFrame{t: t, c: c, th: th, tk: &th.Components.Table, st: st, rtl: c.IsRTL()}
+		f.build()
+	})
 	return t
 }
 
