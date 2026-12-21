@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 
@@ -97,6 +99,7 @@ type p2eEditRow[T any] struct {
 }
 
 type p2eEditState[T any] struct {
+	scope    *rscope
 	keys     []string             // editing rows (when not bound)
 	drafts   map[string]ProValues // draft values per editing row
 	errs     map[string]map[string]string
@@ -431,7 +434,7 @@ func (e *EditableProTableW[T]) startEdit(r p2eEditRow[T]) {
 		e.st.keys = tblToggle(e.st.keys, r.key, true)
 	}
 	e.table.revealRow(r.key) // bounded table: show the row (Edit, AddRow)
-	e.c.touch()
+	e.touchTable()
 }
 
 // stopEdit leaves edit mode (a new row is dropped).
@@ -456,7 +459,7 @@ func (e *EditableProTableW[T]) stopEdit(k string) {
 			st.newOrder = slices.Delete(st.newOrder, i, i+1)
 		}
 	}
-	e.c.touch()
+	e.touchTable()
 }
 
 // Show builds the table.
@@ -479,6 +482,7 @@ func (e *EditableProTableW[T]) build(root *Box) {
 			saveErr: map[string]string{}, page: NewSignal[int](1), pageSz: NewSignal[int](max(1, e.pageSize))}
 	})
 	e.st = st
+	st.scope = c.rs
 	if e.pageSize > 0 {
 		st.pageSz.Set(e.pageSize)
 	}
@@ -506,6 +510,16 @@ func (e *EditableProTableW[T]) build(root *Box) {
 			e.addButton()
 		}
 	})
+}
+
+// touchTable refreshes the table's view after a row action. A row can
+// build independently while editing its draft.
+func (e *EditableProTableW[T]) touchTable() {
+	if e.c.recording != nil {
+		e.st.scope.obs.MarkDirty()
+		return
+	}
+	e.c.touch()
 }
 
 // buildView lists the displayed rows: new rows (top or bottom) and data.
@@ -607,7 +621,7 @@ func (e *EditableProTableW[T]) poll() {
 				e.table.revealRow(r.key)
 			}
 		}
-		e.c.touch()
+		e.touchTable()
 	}
 	for {
 		r, ok := st.saveRes.poll()
@@ -623,7 +637,7 @@ func (e *EditableProTableW[T]) poll() {
 		} else {
 			e.write(r.key)
 		}
-		e.c.touch()
+		e.touchTable()
 	}
 }
 
@@ -675,7 +689,7 @@ func (e *EditableProTableW[T]) save(k string) {
 			async = append(async, fd)
 		}
 	}
-	c.touch()
+	e.touchTable()
 	if len(st.errs[k]) > 0 {
 		e.table.revealRow(k) // bounded table: show the failing row
 		return
@@ -685,7 +699,7 @@ func (e *EditableProTableW[T]) save(k string) {
 		return
 	}
 	st.waiting[k] = len(async)
-	ch, inv := st.async.chInit(), c.wakeScope()
+	ch, inv := st.async.chInit(), c.wakeForScope(st.scope)
 	for _, fd := range async {
 		col := fd.Key
 		fd.AsyncValidate(draft[col], func(msg string) {
@@ -728,7 +742,7 @@ func (e *EditableProTableW[T]) commit(k string) {
 	}
 	st.saving[k] = true
 	gen := st.gen[k]
-	ch, inv := st.saveRes.chInit(), e.c.wakeScope()
+	ch, inv := st.saveRes.chInit(), e.c.wakeForScope(st.scope)
 	e.onSave(row, idx, func(err error) {
 		ch <- p2eSaveResult{key: k, gen: gen, err: err}
 		inv()
@@ -768,7 +782,7 @@ func (e *EditableProTableW[T]) remove(r p2eEditRow[T]) {
 		*e.rows = slices.Delete(*e.rows, r.index, r.index+1)
 	}
 	e.deleted = true
-	e.c.touch()
+	e.touchTable()
 	e.buildView()
 }
 
@@ -856,6 +870,18 @@ func (e *EditableProTableW[T]) tableView() {
 	t := Table(c, cols, e.viewLen()).
 		RowKey(keyAt).
 		EditableRows(draftSignal(e.editKeys()))
+	if e.mode == p2eModeNone && !e.lazy && !e.sortable && tableRowValueType(reflect.TypeFor[T]()) {
+		t.rowScopeOwner = e
+		t.rowScopeValue = func(r tblRow) any {
+			row, _ := at(r.data)
+			return editableTableRowProps[T]{
+				row: row.row, editing: slices.Contains(e.editKeys(), r.key),
+				otherEditing: !e.multiple && len(e.editKeys()) > 0,
+				busy:         st.waiting[r.key] > 0 || st.saving[r.key],
+				errors:       maps.Clone(st.errs[r.key]),
+			}
+		}
+	}
 	if e.title != "" {
 		t.A11yLabel(e.title)
 	}
@@ -903,6 +929,13 @@ func (e *EditableProTableW[T]) tableView() {
 	c.assembleInline(func() { t.Show() })
 	e.table = t
 	e.preset(t, enter)
+}
+
+type editableTableRowProps[T any] struct {
+	row                   T
+	editing, otherEditing bool
+	busy                  bool
+	errors                map[string]string
 }
 
 // snapRows is the bounded table's rowsHook: it copies the rows the table

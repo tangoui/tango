@@ -184,9 +184,11 @@ func (p *TableFilterPanel) Close() { p.close = true }
 // column callbacks receive that index, so local sorting and filtering never
 // change what a callback sees.
 type TableW struct {
-	viewRows collectionRowSource
-	viewCell func(int, any, any)
-	_        [0]func()
+	viewRows      collectionRowSource
+	viewCell      func(int, any, any)
+	rowScopeOwner any
+	rowScopeValue func(tblRow) any
+	_             [0]func()
 
 	c    *Context
 	cols []TableColumn

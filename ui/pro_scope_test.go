@@ -7,6 +7,7 @@ import (
 
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 )
 
 func countProInteraction(d *Driver, action func()) (scopeStats, uint64) {
@@ -122,5 +123,71 @@ func TestProFormFieldScopeCount(t *testing.T) {
 	t.Logf("10 fields: %+v, page runs %d. 100 fields: %+v, page runs %d", small, rootSmall, large, rootLarge)
 	if small != large || rootSmall != 0 || rootLarge != 0 {
 		t.Fatalf("10 fields: %+v, page runs %d. 100 fields: %+v, page runs %d", small, rootSmall, large, rootLarge)
+	}
+}
+
+func checkProTableFullFrame(t *testing.T, d *Driver) {
+	t.Helper()
+	before := slices.Clone(d.Settle().Pix)
+	d.Runner().Invalidate()
+	if after := d.Settle(); !slices.Equal(before, after.Pix) {
+		t.Error("retained table frame differs from a full rebuild")
+	}
+}
+
+type proScopeRow struct {
+	key, name string
+}
+
+func TestEditableProTableCellScopeCount(t *testing.T) {
+	measure := func(n int) (scopeStats, uint64) {
+		rows := make([]proScopeRow, n)
+		for i := range rows {
+			rows[i] = proScopeRow{key: fmt.Sprint(i), name: fmt.Sprintf("Name %d", i)}
+		}
+		var renders []string
+		var sets int
+		d := NewDriver(func(c *Context) {
+			EditableProTable(c, []ProColumn[proScopeRow]{
+				{Key: "name", Title: "Name", Value: func(r proScopeRow) any { return r.name },
+					Editor: &ProField{Required: true},
+					Set:    func(r *proScopeRow, v any) { r.name = v.(string); sets++ }},
+				{Key: "key", Title: "Key", Render: func(r proScopeRow, _ int) {
+					renders = append(renders, r.key)
+					Text(c, r.key)
+				}},
+			}, &rows).RowKey(func(r proScopeRow) string { return r.key }).Multiple().NoDelete().Show()
+		}, DriverOptions{Width: 650, Height: 400, Accessibility: true})
+		defer d.Runner().Close()
+		d.Settle()
+		renders = nil
+		stats, page := countProInteraction(d, func() {
+			p2eClickInRow(t, d, "0", ZhCN.Edit)
+			editor, ok := d.A11yFind(a11y.RoleTextbox, "Name")
+			if !ok {
+				t.Fatal("name editor missing")
+			}
+			d.Click(geom.R(editor.Bounds.X, editor.Bounds.Y, editor.Bounds.W, editor.Bounds.H).Center())
+			d.Key(input.KeyEnd, 0)
+			d.Type("x")
+			p2eClickInRow(t, d, "0", ZhCN.Save)
+		})
+		if rows[0].name != "Name 0x" || sets == 0 {
+			t.Fatalf("row was not saved through Set: %+v, Set calls %d", rows[0], sets)
+		}
+		t.Logf("%d rows: %+v, page runs %d, body renders %d", n, stats, page, len(renders))
+		for i, key := range renders {
+			if key != "0" {
+				t.Errorf("%d rows: render %d rebuilt unaffected row %q", n, i, key)
+				break
+			}
+		}
+		checkProTableFullFrame(t, d)
+		return stats, page
+	}
+	small, smallPage := measure(100)
+	large, largePage := measure(1000)
+	if small != large || smallPage != 0 || largePage != 0 {
+		t.Fatalf("100 rows: %+v, page %d; 1000 rows: %+v, page %d", small, smallPage, large, largePage)
 	}
 }

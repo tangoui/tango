@@ -396,7 +396,13 @@ func (f *tblFrame) body() {
 			rowCells := cells[k:j]
 			k = j
 			r := f.row(pos)
-			Key(c, r.key, func() { f.noteFocus(f.buildRow(pos, r, rowCells), r) })
+			Key(c, r.key, func() {
+				if t.rowScopeValue != nil && !f.bounded && c.recording != nil {
+					f.buildScopedRow(pos, r, rowCells)
+				} else {
+					f.noteFocus(f.buildRow(pos, r, rowCells), r)
+				}
+			})
 			if t.expRender != nil && f.expSet[r.key] {
 				Key(c, r.key, func() { f.panel(r) })
 			}
