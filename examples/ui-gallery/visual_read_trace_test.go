@@ -119,12 +119,44 @@ func (t *visualReadTrace) beginEvent() { t.marked = make(map[any]visualReadSites
 func (t *visualReadTrace) builtinRuns() int {
 	total := 0
 	for scope, mark := range t.marked {
-		if len(mark.builtins) != 0 {
+		if len(mark.builtins) != 0 && !scopedOverlayReads(scope, mark.builtins) {
 			after := reflect.ValueOf(scope).Elem().FieldByName("runs").Uint()
 			total += int(after - mark.run)
 		}
 	}
 	return total
+}
+
+// A structural visual read may rebuild its own component. Reads from
+// the page or a shared container still count as regressions.
+func scopedOverlayReads(scope any, sites map[string]bool) bool {
+	value := reflect.ValueOf(scope).Elem()
+	host, body := value.FieldByName("host"), value.FieldByName("body")
+	if value.FieldByName("parent").IsNil() || host.IsNil() || body.IsNil() {
+		return false
+	}
+	kind := host.Elem().FieldByName("kind").String()
+	owner := strings.TrimPrefix(runtime.FuncForPC(body.Pointer()).Name(), uiPackage+".")
+	for site := range sites {
+		fn, _, _ := strings.Cut(strings.TrimPrefix(site, uiPackage+"."), ":")
+		switch fn {
+		case "(*TooltipW).build":
+			if owner != "(*TooltipW).build-fm" {
+				return false
+			}
+		case "(*PopoverW).build":
+			if !strings.HasPrefix(owner, "(*PopoverW).Body.func") {
+				return false
+			}
+		case "(*CarouselW).build", "(*CarouselW).indicators.func1":
+			if kind != "carousel-outer" {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return len(sites) != 0
 }
 
 // Only exempt a scope when each builtin read that dirtied it belongs to
@@ -137,10 +169,6 @@ func (t *visualReadTrace) structuralDebt() bool {
 			fn, _, _ := strings.Cut(name, ":")
 			debt := ""
 			switch fn {
-			case "(*TooltipW).build":
-				debt = "Tooltip/提示层"
-			case "(*PopoverW).Body":
-				debt = "Popover/提示层延迟"
 			case "(*MenuW).horizontal", "(*MenuW).popups":
 				debt = "PopupMenu/子菜单"
 			case "(*ColorPickerW).hoverOpen":
@@ -151,8 +179,6 @@ func (t *visualReadTrace) structuralDebt() bool {
 				debt = "PopupList/候选列表"
 			case "(*VirtualSelectW).dropdown.func1":
 				debt = "VirtualSelect/自定义选项"
-			case "(*CarouselW).build", "(*CarouselW).indicators.func1":
-				debt = "Carousel/导航箭头与幻灯片"
 			case "(*ConversationsW).item.func5":
 				debt = "Conversations/行操作"
 			}

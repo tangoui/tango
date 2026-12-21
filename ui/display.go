@@ -1043,6 +1043,8 @@ type TooltipW struct {
 	ia      Interaction
 	z       *lazy
 	isOpen  bool
+	panel   ID
+	observe bool
 	open    *Signal[bool] // controlled open state (Open)
 	changed bool
 	off     bool // Disabled
@@ -1075,9 +1077,23 @@ func Tooltip(c *Context, tip string, fn func()) *TooltipW {
 		enter:   Prop(c, "Tooltip", "mouseEnterDelay", tk.MouseEnterDelay),
 		leave:   Prop(c, "Tooltip", "mouseLeaveDelay", tk.MouseLeaveDelay),
 	}
-	t.ia = b.Interact(input.CursorDefault)
 	dataDescribe(c, b.n, func() string { return t.tip })
-	t.z = c.lazy(b.n, t.build)
+	if c.a11yOn {
+		if trig := dataFirstSem(b.n, true); trig != nil {
+			trig.fill(semFunc(func(s *a11y.Node) {
+				if t.panel != 0 {
+					s.DescribedBy = a11y.NodeID(t.panel)
+				}
+			}))
+		}
+	}
+	t.z = c.lazy(b.n, func() {
+		if t.observe {
+			t.build()
+			return
+		}
+		c.mountClosure(b.n.parent, hashID(b.n.id, "tooltip-visibility"), t.build)
+	})
 	return t
 }
 
@@ -1116,7 +1132,11 @@ func (t *TooltipW) MouseLeaveDelay(d time.Duration) *TooltipW { t.leave = d; ret
 func (t *TooltipW) Open(v *Signal[bool]) *TooltipW { t.open = v; return t }
 
 // OpenChanged reports that the trigger changed the Open state this frame.
-func (t *TooltipW) OpenChanged() bool { t.z.run(); return t.changed }
+func (t *TooltipW) OpenChanged() bool {
+	t.observe = true
+	t.z.run()
+	return t.changed
+}
 
 // Disabled stops the tooltip from showing (Element disabled).
 func (t *TooltipW) Disabled(on bool) *TooltipW { t.off = on; return t }
@@ -1125,7 +1145,11 @@ func (t *TooltipW) Disabled(on bool) *TooltipW { t.off = on; return t }
 func (t *TooltipW) Arrow(on bool) *TooltipW { t.arrow = on; return t }
 
 // IsOpen reports whether the tooltip is shown this frame.
-func (t *TooltipW) IsOpen() bool { t.z.run(); return t.isOpen }
+func (t *TooltipW) IsOpen() bool {
+	t.observe = true
+	t.z.run()
+	return t.isOpen
+}
 
 // colors returns the bubble background, text color and border.
 func (t *TooltipW) colors() (bg, fg, border theme.Color) {
@@ -1159,6 +1183,9 @@ func (t *TooltipW) colors() (bg, fg, border theme.Color) {
 func (t *TooltipW) build() {
 	c, th, tk := t.c, t.th, t.tk
 	b := t.Box
+	b.n.rs = c.rs
+	t.changed, t.panel = false, 0
+	t.ia = b.Interact(input.CursorDefault)
 	st := state[tooltipState](c, hashID(b.n.id, "tooltip"), nil)
 	if t.off {
 		t.isOpen, st.panel, st.want = false, 0, false
@@ -1264,13 +1291,7 @@ func (t *TooltipW) build() {
 	}
 	ov.n.setRole(a11y.RoleTooltip).setName(t.tip)
 	ov.n.hit = false
-	st.panel = ov.n.id
-	if c.a11yOn {
-		if trig := dataFirstSem(b.n, true); trig != nil {
-			pid := ov.n.id
-			trig.fill(semFunc(func(s *a11y.Node) { s.DescribedBy = a11y.NodeID(pid) }))
-		}
-	}
+	st.panel, t.panel = ov.n.id, ov.n.id
 	if !t.arrow {
 		return
 	}

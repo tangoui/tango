@@ -21,7 +21,9 @@ import (
 // PopoverW is a floating card attached to a trigger: title, content and
 // an arrow, in twelve placements, opened by hover, click or focus.
 type PopoverW struct {
-	_ [0]func()
+	anchor *node
+	panel  ID
+	_      [0]func()
 
 	c         *Context
 	title     string
@@ -182,10 +184,26 @@ func (p *PopoverW) NoArrow() *PopoverW { p.arrow = false; return p }
 func (p *PopoverW) NoPadding() *PopoverW { p.noPadding = true; return p }
 
 // OpenChanged reports a state change caused by the user this frame.
-func (p *PopoverW) OpenChanged() bool { return p.changed }
+func (p *PopoverW) OpenChanged() bool {
+	p.observeTrigger()
+	return p.changed
+}
 
 // IsOpen reports whether the panel is shown.
-func (p *PopoverW) IsOpen() bool { return p.isOpen }
+func (p *PopoverW) IsOpen() bool {
+	p.observeTrigger()
+	if p.open != nil {
+		p.open.Get(p.c)
+	}
+	return p.isOpen
+}
+
+func (p *PopoverW) observeTrigger() {
+	if p.anchor != nil {
+		p.c.observeSubtreeInput(p.anchor, false)
+		p.c.observeDialogInput()
+	}
+}
 
 // popPlacement maps an Ant placement string to a logical Placement (left
 // and right mean start and end, spec Q2) and the side of the anchor the
@@ -232,11 +250,35 @@ func (c *Context) popPlacement(s string) (Placement, string) {
 
 // Body builds the trigger content and, when open, the panel.
 func (p *PopoverW) Body(fn func()) *Box {
-	c, th, tk := p.c, p.th, p.tk
-	el := th.Flavor == theme.Element
+	c := p.c
 	b := c.box("popover-anchor", layout.Column, nil)
 	b.n.ln.NoStretch = true
 	b.Body(fn)
+	p.anchor = b.n
+	c.mountClosure(b.n.parent, hashID(b.n.id, "popover-visibility"), func() { p.build(b) })
+	return b
+}
+
+type popoverTriggerSem struct {
+	previous semFiller
+	popover  *PopoverW
+}
+
+func (f *popoverTriggerSem) semantics(s *a11y.Node) {
+	if f.previous != nil {
+		f.previous.semantics(s)
+	}
+	if f.popover.isOpen {
+		s.States |= a11y.Expanded
+		s.Controls = a11y.NodeID(f.popover.panel)
+	}
+}
+
+func (p *PopoverW) build(b *Box) {
+	c, th, tk := p.c, p.th, p.tk
+	b.n.rs = c.rs
+	p.changed, p.panel = false, 0
+	el := th.Flavor == theme.Element
 	st := state[popoverState](c, b.n.id, func() popoverState { return popoverState{open: NewSignal[bool](false)} })
 	open := st.open
 	if p.open != nil {
@@ -297,7 +339,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 				enter = 0 // keyboard focus opens at once
 			}
 		}
-		active := triggerActive || open.Get(p.c) && c.hovered(st.panel)
+		active := triggerActive || open.Get(p.c) && c.pointerOver(st.panel)
 		want := p.hoverDebounce(st, active, enter)
 		if want != st.hoverWant {
 			st.hoverWant = want
@@ -323,16 +365,15 @@ func (p *PopoverW) Body(fn func()) *Box {
 	}
 	p.isOpen = open.Get(p.c)
 	if trig != nil {
-		trig.stateIf(open.Get(p.c), a11y.Expanded)
-		if open.Get(p.c) && c.a11yOn {
-			trig.fill(semFunc(func(s *a11y.Node) { s.Controls = a11y.NodeID(st.panel) }))
+		if previous, ok := trig.aFill.(*popoverTriggerSem); c.a11yOn && (!ok || previous.popover != p) {
+			trig.aFill = &popoverTriggerSem{previous: trig.aFill, popover: p}
 		}
 	}
 	if !open.Get(p.c) {
 		if th.UsesElementPlusControls() {
 			delete(c.anims, animKey{b.n.id, "pop"})
 		}
-		return b
+		return
 	}
 	place, _ := c.popPlacement(p.place)
 	off := tk.OffsetNoArrow
@@ -379,7 +420,7 @@ func (p *PopoverW) Body(fn func()) *Box {
 	if tk.BorderColor.A > 0 {
 		ov.Border(1, tk.BorderColor)
 	}
-	st.panel = ov.n.id
+	st.panel, p.panel = ov.n.id, ov.n.id
 	if p.trigger == "hover" {
 		ov.n.setRole(a11y.RoleTooltip)
 	} else {
@@ -413,7 +454,6 @@ func (p *PopoverW) Body(fn func()) *Box {
 			drawPopupArrow(l, r, ar, tk.Bg, tk.BorderColor)
 		}
 	}
-	return b
 }
 
 // hoverDebounce applies the hover delays. The leave delay is at least

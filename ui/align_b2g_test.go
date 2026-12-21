@@ -593,10 +593,10 @@ func TestTooltipDelayFromTheme(t *testing.T) {
 // hides it on v=false; Disabled never shows it.
 func TestTooltipOpenControlled(t *testing.T) {
 	open := NewSignal[bool](true)
-	dis := false
+	dis := NewSignal(false)
 	var tip *TooltipW
 	d := NewDriver(func(c *Context) {
-		tip = Tooltip(c, "hint", func() { Text(c, "anchor") }).Open(open).Disabled(dis)
+		tip = Tooltip(c, "hint", func() { Text(c, "anchor") }).Open(open).Disabled(dis.Get(c))
 	}, DriverOptions{})
 	d.Frame()
 	if !tip.IsOpen() {
@@ -608,7 +608,7 @@ func TestTooltipOpenControlled(t *testing.T) {
 		t.Error("Open(false) did not hide the tooltip")
 	}
 	open.Set(true)
-	dis = true
+	dis.Set(true)
 	d.Frame()
 	if tip.IsOpen() {
 		t.Error("disabled tooltip shown")

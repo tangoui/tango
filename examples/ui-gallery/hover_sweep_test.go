@@ -18,16 +18,13 @@ import (
 )
 
 var visualRebuildDebt = map[string]string{
-	"Tooltip/提示层":         "悬停或键盘聚焦时挂载提示内容，移开后卸载。",
 	"PopupMenu/子菜单":       "移动到子菜单触发器时挂载有独立键盘导航的菜单。",
 	"PopupList/候选列表":      "自动完成和提及控件根据聚焦状态挂载候选项。",
 	"HotkeyInput/录制":      "聚焦进入录制模式，替换快捷键标签与录制提示，并移除清除按钮。",
-	"Popover/提示层延迟":       "聚焦或移开安排提示内容挂载或延迟卸载，保留跨入弹层的宽限期。",
 	"FormItem/失焦校验":       "失焦校验可挂载或卸载校验消息，改变表单项高度。",
 	"Conversations/行操作":   "出现或移除重命名和删除按钮，改变标题的可用宽度。",
 	"VirtualSelect/自定义选项": "高亮项改变时重新调用自定义渲染闭包，闭包可以返回不同的子树。",
 	"ColorPicker/调色板":     "悬停触发挂载和卸载含编辑器的调色板。",
-	"Carousel/导航箭头与幻灯片":   "悬停时挂载箭头，悬停切换模式会替换当前幻灯片。",
 }
 
 func hotkeyFields(r *ui.Runner) map[uint64][]string {
