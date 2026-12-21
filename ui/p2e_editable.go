@@ -461,11 +461,18 @@ func (e *EditableProTableW[T]) stopEdit(k string) {
 
 // Show builds the table.
 func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
-	e.c.didShow(e)
-	c, th := e.c, e.c.Theme
+	c := e.c
+	c.didShow(e)
 	root := c.box("editable-protable", layout.Column, nil)
 	e.id = root.n.id
 	e.disabled = root.n.disabled
+	root.Body(func() { e.build(root) })
+	return e
+}
+
+func (e *EditableProTableW[T]) build(root *Box) {
+	c, th := e.c, e.c.Theme
+	e.saved, e.deleted, e.moved = false, false, false
 	st := state[p2eEditState[T]](c, e.id, func() p2eEditState[T] {
 		return p2eEditState[T]{drafts: map[string]ProValues{}, errs: map[string]map[string]string{},
 			pending: map[string]T{}, gen: map[string]int{}, waiting: map[string]int{}, saving: map[string]bool{},
@@ -499,7 +506,6 @@ func (e *EditableProTableW[T]) Show() *EditableProTableW[T] {
 			e.addButton()
 		}
 	})
-	return e
 }
 
 // buildView lists the displayed rows: new rows (top or bottom) and data.
