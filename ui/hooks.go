@@ -24,6 +24,7 @@ func (h *computedHook[T]) release(c *Context) { h.computed.value.Release(c.graph
 type effectHook struct {
 	obs      *reactive.Observer
 	fn       func(*Context) func()
+	afterRun func()
 	cleanup  func()
 	queued   bool
 	disposed bool
@@ -112,18 +113,22 @@ func UseComputed[T any](c *Context, fn func(*Context) T) *Computed[T] {
 func UseEffect(c *Context, fn func(*Context) func()) {
 	slot := nextHook(c, func() *effectHook {
 		h := &effectHook{fn: fn}
-		h.obs = c.graph.NewObserver(effectDepth, func() {
+		c.registerEffect(h, func() {
 			h.clean()
 			h.cleanup = h.fn(c)
 		})
-		if c.effects == nil {
-			c.effects = make(map[*reactive.Observer]*effectHook)
-		}
-		c.effects[h.obs] = h
 		c.queueEffect(h)
 		return h
 	})
 	slot.fn = fn
+}
+
+func (c *Context) registerEffect(h *effectHook, observe func()) {
+	h.obs = c.graph.NewObserver(effectDepth, observe)
+	if c.effects == nil {
+		c.effects = make(map[*reactive.Observer]*effectHook)
+	}
+	c.effects[h.obs] = h
 }
 
 func (c *Context) queueEffect(h *effectHook) {
@@ -138,6 +143,9 @@ func (c *Context) runEffects() {
 		hook.queued = false
 		if !hook.disposed {
 			hook.obs.Run()
+			if hook.afterRun != nil && !hook.disposed {
+				hook.afterRun()
+			}
 		}
 	}
 	clear(c.effectQueue)

@@ -678,6 +678,7 @@ pkg github.com/tangoui/tango/ui, func VirtualSelect(*Context, *Signal[string], [
 pkg github.com/tangoui/tango/ui, func VirtualSelectOf(*Context, *Signal[string], View[string, Option]) *VirtualSelectW
 pkg github.com/tangoui/tango/ui, func VirtualTree(*Context, []TreeNode) *VirtualTreeW
 pkg github.com/tangoui/tango/ui, func VirtualTreeOf(*Context, TreeView[string, TreeNode], *Collection[string, struct{}]) *VirtualTreeW
+pkg github.com/tangoui/tango/ui, func Watch[T any](*Context, Watchable[T], func(T, T))
 pkg github.com/tangoui/tango/ui, func Watermark(*Context, ...string) *WatermarkW
 pkg github.com/tangoui/tango/ui, func WindowControls(*Context) *WindowControlsW
 pkg github.com/tangoui/tango/ui, method (*ANSIParser) Line(string, []ANSISpan) (string, []ANSISpan)
@@ -5971,6 +5972,8 @@ pkg github.com/tangoui/tango/ui, type VirtualSelectW struct
 pkg github.com/tangoui/tango/ui, type VirtualSelectW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type VirtualTreeW struct
 pkg github.com/tangoui/tango/ui, type VirtualTreeW struct, noncomparable
+pkg github.com/tangoui/tango/ui, type Watchable interface, Get(*Context) T
+pkg github.com/tangoui/tango/ui, type Watchable[T any] interface { Get, unexported methods }
 pkg github.com/tangoui/tango/ui, type WatermarkW struct
 pkg github.com/tangoui/tango/ui, type WatermarkW struct, noncomparable
 pkg github.com/tangoui/tango/ui, type Window interface { Invalidate, InvalidateAt, Present, ReadClipboard, Scale, SetCursor, SetTextInput, Size, WriteClipboard }

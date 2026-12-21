@@ -89,6 +89,8 @@ func (s *Signal[T]) version(g *reactive.Graph) uint64 {
 	return s.src.Version(g)
 }
 
+func (s *Signal[T]) watchVersion(c *Context) uint64 { return s.version(c.graph) }
+
 func (s *Signal[T]) release(g *reactive.Graph) {
 	if f := s.field; f != nil {
 		f.value.Release(g)
@@ -156,6 +158,8 @@ func (m *Computed[T]) Get(c *Context) T {
 	c.checkThread()
 	return readPaintSignal(c, m.value, m.value.Read)
 }
+
+func (m *Computed[T]) watchVersion(c *Context) uint64 { return m.value.Version(c.graph) }
 
 // The lookup must not root abandoned headless runners or their graphs.
 var graphContexts sync.Map // weak.Pointer[reactive.Graph] -> weak.Pointer[Context]

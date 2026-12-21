@@ -12,6 +12,8 @@ Invalidate
 Signal
 NewSignal
 Field
+Watch
+Watchable
 Key
 Disabled
 PaintFunc
