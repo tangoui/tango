@@ -49,3 +49,39 @@ func TestEqualPaintOpFloatBits(t *testing.T) {
 		})
 	}
 }
+
+func TestEqualPaintOpGeometryAllocations(t *testing.T) {
+	makePath := func() *Path {
+		path := NewPath().MoveTo(1, 2)
+		for i := range 512 {
+			x := float32(i)
+			path.CubeTo(x, 1, x+1, 2, x+2, 3)
+		}
+		return path
+	}
+	makeText := func() Text {
+		glyphs := make([]Glyph, 512)
+		for i := range glyphs {
+			glyphs[i] = Glyph{ID: uint32(i), Size: 14, X: float32(i) * 8, Y: 1, Skew: .2}
+		}
+		return Text{Glyphs: glyphs, Shadows: []TextShadow{{X: 1, Y: 2, Blur: 3}}}
+	}
+	for _, tc := range []struct {
+		name string
+		a, b Op
+	}{
+		{"path", FillPath{Path: makePath()}, FillPath{Path: makePath()}},
+		{"gradient path", Gradient{Path: makePath()}, Gradient{Path: makePath()}},
+		{"text", makeText(), makeText()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if allocs := testing.AllocsPerRun(20, func() {
+				if !equalOp(tc.a, tc.b) {
+					t.Fatal("independently recorded equal ops differ")
+				}
+			}); allocs > 2 {
+				t.Fatalf("comparing 512 segments or glyphs allocated %.0f times, want at most 2", allocs)
+			}
+		})
+	}
+}
