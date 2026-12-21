@@ -141,6 +141,7 @@ type TabsW struct {
 	itemHeight, indicatorThickness float32
 	activeWeight                   int
 	wrap                           *Box // holds bar and panel for bottom / left / right placement
+	barRoot                        *node
 	loc                            *Locale
 
 	cardSet    bool // Card or type="card" given (shadcn: the outline list)
@@ -296,7 +297,17 @@ func (t *TabsW) BeforeLeave(fn func(newKey, oldKey string) bool) *TabsW { t.befo
 
 // TabClicked returns the key of the tab clicked this frame, also when it
 // is already active ("" when none; Ant onTabClick, Element tab-click).
-func (t *TabsW) TabClicked() string { return t.clicked }
+func (t *TabsW) TabClicked() string { t.observeBarInput(); return t.clicked }
+
+func (t *TabsW) observeBarInput() {
+	if t.barRoot != nil {
+		t.c.observeSubtreeInput(t.barRoot, false)
+		// The overflow menu is a separate overlay tree.
+		if !t.stretch {
+			t.c.readInput(readPointers | readKeys)
+		}
+	}
+}
 
 // Stretch makes the tabs of a horizontal bar share its width (Element
 // stretch); the bar no longer scrolls.
@@ -367,7 +378,7 @@ func (t *TabsW) fallback(st *tabsState) {
 func (t *TabsW) Card() *TabsW              { t.card, t.cardSet = true, true; return t }
 func (t *TabsW) Size(s ControlSize) *TabsW { t.size = s; return t }
 func (t *TabsW) Extra(fn func()) *TabsW    { t.extra = fn; return t }
-func (t *TabsW) Changed() bool             { return t.changed }
+func (t *TabsW) Changed() bool             { t.observeBarInput(); return t.changed }
 
 // Closable makes an editable card bar (Ant type="editable-card", Element
 // closable): every tab without NoClose gets a close button; read Closed.
@@ -387,10 +398,10 @@ func (t *TabsW) OnAdd(fn func()) *TabsW {
 
 // Closed returns the key of the tab closed this frame ("" when none). The
 // app removes it from the items (and picks a new active key).
-func (t *TabsW) Closed() string { return t.closed }
+func (t *TabsW) Closed() string { t.observeBarInput(); return t.closed }
 
 // Added reports a click on the add button this frame.
-func (t *TabsW) Added() bool { return t.added }
+func (t *TabsW) Added() bool { t.observeBarInput(); return t.added }
 
 // Placement puts the bar at the Top (default), Bottom, Left or Right of
 // the panel built by Panel. Left and Right are logical: in a right-to-left
@@ -589,7 +600,7 @@ func (t *TabsW) Show() *TabsW {
 		t.wrap = c.box("tabs", layout.Row, nil)
 	}
 	if t.wrap == nil {
-		t.bar()
+		c.mountClosure(c.cur, c.newID("tabs-bar-scope", ""), t.bar)
 		return t
 	}
 	if t.height > 0 {
@@ -693,6 +704,8 @@ func (t *TabsW) shadTrack(b *Box) {
 
 // bar builds the tab bar (inside t.wrap for non-top placements).
 func (t *TabsW) bar() {
+	t.changed, t.added, t.clicked, t.closed = false, false, "", ""
+	t.drag.reordered = nil
 	c, th := t.c, t.th
 	tk := &th.Components.Tabs
 	el := th.Flavor == theme.Element
@@ -703,6 +716,7 @@ func (t *TabsW) bar() {
 		dir = layout.Column
 	}
 	outer := c.box("tabs-bar", dir, nil)
+	t.barRoot = outer.n
 	st := state[tabsState](c, outer.n.id, func() tabsState { return tabsState{reveal: true} })
 	t.fallback(st)
 	if t.active != nil && st.last != t.active.Get(t.c) {

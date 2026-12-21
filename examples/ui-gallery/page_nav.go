@@ -24,7 +24,9 @@ var navPager = struct {
 func init() {
 	gallery.Register(gallery.Page{Name: "Tabs", Title: "Tabs 标签页", Group: gallery.Navigation, Order: 2, Render: func(c *ui.Context) {
 		ui.Tabs(c, navState.tab, []ui.TabItem{{Key: "1", Label: "基本信息"}, {Key: "2", Label: "安全设置", Icon: icon.Lock}, {Key: "3", Label: "消息通知"}, {Key: "4", Label: "禁用", Disabled: true}}).Show()
-		ui.Text(c, "标签页内容 "+navState.tab.Get(c)).Layout(layout.Margin(geomBottom(24)))
+		ui.Scope(c, "tab content", func() {
+			ui.Text(c, "标签页内容 "+navState.tab.Get(c)).Layout(layout.Margin(geomBottom(24)))
+		})
 		ui.Tabs(c, navState.tab2, []ui.TabItem{{Key: "a", Label: "卡片一"}, {Key: "b", Label: "卡片二"}, {Key: "c", Label: "卡片三"}}).Card().Show()
 	}})
 	gallery.Register(gallery.Page{Name: "Breadcrumb", Title: "Breadcrumb 面包屑", Group: gallery.Navigation, Order: 3, Render: func(c *ui.Context) {

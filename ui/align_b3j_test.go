@@ -788,18 +788,18 @@ func TestTabsVariantLineNoFlavor(t *testing.T) {
 		t.Fatal("SegmentedList defaults")
 	}
 	act := NewSignal[string]("a")
-	line := false
+	line := NewSignal(false)
 	var tw *TabsW
 	d := NewDriver(func(c *Context) {
 		tw = Tabs(c, act, []TabItem{{Key: "a", Label: "Alpha"}, {Key: "b", Label: "Beta"}})
-		if line {
+		if line.Get(c) {
 			tw.Variant("line")
 		}
 		tw.Show()
 	}, DriverOptions{Width: 600, Height: 300})
 	d.Settle()
 	b0 := mustFind(t, d, "Beta")
-	line = true
+	line.Set(true)
 	d.Settle()
 	if b1 := mustFind(t, d, "Beta"); b1 != b0 || tw.shadLine() {
 		t.Fatalf("ant line variant changed the bar: %v -> %v", b0, b1)

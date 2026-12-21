@@ -74,11 +74,12 @@ func (t *TabsW) OnTearOff(fn func(key string, pos geom.Point)) *TabsW {
 // Reordered returns the items in their new order after a drag or keyboard
 // move this frame (nil when none). Assign it to the slice the bar is built
 // from.
-func (t *TabsW) Reordered() []TabItem { return t.drag.reordered }
+func (t *TabsW) Reordered() []TabItem { t.observeBarInput(); return t.drag.reordered }
 
 // TornOff reports the tab torn off this frame and its release point (see
 // OnTearOff).
 func (t *TabsW) TornOff() (key string, pos geom.Point, ok bool) {
+	t.observeBarInput()
 	if x := t.drag.torn; x != nil {
 		return x.key, x.pos, true
 	}
