@@ -44,6 +44,18 @@
 - 动画值用 `c.Anim(id, "slot", target, th.DurationMid)`（首次直接返回 target）；进场动画用 `c.AnimFrom(id, "open", 0, 1, dur)`。动画进行中 Runner 会自动请求下一帧，静止时不出帧。计时器用 `c.WakeAt(t)`，时间一律用 `c.Now()`。`c.WakeAtDamaged(t)` 也是在 t 唤醒一帧的定时器（宿主看到的 NextWake 与 WakeAt 合并），区别在重绘：到达 `WakeAt` 定时的那一帧整帧重画，到达 `WakeAtDamaged` 定时的那一帧仍可局部重画——调用者承诺在醒来的那一帧用 `c.Damage` 声明时钟改变的全部绘制（如代码编辑器的光标闪烁）；见第 6 节“重绘提示”。
 - 需要等全部链式修饰生效后再处理的逻辑（例如依赖 `Disabled` 的点击切换、要在节点里追加子节点的弹层），用 `z := c.lazy(n, fn)`：`fn` 会在查询方法里或本次 build 结束前执行一次，执行时当前父节点是 `n`。
 
+### 字段绑定
+
+`ui.Field(form, func(v *FormState) *string { return &v.Name })` 返回普通控件可直接绑定的 `*ui.Signal[string]`。选择器须返回传入结构体中的字段地址。同一父信号的同一字段复用同一个信号。控件写入字段时会在父信号的 `Update` 里修改结构体副本。可比较字段按 Go 相等性判断，切片和映射等不可比较字段会随父值的每次发布通知。大数据列表或频繁局部更新的数据用 `ui.Collection`。
+
+### 监听版本
+
+`ui.Watch(c, src, func(newV, oldV T) { ... })` 监听 `*ui.Signal[T]` 或 `*ui.Computed[T]`，包括 `ui.Field` 返回的信号。按固定顺序调用这个钩子。首次构建记录旧值，后续在帧提交后按版本变化调用，同帧多次写入合并为一次。监听集合可用 `UseComputed` 派生所需值，再用 `Watch`。
+
+### UI 线程回调
+
+`Runner.Post` 在 UI 线程执行回调并请求一帧。回调通过信号发布页面状态，由读取它们的作用域更新。宿主层需要整树重建时，在回调内显式调用 `Runner.Invalidate()`。开发构建会按调用点提示未产生待处理更新的回调。
+
 ## 4. 布局
 
 `n.ln` 是 `flexbox.Node`（内部求解器 `ui/internal/flexbox`；公开的只有不透明的 `layout.Option` 及其构造函数），常用字段/选项：

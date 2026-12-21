@@ -47,6 +47,35 @@ func main() {
 
 The page function runs once per frame on the main thread. It builds nodes and reads interactions from the previous frame, such as `Clicked()` and `Changed()`. No frame is needed while idle. For complete examples, see `examples/ui-window` and `examples/ui-gallery`.
 
+## Bind and watch signals
+
+### Bind a struct field with Field
+
+```go
+type profile struct {
+    Name string
+}
+
+var form = ui.NewSignal(profile{Name: "Sam"})
+var profileName = ui.Field(form, func(p *profile) *string { return &p.Name })
+
+func profilePage(c *ui.Context) {
+    ui.Input(c, profileName)
+}
+```
+
+The selector must return the address of a field within the supplied struct. Repeated calls for the same parent and field return the same signal. The input writes edits back to the parent, and application code can change the field through `form.Update`. Comparable fields notify readers when their values change. For slices, maps, and other noncomparable fields, readers are notified whenever the parent publishes a change. Use `ui.Collection` for large sets of items or frequent partial updates.
+
+### Observe changes with Watch
+
+```go
+func watchProfile(c *ui.Context, onRename func(newName, oldName string)) {
+    ui.Watch(c, profileName, onRename)
+}
+```
+
+Call `Watch` in the same hook order on every build. It accepts signals and computed values, including signals returned by `Field`. The first build records the initial value. When the version changes, the callback runs after the frame commits. A frame coalesces multiple writes into one callback, whose previous value comes from the last callback or the initial read. To watch a collection, derive the value you need with `UseComputed`.
+
 ## Components and themes
 
 Components use Ant Design 6.7 with Ant Design Pro v6, with variants based on Element Plus 2.14.8 and shadcn/ui v4. [Design baseline](https://github.com/tangoui/tango/blob/main/docs/design-baseline.md) · [Component guide](/components/)
@@ -132,7 +161,7 @@ A Go-drawn UI runs in the same process as the backend: call Go functions and rea
 
 - Read and write UI state on the UI thread. With `uihost.Open`, `uihost.Attach`, and `tan dev`, the UI thread is the app's main thread. Dedicated macOS UI threads are currently used only for internal testing.
 - Slow or blocking work (files, network, child processes, `ipc` streams) goes on a goroutine, never into the page function, or the whole window freezes.
-- Deliver background results with `runner.Post(func() { rows = res })`. `Post` is safe from any goroutine, runs tasks in order on the UI thread, and then requests a frame. `App.Post` schedules work on the main thread for calls such as `uihost.Open` and `uihost.FollowSystemTheme`. `Invalidate` is safe from any goroutine.
+- Deliver background results with `runner.Post(func() { rows.Set(res) })`, where `rows` is a signal. `Post` is safe from any goroutine, runs tasks in order on the UI thread, and requests a frame. Signals update the scopes that read them. For host-level changes that require a tree rebuild, call `runner.Invalidate()` explicitly from the callback. Development builds log once per call site when a callback finishes without pending UI work. `App.Post` schedules work on the main thread for calls such as `uihost.Open` and `uihost.FollowSystemTheme`. `Invalidate` is safe from any goroutine.
 - Main-thread callbacks such as `uihost.Shortcut`, menus, tray, `App.OnMessage`, and `Surface.OnClose` can also update page state through `Runner.Post`. Development builds (`-tags tango_dev`) check thread affinity only for runners bound to a dedicated UI thread during internal testing.
 
 **Streaming data** uses plain Go: channels, `io.Reader`/`io.Writer`, callbacks. Blocking reads and writes are the back-pressure: when the goroutine reads slowly, the producer is held back. A terminal panel, for example, has a goroutine read the shell's output and hand it to the UI thread, which appends it to a buffer and calls `Invalidate`; key presses are written to the shell from the event handler. Writing to a local pipe is usually quick but may block; a target that can make writes wait (such as an `ipc` stream waiting for credit, below) should get them through a channel read by a goroutine that does the writing.
