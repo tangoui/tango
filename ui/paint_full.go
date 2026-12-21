@@ -18,8 +18,9 @@ type paintReuseSample struct {
 // Repaint the whole tree with normal fingerprint recording so the next
 // retained frame can use its commands, geometry and interaction output.
 func (r *Runner) preferFullPaint() bool {
+	// Scroll frames can reuse translated painters without reusing whole subtrees.
 	if r.lastRecordedPaintNodes > maxFullPaintNodes || r.paintReuseFrames < paintReuseWindow ||
-		!r.dmg.started || r.layoutFull || r.list.IconNote != nil ||
+		!r.dmg.started || r.layoutFull || len(r.c.prevScroll) != 0 || r.list.IconNote != nil ||
 		r.consecutiveFullPaint == paintReuseWindow {
 		return false
 	}
