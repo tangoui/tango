@@ -702,27 +702,34 @@ func (t *TourW) NoArrow() *TourW { t.arrow = false; return t }
 func (t *TourW) Gap(px float32) *TourW { t.gap = px; return t }
 
 // Finished reports a click on the last step's finish button.
-func (t *TourW) Finished() bool { return t.finished }
+func (t *TourW) Finished() bool { t.c.observeDialogInput(); return t.finished }
 
 // Closed reports the tour was dismissed (close button or Escape).
-func (t *TourW) Closed() bool { return t.closed }
+func (t *TourW) Closed() bool { t.c.observeDialogInput(); return t.closed }
 
 // Changed reports a step change.
-func (t *TourW) Changed() bool { return t.changed }
+func (t *TourW) Changed() bool { t.c.observeDialogInput(); return t.changed }
 
 // Show builds the tour layers when open.
 func (t *TourW) Show() *TourW {
-	t.c.didShow(t)
 	c := t.c
+	c.didShow(t)
+	c.mountClosure(c.cur, hashID(t.id, "tour-scope"), t.build)
+	return t
+}
+
+func (t *TourW) build() {
+	c := t.c
+	t.finished, t.closed, t.changed = false, false, false
 	if !t.open.Get(t.c) || len(t.steps) == 0 {
 		t.revealTarget(0, false)
-		return t
+		return
 	}
 	if t.cur.Get(t.c) < 0 || t.cur.Get(t.c) >= len(t.steps) {
 		// Out of range: nothing is shown and *open is kept (rc-tour
 		// mergedOpen is false while current is outside the steps).
 		t.revealTarget(0, false)
-		return t
+		return
 	}
 	th := c.ThemeFor(theme.CompTour)
 	tk := &th.Components.Tour
@@ -730,6 +737,7 @@ func (t *TourW) Show() *TourW {
 	step := t.steps[t.cur.Get(t.c)]
 	tr, hasTarget := geom.Rect{}, false
 	if step.Target != 0 {
+		c.readInput(readScroll)
 		tr, hasTarget = c.anchorRect(step.Target)
 		if !hasTarget {
 			c.animating = true // target geometry is known next frame
@@ -913,7 +921,6 @@ func (t *TourW) Show() *TourW {
 	if t.keyboard && t.open.Get(t.c) {
 		t.arrowKeys(ov.n)
 	}
-	return t
 }
 
 // arrowKeys moves between steps with ←/→ (rc-tour keyboard) while focus
