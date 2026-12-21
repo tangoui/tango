@@ -1206,6 +1206,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	fi := c.fpOpen(n, r, clip, c.paintCommandCount(l))
 	n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: fi}
+	c.paintSubtrees.indexWrites++
 	if n.opacity > 0 {
 		l.Opacity(n.opacity)
 	}

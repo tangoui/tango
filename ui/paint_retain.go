@@ -171,11 +171,13 @@ type paintSubtrees struct {
 	rects, priorRects                    []paintRectEntry
 	owners, priorOwners                  []paintOwnerEntry
 	visited, reused, inheritanceChecks   int
+	recordsCopied, indexWrites           int
 }
 
 func (s *paintSubtrees) begin(owned bool) {
 	s.copiedCommands = 0
 	s.inheritanceChecks = 0
+	s.recordsCopied, s.indexWrites = 0, 0
 	s.owned, s.priorOwned = owned, s.owned
 	s.kept = s.kept[:0]
 	s.omitted = 0
@@ -332,6 +334,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 	sameInheritance := root.inh == last.inh
 	for i := index.index; i < span.end; i++ {
 		rec := c.fp.prev[i]
+		s.recordsCopied++
 		if i == index.index {
 			rec = root
 		} else {
@@ -353,6 +356,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 		rec.subtree.rects = rec.subtree.rects.shifted(rectDelta)
 		rec.subtree.owners = rec.subtree.owners.shifted(ownerDelta)
 		rec.n.retainedPaint = retainedPaintIndex{frame: c.frameSeq, index: i + fpDelta}
+		s.indexWrites++
 		rec.n.drawn = c.frameSeq
 		c.fp.cur = append(c.fp.cur, rec)
 	}
