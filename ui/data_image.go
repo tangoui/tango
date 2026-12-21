@@ -179,7 +179,7 @@ func (w *ImageW) Fit(f string) *ImageW { w.fit = f; return w }
 func ImageOf(c *Context, img *Signal[image.Image]) *ImageW {
 	value := img.Get(c)
 	w := Image(c, value)
-	w.version = widgetSliceVersion{img, img.src.Version(c.graph)}
+	w.version = widgetSliceVersion{img, img.version(c.graph)}
 	w.versioned = true
 	return w
 }

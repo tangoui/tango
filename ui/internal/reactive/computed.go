@@ -33,13 +33,23 @@ func NewComputed[T any](fn func(g *Graph) T, equal func(a, b T) bool) *Computed[
 
 // Read returns the value for the current snapshot in g.
 func (c *Computed[T]) Read(g *Graph) T {
+	n := c.current(g)
+	g.track(&n.node)
+	return n.value
+}
+
+// Version returns the version of the derived value in g.
+func (c *Computed[T]) Version(g *Graph) uint64 {
+	return c.current(g).version
+}
+
+func (c *Computed[T]) current(g *Graph) *computedNode[T] {
 	n, ok := g.computeds[c].(*computedNode[T])
 	if !ok {
 		n = c.create(g)
 	}
 	n.confirm()
-	g.track(&n.node)
-	return n.value
+	return n
 }
 
 func (c *Computed[T]) create(g *Graph) *computedNode[T] {

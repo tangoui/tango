@@ -12,7 +12,7 @@ type hookSlot interface {
 
 type signalHook[T any] struct{ signal *Signal[T] }
 
-func (h *signalHook[T]) release(c *Context) { h.signal.src.Release(c.graph) }
+func (h *signalHook[T]) release(c *Context) { h.signal.release(c.graph) }
 
 type computedHook[T any] struct {
 	computed *Computed[T]

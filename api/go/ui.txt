@@ -439,6 +439,7 @@ pkg github.com/tangoui/tango/ui, func Email(string) Rule
 pkg github.com/tangoui/tango/ui, func Empty(*Context) *EmptyW
 pkg github.com/tangoui/tango/ui, func EncodeQR(string, QRLevel) (*QRMatrix, error)
 pkg github.com/tangoui/tango/ui, func FieldSet(*Context, *FormW, ProFieldSet, ProValues)
+pkg github.com/tangoui/tango/ui, func Field[S any, F any](*Signal[S], func(*S) *F) *Signal[F]
 pkg github.com/tangoui/tango/ui, func FillLocale(*Locale, *Locale)
 pkg github.com/tangoui/tango/ui, func Filter[K comparable, V any](View[K, V], func(*Context, K, V) bool) View[K, V]
 pkg github.com/tangoui/tango/ui, func Flatten[K comparable, V any](TreeView[K, V], *Collection[K, struct{}]) View[K, FlatRow[K, V]]

@@ -203,7 +203,7 @@ func JSONViewValue(c *Context, v any, opts ...layout.Option) *JSONViewW {
 func JSONViewOf(c *Context, value *Signal[any], opts ...layout.Option) *JSONViewW {
 	v := value.Get(c)
 	w := jvNew(c, opts)
-	w.key, w.version = value, value.src.Version(c.graph)
+	w.key, w.version = value, value.version(c.graph)
 	st := w.state()
 	if st.key != w.key || st.ver != w.version || st.src == nil {
 		w.src = GoValueSource(v)
