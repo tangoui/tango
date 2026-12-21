@@ -34,20 +34,22 @@ func (c *Context) floatGroup() *[]*floatGroupCtx {
 type FloatButtonW struct {
 	_ [0]func()
 
-	c       *Context
-	n       *node
-	ic      *icon.Icon
-	glyph   *icon.Icon
-	desc    string
-	tip     string
-	primary bool
-	square  bool
-	badge   int
-	dot     bool
-	pos     *node
-	group   *floatGroupCtx
-	index   int
-	ia      Interaction
+	c             *Context
+	n             *node
+	ic            *icon.Icon
+	glyph         *icon.Icon
+	desc          string
+	tip           string
+	name          string
+	right, bottom float32
+	primary       bool
+	square        bool
+	badge         int
+	dot           bool
+	pos           *node
+	group         *floatGroupCtx
+	index         int
+	ia            Interaction
 }
 
 // floatLayer holds floating buttons at a window corner. right is the
@@ -69,7 +71,9 @@ func (c *Context) floatLayer(right, bottom float32, fn func()) *node {
 // FloatButton adds a floating action button (default bottom-right,
 // 24px from the right and 48px from the bottom). Inside a
 // FloatButtonGroup it becomes a member of the group.
-func FloatButton(c *Context) *FloatButtonW {
+func FloatButton(c *Context) *FloatButtonW { return floatButton(c, true) }
+
+func floatButton(c *Context, scoped bool) *FloatButtonW {
 	// ConfigProvider.Defaults("FloatButton", ...) keys: "shape"
 	// ("circle" | "square"), "type" ("default" | "primary").
 	f := &FloatButtonW{c: c, ic: icon.Plus, square: Prop(c, "FloatButton", "shape", "") == "square", primary: Prop(c, "FloatButton", "type", "") == "primary"}
@@ -81,7 +85,13 @@ func FloatButton(c *Context) *FloatButtonW {
 		f.build()
 		return f
 	}
-	f.pos = c.floatLayer(24, 48, f.build)
+	f.right, f.bottom = 24, 48
+	build := func() { f.pos = c.floatLayer(f.right, f.bottom, f.build) }
+	if scoped {
+		c.mountClosure(c.cur, c.newID("float-button-scope", ""), build)
+	} else {
+		build()
+	}
 	return f
 }
 
@@ -91,6 +101,12 @@ func (f *FloatButtonW) build() {
 	tk := &th.Components.FloatButton
 	f.n = c.add("float-button", f.tipOr())
 	f.n.setRole(a11y.RoleButton).fill(f)
+	if f.name != "" {
+		f.n.setName(f.name)
+	}
+	if f.tip != "" {
+		f.n.label = f.tip
+	}
 	f.n.ln.NoStretch = true
 	f.ia = c.interact(f.n, true, input.CursorPointer)
 	id := f.n.id
@@ -187,7 +203,11 @@ func (f *FloatButtonW) semantics(s *a11y.Node) {
 
 // A11yLabel sets the accessible name of an icon-only button without a
 // tooltip.
-func (f *FloatButtonW) A11yLabel(s string) *FloatButtonW { f.n.setName(s); return f }
+func (f *FloatButtonW) A11yLabel(s string) *FloatButtonW {
+	f.name = s
+	f.n.setName(s)
+	return f
+}
 
 // Icon sets the icon.
 func (f *FloatButtonW) Icon(ic *icon.Icon) *FloatButtonW { f.ic = ic; return f }
@@ -217,6 +237,7 @@ func (f *FloatButtonW) Badge(n int) *FloatButtonW {
 // Right sets the distance from the right window edge (the end edge: the
 // left one in a right-to-left scope).
 func (f *FloatButtonW) Right(px float32) *FloatButtonW {
+	f.right = px
 	if f.pos != nil {
 		f.pos.ln.Pos.Right = px
 	}
@@ -225,6 +246,7 @@ func (f *FloatButtonW) Right(px float32) *FloatButtonW {
 
 // Bottom sets the distance from the bottom window edge.
 func (f *FloatButtonW) Bottom(px float32) *FloatButtonW {
+	f.bottom = px
 	if f.pos != nil {
 		f.pos.ln.Pos.Bottom = px
 	}
@@ -232,7 +254,10 @@ func (f *FloatButtonW) Bottom(px float32) *FloatButtonW {
 }
 
 // Clicked reports activation.
-func (f *FloatButtonW) Clicked() bool { return f.ia.Clicked }
+func (f *FloatButtonW) Clicked() bool {
+	f.c.observeSubtreeInput(f.n, false)
+	return f.ia.Clicked
+}
 
 // ID returns the widget ID.
 func (f *FloatButtonW) ID() ID { return f.n.id }
@@ -308,6 +333,7 @@ type FloatButtonGroupW struct {
 	right   float32
 	bottom  float32
 	st      *floatGroupState
+	holder  *node
 	tip     string
 }
 
@@ -342,7 +368,12 @@ func (g *FloatButtonGroupW) Position(right, bottom float32) *FloatButtonGroupW {
 }
 
 // IsOpen reports whether the members are shown.
-func (g *FloatButtonGroupW) IsOpen() bool { return g.trigger == "" || g.isOpen() }
+func (g *FloatButtonGroupW) IsOpen() bool {
+	if g.holder != nil {
+		g.c.observeSubtreeInput(g.holder, false)
+	}
+	return g.trigger == "" || g.isOpen()
+}
 
 func (g *FloatButtonGroupW) isOpen() bool {
 	if g.open != nil {
@@ -361,6 +392,12 @@ func (g *FloatButtonGroupW) setOpen(v bool) {
 
 // Body builds the members.
 func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
+	c := g.c
+	c.mountClosure(c.cur, c.newID("float-group-scope", ""), func() { g.build(fn) })
+	return g
+}
+
+func (g *FloatButtonGroupW) build(fn func()) {
 	c := g.c
 	tk := &c.ThemeFor(theme.CompFloatButton).Components.FloatButton
 	gid := hashID(c.scope, "float-group")
@@ -433,7 +470,7 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 			}
 		}
 	})
-	_ = holder
+	g.holder = holder
 	if g.trigger == "click" && trigger != nil && trigger.Clicked() {
 		g.setOpen(!g.isOpen())
 	}
@@ -465,7 +502,6 @@ func (g *FloatButtonGroupW) Body(fn func()) *FloatButtonGroupW {
 	if g.trigger == "click" && g.isOpen() && c.PressedOutside(members.id, trig.id) {
 		g.setOpen(false)
 	}
-	return g
 }
 
 // navNonPointer reports whether the activation of id this frame came from
@@ -582,7 +618,7 @@ func (b *BackTopW) Show() *BackTopW {
 			})
 			return
 		}
-		f := FloatButton(c)
+		f := floatButton(c, false)
 		f.glyph = icon.VerticalAlignTop
 		if c.ThemeFor(theme.CompFloatButton).Components.FloatButton.BackTopCaret {
 			f.glyph = icon.CaretUp
