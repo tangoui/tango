@@ -107,7 +107,7 @@ func Watch[T any](c *Context, src Watchable[T], fn func(newV, oldV T))
 // Watchable 只由 *Signal[T]、*Computed[T]（含 Field 返回值）实现，带不导出方法，外部类型不能实现。
 type Watchable[T any] interface {
 	Get(*Context) T
-	watchVersion() uint64
+	watchVersion(*Context) uint64
 }
 ```
 
@@ -160,3 +160,8 @@ type Watchable[T any] interface {
 - 平移不变审计的证明方式（静态扫描 + 随机平移测试的比例）。
 - 圆角覆盖率在各 GPU 后端的实现位置。
 - 文档代码块抽取与编译的实现。
+
+## 9. 追加决定（2026-12-21）
+
+- 5d 提前，与 5a、5c 并行（用户经一页办公试点会话提出：试点 287 处输入组件绑定结构体字段，等 `ui.Field`）。
+- `Runner.Post` 回调后不再整树重建，只请求一帧；回调里的状态变化须通过信号，宿主层变化显式 `Invalidate`。开发版对「回调后无脏作用域」给一次性诊断。放在 5d（计划 `docs/superpowers/plans/2026-12-21-signals-step5d-field-watch.md`）。
