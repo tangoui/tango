@@ -80,7 +80,9 @@ func Calendar(c *Context, val *Signal[time.Time]) *CalendarW {
 	w.th = c.ThemeFor(theme.CompCalendar)
 	w.tk = &w.th.Components.Calendar
 	w.b = c.box("calendar", layout.Column, nil)
-	w.z = dataLazy(c, w.b.n, w.build)
+	w.z = dataLazy(c, w.b.n, func() {
+		c.body(w.b.n, w.build)
+	})
 	return w
 }
 
@@ -195,6 +197,7 @@ func (w *CalendarW) Changed() bool { w.z.run(); return w.changed }
 func (w *CalendarW) PanelChanged() bool { w.z.run(); return w.panelCh }
 
 func (w *CalendarW) build() {
+	w.changed, w.panelCh = false, false
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	outer := w.b
