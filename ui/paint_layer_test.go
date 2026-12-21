@@ -295,3 +295,64 @@ func TestScrollLayerStickyMatchesLegacy(t *testing.T) {
 		t.Fatalf("layers=%d; TableSticky matched legacy=%v", len(active), bytes.Equal(got.Pix, want.Pix))
 	}
 }
+
+type switchableScrollLayerRenderer struct {
+	flattenedTestLayerRenderer
+	enabled bool
+}
+
+func (r *switchableScrollLayerRenderer) SupportsLayers() bool { return r.enabled }
+
+func TestScrollLayerSkipsInkWhenNotPublished(t *testing.T) {
+	renderer := &switchableScrollLayerRenderer{
+		flattenedTestLayerRenderer: flattenedTestLayerRenderer{cpu: paint.NewCPU()},
+	}
+	r := layerWorkRunner(t, 400, renderer)
+	t.Cleanup(r.Close)
+	layers := r.layers()
+	if len(layers) != 1 {
+		t.Fatalf("expected an eligible layer, got %d", len(layers))
+	}
+	id := layers[0].ID
+	if got := len(r.scrollPaint.previous[id].ink); got != 0 {
+		t.Errorf("unpublished layer hashed %d nodes", got)
+	}
+	renderer.enabled = true
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	layers = r.layers()
+	if len(layers) != 1 || len(layers[0].Damage) == 0 {
+		t.Fatal("first published frame requires full layer damage")
+	}
+	view := layers[0].Viewport.Offset(-layers[0].Offset.X, -layers[0].Offset.Y)
+	if got := layers[0].Damage[0]; got != view {
+		t.Fatalf("first published frame damaged %+v, want %+v", got, view)
+	}
+}
+
+func TestScrollLayerUsesFlatOutputWhileWindowRebases(t *testing.T) {
+	renderer := &flattenedTestLayerRenderer{cpu: paint.NewCPU()}
+	r := layerWorkRunner(t, 400, renderer)
+	t.Cleanup(r.Close)
+	layers := r.layers()
+	if len(layers) != 1 || !r.scrollPaint.previous[layers[0].ID].output {
+		t.Fatal("stationary window did not publish its layer")
+	}
+	id := layers[0].ID
+	scroll := r.c.prevScroll[0].s
+	scroll.base.Y = 40
+	scroll.off.Y = 40
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if layer := r.scrollPaint.previous[id]; layer.output || len(layer.ink) != 0 {
+		t.Fatalf("repositioned window published=%v, hashed nodes=%d", layer.output, len(layer.ink))
+	}
+	if err := r.Frame(); err != nil {
+		t.Fatal(err)
+	}
+	if layer := r.scrollPaint.previous[id]; !layer.output || len(layer.Damage) == 0 {
+		t.Fatal("stationary window did not publish a fresh layer")
+	}
+}

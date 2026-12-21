@@ -19,6 +19,7 @@ type scrollLayerInfo struct {
 
 type scrollLayer struct {
 	scrollLayerInfo
+	windowBase         vec64
 	content            geom.Rect
 	clear              color.NRGBA
 	begin, end         int
@@ -121,6 +122,7 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		first:           c.fp.currentLen(),
 		parent:          f.current,
 		shifts:          len(c.shifts),
+		windowBase:      scroll.base,
 	})
 	f.current = i
 	return i
@@ -308,6 +310,11 @@ func (r *Runner) selectRenderLayers() {
 	for i := range layers {
 		layer := &layers[i]
 		layer.output = layer.eligible && (!perKind || kinds.SupportsLayerKind(layer.kind))
+		// The materialized content moved to a different coordinate origin.
+		// Use flat output until two consecutive windows share an origin.
+		if layer.kind == paint.LayerScroll && r.scrollPaint.previous[layer.ID].windowBase != layer.windowBase {
+			layer.output = false
+		}
 	}
 	if !perKind {
 		return
@@ -380,17 +387,15 @@ func (r *Runner) damageScrollLayers() {
 	commands := c.paintCommands(r.list.Ops)
 	for i := range s.frame.layers {
 		layer := &s.frame.layers[i]
-		if !layer.eligible {
+		if !layer.output {
 			continue
 		}
 		old, seen := s.previous[layer.ID]
-		if layer.output {
-			if visible != nil {
-				visible[layer.ID] = struct{}{}
-			}
-			if !seen || !old.output || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
-				s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
-			}
+		if visible != nil {
+			visible[layer.ID] = struct{}{}
+		}
+		if !seen || !old.output || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
+			s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
 		}
 		if layer.animation {
 			continue
@@ -398,7 +403,7 @@ func (r *Runner) damageScrollLayers() {
 		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
 		oldView := old.Viewport.Offset(-old.Offset.X, -old.Offset.Y)
 		common := view.Intersect(oldView)
-		if !seen || old.clear != layer.clear || r.layoutFull || c.fullPaint {
+		if !seen || !old.output || old.clear != layer.clear || r.layoutFull || c.fullPaint {
 			layer.Damage = append(layer.Damage, view)
 			common = geom.Rect{}
 		}
