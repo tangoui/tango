@@ -16,6 +16,12 @@ type collectionFilter[K comparable, V any] struct {
 
 func newFilterProjection[K comparable, V any](src ViewInput[K, V], source *CollectionSource[K, V], pred func(*Graph, K, V) bool, keys *CollectionSource[K, struct{}], member bool) ViewInput[K, V] {
 	_, direct := src.(*CollectionSource[K, V])
+	pinnedSource := func(g *Graph, in viewReader[K, V]) Snapshot[K, V] {
+		if direct {
+			return *in.(*Snapshot[K, V])
+		}
+		return source.View(g)
+	}
 	input := newOperator(src, func() transformer[K, V, K, V] {
 		view := &filterProjection[K, V]{}
 		var sourceCursor *Cursor[K]
@@ -75,7 +81,7 @@ func newFilterProjection[K comparable, V any](src ViewInput[K, V], source *Colle
 				}
 			},
 			build: func(g *Graph, in viewReader[K, V], out *opStore[K, V]) {
-				snapshot := source.View(g)
+				snapshot := pinnedSource(g, in)
 				var blocks []maskBlock
 				if direct {
 					blocks = make([]maskBlock, (snapshot.Len()+63)/64)
@@ -115,7 +121,7 @@ func newFilterProjection[K comparable, V any](src ViewInput[K, V], source *Colle
 				out.projection = view
 			},
 			apply: func(g *Graph, in viewReader[K, V], out *opStore[K, V], edits []Change[K]) {
-				snapshot := source.View(g)
+				snapshot := pinnedSource(g, in)
 				view.in = snapshot
 				structural := edits
 				if !direct {
@@ -138,14 +144,12 @@ func newFilterProjection[K comparable, V any](src ViewInput[K, V], source *Colle
 						if _, ok := in.Get(edit.Key); !ok {
 							deps.forget(g, edit.Key)
 						}
-						at, keep := mask.rank(edit.From)
-						mask.remove(edit.From)
+						at, keep := mask.remove(edit.From)
 						if keep {
 							out.record(Change[K]{Kind: Removed, Key: edit.Key, From: at, To: -1})
 						}
 					case Moved:
-						from, keep := mask.rank(edit.From)
-						mask.remove(edit.From)
+						from, keep := mask.remove(edit.From)
 						to := mask.insert(edit.To, keep)
 						if keep && from != to {
 							out.record(Change[K]{Kind: Moved, Key: edit.Key, From: from, To: to})

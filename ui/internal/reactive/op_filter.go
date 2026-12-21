@@ -90,11 +90,11 @@ func newFilterWithMembership[K comparable, V any](src ViewInput[K, V], pred func
 						if _, ok := in.Get(edit.Key); !ok {
 							deps.forget(g, edit.Key)
 						}
-						if mask.remove(edit.From) {
+						if _, selected := mask.remove(edit.From); selected {
 							out.remove(edit.Key)
 						}
 					case Moved:
-						selected := mask.remove(edit.From)
+						_, selected := mask.remove(edit.From)
 						at := mask.insert(edit.To, selected)
 						if selected {
 							out.move(edit.Key, at)
@@ -245,22 +245,23 @@ func (m *filterMask) insert(at int, selected bool) int {
 	return rank + bits.OnesCount64(low)
 }
 
-func (m *filterMask) remove(at int) bool {
-	i, off, _ := m.locate(at)
+func (m *filterMask) remove(at int) (rank int, selected bool) {
+	i, off, rank := m.locate(at)
 	b := m.tree.nodes[i].item
-	selected := b.bits&(uint64(1)<<off) != 0
+	low := b.bits & (uint64(1)<<off - 1)
+	rank += bits.OnesCount64(low)
+	selected = b.bits&(uint64(1)<<off) != 0
 	if b.size == 1 {
 		t := &m.tree
 		t.detach(t.rank(i))
 		t.nodes[i] = orderRow[maskBlock]{left: t.free}
 		t.free = i
-		return selected
+		return rank, selected
 	}
-	low := b.bits & (uint64(1)<<off - 1)
 	b.bits = low | (b.bits>>(off+1))<<off
 	b.size--
 	m.replace(i, b)
-	return selected
+	return rank, selected
 }
 
 func (m *filterMask) set(at int, selected bool) int {
