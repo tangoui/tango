@@ -77,6 +77,13 @@ Tango 现有三套内置主题：Ant Design（默认、参考实现）、Element
 | 默认切换 | 批 E 通过后才把默认主题切到 Arco（单独提交）；切换后 gallery、`tan init` 生成的项目、站点示例全部通过 |
 | 四项全量、API 金样、三端 vet | 通过 |
 
+### 6.5 默认主题切换
+
+- 「未指定主题」的入口（`ui` 包取默认主题处、`tan init` 各模板、gallery 默认、站点 playground 默认）统一改为 `theme.Arco()`；暗色默认对应 `theme.Arco(theme.Dark())`。
+- 原来依赖默认外观的应用会从 antd 外观变为 Arco：v1.0 更新日志与迁移指南（Signals 5e 的 `site/guide/migrate-v1.md`）写明「要保留原外观，显式使用 `theme.AntDesign()`」。
+- 第 6 步迁移五个应用时，各应用自行决定用哪套主题。
+- `docs/design-baseline.md` 标题与规则 4 相应改写：Arco 为默认外观，antd 6.7 仍是组件语义与 Ant 主题的基线。
+
 ## 7. 已定的决定（主会话）
 
 1. 基线取 React 版 `@arco-design/web-react@2.66.20`（Vue 版只作参考），与 antd 以 React 版为准一致。
@@ -88,13 +95,6 @@ Tango 现有三套内置主题：Ant Design（默认、参考实现）、Element
 7. 图标描边在生成时转填充，不改 `ui/icon` API；只收 outline、fill。
 8. 尺寸映射：Small/Middle/Large = Arco small/default/large；`Compact()` 降一档。
 9. Arco 源码默认值对比度不达标的保留原值并登记，不提亮。
-
-### 6.5 默认主题切换
-
-- 「未指定主题」的入口（`ui` 包取默认主题处、`tan init` 各模板、gallery 默认、站点 playground 默认）统一改为 `theme.Arco()`；暗色默认对应 `theme.Arco(theme.Dark())`。
-- 原来依赖默认外观的应用会从 antd 外观变为 Arco：v1.0 更新日志与迁移指南（Signals 5e 的 `site/guide/migrate-v1.md`）写明「要保留原外观，显式使用 `theme.AntDesign()`」。
-- 第 6 步迁移五个应用时，各应用自行决定用哪套主题。
-- `docs/design-baseline.md` 标题与规则 4 相应改写：Arco 为默认外观，antd 6.7 仍是组件语义与 Ant 主题的基线。
 
 ## 8. 留给构建者的部分
 
