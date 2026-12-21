@@ -156,6 +156,10 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if owner != fn || kind != "splitter-arrow" {
 				return false
 			}
+		case "(*SliderW).handleTip":
+			if !strings.HasPrefix(owner, "(*SliderW).tooltips.func") || kind != "slider-handle" {
+				return false
+			}
 		case "(*StatusBarItemW).buildTip":
 			if owner != fn+"-fm" || kind != "statusbar-item" {
 				return false

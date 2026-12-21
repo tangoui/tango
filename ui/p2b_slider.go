@@ -762,23 +762,27 @@ func (s sliderThumbSem) semantics(n *a11y.Node) {
 
 // tooltips shows the value bubble over active handles.
 func (w *SliderW) tooltips() {
-	c := w.c
 	if w.tipMode < 0 {
 		return
 	}
 	for i := 0; i < w.handles(); i++ {
 		h := w.thumbs[i]
-		show := w.tipMode > 0 || (w.tia[i].Hovered() && w.st.grab < 0) || w.st.grab == i ||
-			(w.st.drag == i && c.Dragging(w.n.id)) || w.tia[i].FocusVisible()
-		if !show {
-			continue
-		}
-		place := Top
-		if w.vertical && w.th.Flavor == theme.Ant {
-			place = InlineEnd // the label side
-		}
-		p2bTip(c, h.id, w.format(w.value(i)), place)
+		w.c.mountClosure(h, hashID(h.id, "slider-tip"), func() { w.handleTip(i) })
 	}
+}
+
+func (w *SliderW) handleTip(i int) {
+	c := w.c
+	show := w.tipMode > 0 || (w.tia[i].Hovered() && w.st.grab < 0) || w.st.grab == i ||
+		(w.st.drag == i && c.Dragging(w.n.id)) || w.tia[i].FocusVisible()
+	if !show {
+		return
+	}
+	place := Top
+	if w.vertical && w.th.Flavor == theme.Ant {
+		place = InlineEnd // the label side
+	}
+	p2bTip(c, w.thumbs[i].id, w.format(w.value(i)), place)
 }
 
 // p2bTip shows a dark value bubble with an arrow next to anchor (slider
