@@ -5,6 +5,10 @@ import (
 	"testing"
 )
 
+func init() {
+	registerPerf(perfFixture{Name: "Watch", Skip: "Registers a frame-end change callback for the current scope."})
+}
+
 func TestWatchSkipsFirst(t *testing.T) {
 	source := NewSignal(1)
 	var calls int
