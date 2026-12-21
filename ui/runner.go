@@ -107,6 +107,9 @@ type Runner struct {
 
 	measureLayout          *int64
 	lastRecordedPaintNodes int
+	paintReuseHistory      [paintReuseWindow]paintReuseSample
+	paintReuseFrames       int
+	consecutiveFullPaint   int
 	observePaintWork       func(start bool)
 	paintNeedsSeed         bool
 	layoutFull             bool
@@ -593,6 +596,8 @@ func (r *Runner) Frame() error {
 	dirty := r.collectDamage(r.renderScale, inferDamage)
 	if c.fullPaint {
 		r.paintBuffer.ops = r.list.Ops
+	} else if c.repaintAll {
+		r.paintBuffer.ops, r.paintBuffer.work = r.list.Ops, r.paintBuffer.ops
 	} else {
 		r.paintBuffer.ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
 		r.list.Ops = r.paintBuffer.ops
@@ -1024,6 +1029,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	r.animationCandidate = false
 	c.fullPaint = r.chooseFullPaint()
 	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
+	c.repaintAll = !c.fullPaint && !c.seedPaint && r.preferFullPaint()
 	r.paintNeedsSeed = c.fullPaint
 	c.beginPaintRectMap()
 	clear(c.nextScrollRows)
@@ -1077,7 +1083,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		c.contentSize.H = max(c.contentSize.H, k.ln.Rect.Bottom()+k.ln.Margin.Bottom)
 	}
 	r.measurePaintWork(true)
-	if !c.fullPaint {
+	if !c.fullPaint && !c.repaintAll {
 		for n := range c.paintDeps {
 			if c.paintVisualChanged(n) {
 				c.markPaintDirty(n)
@@ -1122,6 +1128,7 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 			c.fullPaintObserver = nil
 		}
 	}
+	r.notePaintReuse()
 	if r.measureLayout != nil {
 		*r.measureLayout += layoutNS
 	}
@@ -1143,7 +1150,7 @@ func (r *Runner) layoutStamp() int64 {
 }
 
 func (c *Context) paintChild(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
-	if !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffsetY == nil && n.opacity == 0 {
+	if !c.repaintAll && !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffsetY == nil && n.opacity == 0 {
 		box := n.ln.Rect
 		r := geom.R(box.X+ox, box.Y+oy, box.W, box.H)
 		geometry := paintGeometry{r, clip, c.paintTransform(), c.paintOpacity, layer, true}
@@ -1190,7 +1197,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	paintInputChanged, oldGeometry := n.paintDirty, n.paintGeometry
 	c.updatePaintGeometry(n, r, clip, layer)
-	if c.retainPaintSubtree(l, n) {
+	if !c.repaintAll && c.retainPaintSubtree(l, n) {
 		return
 	}
 	span := c.paintSpanStart()
@@ -1224,9 +1231,13 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
-	last, retained := c.priorPaint(n, l, n.retainedPaint)
-	if !retained && l.IconNote == nil {
-		last, retained = c.priorAnimationPaint(n, r, clip, oldGeometry, paintInputChanged)
+	var last fpNode
+	var retained bool
+	if !c.repaintAll {
+		last, retained = c.priorPaint(n, l, n.retainedPaint)
+		if !retained && l.IconNote == nil {
+			last, retained = c.priorAnimationPaint(n, r, clip, oldGeometry, paintInputChanged)
+		}
 	}
 	fi := c.fpOpen(n, r, clip, c.paintCommandCount(l))
 	if n.opacity > 0 {
@@ -1237,7 +1248,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	if retained {
 		c.appendRetainedPre(l, last)
 	} else {
-		translated = c.reuseTranslatedPaint(n, l, r, false, paintInputChanged)
+		translated = !c.repaintAll && c.reuseTranslatedPaint(n, l, r, false, paintInputChanged)
 		if !translated {
 			c.runPaint(n, l, r, vis)
 		}
@@ -1310,7 +1321,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		if retained {
 			c.appendRetainedOver(l, last)
 		} else {
-			if !c.reuseTranslatedPaint(n, l, r, true, paintInputChanged) {
+			if c.repaintAll || !c.reuseTranslatedPaint(n, l, r, true, paintInputChanged) {
 				c.runPaintOver(n, l, r)
 			}
 		}

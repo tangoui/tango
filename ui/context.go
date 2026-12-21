@@ -316,6 +316,7 @@ type Context struct {
 	paintShadow       paintShadow
 	paintSubtrees     paintSubtrees
 	fullPaint         bool
+	repaintAll        bool
 	fullPaintObserver *reactive.Observer
 	seedPaint         bool
 

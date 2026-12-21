@@ -5,6 +5,51 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 )
 
+const (
+	maxFullPaintNodes = 10
+	maxFullPaintReuse = 20
+	paintReuseWindow  = 8
+)
+
+type paintReuseSample struct {
+	reused, visited int
+}
+
+// Repaint the whole tree with normal fingerprint recording so the next
+// retained frame can use its commands, geometry and interaction output.
+func (r *Runner) preferFullPaint() bool {
+	if r.lastRecordedPaintNodes > maxFullPaintNodes || r.paintReuseFrames < paintReuseWindow ||
+		!r.dmg.started || r.layoutFull || r.list.IconNote != nil ||
+		r.consecutiveFullPaint == paintReuseWindow {
+		return false
+	}
+	var reused, visited int
+	for _, sample := range r.paintReuseHistory {
+		reused += sample.reused
+		visited += sample.visited
+	}
+	return reused*100 <= maxFullPaintReuse*(reused+visited)
+}
+
+func (r *Runner) notePaintReuse() {
+	c := r.c
+	if r.lastRecordedPaintNodes > maxFullPaintNodes {
+		r.paintReuseFrames, r.consecutiveFullPaint = 0, 0
+		return
+	}
+	if c.repaintAll {
+		r.consecutiveFullPaint++
+		return
+	}
+	r.consecutiveFullPaint = 0
+	if r.layoutFull || c.fullPaint || c.seedPaint || r.list.IconNote != nil {
+		return
+	}
+	s := &c.paintSubtrees
+	r.paintReuseHistory[r.paintReuseFrames%paintReuseWindow] = paintReuseSample{s.reused, s.visited}
+	r.paintReuseFrames++
+}
+
 // Full frames can publish a new contiguous list directly. Existing explicit
 // damage users keep their retained baseline for subsequent partial frames.
 func (r *Runner) chooseFullPaint() bool {

@@ -573,7 +573,7 @@ func (c *Context) paintRootChildren(l *paint.List, n *node, ox, oy float32, clip
 func (c *Context) canRetainCulledTail(root *node) bool {
 	s := &c.paintSubtrees
 	prev := &s.previousTail
-	if c.inFullLayoutFrame || s.rootArranged || s.tailDirty || c.keepFocusIn != 0 ||
+	if c.repaintAll || c.inFullLayoutFrame || s.rootArranged || s.tailDirty || c.keepFocusIn != 0 ||
 		len(c.layoutUpdates) != 0 || len(c.layoutAfters) != 0 ||
 		s.owned != s.priorOwned || prev.root != root || prev.first >= prev.count ||
 		prev.count != len(root.kids) || !prev.geometry.equal(root.paintGeometry) {

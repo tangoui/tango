@@ -6,11 +6,73 @@ import (
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 	"github.com/tangoui/tango/ui/layout"
 )
 
 type paintFixedCostWork struct {
 	visited, recordsCopied, indexWrites, inheritanceChecks int
+}
+
+func TestPreferFullPaintAlternation(t *testing.T) {
+	label := NewSignal("first")
+	page := func(c *Context) {
+		Comp(c, func(c *Context, _ struct{}) {
+			Div(c, layout.Size(20, 20)).Bg(color.NRGBA{R: 80, A: 255})
+		}, struct{}{})
+		Comp(c, buildAlternatingPaintLabels, label)
+	}
+	makeRig := func() *damageRig {
+		g := newDamageRig(t, page, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+		t.Cleanup(g.r.Close)
+		g.frame(t)
+		return g
+	}
+	adaptive, reference := makeRig(), makeRig()
+	setLabel := func(frame int) {
+		if frame%2 == 0 {
+			label.Set("second")
+		} else {
+			label.Set("first")
+		}
+	}
+	for frame := range paintReuseWindow {
+		setLabel(frame)
+		adaptive.frame(t)
+		if adaptive.r.c.repaintAll {
+			t.Fatalf("warm-up frame %d repainted the whole tree", frame)
+		}
+	}
+	for frame := range 40 {
+		setLabel(frame)
+		adaptive.frame(t)
+		reference.r.Invalidate()
+		reference.frame(t)
+		got, want := adaptive.r.List().Ops, reference.r.List().Ops
+		if len(got) != len(want) {
+			t.Fatalf("frame %d emitted %d commands, want %d", frame, len(got), len(want))
+		}
+		for i := range got {
+			if !paintstate.EqualOp(got[i], want[i]) {
+				t.Fatalf("frame %d command %d differs from full traversal", frame, i)
+			}
+		}
+		checkPaintFrameMatch(t, frame, adaptive.r, reference.r)
+		full := frame%(paintReuseWindow+1) < paintReuseWindow
+		if got := adaptive.r.c.repaintAll; got != full {
+			t.Fatalf("frame %d repaintAll=%v, want %v", frame, got, full)
+		}
+		if !full && adaptive.r.c.paintSubtrees.reused == 0 {
+			t.Fatalf("probe frame %d had no baseline to reuse", frame)
+		}
+	}
+}
+
+func buildAlternatingPaintLabels(c *Context, label *Signal[string]) {
+	value := label.Get(c)
+	for range maxFullPaintNodes - 2 {
+		Text(c, value).Layout(layout.Size(100, 24))
+	}
 }
 
 func TestPaintFixedCostIndependentOfShell(t *testing.T) {
