@@ -22,7 +22,6 @@ var scaleDebt = map[string]string{
 	"ERDiagram/scroll":      "弹层、展示控件或对话框交互重跑外层作用域，连带重建全部填充节点。",
 	"ProFieldMore/type":     "编辑或分页交互重跑外层作用域，连带重建全部填充节点。",
 	"RowEditorTable/click":  "表格或树交互重跑外层作用域，连带重建全部填充节点。",
-	"TopNavHeader/click":    "控件交互重跑外层作用域，连带重建全部填充节点。",
 	"TreeVirtual/click":     "表格或树交互重跑外层作用域，连带重建全部填充节点。",
 }
 

@@ -51,7 +51,17 @@ func (w *TopNavHeaderW) fromLayout(pl *proLayout) *TopNavHeaderW    { w.pl = pl;
 
 // Show builds the header using ProLayout's existing header implementation.
 func (w *TopNavHeaderW) Show() *TopNavHeaderW {
-	w.c.didShow(w)
+	c := w.c
+	c.didShow(w)
+	if w.pl != nil {
+		w.build()
+	} else {
+		c.mountClosure(c.cur, c.newID("top-nav-header-scope", ""), w.build)
+	}
+	return w
+}
+
+func (w *TopNavHeaderW) build() {
 	c := w.c
 	pl := w.pl
 	if pl == nil {
@@ -84,5 +94,4 @@ func (w *TopNavHeaderW) Show() *TopNavHeaderW {
 	} else {
 		build()
 	}
-	return w
 }
