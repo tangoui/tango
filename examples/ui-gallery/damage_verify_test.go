@@ -18,8 +18,10 @@ import (
 // hintWin is a ui.Window without a screen.
 type hintWin struct{ size geom.Size }
 
-func (w *hintWin) Size() geom.Size              { return w.size }
-func (w *hintWin) Scale() float32               { return 1 }
+func (w *hintWin) Size() geom.Size { return w.size }
+func (w *hintWin) Scale() float32  { return 1 }
+
+// Implement the test window host redraw hook.
 func (w *hintWin) Invalidate()                  {}
 func (w *hintWin) InvalidateAt(time.Time)       {}
 func (w *hintWin) SetCursor(input.Cursor)       {}

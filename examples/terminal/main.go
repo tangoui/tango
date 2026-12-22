@@ -244,11 +244,13 @@ func (a *autoRun) frame(c *ui.Context, cx, cy int) {
 		for _, e := range ev {
 			runner.HandleEvent(e)
 		}
+		// Drive host frames for injected terminal benchmark events.
 		runner.Invalidate()
 	})
 }
 
 // keepFraming schedules the next page build for the terminal benchmark.
+// Drive host frames for injected terminal benchmark events.
 func keepFraming() { runner.Post(runner.Invalidate) }
 
 // benchCat runs cat on a file in the shell and waits for the title the

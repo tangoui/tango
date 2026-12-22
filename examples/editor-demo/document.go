@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/editor"
 	"github.com/tangoui/tango/ui/editor/buffer"
 	"github.com/tangoui/tango/ui/editor/monarch"
@@ -105,15 +106,19 @@ func resolveDiscard(dirty bool, action discardAction) bool {
 }
 
 type documentController struct {
-	registry *monarch.Registry
-	theme    *theme.Theme
-	split    bool
-	wrap     bool
-	session  *documentSession
+	registry     *monarch.Registry
+	theme        *theme.Theme
+	split        bool
+	wrap         bool
+	session      *documentSession
+	unsubscribe  func()
+	current      *ui.Signal[*documentSession]
+	focusRequest *ui.Signal[*editor.State]
+	dirty        *ui.Signal[bool]
 }
 
 func newDocumentController(reg *monarch.Registry, th *theme.Theme, split, wrap bool) *documentController {
-	return &documentController{registry: reg, theme: th, split: split, wrap: wrap}
+	return &documentController{current: ui.NewSignal[*documentSession](nil), focusRequest: ui.NewSignal[*editor.State](nil), dirty: ui.NewSignal(false), registry: reg, theme: th, split: split, wrap: wrap}
 }
 
 func (c *documentController) install(d *documentSession) {
@@ -126,7 +131,16 @@ func (c *documentController) install(d *documentSession) {
 	if second != nil {
 		second.Close()
 	}
+	if c.unsubscribe != nil {
+		c.unsubscribe()
+	}
 	c.session = d
+	c.current.Set(d)
+	c.dirty.Set(d.dirty())
+	c.unsubscribe = d.model.Subscribe(func(editor.ModelChange) {
+		c.dirty.Set(d.dirty())
+		docDirty.Store(d.dirty())
+	})
 	background = newModelHighlight(d.model)
 	st, second = editor.NewView(d.model, c.theme), nil
 	if c.wrap {
@@ -157,14 +171,19 @@ func (c *documentController) save() error {
 	if c.session == nil || c.session.path == "" {
 		return errors.New("editor-demo: document has no path")
 	}
-	return c.session.saveTo(c.session.path)
+	return c.saveAs(c.session.path)
 }
 
 func (c *documentController) saveAs(path string) error {
 	if c.session == nil {
 		return errors.New("editor-demo: no document")
 	}
-	return c.session.saveTo(path)
+	if err := c.session.saveTo(path); err != nil {
+		return err
+	}
+	c.dirty.Set(false)
+	c.current.Notify()
+	return nil
 }
 
 func (c *documentController) title() string {
@@ -215,8 +234,9 @@ func (c *documentController) setTheme(name string) {
 
 func restoreEditorFocus() {
 	focused = false
-	if runner != nil {
-		runner.Invalidate()
+	if documents != nil {
+		documents.focusRequest.Set(active)
+		documents.focusRequest.Notify()
 	}
 }
 
@@ -229,10 +249,7 @@ func restoreEditorFocus() {
 // then the UI thread.
 func postFileAction(fn func()) {
 	if runner != nil {
-		runner.Post(func() {
-			fn()
-			runner.Invalidate()
-		})
+		runner.Post(fn)
 	} else if app != nil {
 		app.Post(fn)
 	}

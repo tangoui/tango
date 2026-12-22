@@ -76,6 +76,7 @@ func attachPanel(app *tango.App, s *tango.Surface, r *ipc.Router) error {
 	var runner *ui.Runner
 	p := &echoPanel{}
 	// Each wake asks for one frame on the UI thread; page drains there.
+	// Wake the host to drain coalesced bridge messages.
 	p.echoes = newCoalescer(func() { app.Post(runner.Invalidate) })
 
 	// A full-window canvas above the page whose transparent pixels let

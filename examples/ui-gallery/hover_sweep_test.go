@@ -187,6 +187,7 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 				}
 				ops := drawingOps(d.Runner().List())
 				pixels := bytes.Clone(d.Image().Pix)
+				// Force a full host frame to compare pixels after hover.
 				d.Runner().Invalidate()
 				d.Frame()
 				list := d.Runner().List()

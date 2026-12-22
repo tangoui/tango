@@ -14,6 +14,7 @@ func click(c *counter, r macoslite.Rect) {
 
 type recorder struct{ invalidations, stops int }
 
+// Record native host redraw requests in the fake canvas.
 func (r *recorder) Invalidate() { r.invalidations++ }
 func (r *recorder) Stop()       { r.stops++ }
 

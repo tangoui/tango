@@ -39,7 +39,6 @@ func (l *Ledger) setupTray(r *ui.Runner) {
 		l.showWindow()
 		r.Post(func() {
 			l.openEditor(Entry{})
-			r.Invalidate()
 		})
 	})
 	m.Separator()

@@ -17,8 +17,8 @@ import (
 func shellDriver(t *testing.T, width float32) *ui.Driver {
 	t.Helper()
 	prev := text.UseSystemEngine(false)
-	shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
-	search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
+	shellUI = shellState{sidebar: ui.NewSignal(true), tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
+	search = searchPanel{open: ui.NewSignal(false), replaceMode: ui.NewSignal(false), status: ui.NewSignal(""), caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 	setupDocument("main.go", "package main\n\nfunc main() {\n    println(\"Hello, Tango\")\n}\n", theme.Base("vs-dark"), false, false)
 	d := ui.NewDriver(page, ui.DriverOptions{Width: width, Height: 640, Accessibility: true})
 	t.Cleanup(func() {
@@ -27,8 +27,8 @@ func shellDriver(t *testing.T, width float32) *ui.Driver {
 		if second != nil {
 			second.Close()
 		}
-		shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
-		search = searchPanel{caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
+		shellUI = shellState{sidebar: ui.NewSignal(true), tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
+		search = searchPanel{open: ui.NewSignal(false), replaceMode: ui.NewSignal(false), status: ui.NewSignal(""), caseSensitive: ui.NewSignal[bool](false), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string]("")}
 		text.UseSystemEngine(prev)
 	})
 	d.Frame()
@@ -74,7 +74,7 @@ func TestShellMenuTogglesWrapAndSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Frame()
-	if shellUI.sidebar {
+	if shellUI.sidebar.Peek() {
 		t.Fatal("sidebar toggle did not collapse")
 	}
 }

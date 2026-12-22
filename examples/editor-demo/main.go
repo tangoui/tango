@@ -72,7 +72,7 @@ var (
 	paletteCommand  = ui.NewSignal[string]("")
 	pendingCommand  string
 	languageOptions []ui.Option
-	search          = searchPanel{query: ui.NewSignal[string](""), replacement: ui.NewSignal[string](""), caseSensitive: ui.NewSignal[bool](false)}
+	search          = searchPanel{open: ui.NewSignal(false), replaceMode: ui.NewSignal(false), status: ui.NewSignal(""), query: ui.NewSignal[string](""), replacement: ui.NewSignal[string](""), caseSensitive: ui.NewSignal[bool](false)}
 	background      *modelHighlight
 	documents       *documentController
 	surface         *tango.Surface
@@ -351,6 +351,10 @@ func diffStatus() string {
 }
 
 func page(c *ui.Context) {
+	if documents != nil {
+		documents.current.Get(c)
+		documents.focusRequest.Get(c)
+	}
 	defer syncTitle()
 	defer publishDirty()
 	if st == nil {
@@ -362,7 +366,14 @@ func page(c *ui.Context) {
 			return
 		}
 		renderShell(c)
-		paletteWasOpen := paletteOpen.Get(c)
+		ui.Watch(c, paletteOpen, func(open, wasOpen bool) {
+			if wasOpen && !open && pendingCommand == "" {
+				if paletteTarget != nil {
+					active = paletteTarget
+				}
+				restoreEditorFocus()
+			}
+		})
 		ui.Modal(c, paletteOpen, "Editor commands").Width(min(720, c.Size().W-32)).NoFooter().Body(func() {
 			ui.Select(c, paletteCommand, commandOptions()).Searchable().Width(min(650, c.Size().W-80)).A11yLabel("Registered editor commands")
 			if ui.Button(c, "Execute").Disabled(paletteCommand.Get(c) == "").Clicked() {
@@ -371,13 +382,6 @@ func page(c *ui.Context) {
 			}
 			ui.Text(c, "Commands without arguments only; preconditions/read-only rules still apply.")
 		})
-		if paletteWasOpen && !paletteOpen.Peek() && pendingCommand == "" {
-			if paletteTarget != nil {
-				active = paletteTarget
-			}
-			restoreEditorFocus()
-			ui.Invalidate(c.Window())
-		}
 	})
 	if auto != nil && diffState == nil {
 		auto.frame(c)
@@ -488,6 +492,7 @@ func (a *autoRun) frame(c *ui.Context) {
 		for _, e := range ev {
 			runner.HandleEvent(e)
 		}
+		// Request host frames for injected input and external diff highlighting.
 		runner.Invalidate()
 	})
 }
@@ -659,6 +664,7 @@ func main() {
 		if diffOrigHL != nil {
 			orig := diffOrigHL
 			orig.SetNotify(func() {
+				// Request host frames for injected input and external diff highlighting.
 				r.Post(r.Invalidate)
 			})
 		}

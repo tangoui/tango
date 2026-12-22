@@ -68,7 +68,7 @@ func init() {
 				{Key: "more", Label: "More", Icon: icon.Setting, Children: []ui.MenuItem{{Key: "x", Label: "Export"}}},
 				{Key: "del", Label: "Delete", Icon: icon.Delete, Danger: true},
 			}
-			gallery.Demo(c, "勾选与单选项（shadcn CheckboxItem / RadioGroup）", "Check(key, &on)、Radio(&value, keys...)；HideOnClick(false) 选后不关；PopupRender 在菜单下方加内容。", func() {
+			gallery.Demo(c, "勾选与单选项（shadcn CheckboxItem / RadioGroup）", "Check(key, on)、Radio(value, keys...)；HideOnClick(false) 选后不关；PopupRender 在菜单下方加内容。", func() {
 				row(c, func() {
 					ui.Dropdown(c, items).Trigger(ui.TriggerClick).Check("bold", b3iBold).Radio(b3iAlign, "left", "right").HideOnClick(false).
 						PopupRender(func(menu func()) {

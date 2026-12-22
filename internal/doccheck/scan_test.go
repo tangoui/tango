@@ -13,13 +13,27 @@ import (
 
 // Explanations for host-level invalidations and external wakeups.
 var invalidateAllowed = map[string]string{
-	"skills/tango/references/ui-native.md": "Explains the explicit host-level rebuild API.",
-	"skills/tango/references/pitfalls.md":  "Explains the explicit host-level rebuild API.",
-	"site/guide/ui.md":                     "Describes an explicit host-level change.",
-	"site/en/guide/ui.md":                  "Describes an explicit host-level change.",
-	"site/guide/migrate-v1.md":             "Shows an explicit host-level change from Runner.Post.",
-	"site/en/guide/migrate-v1.md":          "Shows an explicit host-level change from Runner.Post.",
-	"site/tools/playground/main_js.go":     "Browser host surface requests frames for native host events.",
+	"examples/duplex/panel.go":                   "Wake the host to drain coalesced bridge messages.",
+	"examples/editor-demo/lifecycle_test.go":     "Flush the fake host canvas for the initial frame.",
+	"examples/editor-demo/main.go":               "Request host frames for injected input and external diff highlighting.",
+	"examples/editor-demo/highlight.go":          "Wake the editor after the background highlighter finishes.",
+	"examples/inputmethod/candidates.go":         "Redraw the native candidate panel after the host shows it.",
+	"examples/inputmethod/about.go":              "Redraw the native about panel after the host shows it.",
+	"examples/macoslite-counter/main.go":         "The macoslite canvas uses a native host redraw callback.",
+	"examples/macoslite-counter/counter_test.go": "Record native host redraw requests in the fake canvas.",
+	"examples/terminal/main.go":                  "Drive host frames for injected terminal benchmark events.",
+	"examples/ui-gallery/closure_scope_test.go":  "Force a host rebuild for comparison with retained scopes.",
+	"examples/ui-gallery/hover_sweep_test.go":    "Force a full host frame to compare pixels after hover.",
+	"examples/ui-gallery/damage_verify_test.go":  "Implement the test window host redraw hook.",
+	"examples/webview-embed/smoke.go":            "Wake the host after the smoke driver injects WebView actions.",
+	"examples/webview-overlay/main.go":           "Rebuild after the host changes native WebView layer order.",
+	"skills/tango/references/ui-native.md":       "Explains the explicit host-level rebuild API.",
+	"skills/tango/references/pitfalls.md":        "Explains the explicit host-level rebuild API.",
+	"site/guide/ui.md":                           "Describes an explicit host-level change.",
+	"site/en/guide/ui.md":                        "Describes an explicit host-level change.",
+	"site/guide/migrate-v1.md":                   "Shows an explicit host-level change from Runner.Post.",
+	"site/en/guide/migrate-v1.md":                "Shows an explicit host-level change from Runner.Post.",
+	"site/tools/playground/main_js.go":           "Browser host surface requests frames for native host events.",
 }
 
 var removedPatterns = []struct {

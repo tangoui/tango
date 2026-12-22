@@ -43,12 +43,12 @@ var (
 	wifi        = ui.NewSignal[bool](true)
 	bt          = ui.NewSignal[bool](false)
 	dark        = false
-	taps        int
+	taps        = ui.NewSignal(0)
 	logged      bool
 	firstFrame  = make(chan struct{})         // closed with the first frame's log line
 	qty         = ui.NewSignal[float64](1.0)  // settings page stepper
 	volume      = ui.NewSignal[float64](50.0) // settings page slider
-	memWarnings int                           // EventMemoryWarning count
+	memWarnings = ui.NewSignal(0)             // EventMemoryWarning count
 )
 
 func main() {
@@ -59,9 +59,8 @@ func main() {
 		// memWarnings is page state, owned by the window's UI thread.
 		if runner != nil {
 			runner.Post(func() {
-				memWarnings++
-				runner.Invalidate()
-				log.Printf("mobile-ui: memory warning #%d", memWarnings)
+				memWarnings.Update(func(n int) int { return n + 1 })
+				log.Printf("mobile-ui: memory warning #%d", memWarnings.Peek())
 			})
 		}
 	})
@@ -145,9 +144,9 @@ func listPage(c *ui.Context) {
 			mobile.Cell(c, "蜂窝网络").Icon(icon.Bell).Extra("已开启").Arrow()
 		})
 		mobile.List(c, "触摸").Body(func() {
-			if mobile.Cell(c, "点我计数").Desc("每次点按加一").Extra(fmt.Sprint(taps)).Clickable().Clicked() {
-				taps++
-				log.Printf("mobile-ui: tap #%d", taps)
+			if mobile.Cell(c, "点我计数").Desc("每次点按加一").Extra(fmt.Sprint(taps.Get(c))).Clickable().Clicked() {
+				taps.Update(func(n int) int { return n + 1 })
+				log.Printf("mobile-ui: tap #%d", taps.Peek())
 			}
 			for i := 1; i <= 12; i++ {
 				mobile.Cell(c, fmt.Sprintf("第 %d 行 · Row %d", i, i)).Desc("向上滑动以滚动列表").Arrow()
@@ -155,8 +154,8 @@ func listPage(c *ui.Context) {
 		})
 		ui.Column(c, func() {
 			if mobile.Button(c, "按钮 Button").Primary().Block().Clicked() {
-				taps++
-				log.Printf("mobile-ui: button tap #%d", taps)
+				taps.Update(func(n int) int { return n + 1 })
+				log.Printf("mobile-ui: button tap #%d", taps.Peek())
 			}
 		}, layout.PadVH(16, 16))
 		overlayRows(c) // overlays.go

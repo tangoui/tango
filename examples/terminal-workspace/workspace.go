@@ -3,10 +3,11 @@ package main
 import (
 	"errors"
 	"fmt"
-	"github.com/tangoui/tango/ui"
 	"log"
+	"slices"
 	"sync"
 
+	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/terminal"
 )
 
@@ -94,19 +95,25 @@ func removePane(n *splitNode, id string) *splitNode {
 }
 
 type terminalTab struct {
-	id, name, activePaneID string
-	root                   *splitNode
-	layoutVersion          uint64
+	id, name      string
+	activePaneID  *ui.Signal[string]
+	root          *splitNode
+	layoutVersion *ui.Signal[uint64]
 }
 
 func (t *terminalTab) panes() []*session { return t.root.panes() }
 
 type workspace struct {
 	tabs        []*terminalTab
+	tabList     *ui.Signal[[]*terminalTab]
 	activeTabID *ui.Signal[string]
 	next        int
 	shellNumber int
 	openSession func(id string) (*session, error)
+}
+
+func (w *workspace) publishTabs() {
+	w.tabList.Set(slices.Clone(w.tabs))
 }
 
 func (w *workspace) nextID(prefix string) string {
@@ -125,7 +132,7 @@ func (w *workspace) activeTab() *terminalTab {
 
 func (w *workspace) activeSession() *session {
 	if tab := w.activeTab(); tab != nil {
-		if n := tab.root.find(tab.activePaneID); n != nil {
+		if n := tab.root.find(tab.activePaneID.Peek()); n != nil {
 			return n.pane
 		}
 	}
@@ -156,17 +163,20 @@ func (w *workspace) newTab() error {
 	if len(w.tabs) >= maxTabs {
 		return fmt.Errorf("maximum %d tabs reached", maxTabs)
 	}
+	if w.tabList == nil {
+		w.tabList = ui.NewSignal([]*terminalTab(nil))
+	}
+	if w.activeTabID == nil {
+		w.activeTabID = ui.NewSignal("")
+	}
 	s, err := w.open()
 	if err != nil {
 		return err
 	}
-	tab := &terminalTab{id: w.nextID("tab"), name: s.name, activePaneID: s.id, root: &splitNode{id: s.id, pane: s}}
+	tab := &terminalTab{id: w.nextID("tab"), name: s.name, activePaneID: ui.NewSignal(s.id), layoutVersion: ui.NewSignal(uint64(0)), root: &splitNode{id: s.id, pane: s}}
 	w.tabs = append(w.tabs, tab)
-	if w.activeTabID == nil {
-		w.activeTabID = ui.NewSignal(tab.id)
-	} else {
-		w.activeTabID.Set(tab.id)
-	}
+	w.publishTabs()
+	w.activeTabID.Set(tab.id)
 	return nil
 }
 
@@ -178,7 +188,7 @@ func (w *workspace) split(axis splitAxis) error {
 	if len(tab.panes()) >= maxPanes {
 		return fmt.Errorf("maximum %d panes per tab reached", maxPanes)
 	}
-	n := tab.root.find(tab.activePaneID)
+	n := tab.root.find(tab.activePaneID.Peek())
 	if n == nil {
 		return errors.New("no active pane to split")
 	}
@@ -188,8 +198,8 @@ func (w *workspace) split(axis splitAxis) error {
 	}
 	old := *n
 	*n = splitNode{id: w.nextID("split"), axis: axis, ratio: 0.5, first: &old, second: &splitNode{id: s.id, pane: s}}
-	tab.layoutVersion++
-	tab.activePaneID = s.id
+	tab.layoutVersion.Update(func(n uint64) uint64 { return n + 1 })
+	tab.activePaneID.Set(s.id)
 	return nil
 }
 
@@ -216,8 +226,8 @@ func (w *workspace) cyclePane() {
 	if tab := w.activeTab(); tab != nil {
 		panes := tab.panes()
 		for i, pane := range panes {
-			if pane.id == tab.activePaneID {
-				tab.activePaneID = panes[(i+1)%len(panes)].id
+			if pane.id == tab.activePaneID.Peek() {
+				tab.activePaneID.Set(panes[(i+1)%len(panes)].id)
 				return
 			}
 		}
@@ -235,13 +245,13 @@ func (w *workspace) closePane() {
 		return
 	}
 	for i, pane := range panes {
-		if pane.id != tab.activePaneID {
+		if pane.id != tab.activePaneID.Peek() {
 			continue
 		}
 		tab.root = removePane(tab.root, pane.id)
-		tab.layoutVersion++
+		tab.layoutVersion.Update(func(n uint64) uint64 { return n + 1 })
 		remaining := tab.panes()
-		tab.activePaneID = remaining[min(i, len(remaining)-1)].id
+		tab.activePaneID.Set(remaining[min(i, len(remaining)-1)].id)
 		pane.close()
 		return
 	}
@@ -253,6 +263,7 @@ func (w *workspace) closeTab(id string) {
 			continue
 		}
 		w.tabs = append(w.tabs[:i:i], w.tabs[i+1:]...)
+		w.publishTabs()
 		if w.activeTabID.Peek() == id {
 			w.activeTabID.Set("")
 			if len(w.tabs) > 0 {

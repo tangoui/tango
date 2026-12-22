@@ -72,7 +72,7 @@ func TestFindMatchCaseInsensitive(t *testing.T) {
 func TestPreviousSearchMovesPastCurrentSelection(t *testing.T) {
 	v := editor.NewState("one two one", "sample.txt", theme.Base("vs"))
 	defer v.Close()
-	p := searchPanel{query: ui.NewSignal[string]("one"), caseSensitive: ui.NewSignal[bool](true), replacement: ui.NewSignal[string]("")}
+	p := searchPanel{open: ui.NewSignal(false), replaceMode: ui.NewSignal(false), status: ui.NewSignal(""), query: ui.NewSignal[string]("one"), caseSensitive: ui.NewSignal[bool](true), replacement: ui.NewSignal[string]("")}
 	v.SetSelections([]editor.Selection{{Anchor: 8, Head: 11}})
 	p.find(v, false)
 	if sel := v.Primary(); sel.Anchor != 0 || sel.Head != 3 {
@@ -83,10 +83,10 @@ func TestPreviousSearchMovesPastCurrentSelection(t *testing.T) {
 func TestReplaceMissingReportsNoMatches(t *testing.T) {
 	v := editor.NewState("hello", "sample.txt", theme.Base("vs"))
 	defer v.Close()
-	p := searchPanel{query: ui.NewSignal[string]("absent"), replacement: ui.NewSignal[string]("new"), caseSensitive: ui.NewSignal[bool](false)}
+	p := searchPanel{open: ui.NewSignal(false), replaceMode: ui.NewSignal(false), status: ui.NewSignal(""), query: ui.NewSignal[string]("absent"), replacement: ui.NewSignal[string]("new"), caseSensitive: ui.NewSignal[bool](false)}
 	p.replace(v)
-	if p.status != "No matches" {
-		t.Fatalf("status=%q", p.status)
+	if p.status.Peek() != "No matches" {
+		t.Fatalf("status=%q", p.status.Peek())
 	}
 }
 
@@ -121,7 +121,7 @@ func TestSearchPanelIsInlineAndRestoresEditorFocus(t *testing.T) {
 	}
 	d.Frame()
 	d.Frame()
-	if search.open {
+	if search.open.Peek() {
 		t.Fatal("search did not close")
 	}
 	if n := d.A11yFocused(); n == nil || n.Name != "main.go" {
@@ -148,7 +148,7 @@ func TestInlineReplaceWorksWithoutCoveringEditor(t *testing.T) {
 	}
 	d.Key(input.KeyEscape, 0)
 	d.Frame()
-	if search.open {
+	if search.open.Peek() {
 		t.Fatal("Escape did not close inline search")
 	}
 }

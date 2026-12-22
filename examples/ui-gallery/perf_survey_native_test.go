@@ -109,8 +109,8 @@ func surveyNativeChild() {
 	app := tango.New(tango.Options{Name: "Tango performance survey", ID: "dev.tango.perfsurvey", StartAccessory: true})
 	var runner *ui.Runner
 	var surface *tango.Surface
-	var populated bool
-	var activity int
+	populated := ui.NewSignal(false)
+	activity := ui.NewSignal(0)
 	var presented bool
 	var ended bool
 	sample := func(stage string) {
@@ -132,8 +132,7 @@ func surveyNativeChild() {
 				fmt.Printf("NATIVE_PRESENT unix_ns=%d\n", p.ReturnedAt.UnixNano())
 				after(func() {
 					sample("idle")
-					populated = true
-					runner.Invalidate()
+					populated.Set(true)
 					after(func() {
 						sample("list100k")
 						afterActivity := func() {
@@ -146,16 +145,16 @@ func surveyNativeChild() {
 								app.Quit()
 							})
 						}
-						surveyWindowActivity(app, runner, &activity, afterActivity)
+						surveyWindowActivity(app, runner, activity, afterActivity)
 					})
 				})
 			},
 		}, func(c *ui.Context) {
-			if !populated {
+			if !populated.Get(c) {
 				dashboard(c)
 				return
 			}
-			ui.Text(c, fmt.Sprintf("更新 %d", activity))
+			ui.Text(c, fmt.Sprintf("更新 %d", activity.Get(c)))
 			ui.VirtualList(c, 100000, 26, func(i int) {
 				ui.Text(c, fmt.Sprintf("项目 %d  ·  Row with mixed text", i))
 			}, layout.W(950)).Height(660)
@@ -181,13 +180,12 @@ func surveyNativeChild() {
 
 // Keep the default native window changing until its normal sustained-frame
 // promotion runs. The probe sends no platform input or focus events.
-func surveyWindowActivity(app *tango.App, runner *ui.Runner, activity *int, done func()) {
-	if uihost.Renderer(runner) != "native" || *activity == 90 {
+func surveyWindowActivity(app *tango.App, runner *ui.Runner, activity *ui.Signal[int], done func()) {
+	if uihost.Renderer(runner) != "native" || activity.Peek() == 90 {
 		done()
 		return
 	}
-	*activity += 1
-	runner.Invalidate()
+	activity.Update(func(n int) int { return n + 1 })
 	time.AfterFunc(time.Second/60, func() {
 		app.Post(func() { surveyWindowActivity(app, runner, activity, done) })
 	})

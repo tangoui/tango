@@ -29,7 +29,7 @@ var (
 func overlayRows(c *ui.Context) {
 	mobile.List(c, "浮层 Overlay（返回键关闭最上层）").Body(func() {
 		mobile.Cell(c, "返回键拦截 WantBack").Extra(onOff(c.WantBack()))
-		mobile.Cell(c, "内存警告 EventMemoryWarning").Extra(fmt.Sprint(memWarnings))
+		mobile.Cell(c, "内存警告 EventMemoryWarning").Extra(fmt.Sprint(memWarnings.Get(c)))
 		if mobile.Cell(c, "弹出层 Popup").Icon(icon.Appstore).Arrow().Clickable().Clicked() {
 			popupOpen.Set(true)
 			log.Printf("mobile-ui: popup open")

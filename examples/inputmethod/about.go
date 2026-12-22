@@ -107,6 +107,7 @@ func (a *aboutCard) show() {
 	}
 	a.surface.SetBounds(aboutBounds(320, 120, display.WorkArea))
 	a.surface.Show()
+	// Redraw the native about panel after the host shows it.
 	a.runner.Invalidate()
 	a.hideAt = time.Now().Add(aboutVisibleFor)
 	time.AfterFunc(aboutVisibleFor, func() {

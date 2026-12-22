@@ -37,6 +37,7 @@ func onUI(fn func()) {
 func changePageState(fn func()) {
 	onUI(func() {
 		fn()
+		// Wake the host after the smoke driver injects WebView actions.
 		runner.Invalidate()
 	})
 }
@@ -120,7 +121,7 @@ func runSmoke() {
 
 	// Messages both ways.
 	onUI(func() { mainWeb.Surface().Eval(`document.getElementById('btn').click()`) })
-	check("page-to-go", waitFor(3*time.Second, func() bool { return pageClicks == 1 }), "page button click reached Go")
+	check("page-to-go", waitFor(3*time.Second, func() bool { return pageClicks.Peek() == 1 }), "page button click reached Go")
 
 	// Scroll the list: the inline WebView moves and is clipped.
 	changePageState(func() { scrollReq = 520 })
@@ -157,7 +158,7 @@ func runSmoke() {
 	changePageState(func() { focusReq = menuID })
 	time.Sleep(200 * time.Millisecond)
 	key(input.KeyTab, 0)
-	check("tab-into-page", waitFor(3*time.Second, func() bool { return pageFocus == "btn" }), "page focused its first element: "+pageFocus)
+	check("tab-into-page", waitFor(3*time.Second, func() bool { return pageFocus.Peek() == "btn" }), "page focused its first element: "+pageFocus.Peek())
 	// ... and Tab after the last field comes back to the UI, after the box.
 	onUI(func() {
 		mainWeb.Surface().Eval(`document.getElementById('second').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))`)

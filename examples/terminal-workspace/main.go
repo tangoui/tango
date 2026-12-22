@@ -44,7 +44,7 @@ func main() {
 	}
 	quitOnClose := true
 	app := tango.New(tango.Options{Name: windowTitle, ID: "dev.tango.terminal.workspace", QuitOnLastClose: &quitOnClose})
-	a := &terminalApp{dark: !*light, fontSize: 13, focusPending: true}
+	a := &terminalApp{dark: ui.NewSignal(!*light), fontSize: ui.NewSignal(float32(13)), err: ui.NewSignal(""), focusPending: true}
 	// The open sessions, so that closing the window can end them from the
 	// main thread without touching the workspace, which belongs to the
 	// window's UI thread. A session leaves the set when it closes
@@ -90,7 +90,6 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		a.invalidate = runner.Invalidate
 		surface.OnClosed(closeSessions)
 		registerShortcuts(surface, runner, a)
 		if *quitAfter > 0 {
@@ -121,9 +120,9 @@ func registerShortcuts(surface *tango.Surface, runner *ui.Runner, a *terminalApp
 		{"CmdOrCtrl+Alt+D", func() { a.action(func() error { return a.workspace.split(splitDown) }) }},
 		{"CmdOrCtrl+Shift+W", func() { a.changed(a.workspace.closePane) }},
 		{"Ctrl+Shift+Right", func() { a.changed(a.workspace.cyclePane) }},
-		{"CmdOrCtrl+=", func() { a.changed(func() { a.fontSize = min(24, a.fontSize+1) }) }},
-		{"CmdOrCtrl+-", func() { a.changed(func() { a.fontSize = max(10, a.fontSize-1) }) }},
-		{"CmdOrCtrl+0", func() { a.changed(func() { a.fontSize = 13 }) }},
+		{"CmdOrCtrl+=", func() { a.changed(func() { a.fontSize.Update(func(v float32) float32 { return min(24, v+1) }) }) }},
+		{"CmdOrCtrl+-", func() { a.changed(func() { a.fontSize.Update(func(v float32) float32 { return max(10, v-1) }) }) }},
+		{"CmdOrCtrl+0", func() { a.changed(func() { a.fontSize.Set(13) }) }},
 	}
 	for _, binding := range bindings {
 		run := binding.run

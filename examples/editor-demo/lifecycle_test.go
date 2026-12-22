@@ -157,6 +157,7 @@ func openEditorWindow(t *testing.T, a *tango.App, fb *fake.Backend) *tango.Surfa
 		t.Fatal(err)
 	}
 	cv := fb.Canvas(sf.ID())
+	// Flush the fake host canvas for the initial frame.
 	cv.Invalidate()
 	cv.FlushFrame()
 	tango.Await(a, func() bool { return true })

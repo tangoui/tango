@@ -166,7 +166,7 @@ func init() {
 
 	gallery.Register(gallery.Page{Name: "TooltipAlign", Parent: "Tooltip", Title: "Tooltip 受控、禁用与延迟", Group: gallery.Display, Order: 1,
 		Render: func(c *ui.Context) {
-			gallery.Demo(c, "受控与延迟", "Open(&v) 受控显示；延迟默认随主题（antd 0.1s/0.1s、Element 0/0.2s、shadcn 0/0）。", func() {
+			gallery.Demo(c, "受控与延迟", "Open(v) 受控显示；延迟默认随主题（antd 0.1s/0.1s、Element 0/0.2s、shadcn 0/0）。", func() {
 				ui.Column(c, func() {
 					ui.Tooltip(c, "受控提示", func() { ui.Button(c, "受控显示") }).Open(b2gTipOpen)
 				}, layout.Pad(40))

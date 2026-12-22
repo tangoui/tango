@@ -77,11 +77,12 @@ type Ledger struct {
 	editCat  *ui.Signal[string]
 	editNote *ui.Signal[string]
 
-	notice func(c *ui.Context) // a message to show on the next frame
+	notice *ui.Signal[func(*ui.Context)] // a message to show on the next frame
 }
 
 func newLedger(s *Store) *Ledger {
 	l := &Ledger{store: s, kind: ui.NewSignal[string]("全部"), page: ui.NewSignal[int](1), size: ui.NewSignal[int](10), month: ui.NewSignal[string](allMonths), editNote: ui.NewSignal[string](""), search: ui.NewSignal[string](""), editDate: ui.NewSignal[time.Time](*new(time.Time)), editKind: ui.NewSignal[string](""), editAmt: ui.NewSignal[float64](0), amtEmpty: ui.NewSignal[bool](false), editCat: ui.NewSignal[string](""), editing: ui.NewSignal[bool](false)}
+	l.notice = ui.NewSignal[func(*ui.Context)](nil)
 	l.focusSearch = ui.NewSignal(false)
 	if ms := s.Months(); len(ms) > 0 {
 		l.month.Set(ms[0])
@@ -145,9 +146,9 @@ func (l *Ledger) changed(err error, c *ui.Context, ok string) {
 }
 
 func (l *Ledger) Page(c *ui.Context) {
-	if l.notice != nil {
-		l.notice(c)
-		l.notice = nil
+	if show := l.notice.Get(c); show != nil {
+		show(c)
+		l.notice.Set(nil)
 	}
 	ui.Scroll(c, func() {
 		ui.Column(c, func() {
@@ -460,14 +461,13 @@ func (l *Ledger) export(c *ui.Context) {
 			err = writeCSVFile(path, entries)
 		}
 		l.runner.Post(func() {
-			l.notice = func(c *ui.Context) {
+			l.notice.Set(func(c *ui.Context) {
 				if err != nil {
 					ui.Message(c, "error", "导出失败："+err.Error())
 				} else {
 					ui.Message(c, "success", fmt.Sprintf("已导出 %d 条到 %s", len(entries), filepath.Base(path)))
 				}
-			}
-			l.runner.Invalidate()
+			})
 		})
 	}()
 }

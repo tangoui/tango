@@ -87,6 +87,7 @@ func (w *candidateWindow) show(s *ime.Session, caret tango.Rect, words []string)
 	w.current = &candidateList{session: s, words: words}
 	w.surface.SetBounds(bounds)
 	w.surface.Show()
+	// Redraw the native candidate panel after the host shows it.
 	w.runner.Invalidate()
 }
 
@@ -112,6 +113,7 @@ func (w *candidateWindow) warm() (done func()) {
 	w.surface.SetBounds(tango.Rect{X: -32000, Y: -32000, Width: int(math.Ceil(float64(width))), Height: height})
 	w.surface.Show()
 	if w.runner != nil {
+		// Redraw the native candidate panel after the host shows it.
 		w.runner.Invalidate()
 	}
 	return func() {

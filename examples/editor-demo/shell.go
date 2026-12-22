@@ -16,7 +16,7 @@ import (
 // The shell borrows the IDE layout; every control and visual token is Tango's
 // existing Ant Design UI. Presentation state never owns document text.
 type shellState struct {
-	sidebar        bool
+	sidebar        *ui.Signal[bool]
 	explorer       fileExplorer
 	sidebarRatio   float32
 	narrow         bool
@@ -28,7 +28,7 @@ type shellState struct {
 	themeName      string
 }
 
-var shellUI = shellState{sidebar: true, tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
+var shellUI = shellState{sidebar: ui.NewSignal(true), tab: ui.NewSignal[string]("document"), details: ui.NewSignal[bool](false), sidebarOverlay: ui.NewSignal[bool](false), settings: ui.NewSignal[bool](false)}
 
 func (s *shellState) theme(name string) *uitheme.Theme {
 	if s.palette == nil || s.themeName != name {
@@ -55,7 +55,6 @@ func renderShell(c *ui.Context) {
 		bar := ui.TitleBar(c).Menu(func() {
 			if key := ui.Menubar(c, shellMenus()).A11yLabel("Editor menu").Clicked(); key != "" {
 				runShellAction(key)
-				ui.Invalidate(c.Window())
 			}
 		})
 		if frame, ok := c.Window().(ui.WindowFrame); ok {
@@ -76,26 +75,25 @@ func renderShell(c *ui.Context) {
 			if c.Size().W < 850 {
 				shellIcon(c, icon.Search, "Command Palette", func() { runShellAction("palette") })
 			}
-			shellIcon(c, icon.PanelLeft, "Toggle sidebar", func() { runShellAction("sidebar"); ui.Invalidate(c.Window()) })
+			shellIcon(c, icon.PanelLeft, "Toggle sidebar", func() { runShellAction("sidebar") })
 		}).Action()
 
 		ui.Row(c, func() {
 			ui.Column(c, func() {
 				col := th.TextTertiary
-				if shellUI.sidebar && !shellUI.narrow || shellUI.sidebarOverlay.Get(c) {
+				if shellUI.sidebar.Get(c) && !shellUI.narrow || shellUI.sidebarOverlay.Get(c) {
 					col = th.Primary.Base
 				}
 				ui.Tooltip(c, "Toggle sidebar", func() {
 					if ui.IconButton(c, icon.PanelLeft, "Toggle sidebar").Size(th.ControlHeight, th.FontSizeLG).Color(col).Clicked() {
 						runShellAction("sidebar")
-						ui.Invalidate(c.Window())
 					}
 				})
 				shellIcon(c, icon.Search, "Find in document", func() { runShellAction("find") })
 				ui.Spacer(c)
 				shellIcon(c, icon.Setting, "Editor settings", func() { runShellAction("settings") })
 			}, layout.W(th.ControlHeight+th.PaddingXS*2), layout.Pad(th.PaddingXS), layout.Gap(th.PaddingSM), layout.MinH(0)).Bg(th.BgContainer)
-			if shellUI.sidebar && !shellUI.narrow {
+			if shellUI.sidebar.Get(c) && !shellUI.narrow {
 				ratio := shellUI.sidebarRatio
 				if ratio <= 0 {
 					ratio = 0.22
@@ -113,7 +111,6 @@ func renderShell(c *ui.Context) {
 			} else {
 				renderDocumentWorkspace(c)
 			}
-
 		}, layout.Grow(1), layout.MinW(0), layout.MinH(0))
 		renderStatusBar(c)
 	}, layout.Fill()).Bg(th.BgLayout)
@@ -174,7 +171,7 @@ func runShellAction(key string) {
 		if shellUI.narrow {
 			shellUI.sidebarOverlay.Set(!shellUI.sidebarOverlay.Peek())
 		} else {
-			shellUI.sidebar = !shellUI.sidebar
+			shellUI.sidebar.Set(!shellUI.sidebar.Peek())
 		}
 		restoreEditorFocus()
 	case "split":
@@ -225,17 +222,14 @@ func renderEditorOptions(c *ui.Context, width float32) {
 	name := ui.UseSignal[string](c, documents.theme.BaseName())
 	if ui.Select(c, name, themeOptions).Width(width).A11yLabel("Editor theme").Changed() {
 		documents.setTheme(name.Get(c))
-		ui.Invalidate(c.Window())
 	}
 	split := ui.UseSignal[bool](c, documents.split)
 	if ui.Checkbox(c, "Split view", split).Changed() {
 		documents.setSplit(split.Get(c))
-		ui.Invalidate(c.Window())
 	}
 	wrap := ui.UseSignal[bool](c, documents.wrap)
 	if ui.Checkbox(c, "Word wrap", wrap).Changed() {
 		setDocumentWrap(wrap.Get(c))
-		ui.Invalidate(c.Window())
 	}
 }
 
@@ -252,7 +246,7 @@ func renderStatusBar(c *ui.Context) {
 			state := "Saved"
 			if documents.session.path == "" {
 				state = "Untitled"
-			} else if documents.session.dirty() {
+			} else if documents.dirty.Get(c) {
 				state = "Modified"
 			}
 			ui.Text(c, state).Size(th.FontSizeSM).Secondary()
@@ -275,17 +269,20 @@ func renderStatusBar(c *ui.Context) {
 }
 
 func renderShellDialogs(c *ui.Context) {
-	settingsWasOpen, detailsWasOpen, sidebarWasOpen := shellUI.settings.Get(c), shellUI.details.Get(c), shellUI.sidebarOverlay.Get(c)
+	restoreOnClose := func(open, wasOpen bool) {
+		if wasOpen && !open {
+			restoreEditorFocus()
+		}
+	}
+	ui.Watch(c, shellUI.settings, restoreOnClose)
+	ui.Watch(c, shellUI.details, restoreOnClose)
+	ui.Watch(c, shellUI.sidebarOverlay, restoreOnClose)
 	ui.Modal(c, shellUI.settings, "Editor settings").Width(min(380, c.Size().W-32)).NoFooter().Body(func() { renderEditorOptions(c, min(332, c.Size().W-80)) })
 	ui.Modal(c, shellUI.details, "Editor details").Width(min(500, c.Size().W-32)).NoFooter().Body(func() { ui.Text(c, status()) })
 	drawerWidth := min(c.Theme.PaddingXL*10, c.Size().W-c.Theme.PaddingLG)
 	ui.Drawer(c, shellUI.sidebarOverlay, "Document sidebar").Placement(ui.DrawerLeft).Size(drawerWidth).Body(func() {
 		ui.Column(c, func() { renderExplorerContent(c, max(120, c.Size().H-240)) }, layout.Gap(c.Theme.PaddingXS))
 	})
-	if settingsWasOpen && !shellUI.settings.Peek() || detailsWasOpen && !shellUI.details.Peek() || sidebarWasOpen && !shellUI.sidebarOverlay.Peek() {
-		restoreEditorFocus()
-		ui.Invalidate(c.Window())
-	}
 }
 
 func renderEditorPanes(c *ui.Context) {
@@ -312,7 +309,7 @@ func renderEditorPanes(c *ui.Context) {
 						restoreEditorFocus()
 					}
 				} else {
-					ui.Invalidate(c.Window())
+					documents.focusRequest.Notify()
 				}
 			}
 		}
@@ -335,14 +332,14 @@ func renderDocumentWorkspace(c *ui.Context) {
 	ui.Key(c, "document-workspace", func() {
 		ui.Column(c, func() {
 			label := documentDisplayName(documents.session.path)
-			if documents.session.dirty() {
+			if documents.dirty.Get(c) {
 				label += " •"
 			}
 			ic := filetype.ForFlavor(th.Flavor).Icon(shellDocumentFilename(), false, false)
 			ui.Tabs(c, shellUI.tab, []ui.TabItem{{Key: "document", Label: label, Icon: ic}}).Size(ui.Small).NoMargin().TabBarStyle(layout.H(workbenchHeaderHeight(c)), layout.PadVH(0, th.PaddingSM)).Extra(func() {
 				ui.Row(c, func() {
 					ui.Disabled(c, !documents.session.dirty(), func() { shellIcon(c, icon.Save, "Save file", func() { postFileAction(func() { saveDocument() }) }) })
-					shellIcon(c, icon.SplitPane, "Split editor", func() { runShellAction("split"); ui.Invalidate(c.Window()) })
+					shellIcon(c, icon.SplitPane, "Split editor", func() { runShellAction("split") })
 				}, layout.Middle(), layout.Gap(th.PaddingXS))
 			}).Show()
 			if documents.session.path != "" && c.Size().W >= 820 {

@@ -17,12 +17,19 @@ import (
 // Only directories the user expands are read. Directory symlinks stay leaves,
 // so aliases cannot introduce cycles into the navigation tree.
 type fileExplorer struct {
-	revision uint64
+	revision *ui.Signal[uint64]
 	root     string
 	nodes    []ui.TreeNode
 	expanded *ui.Signal[[]string]
 	selected *ui.Signal[[]string]
 	err      string
+}
+
+func (e *fileExplorer) generation() *ui.Signal[uint64] {
+	if e.revision == nil {
+		e.revision = ui.NewSignal(uint64(0))
+	}
+	return e.revision
 }
 
 func (e *fileExplorer) openFolder(path string) error {
@@ -47,7 +54,7 @@ func (e *fileExplorer) openFolder(path string) error {
 		e.selected.Set(nil)
 	}
 	e.err = ""
-	e.revision++
+	e.generation().Update(func(n uint64) uint64 { return n + 1 })
 	return nil
 }
 
@@ -151,7 +158,7 @@ func openFolderDialog() {
 		showMessage(dialog.Error, "Open folder failed", err.Error())
 		return
 	}
-	shellUI.sidebar = true
+	shellUI.sidebar.Set(true)
 	restoreEditorFocus()
 }
 
@@ -162,7 +169,7 @@ func renderExplorer(c *ui.Context, treeHeight float32) {
 			ui.Text(c, "EXPLORER").Size(th.FontSizeSM).Strong().Secondary()
 			ui.Spacer(c)
 			if shellUI.explorer.root != "" {
-				shellIcon(c, icon.Reload, "Refresh folder", func() { shellUI.explorer.refresh(); ui.Invalidate(c.Window()) })
+				shellIcon(c, icon.Reload, "Refresh folder", func() { shellUI.explorer.refresh() })
 			}
 			shellIcon(c, icon.FolderOpen, "Open folder", func() { postFileAction(openFolderDialog) })
 		}, layout.H(workbenchHeaderHeight(c)), layout.Middle(), layout.PadVH(0, th.PaddingSM)).Bg(th.BgContainer)
@@ -191,6 +198,7 @@ func renderExplorerContent(c *ui.Context, treeHeight float32) {
 			shellUI.sidebarOverlay.Set(false)
 		}
 		ui.Div(c, layout.H(th.PaddingXS))
+		generation := shellUI.explorer.generation().Get(c)
 		if shellUI.explorer.root == "" {
 			ui.Column(c, func() {
 				ui.Text(c, "No folder opened").Size(th.FontSizeSM).Secondary()
@@ -205,7 +213,7 @@ func renderExplorerContent(c *ui.Context, treeHeight float32) {
 			ui.Icon(c, icon.Down).Size(th.FontSizeSM)
 			ui.Text(c, strings.ToUpper(filepath.Base(e.root))).Size(th.FontSizeSM).Strong().Secondary().NoWrap().Ellipsis().Layout(layout.Grow(1), layout.MinW(0))
 		}, layout.Middle(), layout.Gap(th.PaddingXXS), layout.PadVH(th.PaddingXXS, th.PaddingXS))
-		ui.Key(c, fmt.Sprintf("folder-%d", e.revision), func() {
+		ui.Key(c, fmt.Sprintf("folder-%d", generation), func() {
 			tree := ui.Tree(c, e.nodes).Expanded(e.expanded).Selected(e.selected).ShowIcon().BlockNode().ExpandOnClick(true).LoadData(e.load).Height(max(120, treeHeight)).A11yLabel("Folder files").Show()
 			if tree.SelectChanged() && len(e.selected.Get(c)) > 0 {
 				path := e.selected.Get(c)[0]

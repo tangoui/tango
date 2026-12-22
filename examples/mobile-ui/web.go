@@ -55,7 +55,7 @@ document.getElementById('b').onclick = () => {
 var (
 	webSurface *tango.Surface
 	webRunner  *ui.Runner
-	webClicks  int
+	webClicks  = ui.NewSignal(0)
 	webPopup   = ui.NewSignal[bool](false)
 )
 
@@ -68,11 +68,11 @@ func webAssets() http.Handler {
 // webMessage handles the page's messages (App.OnMessage).
 func webMessage(s *tango.Surface, msg string) {
 	if v, ok := strings.CutPrefix(msg, "web-click:"); ok {
-		fmt.Sscan(v, &webClicks)
-		log.Printf("mobile-ui: web page click #%d", webClicks)
-		if webRunner != nil {
-			webRunner.Invalidate()
+		var clicks int
+		if _, err := fmt.Sscan(v, &clicks); err == nil {
+			webClicks.Set(clicks)
 		}
+		log.Printf("mobile-ui: web page click #%d", webClicks.Peek())
 	}
 }
 
@@ -115,7 +115,7 @@ func webOverlay(c *ui.Context) {
 			ui.Column(c, func() {
 				ui.Column(c, func() {
 					ui.Text(c, "自绘浮层 · uihost.Attach")
-					ui.Text(c, fmt.Sprintf("网页按钮被点了 %d 次；返回键拦截：%s", webClicks, onOff(c.WantBack())))
+					ui.Text(c, fmt.Sprintf("网页按钮被点了 %d 次；返回键拦截：%s", webClicks.Get(c), onOff(c.WantBack())))
 					ui.Row(c, func() {
 						if mobile.Button(c, "打开弹出层").Primary().Clicked() {
 							webPopup.Set(true)

@@ -26,27 +26,25 @@ func main() {
 
 	app := tango.New(tango.Options{Name: "Tango Video", ID: "dev.tango.video"})
 	app.OnReady(func() {
-		var runner *ui.Runner
 		var surface *tango.Surface
-		var status string
-		var position time.Duration
+		status := ui.NewSignal("")
+		position := ui.NewSignal(time.Duration(0))
+		playback := ui.NewSignal(video.State{})
 		player, err := video.New(app, video.Options{
 			LibraryPath: *library, Video: true, SoftwareVideo: *software, Diagnostics: *diagnostic,
 			OnEvent: func(e video.Event) {
 				switch e.Kind {
 				case video.Progress:
 					next := e.State.Position.Round(time.Second)
-					if next == position {
+					if next == position.Peek() {
 						return // the displayed time has not changed
 					}
-					position = next
+					position.Set(next)
 				case video.Error:
-					status = e.Err.Error()
-					log.Print(status)
+					status.Set(e.Err.Error())
+					log.Print(status.Peek())
 				}
-				if runner != nil {
-					runner.Invalidate()
-				}
+				playback.Set(e.State)
 			},
 		})
 		if err != nil {
@@ -58,40 +56,40 @@ func main() {
 			if path == "" {
 				return
 			}
-			status = ""
+			status.Set("")
 			if err := player.Open(path, video.OpenOptions{}); err != nil {
-				status = err.Error()
+				status.Set(err.Error())
 			} else {
-				position = 0
+				position.Set(0)
 			}
 		}
 		danmaku := ui.NewSignal[bool](*bullets)
 		var comments overlay
 		page := func(c *ui.Context) {
-			state := player.State()
+			state := playback.Get(c)
 			ui.Column(c, func() {
 				ui.Row(c, func() {
 					ui.Column(c, func() {
 						ui.Input(c, source).Placeholder("Local path or URL")
 					}, layout.Grow(1))
 					if ui.Button(c, "Open").Primary().Clicked() {
-						open(source.Get(c))
+						open(source.Peek())
 					}
 					if ui.Button(c, "Browse…").Clicked() {
 						files, err := dialog.Open(app, dialog.FileOptions{Parent: surface, Title: "Open video"})
 						if err != nil {
-							status = err.Error()
+							status.Set(err.Error())
 						} else if len(files) != 0 {
 							source.Set(files[0])
-							open(source.Get(c))
+							open(source.Peek())
 						}
 					}
 				}, layout.Gap(c.Theme.PaddingSM))
 				ui.Video(c, player, layout.Grow(1)).Radius(c.Theme.RadiusLG).Body(func() {
 					if state.Phase == video.Idle || state.Phase == video.Failed {
 						message := "Open a file or URL to play"
-						if status != "" {
-							message = status
+						if text := status.Get(c); text != "" {
+							message = text
 						}
 						ui.StackBox(c, func() {
 							ui.Text(c, message).Color(c.Theme.TextOnSolid)
@@ -113,13 +111,13 @@ func main() {
 							_ = player.Pause()
 						}
 					}
-					ui.Text(c, fmt.Sprintf("%s / %s", position, state.Duration.Round(time.Second)))
+					ui.Text(c, fmt.Sprintf("%s / %s", position.Get(c), state.Duration.Round(time.Second)))
 					ui.Spacer(c)
 					ui.Checkbox(c, "Danmaku", danmaku)
 				}, layout.Gap(c.Theme.PaddingSM), layout.Middle())
 			}, layout.Grow(1), layout.Pad(c.Theme.Padding), layout.Gap(c.Theme.PaddingSM))
 		}
-		runner, surface, err = uihost.Open(app, uihost.Options{Surface: tango.SurfaceOptions{
+		_, surface, err = uihost.Open(app, uihost.Options{Surface: tango.SurfaceOptions{
 			Title: "Tango Video", Width: *width, Height: *height, Resizable: true,
 		}}, page, ui.RunnerOptions{})
 		if err != nil {

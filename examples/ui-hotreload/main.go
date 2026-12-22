@@ -43,14 +43,16 @@ const greeting = "你好，热加载 v1"
 // state survives hot reloads.
 type state struct {
 	Count int
-	Name  *ui.Signal[string]
+	Name  string
 }
 
 var (
 	app    *tango.App
 	runner *ui.Runner
 	surf   *tango.Surface
-	st     = state{Name: ui.NewSignal[string]("")}
+	st     state
+	count  = ui.NewSignal(0)
+	name   = ui.NewSignal("")
 	shown  = -1 // count shown in the title
 	anim   = flag.Bool("anim", false, "animate continuously and log the frame rate")
 
@@ -69,9 +71,12 @@ func Swatch(s string) color.NRGBA {
 }
 
 func page(c *ui.Context) {
-	if st.Count != shown && surf != nil {
-		shown = st.Count
-		surf.SetTitle(fmt.Sprintf("UI 热加载 — 计数 %d", st.Count))
+	ui.Watch(c, count, func(n, _ int) { st.Count = n })
+	ui.Watch(c, name, func(s, _ string) { st.Name = s })
+	n := count.Get(c)
+	if n != shown && surf != nil {
+		shown = n
+		surf.SetTitle(fmt.Sprintf("UI 热加载 — 计数 %d", n))
 	}
 	ui.Column(c, func() {
 		ui.Custom(c, func(maxW, maxH float32) geom.Size { return geom.Size{W: 48, H: 48} },
@@ -80,15 +85,15 @@ func page(c *ui.Context) {
 			ui.Title(c, greeting, 3)
 			ui.Row(c, func() {
 				ui.Text(c, "计数")
-				ui.Title(c, itoa(st.Count), 4)
+				ui.Title(c, itoa(n), 4)
 				if ui.Button(c, "加一").Primary().Clicked() {
-					st.Count++
+					count.Update(func(n int) int { return n + 1 })
 				}
 				if ui.Button(c, "清零").Clicked() {
-					st.Count = 0
+					count.Set(0)
 				}
 			}, layout.Middle(), layout.Gap(12))
-			ui.Input(c, st.Name).Placeholder("输入点什么，热加载后还在")
+			ui.Input(c, name).Placeholder("输入点什么，热加载后还在")
 			if *anim {
 				ui.Custom(c, func(maxW, maxH float32) geom.Size { return geom.Size{W: maxW, H: 24} },
 					func(l *paint.List, r geom.Rect) {
@@ -102,7 +107,7 @@ func page(c *ui.Context) {
 					log.Printf("hotreload: fps=%.1f size=%.0fx%.0f@%.0fx", float64(frames)/d.Seconds(), lastSize.W, lastSize.H, lastSc)
 					frames, since = 0, time.Now()
 				}
-				c.Window().Invalidate()
+				c.WakeAt(time.Now())
 			}
 		}, layout.Pad(24), layout.Gap(16))
 	})
@@ -136,12 +141,11 @@ func setUp(s *tango.Surface, hidden bool) {
 		return func() {
 			runner.Post(func() {
 				if n == 0 {
-					st.Count = 0
+					count.Set(0)
 				} else {
-					st.Count += n
+					count.Update(func(old int) int { return old + n })
 				}
-				runner.Invalidate()
-				log.Printf("hotreload: menu count=%d", st.Count)
+				log.Printf("hotreload: menu count=%d", count.Peek())
 			})
 		}
 	}
@@ -175,7 +179,9 @@ func main() {
 	hidden := flag.Bool("hidden", false, "open the window hidden and show it a second later")
 	flag.Parse()
 	uihost.Persist(&st)
-	log.Printf("hotreload: start greeting=%q count=%d name=%q", greeting, st.Count, st.Name.Peek())
+	count.Set(st.Count)
+	name.Set(st.Name)
+	log.Printf("hotreload: start greeting=%q count=%d name=%q", greeting, st.Count, st.Name)
 
 	quit := true
 	app = tango.New(tango.Options{Name: "UI Hot Reload", ID: "dev.tango.uihotreload", QuitOnLastClose: &quit})
@@ -195,9 +201,8 @@ func main() {
 			go func() {
 				for range time.Tick(500 * time.Millisecond) {
 					runner.Post(func() { // st is page state: the window's UI thread
-						st.Count++
-						runner.Invalidate()
-						log.Printf("hotreload: count=%d", st.Count)
+						count.Update(func(n int) int { return n + 1 })
+						log.Printf("hotreload: count=%d", count.Peek())
 					})
 				}
 			}()

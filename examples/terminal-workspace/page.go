@@ -13,17 +13,16 @@ import (
 
 type terminalApp struct {
 	workspace    workspace
-	dark         bool
-	fontSize     float32
+	dark         *ui.Signal[bool]
+	fontSize     *ui.Signal[float32]
 	focusPending bool
-	err          string
+	err          *ui.Signal[string]
 	palette      *theme.Theme
-	invalidate   func()
 }
 
 func (a *terminalApp) theme() *theme.Theme {
-	if a.palette == nil || a.palette.Dark != a.dark {
-		if a.dark {
+	if a.palette == nil || a.palette.Dark != a.dark.Peek() {
+		if a.dark.Peek() {
 			a.palette = theme.AntDesign(theme.Dark())
 		} else {
 			a.palette = theme.AntDesign()
@@ -34,41 +33,41 @@ func (a *terminalApp) theme() *theme.Theme {
 
 func (a *terminalApp) action(fn func() error) {
 	if err := fn(); err != nil {
-		a.err = err.Error()
+		a.err.Set(err.Error())
 	} else {
-		a.err = ""
+		a.err.Set("")
 		a.focusPending = true
-	}
-	if a.invalidate != nil {
-		a.invalidate()
 	}
 }
 
 func (a *terminalApp) changed(fn func()) {
 	fn()
 	a.focusPending = true
-	if a.invalidate != nil {
-		a.invalidate()
-	}
 }
 
 func (a *terminalApp) page(c *ui.Context) {
 	// A ConfigProvider owns the page theme. Changing Runner.SetTheme inside
 	// a build would be undone when that build restores its root environment.
+	a.dark.Get(c)
 	ui.ConfigProvider(c).Theme(a.theme()).Body(func() { a.content(c) })
 }
 
 func (a *terminalApp) content(c *ui.Context) {
+	tabList := a.workspace.tabList.Get(c)
+	a.workspace.activeTabID.Get(c)
 	in := c.SafeArea()
 	in.Bottom = max(in.Bottom, c.KeyboardInset().Bottom)
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			ui.Text(c, "Tango Terminal").Strong()
 			ui.Spacer(c)
-			if ui.Button(c, "New tab").Small().Disabled(len(a.workspace.tabs) >= maxTabs).Clicked() {
+			if ui.Button(c, "New tab").Small().Disabled(len(tabList) >= maxTabs).Clicked() {
 				a.action(a.workspace.newTab)
 			}
 			tab := a.workspace.activeTab()
+			if tab != nil {
+				tab.layoutVersion.Get(c)
+			}
 			canSplit := tab != nil && len(tab.panes()) < maxPanes
 			if ui.Button(c, "Split right").Small().Disabled(!canSplit).Clicked() {
 				a.action(func() error { return a.workspace.split(splitRight) })
@@ -80,25 +79,25 @@ func (a *terminalApp) content(c *ui.Context) {
 				a.changed(a.workspace.closePane)
 			}
 			themeLabel := "Light theme"
-			if !a.dark {
+			if !a.dark.Get(c) {
 				themeLabel = "Dark theme"
 			}
 			if ui.Button(c, themeLabel).Small().Clicked() {
-				a.dark = !a.dark
+				a.dark.Set(!a.dark.Peek())
 				a.focusPending = true
-				c.WakeAt(c.Now())
 			}
 		}, layout.Pad(8), layout.Gap(8), layout.WrapItems(), layout.AlignItems(layout.AlignCenter))
-		if a.err != "" {
+		if msg := a.err.Get(c); msg != "" {
 			ui.Row(c, func() {
-				ui.Text(c, a.err).Color(c.Theme.Error.Base).Layout(layout.Grow(1))
+				ui.Text(c, msg).Color(c.Theme.Error.Base).Layout(layout.Grow(1))
 				if ui.Button(c, "Dismiss error").Small().Clicked() {
-					a.err = ""
+					a.err.Set("")
 				}
 			}, layout.PadVH(4, 8), layout.Gap(8))
 		}
-		items := make([]ui.TabItem, 0, len(a.workspace.tabs))
-		for _, tab := range a.workspace.tabs {
+		items := make([]ui.TabItem, 0, len(tabList))
+		for _, tab := range tabList {
+			tab.layoutVersion.Get(c)
 			label := tab.name
 			if count := len(tab.panes()); count > 1 {
 				label += fmt.Sprintf(" +%d", count-1)
@@ -117,7 +116,7 @@ func (a *terminalApp) content(c *ui.Context) {
 		if tab := a.workspace.activeTab(); tab != nil {
 			// Views cache their last dimensions. Moving a session into/out of
 			// split ancestors must not resurrect an old view with stale sizes.
-			ui.Key(c, fmt.Sprintf("%s-layout-%d", tab.id, tab.layoutVersion), func() { a.renderNode(c, tab, tab.root) })
+			ui.Key(c, fmt.Sprintf("%s-layout-%d", tab.id, tab.layoutVersion.Peek()), func() { a.renderNode(c, tab, tab.root) })
 		} else {
 			ui.Column(c, func() {
 				ui.Text(c, "No terminals open").Strong()
@@ -173,7 +172,7 @@ func (a *terminalApp) renderNode(c *ui.Context, tab *terminalTab, n *splitNode) 
 }
 
 func (a *terminalApp) renderPane(c *ui.Context, tab *terminalTab, pane *session) {
-	active := pane.id == tab.activePaneID
+	active := pane.id == tab.activePaneID.Get(c)
 	border := c.Theme.BorderSecondary
 	if active {
 		border = c.Theme.Primary.Base
@@ -193,16 +192,16 @@ func (a *terminalApp) renderPane(c *ui.Context, tab *terminalTab, pane *session)
 		}, layout.PadVH(4, 8), layout.Gap(8))
 		var view *terminal.ViewW
 		ui.Div(c, layout.Fill(), layout.MinW(0), layout.MinH(0), layout.Padding(geom.All(4))).Body(func() {
-			view = terminal.View(c, pane.term).FontSize(a.fontSize).Layout(layout.Fill())
+			view = terminal.View(c, pane.term).FontSize(a.fontSize.Get(c)).Layout(layout.Fill())
 			view.Box().Semantics(a11y.RoleTextbox, "Terminal "+pane.name)
 		})
 		id := view.Box().ID()
 		if !a.focusPending && c.Focused() == id {
-			tab.activePaneID = pane.id
+			tab.activePaneID.Set(pane.id)
 		}
 		// Set focus only after View collected this frame's events. A queued key
 		// from the old pane must never be delivered to a newly selected tab.
-		if a.focusPending && pane.id == tab.activePaneID {
+		if a.focusPending && pane.id == tab.activePaneID.Peek() {
 			c.SetFocus(id)
 			a.focusPending = false
 		}

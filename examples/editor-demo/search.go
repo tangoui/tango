@@ -13,35 +13,35 @@ import (
 )
 
 type searchPanel struct {
-	open                    bool
-	replaceMode, focusQuery bool
-	query                   *ui.Signal[string]
-	replacement             *ui.Signal[string]
-	caseSensitive           *ui.Signal[bool]
-	status                  string
+	open, replaceMode *ui.Signal[bool]
+	focusQuery        bool
+	query             *ui.Signal[string]
+	replacement       *ui.Signal[string]
+	caseSensitive     *ui.Signal[bool]
+	status            *ui.Signal[string]
 }
 
 // showSearch preserves the query when switching between Find and Replace.
 func showSearch(replace bool) {
-	search.open, search.replaceMode, search.focusQuery = true, replace, true
-	search.status = ""
-	if runner != nil {
-		runner.Invalidate()
-	}
+	search.focusQuery = true
+	search.replaceMode.Set(replace)
+	search.status.Set("")
+	search.open.Set(true)
+	search.open.Notify()
 }
 
 func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
-	if !p.open || target == nil {
+	if !p.open.Get(c) || target == nil {
 		return false
 	}
 	th := c.Theme
 	ui.Column(c, func() {
 		ui.Row(c, func() {
 			toggleIcon := icon.Right
-			if p.replaceMode {
+			if p.replaceMode.Get(c) {
 				toggleIcon = icon.Down
 			}
-			shellIcon(c, toggleIcon, "Toggle replacement", func() { p.replaceMode = !p.replaceMode; ui.Invalidate(c.Window()) })
+			shellIcon(c, toggleIcon, "Toggle replacement", func() { p.replaceMode.Set(!p.replaceMode.Peek()) })
 			query := ui.Input(c, p.query).Placeholder("Find").A11yLabel("Find text").Layout(layout.Grow(1), layout.MinW(0))
 			if p.focusQuery {
 				query.Focus()
@@ -54,7 +54,7 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 			shellIcon(c, icon.ArrowDown, "Next match", func() { p.find(target, true) })
 			shellIcon(c, icon.Close, "Close search", func() { p.close(c) })
 		}, layout.Middle(), layout.Gap(th.PaddingXXS))
-		if p.replaceMode {
+		if p.replaceMode.Get(c) {
 			ui.Row(c, func() {
 				ui.Div(c, layout.W(th.ControlHeightSM))
 				replacement := ui.Input(c, p.replacement).Placeholder("Replace with").A11yLabel("Replacement text").Layout(layout.Grow(1), layout.MinW(0))
@@ -67,9 +67,9 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 				if ui.Button(c, "Replace all").Small().Clicked() {
 					count, err := replaceAll(target, p.query.Get(c), p.replacement.Get(c), p.caseSensitive.Get(c))
 					if err != nil {
-						p.status = err.Error()
+						p.status.Set(err.Error())
 					} else {
-						p.status = replaceStatus(count)
+						p.status.Set(replaceStatus(count))
 					}
 				}
 			}, layout.Middle(), layout.Gap(th.PaddingXXS))
@@ -78,8 +78,8 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 			ui.Div(c, layout.W(th.ControlHeightSM))
 			ui.Checkbox(c, "Match case", p.caseSensitive)
 			ui.Spacer(c)
-			if p.status != "" {
-				ui.Text(c, p.status).Size(th.FontSizeSM).Secondary().NoWrap().Ellipsis().Layout(layout.MaxW(220))
+			if status := p.status.Get(c); status != "" {
+				ui.Text(c, status).Size(th.FontSizeSM).Secondary().NoWrap().Ellipsis().Layout(layout.MaxW(220))
 			}
 		}, layout.Middle(), layout.Gap(th.PaddingXS))
 	}, layout.Pad(th.PaddingXS), layout.Gap(th.PaddingXXS)).Bg(th.BgContainer)
@@ -90,9 +90,9 @@ func (p *searchPanel) render(c *ui.Context, target *editor.State) bool {
 }
 
 func (p *searchPanel) close(c *ui.Context) {
-	p.open = false
+	p.open.Set(false)
 	restoreEditorFocus()
-	ui.Invalidate(c.Window())
+
 }
 
 func replaceStatus(count int) string {
@@ -115,7 +115,7 @@ func fmtInt(n int) string {
 
 func (p *searchPanel) find(target *editor.State, forward bool) bool {
 	if p.query.Peek() == "" {
-		p.status = errEmptySearch.Error()
+		p.status.Set(errEmptySearch.Error())
 		return false
 	}
 	snap := target.Snapshot()
@@ -131,16 +131,16 @@ func (p *searchPanel) find(target *editor.State, forward bool) bool {
 	if a, b, ok := findMatch(text, p.query.Peek(), p.caseSensitive.Peek(), start, forward); ok {
 		target.SetSelections([]editor.Selection{{Anchor: a, Head: b}})
 		target.RevealCaret()
-		p.status = "Match found"
+		p.status.Set("Match found")
 		return true
 	}
-	p.status = "No matches"
+	p.status.Set("No matches")
 	return false
 }
 
 func (p *searchPanel) replace(target *editor.State) {
 	if p.query.Peek() == "" {
-		p.status = errEmptySearch.Error()
+		p.status.Set(errEmptySearch.Error())
 		return
 	}
 	sel := target.Primary()
@@ -155,15 +155,15 @@ func (p *searchPanel) replace(target *editor.State) {
 	}
 	if !matched {
 		if p.find(target, true) {
-			p.status = "Match selected; press Replace again"
+			p.status.Set("Match selected; press Replace again")
 		}
 		return
 	}
 	if err := target.Edit([]buffer.Edit{{Start: a, End: b, Text: p.replacement.Peek()}}, editor.Selection{Anchor: a + len(p.replacement.Peek()), Head: a + len(p.replacement.Peek())}); err != nil {
-		p.status = err.Error()
+		p.status.Set(err.Error())
 		return
 	}
-	p.status = "1 replacement"
+	p.status.Set("1 replacement")
 }
 
 func findMatch(text, query string, caseSensitive bool, start int, forward bool) (int, int, bool) {

@@ -14,6 +14,7 @@ import (
 
 // host is the part of *macoslite.App the view uses; tests fake it.
 type host interface {
+	// The macoslite canvas uses a native host redraw callback.
 	Invalidate()
 	Stop()
 }
@@ -108,6 +109,7 @@ func (c *counter) Key(e macoslite.KeyEvent) {
 
 func (c *counter) set(n int) {
 	c.n = n
+	// The macoslite canvas uses a native host redraw callback.
 	c.host.Invalidate()
 }
 

@@ -75,6 +75,7 @@ func TestGalleryScopedFramesMatchFullRebuild(t *testing.T) {
 			galleryInteract(r, 0)
 			settleGalleryScopes(t, r)
 			nodes, tree, ops := galleryNodes(r), r.AccessibilityTree(), drawingOps(r.List())
+			// Force a host rebuild for comparison with retained scopes.
 			r.Invalidate()
 			if err := r.Frame(); err != nil {
 				t.Fatal(err)

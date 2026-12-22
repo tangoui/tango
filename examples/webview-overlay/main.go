@@ -45,14 +45,14 @@ var (
 	attached *uihost.Attached
 
 	below      bool
-	pageClicks int
+	pageClicks = ui.NewSignal(0)
 	sent       int
-	showCard   = true
+	showCard   = ui.NewSignal(true)
 	showFab    = ui.NewSignal[bool](true)
 
-	fab               = geom.Pt(40, 0) // top-left of the floating button; Y set from the window height
-	fabGrab           geom.Point
-	fabMoved, fabInit bool
+	position = ui.NewSignal(geom.Pt(40, 0)) // top-left of the floating button; Y set from the window height
+	fabGrab  geom.Point
+	fabMoved bool
 )
 
 func layer() uihost.Layer {
@@ -65,6 +65,7 @@ func toggle() {
 	if err := attached.SetLayer(layer()); err != nil {
 		log.Print(err)
 	}
+	// Rebuild after the host changes native WebView layer order.
 	runner.Invalidate()
 }
 
@@ -73,7 +74,7 @@ func page(c *ui.Context) {
 		background(c)
 		return
 	}
-	if showCard {
+	if showCard.Get(c) {
 		toolCard(c)
 	}
 	if showFab.Get(c) {
@@ -87,7 +88,7 @@ func toolCard(c *ui.Context) {
 		Layout(layout.Abs(layout.Unset, layout.Unset, 20, 20), layout.W(300)).
 		Body(func() {
 			ui.Column(c, func() {
-				ui.Text(c, fmt.Sprintf("网页按钮已点击 %d 次（来自 JS 消息）", pageClicks))
+				ui.Text(c, fmt.Sprintf("网页按钮已点击 %d 次（来自 JS 消息）", pageClicks.Get(c)))
 				if ui.Button(c, "给网页发消息").Primary().Block().Clicked() {
 					sent++
 					surface.Send(fmt.Sprintf("来自自绘面板的第 %d 条消息", sent))
@@ -109,8 +110,9 @@ func toolCard(c *ui.Context) {
 func floatingButton(c *ui.Context) {
 	const d = 56
 	sz := c.Size()
-	if !fabInit && sz.H > 0 {
-		fab.Y, fabInit = sz.H-d-40, true
+	fab := position.Get(c)
+	if !fabMoved && fab.Y == 0 && sz.H > 0 {
+		fab.Y = sz.H - d - 40
 	}
 	th := c.Theme
 	b := ui.Div(c, layout.Abs(fab.X, fab.Y, layout.Unset, layout.Unset), layout.Size(d, d), layout.Center()).
@@ -131,12 +133,11 @@ func floatingButton(c *ui.Context) {
 		next.Y = float32(math.Max(0, math.Min(float64(sz.H-d), float64(next.Y))))
 		if next != fab {
 			fabMoved = true
-			fab = next
-			runner.Invalidate() // lay out at the new place
+			position.Set(next)
 		}
 	}
 	if ia.Clicked && !fabMoved {
-		showCard = !showCard
+		showCard.Set(!showCard.Peek())
 	}
 }
 
@@ -168,8 +169,10 @@ func main() {
 		case msg == "toggle":
 			toggle()
 		case strings.HasPrefix(msg, "click:"):
-			fmt.Sscan(strings.TrimPrefix(msg, "click:"), &pageClicks)
-			runner.Invalidate()
+			var clicks int
+			if _, err := fmt.Sscan(strings.TrimPrefix(msg, "click:"), &clicks); err == nil {
+				pageClicks.Set(clicks)
+			}
 		}
 	})
 	app.OnReady(func() {

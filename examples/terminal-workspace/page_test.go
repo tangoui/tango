@@ -81,7 +81,7 @@ func (c *screenConn) size() (int, [2]int) {
 func pageHarness(t *testing.T) (*terminalApp, *ui.Driver, map[string]*screenConn) {
 	t.Helper()
 	connections := map[string]*screenConn{}
-	a := &terminalApp{dark: true, fontSize: 13, focusPending: true}
+	a := &terminalApp{dark: ui.NewSignal(true), fontSize: ui.NewSignal(float32(13)), err: ui.NewSignal(""), focusPending: true}
 	a.workspace.openSession = func(id string) (*session, error) {
 		conn := newScreenConn()
 		term := terminal.New(terminal.Options{Conn: conn})
@@ -208,7 +208,7 @@ func TestPageThemeAndLaunchFailure(t *testing.T) {
 	a, d, _ := pageHarness(t)
 	first := a.workspace.activeSession()
 	clickControl(t, d, "Light theme")
-	if a.dark {
+	if a.dark.Peek() {
 		t.Fatal("theme toggle did not change state")
 	}
 	r, g, b, _ := d.Frame().At(4, 4).RGBA()

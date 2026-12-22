@@ -42,9 +42,10 @@ var (
 	menuOpen          bool
 	modalOpen         = ui.NewSignal[bool](false)
 	showInline        = true
-	pageClicks, sent  int
-	pageFocus         string // last element focused in the main page
-	pageKeys          int    // trusted key events seen by the main page
+	pageClicks        = ui.NewSignal(0)
+	sent              int
+	pageFocus         = ui.NewSignal("") // last element focused in the main page
+	pageKeys          int                // trusted key events seen by the main page
 	afterID, beforeID ui.ID
 	afterFocused      bool
 	loaded            = map[string]bool{}
@@ -136,7 +137,7 @@ func page(c *ui.Context) {
 			after := ui.Button(c, "网页之后的按钮")
 			afterID = after.ID()
 			afterFocused = c.Focused() == afterID
-			ui.Text(c, status()).Secondary()
+			ui.Text(c, status(c)).Secondary()
 		}, layout.Gap(12), layout.PadVH(10, 16), layout.Middle())
 	}, layout.Fill())
 	if focusReq != 0 {
@@ -155,9 +156,9 @@ func card(c *ui.Context, i int) {
 	})
 }
 
-func status() string {
+func status(c *ui.Context) string {
 	frozen := mainWeb != nil && mainWeb.Frozen()
-	return fmt.Sprintf("网页点击 %d 次 · 网页焦点 %s · 主 WebView 冻结 %v", pageClicks, orDash(pageFocus), frozen)
+	return fmt.Sprintf("网页点击 %d 次 · 网页焦点 %s · 主 WebView 冻结 %v", pageClicks.Get(c), orDash(pageFocus.Get(c)), frozen)
 }
 
 func orDash(s string) string {
@@ -183,11 +184,12 @@ func main() {
 			}
 			switch {
 			case strings.HasPrefix(msg, "click:"):
-				fmt.Sscan(strings.TrimPrefix(msg, "click:"), &pageClicks)
-				runner.Invalidate()
+				var clicks int
+				if _, err := fmt.Sscan(strings.TrimPrefix(msg, "click:"), &clicks); err == nil {
+					pageClicks.Set(clicks)
+				}
 			case strings.HasPrefix(msg, "focus:"):
-				pageFocus = strings.TrimPrefix(msg, "focus:")
-				runner.Invalidate()
+				pageFocus.Set(strings.TrimPrefix(msg, "focus:"))
 			case strings.HasPrefix(msg, "key:"):
 				pageKeys++
 			}
