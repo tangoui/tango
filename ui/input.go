@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/tangoui/tango/ui/a11y"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -422,6 +423,9 @@ func (w *InputW) finish() {
 		return
 	}
 	w.done = true
+	if !w.eye() && !w.allowClear && appendOnlyPainter(w.box.paint, reflect.ValueOf(w.paintBox).Pointer()) {
+		w.box.registerScrollPainter("InputW.paintBox", w.paintBox)
+	}
 	c := w.c
 	w.box.ln.Height = controlHeightOf(w.th, w.size)
 	w.box.ln.Padding = geom.Insets{Left: w.padX() + w.prefixWidth(), Right: w.padX() + w.suffixWidth()}
@@ -698,14 +702,14 @@ func (w *InputNumberW) build() {
 	w.edIA = c.interact(w.ed, true, input.CursorText)
 	w.upIA = c.interact(w.up, false, input.CursorPointer)
 	w.dnIA = c.interact(w.down, false, input.CursorPointer)
-	w.box.paint = func(l *paint.List, r geom.Rect) {
+	w.box.registerScrollPainter("InputNumberW.build.func2", func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(inputRadius(th, w.size))
 		if w.variant == "underlined" {
 			rad = geom.Radii{}
 		}
 		c.paintFrameWith(l, r, rad, w.box.id, frameState{hover: w.ia.Hovered(), focus: c.focusedOn(w.ed.id), disabled: w.box.disabled, status: w.status, variant: w.variant}, inputFrameTok(th))
 		w.paintPrefix(l, r)
-	}
+	})
 	w.ed.paint = func(l *paint.List, r geom.Rect) {
 		if w.wheel && !w.readOnly && !w.box.disabled {
 			if c.focusedOn(w.ed.id) {

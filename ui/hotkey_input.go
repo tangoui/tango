@@ -269,10 +269,10 @@ func (w *HotkeyInputW) build() {
 	})
 
 	rad := geom.Rad(c.controlRadius(w.size))
-	f.paint = func(l *paint.List, r geom.Rect) {
+	f.registerScrollPainter("HotkeyInputW.build.func3", func(l *paint.List, r geom.Rect) {
 		fs := frameState{hover: w.ia.Hovered(), focus: focused, disabled: disabled, status: status}
 		c.paintFrame(l, r, rad, f.id, fs)
-	}
+	})
 	if w.msg != "" {
 		Text(c, w.msg).Size(tk.MessageFontSize).Color(tk.MessageColor).Layout(layout.MaxW(w.width))
 	}

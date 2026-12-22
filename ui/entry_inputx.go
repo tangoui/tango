@@ -297,7 +297,7 @@ func (w *TextAreaW) build() {
 			})
 		})
 	})
-	w.box.paint = w.paintBox
+	w.box.registerScrollPainter("TextAreaW.paintBox", w.paintBox)
 	w.box.over = w.paintOver
 	w.ed.paint = w.paintText
 	w.ed.ownKeys = true
@@ -475,13 +475,13 @@ func (w *TextAreaW) process() {
 		cnt.ln.Measure = func(_, _ float32) geom.Size {
 			return geom.Size{W: entTextW(c, w.countText(), c.Theme.FontSize, text.Regular), H: ixLineH}
 		}
-		cnt.paint = func(l *paint.List, r geom.Rect) {
+		cnt.registerScrollPainter("TextAreaW.process.func2", func(l *paint.List, r geom.Rect) {
 			col := c.Theme.TextTertiary
 			if w.over() {
 				col = c.Theme.Error.Base
 			}
 			entText(c, l, w.countText(), r.X, r, c.Theme.FontSize, text.Regular, col, 0)
-		}
+		})
 		w.n.kids = append(w.n.kids, cnt)
 	}
 	if w.box.disabled {

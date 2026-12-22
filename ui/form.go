@@ -608,7 +608,7 @@ func (it *FormItemW) build(fn func(), register bool) {
 			if tipW > 0 {
 				it.labelTip(s, colon, st, lw, optW)
 			}
-			label.paint = func(l *paint.List, r geom.Rect) {
+			label.registerScrollPainter("FormItemW.build.func3.2", func(l *paint.List, r geom.Rect) {
 				if it.noLabel {
 					return
 				}
@@ -654,7 +654,7 @@ func (it *FormItemW) build(fn func(), register bool) {
 				if colon != "" {
 					l.Glyphs(geom.Pt(sp.X(off+lay.Width+tipW+optW, cl.Width), y), cl.Glyphs, col)
 				}
-			}
+			})
 		}
 		inlineColumn(c, func() {
 			fn()

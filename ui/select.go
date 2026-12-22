@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"reflect"
+
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
@@ -251,6 +253,9 @@ func (w *SelectW) filtered() []Option {
 }
 
 func (w *SelectW) finish() {
+	if !w.rx.loading && appendOnlyPainter(w.n.paint, reflect.ValueOf(w.paint).Pointer()) {
+		w.n.registerScrollPainter("SelectW.paint", w.paint)
+	}
 	c := w.c
 	if w.rx.render != nil {
 		w.n.rs = c.rs
@@ -274,7 +279,11 @@ func (w *SelectW) finish() {
 		return geom.Size{W: max(80, text.Width(w.label(), c.style(selectFontSize(w.th, w.size), text.Regular))), H: 22}
 	}
 	w.n.kids = append(w.n.kids, ed)
-	ed.paint = w.paintValue
+	if w.search || w.labelRender != nil {
+		ed.paint = w.paintValue
+	} else {
+		ed.registerScrollPainter("SelectW.paintValue", w.paintValue)
+	}
 	defer func() { w.openChange = w.st.open != w.wasOpen }()
 	if w.disabled || w.n.disabled {
 		st.open = false

@@ -252,7 +252,11 @@ func (b *selector) build(labels []string) {
 		cur = input.CursorNotAllowed
 	}
 	b.edIA = c.interact(ed, true, cur)
-	ed.paint = b.paintEditor
+	if b.search {
+		ed.paint = b.paintEditor
+	} else {
+		ed.registerScrollPainter("selector.paintEditor", b.paintEditor)
+	}
 	if !b.disabled && ((b.ia.PressedNow && !b.edIA.PressedNow) || b.chipClicked || b.removed >= 0) {
 		c.SetFocus(ed.id)
 	}

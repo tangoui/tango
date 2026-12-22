@@ -180,7 +180,7 @@ func (w *OTPW) sepNode(i int) *node {
 		}
 		return geom.Size{W: text.Width(s, c.style(c.controlFont(w.size), text.Regular)), H: c.controlHeight(w.size)}
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("OTPW.sepNode.func2", func(l *paint.List, r geom.Rect) {
 		s := w.sepText(i)
 		if s == "" {
 			return
@@ -191,7 +191,7 @@ func (w *OTPW) sepNode(i int) *node {
 		}
 		lay := text.Shape(s, c.style(c.controlFont(w.size), text.Regular), text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-	}
+	})
 	return n
 }
 

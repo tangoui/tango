@@ -324,9 +324,9 @@ func (it *FormItemW) labelTip(s, colon string, st text.Style, lw, extra float32)
 		n := c.add("form-tip", "")
 		n.ln.Width, n.ln.Height = formTipSize, formTipSize
 		n.aHidden = true // the tooltip anchor describes the item
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("FormItemW.labelTip.func1.1", func(l *paint.List, r geom.Rect) {
 			drawIcon(l, icon.Question, r.X, r.Y, r.W, tk.LabelTooltipColor)
-		}
+		})
 	})
 	flexbox.Apply(&b.n.ln.Style, layout.Abs(left, top, layout.Unset, layout.Unset))
 	it.tipID = b.n.id
