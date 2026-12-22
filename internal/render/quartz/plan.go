@@ -34,16 +34,17 @@ type item struct {
 	boundsOrigin image.Point
 	rasterFrame  image.Rectangle // absolute device geometry of a child's bitmap
 
-	kind  itemKind
-	key   string
-	frame image.Rectangle
-	color color.NRGBA
-	runs  []nativeglyph.Run
-	texts []textPart
-	op    paint.Op
-	clip  image.Rectangle
-	refs  []any
-	image *image.RGBA
+	kind      itemKind
+	key       string
+	frame     image.Rectangle
+	color     color.NRGBA
+	runs      []nativeglyph.Run
+	texts     []textPart
+	op        paint.Op
+	transform geom.Affine // original pure translation for bounded patch replay
+	clip      image.Rectangle
+	refs      []any
+	image     *image.RGBA
 	// bulkOps: a window raster of these text ops, each with its own clip
 	// (see bulkText). The item is a patch keyed by frame serial.
 	bulkOps []bulkOp
@@ -130,7 +131,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 	if s.bounds.Empty() {
 		return nil
 	}
-	hasLayers := false
+	hasLayers, hasTranslations := false, false
 	for _, op := range l.Ops {
 		if op == nil {
 			continue
@@ -155,7 +156,13 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 			}
 		case paint.PopLayer:
 			hasLayers = true
-		case paint.PushTransform, paint.PushOpacity, paint.BackdropBlur:
+		case paint.PushTransform:
+			if pureTranslation(o.M) {
+				hasTranslations = true
+			} else {
+				s.full = true
+			}
+		case paint.PushOpacity, paint.BackdropBlur:
 			s.full = true
 		case paint.PushClip:
 			if !o.Radii.IsZero() {
@@ -173,7 +180,7 @@ func (s *scene) plan(l *paint.List, size geom.Size, scale float32) error {
 
 	s.cpu.BeginFrame(scale)
 	lazy := s.bulk && !s.replan && !s.bulkOff && s.liftBackoff == 0
-	if hasLayers {
+	if hasLayers || hasTranslations {
 		return s.planLayers(l, size, lazy)
 	}
 	clip := s.bounds
@@ -399,6 +406,9 @@ func (s *scene) pixels(it item) *image.RGBA {
 	frame := it.frame
 	if !it.rasterFrame.Empty() {
 		frame = it.rasterFrame
+	}
+	if it.transform.A != 0 {
+		return s.cpu.RenderRegion([]paint.Op{paint.PushClip{Rect: cr}, paint.PushTransform{M: it.transform}, it.op, paint.Pop{}, paint.Pop{}}, frame, s.scale)
 	}
 	return s.cpu.RenderRegion([]paint.Op{paint.PushClip{Rect: cr}, it.op, paint.Pop{}}, frame, s.scale)
 }

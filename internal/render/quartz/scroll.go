@@ -13,7 +13,7 @@ import (
 // then expressed in the parent's local device coordinates.
 func (s *scene) planLayers(l *paint.List, size geom.Size, lazy bool) error {
 	window := s.bounds
-	if err := s.planLayerOps(s.ops, window, window, image.Point{}, "", lazy); err != nil {
+	if err := s.planLayerOps(s.ops, window, window, image.Point{}, "", lazy, geom.Identity()); err != nil {
 		return err
 	}
 	s.bounds = window
@@ -41,45 +41,80 @@ func scrollPlanEnd(ops []paint.Op, start int) int {
 
 var scrollPlanUnbounded = image.Rect(-1<<25, -1<<25, 1<<25, 1<<25)
 
-func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, parentOffset image.Point, parent string, lazy bool) error {
-	var clips []image.Rectangle
+func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, parentOffset image.Point, parent string, lazy bool, m geom.Affine) error {
+	type scope struct {
+		clip image.Rectangle
+		m    geom.Affine
+	}
+	var storage [16]scope
+	scopes := storage[:0]
 	for i := 0; i < len(ops); i++ {
 		op := ops[i]
 		switch o := op.(type) {
 		case paint.PushClip:
-			clips = append(clips, clip)
-			clip = clip.Intersect(clipBounds(o.Rect, s.scale))
+			scopes = append(scopes, scope{clip, m})
+			rect := o.Rect
+			if !m.IsIdentity() {
+				rect = m.Bounds(rect)
+			}
+			clip = clip.Intersect(clipBounds(rect, s.scale))
+		case paint.PushTransform:
+			scopes = append(scopes, scope{clip, m})
+			m = m.Mul(o.M)
+			if !pureTranslation(m) {
+				s.full = true
+				return nil
+			}
 		case paint.Pop:
-			if len(clips) != 0 {
-				clip = clips[len(clips)-1]
-				clips = clips[:len(clips)-1]
+			if len(scopes) != 0 {
+				last := scopes[len(scopes)-1]
+				clip, m = last.clip, last.m
+				scopes = scopes[:len(scopes)-1]
 			}
 		case paint.Damage, paint.ScrollRegion, paint.PopLayer:
 		case paint.PushLayer:
 			end := scrollPlanEnd(ops, i)
-			view := clipBounds(o.Viewport, s.scale).Intersect(clip).Intersect(visible)
+			viewport, origin := o.Viewport, o.Offset
+			if !m.IsIdentity() {
+				viewport = m.Bounds(viewport)
+				origin = m.Apply(origin)
+			}
+			view := clipBounds(viewport, s.scale).Intersect(clip).Intersect(visible)
 			if !view.Empty() {
-				x, y := float64(o.Offset.X*s.scale), float64(o.Offset.Y*s.scale)
+				x, y := float64(origin.X*s.scale), float64(origin.Y*s.scale)
 				offset := image.Pt(int(math.Round(x)), int(math.Round(y)))
 				// Offset alignment is part of the layer contract. If an
 				// external producer supplied a fractional offset, preserve
 				// the expanded CPU rendering semantics.
-				if x != math.Round(x) || y != math.Round(y) {
+				aligned := x == math.Round(x) && y == math.Round(y)
+				if !aligned && m.IsIdentity() {
 					s.full = true
 					return nil
 				}
-				key := scrollContainerKey(parent, o.ID)
-				s.items = append(s.items, item{kind: itemContainer, key: key, parent: parent, frame: view.Sub(parentOffset), boundsOrigin: view.Min.Sub(offset)})
 				body := paint.List{}
 				body.PushLayer(paint.PushLayer{Kind: paint.LayerTranslate, Opacity: 1, Offset: o.Offset})
 				body.Ops = append(body.Ops, ops[i+1:end]...)
 				body.PopLayer()
 				var translated paint.List
 				paint.FlattenLayersExcept(&translated, &body, nil, func(kind paint.LayerKind) bool { return kind == paint.LayerScroll })
+				if !aligned {
+					// A fractional enclosing translation cannot use an integer
+					// container origin. Plan its expanded leaves in the parent.
+					if err := s.planLayerOps(translated.Ops[1:len(translated.Ops)-1], view, view, parentOffset, parent, false, m); err != nil {
+						return err
+					}
+					if s.full {
+						return nil
+					}
+					i = end
+					continue
+				}
+				key := scrollContainerKey(parent, o.ID)
+				s.items = append(s.items, item{kind: itemContainer, key: key, parent: parent, frame: view.Sub(parentOffset), boundsOrigin: view.Min.Sub(offset)})
 				// Discard the synthetic opener's clip and matching Pop.
 				oldBounds := s.bounds
 				s.bounds = scrollPlanUnbounded
-				err := s.planLayerOps(translated.Ops[1:len(translated.Ops)-1], scrollPlanUnbounded, view, offset, key, false)
+				err := s.planLayerOps(translated.Ops[1:len(translated.Ops)-1], scrollPlanUnbounded, view, offset, key, false, m)
 				s.bounds = oldBounds
 				if err != nil {
 					return err
@@ -94,7 +129,7 @@ func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, pare
 				continue
 			}
 			at := len(s.items)
-			if err := s.planLeaf(op, clip, lazy); err != nil {
+			if err := s.planTransformedLeaf(op, clip, lazy, m); err != nil {
 				return err
 			}
 			if len(s.items) == at {
@@ -110,7 +145,7 @@ func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, pare
 				(it.frame.Dx() > visible.Dx() || it.frame.Dy() > visible.Dy()) {
 				*it = item{}
 				s.items = s.items[:at]
-				if err := s.planLeaf(op, clip.Intersect(visible), false); err != nil {
+				if err := s.planTransformedLeaf(op, clip.Intersect(visible), false, m); err != nil {
 					return err
 				}
 				if len(s.items) == at {

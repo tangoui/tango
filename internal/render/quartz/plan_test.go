@@ -138,7 +138,7 @@ func TestPlanPatchPixelParityAndReuse(t *testing.T) {
 
 func TestPlanComplexOpsFallbackCompletely(t *testing.T) {
 	s := newScene(nil)
-	for _, extra := range []paint.Op{paint.PushOpacity{Alpha: 0.4}, paint.PushTransform{M: geom.Affine{A: 1, D: 1, E: 3}}, paint.PushClip{Rect: geom.Rect{W: 50, H: 50}, Radii: geom.Radii{TL: 4}}, paint.BackdropBlur{Rect: geom.Rect{X: 2, Y: 2, W: 20, H: 20}, Radius: 2}} {
+	for _, extra := range []paint.Op{paint.PushOpacity{Alpha: 0.4}, paint.PushTransform{M: geom.Rotate(0.25)}, paint.PushTransform{M: geom.Scale(1.25, 1.25)}, paint.PushClip{Rect: geom.Rect{W: 50, H: 50}, Radii: geom.Radii{TL: 4}}, paint.BackdropBlur{Rect: geom.Rect{X: 2, Y: 2, W: 20, H: 20}, Radius: 2}} {
 		list := &paint.List{Background: color.NRGBA{R: 30, G: 60, B: 90, A: 128}, Ops: []paint.Op{paint.FillRect{Rect: geom.Rect{W: 50, H: 50}, Color: color.NRGBA{R: 255, A: 128}}, extra, paint.FillRect{Rect: geom.Rect{X: 5, Y: 5, W: 20, H: 20}, Color: color.NRGBA{G: 255, A: 100}}}}
 		if e := s.plan(list, geom.Size{W: 50, H: 50}, 1); e != nil {
 			t.Fatal(e)

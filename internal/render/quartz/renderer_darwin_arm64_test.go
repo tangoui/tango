@@ -891,3 +891,60 @@ func TestNativeFlatApplyAllocationBudget(t *testing.T) {
 		t.Fatalf("stable flat apply allocs %.0f, baseline 62", got)
 	}
 }
+
+func TestNativePureTranslationMatchesFullFrame(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	full := newNativeTestRenderer(t)
+	size := geom.Size{W: 80, H: 60}
+	for _, scale := range []float32{1, 1.25, 1.5, 2} {
+		list := &paint.List{}
+		list.Transform(geom.Translate(5.75, 3.5))
+		list.Clip(geom.R(0, 0, 40, 40), geom.Radii{})
+		list.Fill(geom.R(2, 2, 23, 13), geom.Rad(3), color.NRGBA{R: 201, G: 75, A: 255})
+		list.Transform(geom.Translate(2.125, 4.25))
+		list.Add(paint.LinearGradient{Rect: geom.R(5, 18, 20, 12), P0: geom.Pt(5, 18), P1: geom.Pt(25, 30), From: color.NRGBA{R: 255, A: 255}, To: color.NRGBA{B: 255, A: 255}})
+		list.Pop()
+		list.Pop()
+		list.Pop()
+		nativeFrame(t, r, list, size, scale)
+		if r.fallback {
+			t.Fatal("pure translation used the full-frame path")
+		}
+		reference := *list
+		reference.Ops = append([]paint.Op{paint.PushOpacity{Alpha: 1}}, list.Ops...)
+		reference.Ops = append(reference.Ops, paint.Pop{})
+		nativeFrame(t, full, &reference, size, scale)
+		if !full.fallback {
+			t.Fatal("reference must use a full bitmap")
+		}
+		nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, full), 0)
+	}
+}
+
+func TestNativeTranslationAroundScrollLayerMatchesFullFrame(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	full := newNativeTestRenderer(t)
+	size := geom.Size{W: 80, H: 60}
+	for _, offset := range []geom.Point{geom.Pt(8, 6), geom.Pt(8.25, 6.5)} {
+		list := &paint.List{}
+		list.Transform(geom.Translate(offset.X, offset.Y))
+		list.Clip(geom.R(0, 0, 60, 50), geom.Radii{})
+		list.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Opacity: 1, Viewport: geom.R(0, 0, 37, 25), Offset: geom.Pt(0, -6)})
+		list.Transform(geom.Translate(1.25, 2.5))
+		list.Add(paint.Checker{Rect: geom.R(4, 9, 22, 16), Radii: geom.Rad(3), Cell: 3.5})
+		list.Add(paint.Damage{Rect: geom.R(4, 9, 22, 16)})
+		list.Pop()
+		list.PopLayer()
+		list.Pop()
+		list.Pop()
+		nativeFrame(t, r, list, size, 1)
+		if r.fallback {
+			t.Fatalf("translation %v caused full fallback", offset)
+		}
+		reference := *list
+		reference.Ops = append([]paint.Op{paint.PushOpacity{Alpha: 1}}, list.Ops...)
+		reference.Ops = append(reference.Ops, paint.Pop{})
+		nativeFrame(t, full, &reference, size, 1)
+		nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, full), 0)
+	}
+}
