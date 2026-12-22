@@ -20,7 +20,9 @@ func tblDrawSorter(th *theme.Theme, tk *theme.TableToken, l *paint.List, r geom.
 	} else if order == SortDesc {
 		down = th.Primary.Base
 	}
-	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	cx, cy := r.W/2, r.H/2
 	hw, h := tk.SorterArrowWidth/2, tk.SorterArrowHeight
 	g := tk.SorterGap / 2
 	l.Path(paint.NewPath().MoveTo(cx, cy-g-h).LineTo(cx+hw, cy-g).LineTo(cx-hw, cy-g).Close(), up)
