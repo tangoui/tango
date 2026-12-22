@@ -452,6 +452,9 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		id := n.id
 		arrow := c.Anim(id, "arrow", b2f(open), th.DurationMid)
 		n.paint = func(l *paint.List, r geom.Rect) {
+			l.Transform(geom.Translate(r.X, r.Y))
+			defer l.Pop()
+			r.X, r.Y = 0, 0
 			rad := geom.Rad(tk.ItemBorderRadius)
 			s := c.inline(r)
 			hov := c.Anim(id, "hover", b2f((ia.Hovered() || popOpen) && !disabled), th.DurationMid)

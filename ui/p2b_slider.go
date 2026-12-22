@@ -868,6 +868,9 @@ func (w *SliderW) inRange(v float64) bool {
 }
 
 func (w *SliderW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	c, th, tk := w.c, w.th, w.tk
 	el := th.Flavor == theme.Element
 	shad := th.Flavor == theme.StyleShadcn

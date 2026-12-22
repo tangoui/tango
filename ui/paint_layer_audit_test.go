@@ -35,7 +35,7 @@ func TestScrollPainterAudit(t *testing.T) {
 				if d.Tok == token.VAR {
 					for _, spec := range d.Specs {
 						for _, name := range spec.(*ast.ValueSpec).Names {
-							globals[name.Name] = true
+							globals[name.Name] = name.Name != "_"
 						}
 					}
 				}

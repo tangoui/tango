@@ -856,6 +856,9 @@ func (w *RadioW) Clicked() bool { return w.ia.Clicked && !w.disabled && !w.n.dis
 
 // The circle sits at the inline start, the label after it.
 func (w *RadioW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	c, th := w.c, w.c.ThemeFor(theme.CompRadio)
 	tk := &th.Components.Radio
 	dis := w.disabled || w.n.disabled

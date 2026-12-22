@@ -755,6 +755,9 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 		op *= tk.ArrowDisabledOpacity
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		ic := icon.Left
 		if !left {
 			ic = icon.Right

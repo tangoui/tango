@@ -364,6 +364,9 @@ func (p *ProgressW) fillBar(l *paint.List, r geom.Rect, rad geom.Radii, col them
 }
 
 func (p *ProgressW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	if p.kind == "line" {
 		p.paintLine(l, r)
 		return

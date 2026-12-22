@@ -806,6 +806,9 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 	}
 	el := w.el()
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		rad := geom.Rad(tk.PaletteRadius)
 		l.Clip(r, rad)
 		l.Fill(r, geom.Radii{}, theme.FromHSV(theme.HSV{H: st.hsva.H, S: 1, V: 1}))
@@ -927,6 +930,9 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 		}
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		rail := r
 		if !el {
 			rail = geom.Rect{X: r.X, Y: r.Y + (r.H-tk.RailHeight)/2, W: r.W, H: tk.RailHeight}

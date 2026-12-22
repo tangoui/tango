@@ -580,6 +580,9 @@ func (s *StepsW) navItem(i int) {
 	}
 	cur := i == s.current
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		st := s.statusOf(i)
 		hov := clickable && ia.Hovered() && !cur
 		k := s.colors(st, hov)
@@ -787,6 +790,9 @@ func (s *StepsW) item(i int) {
 	}
 	id := n.id
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		st := s.statusOf(i)
 		hov := clickable && ia.Hovered() && i != s.current
 		k := s.colors(st, hov)

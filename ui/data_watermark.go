@@ -154,6 +154,9 @@ func (w *WatermarkW) markSize() (lays []*text.Layout, mw, mh float32) {
 }
 
 func (w *WatermarkW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	col := w.col
 	if !w.colSet {
 		col = theme.Fade(w.c.Theme.Text, 0.17)

@@ -762,6 +762,9 @@ func (q *QRCodeW) matrix() *QRMatrix {
 }
 
 func (q *QRCodeW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	if q.value == "" {
 		return // Ant: no value, no code
 	}

@@ -665,6 +665,9 @@ func (w *UploadW) card(i int) {
 	}
 
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		mask := func() bool {
 			return ia.Hovered() || eyeIA.FocusVisible() || delIA.FocusVisible() || retryIA.FocusVisible()
 		}

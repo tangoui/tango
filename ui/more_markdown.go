@@ -1434,6 +1434,9 @@ func (m *MarkdownW) list(b *mdBlock, base Span, depth int, mb float32) {
 							col = base.Color
 						}
 						n.paint = func(l *paint.List, r geom.Rect) {
+							l.Transform(geom.Translate(r.X, r.Y))
+							defer l.Pop()
+							r.X, r.Y = 0, 0
 							cy := r.Y + r.H/2
 							if ordered {
 								lay := text.Shape(num, c.style(fs, text.Regular), text.Options{NoWrap: true})
