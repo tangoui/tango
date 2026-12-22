@@ -854,6 +854,9 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 		})
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		dragging := c.Dragging(id)
 		hov := c.Anim(id, "hover", b2f(ia.Hovered() || dragging), th.DurationMid)
 		line := tk.BarColor

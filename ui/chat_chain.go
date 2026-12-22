@@ -198,7 +198,12 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 		ic.aHidden = true
 		ic.ln.Width, ic.ln.Height = iconW, iconW
 		ic.ln.Margin = geom.Insets{Top: 6 + (lh-iconW)/2}
-		ic.paint = func(l *paint.List, r geom.Rect) { chatStatusIcon(c, l, r, th, tk, it.Status) }
+		ic.paint = func(l *paint.List, r geom.Rect) {
+			l.Transform(geom.Translate(r.X, r.Y))
+			defer l.Pop()
+			r.X, r.Y = 0, 0
+			chatStatusIcon(c, l, r, th, tk, it.Status)
+		}
 		inlineColumn(c, func() {
 			head := inlineRow(c, func() {
 				Text(c, it.Title).Color(tk.StepTitleColor).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).n.aHidden = true
@@ -342,7 +347,12 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 			si.aHidden = true
 			si.ln.Width, si.ln.Height = 14, 14
 			s := h.status
-			si.paint = func(l *paint.List, r geom.Rect) { chatStatusIcon(c, l, r, th, tk, s) }
+			si.paint = func(l *paint.List, r geom.Rect) {
+				l.Transform(geom.Translate(r.X, r.Y))
+				defer l.Pop()
+				r.X, r.Y = 0, 0
+				chatStatusIcon(c, l, r, th, tk, s)
+			}
 		}
 	})
 	return ia.Clicked

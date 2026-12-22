@@ -509,6 +509,9 @@ func chatAssistantAvatar(c *Context, th *theme.Theme, tk *theme.ChatToken, ic *i
 		ic = icon.Robot
 	}
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		l.Fill(r, geom.Rad(size/2), tk.AssistantAvatarBg)
 		if label != "" {
 			lay := text.Shape(label, c.style(th.FontSize, text.Regular), text.Options{NoWrap: true})

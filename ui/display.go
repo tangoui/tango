@@ -93,6 +93,9 @@ func Divider(c *Context, title ...string) *DividerW {
 		return geom.Size{W: text.Width(label, f) + 2*pad, H: f.LineHeight}
 	}
 	b.n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		lw := tk.LineWidth
 		if d.vertical {
 			d.rule(l, r.X+r.W/2, r.Y, r.X+r.W/2, r.Bottom(), lw)

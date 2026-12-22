@@ -63,7 +63,12 @@ func (w *ResultW) Body(fn func()) *Box {
 			n.ln.Margin.Bottom = 24
 			n.ln.AlignSelf = layout.AlignCenter
 			st := w.status
-			n.paint = func(l *paint.List, r geom.Rect) { drawResultIllustration(c, l, r, st) }
+			n.paint = func(l *paint.List, r geom.Rect) {
+				l.Transform(geom.Translate(r.X, r.Y))
+				defer l.Pop()
+				r.X, r.Y = 0, 0
+				drawResultIllustration(c, l, r, st)
+			}
 		default:
 			size, mb := tk.IconFontSize, tk.IconMarginBottom
 			n := c.add("result-icon", w.status)
@@ -85,7 +90,12 @@ func (w *ResultW) Body(fn func()) *Box {
 			default:
 				col = c.ThemeFor(theme.CompResult).ColorOf(status).Base
 			}
-			n.paint = func(l *paint.List, r geom.Rect) { drawStatusIcon(l, status, r, col, tk.IconGlyphColor) }
+			n.paint = func(l *paint.List, r geom.Rect) {
+				l.Transform(geom.Translate(r.X, r.Y))
+				defer l.Pop()
+				r.X, r.Y = 0, 0
+				drawStatusIcon(l, status, r, col, tk.IconGlyphColor)
+			}
 		}
 		if w.title != "" {
 			tt := Text(c, w.title).Align(AlignCenter).Color(tk.TitleColor)
@@ -366,6 +376,9 @@ func (e *EmptyW) build() {
 		n.ln.AlignSelf = layout.AlignCenter
 		simple := e.simple
 		n.paint = func(l *paint.List, r geom.Rect) {
+			l.Transform(geom.Translate(r.X, r.Y))
+			defer l.Pop()
+			r.X, r.Y = 0, 0
 			switch {
 			case tile:
 				// shadcn: a muted tile with a 24px inbox icon (size-6 in size-10).

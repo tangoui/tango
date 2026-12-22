@@ -351,6 +351,9 @@ func (w *StatusBarItemW) measure(_, _ float32) geom.Size {
 }
 
 func (w *StatusBarItemW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	c, th, tk := w.c, w.th, w.tk
 	fg := tk.ItemColor
 	solidBar := false

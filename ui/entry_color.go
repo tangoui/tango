@@ -1052,6 +1052,9 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 }
 
 func (w *ColorPickerW) paint(l *paint.List, r geom.Rect) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	c, th, tk := w.c, w.th, w.tk
 	dis := w.disabled || w.n.disabled
 	rad := geom.Rad(c.controlRadius(w.size))

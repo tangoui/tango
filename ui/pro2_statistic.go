@@ -211,6 +211,9 @@ func (w *StatisticCardW) trendMark(dir string, size float32) {
 	n.ln.AlignSelf = layout.AlignCenter
 	n.setRole(a11y.RoleImage).setName(name)
 	n.paint = func(l *paint.List, r geom.Rect) {
+		l.Transform(geom.Translate(r.X, r.Y))
+		defer l.Pop()
+		r.X, r.Y = 0, 0
 		pro2Triangle(l, r, up, col)
 	}
 }
