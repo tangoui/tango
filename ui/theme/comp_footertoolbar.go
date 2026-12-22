@@ -34,6 +34,9 @@ func deriveFooterToolbar(t *Theme) FooterToolbarToken {
 		// bg-background/95, and supports-[backdrop-filter]:bg-background/60
 		// backdrop-blur (blur(8px)) where the browser can blur.
 		k.Bg = Fade(t.BgContainer, 0.95)
+	case StyleArco:
+		// The Pro structure uses the Arco elevated surface over content.
+		k.Bg, k.FrostedBg = t.BgElevated, Fade(t.BgElevated, 0.6)
 	}
 	return k
 }

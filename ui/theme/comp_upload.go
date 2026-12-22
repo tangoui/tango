@@ -105,6 +105,16 @@ func deriveUpload(t *Theme) UploadToken {
 		k.DraggerIconColor = t.TextTertiary
 		k.DisabledBg = Color{}
 		k.PictureItemRadius, k.PictureItemBorderColor = t.Radius, t.BorderSecondary
+	case StyleArco:
+		// upload-picture-item-width, upload-picture-border-radius and upload-picture-color-bg.
+		k.PictureCardSize, k.CardRadius = 80, t.RadiusSM
+		k.PictureCardBg, k.PictureCardBorder = t.FillTertiary, t.Border
+		k.TriggerBg, k.TriggerHoverBg = t.FillTertiary, t.FillSecondary
+		k.TriggerHoverBorderColor, k.TriggerColor = t.BorderHover, t.TextSecondary
+		// upload-drag-color-bg_hover, upload-drag-color-border_active and upload-drag-color-icon.
+		k.DraggerHoverBg, k.DraggerHoverBorderColor = t.FillSecondary, t.BorderHover
+		k.DraggerDragBorderColor, k.DraggerIconColor = t.Primary.Base, t.TextSecondary
+		k.ActionsColor = t.TextSecondary
 	}
 	return k
 }

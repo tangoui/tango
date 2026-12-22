@@ -126,7 +126,8 @@ func prepareShellPage(t *testing.T, p gallery.Page) (gallery.Page, func(*ui.Runn
 	case "Carousel":
 		withShellSignal(t, &dataCarCur, 0)
 	case "ProDescriptions":
-		ready = shellLabelReady("编辑负责人")
+		// The edit control is also present before the request completes.
+		ready = shellLabelReady("按值类型渲染")
 	case "ProListRequest":
 		ready = shellLabelReady("#01")
 	case "CodeEditor", "CodeEditorLarge":

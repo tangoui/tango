@@ -122,6 +122,7 @@ func arcoCore(o options, full bool) *Theme {
 	t.TableSorterIdle, t.TableFixedShadowAlpha = t.TextTertiary, .1
 	t.SegmentedBg, t.SegmentedSelectedBg, t.TabsHeaderBg = t.FillTertiary, t.BgContainer, t.FillQuaternary
 	if full {
+		t.Icons = ArcoIcons()
 		t.deriveComponents(o.components)
 	}
 	return t

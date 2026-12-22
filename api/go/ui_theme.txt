@@ -96,6 +96,7 @@ pkg github.com/tangoui/tango/ui/theme, func AntIcons() *ui/icon.Style
 pkg github.com/tangoui/tango/ui/theme, func AntPalette(Color, bool, Color) Palette
 pkg github.com/tangoui/tango/ui/theme, func AntShades(Color, bool, Color) [10]Color
 pkg github.com/tangoui/tango/ui/theme, func Arco(...Option) *Theme
+pkg github.com/tangoui/tango/ui/theme, func ArcoIcons() *ui/icon.Style
 pkg github.com/tangoui/tango/ui/theme, func BuiltinThemes() []*Theme
 pkg github.com/tangoui/tango/ui/theme, func CSSRule(string, map[string]string) string
 pkg github.com/tangoui/tango/ui/theme, func CheckContrast(*Theme) []ContrastCheck

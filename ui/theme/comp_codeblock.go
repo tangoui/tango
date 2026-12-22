@@ -91,6 +91,9 @@ func deriveCodeBlock(t *Theme) CodeBlockToken {
 	case StyleShadcn:
 		// bg-muted, no border, rounded-md (the Typography code look).
 		k.Bg, k.BorderColor, k.Radius, k.HeaderBorder = t.FillSecondary, Color{}, t.Radius, t.Border
+	case StyleArco:
+		// Match the Arco typography code surface for the TanGo code block.
+		k.Bg, k.BorderColor, k.Radius, k.HeaderBorder = t.FillQuaternary, t.Border, t.RadiusSM, t.Border
 	}
 	bg := Over(k.Bg, t.BgContainer)
 	k.HeaderColor = readable(k.HeaderColor, t.TextSecondary, bg)

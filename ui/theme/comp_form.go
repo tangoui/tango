@@ -56,6 +56,11 @@ func deriveForm(t *Theme) FormToken {
 		k.LabelErrorColor = t.Error.Base
 		k.VerticalLabelHeight, k.VerticalLabelPadding = 14, 8
 		k.ExtraMarginTop = 8
+	case StyleArco:
+		// form-color-text-label, form-size-default-margin-item-bottom and form-font-error-text-size.
+		k.LabelColor, k.LabelTooltipColor = t.TextSecondary, t.TextQuaternary
+		k.ItemMarginBottom, k.InlineItemMarginBottom = 20, 8
+		k.MessageFontSize, k.ExtraMarginTop = 12, 4
 	}
 	return k
 }

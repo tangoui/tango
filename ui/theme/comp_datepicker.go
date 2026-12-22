@@ -144,6 +144,17 @@ func deriveDatePicker(t *Theme) DatePickerToken {
 		k.PanelPaddingInline = 12
 		k.FooterHeight = 44
 		k.TimeCellActiveBg, k.TimeCellActiveColor = t.Primary.Base, t.TextOnPrimary
+	case StyleArco:
+		// picker-panel-cell-circle-height and picker-panel-cell-padding-vertical.
+		k.CellHeight, k.CellInnerSize, k.CellRadius = 32, 24, 12
+		k.CellHoverBg = t.FillSecondary
+		k.CellHoverWithRangeBg = t.Primary.BgHover
+		k.CellDisabledBg = t.FillQuaternary
+		k.WeekColor = t.TextSecondary
+		k.PanelRadius, k.PanelBorderColor = t.Radius, t.Border
+		// timepicker-column-width, timepicker-cell-height and timepicker-color-bg-cell_active.
+		k.TimeColumnWidth, k.TimeCellHeight = 64, 24
+		k.TimeCellHoverBg, k.TimeCellActiveBg = t.FillTertiary, t.FillTertiary
 	}
 	return k
 }
