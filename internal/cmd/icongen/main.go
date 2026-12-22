@@ -1,5 +1,5 @@
 // Command icongen generates the icon sets in ui/icon/element, ui/icon/antd
-// and ui/icon/lucide from the published SVG packages:
+// ui/icon/lucide and ui/icon/arco from the published packages:
 //
 //	npm pack @element-plus/icons-svg@2.3.2 @ant-design/icons-svg@4.6.0 lucide-static@1.72.0
 //	# unpack each tarball into its own directory, then:
@@ -61,6 +61,7 @@ func main() {
 	antdDir := flag.String("antd", "", "unpacked @ant-design/icons-svg package directory")
 	lucideDir := flag.String("lucide", "", "unpacked lucide-static package directory")
 	out := flag.String("out", "ui/icon", "output directory (the ui/icon package)")
+	arcoDir := flag.String("arco", "", "unpacked @arco-design/web-react package directory")
 	flag.Parse()
 	var sets []*set
 	if *elementDir != "" {
@@ -72,8 +73,11 @@ func main() {
 	if *lucideDir != "" {
 		sets = append(sets, lucide(*lucideDir))
 	}
+	if *arcoDir != "" {
+		sets = append(sets, arco(*arcoDir))
+	}
 	if len(sets) == 0 {
-		log.Fatal("icongen: give at least one of -element, -antd, -lucide")
+		log.Fatal("icongen: give at least one of -element, -antd, -lucide, -arco")
 	}
 	for _, s := range sets {
 		write(*out, s)
