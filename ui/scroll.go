@@ -295,27 +295,30 @@ func (r *Runner) applyScroll(ev input.Scroll) {
 			return
 		}
 		s := c.scrollTargetOf(h.id)
-		if s == nil {
-			continue
+		if s != nil && c.scrollBy(h.id, s, dx, dy) {
+			return
 		}
-		ldx := dx // physical wheel delta -> logical offset delta
-		if s.rtl {
-			ldx = -dx
-		}
-		canY := dy != 0 && ((dy > 0 && s.off.Y < s.maxY()) || (dy < 0 && s.off.Y > 0))
-		canX := ldx != 0 && ((ldx > 0 && s.off.X < s.maxX()) || (ldx < 0 && s.off.X > 0))
-		if !canX && !canY {
-			continue
-		}
-		s.off.X += float64(ldx)
-		s.off.Y += float64(dy)
-		s.clampOffset()
-		if !s.plain || s.infinite.wheelNeedsBuild(s) {
-			c.dirtyOwners(h.id)
-		}
-		c.dirtySubtreeInput(h.id^scrollTag, false)
-		return
 	}
+}
+
+func (c *Context) scrollBy(hitID ID, s *scrollState, dx, dy float32) bool {
+	ldx := dx // physical wheel delta -> logical offset delta
+	if s.rtl {
+		ldx = -dx
+	}
+	canY := dy != 0 && ((dy > 0 && s.off.Y < s.maxY()) || (dy < 0 && s.off.Y > 0))
+	canX := ldx != 0 && ((ldx > 0 && s.off.X < s.maxX()) || (ldx < 0 && s.off.X > 0))
+	if !canX && !canY {
+		return false
+	}
+	s.off.X += float64(ldx)
+	s.off.Y += float64(dy)
+	s.clampOffset()
+	if !s.plain || s.infinite.wheelNeedsBuild(s) {
+		c.dirtyOwners(hitID)
+	}
+	c.dirtySubtreeInput(hitID^scrollTag, false)
+	return true
 }
 
 func (c *Context) scrollTargetOf(hitID ID) *scrollState {

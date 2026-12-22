@@ -62,6 +62,7 @@ type paintVisualRead struct {
 
 func init() {
 	paintstate.Transformed = func(context any) bool { return context.(*Context).paintXfOn }
+	initScrollCoverage()
 }
 
 func (c *Context) paintTransform() geom.Affine {

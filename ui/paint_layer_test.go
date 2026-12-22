@@ -28,7 +28,10 @@ func TestScrollLayerPureScrollDoesNotDirtyRows(t *testing.T) {
 			for range 100 {
 				row := Column(c, nil, layout.H(20), layout.Shrink(0))
 				row.n.paint = func(l *paint.List, r geom.Rect) {
-					paints++
+					// Measure callbacks in the frame's recorded list.
+					if c.painting == row.n {
+						paints++
+					}
 					l.Fill(r, geom.Radii{}, color.NRGBA{G: 155, A: 255})
 				}
 				row.n.translationInvariantPaint = true

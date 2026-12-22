@@ -1,0 +1,94 @@
+//go:build tango_dev
+
+package ui
+
+import (
+	"fmt"
+	"log"
+	"math/rand/v2"
+	"reflect"
+	"runtime"
+
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
+	"github.com/tangoui/tango/ui/paint"
+)
+
+type translationChecks [2]uintptr
+type translationProbe struct{ absoluteRead *bool }
+
+var translationInvariantReport func(string)
+
+func (c *Context) noteTranslationRectRead() {
+	if read := c.translationProbe.absoluteRead; read != nil {
+		*read = true
+	}
+}
+
+func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.Rect, over bool) {
+	fn, phase := n.paint, 0
+	if over {
+		fn, phase = n.over, 1
+	}
+	if fn == nil {
+		return
+	}
+	code := reflect.ValueOf(fn).Pointer()
+	if n.translationChecked[phase] == code {
+		return
+	}
+	n.translationChecked[phase] = code
+	absoluteRead := false
+	c.translationProbe.absoluteRead = &absoluteRead
+	defer func() { c.translationProbe.absoluteRead = nil }()
+	if label := n.labelWidget; label != nil {
+		saved := *label
+		// The next shape must not overwrite the live layout's backing slices.
+		label.layBorrowed = true
+		defer func() { *label = saved }()
+	}
+	record := func(rect geom.Rect) []paint.Op {
+		// Check the painter before renderer-specific rounding. Reuse checks
+		// RoundShapeBounds separately in stablePaintRounding.
+		probe := paint.List{Background: list.Background, IconStyle: list.IconStyle}
+		fn(&probe, rect)
+		return probe.Ops
+	}
+	origin := geom.Rect{W: r.W, H: r.H}
+	base := record(origin)
+	rng := rand.New(rand.NewPCG(uint64(n.id), uint64(phase)))
+	for _, frac := range []float32{0, 0.5} {
+		dx, dy := float32(1+rng.IntN(8))+frac, float32(1+rng.IntN(8))+frac
+		if _, cell := n.paintKey.(tableCellPaintKey); cell {
+			dx = 0 // Table glyph origins snap horizontally.
+		}
+		moved := record(origin.Offset(dx, dy))
+		if !absoluteRead && sameTranslatedCommands(base, moved, dx, dy) {
+			continue
+		}
+		name := runtime.FuncForPC(code).Name()
+		reason := fmt.Sprintf("commands differ at offset (%g, %g)", dx, dy)
+		if absoluteRead {
+			reason = "read absolute geometry through RectOf"
+		}
+		message := fmt.Sprintf("paint translation: %s (%s, %x): %s", name, n.kind, n.id, reason)
+		if translationInvariantReport != nil {
+			translationInvariantReport(message)
+		} else {
+			log.Print(message)
+		}
+		return
+	}
+}
+
+func sameTranslatedCommands(base, moved []paint.Op, dx, dy float32) bool {
+	if len(base) != len(moved) {
+		return false
+	}
+	for i, op := range base {
+		if !paintstate.EqualOp(paintstate.TranslateOp(op, dx, dy), moved[i]) {
+			return false
+		}
+	}
+	return true
+}

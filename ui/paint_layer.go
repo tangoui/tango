@@ -55,6 +55,7 @@ type scrollLayerState struct {
 	list            paint.List
 	published       *paint.List
 	compositeDamage []geom.Rect
+	coverage        *scrollCoverageStats
 }
 
 func (r *Runner) layers() []scrollLayerInfo { return r.scrollPaint.active }
@@ -66,6 +67,9 @@ func (r *Runner) beginScrollLayers() {
 	f.current = -1
 	f.rounded = 0
 	r.c.scrollPaint = f
+	if coverage := r.scrollPaint.coverage; coverage != nil {
+		coverage.reset()
+	}
 }
 
 func (c *Context) snapScroll(x, y float32) (float32, float32) {
@@ -230,7 +234,12 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		inputChanged || c.paintVisualChanged(n) {
 		return false
 	}
-	if !scrollPaintRegistered(n, over, l.RoundShapeBounds) {
+	registered := scrollPaintRegistered(n, over, l.RoundShapeBounds)
+	if registered {
+		c.verifyTranslationInvariant(n, l, r, over)
+	}
+	coverage := c.runner.scrollPaint.coverage
+	if !registered && coverage == nil {
 		return false
 	}
 	// fpOpen has replaced the node's retained index with the current record.
@@ -271,6 +280,12 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		if old.clips {
 			hi--
 		}
+	}
+	if coverage != nil && lo < hi {
+		coverage.record(n, over, registered)
+	}
+	if !registered {
+		return false
 	}
 	for _, op := range c.fp.prevOps[lo:hi] {
 		l.Add(paintstate.TranslateOp(op, delta.X, delta.Y).(paint.Op))

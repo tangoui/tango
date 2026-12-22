@@ -67,6 +67,7 @@ type node struct {
 	slots                     []*scopeSlot
 	paint                     PaintFunc
 	translationInvariantPaint bool
+	translationChecked        translationChecks
 	paintOffsetY              func() float32 // dynamic placement in the parent coordinate space
 
 	layoutLinked     bool
@@ -314,6 +315,7 @@ type Context struct {
 	paintFrameBegun   bool
 	paintEpoch        uint64
 	paintShadow       paintShadow
+	translationProbe  translationProbe
 	paintSubtrees     paintSubtrees
 	fullPaint         bool
 	repaintAll        bool
@@ -551,6 +553,7 @@ func state[T any](c *Context, id ID, init func() T) *T {
 // RectOf returns the absolute rectangle id had in the last painted frame,
 // in UI logical pixels.
 func (c *Context) RectOf(id ID) (geom.Rect, bool) {
+	c.noteTranslationRectRead()
 	if r, ok := scrollRowRect(c.scrollRows, id); ok {
 		return r, true
 	}

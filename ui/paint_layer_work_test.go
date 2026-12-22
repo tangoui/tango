@@ -39,7 +39,10 @@ func TestScrollLayerWorkIsIndependentOfContent(t *testing.T) {
 					}
 					row.n.paintKey, row.n.translationInvariantPaint = true, true
 					row.n.paint = func(l *paint.List, r geom.Rect) {
-						paints++
+						// Count frame paints independently of development probes.
+						if c.painting == row.n {
+							paints++
+						}
 						l.Fill(r, geom.Radii{}, color.NRGBA{G: 149, A: 255})
 					}
 				}
