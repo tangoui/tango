@@ -893,7 +893,7 @@ func (w *VirtualTreeW) renderRow(nd *TreeNode, depth int, item int32, expandable
 			}
 			fillHidden(c, sn) // the row carries Expandable / Expanded
 			t := c.Anim(sn.id, "rot", b2f(open), th.DurationMid)
-			sn.paint = func(l *paint.List, r geom.Rect) { w.paint.paintSwitcher(l, r, expandable, loading, t) }
+			sn.registerScrollPainterIf("VirtualTreeW.renderRow.func1.2.1", !loading, func(l *paint.List, r geom.Rect) { w.paint.paintSwitcher(l, r, expandable, loading, t) })
 			if w.checkable {
 				cb := c.add("fill-vtree-check", "check:"+key)
 				bs := c.boxSize()
@@ -909,9 +909,9 @@ func (w *VirtualTreeW) renderRow(nd *TreeNode, depth int, item int32, expandable
 					cb.cursor = input.CursorNotAllowed
 				}
 				full, half := st.full[item], st.half[item]
-				cb.paint = func(l *paint.List, r geom.Rect) {
+				cb.registerScrollPainter("VirtualTreeW.renderRow.func1.2.2", func(l *paint.List, r geom.Rect) {
 					drawCheckbox(c, l, r, checkLook{checked: full, indeterminate: half && !full, disabled: dis, hovered: cbIA.Hovered(), t: 1})
-				}
+				})
 			}
 			if w.render != nil {
 				Row(c, func() { w.render(nd, depth) }, layout.Grow(1), layout.MinW(0), layout.H(w.rowH), layout.Middle())
@@ -928,7 +928,7 @@ func (w *VirtualTreeW) renderRow(nd *TreeNode, depth int, item int32, expandable
 			}
 			dis := nd.Disabled
 			q := w.query
-			title.paint = func(l *paint.List, r geom.Rect) {
+			title.registerScrollPainter("VirtualTreeW.renderRow.func1.2.5", func(l *paint.List, r geom.Rect) {
 				// The title highlight and the selected weight come from the
 				// Tree token, as in Tree (shadcn: rounded-md, font-medium).
 				ts := st0
@@ -954,7 +954,7 @@ func (w *VirtualTreeW) renderRow(nd *TreeNode, depth int, item int32, expandable
 					col = th.TextDisabled
 				}
 				fillVTTitle(c, l, nd.Title, q, ts, r.X+4, r, col, tk.FilterHighlightColor)
-			}
+			})
 		})
 		rb.Paint(func(l *paint.List, r geom.Rect) {
 			if !el {

@@ -44,6 +44,16 @@ func (fn registeredScrollPaint) draw(l *paint.List, r geom.Rect) { fn(l, r) }
 var registeredScrollCode = reflect.ValueOf(registeredScrollPaint(nil).draw).Pointer()
 
 func (n *node) registerScrollPainter(name string, fn PaintFunc) {
+	n.registerScrollPainterIf(name, true, fn)
+}
+
+// Only register the static variant when a builder also supports a
+// position-dependent painter or a clock-driven loading indicator.
+func (n *node) registerScrollPainterIf(name string, invariant bool, fn PaintFunc) {
+	if !invariant {
+		n.paint = fn
+		return
+	}
 	n.noteScrollPainter(0, name)
 	n.paint = registeredScrollPaint(fn).draw
 }

@@ -3,6 +3,7 @@ package ui
 import (
 	"github.com/tangoui/tango/ui/a11y"
 	"math"
+	"reflect"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -788,7 +789,9 @@ func remove(s []string, v string) []string {
 
 // RadioW is a single radio button.
 type RadioW struct {
-	_ [0]func()
+	dotEase        func(float64) float64
+	transitionEase func(float64) float64
+	_              [0]func()
 
 	c        *Context
 	n        *node
@@ -804,13 +807,13 @@ type RadioW struct {
 
 // Radio adds a radio button; it reports Clicked so the caller can select it.
 func Radio(c *Context, label string, checked bool) *RadioW {
-	w := &RadioW{c: c, label: label, checked: checked, status: c.itemStatus, size: c.defaultSize()}
+	w := &RadioW{dotEase: elementEaseIn, transitionEase: elementEase, c: c, label: label, checked: checked, status: c.itemStatus, size: c.defaultSize()}
 	w.configDefaults() // Defaults("Radio", ...): size
 	w.n = c.add("radio", label)
 	w.n.setRole(a11y.RoleRadio).setState(a11y.Checkable).stateIf(checked, a11y.Checked)
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("RadioW.paint", w.paint)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	return w
 }
@@ -880,8 +883,8 @@ func (w *RadioW) paint(l *paint.List, r geom.Rect) {
 	target := b2f(w.checked)
 	var t, dotT float32
 	if th.UsesElementPlusControls() {
-		t = c.anim(w.n.id, "on", target, target, th.DurationSlow, elementEase)
-		dotT = c.anim(w.n.id, "dot", target, target, 150*time.Millisecond, elementEaseIn)
+		t = c.anim(w.n.id, "on", target, target, th.DurationSlow, w.transitionEase)
+		dotT = c.anim(w.n.id, "dot", target, target, 150*time.Millisecond, w.dotEase)
 	} else {
 		t = c.Anim(w.n.id, "on", target, th.DurationMid)
 		dotT = t
@@ -1195,14 +1198,14 @@ func (g *RadioGroupW) build() {
 			c.touch()
 			sel = true
 		}
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("RadioGroupW.build.func4", func(l *paint.List, r geom.Rect) {
 			k := segColors{bg: tk.ButtonBg, checkedBg: tk.ButtonCheckedBg, fg: tk.ButtonColor, checkedFg: tk.ButtonCheckedColor,
 				solidBg: tk.ButtonSolidCheckedBg, solidFg: tk.ButtonSolidCheckedColor, filledChecked: th.Flavor == theme.Element}
 			drawSegButton(c, l, th, r, ends(first, last), o.Label, c.style(controlFontOf(th, g.size), text.Regular), segLook{
 				selected: sel, disabled: n.disabled, solid: g.solid, focused: ia.FocusVisible(),
 				hover: c.Anim(n.id, "hover", b2f(ia.Hovered() && !n.disabled), th.DurationMid),
 			}, k)
-		}
+		})
 	}
 	g.keys(nodes)
 	// The selected button's border must sit above its neighbours' (they
@@ -1239,7 +1242,8 @@ func (g *RadioGroupW) selectedLabel() string {
 
 // SwitchW is a toggle switch.
 type SwitchW struct {
-	_ [0]func()
+	transitionEase func(float64) float64
+	_              [0]func()
 
 	c        *Context
 	n        *node
@@ -1284,7 +1288,7 @@ const (
 // Switch adds a switch bound to *val.
 func Switch(c *Context, val *Signal[bool]) *SwitchW {
 	s := c.defaultSize()
-	w := &SwitchW{c: c, val: val, small: s == Small, large: s == Large}
+	w := &SwitchW{transitionEase: elementEase, c: c, val: val, small: s == Small, large: s == Large}
 	w.configDefaults()
 	w.n = c.add("switch", "")
 	w.n.setRole(a11y.RoleSwitch).setState(a11y.Checkable).fill(w)
@@ -1391,6 +1395,11 @@ func (w *SwitchW) apply(next bool) {
 }
 
 func (w *SwitchW) finish() {
+	defer func() {
+		if !w.busy() && appendOnlyPainter(w.n.paint, reflect.ValueOf(w.paint).Pointer()) {
+			w.n.registerScrollPainter("SwitchW.paint", w.paint)
+		}
+	}()
 	c := w.c
 	w.n.rs = c.rs
 	w.changed, w.pending = false, false
@@ -1549,7 +1558,7 @@ func (w *SwitchW) paint(l *paint.List, r geom.Rect) {
 	target := b2f(w.val.Get(w.c))
 	var t float32
 	if th.UsesElementPlusControls() {
-		t = c.anim(w.n.id, "on", target, target, th.DurationSlow, elementEase)
+		t = c.anim(w.n.id, "on", target, target, th.DurationSlow, w.transitionEase)
 	} else {
 		t = c.Anim(w.n.id, "on", target, th.DurationMid)
 	}

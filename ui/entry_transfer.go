@@ -911,7 +911,7 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		_, on = w.view.marked[side].Get(c, it.Key)
 	}
 	n.setRole(a11y.RoleOption).setState(a11y.Selectable|a11y.Checkable).stateIf(on, a11y.Selected|a11y.Checked)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("TransferW.item.func1", func(l *paint.List, r geom.Rect) {
 		col := tk.ItemColor
 		x := r.X + tk.ItemPaddingInline
 		if ia.Hovered() && !off && tk.ItemHoverColor.A > 0 {
@@ -944,6 +944,6 @@ func (w *TransferW) item(side int, it TransferItem, dis bool) *node {
 		if c.visibleFocusOn(n.id) {
 			entFocusRing(c, l, r.Inset(geom.All(3)), th.RadiusSM)
 		}
-	}
+	})
 	return n
 }

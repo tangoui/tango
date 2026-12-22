@@ -47,7 +47,7 @@ func Toggle(c *Context, label string, on *Signal[bool]) *ToggleW {
 	w.n.setRole(a11y.RoleButton).fill(w)
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("ToggleW.paint", w.paint)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.z = c.lazy(w.n, func() {
 		if w.ia.Clicked && !w.disabled && !w.n.disabled {

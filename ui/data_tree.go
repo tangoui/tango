@@ -1176,7 +1176,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 		}
 		sn.aHidden = true
 		t := c.Anim(sn.id, "rot", b2f(open), th.DurationMid)
-		sn.paint = func(l *paint.List, r geom.Rect) { w.paintSwitcher(l, r, expandable, loading, t) }
+		sn.registerScrollPainterIf("TreeW.row.func2.1", !loading, func(l *paint.List, r geom.Rect) { w.paintSwitcher(l, r, expandable, loading, t) })
 		// Checkbox.
 		if w.checkable {
 			on := w.full[key]
@@ -1222,7 +1222,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 		if selected && !disabled {
 			st.Weight = themeWeight(tk.NodeSelectedFontWeight)
 		}
-		title.paint = func(l *paint.List, r geom.Rect) {
+		title.registerScrollPainter("TreeW.row.func2.3", func(l *paint.List, r geom.Rect) {
 			hov := titleIA.Hovered() || (w.treeIA.FocusVisible() && w.st.cursor == key)
 			hovA := c.Anim(title.id, "hover", b2f(hov && !disabled), th.DurationFast)
 			if !el {
@@ -1246,7 +1246,7 @@ func (w *TreeW) row(nd *TreeNode, depth int, lasts []bool, pos, size int) {
 				x += 20
 			}
 			w.paintTitle(l, nd.Title, st, x, r, col)
-		}
+		})
 	})
 	// Interactions.
 	clickIA := titleIA
@@ -1303,6 +1303,9 @@ func (w *TreeW) toggleExpand(nd *TreeNode, on bool) {
 }
 
 func (w *TreeW) paintSwitcher(l *paint.List, r geom.Rect, expandable, loading bool, t float32) {
+	if !loading && !expandable {
+		return
+	}
 	l.Transform(geom.Translate(r.X, r.Y))
 	defer l.Pop()
 	r.X, r.Y = 0, 0
@@ -1311,9 +1314,6 @@ func (w *TreeW) paintSwitcher(l *paint.List, r geom.Rect, expandable, loading bo
 	if loading {
 		s := float32(14)
 		icon.Draw(l, icon.Loading, geom.Rect{X: cx - s/2, Y: cy - s/2, W: s, H: s}, th.Primary.Base, spinAngle(w.c))
-		return
-	}
-	if !expandable {
 		return
 	}
 	if ic := w.switcher; ic != nil {

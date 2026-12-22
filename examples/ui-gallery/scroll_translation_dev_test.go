@@ -35,7 +35,10 @@ func TestPaintRegistryTranslation(t *testing.T) {
 				return true
 			}
 			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if ok && (sel.Sel.Name == "registerScrollPainter" || sel.Sel.Name == "registerScrollOver") {
+			if ok && (sel.Sel.Name == "registerScrollPainter" || sel.Sel.Name == "registerScrollOver" || sel.Sel.Name == "registerScrollPainterIf") {
+				if filepath.Base(path) == "paint_layer_registry.go" && sel.Sel.Name == "registerScrollPainterIf" {
+					return true
+				}
 				expected[strings.Trim(call.Args[0].(*ast.BasicLit).Value, "\"")] = false
 			}
 			return true

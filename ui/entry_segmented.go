@@ -14,7 +14,9 @@ import (
 
 // SegmentedW is a segmented control (Ant Segmented / Element el-segmented).
 type SegmentedW struct {
-	_ [0]func()
+	easeInOut      func(float64) float64
+	transitionEase func(float64) float64
+	_              [0]func()
 
 	c        *Context
 	th       *theme.Theme          // Segmented theme (its Alias applied)
@@ -47,14 +49,14 @@ const (
 
 // Segmented adds a segmented control bound to *val.
 func Segmented(c *Context, val *Signal[string], opts []Option) *SegmentedW {
-	w := &SegmentedW{c: c, val: val, opts: opts, size: c.defaultSize()}
+	w := &SegmentedW{easeInOut: EaseInOut, transitionEase: elementEase, c: c, val: val, opts: opts, size: c.defaultSize()}
 	w.th = c.ThemeFor(theme.CompSegmented)
 	w.tk = &w.th.Components.Segmented
 	w.n = c.add("segmented", "")
 	w.n.ln.Dir = layout.Row
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
-	w.n.paint = w.paintTrack
+	w.n.registerScrollPainter("SegmentedW.paintTrack", w.paintTrack)
 	w.n.over = w.paintOver
 	// The track keeps focus; arrow keys move the selection (radio group
 	// with the checked segment as active descendant).
@@ -299,7 +301,7 @@ func (w *SegmentedW) build() {
 		}
 		w.items = append(w.items, it)
 		w.itemIA = append(w.itemIA, ia)
-		it.paint = func(l *paint.List, r geom.Rect) { w.paintItem(l, r, i, ia) }
+		it.registerScrollPainter("SegmentedW.build.func3", func(l *paint.List, r geom.Rect) { w.paintItem(l, r, i, ia) })
 	}
 	if w.dis() {
 		return
@@ -338,9 +340,9 @@ func (w *SegmentedW) paintTrack(l *paint.List, r geom.Rect) {
 	c, th := w.c, w.th
 	track, thumb, _, _, _ := w.colors()
 	outer, inner := w.radii()
-	ease := EaseInOut
+	ease := w.easeInOut
 	if th.UsesElementPlusControls() {
-		ease = elementEase // segmented.scss: transition all 0.3s
+		ease = w.transitionEase // segmented.scss: transition all 0.3s
 	}
 	l.Fill(r, geom.Rad(outer), track)
 	sel := w.selected()

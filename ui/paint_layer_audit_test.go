@@ -64,10 +64,13 @@ func TestScrollPainterAudit(t *testing.T) {
 				return true
 			}
 			id, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok || id.Sel.Name != "registerScrollPainter" && id.Sel.Name != "registerScrollOver" {
+			if !ok || id.Sel.Name != "registerScrollPainter" && id.Sel.Name != "registerScrollOver" && id.Sel.Name != "registerScrollPainterIf" {
 				return true
 			}
 			pos := fset.Position(call.Pos())
+			if pos.Filename == "paint_layer_registry.go" && id.Sel.Name == "registerScrollPainterIf" {
+				return true
+			}
 			label, ok := call.Args[0].(*ast.BasicLit)
 			if !ok {
 				t.Errorf("%s: missing painter name", pos)
@@ -79,7 +82,7 @@ func TestScrollPainterAudit(t *testing.T) {
 			}
 			checked[key] = true
 			var body *ast.BlockStmt
-			switch fn := call.Args[1].(type) {
+			switch fn := call.Args[len(call.Args)-1].(type) {
 			case *ast.FuncLit:
 				body = fn.Body
 			case *ast.SelectorExpr:

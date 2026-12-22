@@ -46,7 +46,7 @@ func checkableTag(c *Context, label string, checked bool) *CheckableTagW {
 	w.n.ln.NoStretch = true
 	w.n.ln.AlignSelf = layout.AlignAuto
 	w.n.ln.Measure = w.measure
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("CheckableTagW.paint", w.paint)
 	w.n.setRole(a11y.RoleButton).setState(a11y.Toggleable).fill(w)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.z = c.lazy(w.n, w.finish)
