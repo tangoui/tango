@@ -37,6 +37,10 @@ func deriveCascader(t *Theme) CascaderToken {
 		// the expanded path and under the pointer; w-32 columns.
 		k.OptionHeight, k.OptionPadding, k.ColumnWidth = 32, 8, 128
 		k.OptionSelectedBg, k.OptionSelectedColor, k.OptionSelectedFontWeight = t.ItemHoverBg, t.ItemSelected, 400
+	case StyleArco:
+		// cascader-size-item-height / width and cascader-padding-item-left.
+		k.OptionHeight, k.OptionPadding, k.ColumnWidth = 36, 12, 120
+		k.OptionHoverBg, k.ExpandIconColor = t.FillTertiary, t.TextSecondary
 	}
 	return k
 }

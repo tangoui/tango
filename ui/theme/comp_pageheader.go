@@ -55,5 +55,11 @@ func derivePageHeader(t *Theme) PageHeaderToken {
 		k.TitleFontSize, k.TitleLineHeight, k.TitleFontWeight, k.TitleColor = 18, 28, 0, t.Text
 		k.ContentMarginTop, k.ContentBorderColor = 16, t.Split
 	}
+	if t.Flavor == StyleArco {
+		// page-header-padding-vertical, page-header-size-back-icon and page-header-color-back-icon.
+		k.PaddingBlock, k.PaddingInline, k.PaddingTopBreadcrumb = 16, 24, 12
+		k.BackGap, k.BackIconSize, k.BackColor = 12, 14, t.TextSecondary
+		k.TitleFontSize, k.TitleLineHeight, k.TitleFontWeight = 20, 28, 600
+	}
 	return k
 }

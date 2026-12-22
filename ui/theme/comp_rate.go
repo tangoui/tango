@@ -47,6 +47,9 @@ func deriveRate(t *Theme) RateToken {
 		k.StarOutlineColor = t.TextTertiary
 		k.StarHoverScale = 1
 		k.TextColorDisabled = Color{}
+	case StyleArco:
+		// rate-font-size, rate-gap-size and rate-scale_active.
+		k.StarSize, k.StarGap, k.Height, k.StarHoverScale = 24, 8, 32, 1.2
 	}
 	return k
 }

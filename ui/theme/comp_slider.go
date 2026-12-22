@@ -69,6 +69,11 @@ func deriveSlider(t *Theme) SliderToken {
 		if k.HandleActiveOutlineColor.A == 0 {
 			k.HandleActiveOutlineColor = Fade(t.FocusOutline, .5)
 		}
+	case StyleArco:
+		// slider-size-road-width, slider-size-button-width(_active) and slider-border-size-button.
+		k.RailSize, k.HandleSize, k.HandleSizeHover, k.HandleLineWidth = 2, 12, 14, 2
+		k.RailBg, k.RailHoverBg = t.FillSecondary, t.FillSecondary
+		k.TrackBgDisabled = t.FillSecondary
 	}
 	return k
 }

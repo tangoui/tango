@@ -159,7 +159,7 @@ func TestT2bTokenDefaults(t *testing.T) {
 			{"Alert.ErrorIconColor", k.Alert.ErrorIconColor, th.Error.Base},
 			{"Statistic.ContentColor", k.Statistic.ContentColor, th.TextHeading},
 			{"Divider.Color", k.Divider.Color, func() theme.Color {
-				if el {
+				if el || arco {
 					return th.Border
 				}
 				return th.Split

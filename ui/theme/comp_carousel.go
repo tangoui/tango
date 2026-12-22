@@ -67,6 +67,11 @@ func deriveCarousel(t *Theme) CarouselToken {
 		k.ArrowSize, k.Radius, k.ArrowOffset, k.ArrowIconInset = 32, t.RadiusLG, 16, 8
 		k.ArrowDisabledOpacity = .5 // Button disabled:opacity-50
 		k.DotColor = RGBA(255, 255, 255, .3)
+	case StyleArco:
+		// carousel-arrow-size / position and carousel-indicator-dot-size.
+		k.ArrowSize, k.ArrowOffset, k.DotWidth, k.DotHeight = 24, 12, 6, 6
+		k.DotActiveWidth, k.DotRadius, k.Radius = 6, 3, 0
+		k.ArrowBg, k.ArrowHoverBg = RGBA(255, 255, 255, .3), RGBA(255, 255, 255, .5)
 	}
 	return k
 }

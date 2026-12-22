@@ -41,6 +41,9 @@ func deriveDivider(t *Theme) DividerToken {
 		// titled form, the title stays text-sm.
 		k.TextFontSize, k.VerticalHeight = t.FontSize, 0
 		k.MarginBlockSM, k.MarginBlockMD = k.MarginBlock, k.MarginBlock // Separator has no size
+	case StyleArco:
+		// divider-font-size, divider-color-bg and divider-color-text.
+		k.TextFontSize, k.Color, k.TextColor = 14, t.Border, t.Text
 	}
 	return k
 }

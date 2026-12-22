@@ -50,6 +50,11 @@ func deriveTransfer(t *Theme) TransferToken {
 		k.ListShadow = t.CardShadow
 		k.ItemPaddingInline, k.ItemBorderRadius = 8, t.RadiusSM
 		k.ItemSelectedHoverBg = t.ItemSelectedBg
+	case StyleArco:
+		// transfer-width, transfer-height-title, transfer-item-height and transfer-color-bg-header.
+		k.ListWidth, k.HeaderHeight, k.ItemHeight, k.ListBorderRadius = 200, 40, 36, t.RadiusSM
+		k.HeaderBg, k.BorderColor, k.DividerColor = t.FillQuaternary, t.Border, t.Border
+		k.ItemHoverBg = t.FillTertiary
 	}
 	return k
 }

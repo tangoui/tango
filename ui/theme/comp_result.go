@@ -45,6 +45,9 @@ func deriveResult(t *Theme) ResultToken {
 		k.PaddingBlock, k.PaddingInline, k.ContentBg = 40, 30, Color{}
 	case StyleShadcn:
 		k.InfoIconColor, k.IconGlyphColor = t.Info.Base, t.TextOnSolid // white marks in both modes
+	case StyleArco:
+		// result-font-title-size/weight, result-font-subtitle-size and result-color-subtitle-text.
+		k.TitleFontSize, k.SubtitleFontSize, k.SubtitleColor = 14, 14, t.TextSecondary
 	}
 	return k
 }

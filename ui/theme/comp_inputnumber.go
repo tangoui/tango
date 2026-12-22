@@ -76,6 +76,10 @@ func deriveInputNumber(t *Theme) InputNumberToken {
 		// accent background under the pointer.
 		k.HandleFontSize = 12
 		k.HandleHoverColor, k.HandleHoverBg = t.Text, t.ItemHoverBg
+	case StyleArco:
+		// input-number-size-*-step-button-width and input-number-step-button-color.
+		k.SideHandleWidth, k.SideHandleWidthSM, k.SideHandleWidthLG = 32, 28, 36
+		k.SideHandleColor = t.TextSecondary
 	}
 	return k
 }

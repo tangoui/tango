@@ -48,6 +48,11 @@ func deriveAnchor(t *Theme) AnchorToken {
 		// current one and the hovered one in foreground (shadcn's primary
 		// is near-black, so primary would not mark the current link).
 		k.LinkColor, k.LinkHoverColor, k.LinkActiveColor = t.TextTertiary, t.Text, t.Text
+	case StyleArco:
+		// anchor-line-width, anchor-title-padding-* and anchor-color-title.
+		k.RailColor, k.RailWidth = t.FillSecondary, 2
+		k.LinkPaddingBlock, k.LinkPaddingBlockNested, k.LinkPaddingInlineStart = 4, 4, 8
+		k.LinkColor = t.TextSecondary
 	}
 	return k
 }

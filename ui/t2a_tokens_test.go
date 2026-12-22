@@ -236,16 +236,25 @@ func TestT2aTokenDefaults(t *testing.T) {
 		}
 		// FloatButton.
 		fb := k.FloatButton
-		wantIcon, wantColor := float32(18), th.Text
+		wantIcon, wantColor, wantBg := float32(18), th.Text, th.BgElevated
 		if el {
 			wantIcon, wantColor = 20, th.Primary.Base
 		}
-		if fb.Size != 40 || fb.IconSize != wantIcon || fb.Color != wantColor || fb.Bg != th.BgElevated || fb.Radius != th.RadiusLG {
+		if th.Flavor == theme.StyleArco {
+			wantIcon, wantColor, wantBg = 14, th.TextOnPrimary, th.Primary.Base
+		}
+		if fb.Size != 40 || fb.IconSize != wantIcon || fb.Color != wantColor || fb.Bg != wantBg || fb.Radius != th.RadiusLG {
 			t.Errorf("%s float button: %+v", name, fb)
 		}
 		// Anchor.
 		an := k.Anchor
-		if an.LinkPaddingInlineStart != 16 || an.InkBarColor != th.Primary.Base || an.RailColor != th.Split || (el != (an.LinkColor == th.TextSecondary)) {
+		wantAnchorPadding, wantAnchorRail := float32(16), th.Split
+		arco := th.Flavor == theme.StyleArco
+		if arco {
+			wantAnchorPadding, wantAnchorRail = 8, th.FillSecondary
+		}
+		if an.LinkPaddingInlineStart != wantAnchorPadding || an.InkBarColor != th.Primary.Base || an.RailColor != wantAnchorRail ||
+			(el || arco) != (an.LinkColor == th.TextSecondary) {
 			t.Errorf("%s anchor: %+v", name, an)
 		}
 		// Tour.

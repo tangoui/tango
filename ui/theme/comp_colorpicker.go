@@ -53,5 +53,11 @@ func deriveColorPicker(t *Theme) ColorPickerToken {
 		k.SwatchBorder = Color{}
 		k.TriggerSwatchRadius, k.TriggerSwatchBorder = 2, t.TextTertiary
 	}
+	if t.Flavor == StyleArco {
+		// color-panel-width / padding, color-palette-height, color-palette-handle-size.
+		k.PanelWidth, k.PanelPadding, k.PaletteHeight, k.HandleSize = 260, 12, 178, 16
+		k.HandleColor = t.SwitchHandle
+		k.SwatchSize, k.SwatchGap, k.SwatchRadius = 16, 6, 2 // color-panel-block-*
+	}
 	return k
 }

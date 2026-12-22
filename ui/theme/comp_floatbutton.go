@@ -49,5 +49,10 @@ func deriveFloatButton(t *Theme) FloatButtonToken {
 		k.Shadow = []paint.Shadow{{Blur: 6, Color: RGBA(0, 0, 0, .12)}}
 		k.BackTopVisibilityHeight, k.BackTopRight, k.BackTopBottom, k.BackTopCaret = 200, 40, 40, true
 	}
+	if t.Flavor == StyleArco {
+		// BackTop/style/token.less: backtop-button-size-* and backtop-button-color-*.
+		k.Size, k.IconSize = 40, 14
+		k.Bg, k.Color, k.HoverBg = t.Primary.Base, t.TextOnPrimary, t.Primary.Hover
+	}
 	return k
 }

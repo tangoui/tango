@@ -63,6 +63,11 @@ func deriveCalendar(t *Theme) CalendarToken {
 		k.DayRadius = t.Radius
 		k.DayTodayBg = t.ItemSelectedBg
 		k.DayOutColor = t.TextTertiary
+	case StyleArco:
+		// calendar-color-border and calendar-panel-color-*-cell_selected.
+		k.MiniBorderColor, k.HeaderBorderColor, k.ItemBorderColor = t.Border, t.Border, t.Border
+		k.DayActiveBg, k.DayActiveColor, k.DayHoverBg = t.Primary.Base, t.TextOnPrimary, t.Primary.Bg
+		k.DayRadius = 12 // half of calendar-panel-date-cell-circle-height
 	}
 	return k
 }
