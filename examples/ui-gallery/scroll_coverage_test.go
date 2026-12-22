@@ -426,10 +426,17 @@ func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string, 
 		frame()
 	}
 	// Match the page driver: finish its asynchronous Request before sampling.
-	if page.Name == "ProDescriptions" || page.Name == "ProDescriptions-dark" {
-		for i := 0; !corehook.CoverageHasText(r, "TradeCode 99"); i++ {
+	var readyText string
+	switch strings.SplitN(page.Name, "-", 2)[0] {
+	case "ProDescriptions":
+		readyText = "TradeCode 99"
+	case "ProListRequest":
+		readyText = "#01"
+	}
+	if readyText != "" {
+		for i := 0; !corehook.CoverageHasText(r, readyText); i++ {
 			if i == 50 {
-				t.Fatal("ProDescriptions request did not settle")
+				t.Fatalf("%s request did not settle", page.Name)
 			}
 			time.Sleep(5 * time.Millisecond)
 			frame()
