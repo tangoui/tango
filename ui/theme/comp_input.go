@@ -70,6 +70,14 @@ func deriveInput(t *Theme) InputToken {
 		k.HoverBorderColor = t.Border
 		// new-york-v4 textarea.tsx: min-h-16.
 		k.TextAreaMinHeight = 64
+	case StyleArco:
+		// input-color-bg, input-color-bg_hover and input-color-bg_focus.
+		k.Bg, k.HoverBg, k.ActiveBg = t.FillTertiary, t.FillSecondary, t.BgContainer
+		k.HoverBorderColor = Transparent                                   // input-color-border_hover
+		k.PlaceholderColor = t.TextTertiary                                // input-color-placeholder-text
+		k.PaddingInline, k.PaddingInlineSM, k.PaddingInlineLG = 12, 12, 16 // input-size-*-padding-horizontal
+		k.InputFontSizeLG = t.FontSize                                     // input-size-large-font-size
+		k.ControlRadius, k.TextAreaMinHeight = t.RadiusSM, 32              // input-border-radius, textarea-size-min-height
 	}
 	return k
 }

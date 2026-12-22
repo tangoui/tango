@@ -68,6 +68,13 @@ func deriveSelect(t *Theme) SelectToken {
 		k.MultipleItemColor = t.SecondaryText
 		k.HoverBorderColor = t.Border // new-york: no hover border
 		k.PopupRadius = t.Radius      // rounded-md panels
+	case StyleArco:
+		// select-popup-option-height, select-signal-popup-option-padding-horizontal.
+		k.OptionHeight, k.OptionPadding = 36, 12
+		k.OptionSelectedBg = t.BgElevated                                                               // select-popup-option-color-bg_selected
+		k.PopupRadius, k.PopupBorderColor, k.PopupShadow = t.Radius, t.FillSecondary, t.ShadowSecondary // select-popup-*
+		k.ControlRadius, k.InputSizing = t.RadiusSM, true                                               // select-border-radius and select-size-*-font-size
+		k.HoverBorderColor = Transparent                                                                // select-color-border_default_hover
 	}
 	return k
 }

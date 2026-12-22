@@ -106,6 +106,15 @@ func deriveButton(t *Theme) ButtonToken {
 		k.DefaultHoverColor, k.DefaultHoverBorderColor = t.Text, t.Border
 		k.TextHoverBg = t.ItemHoverBg
 		k.GroupDividerOpacity = 0.2
+	case StyleArco:
+		// btn-outline-color-{bg,text,border} and their hover tokens.
+		k.DefaultBg, k.DefaultHoverBg = Transparent, Transparent
+		k.DefaultColor, k.DefaultBorderColor = t.Primary.Base, t.Primary.Base
+		k.DefaultHoverColor, k.DefaultHoverBorderColor = t.Primary.Hover, t.Primary.Hover
+		k.SecondaryColor = t.TextSecondary                                // btn-secondary-color-text
+		k.RadiusSM, k.RadiusLG = t.RadiusSM, t.RadiusSM                   // btn-border-radius
+		k.ContentFontSizeSM, k.ContentFontSizeLG = t.FontSize, t.FontSize // btn-size-small/large-font-size
+		k.PresetTextContrast = 0
 	default:
 		k.DefaultHoverColor, k.DefaultHoverBorderColor = t.Primary.Hover, t.Primary.Hover
 	}

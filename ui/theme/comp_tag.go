@@ -78,6 +78,11 @@ func deriveTag(t *Theme) TagToken {
 		k.PaddingInline = 7
 		k.DestructiveBg = t.ButtonDangerBg
 		k.SolidBg = t.Primary.Base
+	case StyleArco:
+		// tag-size-small/default/large and tag-padding-horizontal.
+		k.HeightSM, k.Height, k.HeightLG = 20, 24, 32
+		k.PaddingInlineSM, k.PaddingInline, k.PaddingInlineLG = 8, 8, 8
+		k.DefaultBg, k.CloseIconColor = t.FillTertiary, t.TextSecondary // tag-default-color-bg/icon
 	}
 	return k
 }

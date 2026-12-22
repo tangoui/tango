@@ -69,6 +69,12 @@ func deriveSwitch(t *Theme) SwitchToken {
 		k.TrackHeightLG, k.TrackMinWidthLG = 24, 44
 		k.OnHoverBg = t.Primary.Base
 		k.HandleShadow = nil
+	case StyleArco:
+		// switch-size-dot-default, with only two upstream size variants.
+		k.HandleSize, k.HandleShadow = 16, nil
+		k.TrackHeightLG, k.TrackMinWidthLG = k.TrackHeight, k.TrackMinWidth
+		k.InnerFontSizeLG = k.InnerFontSize // switch-font-size-text
+		k.OffHoverBg, k.OnHoverBg = k.OffBg, k.OnBg
 	}
 	k.TrackPadding = (k.TrackHeight - k.HandleSize) / 2
 	k.HandleSizeLG = k.TrackHeightLG - 2*k.TrackPadding

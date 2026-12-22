@@ -46,6 +46,10 @@ func deriveBadge(t *Theme) BadgeToken {
 		// 6 / 4 side padding.
 		k.TextFontWeight = 600 // font-semibold
 		k.IndicatorPaddingInline, k.IndicatorPaddingInlineSM = 6, 4
+	case StyleArco:
+		k.IndicatorPaddingInline, k.IndicatorPaddingInlineSM = 6, 6 // badge-padding-count-horizontal
+		k.TextFontWeight = 500                                      // badge-font-count-weight
+		k.StatusDefaultColor = t.Fill                               // badge-color-dot-bg_default
 	}
 	return k
 }

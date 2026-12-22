@@ -58,6 +58,15 @@ func deriveRadio(t *Theme) RadioToken {
 		k.DotSize = 8
 		k.BorderedPaddingStart, k.BorderedPaddingEnd = 12, 12
 		k.ButtonCheckedBg, k.ButtonCheckedColor = t.ItemSelectedBg, t.ItemSelected
+	case StyleArco:
+		k.DotSize = 4                                             // radio-mask::after is (14 - 2*2) * 0.4
+		k.DotInnerColor = t.TextOnPrimary                         // radio white marker
+		k.ButtonPaddingInline, k.ButtonPaddingInlineSM = 12, 12   // radio-button-padding-horizontal
+		k.ButtonColor = t.TextSecondary                           // radio-button-color-text
+		k.ButtonBg, k.ButtonCheckedBg = Transparent, t.BgElevated // radio-button-color-bg and _active
+		if t.Dark {
+			k.ButtonCheckedBg = t.FillSecondary // radio-button-color-bg_active_dark
+		}
 	}
 	return k
 }

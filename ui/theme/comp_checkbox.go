@@ -60,6 +60,8 @@ func deriveCheckbox(t *Theme) CheckboxToken {
 		k.Bg = t.ControlBg
 		k.BorderedPaddingStart, k.BorderedPaddingEnd = 12, 12
 		k.ButtonCheckedBg, k.ButtonCheckedColor, k.ButtonCheckedBorder = t.ItemSelectedBg, t.ItemSelected, t.Border
+	case StyleArco:
+		k.BorderColor = t.FillSecondary // checkbox-mask-color-border
 	case Ant:
 		k.CheckedHoverBg = t.Primary.Hover
 	}
