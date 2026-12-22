@@ -2,12 +2,17 @@
 
 `push` 把应用注册到推送服务，拿到设备令牌（token）交给你的服务器，并报告应用运行时收到的推送和用户点击的推送。iOS 走 APNs；Android 走 Firebase Cloud Messaging（FCM），但 TanGo 不打包 Google 服务，需要应用自己接入。
 
+<!-- go-use: push.Register -->
 ```go
 import "github.com/tangoui/tango/sys/push"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/push log -->
+<!-- go-params: app *tango.App, route func(map[string]any) -->
+<!-- go-params: uploadToken func(string) -->
+<!-- snippet -->
 ```go
 // 在 Run 之前或 OnReady 里注册，避免漏掉「点推送启动应用」的那次点击
 push.OnOpen(app, func(m push.Message) { route(m.Data) })
@@ -51,17 +56,24 @@ app.OnReady(func() {
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露注册方法，并在回调里把消息转发给页面：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/push -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Push struct{ app *tango.App }
 
 func (p Push) Register() (string, error) { return push.Register(p.app) }
 
-bind.Register(r, "Push", Push{app})
+func registerPush(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Push", Push{app})
+}
+
+func forwardPush(app *tango.App, r *ipc.Router) {
 push.OnOpen(app, func(m push.Message) {
 	for _, s := range app.Surfaces() {
 		r.Emit(s, "push-open", m.Data)
 	}
 })
+}
 ```
 
 `r.Emit` 的事件名由应用自己定，页面用 `tango.on("push-open", fn)` 订阅（见 [IPC](/guide/concepts/ipc)）。

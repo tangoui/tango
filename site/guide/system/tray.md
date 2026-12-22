@@ -4,18 +4,23 @@
 
 本页只列 API；托盘菜单、点击行为、只有托盘的应用等完整教程见 [菜单与托盘](/guide/menu-tray)。
 
+<!-- go-use: tray.New -->
 ```go
 import "github.com/tangoui/tango/sys/tray"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray log -->
 ```go
+import _ "embed"
+
 //go:embed icon.png
 var colourPNG []byte
 //go:embed icon-mac.png
 var templatePNG []byte
 
+func addTray(app *tango.App, show func()) {
 t, err := tray.New(app, tray.Options{
 	Icon:     colourPNG,   // Windows / Linux
 	MacIcon:  templatePNG, // macOS 菜单栏：黑色透明底的模板图
@@ -33,6 +38,7 @@ m.Separator()
 m.Role(menu.Quit)
 _ = t.SetMenu(m)
 t.OnClick(show)
+}
 ```
 
 ## API 摘要
@@ -65,12 +71,16 @@ t.OnClick(show)
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango/bind github.com/tangoui/tango/sys/tray -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type TrayAPI struct{ t *tray.Tray }
 
 func (x TrayAPI) SetTooltip(s string) { x.t.SetTooltip(s) }
 
-bind.Register(r, "Tray", TrayAPI{t})
+func registerTrayAPI(r *ipc.Router, t *tray.Tray) error {
+    return bind.Register(r, "Tray", TrayAPI{t})
+}
 ```
 
 ## 注意

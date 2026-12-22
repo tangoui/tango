@@ -2,6 +2,7 @@
 
 `single` 保证同一用户只运行一个应用实例。第一个启动的进程成为主实例并监听后续启动；之后再启动的进程把自己的命令行参数和工作目录转给主实例，然后应当退出。主实例收到后会处理其中的深链和文件、调用回调，并把第一个打开的窗口显示到前台。
 
+<!-- go-use: single.Claim -->
 ```go
 import "github.com/tangoui/tango/sys/single"
 ```
@@ -10,6 +11,8 @@ import "github.com/tangoui/tango/sys/single"
 
 在 `main` 里、`App.Run` 之前调用 `Claim`：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/single log -->
+<!-- snippet -->
 ```go
 app := tango.New(tango.Options{ID: "com.example.notes", URLSchemes: []string{"notes"}})
 
@@ -28,6 +31,9 @@ if err != nil {
 
 其他包不拿 `Options` 也能监听：
 
+<!-- go-imports: github.com/tangoui/tango/sys/single -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 single.OnSecondInstance(app, func(args []string, cwd string) { /* ... */ })
 ```

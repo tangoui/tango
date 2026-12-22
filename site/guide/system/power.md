@@ -6,6 +6,7 @@
 macOS（IOKit 电源信息、IOPMAssertion）、Windows（GetSystemPowerStatus、PowerCreateRequest，退回 SetThreadExecutionState）、Linux（UPower、systemd-logind、power-profiles-daemon）已实现；iOS 和 Android 也提供电池状态、省电模式与空闲休眠控制。Windows 和 Linux 还没有在实机上验证（实验性）。
 :::
 
+<!-- go-use: power.OnSuspend -->
 ```go
 import "github.com/tangoui/tango/sys/power"
 ```
@@ -14,6 +15,10 @@ import "github.com/tangoui/tango/sys/power"
 
 在不支持的平台上调用会返回 `ErrUnsupported`，建议写成可降级的样子：
 
+<!-- go-imports: github.com/tangoui/tango/sys/power -->
+<!-- go-params: app *tango.App, pauseSync func(), resumeSync func() -->
+<!-- go-params: reduceWork func() -->
+<!-- snippet -->
 ```go
 power.OnSuspend(app, pauseSync) // 可以在 Run 之前调用
 power.OnResume(app, resumeSync)
@@ -55,12 +60,16 @@ if err == nil {
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/power -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Power struct{ app *tango.App }
 
 func (p Power) Status() (power.Status, error) { return power.Get(p.app) }
 
-bind.Register(r, "Power", Power{app})
+func registerPower(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Power", Power{app})
+}
 ```
 
 ## 注意

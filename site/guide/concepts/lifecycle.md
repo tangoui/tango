@@ -2,6 +2,9 @@
 
 ## 启动与退出
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 app.OnReady(func() { /* 应用已启动，在主线程：创建窗口 */ })
 app.OnLifecycle(func(ev tango.Lifecycle) {
@@ -21,6 +24,9 @@ app.OnLifecycle(func(ev tango.Lifecycle) {
 
 ### 拦截用户退出
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, hasUnsavedChanges func() bool -->
+<!-- snippet -->
 ```go
 app.OnQuitRequest(func() bool {
     return !hasUnsavedChanges() // 返回 false 取消这次退出
@@ -51,6 +57,9 @@ app.OnQuitRequest(func() bool {
 
 常用的有快捷方法：
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, open func(string), route func(string) -->
+<!-- snippet -->
 ```go
 app.OnOpenURL(func(u string) { route(u) })
 app.OnOpenFiles(func(paths []string) { for _, p := range paths { open(p) } })
@@ -62,6 +71,10 @@ app.OnOpenFiles(func(paths []string) { for _, p := range paths { open(p) } })
 
 桌面上第二次启动应用时，通常希望把参数交给已经在运行的那个实例：
 
+<!-- go-imports: github.com/tangoui/tango/sys/single -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 primary, err := single.Claim(app, single.Options{})
 if !primary {
@@ -75,6 +88,11 @@ if !primary {
 
 `service` 包把长期存在的 Go 值挂到应用生命周期上：实现 `Startup(ctx)` 的在应用就绪后按注册顺序启动，实现 `Shutdown()` 的在退出时逆序关闭。
 
+<!-- go-imports: github.com/tangoui/tango/service -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-params: db, syncer, notes service.Service -->
+<!-- snippet -->
 ```go
 service.Register(app, db, syncer)
 service.Bind(app, r, "Notes", notes) // 同时把导出方法注册为 Notes.*（Startup/Shutdown 不暴露）

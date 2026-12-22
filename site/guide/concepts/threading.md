@@ -10,6 +10,11 @@ GUI 工具包几乎都要求界面操作在**主线程**上进行。TanGo 把这
 
 ## Post、Await、AwaitAsync
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, s *tango.Surface -->
+<!-- go-params: showPickerSomehow func(func(string)) -->
+<!-- go-use: size path -->
+<!-- snippet -->
 ```go
 // 排队到主线程执行，立即返回
 app.Post(func() { s.SetTitle("done") })
@@ -39,6 +44,9 @@ path := tango.AwaitAsync(app, func(done func(string)) {
 2. 菜单、托盘、`uihost.Shortcut`、`OnMessage`、`Surface.OnClose` 等主线程回调也可以用 `r.Post` 更新页面状态。
 3. `uihost.Open`、`uihost.Attach`、`uihost.FollowSystemTheme` 必须在主线程调用，可以用 `app.Post` 或 `tango.Await` 投递。`Runner` 的方法应在 UI 线程上调用，其中 `Post`、`Invalidate`、`Close` 可以从任意 goroutine 调用。
 
+<!-- go-imports: github.com/tangoui/tango/ui/theme github.com/tangoui/tango/uihost -->
+<!-- go-params: app *tango.App, newEntry func(), r *ui.Runner, s *tango.Surface -->
+<!-- snippet -->
 ```go
 uihost.Shortcut(s, "CmdOrCtrl+N", func() { r.Post(newEntry) }) // 主线程回调 → UI 线程
 app.Post(func() {
@@ -55,11 +63,15 @@ app.Post(func() {
 
 有一处要注意：Android 的主线程不能嵌套运行事件循环。在主线程回调里调用需要等待用户的函数（对话框、分享、权限请求等）时，`tango.TryAwaitAsync` 返回 `tango.ErrNestedWait`，`AwaitAsync` 立即返回零值。**在 Android 上请从 goroutine 调用这类函数**：
 
+<!-- go-imports: github.com/tangoui/tango/sys/permission -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: btn interface{ OnClick(func()) } -->
+<!-- snippet -->
 ```go
 btn.OnClick(func() {
     go func() {
         st, err := permission.Request(app, permission.Camera)
-        // ...
+        _, _ = st, err
     }()
 })
 ```

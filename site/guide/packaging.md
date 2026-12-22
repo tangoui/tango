@@ -79,6 +79,7 @@ Linux 可用 `-format tar,appimage,deb,rpm,flatpak` 中的任意子集。`deb` �
 
 该字段指向项目内的一个 cgo `main` 包，导出 `TangoMain(int argc, char **argv)`。启动器在进程的原始主线程上调用它，入口函数应锁定线程、还原 `os.Args`，再调用应用原有的主函数：
 
+<!-- no-compile -->
 ```go
 //go:build darwin && !ios && cgo
 
@@ -191,6 +192,12 @@ tan sign build/Hello-1.0.0-windows-amd64-setup.exe
 
 `service/updater` 给桌面应用做签名的自动更新：取签名的更新清单 → 拒绝比当前（或曾见过的）更旧的版本 → 下载二进制补丁或完整包并校验 → 应用退出后安装 → 新版本没有确认启动成功就回滚。
 
+<!-- go-imports: github.com/tangoui/tango/service/updater -->
+<!-- go-imports: context -->
+<!-- go-params: app *tango.App, ctx context.Context -->
+<!-- go-params: notesPubKey string, version string, showProgress func(updater.Event) -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 u := &updater.Updater{
     ManifestURL: "https://example.com/notes/latest.json",

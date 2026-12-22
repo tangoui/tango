@@ -4,12 +4,17 @@
 
 登录项启动应用时会在命令行末尾加上 `LoginArg`（`--tango-login`），应用用 `OpenedAtLogin` 判断是否是开机自启，从而决定是否直接隐藏到托盘。
 
+<!-- go-use: autostart.Enable -->
 ```go
 import "github.com/tangoui/tango/sys/autostart"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/autostart log -->
+<!-- go-use: on -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 o := autostart.Options{ID: "com.example.notes", Name: "Notes"}
 
@@ -23,6 +28,10 @@ _ = autostart.Disable(o) // 不存在也不算错
 
 开机自启时不弹主窗口：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/autostart -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: win -->
+<!-- snippet -->
 ```go
 win, _ := app.NewSurface(tango.SurfaceOptions{Hidden: autostart.OpenedAtLogin()})
 ```
@@ -56,6 +65,8 @@ win, _ := app.NewSurface(tango.SurfaceOptions{Hidden: autostart.OpenedAtLogin()}
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango/bind github.com/tangoui/tango/sys/autostart -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Settings struct{ o autostart.Options }
 
@@ -66,7 +77,9 @@ func (s Settings) SetAutostart(on bool) error {
 	return autostart.Disable(s.o)
 }
 
-bind.Register(r, "Settings", Settings{o})
+func registerSettings(r *ipc.Router, o autostart.Options) error {
+    return bind.Register(r, "Settings", Settings{o})
+}
 ```
 
 页面里 `await tango.call("Settings.SetAutostart", true)`。

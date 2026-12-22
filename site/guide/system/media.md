@@ -4,12 +4,17 @@
 
 桌面上没有这两个能力，选文件请用 [dialog](/guide/system/dialog)。
 
+<!-- go-use: media.Pick -->
 ```go
 import "github.com/tangoui/tango/sys/media"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/media os -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: upload func(string) -->
+<!-- snippet -->
 ```go
 go func() { // Android 上必须在 goroutine 里调用
 	paths, err := media.Pick(app, media.PickOptions{Types: media.Images | media.Videos, Limit: 5})
@@ -25,6 +30,10 @@ go func() { // Android 上必须在 goroutine 里调用
 
 拍照：
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/media -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: path -->
+<!-- snippet -->
 ```go
 path, err := media.TakePhoto(app) // JPEG
 if errors.Is(err, media.ErrNotAvailable) {
@@ -56,12 +65,16 @@ if errors.Is(err, media.ErrNotAvailable) {
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/media -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Photos struct{ app *tango.App }
 
 func (p Photos) PickOne() ([]string, error) { return media.Pick(p.app, media.PickOptions{}) }
 
-bind.Register(r, "Photos", Photos{app})
+func registerPhotos(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Photos", Photos{app})
+}
 ```
 
 页面里 `await tango.call("Photos.PickOne")`。路径是本地文件，要在页面里显示，需要另外通过自己的方法或资源处理器把内容交给页面（见 [资源](/guide/concepts/assets)）。

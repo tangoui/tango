@@ -4,6 +4,10 @@ On desktop, each Surface is a native window. Call its methods from any goroutine
 
 ## Create a window
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err s -->
+<!-- snippet -->
 ```go
 s, err := app.NewSurface(tango.SurfaceOptions{
     Title: "Editor", Width: 1100, Height: 720,
@@ -23,6 +27,9 @@ Use `Size` / `SetSize`, `SetSizeLimits`, `Bounds` / `SetBounds` and `Center` for
 
 `Rect.X` and `Rect.Y` locate the top left of the outer frame, including decoration, in logical pixels from the top left of the primary display. Y increases downward. Width and height describe the content area. Display and tray bounds use the same coordinates.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/windowstate -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 s, _ := app.NewSurface(tango.SurfaceOptions{Hidden: true, Resizable: true})
 windowstate.Track(s, "main", nil) // <UserConfigDir>/<App.ID>/windows.json
@@ -67,6 +74,9 @@ Go handlers control downloads, HTTP authentication, new windows, permissions and
 
 ## Close a window
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: dirty bool, r *ipc.Router, s *tango.Surface -->
+<!-- snippet -->
 ```go
 s.OnClose(func() bool { return !dirty }) // any false return vetoes a user close
 s.OnClosed(func() { r.Drop(s) })         // once, after native destruction

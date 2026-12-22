@@ -4,12 +4,16 @@
 
 如果用户从未被询问过，两个函数都会先请求「使用期间」定位权限。
 
+<!-- go-use: location.Current -->
 ```go
 import "github.com/tangoui/tango/sys/location"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/location log -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 go func() { // Android 上必须在 goroutine 里调用 Current
 	loc, err := location.Current(app, location.Options{Accuracy: location.High})
@@ -26,6 +30,10 @@ go func() { // Android 上必须在 goroutine 里调用 Current
 
 持续跟踪：
 
+<!-- go-imports: github.com/tangoui/tango/sys/location log -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: updateMap func(location.Location) -->
+<!-- snippet -->
 ```go
 stop, err := location.Watch(app, location.Options{DistanceFilter: 50}, func(l location.Location, err error) {
 	if err != nil {
@@ -65,12 +73,16 @@ defer stop()
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/location -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Geo struct{ app *tango.App }
 
 func (g Geo) Here() (location.Location, error) { return location.Current(g.app, location.Options{}) }
 
-bind.Register(r, "Geo", Geo{app})
+func registerGeo(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Geo", Geo{app})
+}
 ```
 
 页面里 `await tango.call("Geo.Here")`。

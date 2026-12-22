@@ -12,7 +12,13 @@ import (
 )
 
 // Explanations for host-level invalidations and external wakeups.
-var invalidateAllowed = map[string]string{}
+var invalidateAllowed = map[string]string{
+	"site/guide/ui.md":                 "Describes an explicit host-level change.",
+	"site/en/guide/ui.md":              "Describes an explicit host-level change.",
+	"site/guide/migrate-v1.md":         "Shows an explicit host-level change from Runner.Post.",
+	"site/en/guide/migrate-v1.md":      "Shows an explicit host-level change from Runner.Post.",
+	"site/tools/playground/main_js.go": "Browser host surface requests frames for native host events.",
+}
 
 var removedPatterns = []struct {
 	name string
@@ -21,6 +27,7 @@ var removedPatterns = []struct {
 	{"ui.State", regexp.MustCompile(`\bui\.State\b`)},
 	{"DataVersion", regexp.MustCompile(`\bDataVersion\s*\(`)},
 	{"AppendFrom", regexp.MustCompile(`\bAppendFrom\s*\(`)},
+	{"Invalidator", regexp.MustCompile(`\.Invalidator\s*\(`)},
 }
 
 // The constructors and chain methods below have Signal parameters. Ordinary

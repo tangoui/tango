@@ -85,6 +85,11 @@ hello/
 
 `main.go` 的核心只有几行（摘自模板）：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset github.com/tangoui/tango/bind github.com/tangoui/tango/ipc -->
+<!-- go-imports: github.com/tangoui/tango/runtime-js/runtimejs -->
+<!-- go-imports: embed -->
+<!-- go-params: files embed.FS, greeter interface{ Hello(string) string } -->
+<!-- snippet -->
 ```go
 app := tango.New(tango.Options{
     Name:   "hello",
@@ -93,7 +98,7 @@ app := tango.New(tango.Options{
 })
 
 r := ipc.NewRouter()
-bind.Register(r, "Greeter", &Greeter{})                  // 页面里 tango.call("Greeter.Hello", "Tom")
+bind.Register(r, "Greeter", greeter)                  // 页面里 tango.call("Greeter.Hello", "Tom")
 app.AddBridgeScript(runtimejs.Script)                     // 注入 window.tango 运行时
 app.OnMessage(func(s *tango.Surface, msg string) { r.HandleMessage(s, msg) })
 

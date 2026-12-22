@@ -4,6 +4,11 @@
 
 ## 接线
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App -->
+<!-- go-imports: github.com/tangoui/tango/runtime-js/runtimejs -->
+<!-- go-params: s *tango.Surface -->
+<!-- snippet -->
 ```go
 r := ipc.NewRouter()
 app.AddBridgeScript(runtimejs.Script)   // 注入运行时：页面里出现 window.tango
@@ -22,6 +27,11 @@ s.OnClosed(func() { r.Drop(s) })
 
 最直接的写法是注册处理函数：
 
+<!-- go-imports: context encoding/json -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-params: r *ipc.Router -->
+<!-- go-params: store interface{ Count() int } -->
+<!-- snippet -->
 ```go
 r.Handle("Notes.Count", func(ctx context.Context, args json.RawMessage) (any, error) {
     return store.Count(), nil
@@ -31,12 +41,34 @@ r.Handle("Notes.Count", func(ctx context.Context, args json.RawMessage) (any, er
 更常用的是 **`bind`**：用反射把一个值的导出方法注册成 `名字.方法`：
 
 ```go
-type Notes struct{ db *DB }
+import (
+    "context"
+    "strings"
+    "github.com/tangoui/tango/bind"
+    "github.com/tangoui/tango/ipc"
+)
 
-func (n *Notes) Get(ctx context.Context, id int) (*Note, error) { ... }
-func (n *Notes) Search(q string, limit int) []Note             { ... }
+type Note struct { ID int; Text string }
+type Notes struct{ db []Note }
 
-bind.Register(r, "Notes", &Notes{db})
+func (n *Notes) Get(ctx context.Context, id int) (*Note, error) {
+    for _, note := range n.db {
+        if note.ID == id { return &note, nil }
+    }
+    return nil, nil
+}
+func (n *Notes) Search(q string, limit int) []Note {
+    var hits []Note
+    for _, note := range n.db {
+        if len(hits) >= limit { break }
+        if strings.Contains(note.Text, q) { hits = append(hits, note) }
+    }
+    return hits
+}
+
+func registerNotes(r *ipc.Router, db []Note) error {
+    return bind.Register(r, "Notes", &Notes{db: db})
+}
 ```
 
 支持的方法形状：可选的第一个参数 `context.Context`，之后任意个能 JSON 解码的参数（允许变参），返回值是无、`T`、`error` 或 `(T, error)`。页面按位置传参：
@@ -52,8 +84,9 @@ const hits = await tango.call("Notes.Search", "tango", 20);
 
 Go 返回的错误在页面里是被拒绝的 promise，值是 `TangoError`，带 `code`：
 
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
-return nil, ipc.NewError(ipc.CodeBadArgs, "limit 必须为正数")
+func badArgs() (any, error) { return nil, ipc.NewError(ipc.CodeBadArgs, "limit 必须为正数") }
 ```
 
 ```js
@@ -73,9 +106,12 @@ catch (e) { if (e instanceof tango.TangoError && e.code === "bad_args") { ... } 
 
 ## 事件
 
+<!-- go-imports: encoding/json github.com/tangoui/tango/ipc github.com/tangoui/tango -->
+<!-- go-params: r *ipc.Router, s *tango.Surface -->
+<!-- snippet -->
 ```go
 // 页面 → Go
-r.On("draft-changed", func(c ipc.Conn, data json.RawMessage) { ... })
+r.On("draft-changed", func(c ipc.Conn, data json.RawMessage) { /* 处理草稿变化 */ })
 // Go → 某个页面
 r.Emit(s, "sync-progress", map[string]any{"pct": 42})
 ```
@@ -92,6 +128,9 @@ off(); // 取消订阅
 
 流是一条有序的消息通道，每条消息（帧）是一个 JSON 值或一段字节。最简单的用法是日志跟随、进度、搜索结果分批这类「一个请求、很多结果」的场景，页面打开、Go 只发：
 
+<!-- go-imports: context encoding/json github.com/tangoui/tango/ipc -->
+<!-- go-params: follow func(context.Context) <-chan string, r *ipc.Router -->
+<!-- snippet -->
 ```go
 r.HandleStream("Logs.Tail", func(ctx context.Context, args json.RawMessage, w ipc.StreamWriter) error {
     for line := range follow(ctx) {
@@ -118,6 +157,9 @@ for await (const line of tango.stream("Logs.Tail")) {
 
 `HandleDuplex` 注册双向处理函数，拿到的是流本身：`Receive*` 读、`Write*` 写，读写可以在两个 goroutine 里并发。返回 nil 时优雅关闭整条流，返回错误时流失败：
 
+<!-- go-imports: encoding/json errors github.com/tangoui/tango/ipc io -->
+<!-- go-params: r *ipc.Router -->
+<!-- snippet -->
 ```go
 // examples/duplex：原样回写每一帧，JSON 或字节
 r.HandleDuplex("Echo", func(s *ipc.Stream, _ json.RawMessage) error {
@@ -164,6 +206,11 @@ for await (const v of s) console.log(v);     // JSON 帧给解析后的值，字
 
 **连续字节流**：`s.ReadWriter()` 把字节帧当成 `io.ReadWriteCloser`：`Read` 看不到帧边界，`Write` 每次调用发一帧（超过 `MaxFrameBytes` 自动切开；空的 `Write` 不发帧），`Close` 等于 `CloseSend`，这样 `io.Copy` 结束后对方读到 EOF，本方还能继续读。队首是 JSON 帧时 `Read` 返回 `bad_args`，要先用 `Receive` 取走。`examples/duplex/term.go` 用它把一个本地 shell 接到流上：
 
+<!-- go-imports: io -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-params: s *ipc.Stream -->
+<!-- go-params: shellInit string, stdin io.WriteCloser -->
+<!-- snippet -->
 ```go
 rw := s.ReadWriter()
 // ...
@@ -184,6 +231,11 @@ Go 也可以主动向页面开流：`r.OpenStream(s, "Import.Progress", args...)
 
 同一进程里的 Go 代码（例如[自绘界面](/guide/ui#后台数据与线程)）可以直接用已经注册给页面的服务，不经过 JSON 消息和 base64：
 
+<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-params: ctx context.Context, r *ipc.Router -->
+<!-- go-use: res -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 res, err := r.Call(ctx, "Notes.Count")   // Handle / bind 注册的方法；结果是 JSON
 s, err := r.Open(ctx, "Echo")            // HandleStream / HandleDuplex 注册的流，拿到客户端一侧

@@ -2,12 +2,17 @@
 
 `orientation` 读取当前界面方向、监听旋转，并可以把界面锁定在一组方向里（例如视频播放时只允许横屏）。它只在移动端有意义，桌面上返回 `ErrUnsupported`。
 
+<!-- go-use: orientation.Get -->
 ```go
 import "github.com/tangoui/tango/sys/orientation"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/orientation log -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: layoutWide func() -->
+<!-- snippet -->
 ```go
 o, err := orientation.Get(app)
 if err == nil && orientation.IsLandscape(o) {
@@ -21,6 +26,9 @@ orientation.OnChange(app, func(o orientation.Orientation) {
 
 锁定与解锁：
 
+<!-- go-imports: github.com/tangoui/tango/sys/orientation -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 _ = orientation.Lock(app, orientation.Landscape) // 任一横向，必要时会转过去
 // ...
@@ -54,13 +62,17 @@ _ = orientation.Unlock(app)
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/orientation -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Screen struct{ app *tango.App }
 
 func (s Screen) LockLandscape() error { return orientation.Lock(s.app, orientation.Landscape) }
 func (s Screen) Unlock() error        { return orientation.Unlock(s.app) }
 
-bind.Register(r, "Screen", Screen{app})
+func registerScreen(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Screen", Screen{app})
+}
 ```
 
 页面也可以直接用 CSS 媒体查询 `orientation` 调整布局，只在需要锁定时才调用 Go。

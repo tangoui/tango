@@ -2,12 +2,16 @@
 
 `env` 返回应用所处环境的一份快照：操作系统及版本、CPU 架构、是否调试构建，以及页面所用的 WebView 引擎和版本。常用于「关于」窗口、诊断日志、按平台调整行为。
 
+<!-- go-use: env.Info -->
 ```go
 import "github.com/tangoui/tango/sys/env"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/env log -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 app.OnReady(func() {
 	in := env.Info(app)
@@ -18,6 +22,9 @@ app.OnReady(func() {
 
 不需要 WebView 信息时可以传 nil，随时调用：
 
+<!-- go-imports: github.com/tangoui/tango/sys/env -->
+<!-- go-use: in -->
+<!-- snippet -->
 ```go
 in := env.Info(nil) // WebView、WebViewVersion 为空
 ```

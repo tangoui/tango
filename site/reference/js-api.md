@@ -2,6 +2,10 @@
 
 页面侧的 JS/TS 运行时是 npm 包 **`@tangoui/runtime`**。两种用法是同一份代码：
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App -->
+<!-- go-imports: github.com/tangoui/tango/runtime-js/runtimejs -->
+<!-- snippet -->
 ```go
 // Go：注入 IIFE，页面里出现全局 window.tango（不需要打包工具）
 app.AddBridgeScript(runtimejs.Script)

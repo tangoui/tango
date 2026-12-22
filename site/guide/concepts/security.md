@@ -15,6 +15,10 @@ WebView 里跑的是 Web 内容，TanGo 的默认设置假定**页面不完全�
 
 页面调用系统能力（剪贴板、对话框、通知……）走 `jsapi` 包。能力按组开关，生效集合 = `(Defaults | Allow) &^ Deny`：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{
     Allow: jsapi.ClipboardWrite | jsapi.Dialogs,
@@ -47,16 +51,19 @@ jsapi.Install(app, r, jsapi.Options{
 
 根包提供几个由 Go 决定的钩子（Surface 自己的处理函数优先，然后是 App 级，最后是内置默认）：
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, shouldNavigate func(tango.NavigationRequest) bool, decidePermission func(tango.PermissionRequest) tango.PermissionDecision, decideWindow func(tango.NewWindowRequest) tango.NewWindowAction -->
+<!-- snippet -->
 ```go
 // 主框架导航前询问；返回 false 取消。应用自己发起的导航不询问。
-app.SetNavigationPolicy(func(s *tango.Surface, nav tango.NavigationRequest) bool { ... })
+app.SetNavigationPolicy(func(s *tango.Surface, nav tango.NavigationRequest) bool { return shouldNavigate(nav) })
 
 // 页面请求摄像头、麦克风、定位等权限
 app.SetPermissionPolicy(tango.WebPermCamera, tango.PermissionDeny)
-app.SetPermissionHandler(func(s *tango.Surface, req tango.PermissionRequest) tango.PermissionDecision { ... })
+app.SetPermissionHandler(func(s *tango.Surface, req tango.PermissionRequest) tango.PermissionDecision { return decidePermission(req) })
 
 // window.open / target=_blank
-app.SetNewWindowHandler(func(s *tango.Surface, req tango.NewWindowRequest) tango.NewWindowAction { ... })
+app.SetNewWindowHandler(func(s *tango.Surface, req tango.NewWindowRequest) tango.NewWindowAction { return decideWindow(req) })
 ```
 
 默认值：没有策略时权限请求交给平台询问用户；新窗口请求中，本应用 origin 的页面开新 Surface，`http(s)` 和 `mailto` 交给系统浏览器，其他一律拒绝。

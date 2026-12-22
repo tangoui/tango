@@ -4,6 +4,7 @@
 
 适合在「文件 → 打开最近」子菜单、欢迎页里展示。
 
+<!-- go-use: recent.List -->
 ```go
 import "github.com/tangoui/tango/sys/recent"
 ```
@@ -12,6 +13,9 @@ import "github.com/tangoui/tango/sys/recent"
 
 记录系统要求应用打开的文件：
 
+<!-- go-imports: github.com/tangoui/tango/sys/recent -->
+<!-- go-params: app *tango.App, open func(string) -->
+<!-- snippet -->
 ```go
 app.OnOpenFiles(func(paths []string) {
 	for _, p := range paths {
@@ -23,9 +27,11 @@ app.OnOpenFiles(func(paths []string) {
 
 生成「打开最近」子菜单：
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/recent path/filepath -->
+<!-- go-imports: github.com/tangoui/tango -->
 ```go
 // 在主线程调用（例如菜单点击回调里，或用 App.Post）
-func rebuildRecent(sub *menu.Menu) {
+func rebuildRecent(app *tango.App, sub *menu.Menu, open func(string)) {
 	sub.Items = nil
 	list, _ := recent.List(app)
 	for _, p := range list {
@@ -63,12 +69,16 @@ func rebuildRecent(sub *menu.Menu) {
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/recent -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Recent struct{ app *tango.App }
 
 func (rc Recent) List() ([]string, error) { return recent.List(rc.app) }
 
-bind.Register(r, "Recent", Recent{app})
+func registerRecent(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Recent", Recent{app})
+}
 ```
 
 页面里 `await tango.call("Recent.List")`。

@@ -4,12 +4,17 @@
 
 不要把它当数据库：值应当很小（KB 级）。
 
+<!-- go-use: securestore.Get -->
 ```go
 import "github.com/tangoui/tango/sys/securestore"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/securestore log -->
+<!-- go-params: app *tango.App, token string -->
+<!-- go-use: tok -->
+<!-- snippet -->
 ```go
 if err := securestore.SetString(app, "session", token); err != nil {
 	log.Println("save token:", err)
@@ -25,6 +30,10 @@ _ = securestore.Delete(app, "session") // 不存在也不算错
 
 二进制值：
 
+<!-- go-imports: github.com/tangoui/tango/sys/securestore -->
+<!-- go-params: app *tango.App, key [32]byte -->
+<!-- go-use: b err -->
+<!-- snippet -->
 ```go
 _ = securestore.Set(app, "db-key", key[:])
 b, err := securestore.Get(app, "db-key")
@@ -53,6 +62,8 @@ b, err := securestore.Get(app, "db-key")
 
 目前没有 jsapi 对应。机密最好留在 Go 侧，只把需要的结果交给页面；确需暴露时用 `bind.Register`：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/securestore -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Account struct{ app *tango.App }
 
@@ -61,7 +72,9 @@ func (a Account) SignedIn() bool {
 	return err == nil
 }
 
-bind.Register(r, "Account", Account{app})
+func registerAccount(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Account", Account{app})
+}
 ```
 
 ## 注意

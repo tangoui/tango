@@ -4,12 +4,16 @@
 
 徽标和进度设置之后，新建的窗口也会带上它们。
 
+<!-- go-use: appctl.SetBadge -->
 ```go
 import "github.com/tangoui/tango/sys/appctl"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 app.OnReady(func() {
 	_ = appctl.SetBadge(app, "3")      // "" 清除
@@ -20,6 +24,9 @@ app.OnReady(func() {
 
 先查询再调用，避免在不支持的平台上报错：
 
+<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 if appctl.Supports(app, appctl.CtlBadgeText) {
 	appctl.SetBadge(app, "new")
@@ -30,6 +37,9 @@ if appctl.Supports(app, appctl.CtlBadgeText) {
 
 只做托盘应用（macOS）：
 
+<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 _ = appctl.SetDockVisible(app, false) // 同时没有菜单栏
 ```
@@ -64,6 +74,10 @@ _ = appctl.SetDockVisible(app, false) // 同时没有菜单栏
 
 对应 `@tangoui/runtime` 的 `App` 模块，需要开启 `AppControl`（默认关）：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.AppControl})
 ```

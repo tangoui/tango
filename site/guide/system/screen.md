@@ -4,12 +4,19 @@
 
 坐标是逻辑像素（DIP），原点是主屏左上角；位于主屏左侧或上方的屏幕坐标为负。`Scale` 是物理像素与逻辑像素之比。
 
+<!-- go-use: screen.All -->
 ```go
 import "github.com/tangoui/tango/sys/screen"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/screen log -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err p -->
+<!-- go-params: x, y int -->
+<!-- go-use: d -->
+<!-- snippet -->
 ```go
 ds, err := screen.All(app) // 主屏排在第一个
 for _, d := range ds {
@@ -22,6 +29,10 @@ d, _ := screen.At(app, x, y) // 包含该点的屏幕，不在任何屏幕上时
 
 把窗口放进某块屏幕的工作区：
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-imports: github.com/tangoui/tango/sys/screen -->
+<!-- go-params: d screen.Display, win *tango.Surface -->
+<!-- snippet -->
 ```go
 wa := d.WorkArea
 win.SetBounds(tango.Rect{X: wa.X + 40, Y: wa.Y + 40, Width: wa.Width - 80, Height: wa.Height - 80})
@@ -29,6 +40,9 @@ win.SetBounds(tango.Rect{X: wa.X + 40, Y: wa.Y + 40, Width: wa.Width - 80, Heigh
 
 监听变化：
 
+<!-- go-imports: github.com/tangoui/tango/sys/screen log -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 screen.OnChange(app, func() { log.Println("displays changed") })
 ```

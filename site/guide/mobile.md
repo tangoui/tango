@@ -10,8 +10,9 @@ iOS 已在 Apple Silicon 模拟器和一台 iPhone 12 Pro 上运行。Android �
 
 用户代码和桌面完全一样：
 
+<!-- go-imports: github.com/tangoui/tango net/http -->
 ```go
-func main() {
+func start(assets http.Handler) {
     app := tango.New(tango.Options{Name: "Hello", Assets: assets})
     app.OnReady(func() { app.NewSurface(tango.SurfaceOptions{}) })
     app.Run()

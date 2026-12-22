@@ -2,12 +2,17 @@
 
 `clipboard` 读写系统剪贴板，支持三种内容：纯文本、图片（统一用 PNG 字节交换）和文件列表（与在文件管理器里复制文件相同）。每次写入都会替换剪贴板的全部内容。
 
+<!-- go-use: clipboard.ReadText -->
 ```go
 import "github.com/tangoui/tango/sys/clipboard"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/clipboard -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err text -->
+<!-- snippet -->
 ```go
 _ = clipboard.WriteText(app, "hello")
 text, err := clipboard.ReadText(app) // 没有文本时为 ""
@@ -15,6 +20,11 @@ text, err := clipboard.ReadText(app) // 没有文本时为 ""
 
 图片和文件：
 
+<!-- go-imports: github.com/tangoui/tango/sys/clipboard os -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: paths -->
+<!-- go-params: pngBytes []byte -->
+<!-- snippet -->
 ```go
 png, err := clipboard.ReadImage(app) // 没有图片时 (nil, nil)
 if err == nil && png != nil {
@@ -54,6 +64,10 @@ paths, err := clipboard.ReadFiles(app)                           // 没有文件
 
 对应 `@tangoui/runtime` 的 `Clipboard` 模块。读和写是两个独立的开关，默认都关：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.ClipboardRead | jsapi.ClipboardWrite})
 ```

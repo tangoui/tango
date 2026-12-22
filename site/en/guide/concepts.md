@@ -6,6 +6,10 @@ This page covers the ideas every TanGo app uses: App and Surface, the threading 
 
 The root package `github.com/tangoui/tango` has two core types. An **App** is the application: it owns the native event loop and a queue of work for the main thread. A **Surface** is one window on desktop, or one page on mobile, hosting a system WebView (WKWebView on macOS and iOS, WebView2 on Windows, WebKitGTK 4.1 on Linux, the system WebView on Android).
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset log -->
+<!-- go-imports: embed -->
+<!-- go-params: dirty bool, site embed.FS -->
+<!-- snippet -->
 ```go
 app := tango.New(tango.Options{
     Name:       "Notes",
@@ -34,6 +38,11 @@ Go-drawn UI (package `ui`) opens in its own window with `uihost.Open`, or on top
 2. Callbacks (`OnReady`, `OnMessage`, `Surface.OnClose`, menu and tray clicks, …) run **on the main thread**. Keep them short.
 3. Everything else is safe from any goroutine; the core hops to the main thread when it needs to.
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, s *tango.Surface -->
+<!-- go-use: n path -->
+<!-- go-params: pick func(func(string)) -->
+<!-- snippet -->
 ```go
 app.Post(func() { s.SetTitle("done") })                       // queue, return at once
 n := tango.Await(app, func() int { return len(app.Surfaces()) }) // run there, wait for the result
@@ -59,13 +68,19 @@ On mobile the native host owns the main thread and Go's `main` runs on an ordina
 
 Package `ipc` adds three patterns on top of raw messages: calls, events, and full-duplex streams that carry JSON values and bytes. The page side is `@tangoui/runtime` (injected as `window.tango` by `runtimejs.Script`, or installed from npm).
 
+<!-- go-imports: context encoding/json github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, follow func(context.Context) <-chan string -->
+<!-- go-imports: github.com/tangoui/tango/runtime-js/runtimejs -->
+<!-- go-params: notes any -->
+<!-- go-params: s *tango.Surface -->
+<!-- snippet -->
 ```go
 r := ipc.NewRouter()
 app.AddBridgeScript(runtimejs.Script)
 app.OnMessage(func(s *tango.Surface, m string) { r.HandleMessage(s, m) })
 app.OnBinary(func(s *tango.Surface, gen uint64, p []byte) { r.HandleBinarySession(s, gen, p) }) // fast lanes, see below
 
-bind.Register(r, "Notes", &Notes{})           // exported methods become Notes.Get, Notes.Search, …
+bind.Register(r, "Notes", notes)           // exported methods become Notes.Get, Notes.Search, …
 r.On("draft-changed", func(c ipc.Conn, data json.RawMessage) { /* page → Go event */ })
 r.Emit(s, "sync-progress", map[string]any{"pct": 42}) // Go → page event
 r.HandleStream("Logs.Tail", func(ctx context.Context, args json.RawMessage, w ipc.StreamWriter) error {
@@ -124,14 +139,23 @@ for await (const line of tango.stream("Logs.Tail")) { if (enough) break; } // br
 
 `Options.Assets` is a plain `http.Handler` served under the backend's asset origin (`tango://app` on macOS, iOS and Linux, `https://tango.localhost` on Windows and Android) — no local port is opened.
 
+<!-- go-imports: github.com/tangoui/tango/asset -->
+<!-- go-imports: embed -->
+<!-- go-params: csp http.Header, site embed.FS -->
+<!-- go-imports: github.com/tangoui/tango net/http -->
+<!-- snippet -->
 ```go
-Assets: asset.FromEnv(site, asset.Options{SPA: true, Headers: csp})
+_ = tango.Options{Assets: asset.FromEnv(site, asset.Options{SPA: true, Headers: csp})}
 ```
 
 `asset.FS` serves an `fs.FS` (usually `embed.FS`); `asset.FromEnv` switches to a reverse proxy to the dev server when `TANGO_DEV_URL` is set, which `tan dev` does, but only in development builds (`-tags tango_dev`, added by `tan dev`); a plain `go build` / `go run .` always serves the embedded files. Non-GET/HEAD requests to the asset origin whose `Origin` is another site get 403 before they reach your handler (`tango.Options.AllowCrossOriginAssets` turns this off). Compose it with your own handlers freely; `service/fileserver` mounts a user directory safely (no `..`, opened through `os.Root`). Handlers may be called off the main thread. On macOS and iOS the `tango://` scheme handler is asynchronous: each request runs your handler on its own goroutine, never on the main thread (so requests can be served concurrently). Large or long-lived responses (big files, server-sent events) therefore do not block the UI, and when WebKit cancels a request, `r.Context()` is cancelled. A handler that touches main-thread-only state should hand the work to the main thread with `app.Post` or use a lock; `tango.Await` works too, but blocks the response until the main thread has run it.
 
 ## Lifecycle and app events
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App, open func(string), route func(string) -->
+<!-- go-params: unsaved bool -->
+<!-- snippet -->
 ```go
 app.OnLifecycle(func(ev tango.Lifecycle) {
     switch ev {
@@ -140,7 +164,7 @@ app.OnLifecycle(func(ev tango.Lifecycle) {
 })
 app.OnQuitRequest(func() bool { return !unsaved }) // only user quits (Cmd+Q, a Quit item)
 app.OnOpenURL(func(u string) { route(u) })         // deep links
-app.OnOpenFiles(func(paths []string) { open(paths) })
+app.OnOpenFiles(func(paths []string) { for _, path := range paths { open(path) } })
 ```
 
 App-level notifications arrive through `App.OnEvent`: open URL, open files, theme changed, displays changed, reopen (macOS Dock click), notification opened, and on mobile safe area, orientation, push and WebView-restored events. The deep link that launched the app is kept until a listener is registered. `sys/single` forwards a second launch's arguments to the running instance. `Options.QuitOnLastClose` decides whether closing the last window quits (default: no on macOS, yes on Windows and Linux); windows created with `SurfaceOptions{Auxiliary: true}` (an update window, a tool palette) do not count.

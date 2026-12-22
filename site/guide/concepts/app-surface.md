@@ -4,6 +4,10 @@ TanGo 的根包 `github.com/tangoui/tango` 只有两个核心类型：**App** �
 
 ## App
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset log -->
+<!-- go-imports: embed -->
+<!-- go-params: site embed.FS -->
+<!-- snippet -->
 ```go
 app := tango.New(tango.Options{
     Name:       "Notes",                 // 显示名
@@ -33,6 +37,12 @@ Surface 在桌面上是一个**窗口**，在移动端是一个**页面**（iOS 
 | iOS | WKWebView | `tango://app` |
 | Android | 系统 WebView | `https://tango.localhost` |
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-use: err -->
+<!-- go-params: confirmDiscard func() bool -->
+<!-- snippet -->
 ```go
 s, err := app.NewSurface(tango.SurfaceOptions{
     Title: "Notes", Width: 960, Height: 640, Resizable: true,
@@ -51,6 +61,11 @@ s.OnClosed(func() { r.Drop(s) })
 
 同一个 App 里也可以打开 Go 自绘的窗口，或者把自绘层叠在 WebView 窗口上：
 
+<!-- go-imports: github.com/tangoui/tango/uihost -->
+<!-- go-params: app *tango.App, page func(*ui.Context), webSurface *tango.Surface -->
+<!-- go-use: att win -->
+<!-- go-use: runner err -->
+<!-- snippet -->
 ```go
 runner, win, err := uihost.Open(app, uihost.Options{ /* 标题、尺寸 */ }, page, ui.RunnerOptions{})
 runner, att, err := uihost.Attach(webSurface, uihost.Layer{Above: true}, page, ui.RunnerOptions{})
@@ -71,9 +86,12 @@ runner, att, err := uihost.Attach(webSurface, uihost.Layer{Above: true}, page, u
 
 窗口之外的系统能力每个一个包，放在 `sys/` 下，第一个参数总是 `*tango.App`：
 
+<!-- go-imports: errors -->
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/clipboard -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: text -->
+<!-- snippet -->
 ```go
-import "github.com/tangoui/tango/sys/clipboard"
-
 text, err := clipboard.ReadText(app)
 if errors.Is(err, clipboard.ErrUnsupported) { /* 当前平台没有 */ }
 ```

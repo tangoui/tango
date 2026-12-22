@@ -4,6 +4,7 @@
 
 多数能力包（[location](/guide/system/location)、[media](/guide/system/media)、[push](/guide/system/push)）会在需要时自己请求权限；当你想先解释再弹窗、或者在设置页显示权限状态时，用这个包。
 
+<!-- go-use: permission.Check -->
 ```go
 import "github.com/tangoui/tango/sys/permission"
 ```
@@ -12,6 +13,9 @@ import "github.com/tangoui/tango/sys/permission"
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/permission -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 go func() { // Android 上 Request 必须在 goroutine 里调用
 	st, err := permission.Check(app, permission.Camera)
@@ -52,12 +56,16 @@ go func() { // Android 上 Request 必须在 goroutine 里调用
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/permission -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Perms struct{ app *tango.App }
 
 func (p Perms) Camera() (permission.Status, error) { return permission.Request(p.app, permission.Camera) }
 
-bind.Register(r, "Perms", Perms{app})
+func registerPerms(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Perms", Perms{app})
+}
 ```
 
 页面里 `await tango.call("Perms.Camera")` 得到 `"granted"`、`"denied"`、`"limited"` 或 `"notDetermined"`。

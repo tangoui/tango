@@ -4,12 +4,16 @@
 
 传入 `Parent` 时对话框挂在该窗口上（macOS 上是 sheet，其他平台是 owner 窗口）。
 
+<!-- go-use: dialog.Open -->
 ```go
 import "github.com/tangoui/tango/sys/dialog"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/dialog -->
+<!-- go-params: app *tango.App, win *tango.Surface -->
+<!-- snippet -->
 ```go
 btn, err := dialog.Message(app, dialog.MessageOptions{
 	Parent:  win,
@@ -25,6 +29,10 @@ if errors.Is(err, dialog.ErrCanceled) || btn == 2 {
 
 打开与保存：
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/dialog -->
+<!-- go-params: app *tango.App, win *tango.Surface -->
+<!-- go-use: path paths -->
+<!-- snippet -->
 ```go
 paths, err := dialog.Open(app, dialog.FileOptions{
 	Parent:   win,
@@ -67,6 +75,10 @@ if errors.Is(err, dialog.ErrCanceled) {
 
 对应 `@tangoui/runtime` 的 `Dialog` 模块，需要开启 `Dialogs`（默认关）。对话框挂在发起调用的窗口上：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.Dialogs})
 ```

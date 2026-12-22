@@ -4,12 +4,16 @@
 
 本页只列 API；完整教程（菜单结构、角色、动态更新、页面右键菜单）见 [菜单与托盘](/guide/menu-tray)。
 
+<!-- go-use: menu.New -->
 ```go
 import "github.com/tangoui/tango/sys/menu"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-params: app *tango.App, newDoc func(), setWrap func(bool) -->
+<!-- snippet -->
 ```go
 m := menu.New()
 appMenu := m.Submenu("App")
@@ -30,6 +34,10 @@ _ = menu.SetAppMenu(app, m)
 
 改动菜单后调用 `Update`：
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-params: item *menu.Item -->
+<!-- go-params: m *menu.Menu -->
+<!-- snippet -->
 ```go
 item.SetLabel("Close Project")
 item.SetDisabled(false)
@@ -38,6 +46,10 @@ _ = m.Update()
 
 页面元素的右键菜单（`data-tango-menu="row"`）：
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: deleteRow func(string) -->
+<!-- snippet -->
 ```go
 _ = menu.RegisterContextFunc(app, "row", func(c menu.Context) *menu.Menu {
 	cm := menu.New()

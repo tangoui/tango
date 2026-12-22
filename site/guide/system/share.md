@@ -2,12 +2,16 @@
 
 `share` 打开系统分享面板，分享文字、链接和 / 或文件：iOS 上是 `UIActivityViewController`，Android 上是 `ACTION_SEND` 选择器，macOS 上是 `NSSharingServicePicker`。
 
+<!-- go-use: share.Share -->
 ```go
 import "github.com/tangoui/tango/sys/share"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/share -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 go func() { // Android 上必须在 goroutine 里调用
 	err := share.Share(app, share.Options{
@@ -22,6 +26,10 @@ go func() { // Android 上必须在 goroutine 里调用
 
 分享文件：
 
+<!-- go-imports: github.com/tangoui/tango/sys/share path/filepath -->
+<!-- go-params: app *tango.App, dir string -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 err := share.Share(app, share.Options{
 	Files: []string{filepath.Join(dir, "report.pdf")}, // 必须是已存在的文件
@@ -52,12 +60,16 @@ err := share.Share(app, share.Options{
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/share -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Sharing struct{ app *tango.App }
 
 func (s Sharing) Link(url string) error { return share.Share(s.app, share.Options{URL: url}) }
 
-bind.Register(r, "Sharing", Sharing{app})
+func registerSharing(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Sharing", Sharing{app})
+}
 ```
 
 页面里 `await tango.call("Sharing.Link", location.href)`。

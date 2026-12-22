@@ -8,6 +8,10 @@
 
 ## 创建参数
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err s -->
+<!-- snippet -->
 ```go
 s, err := app.NewSurface(tango.SurfaceOptions{
     Title:  "Editor",
@@ -32,6 +36,10 @@ s, err := app.NewSurface(tango.SurfaceOptions{
 
 ## 几何与状态
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: s *tango.Surface -->
+<!-- go-use: w h st -->
+<!-- snippet -->
 ```go
 s.SetSize(800, 600)
 w, h := s.Size()
@@ -41,10 +49,10 @@ s.Center()
 s.Maximize(); s.Minimize(); s.Fullscreen(); s.Restore()
 st := s.State()
 
-s.OnResized(func(w, h int) { ... })
-s.OnMoved(func(x, y int) { ... })
-s.OnStateChanged(func(st tango.WindowState) { ... })
-s.OnFocused(func() { ... }); s.OnBlurred(func() { ... })
+s.OnResized(func(w, h int) { /* 处理事件 */ })
+s.OnMoved(func(x, y int) { /* 处理事件 */ })
+s.OnStateChanged(func(st tango.WindowState) { /* 处理事件 */ })
+s.OnFocused(func() { /* 处理事件 */ }); s.OnBlurred(func() { /* 处理事件 */ })
 ```
 
 **坐标口径**：`Rect` 的 X/Y 是窗口外框（含标题栏和边框）左上角，原点是主屏左上角、Y 向下，单位是逻辑像素；Width/Height 是内容区大小。`screen.All` 返回的显示器坐标、托盘图标的 `Bounds` 用同一坐标系。
@@ -59,6 +67,9 @@ macOS、Windows 和 Linux X11 支持此方法。Wayland 合成器不提供此接
 
 ### 记住窗口位置
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/windowstate -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 s, _ := app.NewSurface(tango.SurfaceOptions{Hidden: true, Resizable: true})
 windowstate.Track(s, "main", nil) // 默认存到 <UserConfigDir>/<App.ID>/windows.json
@@ -71,6 +82,10 @@ s.Show()
 
 外观用一个 `Appearance` 结构体整体设置，零值就是普通窗口：
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-params: s *tango.Surface -->
+<!-- go-use: ap -->
+<!-- snippet -->
 ```go
 s.SetAppearance(tango.Appearance{
     TitleBar:    tango.TitleBarHidden,   // Default / Hidden（内容延伸到标题栏下，保留系统按钮）/ None（无边框）
@@ -120,6 +135,9 @@ ap := s.Appearance()
 
 ## 关闭
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: dirty bool, r *ipc.Router, s *tango.Surface -->
+<!-- snippet -->
 ```go
 s.OnClose(func() bool { return !dirty })  // 用户点关闭；任一返回 false 就不关
 s.OnClosed(func() { r.Drop(s) })          // 每个 Surface 恰好一次，在原生窗口销毁后

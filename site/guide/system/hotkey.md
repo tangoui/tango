@@ -7,12 +7,16 @@
 
 加速键写法与菜单相同，例如 `"CmdOrCtrl+Shift+K"`。
 
+<!-- go-use: hotkey.Register -->
 ```go
 import "github.com/tangoui/tango/sys/hotkey"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/hotkey log -->
+<!-- go-params: app *tango.App, win *tango.Surface -->
+<!-- snippet -->
 ```go
 hk, err := hotkey.Register(app, "CmdOrCtrl+Shift+K", func() {
 	win.Show()
@@ -27,6 +31,10 @@ defer hk.Unregister()
 
 页面内快捷键：
 
+<!-- go-imports: github.com/tangoui/tango/sys/hotkey -->
+<!-- go-params: openPalette func(), win *tango.Surface -->
+<!-- go-use: err -->
+<!-- snippet -->
 ```go
 b, err := hotkey.Bind(win, "CmdOrCtrl+K", openPalette)
 // ...
@@ -35,6 +43,9 @@ b.Unbind()
 
 只校验不注册（例如设置页里让用户自定义快捷键）：
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/hotkey -->
+<!-- go-params: showError func(string), userInput string -->
+<!-- snippet -->
 ```go
 if err := hotkey.Validate(userInput); errors.Is(err, hotkey.ErrBadAccelerator) {
 	showError(err.Error()) // 错误文本说明哪里不对
@@ -70,6 +81,10 @@ if err := hotkey.Validate(userInput); errors.Is(err, hotkey.ErrBadAccelerator) {
 
 全局快捷键对应 `@tangoui/runtime` 的 `Hotkey` 模块，需要开启 `Hotkeys`（默认关）：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.Hotkeys})
 ```

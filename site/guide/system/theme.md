@@ -4,12 +4,16 @@
 
 WebView 本身已经把 `prefers-color-scheme` 应用到页面上，纯 CSS 的深浅色适配不需要这个包。需要强调色、需要一个可挂样式的属性，或 Go 侧要跟着变化（例如换托盘图标）时再用它。
 
+<!-- go-use: theme.System -->
 ```go
 import "github.com/tangoui/tango/sys/theme"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/theme log -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 _ = theme.SyncPage(app) // 在创建 Surface 之前调用
 
@@ -68,14 +72,20 @@ const off = Theme.onChange((t) => document.body.classList.toggle("dark", t.dark)
 
 子包 `sys/theme/uivars` 把自绘 UI（`ui/theme`）的设计令牌作为 CSS 变量注入每个页面，让 WebView 页面和 `uihost` 自绘窗口视觉一致。它单独成包，只用 WebView 的应用引入 `sys/theme` 不会链接 `ui` 包。
 
+<!-- go-imports: github.com/tangoui/tango/uihost -->
 ```go
-import "github.com/tangoui/tango/sys/theme/uivars"
+import (
+    "github.com/tangoui/tango"
+    "github.com/tangoui/tango/sys/theme/uivars"
+)
 
+func syncTheme(app *tango.App) {
 _ = uivars.SyncPage(app, nil) // 在创建 Surface 之前调用；nil：Ant Design，系统深色时用暗色
 
 // 与自绘窗口用同一套主题（Flavor、AccentFromSystem、Customize 等）
 opts := uihost.Options{AccentFromSystem: true}
 _ = uivars.SyncPage(app, opts.ThemeFor)
+}
 ```
 
 注入的是 `(*theme.Theme).CSSVars()` 的全部输出，写成 `:root { … }` 放在 `<style id="tango-ui-vars">` 里（文档最前，页面样式可覆盖）。文档开始时就按 `prefers-color-scheme` 套用浅色或深色变体，页面加载完成后和每次系统深浅色、强调色变化时换成精确值。生成函数返回 nil 时移除变量；它依赖应用自身状态时，状态变化后调用 `uivars.Refresh(app)`。

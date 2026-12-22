@@ -2,6 +2,7 @@
 
 `ime` 让 Tango 应用作为系统输入法运行：系统把用户在任意应用里的按键交给你的 Go 代码，你决定显示什么组字、提交什么文字。拼音引擎、候选窗样式、设置界面由应用自己实现，`ime` 负责对接各平台的输入法框架。
 
+<!-- go-use: ime.Serve -->
 ```go
 import "github.com/tangoui/tango/sys/ime"
 ```
@@ -14,6 +15,9 @@ import "github.com/tangoui/tango/sys/ime"
 
 在 `OnReady` 里调用一次 `Serve`。所有回调都在主线程执行。
 
+<!-- go-imports: github.com/tangoui/tango/sys/ime log -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 app.OnReady(func() {
 	err := ime.Serve(app, ime.Handler{

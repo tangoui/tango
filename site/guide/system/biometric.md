@@ -4,12 +4,17 @@
 
 它只回答「是不是机主」，不提供密钥。需要和机密存储配合时，可以先验证再读 [securestore](/guide/system/securestore)。
 
+<!-- go-use: biometric.Available -->
 ```go
 import "github.com/tangoui/tango/sys/biometric"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/biometric log -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: unlock func() -->
+<!-- snippet -->
 ```go
 go func() { // Android 上必须在 goroutine 里调用
 	kind, err := biometric.Available(app)
@@ -57,6 +62,8 @@ go func() { // Android 上必须在 goroutine 里调用
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/biometric -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Lock struct{ app *tango.App }
 
@@ -64,7 +71,9 @@ func (l Lock) Unlock() error {
 	return biometric.Authenticate(l.app, biometric.Options{Reason: "解锁笔记"})
 }
 
-bind.Register(r, "Lock", Lock{app})
+func registerLock(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Lock", Lock{app})
+}
 ```
 
 bind 的方法在 goroutine 上执行，满足 Android 的要求。页面里 `await tango.call("Lock.Unlock")`。

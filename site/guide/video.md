@@ -27,18 +27,25 @@ Windows 与 Linux 的首次 `Open` 可能在 GPU 表面就绪前排队。打开�
 原来在 `Changed` 分支读取位置或缓冲状态的应用，需要将这些控件的更新迁到 `Progress`。没有进度控件的页面可直接跳过这类事件。`ui.Video` 自行请求视频帧的重绘。
 
 ```go
-opts := video.Options{
+import (
+    "time"
+    "github.com/tangoui/tango/ui"
+    "github.com/tangoui/tango/video"
+)
+
+func playerOptions(position *ui.Signal[time.Duration], playbackError *ui.Signal[error]) video.Options {
+    return video.Options{
     Video: true,
     OnEvent: func(e video.Event) {
         switch e.Kind {
         case video.Progress:
-            position = e.State.Position
+            position.Set(e.State.Position)
         case video.Error:
-            playbackError = e.Err
+            playbackError.Set(e.Err)
         }
-        runner.Invalidate()
     },
+    }
 }
 ```
 
-这里的 `runner`、`position` 和 `playbackError` 是窗口自己的状态。完整用法见 [examples/video](https://github.com/tangoui/tango/tree/main/examples/video)。
+这里的 `position` 和 `playbackError` 是窗口的信号状态。完整用法见 [examples/video](https://github.com/tangoui/tango/tree/main/examples/video)。

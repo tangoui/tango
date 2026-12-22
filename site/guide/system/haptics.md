@@ -4,12 +4,16 @@
 
 它是「点一下」的提示，适合按钮确认、开关切换、拖动吸附等交互；不等待节奏播完就返回。
 
+<!-- go-use: haptics.Play -->
 ```go
 import "github.com/tangoui/tango/sys/haptics"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/haptics -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 _ = haptics.Play(app, haptics.Success)
 
@@ -19,6 +23,9 @@ _ = haptics.Play(app, haptics.Selection)
 
 桌面上返回 `ErrUnsupported`，跨平台代码可以忽略这个错误：
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/haptics -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 if err := haptics.Play(app, haptics.Light); errors.Is(err, haptics.ErrUnsupported) {
 	// 桌面或没有触感的后端
@@ -50,12 +57,16 @@ if err := haptics.Play(app, haptics.Light); errors.Is(err, haptics.ErrUnsupporte
 
 目前没有 jsapi 对应，需要时用 `bind.Register` 暴露自己的方法：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/bind github.com/tangoui/tango/sys/haptics -->
+<!-- go-imports: github.com/tangoui/tango/ipc -->
 ```go
 type Feedback struct{ app *tango.App }
 
 func (f Feedback) Tap() error { return haptics.Play(f.app, haptics.Light) }
 
-bind.Register(r, "Feedback", Feedback{app})
+func registerFeedback(r *ipc.Router, app *tango.App) error {
+    return bind.Register(r, "Feedback", Feedback{app})
+}
 ```
 
 页面里 `await tango.call("Feedback.Tap")`。

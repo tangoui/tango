@@ -4,6 +4,11 @@ Use `github.com/tangoui/tango/sys/screencap` to take a screenshot or capture a s
 
 ## Take a screenshot
 
+<!-- go-imports: github.com/tangoui/tango/sys/screencap image -->
+<!-- go-imports: context -->
+<!-- go-params: app *tango.App, ctx context.Context, display screen.Display -->
+<!-- go-use: err frame -->
+<!-- snippet -->
 ```go
 opts := screencap.Options{
     DisplayID: display.ID,
@@ -18,6 +23,12 @@ The region is in logical pixels relative to the display's top-left corner. Leave
 
 ## Capture a stream
 
+<!-- go-imports: context github.com/tangoui/tango/sys/screencap -->
+<!-- go-params: app *tango.App -->
+<!-- go-use: err -->
+<!-- go-imports: time -->
+<!-- go-params: ctx context.Context, opts screencap.Options, encoder interface{ WriteFrame([]byte, time.Time) error } -->
+<!-- snippet -->
 ```go
 ctx, stop := context.WithCancel(ctx)
 defer stop()

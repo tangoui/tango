@@ -8,6 +8,9 @@ macOS 已实机验证；Windows、Linux 的菜单与托盘已实现但尚未实�
 
 ## 应用菜单
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/menu log -->
+<!-- go-params: app *tango.App, newDoc func(), openDoc func(), setWrap func(bool), setSize func(int) -->
+<!-- snippet -->
 ```go
 m := menu.New()
 m.Role(menu.AppMenu)                 // macOS 应用菜单（关于、隐藏、退出……）
@@ -26,7 +29,7 @@ view.Radio("size", "大", true, func() { setSize(16) })
 m.Role(menu.EditMenu)                // 撤销、重做、剪切、复制、粘贴、全选
 m.Role(menu.WindowMenu)
 
-if err := menu.SetAppMenu(app, m); err != nil { ... }
+if err := menu.SetAppMenu(app, m); err != nil { log.Print(err) }
 ```
 
 - **标准项（Role）**：`Quit`、`About`、`Hide`、`Copy`、`Paste`、`Cut`、`SelectAll`、`Undo`、`Redo`、`Minimize`、`Close`，以及整组的 `AppMenu`、`EditMenu`、`WindowMenu`。标签和动作由平台提供，会跟随系统语言（见 [多语言](/guide/i18n)）。 把 `AppMenu`、`EditMenu` 和 `WindowMenu` 直接加到菜单栏顶层。每个角色都生成完整子菜单。macOS 上 `Quit` 默认绑定 Command-Q。
@@ -37,6 +40,9 @@ if err := menu.SetAppMenu(app, m); err != nil { ... }
 
 `Menu` 是一份描述。设置之后用 setter 修改（任意 goroutine），再对菜单或任一子菜单调用 `Update()` 推送到所有显示它的地方：
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-params: file *menu.Menu, syncNow func() -->
+<!-- snippet -->
 ```go
 item := file.Add("同步", syncNow)
 // ……之后
@@ -51,6 +57,10 @@ file.Update()
 
 **Go 描述、页面声明位置**：
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-params: app *tango.App, rowMenu *menu.Menu -->
+<!-- go-params: buildFileMenu func(string) *menu.Menu -->
+<!-- snippet -->
 ```go
 menu.RegisterContext(app, "row", rowMenu)          // 在创建窗口前注册
 menu.RegisterContextFunc(app, "file", func(c menu.Context) *menu.Menu {
@@ -77,6 +87,11 @@ Menu.bindContextMenu(document.body, () => [
 
 ## 托盘图标
 
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray -->
+<!-- go-params: app *tango.App, iconPNG []byte -->
+<!-- go-use: err -->
+<!-- go-params: showMain func() -->
+<!-- snippet -->
 ```go
 t, err := tray.New(app, tray.Options{
     Icon:     iconPNG,      // 32×32 或 44×44（2x）PNG
@@ -106,6 +121,9 @@ t.OnClick(showMain)
 
 ### 后台常驻／菜单栏应用
 
+<!-- go-imports: github.com/tangoui/tango -->
+<!-- go-use: app -->
+<!-- snippet -->
 ```go
 keep := false
 app := tango.New(tango.Options{

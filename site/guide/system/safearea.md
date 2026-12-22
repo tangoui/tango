@@ -4,6 +4,7 @@
 
 `SyncPage` 把安全区同步到每个页面的 CSS 变量，适合 `env(safe-area-inset-*)` 不可靠的场景（Android WebView 那里报 0、旧引擎、需要在 JS 里拿数值）。
 
+<!-- go-use: safearea.Get -->
 ```go
 import "github.com/tangoui/tango/sys/safearea"
 ```
@@ -12,6 +13,9 @@ import "github.com/tangoui/tango/sys/safearea"
 
 在创建 Surface 之前开启同步：
 
+<!-- go-imports: github.com/tangoui/tango/sys/safearea -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 _ = safearea.SyncPage(app) // 桌面返回 ErrUnsupported，可忽略
 ```
@@ -26,6 +30,10 @@ header {
 
 在 Go 里读取：
 
+<!-- go-imports: github.com/tangoui/tango/sys/safearea log -->
+<!-- go-params: app *tango.App -->
+<!-- go-params: relayout func(safearea.Insets) -->
+<!-- snippet -->
 ```go
 in, err := safearea.Get(app)
 if err == nil {

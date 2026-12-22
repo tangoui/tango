@@ -68,6 +68,11 @@ cd hello
 
 The heart of the generated `main.go`:
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset github.com/tangoui/tango/bind github.com/tangoui/tango/ipc -->
+<!-- go-imports: github.com/tangoui/tango/runtime-js/runtimejs -->
+<!-- go-imports: embed -->
+<!-- go-params: files embed.FS, greeter interface{ Hello(string) string } -->
+<!-- snippet -->
 ```go
 app := tango.New(tango.Options{
     Name:   "hello",
@@ -76,7 +81,7 @@ app := tango.New(tango.Options{
 })
 
 r := ipc.NewRouter()
-bind.Register(r, "Greeter", &Greeter{})        // page: tango.call("Greeter.Hello", "Tom")
+bind.Register(r, "Greeter", greeter)        // page: tango.call("Greeter.Hello", "Tom")
 app.AddBridgeScript(runtimejs.Script)           // injects window.tango
 app.OnMessage(func(s *tango.Surface, msg string) { r.HandleMessage(s, msg) })
 

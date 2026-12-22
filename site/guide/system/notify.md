@@ -2,12 +2,16 @@
 
 `notify` 发送系统通知（macOS 和 iOS 通知中心、Windows 通知区域、Linux freedesktop 通知服务、Android 通知渠道），并报告用户点击了哪一条。发送前先用 `RequestPermission` 请求许可；`Send` 返回通知 id，点击时 `OnClick` 收到同一个 id。
 
+<!-- go-use: notify.OnClick -->
 ```go
 import "github.com/tangoui/tango/sys/notify"
 ```
 
 ## 用法
 
+<!-- go-imports: github.com/tangoui/tango/sys/notify log -->
+<!-- go-params: app *tango.App, win *tango.Surface -->
+<!-- snippet -->
 ```go
 // 在 Run 之前或 OnReady 里注册，避免漏掉「点通知启动应用」的那次点击
 notify.OnClick(app, func(id string) {
@@ -47,6 +51,9 @@ app.OnReady(func() {
 
 把会话和分屏 id 写入 `Message.Data`，用 `Send` 返回的 id 记录通知。应用内查看该会话后，调用 `RemoveDelivered(app, id)`。应用内统一标为已读时，可调用 `RemoveAllDelivered(app)`。
 
+<!-- go-imports: github.com/tangoui/tango/sys/notify log -->
+<!-- go-params: app *tango.App, openSession func(string) -->
+<!-- snippet -->
 ```go
 notify.OnClickWithData(app, func(id, data string) {
     openSession(data)
@@ -77,6 +84,10 @@ notify.OnClickWithData(app, func(id, data string) {
 
 对应 `@tangoui/runtime` 的 `Notify` 模块，需要开启 `Notify`（默认关）：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.Notify})
 ```

@@ -4,25 +4,32 @@
 
 ## 静态文件：asset.FS
 
+<!-- go-imports: embed github.com/tangoui/tango github.com/tangoui/tango/asset io/fs net/http -->
 ```go
 //go:embed all:frontend/dist
 var dist embed.FS
 
+func newApp() *tango.App {
 site, _ := fs.Sub(dist, "frontend/dist")
-app := tango.New(tango.Options{
+return tango.New(tango.Options{
     Assets: asset.FS(site, asset.Options{
         SPA: true, // 没有扩展名的未知路径回落到 index.html（前端路由）
         Headers: http.Header{"Content-Security-Policy": {"default-src 'self'"}},
     }),
 })
+}
 ```
 
 `asset.Options`：`Index`（目录默认文件，默认 `index.html`）、`SPA`、`Headers`（加在每个成功响应上，适合放 CSP）。
 
 ## 开发时代理：asset.FromEnv
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset -->
+<!-- go-imports: embed -->
+<!-- go-params: site embed.FS -->
+<!-- snippet -->
 ```go
-Assets: asset.FromEnv(site, asset.Options{SPA: true})
+_ = tango.Options{Assets: asset.FromEnv(site, asset.Options{SPA: true})}
 ```
 
 `FromEnv` 在开发构建（`-tags tango_dev`，`tan dev` 自动加）里、环境变量 `TANGO_DEV_URL` 有值时返回指向该地址的反向代理（`asset.DevProxy`），否则返回 `asset.FS`。`tan dev` 启动前端开发服务器后会设置这个变量，所以同一行代码在开发时走 Vite（含 HMR），发布时走嵌入的文件。
@@ -37,6 +44,12 @@ Assets: asset.FromEnv(site, asset.Options{SPA: true})
 
 因为是 `http.Handler`，可以自由组合：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset net/http -->
+<!-- go-imports: embed -->
+<!-- go-params: site embed.FS -->
+<!-- go-use: app -->
+<!-- go-params: serveThumbnail http.HandlerFunc -->
+<!-- snippet -->
 ```go
 mux := http.NewServeMux()
 mux.Handle("/", asset.FS(site, asset.Options{}))
@@ -50,6 +63,11 @@ app := tango.New(tango.Options{Assets: mux})
 
 要在页面里显示用户目录下的文件（下载、生成的图片），用 `service/fileserver` 把一个目录挂在某个前缀下：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/asset github.com/tangoui/tango/service/fileserver -->
+<!-- go-imports: embed -->
+<!-- go-params: downloadsDir string, site embed.FS -->
+<!-- go-use: app -->
+<!-- snippet -->
 ```go
 srv, _ := fileserver.New(downloadsDir, fileserver.Options{})
 app := tango.New(tango.Options{

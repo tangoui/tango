@@ -4,12 +4,16 @@
 
 出于安全考虑，`OpenURL` 只接受白名单内的协议（默认 `http`、`https`、`mailto`）。页面通常通过绑定的方法间接调用这些函数，不能让页面只凭一个字符串就启动任意协议处理器或本地程序。
 
+<!-- go-use: shell.OpenURL -->
 ```go
 import "github.com/tangoui/tango/sys/shell"
 ```
 
 ## 用法
 
+<!-- go-imports: errors github.com/tangoui/tango/sys/shell -->
+<!-- go-params: app *tango.App -->
+<!-- snippet -->
 ```go
 if err := shell.OpenURL(app, "https://example.com"); errors.Is(err, shell.ErrSchemeNotAllowed) {
 	// 协议不在白名单
@@ -21,6 +25,9 @@ _ = shell.RevealPath(app, "/Users/me/Documents/report.pdf") // 在文件夹里�
 
 扩展白名单（整个进程生效）：
 
+<!-- go-imports: github.com/tangoui/tango/sys/shell -->
+<!-- go-use: ok -->
+<!-- snippet -->
 ```go
 shell.AllowSchemes("http", "https", "mailto", "tel")
 ok := shell.Allowed("tel:10086") // true
@@ -55,6 +62,10 @@ shell.AllowSchemes()             // 恢复 DefaultSchemes
 
 对应 `@tangoui/runtime` 的 `Shell` 模块，打开链接和打开路径是两个独立开关，默认都关：
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/ipc -->
+<!-- go-params: app *tango.App, r *ipc.Router -->
+<!-- go-imports: github.com/tangoui/tango/jsapi -->
+<!-- snippet -->
 ```go
 jsapi.Install(app, r, jsapi.Options{Allow: jsapi.OpenURL | jsapi.OpenPath})
 ```
