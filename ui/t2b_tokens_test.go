@@ -123,13 +123,22 @@ func TestT2bTokenDefaults(t *testing.T) {
 		k := th.Components
 		el := th.Flavor == theme.Element
 		shad := th.Flavor == theme.StyleShadcn
+		arco := th.Flavor == theme.StyleArco
 		type pair struct {
 			name      string
 			got, want theme.Color
 		}
 		tailCol := th.Split
-		if shad {
+		if shad || arco {
 			tailCol = th.Border
+		}
+		listSplit, imagePlaceholder := th.Split, th.FillTertiary
+		if arco {
+			listSplit = th.Border
+			imagePlaceholder = theme.Hex("#f7f8fa")
+			if th.Dark {
+				imagePlaceholder = theme.Hex("#17171a")
+			}
 		}
 		dot := th.Primary.Base
 		if el {
@@ -143,7 +152,7 @@ func TestT2bTokenDefaults(t *testing.T) {
 			{"Timeline.TailColor", k.Timeline.TailColor, tailCol},
 			{"Timeline.DotColor", k.Timeline.DotColor, dot},
 			{"Descriptions.LabelBg", k.Descriptions.LabelBg, labelBg},
-			{"List.SplitColor", k.List.SplitColor, th.Split},
+			{"List.SplitColor", k.List.SplitColor, listSplit},
 			{"Badge.CountBg", k.Badge.CountBg, th.Error.Base},
 			{"Badge.TextColor", k.Badge.TextColor, th.TextOnSolid},
 			{"Progress.DefaultColor", k.Progress.DefaultColor, th.Primary.Base},
@@ -159,7 +168,7 @@ func TestT2bTokenDefaults(t *testing.T) {
 			{"Typography.MarkColor", k.Typography.MarkColor, th.MarkText},
 			{"Typography.LinkColor", k.Typography.LinkColor, th.TextLink},
 			{"Typography.LinkHoverColor", k.Typography.LinkHoverColor, th.TextLinkHover},
-			{"Image.PlaceholderBg", k.Image.PlaceholderBg, th.FillTertiary},
+			{"Image.PlaceholderBg", k.Image.PlaceholderBg, imagePlaceholder},
 			{"Image.PreviewBg", k.Image.PreviewBg, th.BgMask},
 			{"Carousel.DotOutsideActiveColor", k.Carousel.DotOutsideActiveColor, th.Primary.Base},
 			{"Result.TitleColor", k.Result.TitleColor, th.TextHeading},

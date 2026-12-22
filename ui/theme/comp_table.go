@@ -232,6 +232,26 @@ func deriveTable(t *Theme) TableToken {
 		if t.Shadcn != nil {
 			k.StickyScrollBarBg, k.StickyScrollBarHoverBg = t.Shadcn.Border, t.Shadcn.Border
 		}
+	case StyleArco:
+		// table-size-default/middle/small-padding-vertical, and spacing-7 inline.
+		k.CellPaddingBlock, k.CellPaddingBlockMD, k.CellPaddingBlockSM = 9, 7, 5
+		k.CellPaddingInline, k.CellPaddingInlineMD, k.CellPaddingInlineSM = 16, 16, 16
+		k.CellFontSize, k.CellFontSizeMD, k.CellFontSizeSM = t.FontSize, t.FontSize, t.FontSize
+		k.HeaderBg, k.HeaderGroupBg, k.FooterBg = t.BorderSecondary, t.BorderSecondary, t.BorderSecondary
+		k.HeaderSortActiveBg, k.HeaderSortHoverBg = t.Border, Fade(t.BorderHover, .5)
+		k.HeaderFontWeight, k.HeaderBorderRadius, k.BottomRadius = 500, t.Radius, t.Radius
+		k.BorderColor, k.FilterDropdownBorder = t.Border, t.Border
+		k.RowHoverBg, k.RowExpandedBg, k.BodySortBg = t.FillQuaternary, t.FillQuaternary, t.FillQuaternary
+		k.RowStripedBg = t.FillQuaternary
+		if t.Dark {
+			k.RowStripedBg = arcoSurfaces(true)[2] // table-color-bg-body-stripe-row_dark
+		}
+		k.SelectionColumnWidth, k.ExpandColumnWidth, k.SelectionBorderedExtra = 40, 40, 0
+		k.ExpandIconSize, k.ExpandIconRadius = 14, t.RadiusSM
+		k.ExpandIconBg, k.ExpandIconBorder = t.Border, Transparent
+		k.ExpandIconColor, k.ExpandIconHoverColor = t.TextSecondary, t.Text
+		k.FilterIconSize, k.FilterIdleColor, k.FilterHoverBg = 16, t.TextSecondary, t.BorderHover
+		k.FilterDropdownRadius, k.FixedShadowAlpha = t.Radius, .15
 	}
 	return k
 }

@@ -81,6 +81,16 @@ func deriveCollapse(t *Theme) CollapseToken {
 		k.HeaderPaddingInlineStartSM, k.HeaderPaddingInlineStartLG = 0, 0
 		k.HeaderGap, k.ContentPaddingBlock, k.ContentPaddingInline = 16, 16, 0
 		k.BorderColor = t.Split
+	case StyleArco:
+		// collapse-title-padding-*, collapse-expand-icon-* and collapse-content-color-bg.
+		k.HeaderBg, k.ContentBg = t.BgContainer, t.FillQuaternary
+		k.ArrowSize, k.HeaderGap = 14, 5
+		k.HeaderFontSizeLG = t.FontSize
+		k.HeaderPaddingBlock, k.HeaderPaddingBlockSM, k.HeaderPaddingBlockLG = 8, 8, 8
+		k.HeaderPaddingInline, k.HeaderPaddingInlineSM, k.HeaderPaddingInlineLG = 13, 13, 13
+		k.HeaderPaddingInlineStartSM, k.HeaderPaddingInlineStartLG = 13, 13
+		k.ContentPaddingBlock, k.ContentPaddingBlockSM, k.ContentPaddingBlockLG = 8, 8, 8
+		k.BorderColor, k.Radius = t.Border, t.Radius
 	}
 	return k
 }

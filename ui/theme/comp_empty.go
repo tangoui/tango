@@ -61,6 +61,15 @@ func deriveEmpty(t *Theme) EmptyToken {
 		k.MediaBg, k.MediaColor, k.MediaRadius = t.FillSecondary, t.Text, t.RadiusLG
 		k.TitleFontSize, k.TitleFontWeight, k.TitleColor = 18, 500, t.Text
 		k.PaddingBlock, k.PaddingInline, k.DescriptionMarginTop, k.FooterMarginTop = 24, 24, 16, 24
+	case StyleArco:
+		// empty-font-size-image, empty-spacing-padding, and empty-color-text.
+		k.ImageHeight, k.ImageHeightSM = 48, 48
+		k.PaddingBlock, k.PaddingInline, k.DescriptionMarginTop = 10, 10, 4
+		k.DescriptionColor = Hex("#a9aeb8")
+		if t.Dark {
+			k.DescriptionColor = Hex("#78787a")
+		}
+		k.DescriptionColorSM = k.DescriptionColor
 	}
 	return k
 }

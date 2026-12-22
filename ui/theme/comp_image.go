@@ -88,5 +88,18 @@ func deriveImage(t *Theme) ImageToken {
 		k.PreviewMinScale, k.PreviewMaxScale, k.PreviewScaleStep = .2, 7, .2
 		k.PreviewMaskClosable, k.PreviewInfinite, k.PreviewShowProgress, k.PreviewDblClickZoom = false, true, false, false
 	}
+	if t.Flavor == StyleArco {
+		// image-color-error/loader-bg and image-preview-color-action-text.
+		k.PlaceholderBg, k.PlaceholderColor = Hex("#f7f8fa"), Hex("#c9cdd4")
+		k.PreviewOperationColor = Hex("#4e5969")
+		if t.Dark {
+			k.PlaceholderBg, k.PlaceholderColor = Hex("#17171a"), Hex("#5f5f60")
+			k.PreviewOperationColor = Hex("#c5c5c5")
+		}
+		k.PreviewOperationIconSize, k.PreviewOperationSize = 14, 32
+		k.PreviewCloseOffset = 36
+		k.PreviewToolbarBg = t.BgContainer
+		k.PreviewOperationHoverColor, k.PreviewOperationDisabledColor = t.Primary.Base, t.TextDisabled
+	}
 	return k
 }

@@ -75,6 +75,13 @@ func deriveList(t *Theme) ListToken {
 		k.BorderColor, k.Radius, k.TitleFontWeight = t.BorderSecondary, t.Radius, 500
 	case StyleShadcn:
 		k.TitleFontWeight = 500 // font-medium title
+	case StyleArco:
+		// list-size-*-padding-*-item, list-meta-* and list-action-gap.
+		k.SplitColor, k.BorderColor, k.Radius = t.Border, t.Border, t.Radius
+		k.ItemPaddingBlock, k.ItemPaddingBlockSM, k.ItemPaddingBlockLG = 13, 9, 17
+		k.ItemPaddingInline, k.ItemPaddingInlineSM, k.ItemPaddingInlineLG = 20, 20, 20
+		k.TitleFontWeight, k.TitleMarginBottom, k.DescriptionColor = 500, 2, t.TextSecondary
+		k.ActionsGap = 20
 	}
 	return k
 }

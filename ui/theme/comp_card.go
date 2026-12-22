@@ -77,6 +77,19 @@ func deriveCard(t *Theme) CardToken {
 		k.HeaderHeight, k.HeaderHeightSM = 0, 0
 		k.HeaderPaddingBlock, k.HeaderPaddingBlockSM = 24, 16
 		k.HeaderPaddingInlineSM, k.BodyPaddingSM = 16, 16
+	case StyleArco:
+		// card-size-default/small-height-title and card-size-*-padding-*-body.
+		k.HeaderHeight, k.HeaderHeightSM = 46, 40
+		k.HeaderFontSizeSM = t.FontSizeLG
+		k.HeaderPaddingInline, k.HeaderPaddingInlineSM = 16, 16
+		k.BodyPadding, k.BodyPaddingSM = 16, 12
+		k.BorderColor, k.Radius = t.Border, t.RadiusSM
+		k.Shadow = nil
+		shadow := Hex("#f2f3f5") // card-color-box-shadow
+		if t.Dark {
+			shadow = Fade(arcoSurfaces(true)[0], .4) // card-color-box-shadow_dark
+		}
+		k.HoverShadow = []paint.Shadow{sh(0, 4, 10, 0, shadow)}
 	}
 	if t.Flavor == Element || t.Flavor == StyleShadcn {
 		k.HoverBorderColor = k.BorderColor      // el-card keeps its border under the hover shadow

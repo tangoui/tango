@@ -51,6 +51,12 @@ func deriveTimeline(t *Theme) TimelineToken {
 		k.TailColor, k.TailWidth, k.DotOffsetTop = t.Border, 1, 5
 		k.TimeFontSize = t.FontSizeSM
 		k.DotOutlined = false
+	case StyleArco:
+		// timeline-dot-size-width, timeline-size-line-width, timeline-font-label-size.
+		k.DotSize, k.DotSizeLG, k.TailWidth = 6, 6, 1
+		k.TailColor, k.LabelColor, k.TimeFontSize = t.Border, t.TextTertiary, 12
+		k.DotOutlined, k.BusyTailDashed = false, false
+		k.HorizontalGap, k.HorizontalItemPadding = 16, 6
 	}
 	return k
 }

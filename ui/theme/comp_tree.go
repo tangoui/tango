@@ -63,6 +63,12 @@ func deriveTree(t *Theme) TreeToken {
 		k.SwitcherColor = t.TextTertiary
 		k.SearchHighlightColor, k.SearchHighlightBg = Color{}, t.Warning.Border
 		k.FilterHighlightColor = t.Primary.Base
+	case StyleArco:
+		// tree-size-default-line-height and tree-size-default-icon-size.
+		k.TitleHeight, k.NodeGap, k.DropdownNodeHeight, k.SwitcherIconSize = 32, 0, 32, 12
+		k.NodeSelectedColor, k.SwitcherColor = t.Primary.Base, t.TextSecondary
+		k.SearchHighlightColor, k.SearchHighlightBg = t.Text, t.Primary.Bg
+		k.DraggingNodeBg = t.FillQuaternary
 	}
 	if k.VirtualIndentSize == 0 {
 		k.VirtualIndentSize = k.IndentSize // VirtualTree indents like Tree but under Element

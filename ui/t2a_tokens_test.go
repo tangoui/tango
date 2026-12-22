@@ -267,6 +267,11 @@ func TestT2aTokenDefaults(t *testing.T) {
 			if co.HeaderBg.A != 0 || co.ArrowSize != 16 || co.BorderColor != th.Split || co.HeaderPaddingBlock != 16 {
 				t.Errorf("%s collapse: %+v", name, co)
 			}
+		case th.Flavor == theme.StyleArco:
+			if co.HeaderBg != th.BgContainer || co.ContentBg != th.FillQuaternary || co.BorderColor != th.Border ||
+				co.Radius != th.Radius || co.ArrowSize != 14 || co.HeaderPaddingInline != 13 {
+				t.Errorf("%s collapse: %+v", name, co)
+			}
 		default:
 			if co.HeaderBg != th.FillAlter || co.ContentBg != th.BgContainer || co.BorderColor != th.Border || co.Radius != th.RadiusLG ||
 				co.HeaderPaddingBlockSM != 8 || co.ContentPaddingInlineLG != 24 {

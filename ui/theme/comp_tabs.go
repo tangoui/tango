@@ -78,6 +78,14 @@ func deriveTabs(t *Theme) TabsToken {
 			v := t.Shadcn
 			k.ItemSelectedBg, k.ItemSelectedBorder = Over(Fade(v.Input, .3), v.Muted), v.Input
 		}
+	case StyleArco:
+		// tabs-color-title-text and tabs-line-size-header-border.
+		k.ItemColor, k.ItemHoverColor = t.TextSecondary, t.TextSecondary
+		k.ItemActiveColor = t.Primary.Base
+		k.TitleFontSizeLG = t.FontSize
+		k.LineBorderWidth = 1
+		k.CardHeight, k.CardHeightSM, k.CardHeightLG = 32, 28, 36 // tabs-size-*-header-height
+		k.CardPaddingH, k.CardPaddingHSM = 16, 16                 // tabs-card-padding-title-horizontal
 	}
 	return k
 }

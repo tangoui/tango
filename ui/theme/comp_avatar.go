@@ -59,6 +59,12 @@ func deriveAvatar(t *Theme) AvatarToken {
 		if t.Shadcn != nil {
 			k.Color = t.Shadcn.MutedForeground
 		}
+	case StyleArco:
+		// avatar-size-default, avatar-font-size-text and avatar-group-item-margin-left.
+		k.ContainerSize, k.TextFontSize, k.IconFontSize = 40, 20, 20
+		k.GroupOverlapping = -10
+		k.RadiusSM, k.RadiusLG = t.Radius, t.Radius
+		k.Color = t.TextOnPrimary
 	}
 	return k
 }

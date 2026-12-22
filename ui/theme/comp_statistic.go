@@ -25,6 +25,12 @@ func deriveStatistic(t *Theme) StatisticToken {
 	case StyleShadcn:
 		// Dashboard card numbers: text-2xl font-bold, muted label font-medium.
 		k.TitleFontWeight, k.ContentFontWeight = 500, 700
+	case StyleArco:
+		// statistic-font-int-size, statistic-font-value-weight and statistic-margin-title-bottom.
+		k.ContentFontSize, k.ContentFontWeight = 26, 500
+		k.ContentLineHeight = t.LineHeightFor(26)
+		k.AffixFontSize, k.TitleMarginBottom = 14, 8
+		k.TitleColor = t.TextSecondary
 	}
 	return k
 }

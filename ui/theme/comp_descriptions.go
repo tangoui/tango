@@ -80,5 +80,16 @@ func deriveDescriptions(t *Theme) DescriptionsToken {
 		k.CellPaddingBlockSM, k.CellPaddingInlineSM = 4, 7
 		k.DefaultMiddle = true
 	}
+	if t.Flavor == StyleArco {
+		// descriptions-border-item-size-*-padding-* and descriptions-item-size-*-spacing-bottom.
+		k.CellPaddingBlock, k.CellPaddingBlockMD, k.CellPaddingBlockSM = 9, 7, 3
+		k.CellPaddingInline, k.CellPaddingInlineMD, k.CellPaddingInlineSM = 20, 20, 20
+		k.TitleMarginBottom, k.TitleMarginBottomMD, k.TitleMarginBottomSM = 20, 16, 8
+		k.ItemPaddingBottom, k.ItemPaddingBottomMD, k.ItemPaddingBottomSM = 16, 12, 4
+		k.VerticalLabelPaddingBottom, k.VerticalLabelPaddingBottomMD, k.VerticalLabelPaddingBottomSM = 16, 12, 4
+		k.LabelColor, k.BorderedLabelColor = t.TextTertiary, t.TextTertiary
+		k.LabelBg, k.BorderColor, k.Radius = t.FillQuaternary, t.Border, t.Radius
+		k.DefaultMiddle = true
+	}
 	return k
 }
