@@ -421,7 +421,7 @@ func (a *AnchorW) Show() *AnchorW {
 			}
 			c.touch()
 		}
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("AnchorW.Show.func2.3", func(l *paint.List, r geom.Rect) {
 			col := tk.LinkColor
 			if ia.Hovered() {
 				col = tk.LinkHoverColor
@@ -434,7 +434,7 @@ func (a *AnchorW) Show() *AnchorW {
 			if ia.FocusVisible() {
 				l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.FocusRing)
 			}
-		}
+		})
 	}
 	if a.horizontal {
 		b.n.ln.Dir = layout.Row

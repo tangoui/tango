@@ -451,7 +451,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		icononly := m.collapsed && level == 0
 		id := n.id
 		arrow := c.Anim(id, "arrow", b2f(open), th.DurationMid)
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("MenuW.list.func2", func(l *paint.List, r geom.Rect) {
 			l.Transform(geom.Translate(r.X, r.Y))
 			defer l.Pop()
 			r.X, r.Y = 0, 0
@@ -559,7 +559,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 			if ia.FocusVisible() {
 				l.Stroke(r, rad, 2, th.FocusRing)
 			}
-		}
+		})
 		if gi := tk.SubMenuGuideInset; hasKids && open && gi > 0 {
 			// Children hang off a guide line on the start side (shadcn
 			// SidebarMenuSub); the column's margin takes back the items'
@@ -629,10 +629,10 @@ func (m *MenuW) group(it MenuItem, level, parent int) {
 				}
 			}
 			t.ln.Height = h
-			t.paint = func(l *paint.List, r geom.Rect) {
+			t.registerScrollPainter("MenuW.group.func1.1", func(l *paint.List, r geom.Rect) {
 				lay := text.Shape(it.Label, c.style(fs, wt), c.textOpts(text.Options{NoWrap: true, Ellipsis: true, MaxWidth: max(0, r.W-x-8)}))
 				l.Glyphs(geom.Pt(c.inline(r).X(x, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-			}
+			})
 		}
 		m.list(it.Children, level, parent)
 	})
@@ -856,7 +856,7 @@ func (m *MenuW) horizontal() {
 		popOpen := m.st.pop == it.Key
 		id := n.id
 		turn := c.Anim(id, "arrow", b2f(popOpen), th.DurationSlow)
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("MenuW.horizontal.func2", func(l *paint.List, r geom.Rect) {
 			hov := c.Anim(id, "hover", b2f((ia.Hovered() || popOpen) && !disabled), th.DurationMid)
 			col := theme.Lerp(fg, fgActive, hov)
 			if selected {
@@ -939,7 +939,7 @@ func (m *MenuW) horizontal() {
 			if ia.FocusVisible() {
 				menuHFocusRing(l, th, r)
 			}
-		}
+		})
 	}
 }
 

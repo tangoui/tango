@@ -131,7 +131,7 @@ func (p *PageHeaderW) backButton(tk *theme.PageHeaderToken) {
 		p.backHit = true
 	}
 	id := n.id
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("PageHeaderW.backButton.func2", func(l *paint.List, r geom.Rect) {
 		h := c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		if el {
 			col := tk.BackColor
@@ -154,7 +154,7 @@ func (p *PageHeaderW) backButton(tk *theme.PageHeaderToken) {
 		if ia.FocusVisible() {
 			l.Stroke(r.Expand(2), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
-	}
+	})
 }
 
 // Show builds the header.

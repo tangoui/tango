@@ -650,7 +650,7 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 					}
 				}
 			}
-			n.paint = func(l *paint.List, r geom.Rect) {
+			n.registerScrollPainter("CarouselW.indicators.func1.2", func(l *paint.List, r geom.Rect) {
 				hov := ia.Hovered()
 
 				in := r.Inset(n.ln.Padding)
@@ -693,7 +693,7 @@ func (w *CarouselW) indicators(cur int, goTo func(int), seq int, dur carouselDur
 					// visible on light slides.
 					l.Stroke(in.Expand(1), geom.Rad(rad.TL+1), 1, tk.DotRingColor)
 				}
-			}
+			})
 		}
 		rovingTabStop(nodes, cur)
 		ids := make([]ID, len(nodes))
@@ -754,7 +754,7 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 	if disabled {
 		op *= tk.ArrowDisabledOpacity
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("CarouselW.arrow.func2", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -808,5 +808,5 @@ func (w *CarouselW) arrow(left, disabled bool, fn func()) {
 			return
 		}
 		c.paintIcon(l, ic, r.Inset(geom.All(tk.ArrowIconInset)), theme.Fade(col, float64(op)), 0)
-	}
+	})
 }

@@ -1230,7 +1230,7 @@ func (t *TabsW) addButton() {
 	id := n.id
 	vert := t.vertical()
 	place := t.physPlace()
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("TabsW.addButton.func1", func(l *paint.List, r geom.Rect) {
 		hov := c.Anim(id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		col := theme.Lerp(tk.ItemColor, tk.ItemHoverColor, hov)
 		switch {
@@ -1264,7 +1264,7 @@ func (t *TabsW) addButton() {
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
-	}
+	})
 }
 
 // tab builds tab i: a leaf, or a row holding the label and the close
@@ -1519,11 +1519,11 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 	}
 	if !closeBtn {
 		n.ln.Measure = func(_, _ float32) geom.Size { return size() }
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("TabsW.tab.func11", func(l *paint.List, r geom.Rect) {
 			drawBg(l, r)
 			drawLabel(l, r, labelColor(), align)
 			drawFocus(l, r)
-		}
+		})
 		return n
 	}
 	// Editable card: [label][close].
@@ -1543,16 +1543,16 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 	if shad {
 		n.ln.Padding.Right = 4
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("TabsW.tab.func12", func(l *paint.List, r geom.Rect) {
 		drawBg(l, r)
 		drawFocus(l, r)
-	}
+	})
 	c.body(n, func() {
 		lb := c.add("tab-label", "")
 		lb.aHidden = true
 		lb.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: labelW(), H: st.LineHeight} }
 		lb.ln.Grow = 1
-		lb.paint = func(l *paint.List, r geom.Rect) { drawLabel(l, r, labelColor(), 0) }
+		lb.registerScrollPainter("TabsW.tab.func13.2", func(l *paint.List, r geom.Rect) { drawLabel(l, r, labelColor(), 0) })
 		x := c.add("tab-close", t.loc.RemoveItem(it.Label))
 		x.setRole(a11y.RoleButton)
 		x.aKbd = true // Delete on the tab does the same
@@ -1571,7 +1571,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 		if t.removeIcon != nil {
 			xic = t.removeIcon
 		}
-		x.paint = func(l *paint.List, r geom.Rect) {
+		x.registerScrollPainter("TabsW.tab.func13.3", func(l *paint.List, r geom.Rect) {
 			hov := c.Anim(xid, "hover", b2f(xia.Hovered()), th.DurationFast)
 			if shad {
 				// A small x (size-3.5) that darkens on a rounded hover chip.
@@ -1602,7 +1602,7 @@ func (t *TabsW) tab(i int, it TabItem) *node {
 				col = th.TextDisabled
 			}
 			drawIcon(l, xic, r.X+2, r.Y+2, 12, col)
-		}
+		})
 	})
 	return n
 }
@@ -1746,7 +1746,7 @@ func (b *BreadcrumbW) separator(own string, beforePlain bool) {
 		col := tk.SeparatorColor
 		// A directional icon (the default chevron) mirrors in RTL; a text
 		// separator such as "/" does not.
-		sep.paint = func(l *paint.List, r geom.Rect) { c.drawIconAt(l, ic, r.X, r.Y, sz, col) }
+		sep.registerScrollPainter("BreadcrumbW.separator.func2", func(l *paint.List, r geom.Rect) { c.drawIconAt(l, ic, r.X, r.Y, sz, col) })
 		return
 	}
 	s := b.sep
@@ -1817,7 +1817,7 @@ func (b *BreadcrumbW) item(i int, it BreadcrumbItem, last bool) {
 			}
 		}
 		id := n.id
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("BreadcrumbW.item.func2.func2", func(l *paint.List, r geom.Rect) {
 			col := tk.ItemColor
 			if last {
 				col = tk.LastItemColor
@@ -1856,7 +1856,7 @@ func (b *BreadcrumbW) item(i int, it BreadcrumbItem, last bool) {
 			if ia.FocusVisible() {
 				drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 			}
-		}
+		})
 	}
 	if len(it.Menu) == 0 {
 		link()
@@ -2174,7 +2174,7 @@ func (p *PaginationW) build() {
 			p.changed = true
 			c.touch()
 		}
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("PaginationW.build.func1.2", func(l *paint.List, r geom.Rect) {
 			rad := geom.Rad(th.Radius)
 			col := th.Text
 			if shad {
@@ -2305,7 +2305,7 @@ func (p *PaginationW) build() {
 			}
 			lay := text.Shape(label, st, text.Options{NoWrap: true})
 			l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-		}
+		})
 	}
 	custom := p.parts != nil
 	total := func() {

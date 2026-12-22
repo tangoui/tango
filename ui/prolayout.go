@@ -281,7 +281,7 @@ func (s *SiderW) triggerBar(collapsed bool) {
 		}
 		return
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("SiderW.triggerBar.func2", func(l *paint.List, r geom.Rect) {
 		bg, fg := tk.TriggerBg, tk.TriggerColor
 		if light {
 			bg, fg = tk.LightTriggerBg, tk.LightTriggerColor
@@ -297,7 +297,7 @@ func (s *SiderW) triggerBar(collapsed bool) {
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r.Inset(geom.All(2)), geom.Rad(th.RadiusSM))
 		}
-	}
+	})
 }
 
 // Content is the main area; it takes the free space.

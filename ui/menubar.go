@@ -112,7 +112,7 @@ func Menubar(c *Context, menus []MenubarMenu) *MenubarW {
 		m.n.ln.NoStretch = true // shadcn: an inline bar (w-fit), not a strip
 	}
 	m.n.setRole(a11y.RoleMenuBar).setState(a11y.Horizontal)
-	m.n.paint = m.paintBar
+	m.n.registerScrollPainter("MenubarW.paintBar", m.paintBar)
 	m.st = state[menubarState](c, m.n.id, nil)
 	// The bar reads the hotkeys before the page's focused widget takes
 	// the keys of this frame (the triggers are built later, lazily).
@@ -251,7 +251,7 @@ func (m *MenubarW) build() {
 			st.cur = i
 		}
 		id := t.id
-		t.paint = func(l *paint.List, r geom.Rect) {
+		t.registerScrollPainter("MenubarW.build.func3", func(l *paint.List, r geom.Rect) {
 			o := c.Anim(id, "open", b2f(open), th.DurationFast)
 			h := c.Anim(id, "hover", b2f(ia.Hovered() && !disabled), th.DurationFast)
 			f := c.Anim(id, "focus", b2f(focusFill && ia.FocusVisible() && !disabled), th.DurationFast)
@@ -271,7 +271,7 @@ func (m *MenubarW) build() {
 			if ia.FocusVisible() && !focusFill && !disabled {
 				drawFocusRing(l, th, r, rad)
 			}
-		}
+		})
 		m.trig = append(m.trig, t)
 		ias = append(ias, ia)
 	}

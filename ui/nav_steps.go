@@ -579,7 +579,7 @@ func (s *StepsW) navItem(i int) {
 		n.ln.Grow = 0
 	}
 	cur := i == s.current
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("StepsW.navItem.func3", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -671,7 +671,7 @@ func (s *StepsW) navItem(i int) {
 		if clickable && ia.FocusVisible() {
 			l.Stroke(r.Expand(-1), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
-	}
+	})
 }
 
 // stepsMirror returns helpers that map an x (or rectangle) worked out left
@@ -789,7 +789,7 @@ func (s *StepsW) item(i int) {
 		}
 	}
 	id := n.id
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("StepsW.item.func3", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -978,7 +978,7 @@ func (s *StepsW) item(i int) {
 		if clickable && ia.FocusVisible() {
 			l.Stroke(r.Expand(2), geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
-	}
+	})
 }
 
 // paintDot draws the dot of step i centered in ir: the custom renderer
