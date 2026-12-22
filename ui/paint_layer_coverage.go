@@ -15,6 +15,11 @@ type scrollCoverageStats struct {
 }
 
 func initScrollCoverage() {
+	corehook.CoverageHasText = func(runner any, text string) bool {
+		driver := Driver{r: runner.(*Runner)}
+		_, ok := driver.FindText(text)
+		return ok
+	}
 	corehook.ObserveTranslationChecks = func(runner any, observe func(string, string)) { runner.(*Runner).c.observeTranslationChecks(observe) }
 	corehook.MeasureScrollCoverage = func(runner any) func() (int, int, int, map[string]int) {
 		r := runner.(*Runner)

@@ -193,7 +193,18 @@ func TestG6TableRTLFixedShadow(t *testing.T) {
 func g6PathsIn(d *Driver, r geom.Rect) (float32, int) {
 	var sum float32
 	n := 0
+	// Path segments can be local to a transformed control.
+	stack := []geom.Affine{geom.Identity()}
 	for _, o := range d.r.List().Ops {
+		current := stack[len(stack)-1]
+		switch op := o.(type) {
+		case paint.PushTransform:
+			stack = append(stack, current.Mul(op.M))
+		case paint.PushClip, paint.PushOpacity:
+			stack = append(stack, current)
+		case paint.Pop:
+			stack = stack[:len(stack)-1]
+		}
 		fp, ok := o.(paint.FillPath)
 		if !ok || len(fp.Path.Segs) != 4 {
 			continue
@@ -205,7 +216,7 @@ func g6PathsIn(d *Driver, r geom.Rect) (float32, int) {
 			if sg.Op == paint.SegClose {
 				continue
 			}
-			p := sg.P[0]
+			p := current.Apply(sg.P[0])
 			if !r.Contains(p) {
 				in = false
 				break

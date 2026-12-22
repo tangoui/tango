@@ -23,3 +23,6 @@ var MeasureScrollCoverage func(runner any) func() (layered, fallback, animating 
 
 // ObserveTranslationChecks collects dev-mode check results on one gallery runner.
 var ObserveTranslationChecks func(runner any, observe func(name, problem string))
+
+// CoverageHasText reports whether asynchronous gallery content has appeared.
+var CoverageHasText func(runner any, text string) bool

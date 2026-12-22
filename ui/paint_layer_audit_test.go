@@ -56,9 +56,40 @@ func TestScrollPainterAudit(t *testing.T) {
 			}
 		}
 	}
+	// Only the original table row and cell assignments predate the registry.
+	legacy := 0
 	checked := map[string]bool{}
 	for _, file := range roots {
 		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for i, lhs := range x.Lhs {
+					field, ok := lhs.(*ast.SelectorExpr)
+					if !ok || field.Sel.Name != "translationInvariantPaint" {
+						continue
+					}
+					if i < len(x.Rhs) {
+						if v, ok := x.Rhs[i].(*ast.Ident); ok {
+							if v.Name == "false" {
+								continue
+							}
+							if v.Name == "true" && fset.Position(lhs.Pos()).Filename == "table_body.go" {
+								legacy++
+								continue
+							}
+						}
+					}
+					t.Errorf("%s: use the audited painter registry", fset.Position(lhs.Pos()))
+				}
+			case *ast.KeyValueExpr:
+				if id, ok := x.Key.(*ast.Ident); ok && id.Name == "translationInvariantPaint" {
+					t.Errorf("%s: use the audited painter registry", fset.Position(id.Pos()))
+				}
+			case *ast.Ident:
+				if x.Name == "registeredScrollPaint" && fset.Position(x.Pos()).Filename != "paint_layer_registry.go" {
+					t.Errorf("%s: use the audited painter registry", fset.Position(x.Pos()))
+				}
+			}
 			call, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
@@ -98,7 +129,7 @@ func TestScrollPainterAudit(t *testing.T) {
 				switch expr := n.(type) {
 				case *ast.SelectorExpr:
 					switch expr.Sel.Name {
-					case "now", "Now", "abs", "scr", "RectOf", "oldPaintRect", "nextPaintRect", "screenRect", "pointerPos", "Pointer", "pointerOver", "pointerInHoveredParent", "paintClipped", "Damage", "Invalidate", "wakeAt", "readPaintOption":
+					case "vis", "now", "Now", "Since", "Until", "WakeAt", "WindowRect", "WindowSize", "abs", "scr", "RectOf", "oldPaintRect", "nextPaintRect", "screenRect", "pointerPos", "Pointer", "pointerOver", "pointerInHoveredParent", "paintClipped", "Damage", "Invalidate", "wakeAt", "readPaintOption":
 						t.Errorf("%s: %s reads %s", fset.Position(expr.Pos()), key, expr.Sel.Name)
 					}
 					return true
@@ -111,6 +142,9 @@ func TestScrollPainterAudit(t *testing.T) {
 			})
 			return true
 		})
+	}
+	if legacy > 2 {
+		t.Error("new table painters must use the audited registry")
 	}
 	if len(checked) == 0 {
 		t.Error("no registered scroll painters found")
