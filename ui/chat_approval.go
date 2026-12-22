@@ -144,7 +144,7 @@ func (w *ApprovalW) build() {
 		ic := c.add("approval-icon", "")
 		ic.aHidden = true
 		ic.ln.Width, ic.ln.Height = 16, 16
-		ic.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, icon.Lock, r, icCol, 0) }
+		ic.registerScrollPainter("ApprovalW.build.func1.1", func(l *paint.List, r geom.Rect) { c.paintIcon(l, icon.Lock, r, icCol, 0) })
 		Text(c, w.title).Strong().Ellipsis().Layout(layout.Shrink(1), layout.MinW(0)).n.aHidden = true
 		if w.decision != ApproveNone {
 			return

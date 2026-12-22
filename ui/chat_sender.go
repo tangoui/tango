@@ -103,7 +103,7 @@ func Sender(c *Context, val *Signal[string]) *SenderW {
 	if !w.st.init {
 		w.st.init, w.st.skip, w.st.lastCur = true, -1, -1
 	}
-	w.frame.paint = w.paintFrame
+	w.frame.registerScrollPainter("SenderW.paintFrame", w.paintFrame)
 	w.frameIA = c.interact(w.frame, false, input.CursorText)
 	w.z = c.lazy(w.frame, w.build)
 	return w
@@ -518,7 +518,7 @@ func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 				chip.n.setRole(a11y.RoleGroup).setName(f.Name)
 				pct := f.Percent
 				uploading := f.Status == "uploading"
-				chip.n.over = func(l *paint.List, r geom.Rect) {
+				chip.n.registerScrollOver("SenderW.buildFiles.func1.1.1", func(l *paint.List, r geom.Rect) {
 					if !uploading {
 						return
 					}
@@ -526,14 +526,14 @@ func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 					l.Fill(bar, geom.Rad(1), th.FillSecondary)
 					s := c.inline(bar)
 					l.Fill(s.Rect(0, bar.Y, bar.W*max(0, min(pct, 100))/100, 2), geom.Rad(1), th.Primary.Base)
-				}
+				})
 				c.body(chip.n, func() {
 					ts := tk.AttachmentThumb
 					thumb := c.add("sender-thumb", "")
 					thumb.aHidden = true
 					thumb.ln.Width, thumb.ln.Height = ts, ts
 					img := f.Image
-					thumb.paint = func(l *paint.List, r geom.Rect) {
+					thumb.registerScrollPainter("SenderW.buildFiles.func1.1.2.1", func(l *paint.List, r geom.Rect) {
 						rad := geom.Rad(max(0, tk.AttachmentRadius-2))
 						if img != nil {
 							l.DrawImage(img, r, rad)
@@ -545,7 +545,7 @@ func (w *SenderW) buildFiles(th *theme.Theme, tk *theme.ChatToken) {
 							col = th.Error.Base
 						}
 						c.paintIcon(l, icon.File, geom.Rect{X: r.X + ts/4, Y: r.Y + ts/4, W: ts / 2, H: ts / 2}, col, 0)
-					}
+					})
 					Column(c, func() {
 						Text(c, f.Name).Ellipsis().Layout(layout.MaxW(160))
 						sub, col := "", th.TextTertiary

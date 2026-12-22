@@ -508,7 +508,7 @@ func chatAssistantAvatar(c *Context, th *theme.Theme, tk *theme.ChatToken, ic *i
 	if ic == nil {
 		ic = icon.Robot
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("chatAssistantAvatar.func1", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -520,7 +520,7 @@ func chatAssistantAvatar(c *Context, th *theme.Theme, tk *theme.ChatToken, ic *i
 		}
 		s := size * 0.56
 		c.paintIcon(l, ic, geom.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, tk.AssistantAvatarFg, 0)
-	}
+	})
 }
 
 // chatDots is the "thinking" indicator: three dots pulsing in turn (static

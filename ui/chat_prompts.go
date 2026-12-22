@@ -134,11 +134,11 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 	ia := c.interact(n, true, input.CursorPointer)
 	card.Radius(tk.PromptRadius)
 	base := n.paint
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("PromptsW.card.func1", func(l *paint.List, r geom.Rect) {
 		h := c.Anim(n.id, "hover", b2f(ia.Hovered() && !it.Disabled), th.DurationFast)
 		card.Bg(theme.Lerp(tk.PromptBg, tk.PromptHoverBg, h))
 		base(l, r)
-	}
+	})
 	if tk.PromptBorder.A > 0 {
 		card.Border(1, tk.PromptBorder)
 	}
@@ -160,7 +160,7 @@ func (w *PromptsW) card(th *theme.Theme, tk *theme.ChatToken, it PromptItem, k s
 			ic.ln.Width, ic.ln.Height = 18, 18
 			ic.ln.Margin.Top = (th.LineHeightFor(th.FontSize) - 18) / 2
 			glyph := it.Icon
-			ic.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, glyph, r, tk.PromptIconColor, 0) }
+			ic.registerScrollPainter("PromptsW.card.func3.func1", func(l *paint.List, r geom.Rect) { c.paintIcon(l, glyph, r, tk.PromptIconColor, 0) })
 		}
 		inlineColumn(c, func() {
 			Text(c, it.Label).Strong().n.aHidden = true

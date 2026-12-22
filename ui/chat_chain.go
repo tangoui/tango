@@ -183,7 +183,7 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 	row := Row(c, nil, layout.Gap(10))
 	row.n.setRole(a11y.RoleListItem)
 	lh := th.LineHeightFor(th.FontSize)
-	row.n.paint = func(l *paint.List, r geom.Rect) {
+	row.n.registerScrollPainter("ThoughtChainW.step.func1", func(l *paint.List, r geom.Rect) {
 		if last {
 			return
 		}
@@ -192,18 +192,18 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 		top := r.Y + off + iconW + 3
 		bot := r.Bottom() + off - 3 // the next row's icon
 		l.Fill(s.Rect(iconW/2-0.5, top, 1, bot-top), geom.Radii{}, tk.LineColor)
-	}
+	})
 	c.inlineBody(row.n, func() {
 		ic := c.add("chain-icon", "")
 		ic.aHidden = true
 		ic.ln.Width, ic.ln.Height = iconW, iconW
 		ic.ln.Margin = geom.Insets{Top: 6 + (lh-iconW)/2}
-		ic.paint = func(l *paint.List, r geom.Rect) {
+		ic.registerScrollPainterIf("chain.stepStatus", it.Status != ChainRunning, func(l *paint.List, r geom.Rect) {
 			l.Transform(geom.Translate(r.X, r.Y))
 			defer l.Pop()
 			r.X, r.Y = 0, 0
 			chatStatusIcon(c, l, r, th, tk, it.Status)
-		}
+		})
 		inlineColumn(c, func() {
 			head := inlineRow(c, func() {
 				Text(c, it.Title).Color(tk.StepTitleColor).Layout(layout.Grow(1), layout.Basis(0), layout.MinW(0)).n.aHidden = true
@@ -215,9 +215,9 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 					chev.aHidden = true
 					chev.ln.Width, chev.ln.Height = 14, 14
 					rot := c.Anim(chev.id, "rot", b2f(open), th.DurationMid)
-					chev.paint = func(l *paint.List, r geom.Rect) {
+					chev.registerScrollPainter("ThoughtChainW.step.func2.func2.1.1", func(l *paint.List, r geom.Rect) {
 						c.paintIcon(l, icon.Right, r, th.TextTertiary, float64(rot)*1.5707963)
-					}
+					})
 				}
 			}, layout.Gap(8), layout.Middle(), layout.PadVH(6, 0))
 			name := it.Title + ", " + it.Status.label(w.loc)
@@ -322,15 +322,15 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 		chev.aHidden = true
 		chev.ln.Width, chev.ln.Height = 14, 14
 		rot := c.Anim(b.n.id, "rot", b2f(h.open), th.DurationMid)
-		chev.paint = func(l *paint.List, r geom.Rect) {
+		chev.registerScrollPainter("chatHeader.func3.1", func(l *paint.List, r geom.Rect) {
 			c.paintIcon(l, icon.Right, r, th.TextTertiary, float64(rot)*1.5707963)
-		}
+		})
 		if h.icon != nil {
 			ic := c.add("chat-head-icon", "")
 			ic.aHidden = true
 			ic.ln.Width, ic.ln.Height = 16, 16
 			hi := h.icon
-			ic.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, hi, r, th.TextSecondary, 0) }
+			ic.registerScrollPainter("chatHeader.func3.2", func(l *paint.List, r geom.Rect) { c.paintIcon(l, hi, r, th.TextSecondary, 0) })
 		}
 		t := Text(c, h.title).Strong().NoWrap()
 		t.n.aHidden = true
@@ -347,12 +347,12 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 			si.aHidden = true
 			si.ln.Width, si.ln.Height = 14, 14
 			s := h.status
-			si.paint = func(l *paint.List, r geom.Rect) {
+			si.registerScrollPainterIf("chain.headerStatus", s != ChainRunning, func(l *paint.List, r geom.Rect) {
 				l.Transform(geom.Translate(r.X, r.Y))
 				defer l.Pop()
 				r.X, r.Y = 0, 0
 				chatStatusIcon(c, l, r, th, tk, s)
-			}
+			})
 		}
 	})
 	return ia.Clicked
