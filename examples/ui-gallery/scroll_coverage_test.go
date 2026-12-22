@@ -19,24 +19,25 @@ import (
 
 func TestGalleryScrollCoverage(t *testing.T) {
 	var table strings.Builder
-	fmt.Fprintln(&table, "page\tvariant\tlayered\tfallback\tpainters")
-	var layered, fallback, scrollable int
+	fmt.Fprintln(&table, "page\tvariant\tlayered\tfallback\tanimating\tpainters")
+	var layered, fallback, animating, scrollable int
 	for _, p := range gallery.Pages() {
 		for _, mode := range []string{"Default", "RTL", "Dark", "Zoom"} {
 			t.Run(p.Name+"/"+mode, func(t *testing.T) {
-				a, b, painters, ok := measureGalleryScrollCoverage(t, p, mode)
+				a, b, moving, painters, ok := measureGalleryScrollCoverage(t, p, mode)
 				if !ok {
 					t.Skip("no visible scroll range")
 				}
 				scrollable++
 				layered += a
 				fallback += b
+				animating += moving
 				names := slices.Sorted(maps.Keys(painters))
 				counts := make([]string, 0, len(names))
 				for _, name := range names {
 					counts = append(counts, fmt.Sprintf("%s=%d", name, painters[name]))
 				}
-				row := fmt.Sprintf("%s\t%s\t%d\t%d\t%s", p.Name, mode, a, b, strings.Join(counts, ","))
+				row := fmt.Sprintf("%s\t%s\t%d\t%d\t%d\t%s", p.Name, mode, a, b, moving, strings.Join(counts, ","))
 				t.Log(row)
 				fmt.Fprintln(&table, row)
 			})
@@ -45,8 +46,8 @@ func TestGalleryScrollCoverage(t *testing.T) {
 	if scrollable == 0 || layered == 0 {
 		t.Fatalf("fixture observed %d scrollable page variants and %d translated painters", scrollable, layered)
 	}
-	t.Logf("total: %d variants, %d translated, %d registration fallbacks (%.2f%%)", scrollable, layered, fallback,
-		100*float64(fallback)/float64(layered+fallback))
+	t.Logf("total: %d variants, %d translated, %d registration fallbacks, %d animating (%.2f%%)", scrollable, layered, fallback, animating,
+		100*float64(fallback)/float64(layered+fallback+animating))
 	if path := os.Getenv("TANGO_COVERAGE_OUT"); path != "" {
 		if err := os.WriteFile(path, []byte(table.String()), 0o644); err != nil {
 			t.Fatal(err)
@@ -54,7 +55,7 @@ func TestGalleryScrollCoverage(t *testing.T) {
 	}
 }
 
-func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) (layered, fallback int, painters map[string]int, moved bool) {
+func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) (layered, fallback, animating int, painters map[string]int, moved bool) {
 	t.Helper()
 	dash, ov = newDash(), newOverlayState()
 	render := page.Render
@@ -88,7 +89,7 @@ func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) 
 	}
 	start := corehook.CoverageScrollTargets(r)
 	if len(start) == 0 {
-		return 0, 0, nil, false
+		return 0, 0, 0, nil, false
 	}
 	measure := corehook.MeasureScrollCoverage(r)
 	painters = make(map[string]int)
@@ -109,15 +110,16 @@ func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) 
 		}
 		target = targets[at]
 		step = geom.Pt(-step.X, -step.Y)
-		a, b, byPainter := measure()
+		a, b, moving, byPainter := measure()
 		if a < 0 || b < 0 {
 			t.Fatalf("invalid counts %d, %d", a, b)
 		}
 		layered += a
 		fallback += b
+		animating += moving
 		for name, count := range byPainter {
 			painters[name] += count
 		}
 	}
-	return layered, fallback, painters, true
+	return layered, fallback, animating, painters, true
 }

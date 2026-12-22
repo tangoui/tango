@@ -54,7 +54,7 @@ func (c *Context) anim(id ID, slot string, initial, target float32, dur time.Dur
 		a.val = a.to
 		return a.val
 	}
-	t := float64(c.Now().Sub(a.start)) / float64(a.dur)
+	t := float64(c.now.Sub(a.start)) / float64(a.dur)
 	if t >= 1 {
 		a.val = a.to
 		return a.val
@@ -63,6 +63,9 @@ func (c *Context) anim(id ID, slot string, initial, target float32, dur time.Dur
 		t = 0
 	}
 	a.val = a.from + (a.to-a.from)*float32(a.ease(t))
+	if c.painting != nil && a.val != a.to {
+		c.readPaintClock()
+	}
 	c.transitioning = true
 	return a.val
 }

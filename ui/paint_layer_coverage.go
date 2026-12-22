@@ -10,17 +10,17 @@ import (
 )
 
 type scrollCoverageStats struct {
-	Layered, Fallback int
-	ByPainter         map[string]int
+	Layered, Fallback, Animating int
+	ByPainter                    map[string]int
 }
 
 func initScrollCoverage() {
-	corehook.MeasureScrollCoverage = func(runner any) func() (int, int, map[string]int) {
+	corehook.MeasureScrollCoverage = func(runner any) func() (int, int, int, map[string]int) {
 		r := runner.(*Runner)
 		r.scrollPaint.coverage = &scrollCoverageStats{ByPainter: make(map[string]int)}
-		return func() (int, int, map[string]int) {
+		return func() (int, int, int, map[string]int) {
 			stats := r.scrollCoverage()
-			return stats.Layered, stats.Fallback, stats.ByPainter
+			return stats.Layered, stats.Fallback, stats.Animating, stats.ByPainter
 		}
 	}
 	corehook.CoverageScrollTargets = func(runner any) []corehook.CoverageScrollTarget {
@@ -44,7 +44,7 @@ func (r *Runner) scrollCoverage() scrollCoverageStats {
 }
 
 func (s *scrollCoverageStats) reset() {
-	s.Layered, s.Fallback = 0, 0
+	s.Layered, s.Fallback, s.Animating = 0, 0, 0
 	clear(s.ByPainter)
 }
 
@@ -93,4 +93,17 @@ func (r *Runner) coverageScrollTargets() []corehook.CoverageScrollTarget {
 		})
 	}
 	return targets
+}
+
+// Inspect the fresh dependency after drawing. A hover or a signal can start
+// a transition on this very frame, and the last sample clears the clock.
+func (c *Context) recordAnimatingPainter(n *node, round bool) {
+	deps := c.paintDeps[n]
+	if deps == nil || !deps.clock || n.paint == nil || !scrollPaintRegistered(n, false, round) {
+		return
+	}
+	layer := &c.scrollPaint.layers[c.scrollPaint.current]
+	if prev, ok := c.runner.scrollPaint.previous[layer.ID]; ok && prev.Offset != layer.Offset {
+		c.runner.scrollPaint.coverage.Animating++
+	}
 }

@@ -234,6 +234,9 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		inputChanged || c.paintVisualChanged(n) {
 		return false
 	}
+	if deps := c.paintDeps[n]; deps != nil && deps.clock {
+		return false
+	}
 	registered := scrollPaintRegistered(n, over, l.RoundShapeBounds)
 	if registered {
 		c.verifyTranslationInvariant(n, l, r, over)

@@ -19,4 +19,4 @@ var StepScrollCoverage func(runner any, id uint64, delta geom.Point) bool
 
 // MeasureScrollCoverage enables per-frame painter counts on a *ui.Runner.
 // The returned function reads the latest completed frame's counts.
-var MeasureScrollCoverage func(runner any) func() (layered, fallback int, byPainter map[string]int)
+var MeasureScrollCoverage func(runner any) func() (layered, fallback, animating int, byPainter map[string]int)

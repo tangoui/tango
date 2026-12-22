@@ -219,6 +219,9 @@ func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
 		n.paintClipped(list, r, vis)
 	}
 	c.painting = nil
+	if c.scrollPaint != nil && c.scrollPaint.current >= 0 && c.runner.scrollPaint.coverage != nil {
+		c.recordAnimatingPainter(n, list.RoundShapeBounds)
+	}
 }
 
 func (c *Context) runPaintOver(n *node, list *paint.List, r geom.Rect) {

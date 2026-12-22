@@ -34,6 +34,11 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 		return
 	}
 	code := reflect.ValueOf(fn).Pointer()
+	// Wait for the real first paint to initialize animation state. An
+	// in-flight clock also prevents reuseTranslatedPaint from probing.
+	if (code == buttonScrollPaintCode || code == checkboxScrollPaintCode) && c.paintDeps[n] == nil {
+		return
+	}
 	if n.translationChecked[phase] == code {
 		return
 	}
