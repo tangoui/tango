@@ -60,7 +60,7 @@ func dataCenterText(c *Context, s string, size float32, col theme.Color, opts ..
 	n.ln.Measure = func(maxW, _ float32) geom.Size {
 		return text.Shape(s, st, c.textOpts(text.Options{MaxWidth: maxW})).Size()
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("dataCenterText.func2", func(l *paint.List, r geom.Rect) {
 		lay := text.Shape(s, st, c.textOpts(text.Options{MaxWidth: r.W + 0.5}))
 		for _, ln := range lay.Lines {
 			var gs []paint.Glyph
@@ -81,7 +81,7 @@ func dataCenterText(c *Context, s string, size float32, col theme.Color, opts ..
 			}
 			l.Glyphs(geom.Pt(r.X+(r.W-ln.Width)/2, r.Y), gs, col)
 		}
-	}
+	})
 	return n
 }
 

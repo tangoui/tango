@@ -25,7 +25,7 @@ func pro3IconBtn(c *Context, label string, ic *icon.Icon, size float32) bool {
 	n.role = a11y.RoleButton
 	n.setName(label)
 	ia := c.interact(n, true, input.CursorPointer)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("pro3IconBtn.func1", func(l *paint.List, r geom.Rect) {
 		ink := th.TextTertiary
 		if ia.Hovered() {
 			ink = th.Primary.Hover
@@ -36,7 +36,7 @@ func pro3IconBtn(c *Context, label string, ic *icon.Icon, size float32) bool {
 		}
 		g := float32(14)
 		c.paintIcon(l, ic, geom.Rect{X: r.X + (r.W-g)/2, Y: r.Y + (r.H-g)/2, W: g, H: g}, ink, 0) // mirrors directional icons in RTL
-	}
+	})
 	return ia.Clicked
 }
 

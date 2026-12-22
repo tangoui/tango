@@ -109,7 +109,7 @@ func (w *WatermarkW) Layout(o ...layout.Option) *WatermarkW {
 // Body builds the watermarked content.
 func (w *WatermarkW) Body(fn func()) *WatermarkW {
 	w.b.Body(fn)
-	w.b.n.over = w.paint
+	w.b.n.registerScrollOver("WatermarkW.paint", w.paint)
 	return w
 }
 

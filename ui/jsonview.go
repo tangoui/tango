@@ -658,7 +658,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 			keyCol = tk.MetaColor
 		}
 		valCol := w.valueColor(n, tk)
-		rn.paint = func(l *paint.List, r geom.Rect) {
+		rn.registerScrollPainterIf("json.row", !loading, func(l *paint.List, r geom.Rect) {
 			s := c.inline(r)
 			switch {
 			case cur:
@@ -713,7 +713,7 @@ func (w *JSONViewW) row(n *jvNode, tk *theme.JSONViewToken, loc *JSONViewLocale)
 				x += 8
 				put(meta, tk.MetaColor)
 			}
-		}
+		})
 		switch {
 		case ia.Clicked:
 			st.cursor = n.key

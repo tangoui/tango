@@ -663,7 +663,7 @@ func (w *SliderW) buildTrack() {
 		t.ln.Padding = geom.Insets{Left: sliderPad, Right: sliderPad}
 		t.ln.MinW = 2*sliderPad + 1
 	}
-	t.paint = w.paint
+	t.registerScrollPainter("SliderW.paint", w.paint)
 	parent := c.cur
 	c.cur = t
 	// Spacers sized by the handles' positions along the layout axis

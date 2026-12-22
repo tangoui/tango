@@ -853,7 +853,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 			}
 		})
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("SplitterW.bar.func9", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -952,7 +952,7 @@ func (s *SplitterW) bar(i int, panels []*SplitterPanelW, total float32, limits f
 				c.paintIcon(l, g, gr, theme.Fade(tk.CollapseColor, float64(ah)), 0)
 			}
 		}
-	}
+	})
 	_ = layout.Row
 }
 

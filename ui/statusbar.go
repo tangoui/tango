@@ -49,7 +49,7 @@ func StatusBar(c *Context) *StatusBarW {
 	s.tk = &s.th.Components.StatusBar
 	s.box = c.box("statusbar", layout.Row, []layout.Option{layout.Middle()})
 	s.box.n.setRole(a11y.RoleToolbar).setName(c.Locale().StatusBar.Label)
-	s.box.n.paint = s.paint
+	s.box.n.registerScrollPainter("StatusBarW.paint", s.paint)
 	s.z = c.lazy(s.box.n, s.build)
 	return s
 }
@@ -176,7 +176,7 @@ func StatusBarItem(c *Context, label string) *StatusBarItemW {
 	w.n = c.add("statusbar-item", label)
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("StatusBarItemW.paint", w.paint)
 	w.z = c.lazy(w.n, w.build)
 	return w
 }
@@ -186,7 +186,13 @@ func (w *StatusBarItemW) Icon(ic *icon.Icon) *StatusBarItemW { w.ic = ic; return
 
 // Loading spins the icon (icon.Loading when the item has none): a task is
 // running.
-func (w *StatusBarItemW) Loading(on bool) *StatusBarItemW { w.loading = on; return w }
+func (w *StatusBarItemW) Loading(on bool) *StatusBarItemW {
+	w.loading = on
+	if on {
+		w.n.paint = w.paint
+	}
+	return w
+}
 
 // Badge shows a count after the text (0 hides it; above 99 shows "99+").
 func (w *StatusBarItemW) Badge(n int) *StatusBarItemW {

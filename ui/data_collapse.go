@@ -372,12 +372,12 @@ func (w *CollapseW) panel(it CollapseItem, last, iconEnd, bordered bool) {
 			n.aHidden = true
 		}
 		if ic := w.expandIcon; ic != nil {
-			n.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, ic, r, arrowCol, float64(t)*math.Pi/2) }
+			n.registerScrollPainter("CollapseW.panel.func1.1", func(l *paint.List, r geom.Rect) { c.paintIcon(l, ic, r, arrowCol, float64(t)*math.Pi/2) })
 		} else if shad {
 			// shadcn: muted chevron-down turning 180° when open.
 			n.paint = func(l *paint.List, r geom.Rect) { icon.Draw(l, icon.Down, r, arrowCol, float64(t)*math.Pi) }
 		} else {
-			n.paint = func(l *paint.List, r geom.Rect) { collArrow(c, l, r, arrowCol, t) }
+			n.registerScrollPainter("CollapseW.panel.func1.3", func(l *paint.List, r geom.Rect) { collArrow(c, l, r, arrowCol, t) })
 		}
 		n.over = func(l *paint.List, r geom.Rect) {
 			if partial && arrowIA.FocusVisible() {

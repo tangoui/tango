@@ -597,12 +597,12 @@ func (a *AlertW) darkLook() alertLook {
 func alertIcon(c *Context, status string, size float32, col, fg theme.Color) *node {
 	n := c.add("status-icon", status)
 	n.ln.Width, n.ln.Height = size, size
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("alertIcon.func1", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
 		drawStatusIcon(l, status, r, col, fg)
-	}
+	})
 	return n
 }
 
@@ -878,7 +878,7 @@ func alertCustomIcon(c *Context, ic *icon.Icon, size float32, col theme.Color) *
 	n := c.add("alert-icon", "")
 	n.aHidden = true
 	n.ln.Width, n.ln.Height = size, size
-	n.paint = func(l *paint.List, r geom.Rect) { c.paintIcon(l, ic, r, col, 0) }
+	n.registerScrollPainter("alertCustomIcon.func1", func(l *paint.List, r geom.Rect) { c.paintIcon(l, ic, r, col, 0) })
 	return n
 }
 

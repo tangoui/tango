@@ -73,7 +73,7 @@ func Progress(c *Context, percent float64) *ProgressW {
 	p.round = Prop(c, "Progress", "strokeLinecap", "round") == "round"
 	p.n = c.add("progress", "")
 	p.n.ln.Measure = p.measure
-	p.n.paint = p.paint
+	p.n.registerScrollPainter("ProgressW.paint", p.paint)
 	p.a11yName = c.Locale().A11y.Progress
 	p.n.setRole(a11y.RoleProgressBar).fill(p)
 	return p
@@ -151,7 +151,13 @@ func (p *ProgressW) ColorFunc(fn func(percent float64) theme.Color) *ProgressW {
 func (p *ProgressW) StepsGap(px float32) *ProgressW { p.stepsGap = px; return p }
 
 // Status: "active" (Ant shimmer), "success", "exception", "warning".
-func (p *ProgressW) Status(s string) *ProgressW { p.status = s; return p }
+func (p *ProgressW) Status(s string) *ProgressW {
+	p.status = s
+	if s == "active" {
+		p.n.paint = p.paint
+	}
+	return p
+}
 
 // Steps splits the bar (or ring) into n segments.
 func (p *ProgressW) Steps(n int) *ProgressW { p.steps = n; p.n.ln.NoStretch = true; return p }
@@ -185,10 +191,16 @@ func (p *ProgressW) lineInfo() bool {
 func (p *ProgressW) TextInside() *ProgressW { p.inside = true; return p }
 
 // Striped draws diagonal stripes; flow animates them.
-func (p *ProgressW) Striped(flow bool) *ProgressW { p.striped, p.flow = true, flow; return p }
+func (p *ProgressW) Striped(flow bool) *ProgressW {
+	p.striped, p.flow = true, flow
+	if flow {
+		p.n.paint = p.paint
+	}
+	return p
+}
 
 // Indeterminate shows an endlessly moving segment (Element).
-func (p *ProgressW) Indeterminate() *ProgressW { p.indeterm = true; return p }
+func (p *ProgressW) Indeterminate() *ProgressW { p.indeterm = true; p.n.paint = p.paint; return p }
 
 // Color overrides the bar color.
 func (p *ProgressW) Color(col theme.Color) *ProgressW { p.col = col; return p }

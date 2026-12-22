@@ -344,7 +344,7 @@ func (w *UploadW) listItem(i int) {
 		}
 		return
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainterIf("upload.listItem", f.Status != "uploading", func(l *paint.List, r geom.Rect) {
 		// Laid out in LTR terms and mirrored in RTL (mx / mr): file icon
 		// and name at the inline start, retry / remove at the inline end
 		// (over the action nodes, whose Abs Right offsets mirror too).
@@ -416,7 +416,7 @@ func (w *UploadW) listItem(i int) {
 			}
 			upBar(l, tk, mr(pr), f.Percent, rtl)
 		}
-	}
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -460,7 +460,7 @@ func (w *UploadW) pictureItem(i int) {
 		w.previewed = i
 		c.touch()
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainterIf("upload.pictureItem", f.Status != "uploading", func(l *paint.List, r geom.Rect) {
 		sp := c.inline(r) // thumbnail and name from the inline start, actions at the end
 		rad := geom.Rad(tk.PictureItemRadius)
 		border := tk.PictureItemBorderColor
@@ -537,7 +537,7 @@ func (w *UploadW) pictureItem(i int) {
 			}
 			drawIcon(l, ic, dr.X+(dr.W-14)/2, dr.Y+(dr.H-14)/2, 14, dc)
 		}
-	}
+	})
 }
 
 // upAction adds an icon button of a file entry (remove, preview) as a node
@@ -664,7 +664,7 @@ func (w *UploadW) card(i int) {
 		c.touch()
 	}
 
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("UploadW.card.func3", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -747,7 +747,7 @@ func (w *UploadW) card(i int) {
 				drawIcon(l, icon.Delete, ics[k].X+2, ics[k].Y+2, 16, white)
 			}
 		}
-	}
+	})
 }
 
 func (w *UploadW) cardTrigger() {
@@ -770,7 +770,7 @@ func (w *UploadW) cardTrigger() {
 		n.paint = func(l *paint.List, r geom.Rect) { w.shadUpTrigger(l, r, ia, dis) }
 		return
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("UploadW.cardTrigger.func2", func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(tk.CardRadius)
 		border := tk.TriggerBorderColor
 		if ia.Hovered() && !dis {
@@ -799,7 +799,7 @@ func (w *UploadW) cardTrigger() {
 		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
-	}
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -850,7 +850,7 @@ func (w *UploadW) draggerBox() {
 		n.paint = func(l *paint.List, r geom.Rect) { w.shadUpDragger(l, r, ia, dis) }
 		return
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("UploadW.draggerBox.func4", func(l *paint.List, r geom.Rect) {
 		rad := geom.Rad(tk.CardRadius)
 		bg, border := w.draggerLook(ia, dis)
 		l.Fill(r, rad, bg)
@@ -902,7 +902,7 @@ func (w *UploadW) draggerBox() {
 		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
-	}
+	})
 }
 
 // draggerLook returns the background (zero: none) and dashed border color

@@ -210,7 +210,7 @@ func (w *MarkdownEditorW) build() {
 		if st.mode == "split" {
 			n := c.add("mde-split", "")
 			n.ln.Width = 1
-			n.paint = func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, th.BorderSecondary) }
+			n.registerScrollPainter("MarkdownEditorW.build.func4.2", func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, th.BorderSecondary) })
 		}
 		if st.mode != "edit" {
 			Scroll(c, func() {

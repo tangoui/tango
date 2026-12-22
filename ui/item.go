@@ -76,7 +76,7 @@ func Item(c *Context, title string) *ItemW {
 	w.inGroup = c.cur != nil && c.cur.role == a11y.RoleList
 	w.box = c.box("item", layout.Row, []layout.Option{layout.Middle()})
 	w.box.n.label = title
-	w.box.n.paint = w.paint
+	w.box.n.registerScrollPainter("ItemW.paint", w.paint)
 	w.box.n.over = w.over
 	w.z = c.lazy(w.box.n, w.build)
 	return w

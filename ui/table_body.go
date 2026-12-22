@@ -930,7 +930,7 @@ func (f *tblFrame) expandCell(r tblRow) {
 	}
 	f.toggleSem(n, open)
 	a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
-	n.paint = func(l *paint.List, rr geom.Rect) { tblDrawExpand(f.tk, l, rr, a, ia.Hovered(), f.rtl) }
+	n.registerScrollPainter("tblFrame.expandCell.func1", func(l *paint.List, rr geom.Rect) { tblDrawExpand(f.tk, l, rr, a, ia.Hovered(), f.rtl) })
 }
 
 // toggleSem annotates an expand / tree toggle. It is pointer-only: the
@@ -981,7 +981,7 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 		}
 		a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
 
-		n.paint = func(l *paint.List, rr geom.Rect) {
+		n.registerScrollPainterIf("table.treePrefix", !loading, func(l *paint.List, rr geom.Rect) {
 			hov := ia.Hovered()
 
 			if loading {
@@ -989,7 +989,7 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 				return
 			}
 			tblDrawExpand(f.tk, l, rr, a, hov, f.rtl)
-		}
+		})
 	}
 	return ind + sz + 8
 }

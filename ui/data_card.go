@@ -400,13 +400,13 @@ func CardAction(c *Context, ic *icon.Icon, label string) *CardActionW {
 	n.setRole(a11y.RoleButton)
 	n.ln.Width, n.ln.Height = 16, 16
 	ia := c.interact(n, true, input.CursorPointer)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("CardAction.func1", func(l *paint.List, r geom.Rect) {
 		h := c.Anim(n.id, "hover", b2f(ia.Hovered()), th.DurationMid)
 		c.paintIcon(l, ic, r, theme.Lerp(th.TextTertiary, th.Primary.Base, h), 0)
 		if ia.FocusVisible() {
 			drawFocusRing(l, th, r, geom.Rad(th.RadiusSM))
 		}
-	}
+	})
 	return &CardActionW{clicked: ia.Clicked}
 }
 

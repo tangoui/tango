@@ -675,7 +675,7 @@ func QRCode(c *Context, value string) *QRCodeW {
 	q.n.ln.NoStretch = true
 	q.n.ln.AlignSelf = layout.AlignAuto
 	q.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: q.size, H: q.size} }
-	q.n.paint = q.paint
+	q.n.registerScrollPainter("QRCodeW.paint", q.paint)
 	q.n.setRole(a11y.RoleImage).fill(q)
 	return q
 }
@@ -727,6 +727,9 @@ func (q *QRCodeW) IconSize(px float32) *QRCodeW { q.icSize = px; return q }
 // Status sets "active" (default), "expired", "loading" or "scanned".
 func (q *QRCodeW) Status(s string) *QRCodeW {
 	q.status = s
+	if s == "loading" {
+		q.n.paint = q.paint
+	}
 	if s == "expired" {
 		// The whole code is the "refresh" button of the expired mask.
 		q.ia = q.c.interact(q.n, true, input.CursorPointer)

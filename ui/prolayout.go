@@ -727,12 +727,12 @@ func (pl *proLayout) logo(collapsed, onDark bool) {
 			ic := pl.cfg.Logo
 			logo.paint = func(l *paint.List, r geom.Rect) { c.drawIconAt(l, ic, r.X+4, r.Y+4, 24, th.Primary.Base) }
 		} else {
-			logo.paint = func(l *paint.List, r geom.Rect) {
+			logo.registerScrollPainter("proLayout.logo.func1.2", func(l *paint.List, r geom.Rect) {
 				l.Transform(geom.Translate(r.X, r.Y))
 				defer l.Pop()
 				r.X, r.Y = 0, 0
 				drawLogo(l, r, th)
-			}
+			})
 		}
 		if !collapsed {
 			t := Text(c, pl.cfg.Title).Size(tk.ProHeaderTitleFontSize).Weight(text.Semibold).NoWrap()

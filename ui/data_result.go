@@ -63,12 +63,12 @@ func (w *ResultW) Body(fn func()) *Box {
 			n.ln.Margin.Bottom = 24
 			n.ln.AlignSelf = layout.AlignCenter
 			st := w.status
-			n.paint = func(l *paint.List, r geom.Rect) {
+			n.registerScrollPainter("ResultW.Body.func1.1", func(l *paint.List, r geom.Rect) {
 				l.Transform(geom.Translate(r.X, r.Y))
 				defer l.Pop()
 				r.X, r.Y = 0, 0
 				drawResultIllustration(c, l, r, st)
-			}
+			})
 		default:
 			size, mb := tk.IconFontSize, tk.IconMarginBottom
 			n := c.add("result-icon", w.status)
@@ -90,12 +90,12 @@ func (w *ResultW) Body(fn func()) *Box {
 			default:
 				col = c.ThemeFor(theme.CompResult).ColorOf(status).Base
 			}
-			n.paint = func(l *paint.List, r geom.Rect) {
+			n.registerScrollPainter("ResultW.Body.func1.2", func(l *paint.List, r geom.Rect) {
 				l.Transform(geom.Translate(r.X, r.Y))
 				defer l.Pop()
 				r.X, r.Y = 0, 0
 				drawStatusIcon(l, status, r, col, tk.IconGlyphColor)
-			}
+			})
 		}
 		if w.title != "" {
 			tt := Text(c, w.title).Align(AlignCenter).Color(tk.TitleColor)
@@ -375,7 +375,7 @@ func (e *EmptyW) build() {
 		n.ln.Width, n.ln.Height = w, size
 		n.ln.AlignSelf = layout.AlignCenter
 		simple := e.simple
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("EmptyW.build.func1", func(l *paint.List, r geom.Rect) {
 			l.Transform(geom.Translate(r.X, r.Y))
 			defer l.Pop()
 			r.X, r.Y = 0, 0
@@ -392,7 +392,7 @@ func (e *EmptyW) build() {
 			default:
 				drawAntEmptyDefault(c, l, r)
 			}
-		}
+		})
 	}
 	gapTop := tk.DescriptionMarginTop
 	if e.simple {

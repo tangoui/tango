@@ -1433,7 +1433,7 @@ func (m *MarkdownW) list(b *mdBlock, base Span, depth int, mb float32) {
 						if base.Color.A > 0 {
 							col = base.Color
 						}
-						n.paint = func(l *paint.List, r geom.Rect) {
+						n.registerScrollPainter("MarkdownW.list.func1.1.1.1", func(l *paint.List, r geom.Rect) {
 							l.Transform(geom.Translate(r.X, r.Y))
 							defer l.Pop()
 							r.X, r.Y = 0, 0
@@ -1458,7 +1458,7 @@ func (m *MarkdownW) list(b *mdBlock, base Span, depth int, mb float32) {
 							default:
 								l.Fill(geom.Rect{X: cx - 2.5, Y: cy - 2.5, W: 5, H: 5}, geom.Radii{}, col)
 							}
-						}
+						})
 					}
 					Column(c, func() {
 						for k, ib := range it.blocks {

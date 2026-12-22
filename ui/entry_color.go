@@ -145,7 +145,7 @@ func ColorPicker(c *Context, val *Signal[theme.Color]) *ColorPickerW {
 	w.n = c.add("colorpicker", "")
 	w.n.ln.NoStretch = true
 	w.n.ln.Measure = w.measure
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("ColorPickerW.paint", w.paint)
 	w.st = state[cpState](c, w.n.id, func() cpState { return cpState{format: NewSignal[string]("hex")} })
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
 	w.configDefaults()
@@ -485,11 +485,11 @@ func (w *ColorPickerW) panelAnt() {
 		}, layout.Grow(1), layout.Gap(6), layout.JustifyContent(layout.JustifyCenter))
 		n := c.add("cp-current", "")
 		n.ln.Width, n.ln.Height = 28, 28
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("ColorPickerW.panelAnt.func2.2", func(l *paint.List, r geom.Rect) {
 			rad := geom.Rad(th.RadiusSM)
 			cpSwatch(l, r, rad, theme.FromHSVA(st.hsva))
 			l.Stroke(r, rad, 1, tk.BorderColor)
-		}
+		})
 	}, layout.Gap(12), layout.Middle())
 	w.inputsAnt()
 	if len(w.groups) > 0 {
@@ -805,7 +805,7 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 		w.apply(h)
 	}
 	el := w.el()
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("ColorPickerW.svPanel.func2", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -828,7 +828,7 @@ func (w *ColorPickerW) svPanel(width, height float32) {
 		if ia.FocusVisible() {
 			entFocusRing(c, l, r, rad.TL)
 		}
-	}
+	})
 }
 
 // cpHandle draws Ant's round slider / palette handle filled with col.
@@ -929,7 +929,7 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 			set(get() + step)
 		}
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("ColorPickerW.bar.func4", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -981,7 +981,7 @@ func (w *ColorPickerW) bar(kind string, vert bool, width, height float32) {
 		if ia.FocusVisible() {
 			entFocusRing(c, l, rail, rad.TL)
 		}
-	}
+	})
 }
 
 // swatches adds a preset color grid named name.
@@ -1010,7 +1010,7 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 						entFocusRing(c, l, r, th.RadiusSM)
 					}
 				}
-				n.paint = func(l *paint.List, r geom.Rect) {
+				n.registerScrollPainter("ColorPickerW.swatches.func1.1.2", func(l *paint.List, r geom.Rect) {
 					rad := geom.Rad(tk.SwatchRadius)
 					sel := theme.FromHSVA(st.hsva) == col
 					if el && sel {
@@ -1031,7 +1031,7 @@ func (w *ColorPickerW) swatches(presets []theme.Color, name string, size, gap fl
 					if ia.Hovered() && !sel {
 						l.Stroke(r, rad, 1, tk.SwatchHoverBorder)
 					}
-				}
+				})
 			})
 		}
 	}, layout.Gap(gap), layout.WrapItems())

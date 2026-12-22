@@ -192,7 +192,7 @@ func (w *WindowControlsW) caption(info WindowFrameInfo) WindowAction {
 			act = a
 		}
 		focused := c.WindowFocused()
-		n.paint = func(l *paint.List, r geom.Rect) {
+		n.registerScrollPainter("WindowControlsW.caption.func1.2", func(l *paint.List, r geom.Rect) {
 			col := tk.ControlColor
 			if !focused {
 				col = tk.ControlInactive
@@ -216,7 +216,7 @@ func (w *WindowControlsW) caption(info WindowFrameInfo) WindowAction {
 			if ia.FocusVisible() {
 				l.Stroke(geom.Rect{X: r.X + 1, Y: r.Y + 1, W: r.W - 2, H: r.H - 2}, geom.Radii{}, 2, th.FocusRing)
 			}
-		}
+		})
 	}
 	btn(icon.Minimize, loc.TitleBar.Minimize, WindowActionMinimize, info.NoMinimize, false)
 	if info.State == WindowMaximized || info.State == WindowFullscreen {
@@ -338,7 +338,7 @@ func TitleBar(c *Context) *TitleBarW {
 	t.th = c.ThemeFor(theme.CompTitleBar)
 	t.tk = &t.th.Components.TitleBar
 	t.box = c.box("titlebar", layout.Row, []layout.Option{layout.Middle()})
-	t.box.n.paint = t.paint
+	t.box.n.registerScrollPainter("TitleBarW.paint", t.paint)
 	t.z = c.lazy(t.box.n, t.build)
 	return t
 }

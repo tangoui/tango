@@ -92,7 +92,7 @@ func Divider(c *Context, title ...string) *DividerW {
 		f := font()
 		return geom.Size{W: text.Width(label, f) + 2*pad, H: f.LineHeight}
 	}
-	b.n.paint = func(l *paint.List, r geom.Rect) {
+	b.n.registerScrollPainter("Divider.func3", func(l *paint.List, r geom.Rect) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -131,7 +131,7 @@ func Divider(c *Context, title ...string) *DividerW {
 			col = tk.PlainTextColor
 		}
 		l.Glyphs(geom.Pt(tx, r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
-	}
+	})
 	return d
 }
 
@@ -280,7 +280,7 @@ func VDivider(c *Context) {
 		n.ln.Height = 0
 		n.ln.AlignSelf = layout.AlignStretch
 	}
-	n.paint = func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, tk.Color) }
+	n.registerScrollPainter("VDivider.func1", func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, tk.Color) })
 }
 
 // ---------------------------------------------------------------------------
@@ -869,7 +869,7 @@ func Statistic(c *Context, title string, value float64, precision int) *Statisti
 		}
 		return geom.Size{W: max(w, text.Width(s.title, tst)), H: th + s.vst.LineHeight}
 	}
-	s.n.paint = func(l *paint.List, r geom.Rect) {
+	s.n.registerScrollPainter("Statistic.func3", func(l *paint.List, r geom.Rect) {
 		// Title, then icon, prefix, value and suffix from the inline start.
 		sp := c.inline(r)
 		tl := text.Shape(s.title, tst, c.textOpts(text.Options{NoWrap: true}))
@@ -896,7 +896,7 @@ func Statistic(c *Context, title string, value float64, precision int) *Statisti
 			sl := text.Shape(s.suffix, sst, text.Options{NoWrap: true})
 			l.Glyphs(geom.Pt(sp.X(x, sl.Width), y+(vst.LineHeight-sl.Height)/2+2), sl.Glyphs, s.color)
 		}
-	}
+	})
 	return s
 }
 
