@@ -28,11 +28,29 @@ func (g *Graph) HasDirty() bool { return len(g.dirty) != 0 }
 
 // NewObserver creates an observer. Call Run to establish its dependencies.
 func (g *Graph) NewObserver(depth int, run func()) *Observer {
-	o := &Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}
+	o := new(Observer)
+	g.initObserver(o, depth, run)
+	return o
+}
+
+// Reuse initializes a disposed observer for a new lifetime. The caller must
+// have released all references to its previous registration and dirty batch.
+func (o *Observer) Reuse(depth int, run func()) {
+	o.graph.initObserver(o, depth, run)
+}
+
+// DisposedObserver provides a retired handle for an owner whose observer
+// storage was recycled. Its scheduling methods are no-ops.
+func DisposedObserver() *Observer { return &disposedObserver }
+
+var disposedObserver = Observer{node: node{disposed: true}}
+
+func (g *Graph) initObserver(o *Observer, depth int, run func()) {
+	*o = Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}
 	if g.Closed() {
 		o.disposed = true
 		o.run = nil
-		return o
+		return
 	}
 	g.nextSeq++
 	o.onDirty = func() { g.enqueueObserver(o) }
@@ -40,7 +58,6 @@ func (g *Graph) NewObserver(depth int, run func()) *Observer {
 		g.observers = make(map[*Observer]struct{})
 	}
 	g.observers[o] = struct{}{}
-	return o
 }
 
 // Run executes the callback and refreshes its dependencies.

@@ -7,6 +7,12 @@ type scopeStats struct {
 	nodes  int
 }
 
+// Mounts include retained placements that do not execute a scope body.
+type scopeMountStats struct {
+	ensureChildScope, newObserver, mountScope int
+	newSlots                                  int
+}
+
 // The layout touch list contains reused nodes reset for this build and new
 // nodes waiting to be linked. It counts each rebuilt node once per frame,
 // even when input delivery leads to more than one build round.

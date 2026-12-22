@@ -62,7 +62,10 @@ func (f *tblFrame) buildScopedRow(pos int, row tblRow, cells []tblCell) {
 	}
 	old, _ := s.props.(*tableRowScopeState)
 	keep := old != nil && !s.obs.Dirty() && s.entry.equal(entry) && old.equal(next)
-	oldHost, oldSlot := s.host, s.slot
+	oldHost, oldAt := s.host, 0
+	if keep {
+		oldAt = s.slot.at
+	}
 	c.mountScope(s, entry)
 	s.body = func() {
 		previous := f.tips
@@ -77,7 +80,7 @@ func (f *tblFrame) buildScopedRow(pos int, row tblRow, cells []tblCell) {
 	s.props = next
 	if keep {
 		next.activeID = old.activeID
-		s.retainOutput(c, oldHost, s.slot.at-oldSlot.at)
+		s.retainOutput(c, oldHost, s.slot.at-oldAt)
 		s.log.replay(c)
 		if next.activeID != 0 {
 			f.actID = next.activeID

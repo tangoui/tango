@@ -54,6 +54,17 @@ type scopeSlot struct {
 	s  *rscope
 }
 
+// One spare set of empty buffers covers successive short-lived siblings.
+// The scope itself has a distinct lifetime because retained state can refer
+// to a disposed scope after its output has folded into the parent.
+type foldedClosureBuffers struct {
+	obs              *reactive.Observer
+	slot             *scopeSlot
+	counters         map[ID]int
+	nodes, nextNodes map[ID]*node
+	tops             []*node
+}
+
 type scopeEntry struct {
 	env            *env
 	th             *theme.Theme
@@ -115,10 +126,26 @@ func (c *Context) childScope(id ID) *rscope {
 }
 
 func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
+	stats := c.scopeMountStats
+	if stats != nil {
+		stats.ensureChildScope++
+	}
 	s := parent.kidByID[id]
 	if s == nil {
-		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1, counters: make(map[ID]int)}
-		s.obs = c.graph.NewObserver(s.depth, func() { c.runScope(s) })
+		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1}
+		run := func() { c.runScope(s) }
+		if spare := c.foldedBuffers; spare.obs != nil {
+			c.foldedBuffers = foldedClosureBuffers{}
+			s.obs, s.slot, s.counters = spare.obs, spare.slot, spare.counters
+			s.nodes, s.nextNodes, s.tops = spare.nodes, spare.nextNodes, spare.tops
+			s.obs.Reuse(s.depth, run)
+		} else {
+			if stats != nil {
+				stats.newObserver++
+			}
+			s.counters = make(map[ID]int)
+			s.obs = c.graph.NewObserver(s.depth, run)
+		}
 		if parent.kidByID == nil {
 			parent.kidByID = make(map[ID]*rscope)
 		}
@@ -128,8 +155,18 @@ func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
 }
 
 func (c *Context) mountScope(s *rscope, entry scopeEntry) {
+	stats := c.scopeMountStats
+	if stats != nil {
+		stats.mountScope++
+	}
+	if s.slot == nil {
+		if stats != nil {
+			stats.newSlots++
+		}
+		s.slot = new(scopeSlot)
+	}
 	s.host, s.entry = c.cur, entry
-	s.slot = &scopeSlot{at: len(c.cur.kids), s: s}
+	*s.slot = scopeSlot{at: len(c.cur.kids), s: s}
 	c.cur.slots = append(c.cur.slots, s.slot)
 	c.record(logEntry{child: s})
 }
@@ -154,6 +191,7 @@ func (c *Context) mountClosure(n *node, id ID, fn func()) {
 	c.cur = n
 	defer func() { c.cur = prev }()
 	s := c.childScope(id)
+	firstRun := s.runs == 0
 	s.body, s.closure, s.inline = fn, true, true
 	log := c.recording
 	c.mountScope(s, c.scopeEntry())
@@ -174,7 +212,7 @@ func (c *Context) mountClosure(n *node, id ID, fn func()) {
 			parent.kids = parent.kids[:len(parent.kids)-1]
 			log.entries[entry] = logEntry{}
 			log.entries = log.entries[:entry]
-			c.foldClosure(s)
+			c.foldClosure(s, firstRun)
 		}
 	}
 }
@@ -426,7 +464,7 @@ func (s *rscope) canFoldClosure() bool {
 		})
 }
 
-func (c *Context) foldClosure(s *rscope) {
+func (c *Context) foldClosure(s *rscope, firstRun bool) {
 	parent := s.parent
 	for id, n := range s.nextNodes {
 		n.rs = parent
@@ -434,6 +472,20 @@ func (c *Context) foldClosure(s *rscope) {
 	}
 	s.host.slots = slices.DeleteFunc(s.host.slots, func(slot *scopeSlot) bool { return slot == s.slot })
 	delete(parent.kidByID, s.ns)
+	// A freshly mounted observer has never been in a dirty batch. In this
+	// path the scope has also been removed from the current build's logs.
+	if firstRun && c.foldedBuffers.obs == nil && len(s.counters) <= 32 && len(s.nextNodes) <= 32 {
+		clear(s.counters)
+		clear(s.nodes)
+		clear(s.nextNodes)
+		clear(s.tops)
+		*s.slot = scopeSlot{}
+		c.foldedBuffers = foldedClosureBuffers{s.obs, s.slot, s.counters, s.nodes, s.nextNodes, s.tops[:0]}
+		s.dispose(c)
+		s.obs = reactive.DisposedObserver()
+		s.counters = nil
+		return
+	}
 	s.dispose(c)
 }
 
@@ -516,7 +568,7 @@ func (r *Runner) walkRound() bool {
 				folded = make(map[*rscope]struct{})
 			}
 			folded[s.parent] = struct{}{}
-			c.foldClosure(s)
+			c.foldClosure(s, false)
 		}
 	}
 	for parent := range folded {

@@ -26,11 +26,14 @@ func Comp[P comparable](c *Context, fn func(c *Context, p P), p P) {
 	s := c.childScope(id)
 	recordScopeSite(s)
 	entry := c.scopeEntry()
-	oldHost, oldSlot := s.host, s.slot
 	keep := s.runs != 0 && !s.obs.Dirty() && s.entry.equal(entry) && propsEqual(s.props, p)
+	oldHost, oldAt := s.host, 0
+	if keep {
+		oldAt = s.slot.at
+	}
 	c.mountScope(s, entry)
 	if keep {
-		s.retainOutput(c, oldHost, s.slot.at-oldSlot.at)
+		s.retainOutput(c, oldHost, s.slot.at-oldAt)
 		s.log.replay(c)
 		return
 	}
