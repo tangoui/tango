@@ -51,14 +51,19 @@ func (d paintRecordOffsets) apply(rec *fpNode) {
 // a retained range changes its boundary links and offset, leaving its
 // interior records and the nodes' slot references untouched.
 type paintRecordStore struct {
-	nodes []paintRecordSlot
+	pages []*[paintRecordPageSize]paintRecordSlot
 	free  []int32
+	slots int32
 	root  int32
 	// byPosition is scratch for dense damage matching. The tree remains
 	// unchanged in order until the match finishes.
 	byPosition    []int32
 	offsetLookups int
 }
+
+// Fixed-size pages keep slot addresses stable and bound unused growth
+// capacity to one page, even when the document grows a record at a time.
+const paintRecordPageSize = 32
 
 type paintRecordSlot struct {
 	record                     fpNode
@@ -69,29 +74,35 @@ type paintRecordSlot struct {
 	position                   int32
 }
 
+func (s *paintRecordStore) slot(index int32) *paintRecordSlot {
+	i := index - 1 // slot zero is the sentinel for a missing child
+	return &s.pages[i/paintRecordPageSize][i%paintRecordPageSize]
+}
+
 func (s *paintRecordStore) count(slot int32) int32 {
 	if slot == 0 {
 		return 0
 	}
-	return s.nodes[slot].count
+	return s.slot(slot).count
 }
 
 func (s *paintRecordStore) alloc(frame uint64) int32 {
-	if len(s.nodes) == 0 {
-		s.nodes = append(s.nodes, paintRecordSlot{})
-	}
-	slot := int32(len(s.nodes))
+	var slot int32
 	if n := len(s.free); n != 0 {
 		slot = s.free[n-1]
 		s.free = s.free[:n-1]
 	} else {
-		s.nodes = append(s.nodes, paintRecordSlot{})
+		if s.slots%paintRecordPageSize == 0 {
+			s.pages = append(s.pages, new([paintRecordPageSize]paintRecordSlot))
+		}
+		s.slots++
+		slot = s.slots
 	}
 	priority := uint32(slot) * 0x9e3779b9
 	priority ^= priority >> 16
 	priority *= 0x85ebca6b
 	priority ^= priority >> 13
-	s.nodes[slot] = paintRecordSlot{count: 1, priority: priority, frame: frame}
+	*s.slot(slot) = paintRecordSlot{count: 1, priority: priority, frame: frame}
 	return slot
 }
 
@@ -99,7 +110,7 @@ func (s *paintRecordStore) discard(root int32) {
 	if root == 0 {
 		return
 	}
-	slot := &s.nodes[root]
+	slot := s.slot(root)
 	s.discard(slot.left)
 	s.discard(slot.right)
 	*slot = paintRecordSlot{}
@@ -108,13 +119,13 @@ func (s *paintRecordStore) discard(root int32) {
 
 func (s *paintRecordStore) offset(root int32, delta paintRecordOffsets) {
 	if root != 0 {
-		slot := &s.nodes[root]
+		slot := s.slot(root)
 		slot.offset = slot.offset.plus(delta)
 	}
 }
 
 func (s *paintRecordStore) push(root int32) {
-	slot := &s.nodes[root]
+	slot := s.slot(root)
 	if slot.offset == (paintRecordOffsets{}) {
 		return
 	}
@@ -125,21 +136,21 @@ func (s *paintRecordStore) push(root int32) {
 }
 
 func (s *paintRecordStore) link(root, left, right int32) {
-	slot := &s.nodes[root]
+	slot := s.slot(root)
 	slot.left, slot.right = left, right
 	slot.count = s.count(left) + 1 + s.count(right)
 	slot.parent = 0
 	if left != 0 {
-		s.nodes[left].parent = root
+		s.slot(left).parent = root
 	}
 	if right != 0 {
-		s.nodes[right].parent = root
+		s.slot(right).parent = root
 	}
 }
 
 func (s *paintRecordStore) detach(root int32) {
 	if root != 0 {
-		s.nodes[root].parent = 0
+		s.slot(root).parent = 0
 	}
 }
 
@@ -153,7 +164,7 @@ func (s *paintRecordStore) split(root, at int32) (int32, int32) {
 		return root, 0
 	}
 	s.push(root)
-	slot := &s.nodes[root]
+	slot := s.slot(root)
 	leftCount := s.count(slot.left)
 	if at <= leftCount {
 		left, rest := s.split(slot.left, at)
@@ -174,7 +185,7 @@ func (s *paintRecordStore) join(left, right int32) int32 {
 		s.detach(left)
 		return left
 	}
-	l, r := &s.nodes[left], &s.nodes[right]
+	l, r := s.slot(left), s.slot(right)
 	if l.priority > r.priority {
 		s.push(left)
 		s.link(left, l.left, s.join(l.right, right))
@@ -188,11 +199,11 @@ func (s *paintRecordStore) join(left, right int32) int32 {
 func (s *paintRecordStore) at(index int32) (int32, fpNode) {
 	if len(s.byPosition) != 0 {
 		slot := s.byPosition[index]
-		return slot, s.nodes[slot].record
+		return slot, s.slot(slot).record
 	}
 	var delta paintRecordOffsets
 	for root := s.root; root != 0; {
-		slot := &s.nodes[root]
+		slot := s.slot(root)
 		delta = delta.plus(slot.offset)
 		leftCount := s.count(slot.left)
 		if index < leftCount {
@@ -223,7 +234,7 @@ func (s *paintRecordStore) indexSubtree(root int32) {
 		return
 	}
 	s.push(root)
-	slot := &s.nodes[root]
+	slot := s.slot(root)
 	s.indexSubtree(slot.left)
 	s.byPosition = append(s.byPosition, root)
 	s.indexSubtree(slot.right)
@@ -236,7 +247,7 @@ func (s *paintRecordStore) lookup(index retainedPaintIndex, n *node) (int32, fpN
 	if !ok {
 		return 0, fpNode{}, false
 	}
-	rec := s.nodes[index.index].record
+	rec := s.slot(index.index).record
 	delta.apply(&rec)
 	return rank, rec, true
 }
@@ -245,10 +256,10 @@ func (s *paintRecordStore) lookup(index retainedPaintIndex, n *node) (int32, fpN
 // interested only in the rank can omit the accumulated paint offsets.
 func (s *paintRecordStore) lookupPosition(index retainedPaintIndex, n *node, delta *paintRecordOffsets) (int32, bool) {
 	slot := index.index
-	if slot <= 0 || int(slot) >= len(s.nodes) {
+	if slot <= 0 || slot > s.slots {
 		return 0, false
 	}
-	entry := &s.nodes[slot]
+	entry := s.slot(slot)
 	if index.frame != entry.frame || entry.record.n != n {
 		return 0, false
 	}
@@ -256,8 +267,8 @@ func (s *paintRecordStore) lookupPosition(index retainedPaintIndex, n *node, del
 		*delta = entry.offset
 	}
 	rank := s.count(entry.left)
-	for parent := entry.parent; parent != 0; parent = s.nodes[parent].parent {
-		entry = &s.nodes[parent]
+	for parent := entry.parent; parent != 0; parent = s.slot(parent).parent {
+		entry = s.slot(parent)
 		if delta != nil && entry.offset != (paintRecordOffsets{}) {
 			*delta = delta.plus(entry.offset)
 		}
@@ -274,11 +285,11 @@ func (s *paintRecordStore) lookupPosition(index retainedPaintIndex, n *node, del
 
 func (s *paintRecordStore) first(root int32) *fpNode {
 	s.push(root)
-	for s.nodes[root].left != 0 {
-		root = s.nodes[root].left
+	for s.slot(root).left != 0 {
+		root = s.slot(root).left
 		s.push(root)
 	}
-	return &s.nodes[root].record
+	return &s.slot(root).record
 }
 
 type paintRecordRun struct {
@@ -323,8 +334,8 @@ func (f *paintRecordFrame) append(frame uint64, rec fpNode) int32 {
 		f.runs = append(f.runs, paintRecordRun{start: f.count, end: f.count + 1, fresh: int32(len(f.slots)), prior: -1})
 	}
 	slot := f.store.alloc(frame)
-	f.store.nodes[slot].position = f.count
-	f.store.nodes[slot].record = rec
+	f.store.slot(slot).position = f.count
+	f.store.slot(slot).record = rec
 	f.count++
 	f.slots = append(f.slots, slot)
 	return slot
@@ -407,20 +418,20 @@ func (f *paintRecordFrame) freshTree(slots []int32) int32 {
 	edge := f.build[:0]
 	for _, slot := range slots {
 		var left int32
-		for len(edge) != 0 && s.nodes[edge[len(edge)-1]].priority <= s.nodes[slot].priority {
+		for len(edge) != 0 && s.slot(edge[len(edge)-1]).priority <= s.slot(slot).priority {
 			left = edge[len(edge)-1]
 			edge = edge[:len(edge)-1]
-			s.link(left, s.nodes[left].left, s.nodes[left].right)
+			s.link(left, s.slot(left).left, s.slot(left).right)
 		}
-		s.nodes[slot].left = left
+		s.slot(slot).left = left
 		if len(edge) != 0 {
-			s.nodes[edge[len(edge)-1]].right = slot
+			s.slot(edge[len(edge)-1]).right = slot
 		}
 		edge = append(edge, slot)
 	}
 	for i := len(edge) - 1; i >= 0; i-- {
 		slot := edge[i]
-		s.link(slot, s.nodes[slot].left, s.nodes[slot].right)
+		s.link(slot, s.slot(slot).left, s.slot(slot).right)
 	}
 	f.build = edge[:0]
 	return edge[0]
@@ -429,7 +440,7 @@ func (f *paintRecordFrame) freshTree(slots []int32) int32 {
 func (s *paintRecordStore) setAt(index int32, rec fpNode) {
 	for root := s.root; root != 0; {
 		s.push(root)
-		slot := &s.nodes[root]
+		slot := s.slot(root)
 		leftCount := s.count(slot.left)
 		if index == leftCount {
 			slot.record = rec

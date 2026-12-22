@@ -326,10 +326,10 @@ func TestRetainedSubtreeHundredFrames(t *testing.T) {
 			t.Fatalf("frame %d reused %d, copied %d records and wrote %d indices", frame, s.reused, s.recordsCopied, s.indexWrites)
 		}
 		if frame == 0 {
-			recorded, slots = peak, len(c.fp.ranges.store.nodes)
+			recorded, slots = peak, int(c.fp.ranges.store.slots)
 		}
-		if peak > recorded || len(c.fp.ranges.store.nodes) > slots {
-			t.Fatalf("frame %d grew paint record storage: freshly recorded %d/%d, slots %d/%d", frame, peak, recorded, len(c.fp.ranges.store.nodes), slots)
+		if issued := int(c.fp.ranges.store.slots); peak > recorded || issued > slots {
+			t.Fatalf("frame %d grew paint record storage: freshly recorded %d/%d, slots %d/%d", frame, peak, recorded, issued, slots)
 		}
 		if last.retainedPaint != lastIndex || !c.nodeDrawn(last) {
 			t.Fatalf("frame %d lost direct access to the original leaf record", frame)

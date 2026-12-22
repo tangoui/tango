@@ -164,7 +164,7 @@ func (s *fpState) currentRecord(index int32) fpNode {
 	run := f.runAt(index)
 	position := index - run.start
 	if run.prior < 0 {
-		return f.store.nodes[f.slots[run.fresh+position]].record
+		return f.store.slot(f.slots[run.fresh+position]).record
 	}
 	if patch, ok := f.patches[index]; ok {
 		return patch
@@ -188,7 +188,7 @@ func (s *fpState) setCurrentRecord(index int32, rec fpNode) {
 	f := &s.ranges
 	run := f.runAt(index)
 	if run.prior < 0 {
-		f.store.nodes[f.slots[run.fresh+index-run.start]].record = rec
+		f.store.slot(f.slots[run.fresh+index-run.start]).record = rec
 		return
 	}
 	if f.patches == nil {
@@ -202,7 +202,7 @@ func (s *fpState) freshRecord(index int32) *fpNode {
 		return &s.cur[index]
 	}
 	run := s.ranges.runAt(index)
-	return &s.ranges.store.nodes[s.ranges.slots[run.fresh+index-run.start]].record
+	return &s.ranges.store.slot(s.ranges.slots[run.fresh+index-run.start]).record
 }
 
 func (s *fpState) previousRecord(index int32) fpNode {
@@ -258,7 +258,7 @@ func (c *Context) currentPaintIndex(n *node, descendants bool) (int32, bool) {
 		if !f.active {
 			return index.index, true
 		}
-		return f.store.nodes[index.index].position, true
+		return f.store.slot(index.index).position, true
 	}
 	if direct, ok := f.roots[n]; ok {
 		return direct, true
@@ -388,7 +388,7 @@ func (s *fpState) ensurePreviousBounds(index int32, rec *fpNode) {
 	s.hashNode(rec, paintCommands{recorded: s.prevOps, scanned: &s.scannedCommands})
 	if s.ranges.active {
 		slot, _ := s.ranges.store.at(index)
-		original := &s.ranges.store.nodes[slot].record
+		original := &s.ranges.store.slot(slot).record
 		original.sum, original.vis, original.hashed = rec.sum, rec.vis, true
 	} else {
 		s.prev[index] = *rec

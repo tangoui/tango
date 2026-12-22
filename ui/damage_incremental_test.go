@@ -174,7 +174,7 @@ func TestPaintRecordPositionIndexRebasesLazyOffsets(t *testing.T) {
 	}
 	for i, entry := range want {
 		slot, rec := store.at(int32(i))
-		if slot != entry.slot || rec != entry.rec || store.nodes[slot].offset != (paintRecordOffsets{}) {
+		if slot != entry.slot || rec != entry.rec || store.slot(slot).offset != (paintRecordOffsets{}) {
 			t.Fatalf("indexed record %d differs from tree lookup", i)
 		}
 	}
