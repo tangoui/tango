@@ -134,7 +134,8 @@ const visualInputTrace = 1 << 16
 const visualInputReads = readPointerPos | readFocus | readHot | readActive | readPointerMods | readFocusRing
 
 type visualReaders struct {
-	scopes  map[*rscope]struct{}
+	first   *rscope
+	others  map[*rscope]struct{} // allocated only for a shared read
 	value   bool
 	subtree *node
 	changed func() bool
@@ -176,7 +177,10 @@ func (c *Context) watchVisual(kind visualRead, id ID, changed func() bool) {
 		return
 	}
 	c.readNodeState(kind, id, false)
-	c.nodeReaders[kind][id].changed = changed
+	nodes := c.nodeReaders[kind]
+	readers := nodes[id]
+	readers.changed = changed
+	nodes[id] = readers
 }
 
 func (c *Context) watchPointer(id ID, changed func() bool) {
@@ -193,37 +197,50 @@ func (c *Context) readVisualState(kind visualRead, id ID, value bool, subtree *n
 	}
 	nodes := c.nodeReaders[kind]
 	if nodes == nil {
-		nodes = make(map[ID]*visualReaders)
+		nodes = make(map[ID]visualReaders)
 		c.nodeReaders[kind] = nodes
 	}
-	readers := nodes[id]
-	if readers == nil {
-		readers = &visualReaders{scopes: make(map[*rscope]struct{}), value: value}
-		nodes[id] = readers
+	readers, exists := nodes[id]
+	if !exists {
+		readers.value = value
 	}
 	readers.subtree = subtree
 	if trace := c.visualReadTrace; trace != nil {
 		trace(c.rs, c.rs.runs, id, uint32(kind), false)
 	}
-	if _, exists := readers.scopes[c.rs]; !exists {
-		readers.scopes[c.rs] = struct{}{}
+	if _, shared := readers.others[c.rs]; readers.first != c.rs && !shared {
+		if readers.first == nil {
+			readers.first = c.rs
+		} else {
+			if readers.others == nil {
+				readers.others = make(map[*rscope]struct{})
+			}
+			readers.others[c.rs] = struct{}{}
+		}
 		c.rs.nodeReads = append(c.rs.nodeReads, nodeRead{id, kind})
 	}
+	nodes[id] = readers
 }
 
 func (c *Context) clearNodeReads(s *rscope) {
 	for _, read := range s.nodeReads {
 		nodes := c.nodeReaders[read.kind]
 		readers := nodes[read.id]
-		delete(readers.scopes, s)
-		if len(readers.scopes) == 0 {
+		if readers.first == s {
+			readers.first = nil
+		} else {
+			delete(readers.others, s)
+		}
+		if readers.first == nil && len(readers.others) == 0 {
 			delete(nodes, read.id)
+		} else {
+			nodes[read.id] = readers
 		}
 	}
 	s.nodeReads = s.nodeReads[:0]
 }
 
-func (c *Context) dirtyNodeReaders(kind visualRead, id ID, readers *visualReaders) bool {
+func (c *Context) dirtyNodeReaders(kind visualRead, id ID, readers visualReaders) bool {
 	value := c.nodeState(kind, id)
 	if kind == nodePointerStructure || kind == nodeFocusStructure {
 		if !readers.changed() {
@@ -242,11 +259,18 @@ func (c *Context) dirtyNodeReaders(kind visualRead, id ID, readers *visualReader
 		return false
 	}
 	readers.value = value
-	for s := range readers.scopes {
+	c.nodeReaders[kind][id] = readers
+	mark := func(s *rscope) {
 		if trace := c.visualReadTrace; trace != nil {
 			trace(s, s.runs, id, uint32(kind), true)
 		}
 		s.obs.MarkDirty()
+	}
+	if readers.first != nil {
+		mark(readers.first)
+	}
+	for s := range readers.others {
+		mark(s)
 	}
 	return true
 }
@@ -271,10 +295,10 @@ func (c *Context) dirtyHoverReaders() (marked bool) {
 
 func (c *Context) dirtyVisualNodes(kind visualRead, a, b ID) (marked bool) {
 	nodes := c.nodeReaders[kind]
-	if readers := nodes[a]; readers != nil {
+	if readers, ok := nodes[a]; ok {
 		marked = c.dirtyNodeReaders(kind, a, readers)
 	}
-	if readers := nodes[b]; b != a && readers != nil {
+	if readers, ok := nodes[b]; b != a && ok {
 		marked = c.dirtyNodeReaders(kind, b, readers) || marked
 	}
 	return marked

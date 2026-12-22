@@ -196,7 +196,7 @@ type Context struct {
 	effectQueue           []*effectHook
 	owner                 map[ID]*rscope
 	inputReaders          [inputReadCount]map[*rscope]struct{}
-	nodeReaders           [visualReadCount]map[ID]*visualReaders
+	nodeReaders           [visualReadCount]map[ID]visualReaders
 	// visualReadTrace is an optional per-runner probe for gallery tests.
 	visualReadTrace func(scope any, run uint64, id ID, read uint32, dirty bool)
 	root            *node
