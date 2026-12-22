@@ -26,6 +26,9 @@ func (c *Context) layoutBoxNode(n *node) *flexbox.Node {
 }
 
 func (c *Context) compareLayoutShadow(root *node, solve func()) {
+	if c.runner == nil || c.runner.win == nil || c.runner.layoutFull || c.checkingLayoutShadow() {
+		return
+	}
 	switch os.Getenv("TANGO_LAYOUT_SHADOW") {
 	case "0":
 		return
@@ -34,9 +37,6 @@ func (c *Context) compareLayoutShadow(root *node, solve func()) {
 		if flag.Lookup("test.v") == nil {
 			return
 		}
-	}
-	if c.runner == nil || c.runner.win == nil || c.runner.layoutFull || c.checkingLayoutShadow() {
-		return
 	}
 	actual := &root.ln
 	expected := cloneLayoutTree(actual)

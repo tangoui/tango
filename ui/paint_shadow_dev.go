@@ -29,9 +29,12 @@ type paintShadow struct {
 }
 
 func (r *Runner) beginPaintShadow() {
+	r.c.paintShadow = paintShadow{}
+	if r.win == nil || r.layoutFull || r.c.fullPaint || r.c.seedPaint || r.list.IconNote != nil {
+		return
+	}
 	enabled := os.Getenv("TANGO_PAINT_SHADOW")
-	r.c.paintShadow = paintShadow{capture: enabled != "0" && (enabled == "1" || flag.Lookup("test.v") != nil) &&
-		r.win != nil && !r.layoutFull && !r.c.fullPaint && !r.c.seedPaint && r.list.IconNote == nil}
+	r.c.paintShadow.capture = enabled != "0" && (enabled == "1" || flag.Lookup("test.v") != nil)
 }
 
 func (c *Context) recordPaintScrollInput(s *scrollState) {
