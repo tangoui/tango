@@ -3,6 +3,8 @@ package ui
 import (
 	"testing"
 
+	"github.com/tangoui/tango/ui/internal/paintstate"
+
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/icon"
 	"github.com/tangoui/tango/ui/input"
@@ -36,7 +38,7 @@ func g1Icons(d *Driver, r geom.Rect) []geom.Point {
 // g1Texts returns the glyph runs drawn inside r.
 func g1Texts(d *Driver, r geom.Rect) []paint.Text {
 	var out []paint.Text
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if t, ok := op.(paint.Text); ok && r.Contains(geom.Pt(t.Origin.X+0.5, t.Origin.Y)) {
 			out = append(out, t)
 		}
@@ -480,4 +482,30 @@ func TestG1TypographySuffixRTL(t *testing.T) {
 			t.Errorf("rtl=%v: no copy button over the icon %v", rtl, ir)
 		}
 	}
+}
+
+// screenPaintOps resolves local translations for assertions on positions
+// in the window. Keep rotation and scale commands for icon probes.
+func screenPaintOps(d *Driver) []paint.Op {
+	ops := d.r.List().Ops
+	result := make([]paint.Op, 0, len(ops))
+	offsets := []geom.Point{{}}
+	for _, op := range ops {
+		offset := offsets[len(offsets)-1]
+		switch o := op.(type) {
+		case paint.PushTransform:
+			if o.M == geom.Translate(o.M.E, o.M.F) {
+				offsets = append(offsets, offset.Add(geom.Pt(o.M.E, o.M.F)))
+				continue
+			}
+			offsets = append(offsets, geom.Point{})
+		case paint.PushClip, paint.PushOpacity:
+			offsets = append(offsets, offset)
+		case paint.Pop:
+			offsets = offsets[:len(offsets)-1]
+			continue
+		}
+		result = append(result, paintstate.TranslateOp(op, offset.X, offset.Y).(paint.Op))
+	}
+	return result
 }

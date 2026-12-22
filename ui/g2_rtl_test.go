@@ -42,7 +42,7 @@ func TestG2SliderRTL(t *testing.T) {
 	}
 	// The track fill runs from the right end to the handle.
 	var fill *paint.FillRect
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if f, ok := op.(paint.FillRect); ok && f.Color == d.r.c.Theme.Components.Slider.TrackBg && f.Rect.Y > tr.Y && f.Rect.Bottom() < tr.Bottom() {
 			fill = &f
 		}

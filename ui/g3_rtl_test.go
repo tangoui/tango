@@ -42,7 +42,7 @@ func g3Dir(rtl bool, page func(c *Context)) func(c *Context) {
 // g3Texts returns the origins of the glyph runs drawn inside r.
 func g3Texts(d *Driver, r geom.Rect) []geom.Point {
 	var out []geom.Point
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if t, ok := op.(paint.Text); ok && r.Contains(t.Origin) {
 			out = append(out, t.Origin)
 		}
@@ -53,7 +53,7 @@ func g3Texts(d *Driver, r geom.Rect) []geom.Point {
 // g3IconAt returns the translation of the first icon drawn inside r (icons
 // are drawn as a translated path).
 func g3IconAt(d *Driver, r geom.Rect) (geom.Point, bool) {
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		switch o := op.(type) {
 		case paint.PushTransform:
 			p := geom.Pt(o.M.E, o.M.F)
@@ -334,7 +334,7 @@ func TestG3StepsRTL(t *testing.T) {
 	// The numbered circle is at the start (right) of its step and the
 	// title to its left.
 	circle := geom.Rect{}
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if f, ok := op.(paint.FillRect); ok && f.Rect.W == 32 && f.Rect.H == 32 && one.Contains(f.Rect.Center()) {
 			circle = f.Rect
 		}
@@ -347,7 +347,7 @@ func TestG3StepsRTL(t *testing.T) {
 		t.Fatalf("title %v should be left of the circle %+v", txt, circle)
 	}
 	// The tail runs from the title towards the next step (to the left).
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if f, ok := op.(paint.FillRect); ok && f.Rect.H == 1 && one.Contains(geom.Pt(f.Rect.Right()-1, f.Rect.Y)) {
 			if f.Rect.X > txt[0].X {
 				t.Fatalf("tail %+v right of the title %v", f.Rect, txt[0])

@@ -31,7 +31,7 @@ func TestG2SliderTokenScoped(t *testing.T) {
 	ot, it := p2bRect(t, d, outer.track), p2bRect(t, d, inner.track)
 	in := func(r, box geom.Rect) bool { return r.Y >= box.Y-12 && r.Bottom() <= box.Bottom()+12 }
 	var markIn, markOut, handleIn, railH bool
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		switch o := op.(type) {
 		case paint.FillRect:
 			if o.Color == mark {

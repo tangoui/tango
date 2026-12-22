@@ -222,7 +222,7 @@ func g1Diff(a, b image.Image) (int, image.Rectangle) {
 // is drawn inside r.
 func g1Painted(d *Driver, col theme.Color, r geom.Rect) bool {
 	in := func(b geom.Rect) bool { return r.Expand(2).Contains(geom.Pt(b.X+b.W/2, b.Y+b.H/2)) }
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		switch o := op.(type) {
 		case paint.FillRect:
 			if o.Color == col && in(o.Rect) {

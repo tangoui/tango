@@ -18,7 +18,7 @@ func g4Dir(c *Context, dir Direction, fn func()) {
 
 // g4TextIn returns the origin x of the first text run drawn inside r.
 func g4TextIn(d *Driver, r geom.Rect) (float32, bool) {
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if t, ok := op.(paint.Text); ok && r.Contains(geom.Pt(t.Origin.X+1, t.Origin.Y+1)) {
 			return t.Origin.X, true
 		}
@@ -29,7 +29,7 @@ func g4TextIn(d *Driver, r geom.Rect) (float32, bool) {
 // g4Fills returns the FillRect ops of color col.
 func g4Fills(d *Driver, col theme.Color) []geom.Rect {
 	var out []geom.Rect
-	for _, op := range d.r.List().Ops {
+	for _, op := range screenPaintOps(d) {
 		if f, ok := op.(paint.FillRect); ok && f.Color == col {
 			out = append(out, f.Rect)
 		}

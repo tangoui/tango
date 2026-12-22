@@ -98,7 +98,7 @@ func TestG5TreeRTLConnectors(t *testing.T) {
 			g5Dir(c, rtl, func() { Tree(c, nodes).Expanded(expanded).ShowLine().Show() })
 		}, DriverOptions{Width: 400, Height: 300})
 		d.Settle()
-		for _, op := range d.r.List().Ops {
+		for _, op := range screenPaintOps(d) {
 			if f, ok := op.(paint.FillRect); ok && f.Rect.W == 1 && f.Rect.H > 4 {
 				lines[i] = append(lines[i], f.Rect.X)
 			}
