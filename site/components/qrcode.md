@@ -41,6 +41,8 @@ func page(c *ui.Context) {
 
 `Level` 接受 `L`、`M`、`Q`、`H` 四级纠错。二维码加入中心图标或处于可能被遮挡的环境时建议使用 `H`，同时不要让图标盖住过多模块。
 
+<!-- go-imports: github.com/tangoui/tango/ui image -->
+<!-- go-context: 1 -->
 ```go
 var logo image.Image = image.NewRGBA(image.Rect(0, 0, 32, 32))
 
@@ -53,6 +55,8 @@ func logoCode(c *ui.Context) {
 
 `Color` 修改模块颜色，`Bg` 修改二维码背景，`Bordered(false)` 去掉外框。自定义颜色时要保持前景和背景有足够对比度，避免影响扫描。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/theme -->
+<!-- go-context: 1 -->
 ```go
 func styledCode(c *ui.Context) {
     ui.Row(c, func() {
@@ -67,14 +71,16 @@ func styledCode(c *ui.Context) {
 
 `Status` 支持 `active`（默认）、`expired`、`loading` 和 `scanned`。过期状态显示刷新动作，`Refreshed()` 在用户点击刷新时返回 `true`，此时由应用获取新的内容并重新渲染。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var qrStatus = "active"
+var qrStatus = ui.NewSignal[string]("active")
 
 func statusCode(c *ui.Context) {
-    code := ui.QRCode(c, inviteURL).Status(qrStatus)
+    code := ui.QRCode(c, inviteURL).Status(qrStatus.Get(c))
     if code.Refreshed() {
         inviteURL = "https://example.com/invite/new"
-        qrStatus = "active"
+        qrStatus.Set("active")
     }
 }
 ```
@@ -83,6 +89,8 @@ func statusCode(c *ui.Context) {
 
 `Matrix()` 返回编码后的 `*QRMatrix`，编码失败时为 `nil`。通常只需要把组件画出来；需要做诊断或自定义导出时才读取矩阵。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func inspectCode(c *ui.Context) {
     code := ui.QRCode(c, inviteURL)

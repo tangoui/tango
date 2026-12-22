@@ -25,17 +25,17 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var query string
+var query = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    search := ui.Search(c, &query).Placeholder("请输入关键字").AllowClear()
+    search := ui.Search(c, query).Placeholder("请输入关键字").AllowClear()
     if search.Searched() {
-        ui.Text(c, "正在查询："+query)
+        ui.Text(c, "正在查询："+query.Get(c))
     }
 }
 ```
 
-`Search` 绑定 `*string`。`Searched()` 只在本帧由 Enter 或搜索按钮触发时返回 `true`；输入内容本身的变化用 `Changed()` 读取。
+`Search` 绑定 `*ui.Signal[string]`。`Searched()` 只在本帧由 Enter 或搜索按钮触发时返回 `true`；输入内容本身的变化用 `Changed()` 读取。
 
 ## 常见用法
 
@@ -46,16 +46,18 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var (
-    searchText string
-    searching  bool
-)
+var searchText = ui.NewSignal("")
+var searching = ui.NewSignal(false)
 
-func page(c *ui.Context) {
-    w := ui.Search(c, &searchText).EnterButton("搜索").Loading(searching).Width(320)
-    if w.Searched() && !searching {
-        searching = true
-        // 在异步请求完成后设置 searching = false，并调用 c.Invalidate()。
+func page(c *ui.Context, search func(string)) {
+    w := ui.Search(c, searchText).EnterButton("搜索").Loading(searching.Get(c)).Width(320)
+    if w.Searched() && !searching.Peek() {
+        searching.Set(true)
+        query := searchText.Peek()
+        go func() {
+            search(query)
+            searching.Set(false)
+        }()
     }
 }
 ```
@@ -68,19 +70,19 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    filterText string
-    lastQuery  string
+    filterText = ui.NewSignal[string]("")
+    lastQuery = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-    w := ui.Search(c, &filterText).Placeholder("过滤列表")
+    w := ui.Search(c, filterText).Placeholder("过滤列表")
     if w.Changed() {
-        ui.Text(c, "当前输入："+filterText)
+        ui.Text(c, "当前输入："+filterText.Get(c))
     }
     if w.Searched() {
-        lastQuery = filterText
+        lastQuery.Set(filterText.Get(c))
     }
-    ui.Text(c, "已提交："+lastQuery)
+    ui.Text(c, "已提交："+lastQuery.Get(c))
 }
 ```
 
@@ -91,11 +93,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var errorQuery string
+var errorQuery = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.Search(c, &errorQuery).Status("error").Size(ui.Large).Width(360).A11yLabel("错误状态的搜索")
-    ui.Search(c, &errorQuery).Disabled(true).Size(ui.Small).A11yLabel("禁用的搜索")
+    ui.Search(c, errorQuery).Status("error").Size(ui.Large).Width(360).A11yLabel("错误状态的搜索")
+    ui.Search(c, errorQuery).Disabled(true).Size(ui.Small).A11yLabel("禁用的搜索")
 }
 ```
 
@@ -109,12 +111,12 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var toolbarQuery string
+var toolbarQuery = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     ui.Row(c, func() {
         ui.Text(c, "文档").Strong()
-        ui.Search(c, &toolbarQuery).Placeholder("搜索文档").Size(ui.Small).
+        ui.Search(c, toolbarQuery).Placeholder("搜索文档").Size(ui.Small).
             Layout(layout.W(280))
     }, layout.Gap(12))
 }
@@ -128,7 +130,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：查询字符串放在页面函数外，或放进 `ui.State`；不要在每帧把它重新赋成初始值。加载标志和上次提交的查询也应由应用保存。
+- **状态**：查询字符串放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；不要在每帧把它重新赋成初始值。加载标志和上次提交的查询也应由应用保存。
 - **事件时机**：`Changed()` 是编辑事件，`Searched()` 是提交事件；`Loading(true)` 时不会报告搜索触发。
 - **无障碍**：有可见表单标签时优先使用 `FormItem`；独立使用时用 `A11yLabel` 命名搜索框。Tab 聚焦后可用 Enter 提交。
 - **输入焦点**：需要从外部聚焦内部编辑器时，读取 `InputID()` 后传给 `c.SetFocus`；不要依赖每帧新建的临时 ID。

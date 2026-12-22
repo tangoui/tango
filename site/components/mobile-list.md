@@ -20,7 +20,7 @@ title: Mobile List 列表
 
 ## 基本用法
 
-List 通过 `Body` 包含多个 Cell；Cell 的状态指针应由页面持有。
+List 通过 `Body` 包含多个 Cell；Cell 的状态信号应由页面持有。
 
 ```go
 import (
@@ -28,11 +28,11 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var wifi = true
+var wifi = ui.NewSignal[bool](true)
 
 func page(c *ui.Context) {
     mobile.List(c, "网络").Body(func() {
-        mobile.Cell(c, "无线局域网").Switch(&wifi)
+        mobile.Cell(c, "无线局域网").Switch(wifi)
         mobile.Cell(c, "蜂窝网络").Extra("已开启").Arrow()
     })
     _ = ui.ID(0)
@@ -45,6 +45,7 @@ func page(c *ui.Context) {
 
 `Desc` 展示补充信息，`Extra` 展示右侧值，`Arrow` 表示可以进入详情。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func summary(c *ui.Context) {
     mobile.List(c, "账号").Body(func() {
@@ -58,6 +59,7 @@ func summary(c *ui.Context) {
 
 调用 `Clickable` 后读取 `Clicked`；`Changed` 用于开关等值变化。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func actions(c *ui.Context) {
     cell := mobile.Cell(c, "清理缓存").Clickable()
@@ -69,15 +71,16 @@ func actions(c *ui.Context) {
 
 ### 开关和禁用
 
-`Switch` 绑定 bool 指针，`Disabled(true)` 禁止交互但仍保留说明。
+`Switch` 绑定 `*ui.Signal[bool]`，`Disabled(true)` 禁止交互但仍保留说明。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var enabled bool
+var enabled = ui.NewSignal[bool](false)
 
 func switches(c *ui.Context) {
     mobile.List(c, "功能").Body(func() {
-        mobile.Cell(c, "通知").Switch(&enabled)
-        mobile.Cell(c, "实验功能").Disabled(true).Switch(&enabled)
+        mobile.Cell(c, "通知").Switch(enabled)
+        mobile.Cell(c, "实验功能").Disabled(true).Switch(enabled)
     })
 }
 ```
@@ -86,6 +89,7 @@ func switches(c *ui.Context) {
 
 `Card` 给分组增加独立卡片外观，适合页面中多个互相独立的设置组。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func cards(c *ui.Context) {
     mobile.List(c, "账单").Card().Body(func() {
@@ -99,6 +103,7 @@ func cards(c *ui.Context) {
 
 `SwipeCell` 的操作项使用 `SwipeAction`，正文仍用 `Body` 构建。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func swipe(c *ui.Context) {
     mobile.SwipeCell(c).

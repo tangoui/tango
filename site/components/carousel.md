@@ -46,16 +46,17 @@ func page(c *ui.Context) {
 
 `Current` 把当前页索引绑定到应用变量，`Autoplay` 设置播放间隔，传入 `0` 可关闭自动播放。`Changed()` 在 `Show` 后报告本帧是否换页。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui time -->
 ```go
-var carouselPage int
+var carouselPage = ui.NewSignal[int](0)
 
 func autoplayCarousel(c *ui.Context) {
     carousel := ui.Carousel(c, 4, func(i int) {
         ui.Text(c, fmt.Sprintf("内容 %d", i+1))
-    }).Current(&carouselPage).Autoplay(3 * time.Second)
+    }).Current(carouselPage).Autoplay(3 * time.Second)
     carousel.Show()
     if carousel.Changed() {
-        ui.Text(c, fmt.Sprintf("当前第 %d 张", carouselPage+1)).Tertiary()
+        ui.Text(c, fmt.Sprintf("当前第 %d 张", carouselPage.Get(c)+1)).Tertiary()
     }
 }
 ```
@@ -64,6 +65,7 @@ func autoplayCarousel(c *ui.Context) {
 
 `Arrows` 支持 `always`、`hover`、`never`。`Fade` 将滑动切换改为交叉淡入淡出，`Dots(false)` 隐藏指示器。`DotPlacement` 支持 `top`、`bottom`、`start`、`end`，其中 `start` 和 `end` 还会切换到竖向轮播。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
 ```go
 func carouselVariants(c *ui.Context) {
     ui.Row(c, func() {
@@ -79,6 +81,7 @@ func carouselVariants(c *ui.Context) {
 
 `Vertical` 让内容上下切换，并把指示器放到末端。`DotOutside()` 把指示器放在框架之外，适合图片本身覆盖整个画面。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 func verticalCarousel(c *ui.Context) {
     ui.Carousel(c, 4, func(i int) {
@@ -94,6 +97,7 @@ func verticalCarousel(c *ui.Context) {
 
 `Draggable(true)` 支持鼠标拖拽和触摸滑动，默认移动超过幻灯片 20% 才换页；`SwipeThreshold` 可调整比例。`Loop(false)` 在首尾停止，箭头和自动播放不会越界。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 func draggableCarousel(c *ui.Context) {
     ui.Carousel(c, 4, func(i int) {
@@ -107,6 +111,7 @@ func draggableCarousel(c *ui.Context) {
 
 `Card` 显示中间的大卡片和两侧缩小、变暗的相邻卡片；点击侧边卡片可以切换。它适合展示封面或商品卡片，不适合承载需要同时交互的复杂表单。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 func cardCarousel(c *ui.Context) {
     ui.Carousel(c, 5, func(i int) {

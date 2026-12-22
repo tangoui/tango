@@ -81,7 +81,7 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var linkStatus string
+var linkStatus = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     text := ui.RichText(c,
@@ -89,11 +89,11 @@ func page(c *ui.Context) {
         ui.Span{Text: " 或返回首页。"},
     )
     if u := text.ClickedLink(); u != "" {
-        linkStatus = "已点击：" + u
+        linkStatus.Set("已点击：" + u)
     } else if u := text.HoveredLink(); u != "" {
-        linkStatus = "悬停：" + u
+        linkStatus.Set("悬停：" + u)
     }
-    ui.Text(c, linkStatus).Secondary()
+    ui.Text(c, linkStatus.Get(c)).Secondary()
 }
 ```
 
@@ -107,16 +107,16 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var selected string
+var selected = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     paragraph := ui.RichText(c,
         ui.Span{Text: "    保留前导空格的代码样式\n    第二行"},
     ).Pre().Selectable().Size(13).Align(ui.AlignCenter).Layout(layout.W(520))
     if s := paragraph.Selection(); s != "" {
-        selected = s
+        selected.Set(s)
     }
-    ui.Text(c, selected).Secondary()
+    ui.Text(c, selected.Get(c)).Secondary()
 }
 ```
 

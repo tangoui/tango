@@ -29,9 +29,9 @@ import (
 )
 
 var (
-    settingState    = ui.DefaultProSettings()
-    settingSelected = "home"
-    settingCollapsed bool
+    settingState = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
+    settingSelected = ui.NewSignal("home")
+    settingCollapsed = ui.NewSignal(false)
 )
 
 var settingMenu = []ui.MenuItem{
@@ -40,16 +40,16 @@ var settingMenu = []ui.MenuItem{
 }
 
 func settingDrawerPage(c *ui.Context) {
-    ui.ProSettingsProvider(c, &settingState, func() {
+    ui.ProSettingsProvider(c, settingState, func() {
         cfg := ui.ProLayoutConfig{
             Title: "TanGo Admin", Menu: settingMenu,
-            Selected: &settingSelected, Collapsed: &settingCollapsed,
+            Selected: settingSelected, Collapsed: settingCollapsed,
         }
-        settingState.Apply(&cfg)
+        settingState.Get(c).Apply(&cfg)
         ui.ProLayout(c, cfg, func() {
             ui.Text(c, "页面内容")
         })
-        ui.SettingDrawer(c, &settingState).Show()
+        ui.SettingDrawer(c, settingState).Show()
     })
 }
 ```
@@ -60,7 +60,7 @@ func settingDrawerPage(c *ui.Context) {
 
 ### 绑定外部打开状态
 
-`Open(&open)` 将抽屉的打开状态交给页面变量；配合 `NoTrigger` 可隐藏默认浮动按钮，从顶栏或其他入口打开。
+`Open(open)` 将抽屉的打开状态交给页面变量；配合 `NoTrigger` 可隐藏默认浮动按钮，从顶栏或其他入口打开。
 
 ```go
 import (
@@ -69,15 +69,15 @@ import (
 )
 
 var (
-    settingOpen  bool
-    settingPrefs = ui.DefaultProSettings()
+    settingOpen = ui.NewSignal[bool](false)
+    settingPrefs = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
 )
 
 func settingExternalTriggerPage(c *ui.Context) {
     if ui.Button(c, "页面设置").Icon(icon.Setting).Clicked() {
-        settingOpen = true
+        settingOpen.Set(true)
     }
-    drawer := ui.SettingDrawer(c, &settingPrefs).Open(&settingOpen).NoTrigger()
+    drawer := ui.SettingDrawer(c, settingPrefs).Open(settingOpen).NoTrigger()
     if drawer.Show().Changed() {
         ui.Message(c, "success", "设置已更新")
     }
@@ -92,21 +92,21 @@ func settingExternalTriggerPage(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    appliedSettings = ui.DefaultProSettings()
-    appliedSelected = "dashboard"
+    appliedSettings = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
+    appliedSelected = ui.NewSignal("dashboard")
 )
 
 func settingApplyPage(c *ui.Context) {
-    ui.ProSettingsProvider(c, &appliedSettings, func() {
+    ui.ProSettingsProvider(c, appliedSettings, func() {
         cfg := ui.ProLayoutConfig{
-            Title: "TanGo Pro", Selected: &appliedSelected,
+            Title: "TanGo Pro", Selected: appliedSelected,
             Menu: []ui.MenuItem{{Key: "dashboard", Label: "仪表盘"}},
         }
-        appliedSettings.Apply(&cfg)
+        appliedSettings.Get(c).Apply(&cfg)
         ui.ProLayout(c, cfg, func() {
-            ui.Text(c, "layout="+appliedSettings.Layout+" width="+appliedSettings.ContentWidth)
+            ui.Text(c, "layout="+appliedSettings.Get(c).Layout+" width="+appliedSettings.Get(c).ContentWidth)
         })
-        ui.SettingDrawer(c, &appliedSettings).Show()
+        ui.SettingDrawer(c, appliedSettings).Show()
     })
 }
 ```
@@ -121,12 +121,12 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var customColorSettings = ui.DefaultProSettings()
+var customColorSettings = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
 
 func settingColorsPage(c *ui.Context) {
-    ui.ProSettingsProvider(c, &customColorSettings, func() {
+    ui.ProSettingsProvider(c, customColorSettings, func() {
         ui.Text(c, "自定义主题色板")
-        ui.SettingDrawer(c, &customColorSettings).Colors([]theme.Color{
+        ui.SettingDrawer(c, customColorSettings).Colors([]theme.Color{
             theme.Hex("#1677ff"),
             theme.Hex("#13c2c2"),
             theme.Hex("#722ed1"),
@@ -142,14 +142,14 @@ func settingColorsPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var limitedSettings = ui.DefaultProSettings()
+var limitedSettings = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
 
 func settingSectionsPage(c *ui.Context) {
     ui.ConfigProvider(c).Defaults("SettingDrawer", ui.Props{
         "hideColors": true,
         "hideOther":  true,
     }).Body(func() {
-        ui.SettingDrawer(c, &limitedSettings).Show()
+        ui.SettingDrawer(c, limitedSettings).Show()
     })
 }
 ```
@@ -163,10 +163,10 @@ func settingSectionsPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var persistedSettings = ui.DefaultProSettings()
+var persistedSettings = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
 
 func settingChangePage(c *ui.Context) {
-    drawer := ui.SettingDrawer(c, &persistedSettings).Show()
+    drawer := ui.SettingDrawer(c, persistedSettings).Show()
     if drawer.Changed() {
         // 在这里调用应用自己的持久化服务。
         ui.Text(c, "设置已改变").Secondary()

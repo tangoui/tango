@@ -85,11 +85,11 @@ func codeHeight(c *ui.Context, bigSource string) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var wrapLong bool
+var wrapLong = ui.NewSignal[bool](false)
 
 func codeWrap(c *ui.Context, src string) {
-    ui.Toggle(c, "自动换行", &wrapLong)
-    ui.CodeBlock(c, src).Lang("json").Wrap(wrapLong).MaxHeight(240)
+    ui.Toggle(c, "自动换行", wrapLong)
+    ui.CodeBlock(c, src).Lang("json").Wrap(wrapLong.Get(c)).MaxHeight(240)
 }
 ```
 
@@ -103,14 +103,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var copyCount int
+var copyCount = ui.NewSignal[int](0)
 
 func codeCopy(c *ui.Context) {
     cb := ui.CodeBlock(c, "go install github.com/tangoui/tango/cmd/tan@latest").Lang("sh").Title("安装")
     if cb.Copied() {
-        copyCount++
+        copyCount.Set(copyCount.Peek() + 1)
     }
-    ui.Text(c, fmt.Sprintf("点击复制按钮 %d 次；当前选中：%q", copyCount, cb.Selection()))
+    ui.Text(c, fmt.Sprintf("点击复制按钮 %d 次；当前选中：%q", copyCount.Get(c), cb.Selection()))
 }
 ```
 

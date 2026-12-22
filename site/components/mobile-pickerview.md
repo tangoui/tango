@@ -28,13 +28,13 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var selected = []string{"周三", "下午"}
+var selected = ui.NewSignal[[]string]([]string{"周三", "下午"})
 
 func page(c *ui.Context) {
     mobile.PickerView(c, [][]ui.Option{
         ui.Opts("周一", "周二", "周三", "周四", "周五"),
         ui.Opts("上午", "下午", "晚上"),
-    }, &selected).Visible(5).Show()
+    }, selected).Visible(5).Show()
 }
 ```
 
@@ -44,8 +44,9 @@ func page(c *ui.Context) {
 
 `CascaderOption` 用 `Children` 描述层级，绑定值按当前路径保存。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var area = []string{"zj", "hz", "bj"}
+var area = ui.NewSignal[[]string]([]string{"zj", "hz", "bj"})
 
 func cascade(c *ui.Context) {
     options := []ui.CascaderOption{
@@ -55,7 +56,7 @@ func cascade(c *ui.Context) {
             }},
         }},
     }
-    mobile.CascadePickerView(c, options, &area).Show()
+    mobile.CascadePickerView(c, options, area).Show()
 }
 ```
 
@@ -63,13 +64,14 @@ func cascade(c *ui.Context) {
 
 `DatePickerView` 直接绑定 `time.Time`，精度从年到分钟由 `DatePrecision` 指定。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 import "time"
 
-var date = time.Date(2026, 11, 12, 9, 30, 0, 0, time.UTC)
+var date = ui.NewSignal[time.Time](time.Date(2026, 11, 12, 9, 30, 0, 0, time.UTC))
 
 func datePicker(c *ui.Context) {
-    mobile.DatePickerView(c, &date, mobile.PrecisionDay).Visible(5).Show()
+    mobile.DatePickerView(c, date, mobile.PrecisionDay).Visible(5).Show()
 }
 ```
 
@@ -77,14 +79,15 @@ func datePicker(c *ui.Context) {
 
 `Picker` 是带工具栏的底部 Popup；绑定值只有在确认后才更新。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var pickerOpen bool
-var week = []string{"周三", "下午"}
+var pickerOpen = ui.NewSignal[bool](false)
+var week = ui.NewSignal[[]string]([]string{"周三", "下午"})
 
 func confirmed(c *ui.Context) {
-    p := mobile.Picker(c, &pickerOpen, "选择时间").Columns([][]ui.Option{
+    p := mobile.Picker(c, pickerOpen, "选择时间").Columns([][]ui.Option{
         ui.Opts("周一", "周二", "周三"), ui.Opts("上午", "下午"),
-    }, &week).Show()
+    }, week).Show()
     if p.Confirmed() {
         // week 已经是确认后的值
     }
@@ -98,9 +101,11 @@ func confirmed(c *ui.Context) {
 
 `Changed` 只在当前帧有新选择时为真；可为整列或每列设置标签。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 func accessible(c *ui.Context) {
-    w := mobile.PickerView(c, [][]ui.Option{ui.Opts("A", "B")}, &selected).
+    w := mobile.PickerView(c, [][]ui.Option{ui.Opts("A", "B")}, selected).
         A11yLabel("工作日").A11yLabels("日期").Show()
     if w.Changed() {
         // 根据 selected 更新预览
@@ -110,7 +115,7 @@ func accessible(c *ui.Context) {
 
 ## 注意事项
 
-选择值切片和日期指针要放在稳定状态中；`PickerView` 的值会在滚轮变化时更新，而 `Picker` 的值在确认前保持原值。级联路径中的 Value 必须唯一且与选项树一致。滚轮可见项用 `Visible` 控制，选项很多时应限制数量或改用搜索。为多列提供有意义的 `A11yLabels`，确保键盘和屏幕阅读器能区分列。
+选择值切片和日期由稳定的信号持有；`PickerView` 的值会在滚轮变化时更新，而 `Picker` 的值在确认前保持原值。级联路径中的 Value 必须唯一且与选项树一致。滚轮可见项用 `Visible` 控制，选项很多时应限制数量或改用搜索。为多列提供有意义的 `A11yLabels`，确保键盘和屏幕阅读器能区分列。
 
 ## 示例代码
 

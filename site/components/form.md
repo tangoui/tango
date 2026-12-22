@@ -26,16 +26,19 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var user, email string
+var (
+    user = ui.NewSignal[string]("")
+    email = ui.NewSignal[string]("")
+)
 
 func page(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(90)
 	f.Body(func() {
-		f.Item("用户名").Rules(&user, ui.Required("请输入用户名"), ui.MinLen(3, "至少 3 个字符")).Body(func() {
-			ui.Input(c, &user).Placeholder("请输入用户名")
+		f.Item("用户名").Rules(user, ui.Required("请输入用户名"), ui.MinLen(3, "至少 3 个字符")).Body(func() {
+			ui.Input(c, user).Placeholder("请输入用户名")
 		})
-		f.Item("邮箱").Rules(&email, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
-			ui.Input(c, &email).Placeholder("name@example.com")
+		f.Item("邮箱").Rules(email, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
+			ui.Input(c, email).Placeholder("name@example.com")
 		})
 		f.Item("").NoLabel().Body(func() {
 			ui.Row(c, func() {
@@ -49,12 +52,12 @@ func page(c *ui.Context) {
 		})
 	})
 	if f.Finished() {
-		ui.Message(c, "success", "提交成功："+user)
+		ui.Message(c, "success", "提交成功："+user.Get(c))
 	}
 }
 ```
 
-`ui.Form(c)` 创建表单，`f.Item(label)` 创建一个带标签的表单项，`Body` 里放真正的输入控件。`Rules(&值, 规则...)` 把校验规则绑定到这个值上：值变化后自动校验，错误信息显示在控件下方。表单本身不保存业务数据——数据就是你声明的变量，表单只保存校验状态。`Submit()` 校验全部表单项，全部通过后 `Finished()` 返回一次 `true`。
+`ui.Form(c)` 创建表单，`f.Item(label)` 创建一个带标签的表单项，`Body` 里放真正的输入控件。`Rules(值, 规则...)` 把校验规则绑定到这个值上：值变化后自动校验，错误信息显示在控件下方。表单本身不保存业务数据——数据就是你声明的变量，表单只保存校验状态。`Submit()` 校验全部表单项，全部通过后 `Finished()` 返回一次 `true`。
 
 ## 常见用法
 
@@ -71,16 +74,19 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var keyword, status string
+var (
+    keyword = ui.NewSignal[string]("")
+    status = ui.NewSignal[string]("")
+)
 
 func page(c *ui.Context) {
 	f := ui.Form(c).Inline().Size(ui.Small)
 	f.Body(func() {
 		f.Item("关键字").Tooltip("按名称或编号模糊匹配").Body(func() {
-			ui.Input(c, &keyword).Width(160)
+			ui.Input(c, keyword).Width(160)
 		})
 		f.Item("状态").Body(func() {
-			ui.Select(c, &status, ui.Opts("全部", "进行中", "已完成")).Width(120)
+			ui.Select(c, status, ui.Opts("全部", "进行中", "已完成")).Width(120)
 		})
 		f.Item("").NoLabel().Body(func() { ui.Button(c, "查询").Primary() })
 	})
@@ -88,7 +94,7 @@ func page(c *ui.Context) {
 	v := ui.Form(c).Vertical().RequiredMark(false)
 	v.Body(func() {
 		v.Item("描述").Extra("不超过 200 字，提交后可在详情页修改").Body(func() {
-			ui.TextArea(c, &keyword).Rows(3)
+			ui.TextArea(c, keyword).Rows(3)
 		})
 	})
 }
@@ -96,9 +102,9 @@ func page(c *ui.Context) {
 
 ### 校验规则
 
-字符串值用 `Rules(&s, ...)`，内置规则：`Required`、`MinLen`、`MaxLen`、`Pattern`（正则）、`Email`、`Match`（与另一个值相同）、`Check`（自定义函数，返回错误信息或空串）。任何规则都可以加 `.Warning()` 变成警告：显示警告色但不阻止提交（对标 antd 的 `warningOnly`）。
+字符串值用 `Rules(s, ...)`，内置规则：`Required`、`MinLen`、`MaxLen`、`Pattern`（正则）、`Email`、`Match`（与另一个值相同）、`Check`（自定义函数，返回错误信息或空串）。任何规则都可以加 `.Warning()` 变成警告：显示警告色但不阻止提交（对标 antd 的 `warningOnly`）。
 
-非字符串值用泛型函数 `ui.RulesOf(item, &v, ...)`，规则有 `RequiredValue`、`MinValue`、`MaxValue`、`RangeValue`、`RequiredItems`、`MinItems`、`MaxItems`、`MustBeTrue`、`CheckValue`。带 `Required` 类规则的项会自动显示必填星号。
+非字符串值用泛型函数 `ui.RulesOf(item, v, ...)`，规则有 `RequiredValue`、`MinValue`、`MaxValue`、`RangeValue`、`RequiredItems`、`MinItems`、`MaxItems`、`MustBeTrue`、`CheckValue`。带 `Required` 类规则的项会自动显示必填星号。
 
 校验时机默认是值变化时（`ValidateOnChange`），可用 `ValidateTrigger` 在表单或单个表单项上改为失焦（`ValidateOnBlur`）或仅提交时（`ValidateOnSubmit`）。
 
@@ -109,32 +115,34 @@ import (
 )
 
 var (
-	nick, phone, mail string
-	age               float64
-	tags              []string
-	agree             bool
+	nick = ui.NewSignal[string]("")
+    phone = ui.NewSignal[string]("")
+    mail = ui.NewSignal[string]("")
+	age = ui.NewSignal[float64](0)
+	tags = ui.NewSignal[[]string](nil)
+	agree = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(100)
 	f.Body(func() {
-		f.Item("昵称").Rules(&nick, ui.MinLen(6, "建议至少 6 个字符").Warning()).Body(func() {
-			ui.Input(c, &nick)
+		f.Item("昵称").Rules(nick, ui.MinLen(6, "建议至少 6 个字符").Warning()).Body(func() {
+			ui.Input(c, nick)
 		})
-		f.Item("手机").Rules(&phone, ui.Required("请输入手机号"), ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
-			ui.Input(c, &phone)
+		f.Item("手机").Rules(phone, ui.Required("请输入手机号"), ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
+			ui.Input(c, phone)
 		})
-		f.Item("邮箱").ValidateTrigger(ui.ValidateOnBlur).Rules(&mail, ui.Email("邮箱格式不正确")).Body(func() {
-			ui.Input(c, &mail)
+		f.Item("邮箱").ValidateTrigger(ui.ValidateOnBlur).Rules(mail, ui.Email("邮箱格式不正确")).Body(func() {
+			ui.Input(c, mail)
 		})
-		ui.RulesOf(f.Item("年龄"), &age, ui.RangeValue(18.0, 60.0, "年龄需在 18–60 之间")).Body(func() {
-			ui.InputNumber(c, &age)
+		ui.RulesOf(f.Item("年龄"), age, ui.RangeValue(18.0, 60.0, "年龄需在 18–60 之间")).Body(func() {
+			ui.InputNumber(c, age)
 		})
-		ui.RulesOf(f.Item("兴趣"), &tags, ui.RequiredItems[string]("至少选择一项")).Body(func() {
-			ui.CheckboxGroup(c, &tags, ui.Opts("阅读", "运动", "音乐"))
+		ui.RulesOf(f.Item("兴趣"), tags, ui.RequiredItems[string]("至少选择一项")).Body(func() {
+			ui.CheckboxGroup(c, tags, ui.Opts("阅读", "运动", "音乐"))
 		})
-		ui.RulesOf(f.Item("协议").NoLabel(), &agree, ui.MustBeTrue("请先同意用户协议")).Body(func() {
-			ui.Checkbox(c, "我已阅读并同意用户协议", &agree)
+		ui.RulesOf(f.Item("协议").NoLabel(), agree, ui.MustBeTrue("请先同意用户协议")).Body(func() {
+			ui.Checkbox(c, "我已阅读并同意用户协议", agree)
 		})
 		f.Item("").NoLabel().Body(func() {
 			ui.Row(c, func() {
@@ -167,12 +175,12 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var account string
+var account = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(90)
 	f.Body(func() {
-		f.Item("用户名").Rules(&account, ui.Required("请输入用户名"), ui.AsyncCheck(func(v string, done func(string)) {
+		f.Item("用户名").Rules(account, ui.Required("请输入用户名"), ui.AsyncCheck(func(v string, done func(string)) {
 			go func() {
 				time.Sleep(300 * time.Millisecond) // 模拟请求
 				if strings.EqualFold(v, "admin") {
@@ -181,7 +189,7 @@ func page(c *ui.Context) {
 				}
 				done("")
 			}()
-		})).Body(func() { ui.Input(c, &account) })
+		})).Body(func() { ui.Input(c, account) })
 		f.Item("").NoLabel().Body(func() {
 			if ui.Button(c, "注册").Primary().Loading(f.Submitting()).Clicked() {
 				f.Submit()
@@ -206,10 +214,12 @@ import (
 )
 
 var (
-	kind             = "person"
-	company          string
-	province, city   string
-	pwd, confirm     string
+	kind = ui.NewSignal[string]("person")
+	company = ui.NewSignal[string]("")
+	province = ui.NewSignal[string]("")
+    city = ui.NewSignal[string]("")
+	pwd = ui.NewSignal[string]("")
+    confirm = ui.NewSignal[string]("")
 	citiesOfProvince = map[string][]ui.Option{
 		"浙江": ui.Opts("杭州", "宁波"),
 		"江苏": ui.Opts("南京", "苏州"),
@@ -219,23 +229,23 @@ var (
 func page(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(100).ScrollToFirstError()
 	f.Body(func() {
-		f.Item("主体类型").Name("kind").RulesFunc(func() string { return kind }).Body(func() {
-			ui.RadioGroup(c, &kind, []ui.Option{{Label: "个人", Value: "person"}, {Label: "企业", Value: "company"}}).Buttons()
+		f.Item("主体类型").Name("kind").RulesFunc(func() string { return kind.Get(c) }).Body(func() {
+			ui.RadioGroup(c, kind, []ui.Option{{Label: "个人", Value: "person"}, {Label: "企业", Value: "company"}}).Buttons()
 		})
 		f.Item("企业名称").Hidden(f.Value("kind") != "company").
-			Rules(&company, ui.Required("请输入企业名称")).Body(func() { ui.Input(c, &company) })
-		f.Item("省份").Name("province").RulesFunc(func() string { return province }).Body(func() {
-			ui.Select(c, &province, ui.Opts("浙江", "江苏"))
+			Rules(company, ui.Required("请输入企业名称")).Body(func() { ui.Input(c, company) })
+		f.Item("省份").Name("province").RulesFunc(func() string { return province.Get(c) }).Body(func() {
+			ui.Select(c, province, ui.Opts("浙江", "江苏"))
 		})
-		f.Item("城市").Dependencies("province").OnDepsChange(func() { city = "" }).
-			Disabled(province == "").Rules(&city, ui.Required("请选择城市")).Body(func() {
-			ui.Select(c, &city, citiesOfProvince[province])
+		f.Item("城市").Dependencies("province").OnDepsChange(func() { city.Set("") }).
+			Disabled(province.Get(c) == "").Rules(city, ui.Required("请选择城市")).Body(func() {
+			ui.Select(c, city, citiesOfProvince[province.Get(c)])
 		})
-		f.Item("密码").Name("pwd").Rules(&pwd, ui.Required("请输入密码"), ui.MinLen(8, "至少 8 位")).Body(func() {
-			ui.Input(c, &pwd).Password()
+		f.Item("密码").Name("pwd").Rules(pwd, ui.Required("请输入密码"), ui.MinLen(8, "至少 8 位")).Body(func() {
+			ui.Input(c, pwd).Password()
 		})
-		f.Item("确认密码").Dependencies("pwd").Rules(&confirm, ui.Match(&pwd, "两次输入的密码不一致")).Body(func() {
-			ui.Input(c, &confirm).Password()
+		f.Item("确认密码").Dependencies("pwd").Rules(confirm, ui.Match(pwd, "两次输入的密码不一致")).Body(func() {
+			ui.Input(c, confirm).Password()
 		})
 	})
 }
@@ -250,21 +260,21 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-type contact struct{ Name, Phone string }
+type contact struct{ Name, Phone *ui.Signal[string] }
 
 var (
-	project  string
-	contacts = []contact{{Name: "曲丽丽", Phone: "13800000000"}}
+	project = ui.NewSignal[string]("")
+	contacts = []contact{{Name: ui.NewSignal("曲丽丽"), Phone: ui.NewSignal("13800000000")}}
 )
 
 func page(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(90)
 	f.Body(func() {
-		f.Item("项目名称").Rules(&project, ui.Required("请输入项目名称")).Body(func() {
-			ui.Input(c, &project)
+		f.Item("项目名称").Rules(project, ui.Required("请输入项目名称")).Body(func() {
+			ui.Input(c, project)
 		})
 		ui.FormList(f, "联系人", &contacts).Min(1).Max(5).AddText("添加联系人").
-			Creator(func() contact { return contact{} }).
+			Creator(func() contact { return contact{Name: ui.NewSignal(""), Phone: ui.NewSignal("")} }).
 			Rule(func(n int) string {
 				if n < 2 {
 					return "至少需要 2 位联系人"
@@ -273,11 +283,11 @@ func page(c *ui.Context) {
 			}).
 			Body(func(row *ui.FormListRow[contact]) {
 				v := row.Value
-				f.Item("姓名").Name(row.Name("name")).Rules(&v.Name, ui.Required("请输入姓名")).Body(func() {
-					ui.Input(c, &v.Name).Width(140)
+				f.Item("姓名").Name(row.Name("name")).Rules(v.Name, ui.Required("请输入姓名")).Body(func() {
+					ui.Input(c, v.Name).Width(140)
 				})
-				f.Item("手机").Name(row.Name("phone")).Rules(&v.Phone, ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
-					ui.Input(c, &v.Phone).Width(160)
+				f.Item("手机").Name(row.Name("phone")).Rules(v.Phone, ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
+					ui.Input(c, v.Phone).Width(160)
 				})
 			})
 		f.Item("").NoLabel().Body(func() {

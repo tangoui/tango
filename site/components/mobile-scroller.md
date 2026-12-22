@@ -44,6 +44,7 @@ func physics() float64 {
 
 拖拽开始前调用 `BeginDrag`，每次手指移动调用 `DragBy`，抬手时把速度交给 `Release`。
 
+<!-- go-imports: github.com/tangoui/tango/ui/mobile time -->
 ```go
 func drag(s *mobile.Scroller, now time.Time) {
     s.BeginDrag()
@@ -56,6 +57,7 @@ func drag(s *mobile.Scroller, now time.Time) {
 
 在页面刷新循环中用同一个时钟持续调用 `Step`，返回 false 时表示已经停止。
 
+<!-- go-imports: github.com/tangoui/tango/ui/mobile time -->
 ```go
 func tick(s *mobile.Scroller, now time.Time) bool {
     return s.Step(now)
@@ -66,6 +68,7 @@ func tick(s *mobile.Scroller, now time.Time) bool {
 
 `NoBounce` 让边缘位置直接夹紧，适合不希望内容越过边界的自定义滚动器。
 
+<!-- go-imports: github.com/tangoui/tango/ui/mobile -->
 ```go
 func clamped() float64 {
     s := mobile.Scroller{Min: 0, Max: 300, Dim: 200, NoBounce: true}
@@ -80,6 +83,7 @@ func clamped() float64 {
 
 `Snap` 表示从 `Min` 开始的吸附间距，适合分页和滚轮；需要明确目标时可调用 `SnapTo`。
 
+<!-- go-imports: github.com/tangoui/tango/ui/mobile time -->
 ```go
 func snapped(s *mobile.Scroller, now time.Time) {
     s.Snap = 48

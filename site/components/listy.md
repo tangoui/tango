@@ -47,12 +47,13 @@ func page(c *ui.Context) {
 
 `Group` 按首次出现的分组顺序生成标题，`Sticky` 把当前分组标题固定在视口顶部。虚拟滚动必须同时设置 `Height`。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
-var groupJump bool
+var groupJump = ui.NewSignal[bool](false)
 
 func groupedList(c *ui.Context) {
     if ui.Button(c, "跳到 G 组").Clicked() {
-        groupJump = true
+        groupJump.Set(true)
     }
     list := ui.Listy(c, 100000, func(i int) {
         ui.Text(c, fmt.Sprintf("用户 #%d", i+1))
@@ -60,9 +61,9 @@ func groupedList(c *ui.Context) {
         func(i int) string { return string(rune('A' + i%26)) },
         func(key string, count int) { ui.Text(c, fmt.Sprintf("%s · %d 人", key, count)) },
     ).Sticky().Virtual().Height(360)
-    if groupJump {
+    if groupJump.Get(c) {
         list.ScrollToGroup("G", ui.AlignTop, 0)
-        groupJump = false
+        groupJump.Set(false)
     }
     list.Show()
 }
@@ -74,6 +75,7 @@ func groupedList(c *ui.Context) {
 
 集合入口 `ListyOf` 按 key 保持可见位置。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 type notice struct {
     ID      string
@@ -98,22 +100,23 @@ func variableRows(c *ui.Context) {
 
 `LoadMore(hasMore, loading)` 加入底部状态。有更多数据且未加载时，滚动到距底部 100px 以内会让 `EndReached()` 返回 `true`。发起请求时马上设置 `loading`，追加数据后设回 `false`。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 var (
-    itemCount   = 30
-    listLoading bool
-    listHasMore = true
+    itemCount = ui.NewSignal[int](30)
+    listLoading = ui.NewSignal[bool](false)
+    listHasMore = ui.NewSignal[bool](true)
 )
 
 func moreRows(c *ui.Context) {
-    list := ui.Listy(c, itemCount, func(i int) {
+    list := ui.Listy(c, itemCount.Get(c), func(i int) {
         ui.Text(c, fmt.Sprintf("通知 %d", i+1))
-    }).Virtual().Height(320).LoadMore(listHasMore, listLoading).Show()
-    if list.EndReached() && !listLoading && listHasMore {
-        listLoading = true
-        itemCount += 30 // 实际应用中在请求完成后更新
-        listLoading = false
-        listHasMore = itemCount < 120
+    }).Virtual().Height(320).LoadMore(listHasMore.Get(c), listLoading.Get(c)).Show()
+    if list.EndReached() && !listLoading.Get(c) && listHasMore.Get(c) {
+        listLoading.Set(true)
+        itemCount.Set(itemCount.Peek() + 30) // 实际应用中在请求完成后更新
+        listLoading.Set(false)
+        listHasMore.Set(itemCount.Get(c) < 120)
     }
 }
 ```
@@ -122,6 +125,8 @@ func moreRows(c *ui.Context) {
 
 `Clicked` 返回本次 `Show` 中点击的条目索引；`ScrollToKey` 需要先用 `RowKey` 建立稳定键，`ScrollTo` 则直接接受像素偏移。对分组列表还可以用 `ScrollToGroup`。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var focusUser = "b"
 
@@ -140,6 +145,7 @@ func navigableList(c *ui.Context) {
 
 数据量大时，用 `ListyOf` 读取带稳定 key 的视图。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var usersByID = ui.NewCollection[string, string]()
 
@@ -157,7 +163,7 @@ Ant Design 风格默认有行分隔线和悬停背景；Element Plus 使用更�
 ## 注意事项
 
 - **调用顺序**：`Group`、`Sticky`、`Virtual`、`Height`、`LoadMore` 等配置要在 `Show` 前调用；`Range`、`Clicked`、`EndReached` 在 `Show` 后读取。
-- **状态放在哪**：数据、加载状态、版本号和跳转目标放在页面变量或 `ui.State` 中。插入、删除或排序时务必提供稳定 `RowKey`。
+- **状态放在哪**：数据、加载状态、版本号和跳转目标放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中。插入、删除或排序时务必提供稳定 `RowKey`。
 - **虚拟化条件**：`Virtual()` 需要 `Height`；没有固定视口时它无法计算可见范围。行高未固定时让组件测量，全部固定时用 `ItemHeight` 提高速度。
 - **性能**：`Range` 的返回区间包含分组标题；`EstimatedItemHeight` 过于偏离真实高度会造成初始滚动位置在测量后修正。
 - **无障碍**：列表及列表项使用列表语义；行内按钮、链接和输入框仍需可访问名称。分组标题会作为标题语义构建。

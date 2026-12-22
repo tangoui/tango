@@ -20,11 +20,11 @@ title: ProDescriptions 高级描述列表
 ```go
 import "github.com/tangoui/tango/ui"
 
-var detail = ui.ProValues{"name": "TradeCode 99", "amount": 12800.5}
+var detail = ui.NewSignal[ui.ProValues](ui.ProValues{"name": "TradeCode 99", "amount": 12800.5})
 
 func page(c *ui.Context) {
     items := []ui.ProDescItem{{Key: "name", Label: "名称"}, {Key: "amount", Label: "金额", ValueType: ui.ValueMoney}}
-    ui.ProDescriptions(c, items).Title("规则详情").Column(2).Bordered().DataSource(&detail).Show()
+    ui.ProDescriptions(c, items).Title("规则详情").Column(2).Bordered().DataSource(detail).Show()
 }
 ```
 
@@ -32,6 +32,7 @@ func page(c *ui.Context) {
 
 ### 远程数据
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func remote(c *ui.Context, items []ui.ProDescItem) {
     ui.ProDescriptions(c, items).Request(func() (map[string]any, error) {
@@ -42,6 +43,7 @@ func remote(c *ui.Context, items []ui.ProDescItem) {
 
 ### 行内编辑
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func editable(c *ui.Context, items []ui.ProDescItem) {
     ui.ProDescriptions(c, items).Editable(func(key string, v any, all ui.ProValues, done func(error)) {
@@ -52,6 +54,7 @@ func editable(c *ui.Context, items []ui.ProDescItem) {
 
 ### 布局和尺寸
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func vertical(c *ui.Context, items []ui.ProDescItem) {
     ui.ProDescriptions(c, items).Column(3).Size(ui.Middle).Vertical().Show()

@@ -26,7 +26,7 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var commandPicked string
+var commandPicked = ui.NewSignal[string]("")
 
 func commandPage(c *ui.Context) {
     items := []ui.CommandItem{
@@ -36,9 +36,9 @@ func commandPage(c *ui.Context) {
     }
     palette := ui.Command(c, items).Layout(layout.W(360))
     if item, ok := palette.Selected(); ok {
-        commandPicked = item.Value
+        commandPicked.Set(item.Value)
     }
-    ui.Text(c, "已选择："+commandPicked)
+    ui.Text(c, "已选择："+commandPicked.Get(c))
 }
 ```
 

@@ -32,6 +32,7 @@ func page(c *ui.Context) {
 
 ### 交替布局
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func alternate(c *ui.Context, items []ui.TimelineItem) {
     ui.Timeline(c, items).Mode("alternate").Reverse().Show()
@@ -40,6 +41,7 @@ func alternate(c *ui.Context, items []ui.TimelineItem) {
 
 ### 横向时间轴
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func horizontal(c *ui.Context) {
     ui.Timeline(c, []ui.TimelineItem{{Content: "开始"}, {Content: "完成"}}).Horizontal().Show()
@@ -50,6 +52,7 @@ func horizontal(c *ui.Context) {
 
 `Body` 或 `Dot` 可构建自定义内容，`Pending` 在末尾追加旋转中的节点。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func pending(c *ui.Context) {
     ui.Timeline(c, []ui.TimelineItem{{Content: "已完成"}}).Pending("下一步处理中").Show()

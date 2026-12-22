@@ -40,14 +40,14 @@ func headerPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var headerPageName = "detail"
+var headerPageName = ui.NewSignal[string]("detail")
 
 func backHeaderPage(c *ui.Context) {
     header := ui.PageHeader(c, "详情").Back().Show()
     if header.BackClicked() {
-        headerPageName = "list"
+        headerPageName.Set("list")
     }
-    ui.Text(c, "当前页面："+headerPageName)
+    ui.Text(c, "当前页面："+headerPageName.Get(c))
 }
 ```
 
@@ -99,19 +99,19 @@ func fullHeaderPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var headerTab = "detail"
+var headerTab = ui.NewSignal[string]("detail")
 
 func tabsHeaderPage(c *ui.Context) {
     header := ui.PageHeader(c, "订单").
         Breadcrumb("首页", "订单").
         Footer(func() {
-            ui.Tabs(c, &headerTab, []ui.TabItem{
+            ui.Tabs(c, headerTab, []ui.TabItem{
                 {Key: "detail", Label: "详情"},
                 {Key: "log", Label: "操作日志"},
             }).Show()
         }).Show()
     if index := header.CrumbClicked(); index == 0 {
-        headerTab = "detail"
+        headerTab.Set("detail")
     }
 }
 ```

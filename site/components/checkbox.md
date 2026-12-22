@@ -27,21 +27,21 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var agree bool
+var agree = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-	ui.Checkbox(c, "我已阅读并同意用户协议", &agree)
-	ui.Button(c, "注册").Primary().Disabled(!agree)
+	ui.Checkbox(c, "我已阅读并同意用户协议", agree)
+	ui.Button(c, "注册").Primary().Disabled(!agree.Get(c))
 }
 ```
 
-`Checkbox` 绑定一个 `*bool`，点击标签或方框都会切换；`Changed()` 报告本帧是否发生切换。
+`Checkbox` 绑定一个 `*ui.Signal[bool]`，点击标签或方框都会切换；`Changed()` 报告本帧是否发生切换。
 
 ## 常见用法
 
 ### 多选框组
 
-`CheckboxGroup` 把选中项的 `Value` 绑定到 `*[]string`。选项用 `[]ui.Option` 描述（`Label` 显示、`Value` 存储、`Disabled` 单项禁用），`ui.Opts` 可以从字符串快速生成值与标签相同的选项。
+`CheckboxGroup` 把选中项的 `Value` 绑定到 `*ui.Signal[[]string]`。选项用 `[]ui.Option` 描述（`Label` 显示、`Value` 存储、`Disabled` 单项禁用），`ui.Opts` 可以从字符串快速生成值与标签相同的选项。
 
 ```go
 import (
@@ -50,7 +50,7 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var langs = []string{"go"}
+var langs = ui.NewSignal[[]string]([]string{"go"})
 
 func page(c *ui.Context) {
 	opts := []ui.Option{
@@ -59,8 +59,8 @@ func page(c *ui.Context) {
 		{Label: "TypeScript", Value: "ts"},
 		{Label: "Swift（暂不支持）", Value: "swift", Disabled: true},
 	}
-	if ui.CheckboxGroup(c, &langs, opts).A11yLabel("语言").Changed() {
-		ui.Message(c, "info", "已选："+strings.Join(langs, ", "))
+	if ui.CheckboxGroup(c, langs, opts).A11yLabel("语言").Changed() {
+		ui.Message(c, "info", "已选："+strings.Join(langs.Get(c), ", "))
 	}
 }
 ```
@@ -74,10 +74,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var fruits = []string{"苹果"}
+var fruits = ui.NewSignal[[]string]([]string{"苹果"})
 
 func page(c *ui.Context) {
-	ui.CheckAll(c, &fruits, []ui.Option{
+	ui.CheckAll(c, fruits, []ui.Option{
 		{Label: "苹果", Value: "苹果"},
 		{Label: "香蕉", Value: "香蕉"},
 		{Label: "橙子", Value: "橙子"},
@@ -86,7 +86,7 @@ func page(c *ui.Context) {
 }
 ```
 
-需要自己摆放“全选”时，用单个 `Checkbox` 加 `Indeterminate` 自行实现：
+需要独立显示“全选”时，`CheckAll` 和 `CheckboxGroup` 共享选择信号，半选状态由 `CheckAll` 计算。
 
 ```go
 import (
@@ -95,20 +95,12 @@ import (
 
 var (
 	all     = ui.Opts("北京", "上海", "广州")
-	checked []string
+	checked = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	full := len(checked) == len(all)
-	if ui.Checkbox(c, "全部城市", &full).Indeterminate(len(checked) > 0 && !full).Changed() {
-		checked = checked[:0]
-		if full {
-			for _, o := range all {
-				checked = append(checked, o.Value)
-			}
-		}
-	}
-	ui.CheckboxGroup(c, &checked, all).A11yLabel("城市")
+	ui.CheckAll(c, checked, all)
+	ui.CheckboxGroup(c, checked, all).A11yLabel("城市")
 }
 ```
 
@@ -121,10 +113,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var picks = []string{"Go"}
+var picks = ui.NewSignal[[]string]([]string{"Go"})
 
 func page(c *ui.Context) {
-	ui.CheckboxGroup(c, &picks, ui.Opts("Go", "Rust", "Zig", "C")).Min(1).Max(2).A11yLabel("语言（1–2 项）")
+	ui.CheckboxGroup(c, picks, ui.Opts("Go", "Rust", "Zig", "C")).Min(1).Max(2).A11yLabel("语言（1–2 项）")
 }
 ```
 
@@ -138,14 +130,14 @@ import (
 )
 
 var (
-	bordered bool
-	cities   = []string{"上海"}
+	bordered = ui.NewSignal[bool](false)
+	cities = ui.NewSignal[[]string]([]string{"上海"})
 )
 
 func page(c *ui.Context) {
-	ui.Checkbox(c, "带边框", &bordered).Border()
-	ui.CheckboxGroup(c, &cities, ui.Opts("北京", "上海", "广州", "深圳")).Buttons().A11yLabel("城市")
-	ui.CheckboxGroup(c, &cities, ui.Opts("北京", "上海", "广州")).Border().Size(ui.Small).A11yLabel("城市（小号）")
+	ui.Checkbox(c, "带边框", bordered).Border()
+	ui.CheckboxGroup(c, cities, ui.Opts("北京", "上海", "广州", "深圳")).Buttons().A11yLabel("城市")
+	ui.CheckboxGroup(c, cities, ui.Opts("北京", "上海", "广州")).Border().Size(ui.Small).A11yLabel("城市（小号）")
 }
 ```
 
@@ -158,7 +150,7 @@ func page(c *ui.Context) {
 ## 注意事项
 
 - **状态**：勾选状态就是你绑定的 `bool` / `[]string`，组件不另存副本；在代码中修改它们，下一帧界面就会更新。
-- **表单校验**：放进 [Form](/components/form) 时，单个多选框用 `ui.RulesOf(item, &agree, ui.MustBeTrue("..."))`，多选框组用 `ui.RulesOf` 配合 `ui.RequiredItems[string]`、`MinItems`、`MaxItems` 规则；在出错的表单项里方框自动显示错误色，也可以用 `Status("error")` 手动设置。
+- **表单校验**：放进 [Form](/components/form) 时，单个多选框用 `ui.RulesOf(item, agree, ui.MustBeTrue("..."))`，多选框组用 `ui.RulesOf` 配合 `ui.RequiredItems[string]`、`MinItems`、`MaxItems` 规则；在出错的表单项里方框自动显示错误色，也可以用 `Status("error")` 手动设置。
 - **无障碍**：Tab 聚焦，空格切换。没有可见标签的多选框（例如表格行选择）用 `A11yLabel` 设置名称；多选框组用 `A11yLabel` 命名整组（在表单项里默认使用表单项标签）。
 - **大量选项**：一屏放不下的选项请改用多选 Select 或 [Transfer 穿梭框](/components/transfer)。
 

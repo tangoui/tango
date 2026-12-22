@@ -22,10 +22,10 @@ title: Checkbox 全选 / 半选
 ```go
 import "github.com/tangoui/tango/ui"
 
-var fruits = []string{"苹果"}
+var fruits = ui.NewSignal[[]string]([]string{"苹果"})
 
 func page(c *ui.Context) {
-    ui.CheckAll(c, &fruits, []ui.Option{
+    ui.CheckAll(c, fruits, []ui.Option{
         {Label: "苹果", Value: "苹果"},
         {Label: "香蕉", Value: "香蕉"},
         {Label: "橙子", Value: "橙子"},
@@ -48,12 +48,12 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var selectedFiles []string
+var selectedFiles = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
-    w := ui.CheckAll(c, &selectedFiles, ui.Opts("报告.pdf", "数据.csv", "图片.png"))
+    w := ui.CheckAll(c, selectedFiles, ui.Opts("报告.pdf", "数据.csv", "图片.png"))
     if w.Changed() {
-        ui.Text(c, "已选："+strings.Join(selectedFiles, "、"))
+        ui.Text(c, "已选："+strings.Join(selectedFiles.Get(c), "、"))
     }
 }
 ```
@@ -65,10 +65,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var permissions = []string{"read", "audit"}
+var permissions = ui.NewSignal[[]string]([]string{"read", "audit"})
 
 func page(c *ui.Context) {
-    ui.CheckAll(c, &permissions, []ui.Option{
+    ui.CheckAll(c, permissions, []ui.Option{
         {Label: "读取", Value: "read"},
         {Label: "写入", Value: "write"},
         {Label: "审计（只读）", Value: "audit", Disabled: true},
@@ -84,7 +84,7 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    selectedLanguages []string
+    selectedLanguages = ui.NewSignal[[]string](nil)
     languageOptions = []ui.Option{
         {Label: "Go 语言", Value: "go"},
         {Label: "Rust 语言", Value: "rust"},
@@ -93,7 +93,7 @@ var (
 )
 
 func page(c *ui.Context) {
-    ui.CheckAll(c, &selectedLanguages, languageOptions)
+    ui.CheckAll(c, selectedLanguages, languageOptions)
 }
 ```
 
@@ -104,13 +104,13 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var choices []string
+var choices = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
     f := ui.Form(c)
     f.Body(func() {
         f.Item("可见范围").Body(func() {
-            ui.CheckAll(c, &choices, ui.Opts("团队", "组织", "公开"))
+            ui.CheckAll(c, choices, ui.Opts("团队", "组织", "公开"))
         })
     })
 }
@@ -124,7 +124,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：`selected` 是唯一的选择来源；全选框本身没有单独的 `bool` 变量。把切片放在页面函数外或 `ui.State` 中。
+- **状态**：`selected` 是唯一的选择来源；全选框本身没有单独的 `bool` 变量。把切片放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中。
 - **禁用项**：全选只操作未禁用选项，未知值和禁用项会保留；不要在业务代码中用“选项总数”简单覆盖切片。
 - **无障碍**：Tab 聚焦，空格切换；给没有清晰上下文的 `CheckAll` 放进带标签的 `FormItem`，或通过外围表单标签说明选择范围。
 - **数量**：选项数量很大时，逐项复选框会构建大量节点，应改用多选选择器或 Transfer。

@@ -20,7 +20,7 @@ gallery 的 `SiderTrigger` 场景展示底部折叠触发器、`Breakpoint` 响�
 
 ## 基本用法
 
-折叠状态由调用方持有的 bool 指针提供；侧栏中的菜单也使用同一个值设置 `Collapsed`。
+折叠状态由调用方持有的 `*ui.Signal[bool]` 提供；侧栏中的菜单也使用同一个值设置 `Collapsed`。
 
 ```go
 import (
@@ -30,8 +30,8 @@ import (
 )
 
 var (
-    siderCollapsed bool
-    siderSelected  = "home"
+    siderCollapsed = ui.NewSignal[bool](false)
+    siderSelected = ui.NewSignal[string]("home")
 )
 
 var siderItems = []ui.MenuItem{
@@ -41,11 +41,11 @@ var siderItems = []ui.MenuItem{
 
 func collapsibleSiderPage(c *ui.Context) {
     ui.Layout(c, func() {
-        ui.CollapsibleSider(c, 200, &siderCollapsed).Body(func() {
-            ui.Menu(c, siderItems, &siderSelected).Dark().Collapsed(siderCollapsed).Show()
+        ui.CollapsibleSider(c, 200, siderCollapsed).Body(func() {
+            ui.Menu(c, siderItems, siderSelected).Dark().Collapsed(siderCollapsed.Get(c)).Show()
         })
         ui.Content(c, func() {
-            ui.Text(c, "当前页面："+siderSelected)
+            ui.Text(c, "当前页面："+siderSelected.Get(c))
         }, layout.Pad(24))
     })
 }
@@ -65,10 +65,10 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var responsiveCollapsed bool
+var responsiveCollapsed = ui.NewSignal[bool](false)
 
 func siderBreakpointPage(c *ui.Context) {
-    sider := ui.CollapsibleSider(c, 220, &responsiveCollapsed).Breakpoint(ui.MD)
+    sider := ui.CollapsibleSider(c, 220, responsiveCollapsed).Breakpoint(ui.MD)
     sider.Body(func() { ui.Text(c, "导航") })
     ui.Content(c, func() {
         if sider.Broken() {
@@ -93,19 +93,19 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var topCollapsed bool
+var topCollapsed = ui.NewSignal[bool](false)
 
 func siderHeaderTriggerPage(c *ui.Context) {
-    sider := ui.CollapsibleSider(c, 220, &topCollapsed).Breakpoint(ui.LG).NoTrigger()
+    sider := ui.CollapsibleSider(c, 220, topCollapsed).Breakpoint(ui.LG).NoTrigger()
     sider.Body(func() { ui.Text(c, "菜单") })
     ui.Layout(c, func() {
         ui.Header(c, func() {
             glyph := icon.MenuFold
-            if topCollapsed {
+            if topCollapsed.Get(c) {
                 glyph = icon.MenuUnfold
             }
             if ui.Button(c, "").Text().Icon(glyph).A11yLabel("切换侧栏").Clicked() {
-                topCollapsed = !topCollapsed
+                topCollapsed.Set(!topCollapsed.Get(c))
             }
         }, layout.Pad(0))
         ui.Content(c, func() { ui.Text(c, "页面内容") }, layout.Pad(24))
@@ -120,10 +120,10 @@ func siderHeaderTriggerPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var lightCollapsed bool
+var lightCollapsed = ui.NewSignal[bool](false)
 
 func siderAppearancePage(c *ui.Context) {
-    ui.CollapsibleSider(c, 240, &lightCollapsed).
+    ui.CollapsibleSider(c, 240, lightCollapsed).
         Light().CollapsedWidth(56).ReverseArrow().Body(func() {
             ui.Text(c, "亮色导航")
         })
@@ -140,13 +140,13 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var proCollapsed bool
-var proSelected = "dashboard"
+var proCollapsed = ui.NewSignal(false)
+var proSelected = ui.NewSignal("dashboard")
 var proMenu = []ui.MenuItem{{Key: "dashboard", Label: "仪表盘", Icon: icon.Dashboard}}
 
 func siderProLayoutPage(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
-        Title: "TanGo Admin", Menu: proMenu, Selected: &proSelected, Collapsed: &proCollapsed,
+        Title: "TanGo Admin", Menu: proMenu, Selected: proSelected, Collapsed: proCollapsed,
     }, func() {
         ui.Text(c, "页面内容")
     })

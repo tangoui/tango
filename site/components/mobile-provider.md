@@ -47,6 +47,7 @@ func page(c *ui.Context) {
 
 `Style` 只影响移动组件的令牌和外观，组件调用方式不变。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func vantPage(c *ui.Context) {
     mobile.Provider(c, mobile.Options{Style: mobile.Vant}, func() {
@@ -59,6 +60,7 @@ func vantPage(c *ui.Context) {
 
 `SafeArea` 覆盖当前 Provider 读取到的窗口安全区，适合设备模拟和测试。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 import "github.com/tangoui/tango/ui/geom"
 
@@ -75,6 +77,7 @@ func devicePage(c *ui.Context) {
 
 ConfigProvider 的默认值使用 `mobile.<Component>` 命名空间；显式链式方法优先于默认值。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func defaultsPage(c *ui.Context) {
     ui.ConfigProvider(c).
@@ -91,6 +94,7 @@ func defaultsPage(c *ui.Context) {
 
 `ThemeOf` 返回当前 Provider 的移动主题，可用于自定义内容而不硬编码颜色。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func customPage(c *ui.Context) {
     mobile.Provider(c, mobile.Options{}, func() {

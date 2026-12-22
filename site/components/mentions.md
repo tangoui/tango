@@ -20,11 +20,11 @@ title: Mentions 提及输入
 ```go
 import "github.com/tangoui/tango/ui"
 
-var comment string
+var comment = ui.NewSignal[string]("")
 var users = []ui.Option{{Label: "Alice", Value: "alice"}, {Label: "Bob", Value: "bob"}}
 
 func page(c *ui.Context) {
-    ui.Mentions(c, &comment, users).
+    ui.Mentions(c, comment, users).
         Placeholder("请输入评论，使用 @ 提及").
         Rows(3)
 }
@@ -41,11 +41,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var text string
+var text = ui.NewSignal[string]("")
 var candidates = ui.Opts("alice", "release", "design")
 
 func page(c *ui.Context) {
-    w := ui.Mentions(c, &text, candidates).Prefix("@", "#").Rows(3)
+    w := ui.Mentions(c, text, candidates).Prefix("@", "#").Rows(3)
     if prefix, query, ok := w.Query(); ok {
         _ = prefix
         _ = query
@@ -63,12 +63,12 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var message string
+var message = ui.NewSignal[string]("")
 var people []ui.Option
 var loadingPeople bool
 
 func page(c *ui.Context) {
-    ui.Mentions(c, &message, people).
+    ui.Mentions(c, message, people).
         Remote(func(prefix, query string) { go func() { _ = prefix; _ = query }() }).
         Debounce(250 * time.Millisecond).
         Loading(loadingPeople)
@@ -82,11 +82,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var body string
+var body = ui.NewSignal[string]("")
 var known = map[string]bool{"alice": true}
 
 func page(c *ui.Context) {
-    ui.Mentions(c, &body, ui.Opts("alice", "bob")).WholeCheck(func(prefix, value string) bool {
+    ui.Mentions(c, body, ui.Opts("alice", "bob")).WholeCheck(func(prefix, value string) bool {
         return prefix == "@" && known[value]
     }).AllowClear()
 }
@@ -99,10 +99,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var note string
+var note = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    w := ui.Mentions(c, &note, ui.Opts("alice", "bob")).
+    w := ui.Mentions(c, note, ui.Opts("alice", "bob")).
         Variant(ui.FieldFilled).
         Status("error").
         A11yLabel("评论")
@@ -122,7 +122,7 @@ func page(c *ui.Context) {
 ## 注意事项
 
 - `val` 必须放在稳定状态中；即时模式每帧创建组件是安全的，但不能每帧重新赋值文本。
-- `Remote` 的结果可能乱序，业务层应按查询或请求版本丢弃过期结果。若请求在后台执行，可预先保存 `wake := c.Invalidator()`，交回结果后调用 `wake()` 请求新帧。
+- `Remote` 的结果可能乱序，业务层应按查询或请求版本丢弃过期结果。若请求在后台执行，用 `Runner.Post` 交回结果或直接发布选项信号。
 - 候选多于 100 条时自动虚拟化。`Virtual(false)` 关闭，`Virtual(true)` 强制开启。虚拟列表只构建可见行和键盘高亮行，保留完整的列表尺寸和滚动范围。视口外的候选不在无障碍树里。
 - 本地候选用信号承载切片时可复用匹配结果和标签测宽。原地修改后调用 `Notify()`。远程候选按当前结果测量。
 - Enter 选择候选，↑ / ↓ 导航，Escape 关闭；多行输入中的 Enter 仍用于换行，候选打开时才用于选择。

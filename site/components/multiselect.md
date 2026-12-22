@@ -23,7 +23,7 @@ title: Select 多选（标签折叠）
 ```go
 import "github.com/tangoui/tango/ui"
 
-var cities = []string{"bj", "sh"}
+var cities = ui.NewSignal[[]string]([]string{"bj", "sh"})
 
 var cityOptions = []ui.Option{
     {Label: "北京", Value: "bj"},
@@ -32,12 +32,12 @@ var cityOptions = []ui.Option{
 }
 
 func page(c *ui.Context) {
-    ui.MultiSelect(c, &cities, cityOptions).
+    ui.MultiSelect(c, cities, cityOptions).
         Placeholder("请选择城市").AllowClear().A11yLabel("城市")
 }
 ```
 
-`MultiSelect` 绑定 `*[]string`，保存的是 `Option.Value`，标签显示 `Option.Label`。点击已选标签的关闭按钮可以移除单项，`AllowClear` 可以一次清空。
+`MultiSelect` 绑定 `*ui.Signal[[]string]`，保存的是 `Option.Value`，标签显示 `Option.Label`。点击已选标签的关闭按钮可以移除单项，`AllowClear` 可以一次清空。
 
 ## 常见用法
 
@@ -48,10 +48,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var members = []string{"alice", "bob"}
+var members = ui.NewSignal[[]string]([]string{"alice", "bob"})
 
 func page(c *ui.Context) {
-    ui.MultiSelect(c, &members, ui.Opts("alice", "bob", "carol", "dave")).
+    ui.MultiSelect(c, members, ui.Opts("alice", "bob", "carol", "dave")).
         Searchable().MaxTagCount(1).MaxCount(3).
         Placeholder("选择成员").A11yLabel("成员")
 }
@@ -75,7 +75,7 @@ var roleGroups = []ui.OptionGroup{
 }
 
 func page(c *ui.Context) {
-    ui.MultiSelect(c, &[]string{}, nil).Groups(roleGroups).
+    ui.MultiSelect(c, ui.UseSignal[[]string](c, nil), nil).Groups(roleGroups).
         OptionRender(func(o ui.Option, s ui.OptionState) {
             ui.Text(c, o.Label).Layout(layout.Grow(1))
             if s.Selected {
@@ -94,17 +94,17 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    labels  []string
-    created string
+    labels = ui.NewSignal[[]string](nil)
+    created = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-    w := ui.MultiSelect(c, &labels, ui.Opts("前端", "后端")).
+    w := ui.MultiSelect(c, labels, ui.Opts("前端", "后端")).
         AllowCreate().Placeholder("输入标签并按 Enter")
     if value, ok := w.Created(); ok {
-        created = value
+        created.Set(value)
     }
-    ui.Text(c, "最近创建："+created)
+    ui.Text(c, "最近创建："+created.Get(c))
 }
 ```
 
@@ -119,19 +119,30 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var (
-    remoteMembers []string
-    remoteOptions []ui.Option
-    remoteLoading bool
-)
+var remoteMembers = ui.NewSignal[[]string](nil)
+var remoteOptions = ui.NewSignal[[]ui.Option](nil)
+var remoteLoading = ui.NewSignal(false)
 
-func page(c *ui.Context) {
-    ui.MultiSelect(c, &remoteMembers, remoteOptions).
-        Remote(func(q string) {
-            // 根据 q 请求数据，通过通道把结果交回 UI 线程，再替换 remoteOptions。
-            // 后台请求完成后可调用事先取得的 c.Invalidator() 返回值唤醒 UI。
-        }).Debounce(500 * time.Millisecond).Loading(remoteLoading).
-        Searchable().Placeholder("远程搜索成员")
+func page(runner *ui.Runner, fetch func(string) []ui.Option) func(*ui.Context) {
+    var request int
+    return func(c *ui.Context) {
+        ui.MultiSelect(c, remoteMembers, remoteOptions.Get(c)).
+            Remote(func(q string) {
+                request++
+                id := request
+                remoteLoading.Set(true)
+                go func() {
+                    results := fetch(q)
+                    runner.Post(func() {
+                        if id == request {
+                            remoteOptions.Set(results)
+                            remoteLoading.Set(false)
+                        }
+                    })
+                }()
+            }).Debounce(500 * time.Millisecond).Loading(remoteLoading.Get(c)).
+            Searchable().Placeholder("远程搜索成员")
+    }
 }
 ```
 
@@ -144,11 +155,11 @@ import "github.com/tangoui/tango/ui"
 
 var (
     allOptions []ui.Option
-    selected []string
+    selected = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-    ui.MultiSelect(c, &selected, allOptions).Virtual(true).
+    ui.MultiSelect(c, selected, allOptions).Virtual(true).
         ListHeight(320).A11yLabel("大量选项")
 }
 ```
@@ -161,7 +172,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：把 `[]string` 放在页面函数外或 `ui.State` 中；组件会写入绑定切片，但不会替应用持久化远程选项。
+- **状态**：把 `[]string` 放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；组件会写入绑定切片，但不会替应用持久化远程选项。
 - **性能**：`ListHeight(px)` 限制下拉列表的可见高度。自定义复杂行时避免每次构建都做昂贵计算。
 - **键盘**：打开后方向键移动，Enter 切换选项，Escape 关闭；搜索模式下 Backspace 在搜索词为空时删除最后一个标签。
 - **无障碍**：独立使用时设置 `A11yLabel`，表单中可由 `FormItem` 标签命名；禁用选项不会被选中。

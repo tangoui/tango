@@ -25,18 +25,18 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var result string
+var result = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
 	if ui.Button(c, "删除").Danger().Clicked() {
 		ui.Confirm(c, ui.ConfirmOptions{
 			Title:    "确定要删除这些条目吗？",
 			Content:  "删除后无法恢复，请谨慎操作。",
-			OnOk:     func(*ui.ConfirmRef) { result = "已删除" },
-			OnCancel: func() { result = "已取消" },
+			OnOk:     func(*ui.ConfirmRef) { result.Set("已删除") },
+			OnCancel: func() { result.Set("已取消") },
 		})
 	}
-	ui.Text(c, result).Secondary()
+	ui.Text(c, result.Get(c)).Secondary()
 }
 ```
 
@@ -79,7 +79,7 @@ import (
 
 var (
 	submitted = make(chan string, 1)
-	status    string
+	status = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
@@ -98,10 +98,10 @@ func page(c *ui.Context) {
 	}
 	select {
 	case s := <-submitted:
-		status = s
+		status.Set(s)
 	default:
 	}
-	ui.Text(c, status).Secondary()
+	ui.Text(c, status.Get(c)).Secondary()
 }
 ```
 
@@ -116,7 +116,7 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var leave string
+var leave = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
 	if ui.Button(c, "离开页面").Clicked() {
@@ -124,12 +124,12 @@ func page(c *ui.Context) {
 			Title: "未保存的修改", Content: "离开前是否保存？",
 			OkText: "保存", CancelText: "放弃修改",
 			DistinguishCancelAndClose: true,
-			OnOk:     func(*ui.ConfirmRef) { leave = "已保存" },
-			OnCancel: func() { leave = "放弃修改" },
-			OnClose:  func() { leave = "留在此页" },
+			OnOk:     func(*ui.ConfirmRef) { leave.Set("已保存") },
+			OnCancel: func() { leave.Set("放弃修改") },
+			OnClose:  func() { leave.Set("留在此页") },
 		})
 	}
-	ui.Text(c, leave).Secondary()
+	ui.Text(c, leave.Get(c)).Secondary()
 }
 ```
 
@@ -167,23 +167,23 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var email = "old@example.com"
+var email = ui.NewSignal[string]("old@example.com")
 
 func page(c *ui.Context) {
 	if ui.Button(c, "修改邮箱").Clicked() {
 		ui.Prompt(c, ui.ConfirmOptions{
 			Title: "修改邮箱", Content: "请输入新的邮箱地址",
-			InputValue: email, InputPlaceholder: "name@example.com",
+			InputValue: email.Get(c), InputPlaceholder: "name@example.com",
 			Validate: func(v string) string {
 				if !strings.Contains(v, "@") {
 					return "邮箱格式不正确"
 				}
 				return ""
 			},
-			OnOk: func(d *ui.ConfirmRef) { email = d.Value() },
+			OnOk: func(d *ui.ConfirmRef) { email.Set(d.Value()) },
 		})
 	}
-	ui.Text(c, "当前邮箱："+email).Secondary()
+	ui.Text(c, "当前邮箱："+email.Get(c)).Secondary()
 }
 ```
 

@@ -101,14 +101,14 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var items = []ui.AnchorItem{{Key: "a", Title: "A"}, {Key: "b", Title: "B"}}
-var lastClick string
+var lastClick = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     anchor := ui.Anchor(c, items).Show()
     if key := anchor.Clicked(); key != "" {
-        lastClick = key
+        lastClick.Set(key)
     }
-    ui.Text(c, "当前："+anchor.Active()+"，最近点击："+lastClick)
+    ui.Text(c, "当前："+anchor.Active()+"，最近点击："+lastClick.Get(c))
 }
 ```
 

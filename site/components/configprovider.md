@@ -28,7 +28,7 @@ import "github.com/tangoui/tango/ui"
 func configProviderPage(c *ui.Context) {
     ui.ConfigProvider(c).Size(ui.Small).Body(func() {
         ui.Button(c, "小尺寸按钮").Primary()
-        ui.Input(c, new(string)).Placeholder("小尺寸输入框")
+        ui.Input(c, ui.UseSignal(c, "")).Placeholder("小尺寸输入框")
     })
 }
 ```
@@ -47,7 +47,7 @@ import "github.com/tangoui/tango/ui"
 func configSizePage(c *ui.Context) {
     ui.ConfigProvider(c).Size(ui.Large).Body(func() {
         ui.Button(c, "大号操作")
-        ui.Select(c, new(string), []ui.Option{{Label: "全部", Value: "all"}})
+        ui.Select(c, ui.UseSignal(c, ""), []ui.Option{{Label: "全部", Value: "all"}})
     })
 }
 ```
@@ -61,10 +61,10 @@ import "github.com/tangoui/tango/ui"
 
 func configLocalePage(c *ui.Context) {
     ui.ConfigProvider(c).Locale(ui.ZhCN).Body(func() {
-        ui.Pagination(c, new(int), 85, 10).Show()
+        ui.Pagination(c, ui.UseSignal(c, 1), 85, 10).Show()
     })
     ui.ConfigProvider(c).LocaleCode("en-US").Body(func() {
-        ui.Pagination(c, new(int), 85, 10).Show()
+        ui.Pagination(c, ui.UseSignal(c, 1), 85, 10).Show()
     })
 }
 ```
@@ -139,7 +139,7 @@ func configThemePage(c *ui.Context) {
 ## 注意事项
 
 - **作用域边界**：只有在 `Body` 回调中创建的组件继承 Provider；把组件创建在回调外不会获得该配置。
-- **状态放在哪**：Provider 不保存业务状态。表单值、选中项、展开状态和 locale 选择应放在页面变量或 `ui.State` 中。
+- **状态放在哪**：Provider 不保存业务状态。表单值、选中项、展开状态和 locale 选择应放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中。
 - **嵌套优先级**：内层 Provider 覆盖自己设置的字段，未设置的字段继续继承外层；组件显式方法通常优先于默认属性。
 - **RTL**：方向只影响包裹的子树；物理位置必须固定时，使用组件提供的物理方向选项，不要假设 `Right` 永远位于屏幕右侧。
 - **性能**：Provider 会影响子树的主题计算，应用根部配置应保持稳定；不要为每个单独控件重复创建相同 Provider。

@@ -86,11 +86,11 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var iconQuery string
+var iconQuery = ui.NewSignal[string]("")
 
 func iconSearchPage(c *ui.Context) {
-    ui.Input(c, &iconQuery).Placeholder("搜索图标名").AllowClear()
-    q := strings.ToLower(strings.TrimSpace(iconQuery))
+    ui.Input(c, iconQuery).Placeholder("搜索图标名").AllowClear()
+    q := strings.ToLower(strings.TrimSpace(iconQuery.Get(c)))
     for _, name := range icon.Names() {
         if strings.Contains(strings.ToLower(name), q) {
             ui.Icon(c, icon.ByName(name)).Size(18).A11yLabel(name)
@@ -123,7 +123,7 @@ func iconA11yPage(c *ui.Context) {
 
 ## 注意事项
 
-- **状态放在哪**：Icon 本身没有业务状态；是否显示、当前图标名称和旋转角度应放在页面函数外或 `ui.State` 中。
+- **状态放在哪**：Icon 本身没有业务状态；是否显示、当前图标名称和旋转角度应放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中。
 - **无障碍**：纯装饰图标不要承担唯一信息；纯图标按钮必须设置 `A11yLabel`，并确保外层控件可以通过 Tab 聚焦。
 - **RTL**：方向性图标应使用 TanGo 的方向图标（例如 `icon.Left` / `icon.Right`），不要用普通图形手动翻转；组件会在 RTL 作用域中处理方向。
 - **动画**：加载图标只在确实有进行中工作时使用 `Spin`；长时间持续动画应尊重减少动画设置。

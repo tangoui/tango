@@ -21,11 +21,11 @@ import (
     "fmt"
 )
 
-var level float64 = 35
+var level = ui.NewSignal[float64](35)
 
 func page(c *ui.Context) {
-    ui.Slider(c, &level, 0, 100).Step(1)
-    ui.Text(c, fmt.Sprintf("Value: %.0f", level))
+    ui.Slider(c, level, 0, 100).Step(1)
+    ui.Text(c, fmt.Sprintf("Value: %.0f", level.Get(c)))
 }
 ```
 
@@ -33,7 +33,7 @@ func page(c *ui.Context) {
 
 | 参数 / 方法 | 说明 |
 | --- | --- |
-| `val *float64` | 当前数值，由应用持有 |
+| `val *ui.Signal[float64]` | 当前数值，由应用持有 |
 | `min, max float64` | 允许的数值区间 |
 | `Step(float64)` | 步长 |
 | `Marks(map[float64]string)` | 刻度标签 |
@@ -43,7 +43,7 @@ func page(c *ui.Context) {
 
 ## 使用说明
 
-范围选择使用 ui.SliderRange(c, &lo, &hi, min, max)。键盘方向键可细调数值，精确输入可使用 WithInput。
+范围选择使用 ui.SliderRange(c, lo, hi, min, max)。键盘方向键可细调数值，精确输入可使用 WithInput。
 
 ## 更多场景
 

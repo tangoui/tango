@@ -75,7 +75,7 @@ func page(c *ui.Context) {
 
 ### 受控打开：在卡片里关闭
 
-`Open(&v)` 把打开状态绑定到你的变量上，可以在代码里打开或关闭，例如卡片里的“确定”按钮操作完成后关闭。`OpenChanged()` 报告本帧用户触发的状态变化，`IsOpen()` 返回当前是否打开；这两个方法在 `PopoverW` 上，`Body` 返回的是触发区域的 `*ui.Box`，所以先把 `PopoverW` 存在变量里。
+`Open(v)` 把打开状态绑定到你的变量上，可以在代码里打开或关闭，例如卡片里的“确定”按钮操作完成后关闭。`OpenChanged()` 报告本帧用户触发的状态变化，`IsOpen()` 返回当前是否打开；这两个方法在 `PopoverW` 上，`Body` 返回的是触发区域的 `*ui.Box`，所以先把 `PopoverW` 存在变量里。
 
 ```go
 import (
@@ -85,27 +85,28 @@ import (
 )
 
 var (
-	renameOpen bool
-	name       = "未命名项目"
-	draft      string
+	renameOpen = ui.NewSignal(false)
+	name = ui.NewSignal("未命名项目")
+	draft = ui.NewSignal("")
 )
 
 func page(c *ui.Context) {
-	p := ui.Popover(c).Title("重命名").Trigger("click").Placement("bottomLeft").Open(&renameOpen).Width(260).
+	p := ui.Popover(c).Title("重命名").Trigger("click").Placement("bottomLeft").Open(renameOpen).Width(260).
 		Content(func() {
-			ui.Input(c, &draft).Placeholder("新名称")
+			ui.Input(c, draft).Placeholder("新名称")
 			ui.Row(c, func() {
 				if ui.Button(c, "取消").Small().Clicked() {
-					renameOpen = false
+					renameOpen.Set(false)
 				}
-				if ui.Button(c, "确定").Small().Primary().Clicked() && draft != "" {
-					name, renameOpen = draft, false
+				if ui.Button(c, "确定").Small().Primary().Clicked() && draft.Peek() != "" {
+					name.Set(draft.Peek())
+					renameOpen.Set(false)
 				}
 			}, layout.Gap(8), layout.End(), layout.Margin(geom.Insets{Top: 8}))
 		})
-	p.Body(func() { ui.Button(c, name) })
-	if p.OpenChanged() && renameOpen {
-		draft = name // 每次打开时从当前名称开始编辑
+	p.Body(func() { ui.Button(c, name.Get(c)) })
+	if p.OpenChanged() && renameOpen.Peek() {
+		draft.Set(name.Peek()) // 每次打开时从当前名称开始编辑
 	}
 }
 ```

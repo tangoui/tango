@@ -11,19 +11,19 @@ title: Conversations 会话列表
 
 ## 基本用法
 
-`Conversations` 接收 `[]ui.Conversation`，通过 `*string` 绑定当前选中项的 `Key`。每个会话使用唯一且稳定的非空 `Key`。显式 `Group` 优先，未指定时根据 `Time` 和当前语言显示今天、昨天、过去 7 天、过去 30 天或更早等分组。组件按传入顺序显示会话。
+`Conversations` 接收 `[]ui.Conversation`，通过 `*ui.Signal[string]` 绑定当前选中项的 `Key`。每个会话使用唯一且稳定的非空 `Key`。显式 `Group` 优先，未指定时根据 `Time` 和当前语言显示今天、昨天、过去 7 天、过去 30 天或更早等分组。组件按传入顺序显示会话。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
-var activeConversation = "project"
+var activeConversation = ui.NewSignal[string]("project")
 var conversations = []ui.Conversation{
     {Key: "project", Title: "项目讨论", Group: "工作"},
     {Key: "design", Title: "设计评审", Group: "工作"},
 }
 
 func page(c *ui.Context) {
-    list := ui.Conversations(c, conversations, &activeConversation).
+    list := ui.Conversations(c, conversations, activeConversation).
         Height(320).Virtual().A11yLabel("会话历史")
     if key, title, ok := list.Renamed(); ok {
         for i := range conversations {
@@ -37,8 +37,8 @@ func page(c *ui.Context) {
         for i, conversation := range conversations {
             if conversation.Key == key {
                 conversations = append(conversations[:i], conversations[i+1:]...)
-                if key == activeConversation {
-                    activeConversation = ""
+                if key == activeConversation.Get(c) {
+                    activeConversation.Set("")
                 }
                 break
             }

@@ -24,10 +24,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var files []ui.UploadFile
+var files = ui.NewSignal[[]ui.UploadFile](nil)
 
 func page(c *ui.Context) {
-	ui.Upload(c, &files).
+	ui.Upload(c, files).
 		Action("https://example.com/api/upload").
 		Accept(".pdf,.docx").
 		MaxSize(10 << 20).
@@ -54,12 +54,12 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var attachments []ui.UploadFile
+var attachments = ui.NewSignal[[]ui.UploadFile](nil)
 
 func uploadToStorage(ctx context.Context, name string, data []byte) error { return nil }
 
 func page(c *ui.Context) {
-	ui.Upload(c, &attachments).Multiple().MaxCount(5).
+	ui.Upload(c, attachments).Multiple().MaxCount(5).
 		CustomRequest(func(ctx context.Context, f ui.UploadFile, progress func(float64)) ([]byte, error) {
 			data, err := os.ReadFile(f.Path)
 			if err != nil {
@@ -88,10 +88,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var pending []ui.UploadFile
+var pending = ui.NewSignal[[]ui.UploadFile](nil)
 
 func page(c *ui.Context) {
-	up := ui.Upload(c, &pending).AutoUpload(false).ButtonText("选择文件").Width(360).
+	up := ui.Upload(c, pending).AutoUpload(false).ButtonText("选择文件").Width(360).
 		Action("https://example.com/api/upload")
 	if ui.Button(c, "上传到服务器").Primary().Clicked() {
 		n := up.Submit()
@@ -110,15 +110,15 @@ import (
 )
 
 var (
-	shots   []ui.UploadFile
-	gallery []ui.UploadFile
+	shots = ui.NewSignal[[]ui.UploadFile](nil)
+	gallery = ui.NewSignal[[]ui.UploadFile](nil)
 	preview = -1
 )
 
 func page(c *ui.Context) {
-	ui.Upload(c, &shots).PictureList().Accept("image/*").Width(360)
+	ui.Upload(c, shots).PictureList().Accept("image/*").Width(360)
 
-	up := ui.Upload(c, &gallery).PictureCard().Accept("image/*").MaxCount(8)
+	up := ui.Upload(c, gallery).PictureCard().Accept("image/*").MaxCount(8)
 	if i := up.Previewed(); i >= 0 {
 		preview = i
 	}
@@ -140,10 +140,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var dropped []ui.UploadFile
+var dropped = ui.NewSignal[[]ui.UploadFile](nil)
 
 func page(c *ui.Context) {
-	ui.Upload(c, &dropped).Dragger().Multiple().
+	ui.Upload(c, dropped).Dragger().Multiple().
 		Accept("image/*").MaxSize(1 << 20).
 		BeforeUpload(func(f ui.UploadFile) error {
 			if strings.HasPrefix(f.Name, "tmp") {
@@ -175,12 +175,12 @@ import (
 
 var (
 	app  *tango.App // 应用启动时创建
-	docs []ui.UploadFile
+	docs = ui.NewSignal[[]ui.UploadFile](nil)
 )
 
 func page(c *ui.Context) {
 	ui.ConfigProvider(c).Defaults("Upload", ui.Props{"picker": uihost.FilePicker(app)}).Body(func() {
-		ui.Upload(c, &docs).Multiple()
+		ui.Upload(c, docs).Multiple()
 	})
 }
 ```

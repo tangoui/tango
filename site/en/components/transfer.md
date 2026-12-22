@@ -2,10 +2,17 @@
 
 ## API
 
-| Method | Behavior |
-| --- | --- |
-| `DataVersion(v int) *TransferW` | Enables caching for the item key index, source and target lists, duplicate counts and search matches. |
+Use `TransferOf(c, items, target)` with a keyed item collection or view and a collection of target keys. Publish changes to item keys, labels and disabled state with collection edits. The target collection tracks membership and order.
 
-Change `v` after editing an item's `Key`, `Title` or `Disabled` in place. Changing the item slice identity or length refreshes the item cache. Target keys, target order and search queries refresh their results automatically. Checked keys, the widget's disabled state and custom rendering stay live. `TreeSource` continues to derive items from the current tree.
+```go
+import "github.com/tangoui/tango/ui"
 
-The cache retains the previous item slice until it is replaced or the component state is released. [Full component reference](/components/transfer)
+var items = ui.NewCollection(ui.Entry[string, ui.TransferItem]{Key: "a", Val: ui.TransferItem{Key: "a", Title: "Item A"}})
+var target = ui.NewCollection[string, struct{}]()
+
+func transfer(c *ui.Context) {
+    ui.TransferOf(c, items, target).Titles("Available", "Selected")
+}
+```
+
+[Full component reference](/components/transfer)

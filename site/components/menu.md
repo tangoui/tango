@@ -19,7 +19,7 @@ title: Menu 导航菜单
 
 ## 基本用法
 
-菜单数据是一棵 `[]ui.MenuItem`，选中项绑定到一个 `*string`（菜单项的 `Key`）。点击叶子项时 Menu 会把它的 Key 写回这个变量，页面再根据它决定渲染什么。下面代码放在应用的页面文件中；完整的 `main` 和窗口初始化见 [打开自绘窗口](/guide/ui#打开一个自绘窗口)。
+菜单数据是一棵 `[]ui.MenuItem`，选中项绑定到一个 `*ui.Signal[string]`（菜单项的 `Key`）。点击叶子项时 Menu 会把它的 Key 写回这个变量，页面再根据它决定渲染什么。下面代码放在应用的页面文件中；完整的 `main` 和窗口初始化见 [打开自绘窗口](/guide/ui#打开一个自绘窗口)。
 
 ```go
 import (
@@ -37,13 +37,13 @@ var navItems = []ui.MenuItem{
     {Key: "list", Label: "列表页", Icon: icon.Table},
 }
 
-var selected = "analysis"
+var selected = ui.NewSignal[string]("analysis")
 
 func page(c *ui.Context) {
     ui.Row(c, func() {
-        ui.Menu(c, navItems, &selected).Width(220).Show()
+        ui.Menu(c, navItems, selected).Width(220).Show()
         ui.Column(c, func() {
-            ui.Text(c, "当前页面："+selected)
+            ui.Text(c, "当前页面："+selected.Get(c))
         }, layout.Pad(24), layout.Grow(1))
     }, layout.Grow(1))
 }
@@ -73,10 +73,10 @@ var topItems = []ui.MenuItem{
     {Key: "about", Label: "关于我们", Disabled: true},
 }
 
-var topSel = "home"
+var topSel = ui.NewSignal[string]("home")
 
 func page(c *ui.Context) {
-    ui.Menu(c, topItems, &topSel).Mode(ui.MenuHorizontal).Show()
+    ui.Menu(c, topItems, topSel).Mode(ui.MenuHorizontal).Show()
 }
 ```
 
@@ -113,21 +113,21 @@ var sideItems = []ui.MenuItem{
 }
 
 var (
-    sideSel   = "mail"
-    collapsed bool
+    sideSel = ui.NewSignal[string]("mail")
+    collapsed = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
     ic := icon.MenuFold
-    if collapsed {
+    if collapsed.Get(c) {
         ic = icon.MenuUnfold
     }
     if ui.Button(c, "").Icon(ic).A11yLabel("折叠菜单").Clicked() {
-        collapsed = !collapsed
+        collapsed.Set(!collapsed.Get(c))
     }
     ui.Row(c, func() {
-        ui.Menu(c, sideItems, &sideSel).Width(220).Collapsed(collapsed).Show()
-        ui.Menu(c, sideItems, &sideSel).Mode(ui.MenuVertical).Width(200).Show()
+        ui.Menu(c, sideItems, sideSel).Width(220).Collapsed(collapsed.Get(c)).Show()
+        ui.Menu(c, sideItems, sideSel).Mode(ui.MenuVertical).Width(200).Show()
     }, layout.Gap(40), layout.H(320))
 }
 ```
@@ -136,7 +136,7 @@ func page(c *ui.Context) {
 
 ### 子菜单的展开状态
 
-Menu 默认在内部保留内嵌子菜单的展开状态。调用 `OpenKeys(&keys)` 后则每帧读取 `[]string`，用户展开或收起时写回该切片，`OpenChanged()` 报告本帧的变化。绑定的切片优先于 `DefaultOpen` 和首次按选中项展开的行为。
+Menu 默认在内部保留内嵌子菜单的展开状态。调用 `OpenKeys(keys)` 后则每帧读取 `[]string`，用户展开或收起时写回该切片，`OpenChanged()` 报告本帧的变化。绑定的切片优先于 `DefaultOpen` 和首次按选中项展开的行为。
 
 - `DefaultOpen(keys...)`：首次构建时展开指定子菜单，之后由用户操作决定。
 - 首次构建时，包含当前选中项的顶层子菜单会自动展开。
@@ -164,10 +164,10 @@ var accItems = []ui.MenuItem{
     }},
 }
 
-var accSel = "1-1"
+var accSel = ui.NewSignal[string]("1-1")
 
 func page(c *ui.Context) {
-    ui.Menu(c, accItems, &accSel).Width(256).Accordion().DefaultOpen("nav2").Show()
+    ui.Menu(c, accItems, accSel).Width(256).Accordion().DefaultOpen("nav2").Show()
 }
 ```
 
@@ -203,10 +203,10 @@ var groupItems = []ui.MenuItem{
     {Key: "logout", Label: "退出登录", Danger: true},
 }
 
-var groupSel = "work"
+var groupSel = ui.NewSignal[string]("work")
 
 func page(c *ui.Context) {
-    ui.Menu(c, groupItems, &groupSel).Width(240).Show()
+    ui.Menu(c, groupItems, groupSel).Width(240).Show()
 }
 ```
 
@@ -229,11 +229,11 @@ var darkItems = []ui.MenuItem{
     }},
 }
 
-var darkSel = "recent"
+var darkSel = ui.NewSignal[string]("recent")
 
 func page(c *ui.Context) {
     ui.Column(c, func() {
-        ui.Menu(c, darkItems, &darkSel).Dark().Width(240).Show()
+        ui.Menu(c, darkItems, darkSel).Dark().Width(240).Show()
     }, layout.H(300)).Bg(c.Theme.SiderBg)
 }
 ```
@@ -264,7 +264,7 @@ var routes = []ui.MenuItem{
 }
 
 var (
-    route   = "analysis"
+    route = ui.NewSignal[string]("analysis")
     history []string
 )
 
@@ -273,24 +273,24 @@ var pages = map[string]func(c *ui.Context){
     "monitor":  func(c *ui.Context) { ui.Text(c, "监控页内容") },
     "list": func(c *ui.Context) {
         if ui.Button(c, "查看分析").Clicked() {
-            route = "analysis" // 程序内跳转：改变量即可
+            route.Set("analysis") // 程序内跳转：改变量即可
         }
     },
 }
 
 func page(c *ui.Context) {
     ui.Row(c, func() {
-        m := ui.Menu(c, routes, &route).Width(220).Show()
+        m := ui.Menu(c, routes, route).Width(220).Show()
         if k := m.Clicked(); k != "" {
             history = append(history, k)
         }
         ui.Column(c, func() {
             var crumbs []string
-            for _, it := range ui.MenuPath(routes, route) {
+            for _, it := range ui.MenuPath(routes, route.Get(c)) {
                 crumbs = append(crumbs, it.Label)
             }
             ui.Breadcrumb(c, crumbs...)
-            if render, ok := pages[route]; ok {
+            if render, ok := pages[route.Get(c)]; ok {
                 render(c)
             }
         }, layout.Pad(24), layout.Gap(16), layout.Grow(1))
@@ -320,21 +320,21 @@ import (
 
 var cfgItems = []ui.MenuItem{{Key: "a", Label: "条目 A"}, {Key: "b", Label: "条目 B"}}
 
-var cfgSel = "a"
+var cfgSel = ui.NewSignal[string]("a")
 
 func page(c *ui.Context) {
     ui.ConfigProvider(c).
         Defaults("Menu", ui.Props{"theme": "dark", "accordion": true}).
         Components(theme.Components{Menu: theme.MenuToken{ItemHeight: 36}}).
         Body(func() {
-            ui.Menu(c, cfgItems, &cfgSel).Width(200).Show() // 继承暗色、手风琴和 36px 行高
+            ui.Menu(c, cfgItems, cfgSel).Width(200).Show() // 继承暗色、手风琴和 36px 行高
         })
 }
 ```
 
 ## 注意事项
 
-- **状态放在哪**：选中项由调用方的 `*string` 持有，放在包级变量或页面状态结构里，不要在页面函数里用局部变量（每帧都会被重置）。展开的子菜单、键盘焦点、弹出层由 Menu 内部按自身标识保留；同一位置的菜单如果会被条件分支替换，或同一列表里动态插入了兄弟控件，用 `ui.Key(c, "side-menu", func() { ... })` 包住，保持标识稳定。长时间不构建的菜单，其内部状态会被回收，再次出现时按 `DefaultOpen` 和选中项重新初始化。
+- **状态放在哪**：选中项由调用方的 `*ui.Signal[string]` 持有，放在包级变量或页面状态结构里，不要在页面函数里用局部变量（每帧都会被重置）。展开的子菜单、键盘焦点、弹出层由 Menu 内部按自身标识保留；同一位置的菜单如果会被条件分支替换，或同一列表里动态插入了兄弟控件，用 `ui.Key(c, "side-menu", func() { ... })` 包住，保持标识稳定。长时间不构建的菜单，其内部状态会被回收，再次出现时按 `DefaultOpen` 和选中项重新初始化。
 - **Key 唯一**：所有层级的 `Key` 必须全局唯一，选中、展开、`MenuPath` 都按 Key 查找。分组（`Group`）和分割线不需要 Key。
 - **Clicked 只报叶子**：点击带子菜单的条目只操作子菜单。`Selectable(false)` 让叶子点击只报告 `Clicked()`，保留调用方的选中值。
 - **键盘**：菜单只有一个 Tab 停靠点，依次优先聚焦项、选中项、首个可聚焦项。纵向菜单用 ↑/↓ 在可见条目间移动，Home / End 移到两端。内嵌模式用 → 展开或进入子菜单，用 ← 收起或回到父级。垂直与折叠模式用 →、回车或空格打开弹出子菜单并进入。水平模式用 ←/→ 移动，用 ↓、回车或空格打开下拉。回车或空格激活叶子项，Esc 关闭弹出子菜单。RTL 下横向键的逻辑方向会镜像。

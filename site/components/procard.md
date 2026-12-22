@@ -31,6 +31,7 @@ func page(c *ui.Context) {
 
 ### 分栏卡片
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func split(c *ui.Context) {
     ui.ProCard(c, "").Split(ui.SplitVertical).Bordered().Body(func() {
@@ -42,6 +43,7 @@ func split(c *ui.Context) {
 
 ### 栅格与间距
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func grid(c *ui.Context) {
     ui.ProCard(c, "").Ghost().Gutter(16).Wrap().Body(func() {
@@ -53,13 +55,14 @@ func grid(c *ui.Context) {
 
 ### 折叠和标签页
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var folded bool
-var activeTab = "base"
+var folded = ui.NewSignal[bool](false)
+var activeTab = ui.NewSignal[string]("base")
 
 func interactive(c *ui.Context) {
-    ui.ProCard(c, "可折叠").Collapsed(&folded).Body(func() { ui.Text(c, "内容") })
-    ui.ProCard(c, "").Tabs(&activeTab, []ui.ProCardTab{
+    ui.ProCard(c, "可折叠").Collapsed(folded).Body(func() { ui.Text(c, "内容") })
+    ui.ProCard(c, "").Tabs(activeTab, []ui.ProCardTab{
         {Key: "base", Label: "基础", Body: func() { ui.Text(c, "基础信息") }},
         {Key: "log", Label: "日志", Body: func() { ui.Text(c, "日志") }},
     }).Body(nil)

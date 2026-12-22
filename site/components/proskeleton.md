@@ -39,6 +39,7 @@ func page(c *ui.Context) {
 
 列表类型支持调整统计占位和列表行数，也可以隐藏工具栏或页头。`Active(false)` 适合截图、测试或用户偏好减少动画的场景。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func listSkeleton(c *ui.Context) {
     ui.ProSkeleton(c, ui.SkeletonList).
@@ -50,6 +51,7 @@ func listSkeleton(c *ui.Context) {
 
 `SkeletonResult` 生成居中的结果图标、标题、描述和操作占位；`SkeletonDescriptions` 生成详情信息和表格样式占位。两者都可以用 `PageHeader(false)` 去掉页头。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func resultAndDetails(c *ui.Context) {
     ui.ProSkeleton(c, ui.SkeletonResult).PageHeader(false).Show()
@@ -61,6 +63,7 @@ func resultAndDetails(c *ui.Context) {
 
 `Layout` 把布局选项应用到外层骨架。页面容器负责宽度和增长，骨架本身只负责内部页面结构。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
 ```go
 func sizedSkeleton(c *ui.Context) {
     ui.ProSkeleton(c, ui.SkeletonList).
@@ -72,6 +75,7 @@ func sizedSkeleton(c *ui.Context) {
 
 可以在配置提供器中设置页面级默认值，实例方法仍可以覆盖它们。整数键 `statistic` 和 `list` 分别控制对应占位数量。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func skeletonDefaults(c *ui.Context) {
     ui.ConfigProvider(c).Defaults("ProSkeleton", ui.Props{
@@ -92,7 +96,7 @@ ProSkeleton 的卡片表面、圆角、内边距、分隔线和骨架动画颜�
 ## 注意事项
 
 - **加载状态**：骨架应由真实请求状态控制，数据到达后切换到真实页面，不要用固定延时伪造完成。
-- **状态放在哪**：请求状态和页面数据放在页面变量或 `ui.State` 中；骨架组件本身不保存你的请求状态。
+- **状态放在哪**：请求状态和页面数据放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；骨架组件本身不保存你的请求状态。
 - **结构匹配**：列表行数、卡片宽度和页头层级应尽量接近真实内容，避免切换时页面跳动。
 - **性能**：只为当前可见页面构建骨架；很多卡片同时 shimmer 会增加动画绘制开销，必要时关闭 `Active`。
 - **无障碍**：外层使用忙碌状态和加载语义；加载失败、空数据和真正的错误状态不应一直显示成骨架。

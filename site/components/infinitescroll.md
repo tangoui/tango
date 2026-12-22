@@ -28,16 +28,16 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var shown = 12
+var shown = ui.NewSignal[int](12)
 
 func page(c *ui.Context) {
     inf := ui.InfiniteScroll(c, func() {
-        for i := 0; i < shown; i++ {
+        for i := 0; i < shown.Get(c); i++ {
             ui.Text(c, fmt.Sprintf("消息 %d", i+1))
         }
-    }).Height(320).Distance(24).Done(shown >= 60)
-    if inf.NeedMore() && shown < 60 {
-        shown += 12
+    }).Height(320).Distance(24).Done(shown.Get(c) >= 60)
+    if inf.NeedMore() && shown.Get(c) < 60 {
+        shown.Set(shown.Peek() + 12)
     }
 }
 ```
@@ -52,10 +52,11 @@ func page(c *ui.Context) {
 
 触发后先把 `loading` 设为 `true`，请求完成后追加数据并设回 `false`。`Loading(true)` 会显示状态页脚并抑制新的 `NeedMore`，避免同一批数据被重复请求。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var (
     messages []string
-    loading  bool
+    loading = ui.NewSignal[bool](false)
     finished  bool
 )
 
@@ -68,9 +69,9 @@ func asyncList(c *ui.Context) {
         for _, message := range messages {
             ui.Text(c, message)
         }
-    }).Height(360).Loading(loading).Done(finished)
-    if inf.NeedMore() && !loading && !finished {
-        loading = true
+    }).Height(360).Loading(loading.Get(c)).Done(finished)
+    if inf.NeedMore() && !loading.Get(c) && !finished {
+        loading.Set(true)
         loadMessages()
     }
 }
@@ -80,17 +81,19 @@ func asyncList(c *ui.Context) {
 
 `Distance(px)` 让应用在离底部还有一段距离时就开始准备下一页。`LoadingText` 和 `DoneText` 接受空字符串以隐藏对应文字；状态仍保留无障碍语义。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 2 -->
 ```go
 func labeledInfinite(c *ui.Context) {
     inf := ui.InfiniteScroll(c, func() {
-        for i := 0; i < shown; i++ {
+        for i := 0; i < shown.Get(c); i++ {
             ui.Text(c, fmt.Sprintf("项目 %d", i+1))
         }
     }).Height(300).Distance(80).
-        Loading(loading).Done(finished).
+        Loading(loading.Get(c)).Done(finished).
         LoadingText("正在同步下一页").DoneText("已经到底了")
-    if inf.NeedMore() && !loading && !finished {
-        loading = true
+    if inf.NeedMore() && !loading.Peek() && !finished {
+        loading.Set(true)
     }
 }
 ```
@@ -99,12 +102,14 @@ func labeledInfinite(c *ui.Context) {
 
 `Disabled(true)` 暂停触发 `NeedMore()`。页脚仍由 `Loading` 和 `Done` 控制。`ScrollTo` 接受垂直像素偏移，`Offset` 读取当前偏移。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var pauseLoading bool
 
 func controlledInfinite(c *ui.Context) {
     inf := ui.InfiniteScroll(c, func() {
-        for i := 0; i < shown; i++ {
+        for i := 0; i < shown.Get(c); i++ {
             ui.Text(c, fmt.Sprintf("项目 %d", i+1))
         }
     }).Height(300).Disabled(pauseLoading)
@@ -119,6 +124,7 @@ func controlledInfinite(c *ui.Context) {
 
 当首屏内容不足以填满视口时，组件会继续检查是否需要加载；全部数据返回后要把 `Done(true)` 设上，避免短列表持续触发。`Done` 和 `Loading` 都应来自页面真实状态，而不是在回调中临时声明。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func finishedInfinite(c *ui.Context) {
     ui.InfiniteScroll(c, func() {
@@ -134,7 +140,7 @@ InfiniteScroll 使用滚动容器、文本和加载指示器的主题令牌；�
 ## 注意事项
 
 - **触发语义**：停留在触发范围内时，同一内容高度只触发一次。内容高度变化，或滚离触发范围后重返底部，都可再次触发。数据已到末尾时设置 `Done(true)`。
-- **状态放在哪**：`loading`、`finished`、已加载条目和请求游标放在页面变量或 `ui.State` 中，不能在渲染函数里重置。
+- **状态放在哪**：`loading`、`finished`、已加载条目和请求游标放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中，不能在渲染函数里重置。
 - **并发请求**：先设置 `loading` 再发请求，回调结果在 UI 线程写回数据；不要在多个 `NeedMore` 分支中同时启动同一页请求。
 - **性能**：组件会构建滚动区域内的全部条目；条目非常多且不需要连续追加时改用 `VirtualList` 或 `Listy.Virtual`。
 - **无障碍**：加载中页脚是状态区域并标记忙碌；自定义文字应准确描述请求状态。条目内按钮、图片仍要提供自己的可访问名称。

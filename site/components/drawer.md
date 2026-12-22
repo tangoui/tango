@@ -24,20 +24,20 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var open bool
+var open = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
 	if ui.Button(c, "打开抽屉").Primary().Clicked() {
-		open = true
+		open.Set(true)
 	}
-	ui.Drawer(c, &open, "基础抽屉").Body(func() {
+	ui.Drawer(c, open, "基础抽屉").Body(func() {
 		ui.Text(c, "抽屉内容……")
 		ui.Text(c, "支持任意组件。")
 	})
 }
 ```
 
-`ui.Drawer(c, &open, title)` 在 `open` 为 `true` 时从右侧（RTL 下从左侧）滑出。标题栏关闭按钮、点击遮罩和 Esc 默认会把 `open` 设为 `false`，本帧 `Closed()` 返回 `true`。页脚的“完成”等自定义按钮可直接将 `open` 设为 `false`。
+`ui.Drawer(c, open, title)` 在 `open` 为 `true` 时从右侧（RTL 下从左侧）滑出。标题栏关闭按钮、点击遮罩和 Esc 默认会把 `open` 设为 `false`，本帧 `Closed()` 返回 `true`。页脚的“完成”等自定义按钮可直接将 `open` 设为 `false`。
 
 ## 常见用法
 
@@ -51,19 +51,22 @@ import (
 	"github.com/tangoui/tango/ui/layout"
 )
 
-var left, top bool
+var (
+    left = ui.NewSignal[bool](false)
+    top = ui.NewSignal[bool](false)
+)
 
 func page(c *ui.Context) {
 	ui.Row(c, func() {
 		if ui.Button(c, "左侧").Clicked() {
-			left = true
+			left.Set(true)
 		}
 		if ui.Button(c, "顶部").Clicked() {
-			top = true
+			top.Set(true)
 		}
 	}, layout.Gap(8))
-	ui.Drawer(c, &left, "左侧抽屉").Placement(ui.DrawerStart).Body(func() { ui.Text(c, "从左侧滑出") })
-	ui.Drawer(c, &top, "顶部抽屉").Placement(ui.DrawerTop).Size(200).Body(func() { ui.Text(c, "从顶部滑出") })
+	ui.Drawer(c, left, "左侧抽屉").Placement(ui.DrawerStart).Body(func() { ui.Text(c, "从左侧滑出") })
+	ui.Drawer(c, top, "顶部抽屉").Placement(ui.DrawerTop).Size(200).Body(func() { ui.Text(c, "从顶部滑出") })
 }
 ```
 
@@ -77,28 +80,28 @@ import (
 )
 
 var (
-	editOpen bool
-	title    string
+	editOpen = ui.NewSignal[bool](false)
+	title = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "编辑文章").Clicked() {
-		editOpen = true
+		editOpen.Set(true)
 	}
-	ui.Drawer(c, &editOpen, "编辑文章").Size(480).
+	ui.Drawer(c, editOpen, "编辑文章").Size(480).
 		Extra(func() {
 			ui.Button(c, "预览").Small()
 		}).
 		Footer(func() {
 			if ui.Button(c, "取消").Clicked() {
-				editOpen = false
+				editOpen.Set(false)
 			}
-			if ui.Button(c, "保存").Primary().Clicked() && title != "" {
-				editOpen = false
+			if ui.Button(c, "保存").Primary().Clicked() && title.Get(c) != "" {
+				editOpen.Set(false)
 			}
 		}).
 		Body(func() {
-			ui.Input(c, &title).Placeholder("文章标题")
+			ui.Input(c, title).Placeholder("文章标题")
 		})
 }
 ```
@@ -114,18 +117,21 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var parent, child bool
+var (
+    parent = ui.NewSignal[bool](false)
+    child = ui.NewSignal[bool](false)
+)
 
 func page(c *ui.Context) {
 	if ui.Button(c, "订单详情").Primary().Clicked() {
-		parent = true
+		parent.Set(true)
 	}
-	ui.Drawer(c, &parent, "订单详情").Size(520).Body(func() {
+	ui.Drawer(c, parent, "订单详情").Size(520).Body(func() {
 		ui.Text(c, "订单号 20261113")
 		if ui.Button(c, "查看物流").Clicked() {
-			child = true
+			child.Set(true)
 		}
-		ui.Drawer(c, &child, "物流信息").Size(360).Body(func() {
+		ui.Drawer(c, child, "物流信息").Size(360).Body(func() {
 			ui.Text(c, "已签收")
 		})
 	})
@@ -134,7 +140,7 @@ func page(c *ui.Context) {
 
 ### 拖动边缘调整大小
 
-`Resizable(true)` 让面向页面的那条边可以拖动；这条边也是可聚焦的分隔条，方向键每次 10px（Shift 50px），Home / End 到上下限。`SizeLimits(min, max)` 限定范围，`BindSize(&px)` 绑定当前尺寸，便于持久化用户的选择；`Resized()` 报告本帧用户改变了尺寸。
+`Resizable(true)` 让面向页面的那条边可以拖动；这条边也是可聚焦的分隔条，方向键每次 10px（Shift 50px），Home / End 到上下限。`SizeLimits(min, max)` 限定范围，`BindSize(px)` 绑定当前尺寸，便于持久化用户的选择；`Resized()` 报告本帧用户改变了尺寸。
 
 ```go
 import (
@@ -144,16 +150,16 @@ import (
 )
 
 var (
-	open  bool
-	width float32 = 420
+	open = ui.NewSignal[bool](false)
+	width = ui.NewSignal[float32](420)
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "可调整宽度的抽屉").Clicked() {
-		open = true
+		open.Set(true)
 	}
-	ui.Text(c, fmt.Sprintf("当前宽度 %.0fpx", width)).Secondary()
-	ui.Drawer(c, &open, "可调整宽度").Resizable(true).SizeLimits(280, 720).BindSize(&width).
+	ui.Text(c, fmt.Sprintf("当前宽度 %.0fpx", width.Get(c))).Secondary()
+	ui.Drawer(c, open, "可调整宽度").Resizable(true).SizeLimits(280, 720).BindSize(width).
 		Body(func() { ui.Text(c, "拖动左侧边缘调整宽度。") })
 }
 ```
@@ -169,15 +175,15 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var filterOpen bool
+var filterOpen = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
 	if ui.Button(c, "筛选").Clicked() {
-		filterOpen = true
+		filterOpen.Set(true)
 	}
-	ui.Drawer(c, &filterOpen, "筛选").MaskClosable(false).Body(func() {
+	ui.Drawer(c, filterOpen, "筛选").MaskClosable(false).Body(func() {
 		if ui.Button(c, "应用并关闭").Primary().Clicked() {
-			filterOpen = false
+			filterOpen.Set(false)
 		}
 	})
 }

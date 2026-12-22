@@ -43,7 +43,7 @@ func page(c *ui.Context) {
 
 ### 在后台 goroutine 里追加
 
-`LogBuffer` 内部有锁，`Append`、`AppendLevel`、`Write`、`Flush`、`Clear` 都可以在任意 goroutine 里调用，界面线程读取时拿的是一份快照，不会出现读写竞争。唯一要自己做的是唤醒界面：用 `OnChange` 挂上 `Context.Invalidator()` 返回的函数。
+`LogBuffer` 内部有锁，`Append`、`AppendLevel`、`Write`、`Flush`、`Clear` 都可以在任意 goroutine 里调用，界面线程读取时拿的是一份快照，不会出现读写竞争。已挂载的日志视图自动随缓冲区更新。
 
 ```go
 import (
@@ -54,7 +54,6 @@ import (
 
 var (
     buildLogs   = ui.NewLogBuffer(200_000)
-    buildHooked bool
 )
 
 func startBuild() {
@@ -69,11 +68,6 @@ func startBuild() {
 }
 
 func buildPage(c *ui.Context) {
-    if !buildHooked {
-        // 在界面线程取一次 Invalidator；之后任何 goroutine 追加行都会触发重绘。
-        buildLogs.OnChange(c.Invalidator())
-        buildHooked = true
-    }
     if ui.Button(c, "构建").Primary().Clicked() {
         startBuild()
     }
@@ -84,10 +78,10 @@ func buildPage(c *ui.Context) {
 要点：
 
 - `Write` 按 `\n` 切行，没有换行结尾的尾部会等待下一次 `Write`，进程结束时调用 `Flush` 补上；行尾的 `\r` 会被去掉。
-- 从后台 goroutine 里不要调用 `c.Invalidate()`（它只能在界面线程的帧内调用），要用 `c.Invalidator()` 返回的函数；它可以从任何 goroutine、在帧结束之后调用。
+- `LogBuffer` 支持并发写入，已挂载的 `LogView` 在新增日志时自动更新。
 - `OnChange` 的回调在写入的 goroutine 里、锁外执行，每次追加或清空后调用一次。回调里不要做耗时操作。
-- 一个 `LogBuffer` 只有一个 `OnChange` 回调；多个窗口显示同一个缓冲区时，回调里自己依次触发各窗口的 Invalidator。
-- 界面线程内追加（例如按钮点击时 `Append`）同样安全，此时回调可以不设置。
+- 一个 `LogBuffer` 只有一个 `OnChange` 回调；多个窗口显示同一个缓冲区时，各已挂载视图自动订阅缓冲区变化。
+- 界面线程内追加（例如按钮点击时 `Append`）同样安全，无需手动请求重绘。
 
 ### ANSI 颜色与属性
 
@@ -123,7 +117,7 @@ import (
 
 var (
     appLogs = newAppLogs()
-    minLv   = ui.LogWarn // 只显示 Warn 及以上；LogNone 显示全部
+    minLv = ui.NewSignal[ui.LogLevel](ui.LogWarn) // 只显示 Warn 及以上；LogNone 显示全部
 )
 
 func newAppLogs() *ui.LogBuffer {
@@ -140,7 +134,7 @@ func newAppLogs() *ui.LogBuffer {
 }
 
 func levelPage(c *ui.Context) {
-    ui.LogView(c, appLogs).Height(300).MinLevel(&minLv)
+    ui.LogView(c, appLogs).Height(300).MinLevel(minLv)
 }
 ```
 
@@ -158,20 +152,20 @@ import (
 )
 
 var (
-    logQuery  string
-    logWrap   bool
-    logFollow = true // 绑定后初始值由你决定
+    logQuery = ui.NewSignal[string]("")
+    logWrap = ui.NewSignal[bool](false)
+    logFollow = ui.NewSignal[bool](true) // 绑定后初始值由你决定
     logsDemo  = ui.NewLogBuffer(100_000)
 )
 
 func customToolbar(c *ui.Context) {
     ui.Row(c, func() {
-        ui.Input(c, &logQuery).Placeholder("搜索日志")
-        ui.Toggle(c, "自动换行", &logWrap)
-        ui.Toggle(c, "跟随", &logFollow)
+        ui.Input(c, logQuery).Placeholder("搜索日志")
+        ui.Toggle(c, "自动换行", logWrap)
+        ui.Toggle(c, "跟随", logFollow)
     })
     lv := ui.LogView(c, logsDemo).Height(320).NoToolbar().
-        Query(&logQuery).Wrap(&logWrap).Follow(&logFollow)
+        Query(logQuery).Wrap(logWrap).Follow(logFollow)
     ui.Text(c, fmt.Sprintf("命中数：%d", lv.Matches()))
 }
 ```
@@ -228,7 +222,7 @@ func logTheme() *theme.Theme {
 
 - **缓冲区的生命周期**：`LogBuffer` 放在页面函数之外。LogView 的搜索结果、级别过滤索引、滚动位置等状态保存在节点 ID 对应的状态里；调用 `Clear` 后搜索结果和过滤索引会重置，选区也会清除。
 - **工具栏的“清空”会清掉你的缓冲区**：它调用的是 `buf.Clear()`，和代码里直接清空等价；不希望用户清空时用 `NoToolbar()` 并自己画需要的控件。
-- **并发规则**：写入端只能通过 `LogBuffer` 的方法（任何 goroutine 都可以）；界面端只在界面线程里构建 LogView。唤醒界面只用 `Context.Invalidator()`。
+- **并发规则**：写入端只能通过 `LogBuffer` 的方法（任何 goroutine 都可以）；界面端只在界面线程里构建 LogView。缓冲区自动通知已挂载的视图。
 - **内存**：不设上限的缓冲区会一直增长；长时间运行的流用 `NewLogBuffer(n)` 限定行数。ANSI 解析在加入时完成一次，每行额外保存样式 span。
 - **长行**：关闭自动换行时每行最多显示 10000 个字符；打开换行后按字符单元计算折行，不影响百万行的滚动。
 - **无障碍**：日志区作为文本区域暴露给读屏，默认名称来自本地化文案，用 `A11yLabel` 指定更具体的名称（如“构建日志”）。工具栏中的开关、按钮都带标签，可用键盘操作。

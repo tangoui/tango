@@ -34,10 +34,10 @@ var nodes = []ui.TreeNode{
     {Key: "examples", Title: "示例", IsLeaf: true},
 }
 
-var expanded = []string{"docs"}
+var expanded = ui.NewSignal[[]string]([]string{"docs"})
 
 func page(c *ui.Context) {
-    ui.VirtualTree(c, nodes).Expanded(&expanded).Height(240).Show()
+    ui.VirtualTree(c, nodes).Expanded(expanded).Height(240).Show()
 }
 ```
 
@@ -49,14 +49,16 @@ func page(c *ui.Context) {
 
 ### 勾选与半选
 
-`Checkable(&checked)` 显示复选框并绑定完整勾选键。默认父子联动，部分子节点选中时父节点出现在 `HalfChecked()` 中；`CheckStrictly` 让每个节点独立。
+`Checkable(checked)` 显示复选框并绑定完整勾选键。默认父子联动，部分子节点选中时父节点出现在 `HalfChecked()` 中；`CheckStrictly` 让每个节点独立。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var checked = []string{"guide"}
+var checked = ui.NewSignal[[]string]([]string{"guide"})
 
 func checkableTree(c *ui.Context) {
-    tree := ui.VirtualTree(c, nodes).Expanded(&expanded).
-        Checkable(&checked).Height(240).Show()
+    tree := ui.VirtualTree(c, nodes).Expanded(expanded).
+        Checkable(checked).Height(240).Show()
     if tree.CheckChanged() {
         ui.Text(c, fmt.Sprintf("半选：%v", tree.HalfChecked())).Tertiary()
     }
@@ -67,12 +69,14 @@ func checkableTree(c *ui.Context) {
 
 `Filter` 默认大小写不敏感地匹配标题，同时保留匹配节点的祖先并展开路径。`FilterMethod` 可以改为匹配业务字段，`NodeRender` 则完全接管行内容。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui strings -->
+<!-- go-context: 1 -->
 ```go
-var query string
+var query = ui.NewSignal[string]("")
 
 func searchableTree(c *ui.Context) {
-    ui.Input(c, &query).Placeholder("过滤节点")
-    ui.VirtualTree(c, nodes).Filter(query).FilterMethod(func(q string, n *ui.TreeNode) bool {
+    ui.Input(c, query).Placeholder("过滤节点")
+    ui.VirtualTree(c, nodes).Filter(query.Get(c)).FilterMethod(func(q string, n *ui.TreeNode) bool {
         return strings.Contains(strings.ToLower(n.Title), strings.ToLower(q))
     }).NodeRender(func(n *ui.TreeNode, depth int) {
         ui.Text(c, fmt.Sprintf("%*s%s", depth*2, "", n.Title))
@@ -84,6 +88,7 @@ func searchableTree(c *ui.Context) {
 
 展开没有子节点且没有 `IsLeaf` 标记的节点时，组件会持续调用 `LoadData` 回调；返回 `true` 表示仍在加载，返回 `false` 表示本次加载完成。数据到达后把子节点写回原树。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var lazyNodes = []ui.TreeNode{{Key: "remote", Title: "远程目录"}}
 var loadingTicks = map[string]int{}
@@ -111,12 +116,14 @@ func lazyTree(c *ui.Context) {
 
 `Current` 绑定键盘当前节点；`NodeClicked` 返回本次 `Show` 中被点击的节点键。`ScrollToKey` 会展开目标的祖先并把目标滚动到视口内，适合从外部搜索结果跳转。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var current = "guide"
+var current = ui.NewSignal[string]("guide")
 var targetKey = "api"
 
 func navigableTree(c *ui.Context) {
-    tree := ui.VirtualTree(c, nodes).Current(&current).Height(240)
+    tree := ui.VirtualTree(c, nodes).Current(current).Height(240)
     if ui.Button(c, "定位 API").Clicked() {
         tree.ScrollToKey(targetKey)
     }
@@ -131,10 +138,14 @@ func navigableTree(c *ui.Context) {
 
 数据量大时，用 `VirtualTreeOf` 读取树视图。旧切片可以放在信号中，原地编辑后调用 `Notify()`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
+var treeNodes = ui.NewCollection(ui.Entry[string, ui.TreeNode]{Key: "root", Val: ui.TreeNode{Key: "root", Title: "根节点"}})
+var treeView = ui.Children(treeNodes, func(key string, node ui.TreeNode) (string, bool) { return "", false })
+var expandedNodes = ui.NewCollection[string, struct{}]()
 
 func updatedTree(c *ui.Context) {
-    ui.VirtualTreeOf(c, nodes, nil).Height(240).Show()
+    ui.VirtualTreeOf(c, treeView, expandedNodes).Height(240).Show()
 }
 ```
 

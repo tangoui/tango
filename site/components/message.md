@@ -84,30 +84,30 @@ import (
 )
 
 var (
-	syncing  bool
+	syncing = ui.NewSignal(false)
+	syncReady = ui.NewSignal(false)
 	syncDone = make(chan error, 1)
 )
 
 func page(c *ui.Context) {
-	if ui.Button(c, "同步").Loading(syncing).Clicked() {
-		syncing = true
+	if ui.Button(c, "同步").Loading(syncing.Get(c)).Clicked() {
+		syncing.Set(true)
 		ui.Message(c, "loading", "正在同步…").Key("sync").Duration(0)
-		wake := c.Invalidator()
 		go func() {
 			time.Sleep(time.Second) // 模拟耗时操作
 			syncDone <- nil
-			wake()
+			syncReady.Set(true)
 		}()
 	}
-	select {
-	case err := <-syncDone:
-		syncing = false
+	if syncReady.Get(c) {
+		err := <-syncDone
+		syncReady.Set(false)
+		syncing.Set(false)
 		if err != nil {
 			ui.Message(c, "error", "同步失败").Key("sync")
 		} else {
 			ui.Message(c, "success", "同步完成").Key("sync")
 		}
-	default:
 	}
 }
 ```
@@ -184,7 +184,7 @@ func page(c *ui.Context) {
 
 - **只在事件里调用**：`ui.Message` 每调用一次就新开一条提示。把它放在 `if ...Clicked()`、`Ok()`、channel 收到结果等只执行一次的分支里，不要放在每帧都会执行的位置。
 - **返回值不用保存**：`*ui.MessageRef` 只用于同一条链式调用；以后要更新或关闭，用 `Key` 和 `ui.MessageDestroy`。
-- **线程**：只能在 UI 线程的帧内调用；后台 goroutine 通过 channel 加 `c.Invalidator()` 把结果交回来，见上面的示例。
+- **线程**：只能在 UI 线程的帧内调用；后台 goroutine 通过 channel 和完成信号把结果交回来，见上面的示例。
 - **无障碍**：`error` / `warning` 以 alert 角色立即播报，其余以 status 角色礼貌播报。悬停默认暂停计时，单条提示可用 `PauseOnHover(false)` 关闭。
 - **RTL**：`Start` / `End` 位置随方向镜像。
 

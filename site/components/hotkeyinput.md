@@ -22,14 +22,14 @@ title: HotkeyInput 快捷键录制
 ```go
 import "github.com/tangoui/tango/ui"
 
-var palette = "CmdOrCtrl+Shift+P"
+var palette = ui.NewSignal[string]("CmdOrCtrl+Shift+P")
 
 func page(c *ui.Context) {
-	ui.HotkeyInput(c, &palette)
+	ui.HotkeyInput(c, palette)
 }
 ```
 
-`HotkeyInput` 绑定一个 `*string`。点击输入框，或用 Tab 聚焦后按 Enter / 空格，开始录制：按住的修饰键会实时显示成键帽，再按下主键就完成录制，结果写回你的变量。平台的“快捷键修饰键”（macOS 的 Cmd、其他平台的 Ctrl）记作 `CmdOrCtrl`，所以同一个值可以跨平台使用；`Literal()` 则按实际按下的键记为 `Cmd` / `Ctrl`。输入框右侧有清除按钮，聚焦时单独按 Backspace 或 Delete 也能清空。
+`HotkeyInput` 绑定一个 `*ui.Signal[string]`。点击输入框，或用 Tab 聚焦后按 Enter / 空格，开始录制：按住的修饰键会实时显示成键帽，再按下主键就完成录制，结果写回你的变量。平台的“快捷键修饰键”（macOS 的 Cmd、其他平台的 Ctrl）记作 `CmdOrCtrl`，所以同一个值可以跨平台使用；`Literal()` 则按实际按下的键记为 `Cmd` / `Ctrl`。输入框右侧有清除按钮，聚焦时单独按 Backspace 或 Delete 也能清空。
 
 主键必须搭配 Ctrl、Alt 或 Cmd 之一（只加 Shift 不算），F1–F12 例外；不满足时按键被忽略，继续等待。Esc 取消录制并保留原值；Tab 不会被录制，仍然用来移动焦点。
 
@@ -41,20 +41,22 @@ func page(c *ui.Context) {
 
 在 `Form` 里给输入框配标签，标签同时是它的无障碍名称。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var (
-	saveKey = "CmdOrCtrl+S"
-	runKey  = "F5"
-	empty   string
+	saveKey = ui.NewSignal[string]("CmdOrCtrl+S")
+	runKey = ui.NewSignal[string]("F5")
+	empty = ui.NewSignal[string]("")
 )
 
 func settings(c *ui.Context) {
 	f := ui.Form(c).LabelWidth(96)
 	f.Body(func() {
-		f.Item("命令面板").Body(func() { ui.HotkeyInput(c, &palette) })
-		f.Item("保存").Body(func() { ui.HotkeyInput(c, &saveKey) })
-		f.Item("运行").Body(func() { ui.HotkeyInput(c, &runKey) })
-		f.Item("未设置").Body(func() { ui.HotkeyInput(c, &empty) })
+		f.Item("命令面板").Body(func() { ui.HotkeyInput(c, palette) })
+		f.Item("保存").Body(func() { ui.HotkeyInput(c, saveKey) })
+		f.Item("运行").Body(func() { ui.HotkeyInput(c, runKey) })
+		f.Item("未设置").Body(func() { ui.HotkeyInput(c, empty) })
 	})
 }
 ```
@@ -63,10 +65,12 @@ func settings(c *ui.Context) {
 
 `Conflict` 的回调拿到刚录制（或已有）的加速键，返回非空文字表示“已被占用或保留”。文字显示在输入框下方，输入框变成警告状态；**值仍然保留**，是否保存由应用决定。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 2 -->
 ```go
 func owner(accel, self string) string {
 	for _, b := range []struct{ accel, name string }{
-		{palette, "命令面板"}, {saveKey, "保存"}, {runKey, "运行"},
+		{palette.Peek(), "命令面板"}, {saveKey.Peek(), "保存"}, {runKey.Peek(), "运行"},
 	} {
 		if b.accel == accel && b.name != self {
 			return "已被“" + b.name + "”使用"
@@ -76,7 +80,7 @@ func owner(accel, self string) string {
 }
 
 func withConflict(c *ui.Context) {
-	ui.HotkeyInput(c, &runKey).Conflict(func(a string) string { return owner(a, "运行") })
+	ui.HotkeyInput(c, runKey).Conflict(func(a string) string { return owner(a, "运行") })
 }
 ```
 
@@ -84,12 +88,14 @@ func withConflict(c *ui.Context) {
 
 `Status("error")` / `Status("warning")` 设置校验状态，`Size` 选择控件尺寸，`Width` 设置宽度，`Disabled(true)` 禁止录制和清除，`Placeholder` 替换空值时的提示文字（默认取本地化的“点击录制快捷键”）。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
+<!-- go-context: 1 2 -->
 ```go
 func variants(c *ui.Context) {
 	ui.Row(c, func() {
-		ui.HotkeyInput(c, &empty).Placeholder("未绑定").Width(220)
-		ui.HotkeyInput(c, &saveKey).Size(ui.Small)
-		ui.HotkeyInput(c, &runKey).Disabled(true)
+		ui.HotkeyInput(c, empty).Placeholder("未绑定").Width(220)
+		ui.HotkeyInput(c, saveKey).Size(ui.Small)
+		ui.HotkeyInput(c, runKey).Disabled(true)
 	}, layout.Gap(16))
 }
 ```
@@ -98,11 +104,12 @@ func variants(c *ui.Context) {
 
 `AllowBare(true)` 允许不带修饰键的主键（字母、数字、Enter），适合游戏键位、终端内的单键命令。`Literal()` 把平台修饰键按实际键名记成 `Cmd` / `Ctrl`，而不是 `CmdOrCtrl`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var fireKey = "Space"
+var fireKey = ui.NewSignal[string]("Space")
 
 func bare(c *ui.Context) {
-	ui.HotkeyInput(c, &fireKey).AllowBare(true)
+	ui.HotkeyInput(c, fireKey).AllowBare(true)
 }
 ```
 
@@ -110,11 +117,13 @@ func bare(c *ui.Context) {
 
 `Changed()` 在本帧录制或清除了值时返回 `true`；`Recording()` 报告是否正在等待按键。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 2 -->
 ```go
 func react(c *ui.Context, save func(string)) {
-	hk := ui.HotkeyInput(c, &saveKey)
+	hk := ui.HotkeyInput(c, saveKey)
 	if hk.Changed() {
-		save(saveKey)
+		save(saveKey.Peek())
 	}
 	if hk.Recording() {
 		ui.Text(c, "请按下新的组合键").Tertiary()
@@ -167,18 +176,20 @@ func (b *binding) rebind(s *tango.Surface) error {
 
 `ShortcutKeys` 返回键帽列表，交给 `Kbd` 逐个绘制；`ShortcutLabel` 返回一整串文本，适合 `MenuItem.Shortcut` 这类纯文本位置。两者对无法解析的加速键分别返回 `nil` 和空串。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
+<!-- go-context: 1 2 -->
 ```go
 func hints(c *ui.Context) {
 	ui.Row(c, func() {
 		ui.Text(c, "命令面板")
-		for _, k := range ui.ShortcutKeys(palette) {
+		for _, k := range ui.ShortcutKeys(palette.Get(c)) {
 			ui.Kbd(c, k)
 		}
 	}, layout.Gap(4), layout.Middle())
 
 	items := []ui.MenuItem{
-		{Key: "save", Label: "保存", Shortcut: ui.ShortcutLabel(saveKey)},
-		{Key: "run", Label: "运行", Shortcut: ui.ShortcutLabel(runKey)},
+		{Key: "save", Label: "保存", Shortcut: ui.ShortcutLabel(saveKey.Get(c))},
+		{Key: "run", Label: "运行", Shortcut: ui.ShortcutLabel(runKey.Get(c))},
 	}
 	_ = items
 }

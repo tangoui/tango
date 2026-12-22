@@ -30,20 +30,20 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var offset float32
+var offset = ui.NewSignal[float32](0)
 
 func page(c *ui.Context) {
     area := ui.Div(c, layout.H(120)).Clip()
     gesture := mobile.Area(c, area, mobile.AxisHorizontal, nil)
     if gesture.Pan.Active {
-        offset = gesture.Pan.Delta.X
+        offset.Set(gesture.Pan.Delta.X)
     }
     area.Body(func() {
         mobile.Within(c, area.ID(), func() {
             mobile.Button(c, "拖动或点按").Primary()
         })
     })
-    area.Transform(geom.Translate(offset, 0))
+    area.Transform(geom.Translate(offset.Get(c), 0))
 }
 ```
 
@@ -53,6 +53,7 @@ func page(c *ui.Context) {
 
 `AxisHorizontal`、`AxisVertical` 和 `AxisBoth` 决定区域可接管的拖拽方向。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
 func horizontal(c *ui.Context) {
     b := ui.Div(c, layout.H(96))
@@ -67,6 +68,7 @@ func horizontal(c *ui.Context) {
 
 `Within` 让区域内的 `Touchable` 参与同一个手势 arena；手指未形成拖拽时仍会产生 Tap。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
 func nestedTouch(c *ui.Context) {
     b := ui.Div(c, layout.Size(240, 80))
@@ -85,6 +87,7 @@ func nestedTouch(c *ui.Context) {
 
 `LongPress` 与 `Swiped` 只在对应事件发生的帧为真，适合在该帧更新页面状态。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
 func classify(c *ui.Context) {
     b := ui.Div(c, layout.H(100))
@@ -102,6 +105,7 @@ func classify(c *ui.Context) {
 
 需要自定义外观时，可以在盒子上调用 `Touchable`，并用返回的 `Press` 控制按下态。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
 func customTouchable(c *ui.Context) {
     b := ui.Div(c, layout.Size(120, 44), layout.Center())

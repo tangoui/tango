@@ -89,20 +89,20 @@ import "github.com/tangoui/tango/ui"
 
 var (
     messageRef *ui.ConfirmRef
-    result     string
+    result = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
     if ui.Button(c, "打开提示").Clicked() {
         messageRef = ui.MessageBox(c, ui.ConfirmOptions{
             Title: "同步完成",
-            OnOk:  func(d *ui.ConfirmRef) { result = "已确认，动作：" + string(d.Action()) },
+            OnOk:  func(d *ui.ConfirmRef) { result.Set("已确认，动作：" + string(d.Action())) },
         })
     }
     if messageRef != nil && messageRef.IsOpen() {
         ui.Text(c, "提示正在显示").Secondary()
     }
-    ui.Text(c, result).Secondary()
+    ui.Text(c, result.Get(c)).Secondary()
 }
 ```
 

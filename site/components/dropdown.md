@@ -32,14 +32,14 @@ var (
 		{Divider: true},
 		{Key: "delete", Label: "删除", Danger: true},
 	}
-	last string
+	last = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
 	if k := ui.Dropdown(c, items).Body(func() { ui.Link(c, "悬停展开 ▾") }).Clicked(); k != "" {
-		last = k
+		last.Set(k)
 	}
-	ui.Text(c, "最近选择："+last).Secondary()
+	ui.Text(c, "最近选择："+last.Get(c)).Secondary()
 }
 ```
 
@@ -55,6 +55,9 @@ func page(c *ui.Context) {
 
 `Tip` 是条目的悬停提示：指针停在条目上或键盘焦点移到条目上时，在条目旁边显示，禁用的条目也会显示，适合说明为什么不可用；用 `"\n"` 分行，同时作为读屏软件读出的描述。`Swatch` 在图标位置显示一个颜色：单独使用是一个小色块，和 `Icon` 一起用时是图标下方的一条色条（像文字颜色按钮）。这两个字段 antd 没有对应项，是 Tango 的扩展；Menu 的弹出子菜单、`Menubar`（`MenubarItem` 同名字段）和 `ContextMenuAt` 同样支持。
 
+<!-- go-imports: github.com/tangoui/tango/ui/icon github.com/tangoui/tango/ui/theme -->
+<!-- go-use: items -->
+<!-- snippet -->
 ```go
 items := []ui.MenuItem{
 	{Key: "red", Label: "红色", Swatch: theme.Hex("#e03131")},
@@ -98,18 +101,18 @@ import (
 
 var (
 	sortItems = []ui.MenuItem{{Key: "name", Label: "按名称"}, {Key: "time", Label: "按时间"}, {Key: "size", Label: "按大小"}}
-	sortBy    = "time"
+	sortBy = ui.NewSignal[string]("time")
 )
 
 func page(c *ui.Context) {
-	if k := ui.Dropdown(c, sortItems).Trigger(ui.TriggerClick).Arrow().Selected(sortBy).
+	if k := ui.Dropdown(c, sortItems).Trigger(ui.TriggerClick).Arrow().Selected(sortBy.Get(c)).
 		Body(func() { ui.Button(c, "排序") }).Clicked(); k != "" {
-		sortBy = k
+		sortBy.Set(k)
 	}
 	if k := ui.Dropdown(c, sortItems).Trigger(ui.TriggerContextMenu).Body(func() {
 		ui.Column(c, func() { ui.Text(c, "在此区域右键").Tertiary() }, layout.Size(220, 80), layout.Center())
 	}).Clicked(); k != "" {
-		sortBy = k
+		sortBy.Set(k)
 	}
 }
 ```
@@ -169,7 +172,7 @@ func page(c *ui.Context) {
 
 ### 受控打开与长菜单
 
-`Open(&v)` 绑定打开状态，`OpenChanged()` 报告本帧打开或关闭，`IsOpen()` 返回当前状态；`MinWidth` 设置菜单最小宽度，`MaxHeight` 限制高度（超出滚动，键盘移动时自动滚到当前项）；`Placement` 取 `ui.BottomStart`（默认）、`ui.Bottom`、`ui.BottomEnd`、`ui.TopStart`、`ui.Top`、`ui.TopEnd`。
+`Open(v)` 绑定打开状态，`OpenChanged()` 报告本帧打开或关闭，`IsOpen()` 返回当前状态；`MinWidth` 设置菜单最小宽度，`MaxHeight` 限制高度（超出滚动，键盘移动时自动滚到当前项）；`Placement` 取 `ui.BottomStart`（默认）、`ui.Bottom`、`ui.BottomEnd`、`ui.TopStart`、`ui.Top`、`ui.TopEnd`。
 
 `OpenChanged()` 为真时可用 `OpenSource()` 区分菜单项选中关闭（`"menu"`）和其他开关动作（`"trigger"`）。`HideOnClick(false)` 让选中菜单项后保持展开。`AutoFocus(true)` 让指针打开菜单时也聚焦首个可用项。
 
@@ -181,7 +184,7 @@ import (
 )
 
 var (
-	menuOpen bool
+	menuOpen = ui.NewSignal[bool](false)
 	cities   []ui.MenuItem
 )
 
@@ -192,10 +195,10 @@ func init() {
 }
 
 func page(c *ui.Context) {
-	ui.Dropdown(c, cities).Trigger(ui.TriggerClick).Open(&menuOpen).
+	ui.Dropdown(c, cities).Trigger(ui.TriggerClick).Open(menuOpen).
 		Placement(ui.BottomEnd).MinWidth(160).MaxHeight(240).
 		Body(func() { ui.Button(c, "选择城市") })
-	if menuOpen {
+	if menuOpen.Get(c) {
 		ui.Text(c, "菜单已打开").Secondary()
 	}
 }
@@ -213,15 +216,15 @@ import (
 
 var (
 	ctxItems = []ui.MenuItem{{Key: "copy", Label: "复制", Shortcut: "Ctrl+C"}, {Key: "paste", Label: "粘贴", Shortcut: "Ctrl+V"}}
-	action   string
+	action = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
 	area := ui.Column(c, func() { ui.Text(c, "右键这里").Tertiary() }, layout.Size(300, 120), layout.Center())
 	if p, ok := c.ContextMenuFor(area.ID()); ok {
-		ui.ContextMenuAt(c, area.ID(), p, ctxItems, func(key string) { action = key })
+		ui.ContextMenuAt(c, area.ID(), p, ctxItems, func(key string) { action.Set(key) })
 	}
-	ui.Text(c, "操作："+action).Secondary()
+	ui.Text(c, "操作："+action.Get(c)).Secondary()
 }
 ```
 

@@ -32,6 +32,7 @@ func page(c *ui.Context) {
 
 ### 裁剪与圆角
 
+<!-- go-imports: github.com/tangoui/tango/ui image -->
 ```go
 func crop(c *ui.Context, img image.Image) {
     ui.Image(c, img).Size(240, 160).Fit("cover").Radius(8)
@@ -40,6 +41,7 @@ func crop(c *ui.Context, img image.Image) {
 
 ### 加载和失败回退
 
+<!-- go-imports: github.com/tangoui/tango/ui image -->
 ```go
 func loading(c *ui.Context, img, fallback image.Image, pending, failed bool) {
     ui.Image(c, img).Loading(pending).Failed(failed).Fallback(fallback).Alt("产品封面")
@@ -48,6 +50,7 @@ func loading(c *ui.Context, img, fallback image.Image, pending, failed bool) {
 
 ### 预览组
 
+<!-- go-imports: github.com/tangoui/tango/ui image -->
 ```go
 func gallery(c *ui.Context, imgs []image.Image) {
     if len(imgs) == 0 {

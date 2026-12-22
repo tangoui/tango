@@ -37,15 +37,15 @@ var regions = []ui.CascaderOption{
 	}},
 }
 
-var area []string
+var area = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
-	ui.Cascader(c, &area, regions).Placeholder("请选择地区").AllowClear()
-	ui.Text(c, "值："+strings.Join(area, " / "))
+	ui.Cascader(c, area, regions).Placeholder("请选择地区").AllowClear()
+	ui.Text(c, "值："+strings.Join(area.Get(c), " / "))
 }
 ```
 
-选项用 `[]ui.CascaderOption` 描述（`Label` 显示、`Value` 存储、`Children` 下一级、`Disabled` 禁用）。值绑定到 `*[]string`，是从根到叶子的 `Value` 路径，例如 `["zj", "hz", "xh"]`；输入框默认显示各级标签用 “ / ” 连接。
+选项用 `[]ui.CascaderOption` 描述（`Label` 显示、`Value` 存储、`Children` 下一级、`Disabled` 禁用）。值绑定到 `*ui.Signal[[]string]`，是从根到叶子的 `Value` 路径，例如 `["zj", "hz", "xh"]`；输入框默认显示各级标签用 “ / ” 连接。
 
 ## 常见用法
 
@@ -64,11 +64,11 @@ var (
 			{Label: "手机", Value: "phone"}, {Label: "电脑", Value: "pc"},
 		}},
 	}
-	category []string
+	category = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	ui.Cascader(c, &category, tree).ChangeOnSelect().ExpandOnHover().Placeholder("请选择类目")
+	ui.Cascader(c, category, tree).ChangeOnSelect().ExpandOnHover().Placeholder("请选择类目")
 }
 ```
 
@@ -83,11 +83,11 @@ import (
 
 var (
 	opts = []ui.CascaderOption{{Label: "浙江", Value: "zj", Children: []ui.CascaderOption{{Label: "杭州", Value: "hz"}}}}
-	city []string
+	city = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	ui.Cascader(c, &city, opts).DisplayRender(func(labels []string, _ []ui.CascaderOption) string {
+	ui.Cascader(c, city, opts).DisplayRender(func(labels []string, _ []ui.CascaderOption) string {
 		return labels[len(labels)-1]
 	})
 }
@@ -106,12 +106,12 @@ import (
 
 var (
 	opts = []ui.CascaderOption{{Label: "浙江", Value: "zj", Children: []ui.CascaderOption{{Label: "杭州", Value: "hz"}}}}
-	pick []string
+	pick = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	ui.Cascader(c, &pick, opts).Searchable().Placeholder("搜索地区")
-	ui.Cascader(c, &pick, opts).Searchable().FilterMethod(func(q string, path []ui.CascaderOption) bool {
+	ui.Cascader(c, pick, opts).Searchable().Placeholder("搜索地区")
+	ui.Cascader(c, pick, opts).Searchable().FilterMethod(func(q string, path []ui.CascaderOption) bool {
 		last := path[len(path)-1]
 		return strings.HasPrefix(last.Value, q) // 按末级的值前缀匹配
 	})
@@ -120,7 +120,7 @@ func page(c *ui.Context) {
 
 ### 多选与勾选策略
 
-`Multiple(&paths)` 切换为多选：每个选项前出现复选框，父子联动，选中项以标签显示，`MaxTagCount` 折叠多余标签。此时第二个参数可以传 `nil`。
+`Multiple(paths)` 切换为多选：每个选项前出现复选框，父子联动，选中项以标签显示，`MaxTagCount` 折叠多余标签。此时第二个参数可以传 `nil`。
 
 `ShowCheckedStrategy` 决定显示哪些标签：`ui.ShowParent`（默认，父节点全选时只显示父节点）、`ui.ShowChild`（显示每个选中的叶子）、`ui.ShowAll`（父子都显示）。默认绑定值始终保存选中的叶子路径，`CheckedPaths()` 返回按策略折叠后的路径；`StrategyValue(true)` 让绑定值本身也按策略保存（与 antd 的 `value` 行为一致）。
 
@@ -134,11 +134,11 @@ var (
 		{Label: "浙江", Value: "zj", Children: []ui.CascaderOption{{Label: "杭州", Value: "hz"}, {Label: "宁波", Value: "nb"}}},
 		{Label: "江苏", Value: "js", Children: []ui.CascaderOption{{Label: "南京", Value: "nj"}}},
 	}
-	checked [][]string
+	checked = ui.NewSignal[[][]string](nil)
 )
 
 func page(c *ui.Context) {
-	w := ui.Cascader(c, nil, opts).Multiple(&checked).MaxTagCount(3).ShowCheckedStrategy(ui.ShowParent)
+	w := ui.Cascader(c, nil, opts).Multiple(checked).MaxTagCount(3).ShowCheckedStrategy(ui.ShowParent)
 	if w.Changed() {
 		_ = w.CheckedPaths() // 例如 [["zj"], ["js", "nj"]]
 	}
@@ -156,7 +156,7 @@ import (
 
 var (
 	roots = []ui.CascaderOption{{Label: "浙江", Value: "zj"}, {Label: "江苏", Value: "js"}}
-	lazy  []string
+	lazy = ui.NewSignal[[]string](nil)
 )
 
 func fetchChildren(path []string) []ui.CascaderOption {
@@ -167,7 +167,7 @@ func fetchChildren(path []string) []ui.CascaderOption {
 }
 
 func page(c *ui.Context) {
-	ui.Cascader(c, &lazy, roots).LoadData(func(path []string, done func([]ui.CascaderOption)) {
+	ui.Cascader(c, lazy, roots).LoadData(func(path []string, done func([]ui.CascaderOption)) {
 		go func() { done(fetchChildren(path)) }()
 	})
 }
@@ -186,12 +186,12 @@ import (
 
 var (
 	opts  = []ui.CascaderOption{{Label: "浙江", Value: "zj", Children: []ui.CascaderOption{{Label: "杭州", Value: "hz"}}}}
-	inner []string
+	inner = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	ui.CascaderPanel(c, &inner, opts).ChangeOnSelect().A11yLabel("地区")
-	ui.Text(c, "已选："+strings.Join(inner, " / "))
+	ui.CascaderPanel(c, inner, opts).ChangeOnSelect().A11yLabel("地区")
+	ui.Text(c, "已选："+strings.Join(inner.Get(c), " / "))
 }
 ```
 

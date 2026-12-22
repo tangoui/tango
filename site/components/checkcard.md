@@ -21,10 +21,10 @@ title: CheckCard 多选卡片
 ```go
 import "github.com/tangoui/tango/ui"
 
-var selected bool
+var selected = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    card := ui.CheckCard(c, "启用智能摘要", &selected).
+    card := ui.CheckCard(c, "启用智能摘要", selected).
         Description("在保存后自动生成摘要").Avatar("智").Show()
     if card.Changed() {
         ui.Message(c, "info", "选项已切换")
@@ -32,7 +32,7 @@ func page(c *ui.Context) {
 }
 ```
 
-卡片通过 `*bool` 绑定选中状态；`Show()` 负责构建卡片并处理点击、Enter 和空格操作。
+卡片通过 `*ui.Signal[bool]` 绑定选中状态；`Show()` 负责构建卡片并处理点击、Enter 和空格操作。
 
 ## 常见用法
 
@@ -43,7 +43,7 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var template string
+var template = ui.NewSignal[string]("")
 var templates = []ui.CheckCardOption{
     {Value: "dashboard", Title: "仪表盘", Description: "监控和指标", Avatar: "仪"},
     {Value: "form", Title: "表单页", Description: "配置和录入", Avatar: "表"},
@@ -51,7 +51,7 @@ var templates = []ui.CheckCardOption{
 }
 
 func page(c *ui.Context) {
-    ui.CheckCardGroup(c, templates).Value(&template).Show()
+    ui.CheckCardGroup(c, templates).Value(template).Show()
 }
 ```
 
@@ -65,14 +65,14 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var features []string
+var features = ui.NewSignal[[]string](nil)
 var featureOptions = []ui.CheckCardOption{
     {Value: "table", Title: "数据表格", Description: "查询与筛选", Icon: icon.Table},
     {Value: "chart", Title: "图表", Description: "趋势与分布", Icon: icon.Dashboard},
 }
 
 func page(c *ui.Context) {
-    ui.CheckCardGroup(c, featureOptions).Values(&features).Show()
+    ui.CheckCardGroup(c, featureOptions).Values(features).Show()
 }
 ```
 
@@ -83,13 +83,17 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var compact, normal, loading bool
+var (
+    compact = ui.NewSignal[bool](false)
+    normal = ui.NewSignal[bool](false)
+    loading = ui.NewSignal[bool](false)
+)
 
 func page(c *ui.Context) {
     ui.Row(c, func() {
-        ui.CheckCard(c, "小卡片", &compact).Small().Show()
-        ui.CheckCard(c, "标准卡片", &normal).Width(360).Show()
-        ui.CheckCard(c, "加载中", &loading).Loading(true).Show()
+        ui.CheckCard(c, "小卡片", compact).Small().Show()
+        ui.CheckCard(c, "标准卡片", normal).Width(360).Show()
+        ui.CheckCard(c, "加载中", loading).Loading(true).Show()
     })
 }
 ```
@@ -104,10 +108,10 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var plan bool
+var plan = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    ui.CheckCard(c, "团队版", &plan).
+    ui.CheckCard(c, "团队版", plan).
         AvatarIcon(icon.Team).Description("适合多人协作").
         Extra(func() { ui.Icon(c, icon.More).Size(16) }).
         Borderless().Show()

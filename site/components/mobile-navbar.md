@@ -46,6 +46,7 @@ func page(c *ui.Context) {
 
 传入非空文本可同时显示返回箭头和文字。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func backText(c *ui.Context) {
     mobile.NavBar(c, "详情").Back("返回")
@@ -56,6 +57,7 @@ func backText(c *ui.Context) {
 
 `Right` 适合短文本动作，点击状态从同一个 builder 读取。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func rightAction(c *ui.Context) {
     nav := mobile.NavBar(c, "编辑").Back("").Right("保存")
@@ -69,6 +71,7 @@ func rightAction(c *ui.Context) {
 
 用 `RightIcon` 提供图标，用 `RightLabel` 提供屏幕阅读器或视觉辅助标签。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon github.com/tangoui/tango/ui/mobile -->
 ```go
 func iconAction(c *ui.Context) {
     mobile.NavBar(c, "消息").RightIcon(icon.Plus).RightLabel("新建消息")
@@ -79,6 +82,7 @@ func iconAction(c *ui.Context) {
 
 `Border(false)` 可关闭底部分隔线，让导航栏与自定义首屏内容无缝连接。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func borderless(c *ui.Context) {
     mobile.NavBar(c, "首页").Border(false)

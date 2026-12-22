@@ -31,6 +31,7 @@ func page(c *ui.Context) {
 
 ### 超出上限和零值
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func counts(c *ui.Context, unread int) {
     ui.Badge(c).Count(unread).Max(99).ShowZero().Body(func() { ui.Text(c, "消息") })
@@ -39,6 +40,7 @@ func counts(c *ui.Context, unread int) {
 
 ### 状态点
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func state(c *ui.Context) {
     ui.Badge(c).Status("success", "在线")
@@ -48,6 +50,7 @@ func state(c *ui.Context) {
 
 ### 偏移与徽标尺寸
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func compact(c *ui.Context) {
     ui.Badge(c).Count(2).Small().Offset(4, -4).Body(func() { ui.Text(c, "任务") })

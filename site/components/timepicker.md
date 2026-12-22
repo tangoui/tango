@@ -26,17 +26,17 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var remindAt time.Time
+var remindAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimePicker(c, &remindAt).Placeholder("请选择时间")
-	if !remindAt.IsZero() {
-		ui.Text(c, "提醒时间："+remindAt.Format("15:04:05"))
+	ui.TimePicker(c, remindAt).Placeholder("请选择时间")
+	if !remindAt.Get(c).IsZero() {
+		ui.Text(c, "提醒时间："+remindAt.Get(c).Format("15:04:05"))
 	}
 }
 ```
 
-值绑定到 `*time.Time`，零值表示未选择；新选出的值的日期部分为当天。既可以在面板里滚动选择，也可以直接在输入框中键入时间。`Changed()` 报告本帧是否提交了新值。
+值绑定到 `*ui.Signal[time.Time]`，零值表示未选择；新选出的值的日期部分为当天。既可以在面板里滚动选择，也可以直接在输入框中键入时间。`Changed()` 报告本帧是否提交了新值。
 
 ## 常见用法
 
@@ -51,11 +51,14 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var open, slot time.Time
+var (
+    open = ui.NewSignal[time.Time](time.Time{})
+    slot = ui.NewSignal[time.Time](time.Time{})
+)
 
 func page(c *ui.Context) {
-	ui.TimePicker(c, &open).Format("15:04").MinuteStep(15)
-	ui.TimePicker(c, &slot).Steps(1, 5, 10)
+	ui.TimePicker(c, open).Format("15:04").MinuteStep(15)
+	ui.TimePicker(c, slot).Steps(1, 5, 10)
 }
 ```
 
@@ -70,11 +73,11 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var alarm time.Time
+var alarm = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimePicker(c, &alarm).Use12Hours()
-	ui.TimePicker(c, &alarm).Use12Hours().Format("03:04 PM")
+	ui.TimePicker(c, alarm).Use12Hours()
+	ui.TimePicker(c, alarm).Use12Hours().Format("03:04 PM")
 }
 ```
 
@@ -89,10 +92,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var appointment time.Time
+var appointment = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimePicker(c, &appointment).Format("15:04").
+	ui.TimePicker(c, appointment).Format("15:04").
 		DisabledHours(func(h int) bool { return h < 9 || h >= 18 }).
 		DisabledMinutes(func(h, m int) bool { return h == 12 }). // 午休
 		HideDisabledOptions(true)
@@ -110,10 +113,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var businessHours [2]time.Time
+var businessHours = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimeRangePicker(c, &businessHours).Format("15:04").MinuteStep(15).
+	ui.TimeRangePicker(c, businessHours).Format("15:04").MinuteStep(15).
 		Placeholder("开门时间", "打烊时间").
 		DisabledHours(func(h int) bool { return h < 6 })
 }
@@ -130,11 +133,11 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var at time.Time
+var at = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimePanel(c, &at).Format("15:04").Steps(1, 15, 1).Height(200)
-	ui.Text(c, at.Format("15:04"))
+	ui.TimePanel(c, at).Format("15:04").Steps(1, 15, 1).Height(200)
+	ui.Text(c, at.Get(c).Format("15:04"))
 }
 ```
 
@@ -149,12 +152,12 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var t time.Time
+var t = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.TimePicker(c, &t).Size(ui.Small)
-	ui.TimePicker(c, &t).Status("error").Placeholder("错误状态")
-	ui.TimePicker(c, &t).Variant("filled").AllowClear(false).Width(160)
+	ui.TimePicker(c, t).Size(ui.Small)
+	ui.TimePicker(c, t).Status("error").Placeholder("错误状态")
+	ui.TimePicker(c, t).Variant("filled").AllowClear(false).Width(160)
 }
 ```
 

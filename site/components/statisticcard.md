@@ -39,6 +39,7 @@ func page(c *ui.Context) {
 
 `Trend` 接受 `up` 或 `down`，`Desc` 添加指标下方的比较项，`Status` 在标题前显示状态点，`Tooltip` 为标题添加说明。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func trendCard(c *ui.Context) {
     ui.StatisticCard(c, "运营活动效果").Tooltip("近 30 天活动带来的转化效果").
@@ -52,6 +53,7 @@ func trendCard(c *ui.Context) {
 
 `Icon` 在指标左侧放置图标，`ValueColor` 修改数值颜色，`Footer` 在分隔线下构建补充信息。页脚回调可以放普通文本、链接或操作。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon -->
 ```go
 func decoratedCard(c *ui.Context) {
     ui.StatisticCard(c, "支付金额").Icon(icon.Shop).Value(2176, 0).Prefix("¥").
@@ -66,6 +68,7 @@ func decoratedCard(c *ui.Context) {
 
 `StatisticCardGroup` 创建带分隔线的 ProCard，直接在 `Body` 中放多个指标卡。单张卡可以用 `ColSpan`、`Layout` 等方式参与父级布局。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func metricGroup(c *ui.Context) {
     ui.StatisticCardGroup(c).Body(func() {
@@ -80,6 +83,7 @@ func metricGroup(c *ui.Context) {
 
 `Chart` 接受一个构建任意内容的回调。`StatisticCard` 不直接依赖 `ui/chart`，因此图表包需要由页面显式导入；`ChartPlace` 可使用 `ChartBottom`、`ChartLeft` 或 `ChartRight`。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/chart github.com/tangoui/tango/ui/layout -->
 ```go
 func chartCard(c *ui.Context) {
     values := []float64{264, 417, 438, 887, 309, 397, 550}
@@ -94,6 +98,7 @@ func chartCard(c *ui.Context) {
 
 `Loading(true)` 显示卡片加载占位；`Hoverable` 让卡片具有悬浮反馈，点击后通过 `Clicked` 处理导航或展开详情。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var loadingMetric = true
 

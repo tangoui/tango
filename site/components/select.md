@@ -20,10 +20,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var language string
+var language = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.Select(c, &language, ui.Opts("Go", "TypeScript", "Python")).
+    ui.Select(c, language, ui.Opts("Go", "TypeScript", "Python")).
         Placeholder("Choose a language").
         Searchable().
         AllowClear()
@@ -34,7 +34,7 @@ func page(c *ui.Context) {
 
 | 参数 / 方法 | 说明 |
 | --- | --- |
-| `val *string` | 当前选中项的 Value |
+| `val *ui.Signal[string]` | 当前选中项的 Value |
 | `opts []ui.Option` | 可选项列表 |
 | `Placeholder(string)` | 未选择时的占位文本 |
 | `Searchable()` | 启用搜索 |

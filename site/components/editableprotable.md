@@ -71,7 +71,7 @@ type item struct{ ID, Title string }
 
 var (
     items = []item{{ID: "i1", Title: "第一项"}}
-    nextID = 1
+    nextID = ui.NewSignal[int](1)
     itemColumns = []ui.ProColumn[item]{
         {Key: "title", Title: "标题", Value: func(r item) any { return r.Title },
             Editor: &ui.ProField{Required: true},
@@ -83,8 +83,8 @@ func page(c *ui.Context) {
     ui.EditableProTable(c, itemColumns, &items).
         RowKey(func(r item) string { return r.ID }).
         NewRow(func() item {
-            nextID++
-            return item{ID: "new" + string(rune('0'+nextID))}
+            nextID.Set(nextID.Peek() + 1)
+            return item{ID: "new" + string(rune('0'+nextID.Get(c)))}
         }).
         OnSave(func(row item, index int, done func(error)) {
             go done(saveItem(row, index))
@@ -112,7 +112,7 @@ type task struct{ ID, Name, State string }
 
 var (
     tasks = []task{{ID: "t1", Name: "设计", State: "open"}, {ID: "t2", Name: "发布", State: "done"}}
-    editing = []string{"t1"}
+    editing = ui.NewSignal[[]string]([]string{"t1"})
     taskColumns = []ui.ProColumn[task]{
         {Key: "name", Title: "任务", Value: func(r task) any { return r.Name },
             Editor: &ui.ProField{Required: true}, Set: func(r *task, v any) { r.Name, _ = v.(string) }},
@@ -126,7 +126,7 @@ var (
 func page(c *ui.Context) {
     ui.EditableProTable(c, taskColumns, &tasks).
         RowKey(func(r task) string { return r.ID }).
-        EditableKeys(&editing).
+        EditableKeys(editing).
         Multiple().
         RowEditable(func(r task) bool { return r.State != "done" }).
         Show()
@@ -262,6 +262,8 @@ func main() {}
 
 有 `ScrollY` 时，表格会记住未在当前页找到的编辑键。原地改写行的 key 且行数不变时，重新出现的编辑键要等到行数变化或传入使用新底层存储的 `rows` 切片才会再次查找。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 5 -->
 ```go
 func bigTable(c *ui.Context, cols []ui.ProColumn[row], rows *[]row) {
     ui.EditableProTable(c, cols, rows).RowKey(func(r row) string { return r.ID }).

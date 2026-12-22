@@ -20,11 +20,11 @@ title: AutoComplete 自动完成
 ```go
 import "github.com/tangoui/tango/ui"
 
-var address string
+var address = ui.NewSignal[string]("")
 var addresses = ui.Opts("Downing Street", "Wall Street", "Baker Street")
 
 func page(c *ui.Context) {
-    ui.AutoComplete(c, &address, addresses).
+    ui.AutoComplete(c, address, addresses).
         Placeholder("请输入地址").
         AllowClear().
         Highlight()
@@ -45,11 +45,11 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var query string
+var query = ui.NewSignal[string]("")
 var cities = []ui.Option{{Label: "杭州西湖", Value: "xihu"}, {Label: "上海浦东", Value: "pudong"}}
 
 func page(c *ui.Context) {
-    ui.AutoComplete(c, &query, cities).Source(func(q string) []ui.Option {
+    ui.AutoComplete(c, query, cities).Source(func(q string) []ui.Option {
         var out []ui.Option
         for _, o := range cities {
             if strings.Contains(strings.ToLower(o.Label), strings.ToLower(q)) {
@@ -68,10 +68,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var user string
+var user = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    w := ui.AutoComplete(c, &user, ui.Opts("alice", "bob")).TriggerOnFocus()
+    w := ui.AutoComplete(c, user, ui.Opts("alice", "bob")).TriggerOnFocus()
     if value, ok := w.Selected(); ok {
         _ = value // 在这里触发联动或加载详情
     }
@@ -92,26 +92,24 @@ import (
 
 // 创建一次页面函数。fetch 由应用提供，在后台获取候选项。
 func remotePage(app *tango.App, fetch func(string) []ui.Option) func(*ui.Context) {
-    var query string
-    var options []ui.Option
-    var busy bool
+    query := ui.NewSignal("")
+    options := ui.NewSignal[[]ui.Option](nil)
+    busy := ui.NewSignal(false)
     var request int
     return func(c *ui.Context) {
-        wake := c.Invalidator()
-        ui.AutoComplete(c, &query, options).
+        ui.AutoComplete(c, query, options.Get(c)).
             Debounce(200 * time.Millisecond).
-            Loading(busy).
+            Loading(busy.Get(c)).
             Remote(func(q string) {
                 request++
                 id := request
-                busy = true
-                c.Invalidate()
+                busy.Set(true)
                 go func() {
                     hits := fetch(q)
                     app.Post(func() {
-                        if id == request && query == q {
-                            options, busy = hits, false
-                            wake()
+                        if id == request && query.Peek() == q {
+                            options.Set(hits)
+                            busy.Set(false)
                         }
                     })
                 }()
@@ -127,10 +125,10 @@ func remotePage(app *tango.App, fetch func(string) []ui.Option) func(*ui.Context
 ```go
 import "github.com/tangoui/tango/ui"
 
-var keyword string
+var keyword = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.AutoComplete(c, &keyword, nil).
+    ui.AutoComplete(c, keyword, nil).
         Variant(ui.FieldFilled).
         Width(280).
         Status("error").

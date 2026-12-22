@@ -23,7 +23,7 @@ title: VirtualSelect 虚拟化选择器
 ```go
 import "github.com/tangoui/tango/ui"
 
-var city string
+var city = ui.NewSignal[string]("")
 
 var cities = []ui.Option{
     {Label: "北京", Value: "bj"},
@@ -32,27 +32,27 @@ var cities = []ui.Option{
 }
 
 func page(c *ui.Context) {
-    ui.VirtualSelect(c, &city, cities).
+    ui.VirtualSelect(c, city, cities).
         Placeholder("请选择城市").Filterable().AllowClear().Width(240)
 }
 ```
 
-单选绑定 `*string`，`Option.Label` 是显示文本，`Option.Value` 是保存值。`Filterable()` 开启按标签过滤，`AllowClear()` 允许清空。
+单选绑定 `*ui.Signal[string]`，`Option.Label` 是显示文本，`Option.Value` 是保存值。`Filterable()` 开启按标签过滤，`AllowClear()` 允许清空。
 
 ## 常见用法
 
 ### 多选与数量限制
 
-把第一个参数设为 `nil`，再调用 `Multiple` 绑定 `*[]string`。`MaxCount` 限制选中数量，`MaxTagCount` 只折叠显示的标签，不改变实际值。
+把第一个参数设为 `nil`，再调用 `Multiple` 绑定 `*ui.Signal[[]string]`。`MaxCount` 限制选中数量，`MaxTagCount` 只折叠显示的标签，不改变实际值。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
-var selectedCities = []string{"bj", "sh"}
+var selectedCities = ui.NewSignal[[]string]([]string{"bj", "sh"})
 
 func page(c *ui.Context) {
     ui.VirtualSelect(c, nil, ui.Opts("北京", "上海", "广州", "深圳")).
-        Multiple(&selectedCities).MaxCount(3).MaxTagCount(2).
+        Multiple(selectedCities).MaxCount(3).MaxTagCount(2).
         Placeholder("最多选择 3 个城市").Filterable()
 }
 ```
@@ -67,7 +67,7 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var groupValue string
+var groupValue = ui.NewSignal[string]("")
 
 var languageGroups = []ui.VirtualOptionGroup{
     {Label: "编译型", Options: ui.Opts("Go", "Rust")},
@@ -75,7 +75,7 @@ var languageGroups = []ui.VirtualOptionGroup{
 }
 
 func page(c *ui.Context) {
-    ui.VirtualSelect(c, &groupValue, nil).Groups(languageGroups).
+    ui.VirtualSelect(c, groupValue, nil).Groups(languageGroups).
         OptionRender(func(o ui.Option, s ui.VirtualOptionState) {
             ui.Text(c, o.Label).Layout(layout.Grow(1))
             ui.Text(c, o.Value).Tertiary()
@@ -94,19 +94,30 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var (
-    remoteCity   string
-    remoteCities []ui.Option
-    remoteQuery  string
-)
+var remoteCity = ui.NewSignal("")
+var remoteCities = ui.NewSignal[[]ui.Option](nil)
+var remoteLoading = ui.NewSignal(false)
 
-func page(c *ui.Context) {
-    ui.VirtualSelect(c, &remoteCity, remoteCities).
-        Remote(func(q string) {
-            remoteQuery = q
-            // 请求完成后替换 remoteCities，设置 Loading(false)，并调用 c.Invalidate()。
-        }).Debounce(500 * time.Millisecond).Loading(remoteQuery != "").
-        Placeholder("远程搜索城市").Width(260)
+func remotePage(runner *ui.Runner, fetch func(string) []ui.Option) func(*ui.Context) {
+    var request int
+    return func(c *ui.Context) {
+        ui.VirtualSelect(c, remoteCity, remoteCities.Get(c)).
+            Remote(func(q string) {
+                request++
+                id := request
+                remoteLoading.Set(true)
+                go func() {
+                    results := fetch(q)
+                    runner.Post(func() {
+                        if id == request {
+                            remoteCities.Set(results)
+                            remoteLoading.Set(false)
+                        }
+                    })
+                }()
+            }).Debounce(500 * time.Millisecond).Loading(remoteLoading.Get(c)).
+            Placeholder("远程搜索城市").Width(260)
+    }
 }
 ```
 
@@ -118,17 +129,17 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    tags    []string
-    newTag  string
+    tags = ui.NewSignal[[]string](nil)
+    newTag = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
     w := ui.VirtualSelect(c, nil, ui.Opts("Go", "Rust", "Zig")).
-        Multiple(&tags).AllowCreate().Placeholder("输入后按 Enter")
+        Multiple(tags).AllowCreate().Placeholder("输入后按 Enter")
     if value, ok := w.Created(); ok {
-        newTag = value
+        newTag.Set(value)
     }
-    ui.Text(c, "本帧新建："+newTag)
+    ui.Text(c, "本帧新建："+newTag.Get(c))
 }
 ```
 
@@ -158,9 +169,9 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：选中的值由 `*string` 或 `*[]string` 保存；下拉打开状态、查询词和滚动位置由组件按调用位置保存。循环渲染时用 `ui.Key` 保持每个控件身份稳定。
+- **状态**：选中的值由 `*ui.Signal[string]` 或 `*ui.Signal[[]string]` 保存；下拉打开状态、查询词和滚动位置由组件按调用位置保存。循环渲染时用 `ui.Key` 保持每个控件身份稳定。
 - **大数据量**：用 `VirtualSelectOf` 读取按值索引的选项集合。旧切片可以放入信号，原地编辑后调用 `Notify()`。
-- **远程查询**：远程回调可能延迟返回；请求完成后更新选项、关闭 loading 并调用 `c.Invalidate()`。需要避免旧请求覆盖新查询结果。
+- **远程查询**：远程回调可能延迟返回；请求完成后更新选项和加载信号。需要避免旧请求覆盖新查询结果。
 - **无障碍**：用 `A11yLabel` 命名选择器；打开后可用方向键移动、Enter 选择、Escape 关闭，分组标题不会进入选择顺序。
 - **截图与测试**：`Open()` 和 `IsOpen()` 是强制展开与读取状态的 API，适合 gallery、截图和测试，不建议让生产界面永久强制展开。
 

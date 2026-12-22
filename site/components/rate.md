@@ -19,10 +19,10 @@ title: Rate 评分
 ```go
 import "github.com/tangoui/tango/ui"
 
-var score float64 = 3
+var score = ui.NewSignal[float64](3)
 
 func page(c *ui.Context) {
-    ui.Rate(c, &score).A11yLabel("服务评分")
+    ui.Rate(c, score).A11yLabel("服务评分")
 }
 ```
 
@@ -30,24 +30,27 @@ func page(c *ui.Context) {
 
 ### 半星与清除
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func half(c *ui.Context, value *float64) {
+func half(c *ui.Context, value *ui.Signal[float64]) {
     ui.Rate(c, value).AllowHalf().AllowClear(true)
 }
 ```
 
 ### 文案和分数
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func labels(c *ui.Context, value *float64) {
+func labels(c *ui.Context, value *ui.Signal[float64]) {
     ui.Rate(c, value).Texts("很差", "较差", "一般", "满意", "惊喜").ShowScore()
 }
 ```
 
 ### 自定义字符和只读
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func readOnly(c *ui.Context, value *float64) {
+func readOnly(c *ui.Context, value *ui.Signal[float64]) {
     ui.Rate(c, value).Count(10).Character("♥").Disabled(true)
 }
 ```

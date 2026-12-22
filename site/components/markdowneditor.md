@@ -25,12 +25,12 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var document = "## 周报\n\n- [x] 完成编辑器\n- [ ] 发布文档\n"
+var document = ui.NewSignal[string]("## 周报\n\n- [x] 完成编辑器\n- [ ] 发布文档\n")
 
 func page(c *ui.Context) {
-    editor := ui.MarkdownEditor(c, &document).Height(460)
+    editor := ui.MarkdownEditor(c, document).Height(460)
     if editor.Changed() {
-        saveDraft(document)
+        saveDraft(document.Get(c))
     }
 }
 
@@ -39,7 +39,7 @@ func saveDraft(source string) {}
 func main() {}
 ```
 
-默认高度是 400 像素，默认模式是 `split`。工具栏会修改同一个 `*string`，预览中的任务列表勾选也会写回源码。
+默认高度是 400 像素，默认模式是 `split`。工具栏会修改同一个 `*ui.Signal[string]`，预览中的任务列表勾选也会写回源码。
 
 ## 常见用法
 
@@ -52,10 +52,10 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var source = "# 发布说明\n\n这里是正文。\n"
+var source = ui.NewSignal[string]("# 发布说明\n\n这里是正文。\n")
 
 func page(c *ui.Context) {
-    md := ui.MarkdownEditor(c, &source).Mode("edit").Height(360)
+    md := ui.MarkdownEditor(c, source).Mode("edit").Height(360)
     ui.Text(c, "当前模式："+md.CurrentMode()).Tertiary()
 }
 
@@ -76,10 +76,10 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var article string
+var article = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.MarkdownEditor(c, &article).
+    ui.MarkdownEditor(c, article).
         Placeholder("写下本周的更新……").
         Height(480).
         Layout(layout.Grow(1), layout.MinW(0))
@@ -99,10 +99,10 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var helpText = "请阅读 [使用指南](https://tangoui.example/guide)。"
+var helpText = ui.NewSignal[string]("请阅读 [使用指南](https://tangoui.example/guide)。")
 
 func page(c *ui.Context) {
-    md := ui.MarkdownEditor(c, &helpText).Mode("preview")
+    md := ui.MarkdownEditor(c, helpText).Mode("preview")
     if url := md.ClickedLink(); url != "" {
         navigate(url)
     }
@@ -153,22 +153,22 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    body    = "# 文章标题\n"
-    saving  bool
-    savedOK bool
+    body = ui.NewSignal[string]("# 文章标题\n")
+    saving = ui.NewSignal[bool](false)
+    savedOK = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
-    md := ui.MarkdownEditor(c, &body).Height(420)
+    md := ui.MarkdownEditor(c, body).Height(420)
     if md.Changed() {
-        savedOK = false
+        savedOK.Set(false)
     }
-    if ui.Button(c, "保存").Primary().Loading(saving).Clicked() {
-        saving = true
-        savedOK = persist(body)
-        saving = false
+    if ui.Button(c, "保存").Primary().Loading(saving.Get(c)).Clicked() {
+        saving.Set(true)
+        savedOK.Set(persist(body.Get(c)))
+        saving.Set(false)
     }
-    if savedOK {
+    if savedOK.Get(c) {
         ui.Text(c, "已保存").Tertiary()
     }
 }

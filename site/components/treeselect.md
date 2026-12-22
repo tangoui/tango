@@ -34,21 +34,21 @@ var depts = []ui.TreeSelectNode{
 	}},
 }
 
-var dept string
+var dept = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-	ui.TreeSelect(c, &dept, depts).Placeholder("请选择部门").AllowClear().Width(260)
-	ui.Text(c, "部门："+dept)
+	ui.TreeSelect(c, dept, depts).Placeholder("请选择部门").AllowClear().Width(260)
+	ui.Text(c, "部门："+dept.Get(c))
 }
 ```
 
-节点用 `[]ui.TreeSelectNode` 描述（`Label`、`Value`、`Children`、`Disabled`），**整棵树中的 `Value` 必须唯一**。单选时值绑定到 `*string`，任何一级节点都可以选中。
+节点用 `[]ui.TreeSelectNode` 描述（`Label`、`Value`、`Children`、`Disabled`），**整棵树中的 `Value` 必须唯一**。单选时值绑定到 `*ui.Signal[string]`，任何一级节点都可以选中。
 
 ## 常见用法
 
 ### 多选
 
-`Multiple(&vals)` 把选择绑定到 `*[]string`，每次点击切换一个节点，选中项以标签显示；`MaxTagCount` 折叠多余标签。多选时第二个参数可以传 `nil`。
+`Multiple(vals)` 把选择绑定到 `*ui.Signal[[]string]`，每次点击切换一个节点，选中项以标签显示；`MaxTagCount` 折叠多余标签。多选时第二个参数可以传 `nil`。
 
 ```go
 import (
@@ -59,11 +59,11 @@ var (
 	nodes = []ui.TreeSelectNode{{Label: "浙江", Value: "zj", Children: []ui.TreeSelectNode{
 		{Label: "杭州", Value: "hz"}, {Label: "宁波", Value: "nb"}, {Label: "温州", Value: "wz"},
 	}}}
-	cities []string
+	cities = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	ui.TreeSelect(c, nil, nodes).Multiple(&cities).MaxTagCount(2).Placeholder("请选择城市").Width(300)
+	ui.TreeSelect(c, nil, nodes).Multiple(cities).MaxTagCount(2).Placeholder("请选择城市").Width(300)
 }
 ```
 
@@ -84,15 +84,16 @@ var (
 	nodes = []ui.TreeSelectNode{{Label: "浙江", Value: "zj", Children: []ui.TreeSelectNode{
 		{Label: "杭州", Value: "hz"}, {Label: "宁波", Value: "nb"},
 	}}}
-	scope, strict []string
+	scope = ui.NewSignal[[]string](nil)
+    strict = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-	w := ui.TreeSelect(c, nil, nodes).Multiple(&scope).Checkable().
+	w := ui.TreeSelect(c, nil, nodes).Multiple(scope).Checkable().
 		ShowCheckedStrategy(ui.ShowParent).DefaultExpandAll().Width(320)
 	ui.Text(c, "标签："+strings.Join(w.Checked(), ", "))
 
-	ui.TreeSelect(c, nil, nodes).Multiple(&strict).CheckStrictly().Width(320)
+	ui.TreeSelect(c, nil, nodes).Multiple(strict).CheckStrictly().Width(320)
 }
 ```
 
@@ -109,12 +110,12 @@ import (
 
 var (
 	nodes = []ui.TreeSelectNode{{Label: "研发部", Value: "rd", Children: []ui.TreeSelectNode{{Label: "前端组", Value: "fe"}}}}
-	team  string
+	team = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-	ui.TreeSelect(c, &team, nodes).Searchable().Placeholder("搜索部门")
-	ui.TreeSelect(c, &team, nodes).FilterTreeNode(func(q string, n ui.TreeSelectNode) bool {
+	ui.TreeSelect(c, team, nodes).Searchable().Placeholder("搜索部门")
+	ui.TreeSelect(c, team, nodes).FilterTreeNode(func(q string, n ui.TreeSelectNode) bool {
 		return strings.HasPrefix(n.Value, q) // 按值前缀匹配
 	})
 }
@@ -122,7 +123,7 @@ func page(c *ui.Context) {
 
 ### 展开控制
 
-`DefaultExpandAll()` 首次打开时展开全部节点；`ExpandedKeys(&keys)` 把展开的节点绑定到 `*[]string`（受控），用户展开 / 收起后会写回，`ExpandChanged()` 报告本帧是否变化。
+`DefaultExpandAll()` 首次打开时展开全部节点；`ExpandedKeys(keys)` 把展开的节点绑定到 `*ui.Signal[[]string]`（受控），用户展开 / 收起后会写回，`ExpandChanged()` 报告本帧是否变化。
 
 ```go
 import (
@@ -131,14 +132,14 @@ import (
 
 var (
 	nodes    = []ui.TreeSelectNode{{Label: "浙江", Value: "zj", Children: []ui.TreeSelectNode{{Label: "杭州", Value: "hz"}}}}
-	expanded = []string{"zj"}
-	sel      string
+	expanded = ui.NewSignal[[]string]([]string{"zj"})
+	sel = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-	ui.TreeSelect(c, &sel, nodes).ExpandedKeys(&expanded)
+	ui.TreeSelect(c, sel, nodes).ExpandedKeys(expanded)
 	if ui.Button(c, "全部收起").Clicked() {
-		expanded = nil
+		expanded.Set(nil)
 	}
 }
 ```
@@ -156,7 +157,7 @@ import (
 
 var (
 	lazyNodes = []ui.TreeSelectNode{{Label: "浙江", Value: "zj"}, {Label: "江苏", Value: "js"}}
-	picked    string
+	picked = ui.NewSignal[string]("")
 
 	mu      sync.Mutex
 	loading = map[string]bool{}
@@ -178,7 +179,7 @@ func attach(ns []ui.TreeSelectNode, v string, kids []ui.TreeSelectNode) {
 }
 
 func page(c *ui.Context) {
-	ui.TreeSelect(c, &picked, lazyNodes).LoadData(func(v string) bool {
+	ui.TreeSelect(c, picked, lazyNodes).LoadData(func(v string) bool {
 		mu.Lock()
 		defer mu.Unlock()
 		if kids, ok := fetched[v]; ok {
@@ -217,7 +218,7 @@ func page(c *ui.Context) {
 
 - **状态**：选中值和（使用 `ExpandedKeys` 时的）展开状态都在你的变量中；未受控时展开状态、搜索词由组件按调用位置保存。
 - **节点数据**：`Value` 在整棵树中必须唯一；大树请放在包级变量或缓存中，避免每帧重新构造。
-- **表单校验**：单选用 `f.Item("部门").Rules(&dept, ui.Required("请选择部门"))`；多选用 `ui.RulesOf` 配合 `ui.RequiredItems[string]` 规则。
+- **表单校验**：单选用 `f.Item("部门").Rules(dept, ui.Required("请选择部门"))`；多选用 `ui.RulesOf` 配合 `ui.RequiredItems[string]` 规则。
 - **无障碍与键盘**：Enter / 空格打开，↑ / ↓ 移动，→ 展开、← 收起，Home / End 跳到首尾，Enter / 空格选中或勾选，Backspace 删除最后一个标签；在表单项里自动以表单项标签命名。
 - **截图与测试**：`Open()` 强制展开下拉，只在截图和测试中使用。
 

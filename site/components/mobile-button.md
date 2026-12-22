@@ -28,13 +28,13 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var saved bool
+var saved = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
     if mobile.Button(c, "保存").Primary().Clicked() {
-        saved = true
+        saved.Set(true)
     }
-    if saved {
+    if saved.Get(c) {
         ui.Text(c, "已保存")
     }
 }
@@ -46,6 +46,7 @@ func page(c *ui.Context) {
 
 `Primary` 表示主要操作，`Block` 让按钮占据可用宽度。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func submitButton(c *ui.Context) {
     mobile.Button(c, "提交").Primary().Block().Size(mobile.Large)
@@ -56,6 +57,7 @@ func submitButton(c *ui.Context) {
 
 `Color` 使用移动组件约定的颜色名，`Fill("outline")` 生成描边按钮。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func variants(c *ui.Context) {
     mobile.Button(c, "成功").Color("success")
@@ -67,6 +69,7 @@ func variants(c *ui.Context) {
 
 尺寸使用 `Mini`、`Small`、`Middle`、`Large`；`Round` 适合短标签或胶囊式操作。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func sizes(c *ui.Context) {
     mobile.Button(c, "迷你").Size(mobile.Mini)
@@ -79,12 +82,13 @@ func sizes(c *ui.Context) {
 
 加载态会阻止重复点击；禁用态应由业务状态决定。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var submitting bool
+var submitting = ui.NewSignal[bool](false)
 
 func states(c *ui.Context) {
-    if mobile.Button(c, "发送").Primary().Loading(submitting).Clicked() {
-        submitting = true
+    if mobile.Button(c, "发送").Primary().Loading(submitting.Get(c)).Clicked() {
+        submitting.Set(true)
     }
     mobile.Button(c, "不可用").Disabled(true)
 }
@@ -94,6 +98,7 @@ func states(c *ui.Context) {
 
 图标按钮或文案不完整时用 `Icon` 和 `A11yLabel` 补充语义。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 import "github.com/tangoui/tango/ui/icon"
 

@@ -17,12 +17,12 @@ title: Menubar 菜单栏
 
 ## 基本用法
 
-`ui.Menubar` 接收顶层菜单列表，`Clicked()` 返回这一帧被选中条目的 `Key`（没有则为空串）。菜单列表可以每帧构建，勾选项和单选项通过指针绑定到包级变量。
+`ui.Menubar` 接收顶层菜单列表，`Clicked()` 返回这一帧被选中条目的 `Key`（没有则为空串）。菜单列表可以每帧构建，勾选项和单选项绑定信号。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
-var lastCommand string
+var lastCommand = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     mb := ui.Menubar(c, []ui.MenubarMenu{
@@ -36,9 +36,9 @@ func page(c *ui.Context) {
     }).A11yLabel("应用菜单")
 
     if k := mb.Clicked(); k != "" {
-        lastCommand = k
+        lastCommand.Set(k)
     }
-    ui.Text(c, "最近执行："+lastCommand)
+    ui.Text(c, "最近执行："+lastCommand.Get(c))
 }
 ```
 
@@ -191,7 +191,7 @@ Menubar 没有 `ConfigProvider.Defaults` 键。放进 [TitleBar](/components/tit
 
 ## 注意事项
 
-- **状态放在哪**：勾选项、单选项绑定的 `*bool` / `*string` 必须是长期存在的变量（包级或应用状态里），不要指向页面函数里的局部变量，否则每帧都会被重置。菜单的展开状态、键盘焦点由 Menubar 内部按自身标识保留；同一位置会被条件分支替换时，用 `ui.Key(c, "app-menubar", func() { ... })` 包住。
+- **状态放在哪**：勾选项、单选项绑定的 `*ui.Signal[bool]` / `*ui.Signal[string]` 必须是长期存在的变量（包级或应用状态里），不要指向页面函数里的局部变量，否则每帧都会被重置。菜单的展开状态、键盘焦点由 Menubar 内部按自身标识保留；同一位置会被条件分支替换时，用 `ui.Key(c, "app-menubar", func() { ... })` 包住。
 - **Key 要唯一**：同一个顶层菜单内（包含子菜单）条目的 key 不能重复，`Clicked()`、勾选、单选都按 key 找条目。分隔线不需要 key。
 - **`Clicked()` 与 `Changed()`**：只在选中发生的那一帧有值；勾选 / 单选条目既会更新绑定的变量，也会出现在 `Clicked()` 里。
 - **无障碍**：菜单栏是水平的 menubar，顶层触发器报告 popup / 展开状态；多个菜单栏同时存在时用 `A11yLabel` 区分。条目的快捷键会作为快捷键提示暴露给读屏软件。

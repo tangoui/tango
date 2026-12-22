@@ -24,11 +24,11 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var keyword string
+var keyword = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     ui.Compact(c).Body(func() {
-        ui.Input(c, &keyword).Placeholder("搜索").Layout(layout.W(220))
+        ui.Input(c, keyword).Placeholder("搜索").Layout(layout.W(220))
         ui.Button(c, "搜索").Primary()
     })
 }
@@ -48,12 +48,12 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var site string
+var site = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     ui.Compact(c).Body(func() {
         ui.Addon(c, "https://")
-        ui.Input(c, &site).Layout(layout.W(220)).A11yLabel("网址")
+        ui.Input(c, site).Layout(layout.W(220)).A11yLabel("网址")
         ui.Addon(c, ".com")
     })
 }
@@ -70,14 +70,14 @@ import (
 )
 
 var (
-    protocol = "https://"
-    host     string
+    protocol = ui.NewSignal[string]("https://")
+    host = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
     ui.Compact(c).Body(func() {
-        ui.Select(c, &protocol, ui.Opts("https://", "http://")).Width(100).A11yLabel("协议")
-        ui.Input(c, &host).Placeholder("站点").Layout(layout.W(200))
+        ui.Select(c, protocol, ui.Opts("https://", "http://")).Width(100).A11yLabel("协议")
+        ui.Input(c, host).Placeholder("站点").Layout(layout.W(200))
         ui.Button(c, "访问").Primary()
     })
 }

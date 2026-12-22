@@ -22,19 +22,19 @@ title: Prompt 输入框
 ```go
 import "github.com/tangoui/tango/ui"
 
-var nickname string
+var nickname = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     if ui.Button(c, "修改昵称").Clicked() {
         ui.Prompt(c, ui.ConfirmOptions{
             Title:       "修改昵称",
             Content:     "请输入新的昵称",
-            InputValue:  nickname,
-            OnOk:        func(d *ui.ConfirmRef) { nickname = d.Value() },
-            OnCancel:    func() { nickname = "未修改" },
+            InputValue:  nickname.Get(c),
+            OnOk:        func(d *ui.ConfirmRef) { nickname.Set(d.Value()) },
+            OnCancel:    func() { nickname.Set("未修改") },
         })
     }
-    ui.Text(c, "当前昵称："+nickname).Secondary()
+    ui.Text(c, "当前昵称："+nickname.Get(c)).Secondary()
 }
 ```
 
@@ -49,18 +49,18 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var branch = "main"
+var branch = ui.NewSignal[string]("main")
 
 func page(c *ui.Context) {
     if ui.Button(c, "切换分支").Clicked() {
         ui.Prompt(c, ui.ConfirmOptions{
             Title:            "切换分支",
             Content:          "输入要检出的分支名。",
-            InputValue:       branch,
+            InputValue:       branch.Get(c),
             InputPlaceholder: "例如 feature/login",
             OkText:           "切换",
             CancelText:       "保持当前",
-            OnOk:             func(d *ui.ConfirmRef) { branch = d.Value() },
+            OnOk:             func(d *ui.ConfirmRef) { branch.Set(d.Value()) },
         })
     }
 }
@@ -77,14 +77,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var email string
+var email = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     if ui.Button(c, "修改邮箱").Clicked() {
         ui.Prompt(c, ui.ConfirmOptions{
             Title:       "修改邮箱",
             Content:     "请输入新的邮箱地址。",
-            InputValue:  email,
+            InputValue:  email.Get(c),
             InputPlaceholder: "name@example.com",
             Validate: func(v string) string {
                 v = strings.TrimSpace(v)
@@ -93,7 +93,7 @@ func page(c *ui.Context) {
                 }
                 return ""
             },
-            OnOk: func(d *ui.ConfirmRef) { email = strings.TrimSpace(d.Value()) },
+            OnOk: func(d *ui.ConfirmRef) { email.Set(strings.TrimSpace(d.Value())) },
         })
     }
 }
@@ -107,7 +107,7 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    promptResult string
+    promptResult = ui.NewSignal[string]("")
     promptRef    *ui.ConfirmRef
 )
 
@@ -116,15 +116,15 @@ func page(c *ui.Context) {
         promptRef = ui.Prompt(c, ui.ConfirmOptions{
             Title: "项目名",
             OnOk: func(d *ui.ConfirmRef) {
-                promptResult = "项目：" + d.Value()
+                promptResult.Set("项目：" + d.Value())
             },
-            OnCancel: func() { promptResult = "已取消" },
+            OnCancel: func() { promptResult.Set("已取消") },
         })
     }
     if promptRef != nil && promptRef.IsOpen() {
         ui.Text(c, "等待输入…").Secondary()
     }
-    ui.Text(c, promptResult).Secondary()
+    ui.Text(c, promptResult.Get(c)).Secondary()
 }
 ```
 

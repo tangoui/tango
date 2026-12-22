@@ -113,7 +113,7 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var dragMessage = "拖动分隔条试试"
+var dragMessage = ui.NewSignal[string]("拖动分隔条试试")
 
 func page(c *ui.Context) {
     sp := ui.Splitter(c).Lazy().Style(layout.H(160))
@@ -123,9 +123,9 @@ func page(c *ui.Context) {
     })
     if _, ok := sp.DragEnded(); ok {
         sizes := sp.Sizes()
-        dragMessage = fmt.Sprintf("已提交：%.0f%% / %.0f%%", sizes[0]*100, sizes[1]*100)
+        dragMessage.Set(fmt.Sprintf("已提交：%.0f%% / %.0f%%", sizes[0]*100, sizes[1]*100))
     }
-    ui.Text(c, dragMessage)
+    ui.Text(c, dragMessage.Get(c))
 }
 ```
 

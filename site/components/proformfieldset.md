@@ -25,7 +25,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var rangeValues ui.ProValues
+var rangeValues = ui.NewSignal[ui.ProValues](nil)
 
 func page(c *ui.Context) {
     fields := []ui.ProField{
@@ -37,7 +37,7 @@ func page(c *ui.Context) {
             },
         }),
     }
-    ui.ProForm(c, fields).Values(&rangeValues).Horizontal().Show()
+    ui.ProForm(c, fields).Values(rangeValues).Horizontal().Show()
 }
 
 func main() {}
@@ -56,7 +56,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var budgetValues ui.ProValues
+var budgetValues = ui.NewSignal[ui.ProValues](nil)
 
 func page(c *ui.Context) {
     fields := []ui.ProField{
@@ -76,7 +76,7 @@ func page(c *ui.Context) {
             },
         }),
     }
-    ui.ProForm(c, fields).Values(&budgetValues).Show()
+    ui.ProForm(c, fields).Values(budgetValues).Show()
 }
 
 func main() {}
@@ -93,7 +93,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var phoneValues = ui.ProValues{"phone": []any{"86", ""}}
+var phoneValues = ui.NewSignal[ui.ProValues](ui.ProValues{"phone": []any{"86", ""}})
 
 func page(c *ui.Context) {
     phone := ui.ProFormFieldSet(c, ui.ProFieldSet{
@@ -104,7 +104,7 @@ func page(c *ui.Context) {
             {Placeholder: "手机号码"},
         },
     })
-    ui.ProForm(c, []ui.ProField{phone}).Values(&phoneValues).Horizontal().Show()
+    ui.ProForm(c, []ui.ProField{phone}).Values(phoneValues).Horizontal().Show()
 }
 
 func main() {}
@@ -121,7 +121,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var searchValues ui.ProValues
+var searchValues = ui.NewSignal[ui.ProValues](nil)
 
 func page(c *ui.Context) {
     fields := []ui.ProField{
@@ -131,9 +131,9 @@ func page(c *ui.Context) {
             Parts: []ui.ProField{{ValueType: ui.ValueDate}, {ValueType: ui.ValueDate}},
         }),
     }
-    q := ui.QueryFilter(c, fields).Values(&searchValues).DefaultExpanded().Show()
+    q := ui.QueryFilter(c, fields).Values(searchValues).DefaultExpanded().Show()
     if q.Searched() {
-        search(searchValues.Parts("period"))
+        search(searchValues.Get(c).Parts("period"))
     }
 }
 

@@ -47,16 +47,14 @@ func page(c *ui.Context) {
 
 每一行都在自己的索引作用域中构建。应用状态仍应放在页面变量里；例如复选框的值用数据索引保存，而不要在渲染函数中重新初始化。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
-var selected = map[int]bool{}
+var selected = make(map[int]*ui.Signal[bool])
 
 func selectableList(c *ui.Context) {
     ui.VirtualList(c, 100000, 40, func(i int) {
-        checked := selected[i]
-        if ui.Checkbox(c, "", &checked).
-            A11yLabel(fmt.Sprintf("选择第 %d 行", i+1)).Changed() {
-            selected[i] = checked
-        }
+        if selected[i] == nil { selected[i] = ui.NewSignal(false) }
+        ui.Checkbox(c, "", selected[i]).A11yLabel(fmt.Sprintf("选择第 %d 行", i+1))
         ui.Text(c, fmt.Sprintf("记录 #%06d", i))
     }).Height(320)
 }
@@ -66,6 +64,7 @@ func selectableList(c *ui.Context) {
 
 `ScrollToIndex` 把目标行放到顶部，`ScrollIntoView` 只做让目标行完全可见所需的最小滚动。`Range` 返回本帧构建的半开区间 `[first, end)`，可用于显示调试信息或配套加载逻辑。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 var jumpTo = -1
 
@@ -89,6 +88,8 @@ func jumpableList(c *ui.Context) {
 
 默认在视口上下各额外构建 3 行。行内容较重、快速滚动时希望更少构建可以降低 `Overscan`；行内绘制较轻、希望滚动更平滑可以提高它。`Layout` 可同时设置宽度、最大高度等布局选项。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
+<!-- go-context: 1 -->
 ```go
 func tunedList(c *ui.Context) {
     ui.VirtualList(c, len(names), 40, func(i int) {
@@ -101,6 +102,8 @@ func tunedList(c *ui.Context) {
 
 `n` 为 0 时不会调用行回调；`Offset` 可读取当前滚动位置，适合在页面状态栏中展示位置或在外部导航中同步滚动。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func listStatus(c *ui.Context) {
     list := ui.VirtualList(c, len(names), 40, func(i int) {
@@ -117,7 +120,7 @@ VirtualList 复用滚动容器、列表和行内容的主题令牌，不单独�
 ## 注意事项
 
 - **固定行高**：`itemHeight` 是虚拟布局的依据；回调内不要构建会改变行高的内容。可变高度内容改用 `Listy`。
-- **状态放在哪**：页码、选择集合、数据切片等放在页面变量或 `ui.State` 中，不要在 `fn` 里声明后每帧重置。目标索引变化后调用 `ScrollToIndex` 或 `ScrollIntoView`。
+- **状态放在哪**：页码、选择集合、数据切片等放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中，不要在 `fn` 里声明后每帧重置。目标索引变化后调用 `ScrollToIndex` 或 `ScrollIntoView`。
 - **Key 与数据**：组件会按行索引建立身份作用域；若行内还有自己的动态集合，仍需用 `ui.Key(c, 稳定键, fn)` 区分数据项。
 - **性能**：`Overscan` 越大，滚动时构建的行越多；行内尽量避免昂贵计算，并把大图等资源缓存到应用状态。
 - **无障碍**：用 `A11yLabel` 给没有可见标题的列表命名。组件暴露完整数据集的行数、位置和集合大小；行内交互控件仍需自己的可访问名称。

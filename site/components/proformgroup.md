@@ -25,7 +25,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var groupValues ui.ProValues
+var groupValues = ui.NewSignal[ui.ProValues](nil)
 
 func page(c *ui.Context) {
     fields := []ui.ProField{
@@ -35,7 +35,7 @@ func page(c *ui.Context) {
             ValueEnum: []ui.ProEnum{{Value: "bj", Label: "北京"}, {Value: "sh", Label: "上海"}}},
         {Key: "note", Label: "备注", Group: "联系信息", ValueType: ui.ValueTextArea, Span: 24},
     }
-    ui.ProForm(c, fields).Values(&groupValues).Columns(2).Show()
+    ui.ProForm(c, fields).Values(groupValues).Columns(2).Show()
 }
 
 func main() {}
@@ -55,7 +55,7 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    accountValues ui.ProValues
+    accountValues = ui.NewSignal[ui.ProValues](nil)
     accountFields = []ui.ProField{
         {Key: "bank", Label: "开户行", Required: true},
         {Key: "number", Label: "账号", Required: true},
@@ -64,12 +64,12 @@ var (
 )
 
 func page(c *ui.Context) {
-    ui.ProForm(c, nil).Values(&accountValues).NoSubmitter().Children(func(f *ui.FormW) {
+    ui.ProForm(c, nil).Values(accountValues).NoSubmitter().Children(func(f *ui.FormW) {
         ui.ProFormGroup(c, "结算账户").
             Description("用于每月结算打款").
             Columns(3).
             Extra(func() { ui.Button(c, "校验").Small() }).
-            Body(func() { ui.ProFormItems(c, f, accountFields, accountValues) })
+            Body(func() { ui.ProFormItems(c, f, accountFields, accountValues.Get(c)) })
     }).Show()
 }
 
@@ -80,15 +80,15 @@ func main() {}
 
 ### 可折叠并绑定状态
 
-`Collapsed(&folded)` 是受控模式：页面状态决定当前是否折叠，用户点击标题后组件会更新这个布尔值，并在当前帧让 `Toggled()` 返回 `true`。
+`Collapsed(folded)` 是受控模式：页面状态决定当前是否折叠，用户点击标题后组件会更新这个布尔值，并在当前帧让 `Toggled()` 返回 `true`。
 
 ```go
 package main
 
 import "github.com/tangoui/tango/ui"
 
-var folded bool
-var contactValues ui.ProValues
+var folded = ui.NewSignal[bool](false)
+var contactValues = ui.NewSignal[ui.ProValues](nil)
 var contactFields = []ui.ProField{
     {Key: "email", Label: "邮箱", Required: true},
     {Key: "address", Label: "地址"},
@@ -96,13 +96,13 @@ var contactFields = []ui.ProField{
 
 func page(c *ui.Context) {
     var group *ui.ProFormGroupW
-    ui.ProForm(c, nil).Values(&contactValues).NoSubmitter().Children(func(f *ui.FormW) {
+    ui.ProForm(c, nil).Values(contactValues).NoSubmitter().Children(func(f *ui.FormW) {
         group = ui.ProFormGroup(c, "联系信息").
-            Collapsed(&folded).
-            Body(func() { ui.ProFormItems(c, f, contactFields, contactValues) })
+            Collapsed(folded).
+            Body(func() { ui.ProFormItems(c, f, contactFields, contactValues.Get(c)) })
     }).Show()
     if group != nil && group.Toggled() {
-        auditFoldState(folded)
+        auditFoldState(folded.Get(c))
     }
 }
 
@@ -122,7 +122,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var values ui.ProValues
+var values = ui.NewSignal[ui.ProValues](nil)
 var fields = []ui.ProField{
     {Key: "first", Label: "名"},
     {Key: "last", Label: "姓"},
@@ -131,9 +131,9 @@ var fields = []ui.ProField{
 }
 
 func page(c *ui.Context) {
-    ui.ProForm(c, nil).Values(&values).NoSubmitter().Children(func(f *ui.FormW) {
+    ui.ProForm(c, nil).Values(values).NoSubmitter().Children(func(f *ui.FormW) {
         ui.ProFormGroup(c, "人员资料").Columns(3).Gutter(16).Size(8).
-            Body(func() { ui.ProFormItems(c, f, fields, values) })
+            Body(func() { ui.ProFormItems(c, f, fields, values.Get(c)) })
     }).Show()
 }
 
@@ -152,18 +152,18 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    values ui.ProValues
+    values = ui.NewSignal[ui.ProValues](nil)
     form   *ui.ProFormW
 )
 
 func page(c *ui.Context) {
     fields := []ui.ProField{{Key: "title", Label: "标题", Required: true}}
-    form = ui.ProForm(c, nil).Values(&values).NoSubmitter().Children(func(f *ui.FormW) {
+    form = ui.ProForm(c, nil).Values(values).NoSubmitter().Children(func(f *ui.FormW) {
         ui.ProFormGroup(c, "内容").Extra(func() {
             if ui.Button(c, "保存").Primary().Clicked() {
                 form.Submit()
             }
-        }).Body(func() { ui.ProFormItems(c, f, fields, values) })
+        }).Body(func() { ui.ProFormItems(c, f, fields, values.Get(c)) })
     }).OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).Show()
 }
 
@@ -177,7 +177,7 @@ ProFormGroup 使用表单和布局的主题令牌绘制标题、描述、焦点�
 ## 注意事项
 
 - `Group` 只对**连续**字段生效；同名字段被其他组隔开时会生成两个分组。
-- `Collapsed(&state)` 的布尔变量必须放在稳定页面状态中；每帧重新声明会让折叠状态无法保存。
+- `Collapsed(state)` 的布尔变量必须放在稳定页面状态中；每帧重新声明会让折叠状态无法保存。
 - 手动 `Children` 中，`ProFormItems` 使用的 `ProValues` 应与外层 `Values` 相同，避免控件写入另一份状态。
 - 折叠标题具有按钮语义和键盘操作；`Extra` 中的图标按钮要用 `A11yLabel` 命名，避免只有图标没有可访问名称。
 

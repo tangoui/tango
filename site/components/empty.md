@@ -33,6 +33,7 @@ func emptyPage(c *ui.Context) {
 
 ### 紧凑空状态
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func emptySimple(c *ui.Context) {
     ui.Empty(c).Simple().Description("暂无筛选结果")
@@ -43,6 +44,7 @@ func emptySimple(c *ui.Context) {
 
 ### 自定义尺寸
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func emptySize(c *ui.Context) {
     ui.Empty(c).ImageSize(60).Description("暂无图片")
@@ -53,6 +55,7 @@ func emptySize(c *ui.Context) {
 
 ### 自定义图片与操作
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func emptyCustom(c *ui.Context) {
     ui.Empty(c).Image(func() {

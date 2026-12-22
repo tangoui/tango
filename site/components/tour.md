@@ -20,8 +20,8 @@ title: Tour 漫游式引导
 ```go
 import "github.com/tangoui/tango/ui"
 
-var tourOpen bool
-var tourCurrent int
+var tourOpen = ui.NewSignal[bool](false)
+var tourCurrent = ui.NewSignal[int](0)
 
 func tourPage(c *ui.Context) {
     upload := ui.Button(c, "上传").ID()
@@ -29,10 +29,10 @@ func tourPage(c *ui.Context) {
         Target: upload, Title: "上传文件", Description: "从这里选择要导入的文件。",
     }}
     if ui.Button(c, "开始引导").Clicked() {
-        tourOpen = true
-        tourCurrent = 0
+        tourOpen.Set(true)
+        tourCurrent.Set(0)
     }
-    ui.Tour(c, &tourOpen, &tourCurrent, steps).Show()
+    ui.Tour(c, tourOpen, tourCurrent, steps).Show()
 }
 ```
 
@@ -42,9 +42,10 @@ func tourPage(c *ui.Context) {
 
 ### 多步骤与位置
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var tourOpen2 bool
-var tourCurrent2 int
+var tourOpen2 = ui.NewSignal[bool](false)
+var tourCurrent2 = ui.NewSignal[int](0)
 
 func tourSteps(c *ui.Context) {
     first := ui.Button(c, "第一步").ID()
@@ -53,7 +54,7 @@ func tourSteps(c *ui.Context) {
         {Target: first, Title: "创建", Description: "先创建一条记录。"},
         {Target: second, Title: "保存", Description: "完成后保存。", Placement: "right", PrevText: "返回"},
     }
-    ui.Tour(c, &tourOpen2, &tourCurrent2, steps).Primary().Gap(8).Show()
+    ui.Tour(c, tourOpen2, tourCurrent2, steps).Primary().Gap(8).Show()
 }
 ```
 
@@ -61,11 +62,13 @@ func tourSteps(c *ui.Context) {
 
 ### 自定义操作和指示器
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 2 -->
 ```go
 func tourRender(c *ui.Context) {
     target := ui.Button(c, "功能").ID()
     steps := []ui.TourStep{{Target: target, Title: "功能", Description: "这里是关键入口。"}}
-    ui.Tour(c, &tourOpen2, &tourCurrent2, steps).
+    ui.Tour(c, tourOpen2, tourCurrent2, steps).
         IndicatorsRender(func(current, total int) {
             ui.Text(c, "步骤").Tertiary()
         }).ActionsRender(func(a *ui.TourActions) {
@@ -78,6 +81,8 @@ func tourRender(c *ui.Context) {
 
 ### 每步覆盖选项
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 2 -->
 ```go
 func tourStepOptions(c *ui.Context) {
     target := ui.Button(c, "更多").ID()
@@ -86,7 +91,7 @@ func tourStepOptions(c *ui.Context) {
         Mask: ui.TourMaskOff, Type: ui.TourTypePrimary,
         HidePrev: true, NextText: "知道了",
     }}
-    ui.Tour(c, &tourOpen2, &tourCurrent2, steps).Show()
+    ui.Tour(c, tourOpen2, tourCurrent2, steps).Show()
 }
 ```
 
@@ -94,12 +99,14 @@ func tourStepOptions(c *ui.Context) {
 
 ### 结束和关闭
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 2 -->
 ```go
 func tourEvents(c *ui.Context) {
     target := ui.Button(c, "目标").ID()
-    tour := ui.Tour(c, &tourOpen2, &tourCurrent2, []ui.TourStep{{Target: target, Title: "提示"}}).Show()
+    tour := ui.Tour(c, tourOpen2, tourCurrent2, []ui.TourStep{{Target: target, Title: "提示"}}).Show()
     if tour.Closed() || tour.Finished() {
-        tourOpen2 = false
+        tourOpen2.Set(false)
     }
 }
 ```

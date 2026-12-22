@@ -22,16 +22,16 @@ title: Popconfirm 气泡确认框
 ```go
 import "github.com/tangoui/tango/ui"
 
-var deleted bool
+var deleted = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
     confirm := ui.Popconfirm(c, "删除任务", "确定要删除这个任务吗？", func() {
         ui.Button(c, "删除").Danger()
     })
     if confirm.Confirmed() {
-        deleted = true
+        deleted.Set(true)
     }
-    if deleted {
+    if deleted.Get(c) {
         ui.Text(c, "任务已删除").Secondary()
     }
 }
@@ -101,22 +101,22 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var popStatus string
+var popStatus = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     pop := ui.Popconfirm(c, "移除成员", "确定移除这个成员吗？", func() {
         ui.Button(c, "移除").Danger()
     }).Disabled(false)
     if pop.Confirmed() {
-        popStatus = "已确认"
+        popStatus.Set("已确认")
     }
     if pop.Cancelled() {
-        popStatus = "已取消"
+        popStatus.Set("已取消")
     }
     if pop.IsOpen() {
-        popStatus = "等待选择"
+        popStatus.Set("等待选择")
     }
-    ui.Text(c, popStatus).Secondary()
+    ui.Text(c, popStatus.Get(c)).Secondary()
 }
 ```
 

@@ -40,20 +40,20 @@ var menu = []ui.MenuItem{
 }
 
 var (
-    selected  = "analysis"
-    collapsed bool
+    selected = ui.NewSignal("analysis")
+    collapsed = ui.NewSignal(false)
 )
 
 func page(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:     "TanGo Admin",
         Menu:      menu,
-        Selected:  &selected,
-        Collapsed: &collapsed,
+        Selected:  selected,
+        Collapsed: collapsed,
         UserName:  "曲丽丽",
         Footer:    "TanGo UI ©2026",
     }, func() {
-        ui.Card(c, "当前页面").Body(func() { ui.Text(c, selected) })
+        ui.Card(c, "当前页面").Body(func() { ui.Text(c, selected.Get(c)) })
     })
 }
 ```
@@ -88,16 +88,16 @@ var menu = []ui.MenuItem{
 
 var (
     layoutMode = "mix" // "side"、"top" 或 "mix"
-    selected   = "home"
-    collapsed  bool
+    selected = ui.NewSignal("home")
+    collapsed = ui.NewSignal(false)
 )
 
 func page(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:      "TanGo Pro",
         Menu:       menu,
-        Selected:   &selected,
-        Collapsed:  &collapsed,
+        Selected:   selected,
+        Collapsed:  collapsed,
         Layout:     layoutMode,
         Breakpoint: ui.MD, // 窗口窄于 MD 时自动折叠侧栏
         SiderWidth: 208,
@@ -130,14 +130,14 @@ var menu = []ui.MenuItem{
 }
 
 var (
-    selected = "workplace"
+    selected = ui.NewSignal("workplace")
     isAdmin  = false
 )
 
 var pages = map[string]func(c *ui.Context){
     "workplace": func(c *ui.Context) {
         if ui.Button(c, "去用户管理").Clicked() {
-            selected = "users"
+            selected.Set("users")
         }
     },
     "users": func(c *ui.Context) { ui.Text(c, "用户列表") },
@@ -148,7 +148,7 @@ func page(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:    "TanGo Admin",
         Menu:     menu,
-        Selected: &selected,
+        Selected: selected,
         MenuItemRender: func(it ui.MenuItem) ui.MenuItem {
             if it.Key == "roles" && !isAdmin {
                 it.Disabled = true // 没有权限：保留入口但禁用
@@ -156,7 +156,7 @@ func page(c *ui.Context) {
             return it
         },
     }, func() {
-        if render, ok := pages[selected]; ok {
+        if render, ok := pages[selected.Get(c)]; ok {
             render(c)
         }
     })
@@ -187,16 +187,15 @@ var menu = []ui.MenuItem{
     {Key: "home", Label: "首页", Icon: icon.Home},
 }
 
-var selected = "table-list"
-
+var selected = ui.NewSignal("table-list")
 func page(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:          "TanGo Admin",
         Menu:           menu,
-        Selected:       &selected,
+        Selected:       selected,
         AutoBreadcrumb: true, // 列表页 / 查询表格
         BreadcrumbRender: func(items []ui.BreadcrumbItem) []ui.BreadcrumbItem {
-            home := ui.BreadcrumbItem{Icon: icon.Home, OnClick: func() { selected = "home" }}
+            home := ui.BreadcrumbItem{Icon: icon.Home, OnClick: func() { selected.Set("home") }}
             return append([]ui.BreadcrumbItem{home}, items...)
         },
     }, func() {
@@ -232,9 +231,9 @@ var menu = []ui.MenuItem{
 }
 
 var (
-    selected  = "home"
-    collapsed bool
-    keyword   string
+    selected = ui.NewSignal("home")
+    collapsed = ui.NewSignal(false)
+    keyword = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
@@ -242,14 +241,14 @@ func page(c *ui.Context) {
         Title:     "TanGo Admin",
         Logo:      icon.Appstore,
         Menu:      menu,
-        Selected:  &selected,
-        Collapsed: &collapsed,
+        Selected:  selected,
+        Collapsed: collapsed,
         UserName:  "曲丽丽",
         Actions: func() {
             ui.Button(c, "").Text().Icon(icon.Question).A11yLabel("帮助")
         },
         HeaderContentRender: func() {
-            ui.Input(c, &keyword).Placeholder("搜索菜单").Layout(layout.W(220))
+            ui.Input(c, keyword).Placeholder("搜索菜单").Layout(layout.W(220))
         },
         MenuFooterRender: func(collapsed bool) {
             if !collapsed {
@@ -257,12 +256,12 @@ func page(c *ui.Context) {
             }
         },
         FooterLinks: []ui.FooterLink{
-            {Key: "docs", Title: "文档", OnClick: func() { selected = "home" }},
+            {Key: "docs", Title: "文档", OnClick: func() { selected.Set("home") }},
             {Key: "help", Title: "帮助"},
         },
         Footer: "© 2026 TanGo UI",
     }, func() {
-        ui.Text(c, "搜索："+keyword)
+        ui.Text(c, "搜索："+keyword.Get(c))
     })
 }
 ```
@@ -284,19 +283,19 @@ import (
 var menu = []ui.MenuItem{{Key: "rules", Label: "规则管理", Icon: icon.Table}}
 
 var (
-    selected = "rules"
-    tab      = "all"
+    selected = ui.NewSignal("rules")
+    tab = ui.NewSignal[string]("all")
 )
 
 func page(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
-        Title: "TanGo Admin", Menu: menu, Selected: &selected,
+        Title: "TanGo Admin", Menu: menu, Selected: selected,
         ContentWidth: "Fixed",
     }, func() {
         rc := ui.RouteContext(c)
         ui.PageContainer(c, "规则管理").
             Breadcrumb("首页", "规则管理").
-            Tabs(&tab, []ui.TabItem{{Key: "all", Label: "全部"}, {Key: "on", Label: "运行中"}}).
+            Tabs(tab, []ui.TabItem{{Key: "all", Label: "全部"}, {Key: "on", Label: "运行中"}}).
             Extra(func() { ui.Button(c, "新建").Primary() }).
             Body(func() {
                 if rc.IsMobile {
@@ -314,7 +313,7 @@ func page(c *ui.Context) {
 `ui.SettingDrawer` 是 Pro 的设置抽屉：右下角浮动按钮打开抽屉，编辑整体风格（亮色菜单 / 暗色菜单 / 暗黑模式）、主题色、布局、内容宽度、固定顶栏与侧栏、色弱与紧凑模式。三件套的分工：
 
 - `ui.ProSettings` 保存设置，`ui.DefaultProSettings()` 给出 Pro 的默认值；
-- `ui.ProSettingsProvider(c, &settings, fn)` 把暗黑模式、主题色、紧凑、色弱转成主题作用于整个窗口（必须放在根上）；
+- `ui.ProSettingsProvider(c, settings, fn)` 把暗黑模式、主题色、紧凑、色弱转成主题作用于整个窗口（必须放在根上）；
 - `settings.Apply(&cfg)` 把布局、侧栏主题、内容宽度、固定顶栏 / 侧栏写进 `ProLayoutConfig`。
 
 ```go
@@ -329,24 +328,24 @@ var menu = []ui.MenuItem{
 }
 
 var (
-    settings  = ui.DefaultProSettings()
-    selected  = "home"
-    collapsed bool
+    settings = ui.NewSignal[ui.ProSettings](ui.DefaultProSettings())
+    selected = ui.NewSignal("home")
+    collapsed = ui.NewSignal(false)
 )
 
 func page(c *ui.Context) {
-    ui.ProSettingsProvider(c, &settings, func() {
-        cfg := ui.ProLayoutConfig{Title: "TanGo Admin", Menu: menu, Selected: &selected, Collapsed: &collapsed}
-        settings.Apply(&cfg)
+    ui.ProSettingsProvider(c, settings, func() {
+        cfg := ui.ProLayoutConfig{Title: "TanGo Admin", Menu: menu, Selected: selected, Collapsed: collapsed}
+        settings.Get(c).Apply(&cfg)
         ui.ProLayout(c, cfg, func() {
-            ui.Text(c, "布局："+settings.Layout+"，菜单主题："+settings.NavTheme)
+            ui.Text(c, "布局："+settings.Get(c).Layout+"，菜单主题："+settings.Get(c).NavTheme)
         })
-        ui.SettingDrawer(c, &settings).Show()
+        ui.SettingDrawer(c, settings).Show()
     })
 }
 ```
 
-不想显示浮动按钮时用 `NoTrigger()`，再用 `Open(&open)` 绑定自己的开关（例如放在顶栏 `Actions` 里的设置按钮）；`Colors` 替换预设主题色，`Changed()` 报告本帧是否有设置变化（可用来持久化设置）。与 Pro 的差异：自绘界面没有 CSS 滤镜，色弱模式改用主题的高对比度变体。
+不想显示浮动按钮时用 `NoTrigger()`，再用 `Open(open)` 绑定自己的开关（例如放在顶栏 `Actions` 里的设置按钮）；`Colors` 替换预设主题色，`Changed()` 报告本帧是否有设置变化（可用来持久化设置）。与 Pro 的差异：自绘界面没有 CSS 滤镜，色弱模式改用主题的高对比度变体。
 
 ## 主题与样式
 

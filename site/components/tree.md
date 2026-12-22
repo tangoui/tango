@@ -39,14 +39,14 @@ var orgNodes = []ui.TreeNode{
 }
 
 var (
-    orgExpanded = []string{"hq", "rd"}
-    orgSelected []string
+    orgExpanded = ui.NewSignal[[]string]([]string{"hq", "rd"})
+    orgSelected = ui.NewSignal[[]string](nil)
 )
 
 func page(c *ui.Context) {
-    t := ui.Tree(c, orgNodes).Expanded(&orgExpanded).Selected(&orgSelected).Show()
-    if t.SelectChanged() && len(orgSelected) > 0 {
-        ui.Text(c, "选中："+orgSelected[0])
+    t := ui.Tree(c, orgNodes).Expanded(orgExpanded).Selected(orgSelected).Show()
+    if t.SelectChanged() && len(orgSelected.Get(c)) > 0 {
+        ui.Text(c, "选中："+orgSelected.Get(c)[0])
     }
 }
 ```
@@ -59,13 +59,15 @@ func page(c *ui.Context) {
 
 ### 可勾选
 
-`Checkable(&checked)` 显示复选框并绑定勾选的键：勾选父节点会勾选全部子节点，部分子节点勾选时父节点显示半选，`HalfChecked()` 在 `Show` 之后返回半选的键。`CheckStrictly()` 取消父子联动，每个节点独立勾选。节点的 `Disabled` 禁用整个节点，`DisableCheckbox` 只禁用复选框。
+`Checkable(checked)` 显示复选框并绑定勾选的键：勾选父节点会勾选全部子节点，部分子节点勾选时父节点显示半选，`HalfChecked()` 在 `Show` 之后返回半选的键。`CheckStrictly()` 取消父子联动，每个节点独立勾选。节点的 `Disabled` 禁用整个节点，`DisableCheckbox` 只禁用复选框。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var checked = []string{"fe"}
+var checked = ui.NewSignal[[]string]([]string{"fe"})
 
 func checkTree(c *ui.Context) {
-    t := ui.Tree(c, orgNodes).Checkable(&checked).Show()
+    t := ui.Tree(c, orgNodes).Checkable(checked).Show()
     if t.CheckChanged() {
         ui.Text(c, "半选："+fmt.Sprint(t.HalfChecked())).Tertiary()
     }
@@ -76,14 +78,16 @@ func checkTree(c *ui.Context) {
 
 `Multiple()` 允许同时选中多个节点；`ShowLine()` 显示层级连接线；`ShowIcon()` 在标题前显示图标，节点 `Icon` 为 nil 时使用文件夹 / 文件图标；`BlockNode()` 让节点标题占满整行，便于点击。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var (
-    multiSel  []string
-    lineOpen  = []string{"hq", "rd", "ops"}
+    multiSel = ui.NewSignal[[]string](nil)
+    lineOpen = ui.NewSignal[[]string]([]string{"hq", "rd", "ops"})
 )
 
 func lineTree(c *ui.Context) {
-    ui.Tree(c, orgNodes).Expanded(&lineOpen).Selected(&multiSel).
+    ui.Tree(c, orgNodes).Expanded(lineOpen).Selected(multiSel).
         Multiple().ShowLine().ShowIcon().BlockNode().Show()
 }
 ```
@@ -92,15 +96,17 @@ func lineTree(c *ui.Context) {
 
 `Search(keyword)` 高亮包含关键字的标题，关键字变化时自动展开所有匹配节点的父节点；再加 `Filter()` 会隐藏既不匹配、也不包含匹配子节点的节点（对应 Element Plus 的 `filter-node-method`）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var (
-    keyword    string
-    searchOpen []string
+    keyword = ui.NewSignal[string]("")
+    searchOpen = ui.NewSignal[[]string](nil)
 )
 
 func searchTree(c *ui.Context) {
-    ui.Input(c, &keyword).Placeholder("搜索部门")
-    ui.Tree(c, orgNodes).Expanded(&searchOpen).Search(keyword).Filter().Show()
+    ui.Input(c, keyword).Placeholder("搜索部门")
+    ui.Tree(c, orgNodes).Expanded(searchOpen).Search(keyword.Get(c)).Filter().Show()
 }
 ```
 
@@ -108,6 +114,8 @@ func searchTree(c *ui.Context) {
 
 `Draggable()` 允许拖动节点。树不会自己改数据：在 `Dropped()` 报告完成一次拖放后，用 `ui.TreeMove` 得到移动后的新树并写回。位置 `pos` 为 `ui.TreeDropBefore`、`ui.TreeDropInside`（成为第一个子节点）或 `ui.TreeDropAfter`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func dragTree(c *ui.Context) {
     t := ui.Tree(c, orgNodes).Draggable().BlockNode().Show()
@@ -121,6 +129,7 @@ func dragTree(c *ui.Context) {
 
 `LoadData(fn)` 开启懒加载：展开一个没有 `Children`、也没有标记 `IsLeaf` 的节点时，树每帧调用 `fn(key)`，返回 true 表示仍在加载（显示转圈），返回 false 表示结束。在 `fn` 里发起一次请求，数据到达后把子节点挂到对应节点上。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var (
     lazyNodes = []ui.TreeNode{
@@ -159,6 +168,7 @@ func lazyTree(c *ui.Context) {
 
 数据量大时，用 `TreeOf` 读取 `ui.Children` 派生的树视图。旧切片可以放入信号，原地编辑后调用 `Notify()`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func bigTree(c *ui.Context, nodes ui.TreeView[string, ui.TreeNode]) {
     ui.TreeOf(c, nodes, nil).Height(320).A11yLabel("部门树").Show()
@@ -177,6 +187,8 @@ func bigTree(c *ui.Context, nodes ui.TreeView[string, ui.TreeNode]) {
 
 `ConfigProvider.Defaults("Tree", ...)` 的布尔键包括 `showLine`、`showIcon`、`blockNode`、`checkable`、`multiple`、`draggable`、`selectable`、`defaultExpandAll`、`accordion`、`checkOnClickNode` 和 `checkOnClickLeaf`。`height` 设置虚拟滚动视口高度，单位为逻辑像素。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func treeDefaults(c *ui.Context) {
     ui.ConfigProvider(c).Defaults("Tree", ui.Props{"showLine": true, "blockNode": true}).Body(func() {

@@ -150,7 +150,7 @@ import (
 var (
     editor   = ui.NewDockLayout("main.go", "notes.txt")
     dirty    = map[string]bool{"notes.txt": true}
-    lastShut string
+    lastShut = ui.NewSignal[string]("")
 )
 
 func dockClosing(c *ui.Context) {
@@ -163,9 +163,9 @@ func dockClosing(c *ui.Context) {
         Style(layout.H(320)).
         Show()
     if k := d.Closed(); k != "" {
-        lastShut = k
+        lastShut.Set(k)
     }
-    ui.Text(c, "最近关闭："+lastShut).Tertiary()
+    ui.Text(c, "最近关闭："+lastShut.Get(c)).Tertiary()
 }
 ```
 

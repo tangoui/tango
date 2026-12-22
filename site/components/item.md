@@ -44,6 +44,7 @@ func page(c *ui.Context) {
 
 `Variant` 选择底色：`ui.ItemVariantDefault` 无底色，`ui.ItemVariantOutline`（简写 `Outline()`）带边框，`ui.ItemVariantMuted`（简写 `Muted()`）带浅色底。`Size` 选择密度：`ui.ItemSizeDefault` 或 `ui.ItemSizeSmall`（简写 `Small()`，内边距和间距更小）。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon github.com/tangoui/tango/ui/layout -->
 ```go
 func variants(c *ui.Context) {
 	ui.Column(c, func() {
@@ -60,6 +61,7 @@ func variants(c *ui.Context) {
 
 `Media` 用任意控件（头像、图片）代替图标块；`Content` 在描述下面追加内容，如标签、进度条。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func rich(c *ui.Context) {
 	ui.Item(c, "张三").Description("zhangsan@example.com").Outline().
@@ -73,22 +75,23 @@ func rich(c *ui.Context) {
 
 `Clickable()` 让整行成为按钮：可聚焦、悬停高亮，点击或 Enter / 空格时 `Clicked()` 返回 `true`；`Link()` 同样可点，但向辅助技术声明为链接，由你在 `Clicked()` 里导航。`Disabled(true)` 让行变暗并停止响应。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon github.com/tangoui/tango/ui/layout -->
 ```go
-var lastClicked string
+var lastClicked = ui.NewSignal[string]("")
 
 func clickable(c *ui.Context) {
 	ui.Column(c, func() {
 		if ui.Item(c, "个人资料").Description("姓名、头像与联系方式").Outline().Link().
 			Media(func() { ui.Avatar(c, "张").Size(36) }).
 			Actions(func() { ui.Icon(c, icon.Right) }).Clicked() {
-			lastClicked = "个人资料"
+			lastClicked.Set("个人资料")
 		}
 		if ui.Item(c, "通知偏好").Icon(icon.Bell).Outline().Small().Clickable().
 			Actions(func() { ui.Icon(c, icon.Right) }).Clicked() {
-			lastClicked = "通知偏好"
+			lastClicked.Set("通知偏好")
 		}
 		ui.Item(c, "已停用的功能").Description("当前套餐不可用").Icon(icon.Star).Outline().Clickable().Disabled(true)
-		ui.Text(c, "最近点击："+lastClicked).Tertiary()
+		ui.Text(c, "最近点击："+lastClicked.Get(c)).Tertiary()
 	}, layout.Gap(12), layout.W(560))
 }
 ```
@@ -99,6 +102,7 @@ func clickable(c *ui.Context) {
 
 `ItemGroup` 把一组 Item 作为列表：`Separated()` 在相邻项之间画分隔线，`Bordered()` 给整组加圆角外框，`Gap(px)` 设置项间距，`A11yLabel` 给列表命名。用循环创建时给每项套 `ui.Key`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 type member struct{ Name, Mail, Role string }
 
@@ -127,6 +131,7 @@ func group(c *ui.Context) {
 
 `ConfigProvider.Defaults("Item", ...)` 的 `variant`（`"default"`、`"outline"`、`"muted"`）和 `size`（`"default"`、`"sm"`）作用于作用域内所有 Item；`Defaults("ItemGroup", ...)` 的 `split`、`bordered` 控制组的分隔线和外框。链式方法优先于默认值。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func defaults(c *ui.Context) {
 	ui.ConfigProvider(c).

@@ -33,16 +33,16 @@ var steps = []ui.StepItem{
     {Title: "完成支付"},
 }
 
-var current = 0
+var current = ui.NewSignal[int](0)
 
 func page(c *ui.Context) {
-    ui.Steps(c, steps).Current(current).Show()
+    ui.Steps(c, steps).Current(current.Get(c)).Show()
     ui.Row(c, func() {
-        if current > 0 && ui.Button(c, "上一步").Clicked() {
-            current--
+        if current.Get(c) > 0 && ui.Button(c, "上一步").Clicked() {
+            current.Set(current.Peek() - 1)
         }
-        if current < len(steps)-1 && ui.Button(c, "下一步").Primary().Clicked() {
-            current++
+        if current.Get(c) < len(steps)-1 && ui.Button(c, "下一步").Primary().Clicked() {
+            current.Set(current.Peek() + 1)
         }
     }, layout.Gap(8))
 }
@@ -83,7 +83,7 @@ func page(c *ui.Context) {
 
 ### 可点击切换
 
-`Clickable(&cur)` 绑定当前步骤并允许点击任意步骤切换，`Changed()` 报告本帧是否切换过。不允许跳到的步骤设置 `StepItem.Disabled`。
+`Clickable(cur)` 绑定当前步骤并允许点击任意步骤切换，`Changed()` 报告本帧是否切换过。不允许跳到的步骤设置 `StepItem.Disabled`。
 
 ```go
 import (
@@ -92,7 +92,7 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var cur = 0
+var cur = ui.NewSignal[int](0)
 
 var items = []ui.StepItem{
     {Title: "基本信息"},
@@ -101,10 +101,10 @@ var items = []ui.StepItem{
 }
 
 func page(c *ui.Context) {
-    if ui.Steps(c, items).Clickable(&cur).Show().Changed() {
-        fmt.Println("切换到第", cur+1, "步")
+    if ui.Steps(c, items).Clickable(cur).Show().Changed() {
+        fmt.Println("切换到第", cur.Get(c)+1, "步")
     }
-    switch cur {
+    switch cur.Get(c) {
     case 0:
         ui.Text(c, "基本信息表单")
     case 1:
@@ -158,8 +158,8 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    navCur    = 0
-    inlineCur = 1
+    navCur = ui.NewSignal[int](0)
+    inlineCur = ui.NewSignal[int](1)
 )
 
 var order = []ui.StepItem{
@@ -169,8 +169,8 @@ var order = []ui.StepItem{
 }
 
 func page(c *ui.Context) {
-    ui.Steps(c, order).Type("navigation").Clickable(&navCur).Show()
-    ui.Steps(c, order).Inline().Clickable(&inlineCur).Show()
+    ui.Steps(c, order).Type("navigation").Clickable(navCur).Show()
+    ui.Steps(c, order).Inline().Clickable(inlineCur).Show()
     ui.Steps(c, order).Panel().Current(1).Show()
 }
 ```
@@ -212,7 +212,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态放在哪**：当前步骤是调用方的 `int`（`Current` 传值、`Clickable` 传指针），放在包级变量或页面状态结构里；Steps 本身不保存“当前是第几步”。
+- **状态放在哪**：当前步骤是调用方的 `*ui.Signal[int]`（`Current` 传 `Get(c)` 的值、`Clickable` 传信号）；Steps 本身不保存“当前是第几步”。
 - **从 0 开始**：`Current` 和 `Clickable` 的序号都是 0 基；`Current(len(items))` 表示全部完成。
 - **只读还是可点**：只展示进度时用 `Current`；用 `Clickable` 时用户可以跳到任意未禁用步骤，表单类流程应先校验当前步骤再允许前进，或者把后面的步骤设为 `Disabled`。
 - **无障碍**：可点击的步骤可用 Tab 聚焦、回车或空格切换；内联类型不绘制描述，但描述仍作为无障碍说明提供给读屏软件。

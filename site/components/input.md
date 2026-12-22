@@ -3,7 +3,7 @@ title: Input 输入框
 ---
 # Input 输入框
 
-编辑单行文本。文本由应用中的 string 变量持有，Input 接收指针并在编辑时更新它。
+编辑单行文本。文本由应用中的 `*ui.Signal[string]` 持有，Input 接收信号并在编辑时更新它。
 
 ## 在线体验
 
@@ -20,13 +20,13 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var name string
+var name = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.Input(c, &name).
+    ui.Input(c, name).
         Placeholder("Type here...").
         AllowClear()
-    ui.Text(c, "Value: " + name)
+    ui.Text(c, "Value: " + name.Get(c))
 }
 ```
 
@@ -44,7 +44,7 @@ func page(c *ui.Context) {
 
 ## 使用说明
 
-值必须保存在页面函数外，或通过 ui.State 持有，避免每帧重置。网页输入通过浏览器输入法桥接，支持组合输入；预览已内置中文演示字形，更多字符可以导入本地字体。
+值必须保存在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中，避免每帧重置。网页输入通过浏览器输入法桥接，支持组合输入；预览已内置中文演示字形，更多字符可以导入本地字体。
 
 ## 更多场景
 

@@ -45,6 +45,8 @@ func page(c *ui.Context) {
 
 用 map 保存分组内容，Body 中用索引下标取值；动态行用 `ui.Key` 保持身份。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 var cities = map[string][]string{
     "A": {"安庆", "鞍山", "安阳"},
@@ -65,6 +67,7 @@ func cityList(c *ui.Context) {
 
 IndexBar 负责索引跳转，Cell 负责行交互；两者的事件可以在同一帧处理。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 func clickableGroups(c *ui.Context) {
     mobile.IndexBar(c, []string{"A", "B"}).Body(func(i int) {
@@ -80,6 +83,8 @@ func clickableGroups(c *ui.Context) {
 
 底部安全区避免最后一组被系统手势条遮挡；FloatingBubble 可放置辅助操作。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 import "github.com/tangoui/tango/ui/icon"
 
@@ -96,6 +101,7 @@ func safeIndex(c *ui.Context) {
 
 `Layout` 可给索引栏分配剩余高度或固定高度；索引本身不替代外层页面布局。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
 func fixedIndex(c *ui.Context) {
     mobile.IndexBar(c, []string{"A", "B", "C"}).Layout(layout.H(420)).Body(func(i int) {

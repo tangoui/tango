@@ -54,6 +54,8 @@ func page(c *ui.Context) {
 
 `Small()` 使用紧凑的头部和内边距。`Borderless()` 去掉边框，Ant Design 的无边框卡片默认仍有浅阴影。`Shadow(mode)` 接收 `"always"`、`"hover"` 或 `"never"`。`Hoverable()` 让卡片悬停时浮起，并且可以用 `Clicked()` 读取点击。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
+<!-- go-context: 1 -->
 ```go
 func cardVariants(c *ui.Context) {
     ui.Row(c, func() {
@@ -75,6 +77,7 @@ func cardVariants(c *ui.Context) {
 
 `Cover(fn)` 在头部上方通栏放置封面（通常是图片）；`CardMeta(c, avatar, title, desc)` 是「头像 + 标题 + 描述」块；`Actions(fns...)` 在底部加等宽的操作栏，每个函数构建一格，`CardAction(c, icon, label)` 是带悬停效果的图标操作，`Clicked()` 读取点击。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon github.com/tangoui/tango/ui/layout -->
 ```go
 var likes int
 
@@ -100,6 +103,7 @@ func coverCard(c *ui.Context, cover func()) {
 
 `Loading(true)` 用骨架屏代替卡片内容，数据到达后改回 false。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout -->
 ```go
 var cardLoading = true
 
@@ -114,6 +118,7 @@ func loadingCard(c *ui.Context) {
 
 `Inner()` 使用 Ant Design 的内部卡片样式（灰色头部带），适合嵌在另一张卡片里分组；`Footer(fn)` 在内容下方加 Element Plus 风格的页脚；`Padding(geom.Insets)` 覆盖内容区内边距。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func nestedCard(c *ui.Context) {
     ui.Card(c, "外层卡片").Footer(func() { ui.Text(c, "最后更新：今天").Tertiary() }).Body(func() {
@@ -126,15 +131,16 @@ func nestedCard(c *ui.Context) {
 
 ### 带页签的卡片
 
-`Tabs(&active, items)` 在标题下方加页签栏（对应 antd 的 `tabList` / `activeTabKey`），切换时改写 `active`；`Body` 的内容就是当前页签的面板，按 `active` 构建即可。`TabBarExtra(fn)` 在页签栏末尾放内容，`TabChanged()` 报告本帧切换。没有标题时页签栏就是卡片头部。
+`Tabs(active, items)` 在标题下方加页签栏（对应 antd 的 `tabList` / `activeTabKey`），切换时改写 `active`；`Body` 的内容就是当前页签的面板，按 `active` 构建即可。`TabBarExtra(fn)` 在页签栏末尾放内容，`TabChanged()` 报告本帧切换。没有标题时页签栏就是卡片头部。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var cardTab = "article"
+var cardTab = ui.NewSignal[string]("article")
 
 func tabCard(c *ui.Context) {
     tabs := []ui.TabItem{{Key: "article", Label: "文章"}, {Key: "app", Label: "应用"}, {Key: "project", Label: "项目"}}
-    ui.Card(c, "带页签的卡片").Tabs(&cardTab, tabs).TabBarExtra(func() { ui.Link(c, "全部") }).Body(func() {
-        switch cardTab {
+    ui.Card(c, "带页签的卡片").Tabs(cardTab, tabs).TabBarExtra(func() { ui.Link(c, "全部") }).Body(func() {
+        switch cardTab.Get(c) {
         case "app":
             ui.Text(c, "应用列表内容")
         case "project":
@@ -158,6 +164,7 @@ func tabCard(c *ui.Context) {
 
 `ConfigProvider.Defaults("Card", ...)` 支持的键：`"size"`（`"small"` 或 `ui.Small`）、`"bordered"`（bool）、`"variant"`（`"outlined"` / `"borderless"`）、`"hoverable"`（bool）、`"shadow"`（`"always"` / `"hover"` / `"never"`）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func cardDefaults(c *ui.Context) {
     ui.ConfigProvider(c).Defaults("Card", ui.Props{"size": "small", "shadow": "hover"}).Body(func() {

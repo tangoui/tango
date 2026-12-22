@@ -152,7 +152,7 @@ func page(c *ui.Context) {
 
 ### 初始值与数据绑定
 
-`Request` 异步加载初始值：在任意 goroutine 中调用 `done(值, err)`，加载期间表单显示加载遮罩、`Loading()` 为 `true`；加载结果同时成为“重置”恢复的初始值。`Values(&vals)` 把表单数据绑定到你自己的 `ui.ProValues` 变量，便于在表单外读取或修改；不绑定时表单自己保存数据。
+`Request` 异步加载初始值：在任意 goroutine 中调用 `done(值, err)`，加载期间表单显示加载遮罩、`Loading()` 为 `true`；加载结果同时成为“重置”恢复的初始值。`Values(vals)` 把表单数据绑定到你自己的 `ui.ProValues` 变量，便于在表单外读取或修改；不绑定时表单自己保存数据。
 
 ```go
 import (
@@ -168,11 +168,11 @@ var (
 		{Key: "tags", Label: "标签", ValueType: ui.ValueCheckbox,
 			ValueEnum: []ui.ProEnum{{Value: "core", Label: "核心"}, {Value: "beta", Label: "实验"}}},
 	}
-	vals ui.ProValues
+	vals = ui.NewSignal[ui.ProValues](nil)
 )
 
 func page(c *ui.Context) {
-	ui.ProForm(c, fields).Values(&vals).
+	ui.ProForm(c, fields).Values(vals).
 		Request(func(done func(ui.ProValues, error)) {
 			go func() {
 				done(ui.ProValues{
@@ -183,7 +183,7 @@ func page(c *ui.Context) {
 			}()
 		}).
 		Show()
-	ui.Text(c, "当前名称："+vals.String("name"))
+	ui.Text(c, "当前名称："+vals.Get(c).String("name"))
 }
 ```
 
@@ -228,18 +228,18 @@ import (
 )
 
 var (
-	readonly = true
+	readonly = ui.NewSignal[bool](true)
 	fields   = []ui.ProField{
 		{Key: "name", Label: "规则名称", Readonly: true}, // 始终只读
 		{Key: "amount", Label: "预算金额", ValueType: ui.ValueMoney},
 		{Key: "notify", Label: "上线通知", ValueType: ui.ValueSwitch},
 	}
-	detail = ui.ProValues{"name": "TradeCode 99", "amount": 12800.0, "notify": true}
+	detail = ui.NewSignal[ui.ProValues](ui.ProValues{"name": "TradeCode 99", "amount": 12800.0, "notify": true})
 )
 
 func page(c *ui.Context) {
-	ui.Checkbox(c, "只读", &readonly)
-	ui.ProForm(c, fields).Columns(2).Values(&detail).Readonly(readonly).Show()
+	ui.Checkbox(c, "只读", readonly)
+	ui.ProForm(c, fields).Columns(2).Values(detail).Readonly(readonly.Get(c)).Show()
 }
 ```
 
@@ -263,19 +263,19 @@ var (
 			},
 		}},
 		{Key: "color", Label: "主题色", Render: func(c *ui.Context, vals ui.ProValues) {
-			s := vals.String("color")
-			if ui.Input(c, &s).Placeholder("#1677ff").Changed() {
-				vals["color"] = s
+			s := ui.NewSignal(vals.String("color"))
+			if ui.Input(c, s).Placeholder("#1677ff").Changed() {
+				vals["color"] = s.Peek()
 			}
 		}},
 	}
-	agree bool
+	agree = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
 	ui.ProForm(c, fields).Children(func(f *ui.FormW) {
-		ui.RulesOf(f.Item("协议").NoLabel(), &agree, ui.MustBeTrue("请先同意协议")).Body(func() {
-			ui.Checkbox(c, "我已阅读并同意服务协议", &agree)
+		ui.RulesOf(f.Item("协议").NoLabel(), agree, ui.MustBeTrue("请先同意协议")).Body(func() {
+			ui.Checkbox(c, "我已阅读并同意服务协议", agree)
 		})
 	}).Show()
 }
@@ -287,7 +287,7 @@ func page(c *ui.Context) {
 
 | 组件 | 用途 |
 | --- | --- |
-| `ui.ModalForm(c, &open, 标题, fields)` / `ui.DrawerForm(...)` | 弹窗 / 抽屉中的表单，提交成功后自动关闭 |
+| `ui.ModalForm(c, open, 标题, fields)` / `ui.DrawerForm(...)` | 弹窗 / 抽屉中的表单，提交成功后自动关闭 |
 | `ui.StepsForm(c, steps)` | 分步表单，每步一组字段，最后一步提交全部值 |
 | `ui.QueryFilter(c, fields)` | 列表页顶部的查询表单，自动折叠多余字段 |
 | `ui.LightFilter(c, fields)` | 轻量筛选栏，每个字段是一个可展开的筛选按钮，多余的收进“更多筛选” |
@@ -303,7 +303,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态放在哪**：不调用 `Values` 时，表单数据和“初始值快照”保存在组件内部（按调用位置）；需要在表单外读写数据时用 `Values(&vals)` 绑定。`fields` 建议放在包级变量或缓存中，避免每帧重建大量闭包。
+- **状态放在哪**：不调用 `Values` 时，表单数据和“初始值快照”保存在组件内部（按调用位置）；需要在表单外读写数据时用 `Values(vals)` 绑定。`fields` 建议放在包级变量或缓存中，避免每帧重建大量闭包。
 - **Key 的作用**：在循环中渲染多个 ProForm（例如每个标签页一个），用 `ui.Key(c, id, ...)` 区分，否则它们会共享内部状态。
 - **Show 之后再读状态**：`Finished()`、`Submitting()`、`Loading()`、`Err()`、`Form()` 反映最近一次 `Show()` 的结果，应在 `Show()` 之后调用；`Finished()` 读一次后复位。
 - **异步回调**：`Request`、`OnFinish`、`AsyncValidate` 的 `done` 可以在任意 goroutine 调用，界面会自动刷新；不要在这些 goroutine 中直接修改绑定的 `ProValues`。

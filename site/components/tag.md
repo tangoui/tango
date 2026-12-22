@@ -30,6 +30,7 @@ func page(c *ui.Context) {
 
 ### 状态颜色
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func statuses(c *ui.Context) {
     ui.Tag(c, "成功").Color("success")
@@ -41,17 +42,19 @@ func statuses(c *ui.Context) {
 
 ### 可关闭标签
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var closed bool
+var closed = ui.NewSignal[bool](false)
 func closable(c *ui.Context) {
     t := ui.Tag(c, "筛选条件").Closable()
-    if t.Closed() { closed = true }
-    _ = closed
+    if t.Closed() { closed.Set(true) }
+    _ = closed.Get(c)
 }
 ```
 
 ### 图标和无边框
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func decorated(c *ui.Context) {
     ui.Tag(c, "发布").Borderless().Effect("light")

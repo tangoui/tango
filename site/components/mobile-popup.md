@@ -10,7 +10,7 @@ title: Mobile Popup 弹出层
 - 需要承载一段自定义内容并暂时阻断背景操作时使用 `Popup`。
 - 只需要确认、取消语义时优先使用 `Dialog`；一组动作使用 `ActionSheet`。
 - 轻量的短消息使用 `Toast`，不要用 Popup 模拟 Toast。
-- `open` 指针由页面状态持有，Popup 只负责展示和关闭反馈。
+- `open` 信号由页面状态持有，Popup 只负责展示和关闭反馈。
 
 ## 在线体验
 
@@ -29,13 +29,13 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var open bool
+var open = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
     if mobile.Button(c, "打开面板").Primary().Clicked() {
-        open = true
+        open.Set(true)
     }
-    mobile.Popup(c, &open).
+    mobile.Popup(c, open).
         A11yLabel("设置面板").
         CloseOnMask(true).
         Body(func() {
@@ -53,8 +53,9 @@ func page(c *ui.Context) {
 
 `Position` 支持底部、顶部、左右物理边和逻辑起止边；底部面板可打开 `Handle`。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-func bottom(c *ui.Context, open *bool) {
+func bottom(c *ui.Context, open *ui.Signal[bool]) {
     mobile.Popup(c, open).
         Position(mobile.PosBottom).
         Handle(true).
@@ -67,8 +68,9 @@ func bottom(c *ui.Context, open *bool) {
 
 侧边 Popup 适合筛选或导航内容，逻辑位置用 `PosStart`、`PosEnd` 可随 RTL 自动适配。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/layout github.com/tangoui/tango/ui/mobile -->
 ```go
-func side(c *ui.Context, open *bool) {
+func side(c *ui.Context, open *ui.Signal[bool]) {
     mobile.Popup(c, open).
         Position(mobile.PosEnd).
         Layout(layout.W(300)).
@@ -80,11 +82,12 @@ func side(c *ui.Context, open *bool) {
 
 关闭遮罩后，必须提供明确的关闭控件或由业务状态关闭；`Closed` 可观察本帧关闭事件。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-func explicitClose(c *ui.Context, open *bool) {
+func explicitClose(c *ui.Context, open *ui.Signal[bool]) {
     popup := mobile.Popup(c, open).Mask(true).CloseOnMask(false).Body(func() {
         if mobile.Button(c, "关闭").Clicked() {
-            *open = false
+            open.Set(false)
         }
     })
     if popup.Closed() {
@@ -97,8 +100,9 @@ func explicitClose(c *ui.Context, open *bool) {
 
 同一页面的浮层按交互语义选组件，而不是把所有内容都放进 Popup。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-func semanticOverlay(c *ui.Context, dialogOpen, actionsOpen *bool) {
+func semanticOverlay(c *ui.Context, dialogOpen, actionsOpen *ui.Signal[bool]) {
     mobile.Dialog(c, dialogOpen, "删除确认").Content("删除后无法恢复").Confirm("删除", "取消").Show()
     mobile.ActionSheet(c, actionsOpen, []mobile.Action{{Text: "编辑"}, {Text: "删除", Danger: true}}).Show()
 }

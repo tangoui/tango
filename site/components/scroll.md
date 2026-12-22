@@ -116,16 +116,16 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var jumpToEnd bool
+var jumpToEnd = ui.NewSignal[bool](false)
 
 func controlledScrollPage(c *ui.Context) {
     sb := ui.Scroll(c, func() {
         for i := 0; i < 40; i++ { ui.Text(c, "行内容") }
     }, layout.H(200))
-    if ui.Button(c, "跳到末尾").Clicked() { jumpToEnd = true }
-    if jumpToEnd {
+    if ui.Button(c, "跳到末尾").Clicked() { jumpToEnd.Set(true) }
+    if jumpToEnd.Get(c) {
         sb.ScrollToSmooth(9999, 240*time.Millisecond)
-        jumpToEnd = false
+        jumpToEnd.Set(false)
     }
     _, y := sb.Offset()
     ui.Text(c, fmt.Sprint("当前纵向偏移：", y))

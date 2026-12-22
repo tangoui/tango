@@ -23,10 +23,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var accent = theme.Hex("#1677ff")
+var accent = ui.NewSignal[theme.Color](theme.Hex("#1677ff"))
 
 func page(c *ui.Context) {
-    ui.ColorPicker(c, &accent).ShowText().A11yLabel("强调色")
+    ui.ColorPicker(c, accent).ShowText().A11yLabel("强调色")
 }
 ```
 
@@ -44,10 +44,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var color = theme.RGBA(22, 119, 255, .6)
+var color = ui.NewSignal[theme.Color](theme.RGBA(22, 119, 255, .6))
 
 func page(c *ui.Context) {
-    ui.ColorPicker(c, &color).Format("rgb").NoAlpha().AllowClear().ShowText()
+    ui.ColorPicker(c, color).Format("rgb").NoAlpha().AllowClear().ShowText()
 }
 ```
 
@@ -61,12 +61,12 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var color = theme.Hex("#13c2c2")
+var color = ui.NewSignal[theme.Color](theme.Hex("#13c2c2"))
 var presets = []theme.Color{theme.Hex("#1677ff"), theme.Hex("#52c41a"), theme.Hex("#f5222d")}
 
 func page(c *ui.Context) {
-    ui.ColorPicker(c, &color).Presets(presets...).PresetLabel("推荐颜色")
-    ui.ColorPicker(c, &color).PresetGroups(ui.ColorPresetGroup{
+    ui.ColorPicker(c, color).Presets(presets...).PresetLabel("推荐颜色")
+    ui.ColorPicker(c, color).PresetGroups(ui.ColorPresetGroup{
         Label: "品牌色", Colors: presets,
     })
 }
@@ -82,13 +82,13 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var gradient = theme.Gradient{Angle: 90, Stops: []theme.GradientStop{
+var gradient = ui.NewSignal[theme.Gradient](theme.Gradient{Angle: 90, Stops: []theme.GradientStop{
     {Offset: 0, Color: theme.Hex("#1677ff")},
     {Offset: 1, Color: theme.Hex("#722ed1")},
-}}
+}})
 
 func page(c *ui.Context) {
-    ui.ColorPickerGradient(c, &gradient).ShowText().A11yLabel("背景渐变")
+    ui.ColorPickerGradient(c, gradient).ShowText().A11yLabel("背景渐变")
 }
 ```
 
@@ -102,10 +102,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var color = theme.Hex("#fa8c16")
+var color = ui.NewSignal[theme.Color](theme.Hex("#fa8c16"))
 
 func page(c *ui.Context) {
-    w := ui.ColorPicker(c, &color).Trigger(ui.TriggerHover).Status("warning")
+    w := ui.ColorPicker(c, color).Trigger(ui.TriggerHover).Status("warning")
     if w.Changed() || w.Cleared() {
         // 保存颜色或刷新预览
     }

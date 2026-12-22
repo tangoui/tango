@@ -49,6 +49,7 @@ func page(c *ui.Context) {
 
 `Bordered()` 画出表格式的边框，标签列带底色；`Title` 设置标题，`Extra` 在标题行右侧放操作按钮。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var order = []ui.DescItem{
     {Label: "产品", Value: "云数据库"},
@@ -73,6 +74,7 @@ func borderedDesc(c *ui.Context) {
 
 `DescItem.Render` 替代 `Value`，在内容区构建任意组件，例如状态徽标、标签或链接。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func customDesc(c *ui.Context) {
     ui.Descriptions(c, []ui.DescItem{
@@ -90,6 +92,8 @@ func customDesc(c *ui.Context) {
 
 `Size(ui.Middle)` / `Size(ui.Small)` 收紧间距（Ant Design 和 shadcn 默认 Large，Element Plus 默认 Middle）；`Column(n)` 设置列数；`Vertical()` 把标签放在内容上方；`NoColon()` 去掉无边框模式下标签后的冒号；`LabelWidth(px)` 设置横向布局的标签宽度。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func compactDesc(c *ui.Context) {
     ui.Descriptions(c, profile).Title("紧凑 · 4 列").Size(ui.Small).Column(4)
@@ -102,6 +106,8 @@ func compactDesc(c *ui.Context) {
 
 `ColumnAt(bp, n)` 从断点 `bp` 起使用 `n` 列，窗口宽度命中的最大断点生效，`Column(n)` 可设置兜底列数。`Columns(map[ui.Breakpoint]int)` 一次设置多个断点。单项可通过 `DescItem.Spans` 按断点设置跨度，或用 `Filled: true` 占满当前行的剩余列并结束该行。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func responsiveDesc(c *ui.Context) {
     ui.Descriptions(c, profile).Title("响应式列数").Bordered().
@@ -121,6 +127,8 @@ func responsiveDesc(c *ui.Context) {
 
 `ConfigProvider.Defaults("Descriptions", ...)` 支持的键：`"column"`（int 或 `map[ui.Breakpoint]int`）、`"bordered"`、`"size"`、`"layout"`（`"vertical"`）、`"colon"`（bool）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func descDefaults(c *ui.Context) {
     ui.ConfigProvider(c).

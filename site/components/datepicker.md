@@ -26,17 +26,17 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var deadline time.Time
+var deadline = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.DatePicker(c, &deadline).Placeholder("请选择截止日期")
-	if !deadline.IsZero() {
-		ui.Text(c, "截止："+deadline.Format("2006-01-02"))
+	ui.DatePicker(c, deadline).Placeholder("请选择截止日期")
+	if !deadline.Get(c).IsZero() {
+		ui.Text(c, "截止："+deadline.Get(c).Format("2006-01-02"))
 	}
 }
 ```
 
-值绑定到 `*time.Time`，零值表示未选择。点击或按 Enter 打开面板，方向键移动、PageUp / PageDown 翻月、Enter 选中；也可以直接在输入框中键入日期，Enter 或离开输入框时生效。选出的值是 **UTC 零点**。`Format` 设置显示格式（Go 时间布局，默认 `"2006-01-02"`）。
+值绑定到 `*ui.Signal[time.Time]`，零值表示未选择。点击或按 Enter 打开面板，方向键移动、PageUp / PageDown 翻月、Enter 选中；也可以直接在输入框中键入日期，Enter 或离开输入框时生效。选出的值是 **UTC 零点**。`Format` 设置显示格式（Go 时间布局，默认 `"2006-01-02"`）。
 
 ## 常见用法
 
@@ -53,13 +53,18 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var week, month, quarter, year time.Time
+var (
+    week = ui.NewSignal[time.Time](time.Time{})
+    month = ui.NewSignal[time.Time](time.Time{})
+    quarter = ui.NewSignal[time.Time](time.Time{})
+    year = ui.NewSignal[time.Time](time.Time{})
+)
 
 func page(c *ui.Context) {
-	ui.DatePicker(c, &week).Picker(ui.PickerWeek)
-	ui.DatePicker(c, &month).Picker(ui.PickerMonth).Format("2006-01")
-	ui.DatePicker(c, &quarter).Picker(ui.PickerQuarter)
-	ui.DatePicker(c, &year).Picker(ui.PickerYear)
+	ui.DatePicker(c, week).Picker(ui.PickerWeek)
+	ui.DatePicker(c, month).Picker(ui.PickerMonth).Format("2006-01")
+	ui.DatePicker(c, quarter).Picker(ui.PickerQuarter)
+	ui.DatePicker(c, year).Picker(ui.PickerYear)
 }
 ```
 
@@ -75,15 +80,15 @@ import (
 )
 
 var (
-	span     [2]time.Time
-	shift    [2]time.Time
-	quarters [2]time.Time
+	span = ui.NewSignal([2]time.Time{})
+	shift = ui.NewSignal([2]time.Time{})
+	quarters = ui.NewSignal([2]time.Time{})
 )
 
 func page(c *ui.Context) {
-	ui.RangePicker(c, &span).Placeholder("开始日期", "结束日期")
-	ui.RangePicker(c, &shift).ShowTime().Format("2006-01-02 15:04")
-	ui.RangePicker(c, &quarters).Picker(ui.PickerQuarter)
+	ui.RangePicker(c, span).Placeholder("开始日期", "结束日期")
+	ui.RangePicker(c, shift).ShowTime().Format("2006-01-02 15:04")
+	ui.RangePicker(c, quarters).Picker(ui.PickerQuarter)
 }
 ```
 
@@ -99,18 +104,18 @@ import (
 )
 
 var (
-	day    time.Time
-	period [2]time.Time
+	day = ui.NewSignal[time.Time](time.Time{})
+	period = ui.NewSignal([2]time.Time{})
 )
 
 func page(c *ui.Context) {
 	now := time.Now().UTC().Truncate(24 * time.Hour)
-	ui.DatePicker(c, &day).Presets(
+	ui.DatePicker(c, day).Presets(
 		ui.DatePreset{Label: "今天", Value: now},
 		ui.DatePreset{Label: "昨天", Value: now.AddDate(0, 0, -1)},
 		ui.DatePreset{Label: "一周前", Value: now.AddDate(0, 0, -7)},
 	)
-	ui.RangePicker(c, &period).Presets(
+	ui.RangePicker(c, period).Presets(
 		ui.DatePreset{Label: "最近 7 天", Range: [2]time.Time{now.AddDate(0, 0, -7), now}},
 		ui.DatePreset{Label: "最近 30 天", Range: [2]time.Time{now.AddDate(0, 0, -30), now}},
 	)
@@ -131,15 +136,15 @@ import (
 )
 
 var (
-	visit   time.Time
-	meeting time.Time
+	visit = ui.NewSignal[time.Time](time.Time{})
+	meeting = ui.NewSignal[time.Time](time.Time{})
 )
 
 func weekend(d time.Time) bool { return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday }
 
 func page(c *ui.Context) {
-	ui.DatePicker(c, &visit).DisabledDate(weekend)
-	ui.DateTimePicker(c, &meeting).DisabledDate(weekend).Format("2006-01-02 15:04").
+	ui.DatePicker(c, visit).DisabledDate(weekend)
+	ui.DateTimePicker(c, meeting).DisabledDate(weekend).Format("2006-01-02 15:04").
 		DisabledTime(func(day time.Time) ui.DisabledTimes {
 			return ui.DisabledTimes{Hours: func(h int) bool { return h < 9 || h >= 18 }}
 		})
@@ -148,7 +153,7 @@ func page(c *ui.Context) {
 
 ### 日期时间 DateTimePicker
 
-`DateTimePicker` 在日期面板旁边加上时 / 分 / 秒列，绑定 `*time.Time`。`Steps(时, 分, 秒)` 设置步长，`Format` 中不含秒时隐藏秒列。
+`DateTimePicker` 在日期面板旁边加上时 / 分 / 秒列，绑定 `*ui.Signal[time.Time]`。`Steps(时, 分, 秒)` 设置步长，`Format` 中不含秒时隐藏秒列。
 
 ```go
 import (
@@ -157,10 +162,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var startAt time.Time
+var startAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.DateTimePicker(c, &startAt).Format("2006-01-02 15:04").Steps(1, 15, 1).Placeholder("开始时间")
+	ui.DateTimePicker(c, startAt).Format("2006-01-02 15:04").Steps(1, 15, 1).Placeholder("开始时间")
 }
 ```
 
@@ -175,11 +180,14 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var dutyDays, months []time.Time
+var (
+    dutyDays = ui.NewSignal[[]time.Time](nil)
+    months = ui.NewSignal[[]time.Time](nil)
+)
 
 func page(c *ui.Context) {
-	ui.MultiDatePicker(c, &dutyDays).MaxTagCount(3).A11yLabel("值班日期")
-	ui.MultiDatePicker(c, &months).Picker(ui.PickerMonth).NeedConfirm(true).A11yLabel("多个月份")
+	ui.MultiDatePicker(c, dutyDays).MaxTagCount(3).A11yLabel("值班日期")
+	ui.MultiDatePicker(c, months).Picker(ui.PickerMonth).NeedConfirm(true).A11yLabel("多个月份")
 }
 ```
 
@@ -194,12 +202,12 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var signedAt time.Time
+var signedAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-	ui.DatePicker(c, &signedAt).NeedConfirm(true)
-	ui.DatePicker(c, &signedAt).Status("error").AllowClear(false).Width(240)
-	ui.DatePicker(c, &signedAt).Variant("filled").Size(ui.Large)
+	ui.DatePicker(c, signedAt).NeedConfirm(true)
+	ui.DatePicker(c, signedAt).Status("error").AllowClear(false).Width(240)
+	ui.DatePicker(c, signedAt).Variant("filled").Size(ui.Large)
 }
 ```
 
@@ -213,7 +221,7 @@ func page(c *ui.Context) {
 
 - **时区**：面板选出的日期是 UTC 零点。展示给用户或与本地时间比较时，先按需要转换时区，避免跨日偏差。
 - **状态**：值就是你绑定的 `time.Time` / `[2]time.Time` / `[]time.Time`；面板是否展开、正在浏览的月份等由组件按调用位置保存。在循环中渲染多个日期框时用 `ui.Key` 包住每一行。
-- **表单校验**：放进 [Form](/components/form) 时用 `ui.RulesOf(f.Item("截止日期"), &deadline, ui.CheckValue(func(t time.Time) string { ... }))`，或用 `RulesFunc` 把日期格式化成字符串后使用 `ui.Required`。
+- **表单校验**：放进 [Form](/components/form) 时用 `ui.RulesOf(f.Item("截止日期"), deadline, ui.CheckValue(func(t time.Time) string { ... }))`，或用 `RulesFunc` 把日期格式化成字符串后使用 `ui.Required`。
 - **无障碍**：在表单项里自动以表单项标签命名，否则依次使用 `A11yLabel`、占位符。面板可完全用键盘操作。
 - **截图与测试**：`Open()` 强制展开面板，只用于截图和测试，不要在正式界面里常驻调用。
 

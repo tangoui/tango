@@ -21,13 +21,13 @@ import (
     "fmt"
 )
 
-var clicks int
+var clicks = ui.NewSignal[int](0)
 
 func page(c *ui.Context) {
     if ui.Button(c, "Click me").Primary().Clicked() {
-        clicks++
+        clicks.Set(clicks.Peek() + 1)
     }
-    ui.Text(c, fmt.Sprintf("Clicks: %d", clicks))
+    ui.Text(c, fmt.Sprintf("Clicks: %d", clicks.Get(c)))
 }
 ```
 

@@ -31,6 +31,7 @@ func skeletonPage(c *ui.Context) {
 
 ### 头像、标题和段落
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func skeletonProfile(c *ui.Context) {
     ui.Skeleton(c).Avatar(false).Rows(3).Round().Show()
@@ -41,6 +42,7 @@ func skeletonProfile(c *ui.Context) {
 
 ### 加载完成后切换真实内容
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var profileLoading = true
 
@@ -51,10 +53,11 @@ func skeletonLoading(c *ui.Context) {
 }
 ```
 
-`Loading(true)` 显示骨架，`Loading(false)` 构建 `Body` 中的真实内容。把加载状态放在页面级变量或 `ui.State`，不要在渲染函数中重置。
+`Loading(true)` 显示骨架，`Loading(false)` 构建 `Body` 中的真实内容。把加载状态放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中，不要在渲染函数中重置。
 
 ### 控件占位
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func skeletonControls(c *ui.Context) {
     ui.SkeletonButton(c, ui.Middle, "default", true)
@@ -69,6 +72,7 @@ func skeletonControls(c *ui.Context) {
 
 ### 隐藏标题和段落
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func skeletonMinimal(c *ui.Context) {
     ui.Skeleton(c).NoTitle().Rows(0).Show()

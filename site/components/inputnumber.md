@@ -26,16 +26,16 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var count = 3.0
+var count = ui.NewSignal[float64](3.0)
 
 func page(c *ui.Context) {
-	if ui.InputNumber(c, &count).Min(1).Max(10).A11yLabel("数量").Changed() {
-		fmt.Println("数量变为", count)
+	if ui.InputNumber(c, count).Min(1).Max(10).A11yLabel("数量").Changed() {
+		fmt.Println("数量变为", count.Get(c))
 	}
 }
 ```
 
-值绑定到 `*float64`。输入框获得焦点时可直接输入，也可以点击步进按钮或按方向键 ↑ / ↓ 增减；离开输入框时超出 `Min` / `Max` 的值会被修正。`Changed()` 报告本帧值是否改变。
+值绑定到 `*ui.Signal[float64]`。输入框获得焦点时可直接输入，也可以点击步进按钮或按方向键 ↑ / ↓ 增减；离开输入框时超出 `Min` / `Max` 的值会被修正。`Changed()` 报告本帧值是否改变。
 
 ## 常见用法
 
@@ -48,10 +48,10 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var ratio = 1.5
+var ratio = ui.NewSignal[float64](1.5)
 
 func page(c *ui.Context) {
-	ui.InputNumber(c, &ratio).Min(0).Max(5).Step(0.5).Precision(1).Wheel().Width(120).A11yLabel("比例")
+	ui.InputNumber(c, ratio).Min(0).Max(5).Step(0.5).Precision(1).Wheel().Width(120).A11yLabel("比例")
 }
 ```
 
@@ -66,7 +66,7 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var price = 1280.0
+var price = ui.NewSignal[float64](1280.0)
 
 func withComma(s string) string {
 	intPart, frac, hasFrac := strings.Cut(s, ".")
@@ -84,17 +84,17 @@ func withComma(s string) string {
 }
 
 func page(c *ui.Context) {
-	ui.InputNumber(c, &price).
+	ui.InputNumber(c, price).
 		Formatter(withComma).
 		Parser(func(s string) string { return strings.NewReplacer("$", "", ",", "", " ", "").Replace(s) }).
 		Width(180).A11yLabel("金额")
-	ui.InputNumber(c, &price).PrefixText("¥").Width(140).A11yLabel("价格")
+	ui.InputNumber(c, price).PrefixText("¥").Width(140).A11yLabel("价格")
 }
 ```
 
 ### 可为空的值
 
-默认情况下清空文本再离开会恢复原值。需要区分“没填”和“填了 0”时，用 `Empty(&empty)` 绑定一个布尔值：清空时 `empty` 为 `true`，输入框显示 `Placeholder`。
+默认情况下清空文本再离开会恢复原值。需要区分“没填”和“填了 0”时，用 `Empty(empty)` 绑定一个布尔值：清空时 `empty` 为 `true`，输入框显示 `Placeholder`。
 
 ```go
 import (
@@ -102,13 +102,13 @@ import (
 )
 
 var (
-	discount      float64
-	discountEmpty = true
+	discount = ui.NewSignal[float64](0)
+	discountEmpty = ui.NewSignal[bool](true)
 )
 
 func page(c *ui.Context) {
-	ui.InputNumber(c, &discount).Empty(&discountEmpty).Placeholder("不打折").Min(0).Max(100)
-	if !discountEmpty {
+	ui.InputNumber(c, discount).Empty(discountEmpty).Placeholder("不打折").Min(0).Max(100)
+	if !discountEmpty.Get(c) {
 		ui.Text(c, "已设置折扣")
 	}
 }
@@ -116,18 +116,18 @@ func page(c *ui.Context) {
 
 ### 高精度小数
 
-`float64` 无法精确表示 `0.1 + 0.2` 或 20 位金额。`StringMode(&s)` 把值绑定成十进制字符串，步进和范围都按十进制计算（对应 antd `stringMode`）；此时第二个参数可以传 `nil`。
+`float64` 无法精确表示 `0.1 + 0.2` 或 20 位金额。`StringMode(s)` 把值绑定成十进制字符串，步进和范围都按十进制计算（对应 antd `stringMode`）；此时第二个参数可以传 `nil`。
 
 ```go
 import (
 	"github.com/tangoui/tango/ui"
 )
 
-var exact = "0.1"
+var exact = ui.NewSignal[string]("0.1")
 
 func page(c *ui.Context) {
-	ui.InputNumber(c, nil).StringMode(&exact).Step(0.000000000000000001).Width(260).A11yLabel("高精度")
-	ui.Text(c, "当前值："+exact)
+	ui.InputNumber(c, nil).StringMode(exact).Step(0.000000000000000001).Width(260).A11yLabel("高精度")
+	ui.Text(c, "当前值："+exact.Get(c))
 }
 ```
 
@@ -142,13 +142,13 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var qty = 2.0
+var qty = ui.NewSignal[float64](2.0)
 
 func page(c *ui.Context) {
-	ui.InputNumber(c, &qty).ControlsPosition("sides").Min(1).Max(10).A11yLabel("数量")
-	ui.InputNumber(c, &qty).Size(ui.Small).Variant("filled").A11yLabel("数量（小）")
-	ui.InputNumber(c, &qty).Status("warning").A11yLabel("数量（警告）")
-	ui.InputNumber(c, &qty).Disabled(true).A11yLabel("数量（禁用）")
+	ui.InputNumber(c, qty).ControlsPosition("sides").Min(1).Max(10).A11yLabel("数量")
+	ui.InputNumber(c, qty).Size(ui.Small).Variant("filled").A11yLabel("数量（小）")
+	ui.InputNumber(c, qty).Status("warning").A11yLabel("数量（警告）")
+	ui.InputNumber(c, qty).Disabled(true).A11yLabel("数量（禁用）")
 }
 ```
 
@@ -161,7 +161,7 @@ func page(c *ui.Context) {
 ## 注意事项
 
 - **状态**：数值就是你绑定的变量；正在编辑的文本由组件内部按调用位置保存。在列表里渲染多个数字框时用 `ui.Key` 包住每一行，避免增删行后编辑状态错位。
-- **表单校验**：放进 [Form](/components/form) 时用 `ui.RulesOf(f.Item("年龄"), &age, ui.RangeValue(18.0, 60.0, "..."))` 绑定数值规则；在出错的表单项里，数字框自动显示错误状态。
+- **表单校验**：放进 [Form](/components/form) 时用 `ui.RulesOf(f.Item("年龄"), age, ui.RangeValue(18.0, 60.0, "..."))` 绑定数值规则；在出错的表单项里，数字框自动显示错误状态。
 - **无障碍**：在表单项里自动使用表单项标签作为名称；单独使用时设置 `A11yLabel`。键盘 ↑ / ↓ 按步长增减。
 - **格式化**：`Formatter` 与 `Parser` 必须互为逆运算，否则编辑后的文本无法还原成数字。
 

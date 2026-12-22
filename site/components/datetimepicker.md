@@ -25,14 +25,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var publishAt = time.Date(2026, 1, 15, 9, 30, 0, 0, time.UTC)
+var publishAt = ui.NewSignal[time.Time](time.Date(2026, 1, 15, 9, 30, 0, 0, time.UTC))
 
 func page(c *ui.Context) {
-    ui.DateTimePicker(c, &publishAt).A11yLabel("发布时间")
+    ui.DateTimePicker(c, publishAt).A11yLabel("发布时间")
 }
 ```
 
-`DateTimePicker` 绑定 `*time.Time`；零值表示没有选择。面板中的日期和时间先作为草稿，点击“确定”或按 Enter 后才提交。
+`DateTimePicker` 绑定 `*ui.Signal[time.Time]`；零值表示没有选择。面板中的日期和时间先作为草稿，点击“确定”或按 Enter 后才提交。
 
 ## 常见用法
 
@@ -47,10 +47,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var startAt time.Time
+var startAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-    ui.DateTimePicker(c, &startAt).
+    ui.DateTimePicker(c, startAt).
         Format("2006-01-02 15:04").
         Steps(1, 15, 0).
         Width(240).
@@ -71,10 +71,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var meetingAt time.Time
+var meetingAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-    ui.DateTimePicker(c, &meetingAt).
+    ui.DateTimePicker(c, meetingAt).
         DisabledDate(func(day time.Time) bool {
             return day.Weekday() == time.Saturday || day.Weekday() == time.Sunday
         }).
@@ -98,10 +98,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var dueAt = time.Time{}
+var dueAt = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-    ui.DateTimePicker(c, &dueAt).Presets(
+    ui.DateTimePicker(c, dueAt).Presets(
         ui.DatePreset{Label: "明早", Value: time.Date(2026, 1, 16, 9, 0, 0, 0, time.UTC)},
         ui.DatePreset{Label: "月底", Value: time.Date(2026, 1, 31, 18, 0, 0, 0, time.UTC)},
     )
@@ -119,10 +119,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var deadline time.Time
+var deadline = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-    picker := ui.DateTimePicker(c, &deadline).
+    picker := ui.DateTimePicker(c, deadline).
         Status("warning").AllowClear(true).Open()
     if picker.Changed() {
         ui.Message(c, "success", "时间已更新")

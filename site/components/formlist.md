@@ -22,21 +22,21 @@ title: FormList 动态增减表单项
 import "github.com/tangoui/tango/ui"
 
 type Member struct {
-    Name string
+    Name *ui.Signal[string]
     Role string
 }
 
-var members = []Member{{Name: "曲丽丽", Role: "owner"}}
+var members = []Member{{Name: ui.NewSignal("曲丽丽"), Role: "owner"}}
 
 func page(c *ui.Context) {
     f := ui.Form(c)
     f.Body(func() {
         ui.FormList(f, "成员", &members).Min(1).Max(5).
-            Creator(func() Member { return Member{Role: "member"} }).
+            Creator(func() Member { return Member{Name: ui.NewSignal(""), Role: "member"} }).
             Body(func(row *ui.FormListRow[Member]) {
                 value := row.Value
                 f.Item("姓名").Name(row.Name("name")).Body(func() {
-                    ui.Input(c, &value.Name).Placeholder("请输入姓名")
+                    ui.Input(c, value.Name).Placeholder("请输入姓名")
                 })
             })
     })
@@ -54,14 +54,15 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-type Contact struct{ Name, Phone string }
+type Contact struct{ Name, Phone *ui.Signal[string] }
 
-var contacts = []Contact{{}}
+var contacts = []Contact{{Name: ui.NewSignal(""), Phone: ui.NewSignal("")}}
 
 func page(c *ui.Context) {
     f := ui.Form(c)
     f.Body(func() {
         ui.FormList(f, "联系人", &contacts).Min(1).Max(5).
+            Creator(func() Contact { return Contact{Name: ui.NewSignal(""), Phone: ui.NewSignal("")} }).
             Rule(func(n int) string {
                 if n < 2 {
                     return "至少需要 2 位联系人"
@@ -71,12 +72,12 @@ func page(c *ui.Context) {
             Body(func(row *ui.FormListRow[Contact]) {
                 value := row.Value
                 f.Item("姓名").Name(row.Name("name")).
-                    Rules(&value.Name, ui.Required("请输入姓名")).Body(func() {
-                        ui.Input(c, &value.Name)
+                    Rules(value.Name, ui.Required("请输入姓名")).Body(func() {
+                        ui.Input(c, value.Name)
                     })
                 f.Item("手机号").Name(row.Name("phone")).
-                    Rules(&value.Phone, ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
-                        ui.Input(c, &value.Phone)
+                    Rules(value.Phone, ui.Pattern(`^1\d{10}$`, "手机号格式不正确")).Body(func() {
+                        ui.Input(c, value.Phone)
                     })
             })
     })
@@ -91,7 +92,7 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 type Endpoint struct {
-    URL    string
+    URL    *ui.Signal[string]
     Method string
 }
 
@@ -101,11 +102,11 @@ func page(c *ui.Context) {
     f := ui.Form(c)
     f.Body(func() {
         ui.FormList(f, "接口", &endpoints).
-            Creator(func() Endpoint { return Endpoint{Method: "GET"} }).
+            Creator(func() Endpoint { return Endpoint{URL: ui.NewSignal(""), Method: "GET"} }).
             AddText("添加接口").Body(func(row *ui.FormListRow[Endpoint]) {
                 value := row.Value
                 f.Item("地址").Name(row.Name("url")).Body(func() {
-                    ui.Input(c, &value.URL).Placeholder("https://example.com")
+                    ui.Input(c, value.URL).Placeholder("https://example.com")
                 })
             })
     })
@@ -119,9 +120,9 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-type Tag struct{ Name string }
+type Tag struct{ Name *ui.Signal[string] }
 
-var tags = []Tag{{Name: "核心"}, {Name: "实验"}}
+var tags = []Tag{{Name: ui.NewSignal("核心")}, {Name: ui.NewSignal("实验")}}
 
 func page(c *ui.Context) {
     f := ui.Form(c)
@@ -129,7 +130,7 @@ func page(c *ui.Context) {
         ui.FormList(f, "标签", &tags).NoActions().Body(func(row *ui.FormListRow[Tag]) {
             value := row.Value
             ui.Row(c, func() {
-                ui.Input(c, &value.Name)
+                ui.Input(c, value.Name)
                 if ui.Button(c, "上移").Clicked() {
                     row.MoveUp()
                 }
@@ -153,15 +154,15 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-type Item struct{ Value string }
+type Item struct{ Value *ui.Signal[string] }
 
 var items []Item
 
 func page(c *ui.Context) {
     f := ui.Form(c)
     f.Body(func() {
-        list := ui.FormList(f, "条目", &items).Body(func(row *ui.FormListRow[Item]) {
-            ui.Input(c, &row.Value.Value)
+        list := ui.FormList(f, "条目", &items).Creator(func() Item { return Item{Value: ui.NewSignal("")} }).Body(func(row *ui.FormListRow[Item]) {
+            ui.Input(c, row.Value.Value)
         })
         if list.Changed() {
             ui.Message(c, "info", fmt.Sprintf("当前 %d 行", len(items)))

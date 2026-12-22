@@ -31,6 +31,7 @@ func spinPage(c *ui.Context) {
 
 ### 尺寸和延迟
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 import "time"
 
@@ -45,6 +46,7 @@ func spinOptions(c *ui.Context) {
 
 ### 包裹局部内容
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var sectionLoading = true
 
@@ -59,6 +61,7 @@ func spinNested(c *ui.Context) {
 
 ### 百分比进度
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func spinPercent(c *ui.Context) {
     ui.Spin(c).Percent(45).Tip("上传中")
@@ -69,6 +72,7 @@ func spinPercent(c *ui.Context) {
 
 ### 自定义尺寸与停止
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var loading = false
 

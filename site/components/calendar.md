@@ -22,10 +22,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var selectedDay time.Time
+var selectedDay = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
-    ui.Calendar(c, &selectedDay)
+    ui.Calendar(c, selectedDay)
 }
 ```
 
@@ -35,8 +35,9 @@ func page(c *ui.Context) {
 
 ### 卡片模式与禁用日期
 
+<!-- go-imports: github.com/tangoui/tango/ui time -->
 ```go
-func compact(c *ui.Context, day *time.Time) {
+func compact(c *ui.Context, day *ui.Signal[time.Time]) {
     ui.Calendar(c, day).Card().DisabledDate(func(d time.Time) bool {
         return d.Weekday() == time.Saturday || d.Weekday() == time.Sunday
     })
@@ -45,8 +46,9 @@ func compact(c *ui.Context, day *time.Time) {
 
 ### 日期格内容
 
+<!-- go-imports: github.com/tangoui/tango/ui time -->
 ```go
-func schedule(c *ui.Context, day *time.Time) {
+func schedule(c *ui.Context, day *ui.Signal[time.Time]) {
     ui.Calendar(c, day).CellRender(func(d time.Time) {
         if d.Day() == 15 { ui.Badge(c).Status("success", "评审") }
     })
@@ -55,11 +57,12 @@ func schedule(c *ui.Context, day *time.Time) {
 
 ### 年/月切换
 
+<!-- go-imports: github.com/tangoui/tango/ui time -->
 ```go
-var calendarMode = "month"
+var calendarMode = ui.NewSignal[string]("month")
 
-func modes(c *ui.Context, day *time.Time) {
-    ui.Calendar(c, day).Mode(&calendarMode)
+func modes(c *ui.Context, day *ui.Signal[time.Time]) {
+    ui.Calendar(c, day).Mode(calendarMode)
 }
 ```
 

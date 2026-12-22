@@ -2,10 +2,19 @@
 
 ## API
 
-| Method | Behavior |
-| --- | --- |
-| `DataVersion(v int) *TreeSelectW` | Enables caching for value and parent indexes and visible dropdown row ranges. |
+Use `TreeSelectOf(c, selected, tree, expanded)` with a selection signal, a keyed tree view, and a collection of expanded keys. Publish node changes as edits to the source collection. Build the tree with `ui.Children` outside the page function.
 
-Change `v` after editing values or replacing, adding or removing children in place, including children supplied by `LoadData`. A new top-level slice identity or length also refreshes the cache. Labels, `Disabled` and `IsLeaf` stay live. Change `v` when a label edit affects default search matches.
+```go
+import "github.com/tangoui/tango/ui"
 
-Expanded keys, search text and virtualization settings refresh row ranges automatically. `FilterTreeNode` runs live during search, and `LoadData` keeps polling while a load is pending. The cache retains node slices until the data is replaced or the component state is released. [Full component reference](/components/treeselect)
+var selected = ui.NewSignal("")
+var nodes = ui.NewCollection(ui.Entry[string, ui.TreeSelectNode]{Key: "a", Val: ui.TreeSelectNode{Label: "A", Value: "a"}})
+var tree = ui.Children(nodes, func(key string, node ui.TreeSelectNode) (string, bool) { return "", false })
+var expanded = ui.NewCollection[string, struct{}]()
+
+func treeSelect(c *ui.Context) {
+    ui.TreeSelectOf(c, selected, tree, expanded).Placeholder("Choose a node")
+}
+```
+
+[Full component reference](/components/treeselect)

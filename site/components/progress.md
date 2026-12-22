@@ -31,6 +31,7 @@ func progressPage(c *ui.Context) {
 
 ### 状态与文字
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func progressStatus(c *ui.Context) {
     ui.Progress(c, 100).Status("success")
@@ -43,6 +44,7 @@ func progressStatus(c *ui.Context) {
 
 ### 环形与仪表盘
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func progressCircle(c *ui.Context) {
     ui.Progress(c, 75).Circle(120)
@@ -71,6 +73,7 @@ func progressStyles(c *ui.Context) {
 
 ### 不确定进度与无障碍
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func progressA11y(c *ui.Context) {
     ui.Progress(c, 0).Indeterminate().A11yLabel("正在同步数据")

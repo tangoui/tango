@@ -21,10 +21,10 @@ title: TimeSelect 时间选择
 ```go
 import "github.com/tangoui/tango/ui"
 
-var deliveryTime string
+var deliveryTime = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.TimeSelect(c, &deliveryTime).
+    ui.TimeSelect(c, deliveryTime).
         Start("08:30").End("18:30").Step("00:15").
         Placeholder("选择配送时间")
 }
@@ -41,10 +41,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var slot string
+var slot = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.TimeSelect(c, &slot).Start("09:00").End("12:00").Step("00:30").Width(200)
+    ui.TimeSelect(c, slot).Start("09:00").End("12:00").Step("00:30").Width(200)
 }
 ```
 
@@ -55,15 +55,18 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var begin, finish string
+var (
+    begin = ui.NewSignal[string]("")
+    finish = ui.NewSignal[string]("")
+)
 
 func page(c *ui.Context) {
     ui.Row(c, func() {
-        ui.TimeSelect(c, &begin).
-            Start("08:30").End("18:30").Step("00:15").MaxTime(finish).
+        ui.TimeSelect(c, begin).
+            Start("08:30").End("18:30").Step("00:15").MaxTime(finish.Get(c)).
             Placeholder("开始时间")
-        ui.TimeSelect(c, &finish).
-            Start("08:30").End("18:30").Step("00:15").MinTime(begin).
+        ui.TimeSelect(c, finish).
+            Start("08:30").End("18:30").Step("00:15").MinTime(begin.Get(c)).
             Placeholder("结束时间")
     })
 }
@@ -80,10 +83,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var selected string
+var selected = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    picker := ui.TimeSelect(c, &selected).Start("09:00").End("10:00").Step("00:15")
+    picker := ui.TimeSelect(c, selected).Start("09:00").End("10:00").Step("00:15")
     ui.Text(c, fmt.Sprintf("共 %d 个时间点", len(picker.Options())))
 }
 ```
@@ -95,10 +98,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var cutoff string
+var cutoff = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    picker := ui.TimeSelect(c, &cutoff).Status("error").Clearable(true)
+    picker := ui.TimeSelect(c, cutoff).Status("error").Clearable(true)
     if picker.Changed() {
         ui.Message(c, "success", "时间已更新")
     }

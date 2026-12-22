@@ -22,11 +22,11 @@ title: Loading 加载中
 ```go
 import "github.com/tangoui/tango/ui"
 
-var busy bool
+var busy = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    ui.Switch(c, &busy).A11yLabel("加载中")
-    ui.Loading(c, busy).Tip("正在加载").Body(func() {
+    ui.Switch(c, busy).A11yLabel("加载中")
+    ui.Loading(c, busy.Get(c)).Tip("正在加载").Body(func() {
         ui.Text(c, "需要等待的数据区域")
     })
 }
@@ -43,13 +43,13 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var tableBusy bool
+var tableBusy = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    if ui.Button(c, "刷新").Loading(tableBusy).Clicked() {
-        tableBusy = true
+    if ui.Button(c, "刷新").Loading(tableBusy.Get(c)).Clicked() {
+        tableBusy.Set(true)
     }
-    ui.Loading(c, tableBusy).
+    ui.Loading(c, tableBusy.Get(c)).
         Tip("正在刷新列表").
         Size(ui.Large).
         Body(func() {
@@ -71,13 +71,13 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var switching bool
+var switching = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
     if ui.Button(c, "切换工作区").Icon(icon.Loading).Clicked() {
-        switching = true
+        switching.Set(true)
     }
-    ui.Loading(c, switching).Tip("正在切换工作区").Fullscreen()
+    ui.Loading(c, switching.Get(c)).Tip("正在切换工作区").Fullscreen()
 }
 ```
 
@@ -116,12 +116,12 @@ import (
 
 var (
     loadingDone = make(chan bool, 1)
-    saving      bool
+    saving = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
-    if ui.Button(c, "保存").Clicked() && !saving {
-        saving = true
+    if ui.Button(c, "保存").Clicked() && !saving.Get(c) {
+        saving.Set(true)
         go func() {
             time.Sleep(300 * time.Millisecond) // 模拟保存
             loadingDone <- true
@@ -129,10 +129,10 @@ func page(c *ui.Context) {
     }
     select {
     case <-loadingDone:
-        saving = false
+        saving.Set(false)
     default:
     }
-    ui.Loading(c, saving).Tip("保存中").Body(func() {
+    ui.Loading(c, saving.Get(c)).Tip("保存中").Body(func() {
         ui.Text(c, "编辑内容")
     })
 }

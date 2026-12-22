@@ -21,7 +21,7 @@ title: StepsForm 分步表单
 ```go
 import "github.com/tangoui/tango/ui"
 
-var values ui.ProValues
+var values = ui.NewSignal[ui.ProValues](nil)
 var steps = []ui.StepsFormStep{
     {Title: "基本信息", Fields: []ui.ProField{
         {Key: "name", Label: "名称", Required: true},
@@ -33,7 +33,7 @@ var steps = []ui.StepsFormStep{
 }
 
 func page(c *ui.Context) {
-    ui.StepsForm(c, steps).Values(&values).
+    ui.StepsForm(c, steps).Values(values).
         OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).
         Show()
 }
@@ -74,14 +74,14 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var formValues ui.ProValues
+var formValues = ui.NewSignal[ui.ProValues](nil)
 var profileSteps = []ui.StepsFormStep{
     {Title: "资料", Fields: []ui.ProField{{Key: "name", Label: "姓名", Required: true}}},
     {Title: "确认", Fields: []ui.ProField{{Key: "remark", Label: "备注", ValueType: ui.ValueTextArea}}},
 }
 
 func page(c *ui.Context) {
-    form := ui.StepsForm(c, profileSteps).Values(&formValues).
+    form := ui.StepsForm(c, profileSteps).Values(formValues).
         OnFinish(func(v ui.ProValues, done func(error)) {
             go func() {
                 // 在真实应用中调用服务，完成后回调 done。
@@ -102,12 +102,12 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 func page(c *ui.Context) {
-    agreed := false
+    agreed := ui.UseSignal(c, false)
     consentSteps := []ui.StepsFormStep{
         {Title: "协议", Fields: []ui.ProField{{Key: "name", Label: "姓名", Required: true}},
             Children: func(f *ui.FormW) {
                 f.Item("协议").NoLabel().Body(func() {
-                    ui.Checkbox(c, "我已阅读并同意服务协议", &agreed)
+                    ui.Checkbox(c, "我已阅读并同意服务协议", agreed)
                 })
             }},
     }

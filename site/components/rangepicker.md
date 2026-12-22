@@ -28,12 +28,12 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var period [2]time.Time
+var period = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    picker := ui.RangePicker(c, &period).Placeholder("开始日期", "结束日期")
-    if picker.Changed() && !period[0].IsZero() && !period[1].IsZero() {
-        ui.Text(c, period[0].Format("2006-01-02")+" 至 "+period[1].Format("2006-01-02"))
+    picker := ui.RangePicker(c, period).Placeholder("开始日期", "结束日期")
+    if picker.Changed() && !period.Get(c)[0].IsZero() && !period.Get(c)[1].IsZero() {
+        ui.Text(c, period.Get(c)[0].Format("2006-01-02")+" 至 "+period.Get(c)[1].Format("2006-01-02"))
     }
 }
 ```
@@ -54,17 +54,17 @@ import (
 )
 
 var (
-    weeks [2]time.Time
-    months [2]time.Time
-    quarters [2]time.Time
-    years [2]time.Time
+    weeks = ui.NewSignal([2]time.Time{})
+    months = ui.NewSignal([2]time.Time{})
+    quarters = ui.NewSignal([2]time.Time{})
+    years = ui.NewSignal([2]time.Time{})
 )
 
 func page(c *ui.Context) {
-    ui.RangePicker(c, &weeks).Picker(ui.PickerWeek)
-    ui.RangePicker(c, &months).Picker(ui.PickerMonth)
-    ui.RangePicker(c, &quarters).Picker(ui.PickerQuarter)
-    ui.RangePicker(c, &years).Picker(ui.PickerYear)
+    ui.RangePicker(c, weeks).Picker(ui.PickerWeek)
+    ui.RangePicker(c, months).Picker(ui.PickerMonth)
+    ui.RangePicker(c, quarters).Picker(ui.PickerQuarter)
+    ui.RangePicker(c, years).Picker(ui.PickerYear)
 }
 ```
 
@@ -79,10 +79,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var meeting [2]time.Time
+var meeting = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    ui.RangePicker(c, &meeting).ShowTime().
+    ui.RangePicker(c, meeting).ShowTime().
         Format("2006-01-02 15:04").Placeholder("开始时间", "结束时间")
 }
 ```
@@ -98,11 +98,11 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var reportPeriod [2]time.Time
+var reportPeriod = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
     today := time.Now().UTC().Truncate(24 * time.Hour)
-    ui.RangePicker(c, &reportPeriod).Presets(
+    ui.RangePicker(c, reportPeriod).Presets(
         ui.DatePreset{Label: "最近 7 天", Range: [2]time.Time{today.AddDate(0, 0, -6), today}},
         ui.DatePreset{Label: "最近 30 天", Range: [2]time.Time{today.AddDate(0, 0, -29), today}},
     )
@@ -120,14 +120,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var booking [2]time.Time
+var booking = ui.NewSignal([2]time.Time{})
 
 func weekend(day time.Time) bool {
     return day.Weekday() == time.Saturday || day.Weekday() == time.Sunday
 }
 
 func page(c *ui.Context) {
-    ui.RangePicker(c, &booking).DisabledDate(weekend).ShowTime().
+    ui.RangePicker(c, booking).DisabledDate(weekend).ShowTime().
         DisabledTime(func(day time.Time, end bool) ui.DisabledTimes {
             return ui.DisabledTimes{
                 Hours: func(hour int) bool { return hour < 9 || hour >= 18 },
@@ -142,13 +142,14 @@ func page(c *ui.Context) {
 
 `Variant` 支持 outlined、filled、borderless 和 underlined；`Status`、`Size`、`Width` 和 `A11yLabel` 可用于表单反馈、布局和辅助技术。
 
+<!-- go-imports: time -->
 ```go
 import "github.com/tangoui/tango/ui"
 
-var styledPeriod [2]time.Time
+var styledPeriod = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    ui.RangePicker(c, &styledPeriod).Variant("filled").Width(320).
+    ui.RangePicker(c, styledPeriod).Variant("filled").Width(320).
         Status("warning").Size(ui.Large).A11yLabel("报告时间范围")
 }
 ```

@@ -21,17 +21,17 @@ title: Collapse 折叠面板
 ```go
 import "github.com/tangoui/tango/ui"
 
-var openPanels = []string{"intro"}
+var openPanels = ui.NewSignal[[]string]([]string{"intro"})
 
 func page(c *ui.Context) {
-    ui.Collapse(c, &openPanels, []ui.CollapseItem{
+    ui.Collapse(c, openPanels, []ui.CollapseItem{
         {Key: "intro", Label: "简介", Body: func() { ui.Text(c, "这里是简介内容") }},
         {Key: "details", Label: "详情", Body: func() { ui.Text(c, "这里是详情内容") }},
     }).Show()
 }
 ```
 
-`active` 是展开面板 key 的切片指针。即时模式每帧都会根据它重绘，状态应放在页面状态或包级变量中，而不是在 `page` 函数里每次重新初始化。
+`active` 是展开面板 key 的切片信号。更新信号后，读取它的作用域会重新构建。用 `NewSignal` 或 `UseSignal` 保持状态。
 
 ## 常见用法
 
@@ -42,10 +42,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var accordionOpen = []string{"step-1"}
+var accordionOpen = ui.NewSignal[[]string]([]string{"step-1"})
 
 func page(c *ui.Context) {
-    ui.Collapse(c, &accordionOpen, []ui.CollapseItem{
+    ui.Collapse(c, accordionOpen, []ui.CollapseItem{
         {Key: "step-1", Label: "第一步", Body: func() { ui.Text(c, "准备数据") }},
         {Key: "step-2", Label: "第二步", Body: func() { ui.Text(c, "提交数据") }},
     }).Accordion().Show()
@@ -62,10 +62,10 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var open = []string{"settings"}
+var open = ui.NewSignal[[]string]([]string{"settings"})
 
 func page(c *ui.Context) {
-    ui.Collapse(c, &open, []ui.CollapseItem{
+    ui.Collapse(c, open, []ui.CollapseItem{
         {Key: "settings", Label: "设置", Extra: func() { ui.Icon(c, icon.Setting).Size(14) }, Body: func() { ui.Text(c, "可编辑设置") }},
         {Key: "locked", Label: "锁定内容", Disabled: true, Body: func() { ui.Text(c, "不可用") }},
     }).Show()
@@ -79,10 +79,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var smallOpen = []string{"one"}
+var smallOpen = ui.NewSignal[[]string]([]string{"one"})
 
 func page(c *ui.Context) {
-    ui.Collapse(c, &smallOpen, []ui.CollapseItem{
+    ui.Collapse(c, smallOpen, []ui.CollapseItem{
         {Key: "one", Label: "紧凑面板", Body: func() { ui.Text(c, "内容") }},
     }).Borderless().Size(ui.Small).Show()
 }
@@ -90,7 +90,7 @@ func page(c *ui.Context) {
 
 ### 侧栏折叠
 
-`CollapsibleSider` 将折叠状态绑定到 `*bool`，带底部触发条；`Breakpoint` 在窄窗口自动收起，菜单应复用同一个状态。
+`CollapsibleSider` 将折叠状态绑定到 `*ui.Signal[bool]`，带底部触发条；`Breakpoint` 在窄窗口自动收起，菜单应复用同一个状态。
 
 ```go
 import (
@@ -99,17 +99,17 @@ import (
 )
 
 var (
-    siderCollapsed bool
-    selected       = "home"
+    siderCollapsed = ui.NewSignal[bool](false)
+    selected = ui.NewSignal[string]("home")
     menuItems      = []ui.MenuItem{{Key: "home", Label: "首页"}, {Key: "settings", Label: "设置"}}
 )
 
 func page(c *ui.Context) {
     ui.Layout(c, func() {
-        ui.CollapsibleSider(c, 220, &siderCollapsed).Breakpoint(ui.LG).Body(func() {
-            ui.Menu(c, menuItems, &selected).Collapsed(siderCollapsed).Show()
+        ui.CollapsibleSider(c, 220, siderCollapsed).Breakpoint(ui.LG).Body(func() {
+            ui.Menu(c, menuItems, selected).Collapsed(siderCollapsed.Get(c)).Show()
         })
-        ui.Content(c, func() { ui.Text(c, "当前：" + selected) }, layout.Pad(24))
+        ui.Content(c, func() { ui.Text(c, "当前：" + selected.Get(c)) }, layout.Pad(24))
     })
 }
 ```

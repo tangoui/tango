@@ -68,7 +68,7 @@ import (
 )
 
 var (
-    titleQuery string
+    titleQuery = ui.NewSignal[string]("")
     titleMenus = []ui.MenubarMenu{
         {Key: "file", Label: "文件", Items: []ui.MenubarItem{{Key: "open", Label: "打开…", Shortcut: "Ctrl+O"}}},
         {Key: "view", Label: "视图", Items: []ui.MenubarItem{{Key: "full", Label: "全屏", Shortcut: "F11"}}},
@@ -79,7 +79,7 @@ func titleSlots(c *ui.Context) {
     ui.TitleBar(c).Icon(icon.Code).Title("Tango IDE").
         Menu(func() { ui.Menubar(c, titleMenus).A11yLabel("应用菜单") }).
         Center(func() {
-            ui.Search(c, &titleQuery).Placeholder("搜索文件、命令").Size(ui.Small).Width(280)
+            ui.Search(c, titleQuery).Placeholder("搜索文件、命令").Size(ui.Small).Width(280)
         }).
         Tools(func() {
             ui.Tooltip(c, "切换侧栏", func() { ui.IconButton(c, icon.PanelLeft, "切换侧栏") }).Placement("bottom")
@@ -120,13 +120,13 @@ func titleControls(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var confirmClose bool
+var confirmClose = ui.NewSignal[bool](false)
 
 func titleManual(c *ui.Context) {
     bar := ui.TitleBar(c).Title("未保存的文档").Manual()
     act := bar.Action()
     if act == ui.WindowActionClose {
-        confirmClose = true // 弹出确认框；确认后自行调用 CloseWindow
+        confirmClose.Set(true) // 弹出确认框；确认后自行调用 CloseWindow
     }
     // Manual 下最大化、还原等操作需要自己执行
     if f, ok := c.Window().(ui.WindowFrame); ok {
@@ -141,7 +141,7 @@ func titleManual(c *ui.Context) {
             f.SetWindowState(ui.WindowFullscreen)
         }
     }
-    if confirmClose {
+    if confirmClose.Get(c) {
         ui.Text(c, "有未保存的修改，确定关闭吗？")
     }
 }

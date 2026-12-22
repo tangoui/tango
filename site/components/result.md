@@ -32,6 +32,7 @@ func resultPage(c *ui.Context) {
 
 ### 操作按钮
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func resultActions(c *ui.Context) {
     ui.Result(c, "error", "提交失败").SubTitle("请检查网络后重试").Extra(func() {
@@ -45,6 +46,7 @@ func resultActions(c *ui.Context) {
 
 ### 结果页内容
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func resultBody(c *ui.Context) {
     ui.Result(c, "info", "正在处理").SubTitle("预计需要几秒钟").Extra(func() {
@@ -59,6 +61,7 @@ func resultBody(c *ui.Context) {
 
 ### 自定义图标
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func resultIcon(c *ui.Context) {
     ui.Result(c, "success", "导入完成").Icon(func() {
@@ -71,6 +74,7 @@ func resultIcon(c *ui.Context) {
 
 ### 错误状态
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func resultNotFound(c *ui.Context) {
     ui.Result(c, "404", "页面不存在").SubTitle("请确认地址是否正确").Extra(func() {

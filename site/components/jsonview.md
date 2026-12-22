@@ -75,6 +75,7 @@ func goValuePage(c *ui.Context) {
 
 用 `JSONViewOf` 查看信号里的值。原地更新后调用 `Notify()`，视图会重新读取数据并保留展开状态。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var cfg = ui.NewSignal[any](map[string]any{"debug": false, "retries": 3})
 
@@ -128,13 +129,13 @@ import (
 )
 
 var (
-    jsonQuery string
+    jsonQuery = ui.NewSignal[string]("")
     searchDoc = []byte(`{"users": [{"name": "alice", "city": "Hangzhou"}, {"name": "bob", "city": "Shanghai"}]}`)
 )
 
 func searchPage(c *ui.Context) {
-    ui.Input(c, &jsonQuery).Placeholder("搜索键或值")
-    v := ui.JSONView(c, searchDoc).Height(240).ExpandDepth(1).NoToolbar().Query(&jsonQuery)
+    ui.Input(c, jsonQuery).Placeholder("搜索键或值")
+    v := ui.JSONView(c, searchDoc).Height(240).ExpandDepth(1).NoToolbar().Query(jsonQuery)
     ui.Text(c, fmt.Sprintf("命中 %d 处，共 %d 行", v.Matches(), v.Rows()))
 }
 ```
@@ -152,14 +153,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var lastCopied string
+var lastCopied = ui.NewSignal[string]("")
 
 func copyPage(c *ui.Context, data []byte) {
     v := ui.JSONView(c, data).Height(240)
     if s := v.Copied(); s != "" {
-        lastCopied = s
+        lastCopied.Set(s)
     }
-    ui.Text(c, fmt.Sprintf("当前行：%s；最近复制：%s", v.Current(), lastCopied))
+    ui.Text(c, fmt.Sprintf("当前行：%s；最近复制：%s", v.Current(), lastCopied.Get(c)))
 }
 ```
 
@@ -167,7 +168,7 @@ func copyPage(c *ui.Context, data []byte) {
 
 ### 自定义数据源：JSONViewSource
 
-数据不在内存里、需要按需向别处取（调试器变量、远程接口、文件系统）时，实现 `ui.ValueSource` 两个方法：`Roots()` 返回顶层节点，`Children(parent, from, to)` 返回 `[from, to)` 范围内的子节点（`to` 为 -1 表示全部）。节点的 `Count` 为 -1 表示数量未知，`Ref` 是你自己的句柄，会原样传回 `Children`。数据还没到时返回 `ok=false`，视图会显示加载动画并在之后再次询问；数据到达后调用 `Context.Invalidator()` 的函数让界面立即重绘。
+数据不在内存里、需要按需向别处取（调试器变量、远程接口、文件系统）时，实现 `ui.ValueSource` 两个方法：`Roots()` 返回顶层节点，`Children(parent, from, to)` 返回 `[from, to)` 范围内的子节点（`to` 为 -1 表示全部）。节点的 `Count` 为 -1 表示数量未知，`Ref` 是你自己的句柄，会原样传回 `Children`。数据还没到时返回 `ok=false`，视图会显示加载动画并在之后再次询问；数据到达后发布数据源的信号变化，让读取它的作用域重新构建。
 
 ```go
 import (
@@ -231,11 +232,13 @@ func (s *dirSource) load(dir string) {
     s.wake()
 }
 
+var dirVersion = ui.NewSignal(0)
 var dirs *dirSource
 
 func sourcePage(c *ui.Context) {
+    dirVersion.Get(c)
     if dirs == nil {
-        dirs = &dirSource{root: ".", wake: c.Invalidator(), cache: map[string][]ui.ValueNode{}, busy: map[string]bool{}}
+        dirs = &dirSource{root: ".", wake: dirVersion.Notify, cache: map[string][]ui.ValueNode{}, busy: map[string]bool{}}
     }
     ui.JSONViewSource(c, dirs).Height(320)
 }

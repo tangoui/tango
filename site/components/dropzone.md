@@ -77,11 +77,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var uploadFiles []ui.UploadFile
+var uploadFiles = ui.NewSignal[[]ui.UploadFile](nil)
 
 func page(c *ui.Context) {
     ui.DropZone(c, func(bool) {
-        ui.Upload(c, &uploadFiles).Dragger()
+        ui.Upload(c, uploadFiles).Dragger()
     }).Highlight(false)
 }
 ```
@@ -96,7 +96,7 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var files []ui.UploadFile
+var files = ui.NewSignal[[]ui.UploadFile](nil)
 var lastPaths []string
 
 func page(c *ui.Context) {
@@ -111,7 +111,7 @@ func page(c *ui.Context) {
         if paths := zone.Dropped(); paths != nil {
             lastPaths = paths
         }
-        ui.Upload(c, &files).Dragger()
+        ui.Upload(c, files).Dragger()
     }, layout.Gap(24))
 }
 ```

@@ -24,17 +24,17 @@ title: CheckableTag 可选择标签
 ```go
 import "github.com/tangoui/tango/ui"
 
-var favorite bool
+var favorite = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    tag := ui.CheckableTag(c, "收藏", &favorite)
+    tag := ui.CheckableTag(c, "收藏", favorite)
     if tag.Changed() {
         ui.Text(c, "收藏状态已更新").Tertiary()
     }
 }
 ```
 
-`CheckableTag` 直接绑定一个 `*bool`。点击标签，或聚焦后按 Enter / 空格，会切换这个值；`Changed()` 只在发生切换的当前帧返回 `true`，`Checked()` 读取当前值。
+`CheckableTag` 直接绑定一个 `*ui.Signal[bool]`。点击标签，或聚焦后按 Enter / 空格，会切换这个值；`Changed()` 只在发生切换的当前帧返回 `true`，`Checked()` 读取当前值。
 
 ## 常见用法
 
@@ -44,15 +44,16 @@ func page(c *ui.Context) {
 
 每个标签绑定自己的布尔值。筛选结果由页面状态决定，标签组件只负责记录切换。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-var filters = map[string]bool{}
+var filters = map[string]*ui.Signal[bool]{
+    "电影": ui.NewSignal(false), "图书": ui.NewSignal(false),
+    "音乐": ui.NewSignal(false), "体育": ui.NewSignal(false),
+}
 
 func categoryTags(c *ui.Context) {
     for _, label := range []string{"电影", "图书", "音乐", "体育"} {
-        checked := filters[label]
-        if ui.CheckableTag(c, label, &checked).Changed() {
-            filters[label] = checked
-        }
+        ui.CheckableTag(c, label, filters[label])
     }
 }
 ```
@@ -61,14 +62,19 @@ func categoryTags(c *ui.Context) {
 
 `Type` 可用 `primary`、`success`、`info`、`warning`、`error`，颜色作用于选中态；`Icon` 在文字前放置图标。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon -->
+<!-- go-context: 1 -->
 ```go
-var statusSelected = [5]bool{}
+var statusSelected = [5]*ui.Signal[bool]{
+    ui.NewSignal(false), ui.NewSignal(false), ui.NewSignal(false),
+    ui.NewSignal(false), ui.NewSignal(false),
+}
 
 func coloredTags(c *ui.Context) {
     for i, status := range []string{"primary", "success", "info", "warning", "error"} {
-        ui.CheckableTag(c, status, &statusSelected[i]).Type(status)
+        ui.CheckableTag(c, status, statusSelected[i]).Type(status)
     }
-    ui.CheckableTag(c, "收藏", &favorite).Icon(icon.Star)
+    ui.CheckableTag(c, "收藏", favorite).Icon(icon.Star)
 }
 ```
 
@@ -76,11 +82,12 @@ func coloredTags(c *ui.Context) {
 
 `Disabled(true)` 会阻止鼠标和键盘切换。禁用标签仍显示绑定值，因此可以分别表达「已选但暂不可改」和「未选且暂不可用」。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
-var unavailable = true
+var unavailable = ui.NewSignal[bool](true)
 
 func disabledTag(c *ui.Context) {
-    tag := ui.CheckableTag(c, "暂不可用", &unavailable).Disabled(true)
+    tag := ui.CheckableTag(c, "暂不可用", unavailable).Disabled(true)
     ui.Text(c, fmt.Sprintf("当前值：%t", tag.Checked())).Tertiary()
 }
 ```
@@ -89,11 +96,12 @@ func disabledTag(c *ui.Context) {
 
 没有可见文字的标签必须通过 `A11yLabel` 命名。通常仍建议保留简短文字，便于不依赖颜色或图标的用户理解状态。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon -->
 ```go
-var compactFavorite bool
+var compactFavorite = ui.NewSignal[bool](false)
 
 func labeledIconTag(c *ui.Context) {
-    ui.CheckableTag(c, "", &compactFavorite).
+    ui.CheckableTag(c, "", compactFavorite).
         Icon(icon.Star).A11yLabel("收藏").Type("warning")
 }
 ```

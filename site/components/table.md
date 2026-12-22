@@ -44,7 +44,7 @@ var users = []user{
     {4, "张小泉", 51, "杭州", "online"},
 }
 
-var viewing string
+var viewing = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -61,15 +61,15 @@ func page(c *ui.Context) {
         }},
         {Key: "op", Title: "操作", Width: 100, Render: func(i int) {
             if ui.Link(c, "查看").Clicked() {
-                viewing = users[i].Name
+                viewing.Set(users[i].Name)
             }
         }},
     }
     ui.Table(c, cols, len(users)).
         RowKey(func(i int) string { return fmt.Sprint(users[i].ID) }).
         Show()
-    if viewing != "" {
-        ui.Text(c, "正在查看："+viewing)
+    if viewing.Get(c) != "" {
+        ui.Text(c, "正在查看："+viewing.Get(c))
     }
 }
 ```
@@ -90,6 +90,8 @@ func page(c *ui.Context) {
 - **长文本**：`Ellipsis` 单行省略并在悬停时提示全文；`Wrap` 自动换行，行高按最高的单元格测量（两者同时设置时 `Wrap` 生效）。
 - **外观**：`Size(ui.Middle)` / `Size(ui.Small)` 切换密度（默认 Large），`Bordered()` 显示全部边框，`Striped()` 斑马纹，`EmptyText` 自定义空状态文案，`Loading(true)` 显示加载遮罩。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func styledTable(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -108,27 +110,33 @@ func styledTable(c *ui.Context) {
 
 ### 分页
 
-本地数据用 `Pagination(&page, &pageSize)`：`rows` 传全部数据，表格只显示当前页，`page` 从 1 开始。`PageSizes` 设置每页条数选项，`PageChanged()` 报告本帧翻页或改变每页条数。
+本地数据用 `Pagination(page, pageSize)`：`rows` 传全部数据，表格只显示当前页，`page` 从 1 开始。`PageSizes` 设置每页条数选项，`PageChanged()` 报告本帧翻页或改变每页条数。
 
-服务端数据用 `ServerPagination(&page, &pageSize, total)`：`rows` 只传当前页的行数，`total` 是总条数；检测到 `PageChanged()` 后去后台拉取新一页。请求放在 goroutine 里，结果写回 UI 线程后重绘（见 [后台数据与线程](/guide/ui#后台数据与线程)）。
+服务端数据用 `ServerPagination(page, pageSize, total)`：`rows` 只传当前页的行数，`total` 是总条数；检测到 `PageChanged()` 后去后台拉取新一页。请求放在 goroutine 里，结果写回 UI 线程后重绘（见 [后台数据与线程](/guide/ui#后台数据与线程)）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var curPage, curSize = 1, 10
+var (
+    curPage = ui.NewSignal[int](1)
+    curSize = ui.NewSignal[int](10)
+)
 
 func localPaged(c *ui.Context, cols []ui.TableColumn) {
-    ui.Table(c, cols, len(users)).Pagination(&curPage, &curSize).PageSizes(10, 20, 50).Show()
+    ui.Table(c, cols, len(users)).Pagination(curPage, curSize).PageSizes(10, 20, 50).Show()
 }
 
 var (
-    srvPage, srvSize = 1, 10
+    srvPage = ui.NewSignal[int](1)
+    srvSize = ui.NewSignal[int](10)
     srvTotal         int
     srvRows          []user
-    srvLoading       bool
+    srvLoading = ui.NewSignal[bool](false)
 )
 
 // fetchPage 在 goroutine 里请求第 page 页，结果经 Runner.Post 写回 srvRows / srvTotal（在窗口的 UI 线程上），
 // 并把 srvLoading 置回 false。
-func fetchPage(page, size int) { srvLoading = true }
+func fetchPage(page, size int) { srvLoading.Set(true) }
 
 func serverPaged(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -136,11 +144,11 @@ func serverPaged(c *ui.Context) {
         {Key: "city", Title: "城市", Text: func(i int) string { return srvRows[i].City }},
     }
     t := ui.Table(c, cols, len(srvRows)).
-        ServerPagination(&srvPage, &srvSize, srvTotal).
-        Loading(srvLoading).
+        ServerPagination(srvPage, srvSize, srvTotal).
+        Loading(srvLoading.Get(c)).
         Show()
     if t.PageChanged() {
-        fetchPage(srvPage, srvSize)
+        fetchPage(srvPage.Get(c), srvSize.Get(c))
     }
 }
 ```
@@ -150,12 +158,14 @@ func serverPaged(c *ui.Context) {
 列设置 `Compare` 后表格在本地排序：比较函数收到两个数据下标，返回负数、0 或正数。点击表头在「升序 → 降序 → 取消」之间循环。
 
 - 不绑定状态时表格自己记住排序，`DefaultSort` 指定初始顺序。
-- `Sort(&state)` 受控绑定单列排序，`SortState{Column, Order}` 里 `Order` 为 `ui.SortAsc` / `ui.SortDesc` / `ui.SortNone`。
-- 多列排序：给参与的列设置 `SortMultiple`（值越大优先级越高），用 `MultiSort(&[]ui.SortState)` 绑定。
+- `Sort(state)` 受控绑定单列排序，`SortState{Column, Order}` 里 `Order` 为 `ui.SortAsc` / `ui.SortDesc` / `ui.SortNone`。
+- 多列排序：给参与的列设置 `SortMultiple`（值越大优先级越高），用 `MultiSort([]ui.SortState)` 绑定。
 - 服务端排序：只设 `Sortable: true` 不设 `Compare`，表格只显示排序按钮并更新状态，读到 `SortChanged()` 后按 `state` 重新请求数据。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var sortState ui.SortState
+var sortState = ui.NewSignal(ui.SortState{})
 
 func sortedTable(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -164,9 +174,9 @@ func sortedTable(c *ui.Context) {
             Compare: func(a, b int) int { return users[a].Age - users[b].Age },
             Text:    func(i int) string { return fmt.Sprint(users[i].Age) }},
     }
-    t := ui.Table(c, cols, len(users)).Sort(&sortState).Show()
+    t := ui.Table(c, cols, len(users)).Sort(sortState).Show()
     if t.SortChanged() {
-        ui.Text(c, fmt.Sprintf("按 %s 排序，方向 %d", sortState.Column, sortState.Order)).Tertiary()
+        ui.Text(c, fmt.Sprintf("按 %s 排序，方向 %d", sortState.Get(c).Column, sortState.Get(c).Order)).Tertiary()
     }
 }
 ```
@@ -175,12 +185,14 @@ func sortedTable(c *ui.Context) {
 
 ### 筛选
 
-列的 `Filters` 列出下拉中的候选值，`OnFilter(row, value)` 判断某行是否匹配某个值（多个值之间是「或」）。`FilterSearch` 在候选值上方加搜索框，`FilterSingle` 改为单选。筛选状态可以用 `Filters(&map[string][]string)` 受控绑定（列 Key → 选中的值），`FilterChanged()` 报告确认或重置。
+列的 `Filters` 列出下拉中的候选值，`OnFilter(row, value)` 判断某行是否匹配某个值（多个值之间是「或」）。`FilterSearch` 在候选值上方加搜索框，`FilterSingle` 改为单选。筛选状态可以用 `Filters(map[string][]string)` 受控绑定（列 Key → 选中的值），`FilterChanged()` 报告确认或重置。
 
 需要完全自定义的筛选面板时设置 `FilterPanel`：回调收到 `*ui.TableFilterPanel`，在 `p.Context()` 上构建任意组件，把结果写进 `*p.Values`，再调用 `p.Confirm()` 应用或 `p.Reset()` 清除。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var filters = map[string][]string{}
+var filters = ui.NewSignal[map[string][]string](map[string][]string{})
 
 func filteredTable(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -195,43 +207,47 @@ func filteredTable(c *ui.Context) {
             OnFilter: func(i int, v string) bool { return users[i].Status == v },
             Text:     func(i int) string { return users[i].Status }},
     }
-    ui.Table(c, cols, len(users)).Filters(&filters).Show()
+    ui.Table(c, cols, len(users)).Filters(filters).Show()
 }
 ```
 
 ### 行选择
 
-`Selection(&[]int)` 在首列加复选框，按数据下标绑定选择；配合 `RowKey` 时更推荐 `SelectedKeys(&[]string)` 按行键绑定，翻页、排序、数据刷新后选择不会错位，分页时跨页保留。
+`Selection([]int)` 在首列加复选框，按数据下标绑定选择；配合 `RowKey` 时更推荐 `SelectedKeys([]string)` 按行键绑定，翻页、排序、数据刷新后选择不会错位，分页时跨页保留。
 
 - `SingleSelect()` 改为单选（单选框）；`SelectDisabled(fn)` 禁用部分行；`HideSelectAll()` 隐藏表头全选框。
 - `Selections()` 在表头复选框旁加下拉菜单：不传参数时提供「全选所有 / 选择当页 / 反选当页 / 清空」，也可传入 `ui.TableSelection` 自定义项。
 - `SelectionChanged()` 报告本帧的选择变化；`RowClicked()` / `RowDoubleClicked()` 返回被点击的数据行（没有时为 -1），`HighlightCurrentRow()` 让点击的行保持高亮。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var selected []string
+var selected = ui.NewSignal[[]string](nil)
 
 func selectableTable(c *ui.Context, cols []ui.TableColumn) {
-    ui.Text(c, fmt.Sprintf("已选择 %d 项", len(selected)))
+    ui.Text(c, fmt.Sprintf("已选择 %d 项", len(selected.Get(c))))
     t := ui.Table(c, cols, len(users)).
         RowKey(func(i int) string { return fmt.Sprint(users[i].ID) }).
-        SelectedKeys(&selected).
+        SelectedKeys(selected).
         SelectDisabled(func(i int) bool { return users[i].Status == "offline" }).
         Selections().
         Show()
     if r := t.RowDoubleClicked(); r >= 0 {
-        viewing = users[r].Name
+        viewing.Set(users[r].Name)
     }
 }
 ```
 
 ### 展开行与树形数据
 
-`Expandable(render)` 增加展开列，`render(i)` 构建第 i 行的详情面板；`RowExpandable(fn)` 限制哪些行可展开，`ExpandedKeys(&[]string)` 受控绑定展开的行键。
+`Expandable(render)` 增加展开列，`render(i)` 构建第 i 行的详情面板；`RowExpandable(fn)` 限制哪些行可展开，`ExpandedKeys([]string)` 受控绑定展开的行键。
 
 层级数据用 `Tree(roots, children)`：`roots` 是顶层行的下标，`children(i)` 返回第 i 行的子行下标，表格在第一列画缩进和展开按钮；`TreeOpenKeys` 绑定展开状态，`Indent` 设置每级缩进。子节点需要按需加载时加 `TreeLazy(has, load)`：`has(i)` 表示该行有尚未加载的子节点，展开时调用一次 `load(i)`，加载期间显示转圈。树形表格配合 `Selection` 时父子勾选联动，`CheckStrictly()` 取消联动。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var expanded []string
+var expanded = ui.NewSignal[[]string](nil)
 
 func expandableTable(c *ui.Context, cols []ui.TableColumn) {
     ui.Table(c, cols, len(users)).
@@ -244,7 +260,7 @@ func expandableTable(c *ui.Context, cols []ui.TableColumn) {
             })
         }).
         RowExpandable(func(i int) bool { return users[i].Status == "online" }).
-        ExpandedKeys(&expanded).
+        ExpandedKeys(expanded).
         Show()
 }
 
@@ -260,13 +276,13 @@ var files = []file{
     {"README.md", nil},
 }
 
-var openDirs = []string{"0"}
+var openDirs = ui.NewSignal[[]string]([]string{"0"})
 
 func treeTable(c *ui.Context) {
     cols := []ui.TableColumn{{Key: "name", Title: "名称", Text: func(i int) string { return files[i].Name }}}
     ui.Table(c, cols, len(files)).
         Tree([]int{0, 3}, func(i int) []int { return files[i].Kids }).
-        TreeOpenKeys(&openDirs).
+        TreeOpenKeys(openDirs).
         Show()
 }
 ```
@@ -278,6 +294,8 @@ func treeTable(c *ui.Context) {
 - 表格放在外层滚动容器里时，`Sticky(offsetTop)` 让表头吸附在容器顶部，`StickySummary(offsetBottom)` 让总结栏吸附在底部；`StickyContainer(id)` 指定参照的滚动容器。
 - 多级表头：列的 `Children` 填子列，父列只需要 `Key` 和 `Title`。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func wideTable(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -297,6 +315,7 @@ func wideTable(c *ui.Context) {
 
 设置正数 `ScrollY(px)` 后，表体只构建视口附近的行，表头保持固定。横向滚动时，表格跳过视口外的非固定单元格。`Virtual()` 表明虚拟化意图，并在 Element Plus 主题下采用 Table V2 的 50px 行高和表头高度。`RowHeight(px)` 和 `HeaderHeight(px)` 可分别覆盖这两个高度。固定列、选择和键盘导航照常工作。`Wrap` 列支持可变行高，测量过的行高会缓存，尚未测量的行按均值估算。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
 ```go
 func bigTable(c *ui.Context) {
     cols := []ui.TableColumn{
@@ -312,12 +331,14 @@ func bigTable(c *ui.Context) {
 
 给列设置 `Editor` 后单元格可以编辑：点击进入编辑，回车或失焦提交，Esc 取消。`TableEditor.Kind` 选择编辑控件：`"text"`（默认）、`"number"`、`"select"`（配合 `Options`）、`"date"`；`Set(row, v)` 写回数据，`Validate(v)` 返回非空字符串时阻止提交并显示错误提示。
 
-整行编辑用 `EditableRows(&[]string)` 绑定处于编辑状态的行键，此时该行所有带 `Editor` 的列同时显示输入框；在操作列里调用表格的 `Edit(i)`、`Save(i)`（校验失败返回 false）、`Cancel(i)`，用 `IsEditing(i)` 切换按钮。`Edited()` 报告本帧提交了编辑。
+整行编辑用 `EditableRows([]string)` 绑定处于编辑状态的行键，此时该行所有带 `Editor` 的列同时显示输入框；在操作列里调用表格的 `Edit(i)`、`Save(i)`（校验失败返回 false）、`Cancel(i)`，用 `IsEditing(i)` 切换按钮。`Edited()` 报告本帧提交了编辑。
 
 `DragSort(fn)` 增加拖拽把手列，松手时回调 `fn(from, to)` 由应用重排数据；聚焦表格后 Alt+↑ / Alt+↓ 也能移动当前行。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var editing []string
+var editing = ui.NewSignal[[]string](nil)
 
 func editableTable(c *ui.Context) {
     var tbl *ui.TableW
@@ -352,7 +373,7 @@ func editableTable(c *ui.Context) {
     }
     tbl = ui.Table(c, cols, len(users)).
         RowKey(func(i int) string { return fmt.Sprint(users[i].ID) }).
-        EditableRows(&editing).
+        EditableRows(editing).
         Bordered()
     tbl.Show()
 }
@@ -366,6 +387,8 @@ func editableTable(c *ui.Context) {
 - `Summary(fn)` 增加总结（合计）行，`fn(colKey, rows)` 收到当前显示的数据行，返回该列的文字；多次调用可增加多行，`SummaryFixed()` 让它在表体滚动时固定在底部。
 - `RowClass(fn)` 按行返回 `ui.RowStyle`：`Status`（`"success"`、`"warning"`、`"error"` 等状态底色）、`Bg`、`Text`、`Bold`。
 
+<!-- go-imports: fmt github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func summaryTable(c *ui.Context, cols []ui.TableColumn) {
     ui.Table(c, cols, len(users)).
@@ -406,6 +429,8 @@ func summaryTable(c *ui.Context, cols []ui.TableColumn) {
 
 组件令牌在 `theme.Components.Table`（`theme.TableToken`）：`HeaderBg`、`HeaderColor`、`RowHoverBg`、`RowSelectedBg`、`RowStripedBg`、`BorderColor`、`FooterBg`、`CellFontSize`，以及三档密度的 `CellPaddingBlock` / `CellPaddingInline`（`MD`、`SM` 后缀对应 Middle 和 Small）等。用 `ConfigProvider` 局部覆盖：
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/theme -->
+<!-- go-context: 1 -->
 ```go
 func themedTable(c *ui.Context, cols []ui.TableColumn) {
     ui.ConfigProvider(c).

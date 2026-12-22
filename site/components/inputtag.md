@@ -22,14 +22,14 @@ title: InputTag 标签输入
 ```go
 import "github.com/tangoui/tango/ui"
 
-var tags = []string{"Go", "Rust"}
+var tags = ui.NewSignal[[]string]([]string{"Go", "Rust"})
 
 func page(c *ui.Context) {
-    ui.InputTag(c, &tags).Placeholder("输入标签并按 Enter").AllowClear().A11yLabel("技术栈")
+    ui.InputTag(c, tags).Placeholder("输入标签并按 Enter").AllowClear().A11yLabel("技术栈")
 }
 ```
 
-`InputTag` 绑定 `*[]string`。输入后按 Enter 或默认逗号分隔符即可追加，标签上的关闭按钮会删除对应值。
+`InputTag` 绑定 `*ui.Signal[[]string]`。输入后按 Enter 或默认逗号分隔符即可追加，标签上的关闭按钮会删除对应值。
 
 ## 常见用法
 
@@ -40,10 +40,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var topics = []string{"Go", "GUI", "Testing"}
+var topics = ui.NewSignal[[]string]([]string{"Go", "GUI", "Testing"})
 
 func page(c *ui.Context) {
-    ui.InputTag(c, &topics).MaxTags(5).MaxTagCount(2).
+    ui.InputTag(c, topics).MaxTags(5).MaxTagCount(2).
         Placeholder("最多 5 个标签").A11yLabel("主题")
 }
 ```
@@ -55,10 +55,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var paths []string
+var paths = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
-    ui.InputTag(c, &paths).Separators(";", " ").
+    ui.InputTag(c, paths).Separators(";", " ").
         Placeholder("用分号或空格结束标签").A11yLabel("路径标签")
 }
 ```
@@ -70,10 +70,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var recipients []string
+var recipients = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
-    ui.InputTag(c, &recipients).SaveOnBlur().
+    ui.InputTag(c, recipients).SaveOnBlur().
         Placeholder("输入收件人，点击其他地方保存").A11yLabel("收件人")
 }
 ```
@@ -86,16 +86,16 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    ordered []string
-    lastAdded string
+    ordered = ui.NewSignal[[]string](nil)
+    lastAdded = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-    w := ui.InputTag(c, &ordered).Draggable().AllowClear().A11yLabel("可排序标签")
+    w := ui.InputTag(c, ordered).Draggable().AllowClear().A11yLabel("可排序标签")
     if w.Changed() {
-        lastAdded = w.Added()
+        lastAdded.Set(w.Added())
     }
-    ui.Text(c, "本帧添加："+lastAdded)
+    ui.Text(c, "本帧添加："+lastAdded.Get(c))
 }
 ```
 
@@ -106,12 +106,12 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var statusTags []string
+var statusTags = ui.NewSignal[[]string](nil)
 
 func page(c *ui.Context) {
-    ui.InputTag(c, &statusTags).Size(ui.Small).Width(240).A11yLabel("小尺寸标签")
-    ui.InputTag(c, &statusTags).Status("error").A11yLabel("错误标签")
-    ui.InputTag(c, &statusTags).Disabled(true).A11yLabel("禁用标签")
+    ui.InputTag(c, statusTags).Size(ui.Small).Width(240).A11yLabel("小尺寸标签")
+    ui.InputTag(c, statusTags).Status("error").A11yLabel("错误标签")
+    ui.InputTag(c, statusTags).Disabled(true).A11yLabel("禁用标签")
 }
 ```
 
@@ -123,7 +123,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：标签切片放在页面函数外或 `ui.State` 中；组件会复制切片后写回，应用不要在同一帧用旧切片覆盖结果。
+- **状态**：标签切片放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；组件会复制切片后写回，应用不要在同一帧用旧切片覆盖结果。
 - **重复值**：空白标签和已经存在的标签会被忽略；`Added()` 返回空字符串不代表删除事件。
 - **键盘**：Enter 默认提交当前输入，`Trigger("Space")` 下改用空格键。输入为空时 Backspace 删除最后一个标签。
 - **无障碍**：`A11yLabel` 命名的是文本编辑器；标签删除按钮会以各自的标签值暴露给辅助技术。

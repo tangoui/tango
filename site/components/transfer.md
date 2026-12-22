@@ -19,11 +19,11 @@ title: Transfer 穿梭框
 ```go
 import "github.com/tangoui/tango/ui"
 
-var selectedUsers = []string{"u2"}
+var selectedUsers = ui.NewSignal[[]string]([]string{"u2"})
 
 func page(c *ui.Context) {
     items := []ui.TransferItem{{Key: "u1", Title: "张三"}, {Key: "u2", Title: "李四"}}
-    ui.Transfer(c, items, &selectedUsers)
+    ui.Transfer(c, items, selectedUsers)
 }
 ```
 
@@ -33,24 +33,27 @@ func page(c *ui.Context) {
 
 ### 搜索和标题
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func search(c *ui.Context, items []ui.TransferItem, target *[]string) {
+func search(c *ui.Context, items []ui.TransferItem, target *ui.Signal[[]string]) {
     ui.Transfer(c, items, target).Titles("候选人", "已选").Searchable().ListSize(240, 280)
 }
 ```
 
 ### 默认勾选和操作文案
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func defaults(c *ui.Context, items []ui.TransferItem, target *[]string) {
+func defaults(c *ui.Context, items []ui.TransferItem, target *ui.Signal[[]string]) {
     ui.Transfer(c, items, target).DefaultChecked("u1").Operations("加入", "移除")
 }
 ```
 
 ### 状态和禁用
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
-func disabled(c *ui.Context, items []ui.TransferItem, target *[]string) {
+func disabled(c *ui.Context, items []ui.TransferItem, target *ui.Signal[[]string]) {
     ui.Transfer(c, items, target).Status("error").Disabled(false)
 }
 ```

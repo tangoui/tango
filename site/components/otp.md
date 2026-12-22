@@ -22,17 +22,17 @@ title: Input.OTP 验证码输入
 ```go
 import "github.com/tangoui/tango/ui"
 
-var code string
+var code = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    otp := ui.OTP(c, &code, 6).Numeric().A11yLabel("短信验证码")
+    otp := ui.OTP(c, code, 6).Numeric().A11yLabel("短信验证码")
     if otp.Completed() {
-        ui.Text(c, "验证码已输入："+code)
+        ui.Text(c, "验证码已输入："+code.Get(c))
     }
 }
 ```
 
-第三个参数是输入格数量，`Numeric()` 限制为数字。值由 `*string` 持有，填满所有格子时 `Completed()` 在当前帧返回 `true`。
+第三个参数是输入格数量，`Numeric()` 限制为数字。值由 `*ui.Signal[string]` 持有，填满所有格子时 `Completed()` 在当前帧返回 `true`。
 
 ## 常见用法
 
@@ -43,10 +43,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var secretCode string
+var secretCode = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.OTP(c, &secretCode, 6).Numeric().Mask("•").A11yLabel("隐藏验证码")
+    ui.OTP(c, secretCode, 6).Numeric().Mask("•").A11yLabel("隐藏验证码")
 }
 ```
 
@@ -58,16 +58,16 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    verifyCode string
-    verified   bool
+    verifyCode = ui.NewSignal[string]("")
+    verified = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
-    otp := ui.OTP(c, &verifyCode, 4).Numeric()
+    otp := ui.OTP(c, verifyCode, 4).Numeric()
     if otp.Changed() && otp.Completed() {
-        verified = verifyCode != ""
+        verified.Set(verifyCode.Get(c) != "")
     }
-    if verified {
+    if verified.Get(c) {
         ui.Text(c, "验证码格式完整")
     }
 }
@@ -80,11 +80,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var loginCode string
+var loginCode = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    otp := ui.OTP(c, &loginCode, 6).Numeric()
-    if loginCode == "" && c.Focused() == 0 {
+    otp := ui.OTP(c, loginCode, 6).Numeric()
+    if loginCode.Get(c) == "" && c.Focused() == 0 {
         otp.Focus()
     }
 }
@@ -97,12 +97,12 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var inputCode string
+var inputCode = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
-    ui.OTP(c, &inputCode, 4).Size(ui.Small).Gap(4)
-    ui.OTP(c, &inputCode, 4).Size(ui.Large).Status("error").A11yLabel("错误验证码")
-    ui.OTP(c, &inputCode, 4).Disabled(true).A11yLabel("禁用验证码")
+    ui.OTP(c, inputCode, 4).Size(ui.Small).Gap(4)
+    ui.OTP(c, inputCode, 4).Size(ui.Large).Status("error").A11yLabel("错误验证码")
+    ui.OTP(c, inputCode, 4).Disabled(true).A11yLabel("禁用验证码")
 }
 ```
 
@@ -114,7 +114,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：验证码字符串放在页面函数外或 `ui.State` 中；不要把 `code` 声明在页面函数内部并每帧重置。
+- **状态**：验证码字符串放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；不要把 `code` 声明在页面函数内部并每帧重置。
 - **输入规则**：`Numeric()` 只接受 ASCII 数字；不调用它时接受非空格字符。粘贴内容会按格子顺序填入。
 - **键盘操作**：每格都可聚焦，方向键和退格可在格子之间移动；Tab 顺序由组件维护。
 - **无障碍**：用 `A11yLabel` 命名整组，每格会按“第 n 个字符 / 共 n 个”暴露；错误状态会传给辅助技术。

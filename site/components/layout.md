@@ -57,7 +57,7 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var sel = "home"
+var sel = ui.NewSignal[string]("home")
 
 var items = []ui.MenuItem{{Key: "home", Label: "首页"}, {Key: "docs", Label: "文档"}}
 
@@ -66,10 +66,10 @@ func page(c *ui.Context) {
         ui.Header(c, func() { ui.Text(c, "TanGo") })
         ui.Layout(c, func() {
             ui.Sider(c, 200, false, func() {
-                ui.Menu(c, items, &sel).Dark().Show()
+                ui.Menu(c, items, sel).Dark().Show()
             })
             ui.Content(c, func() {
-                ui.Text(c, "当前："+sel)
+                ui.Text(c, "当前："+sel.Get(c))
             }, layout.Pad(24))
         })
         ui.Footer(c, func() { ui.Text(c, "Footer") })
@@ -91,8 +91,8 @@ import (
 )
 
 var (
-    collapsed bool
-    sel       = "user"
+    collapsed = ui.NewSignal[bool](false)
+    sel = ui.NewSignal[string]("user")
 )
 
 var items = []ui.MenuItem{
@@ -103,8 +103,8 @@ var items = []ui.MenuItem{
 
 func page(c *ui.Context) {
     ui.Layout(c, func() {
-        ui.CollapsibleSider(c, 200, &collapsed).Body(func() {
-            ui.Menu(c, items, &sel).Dark().Collapsed(collapsed).Show()
+        ui.CollapsibleSider(c, 200, collapsed).Body(func() {
+            ui.Menu(c, items, sel).Dark().Collapsed(collapsed.Get(c)).Show()
         })
         ui.Content(c, func() { ui.Text(c, "Content") }, layout.Pad(24))
     })
@@ -130,8 +130,8 @@ import (
 )
 
 var (
-    collapsed bool
-    sel       = "home"
+    collapsed = ui.NewSignal[bool](false)
+    sel = ui.NewSignal[string]("home")
 )
 
 var items = []ui.MenuItem{
@@ -141,18 +141,18 @@ var items = []ui.MenuItem{
 
 func page(c *ui.Context) {
     ui.Layout(c, func() {
-        sider := ui.CollapsibleSider(c, 220, &collapsed).Breakpoint(ui.LG).NoTrigger()
+        sider := ui.CollapsibleSider(c, 220, collapsed).Breakpoint(ui.LG).NoTrigger()
         sider.Body(func() {
-            ui.Menu(c, items, &sel).Dark().Collapsed(collapsed).Show()
+            ui.Menu(c, items, sel).Dark().Collapsed(collapsed.Get(c)).Show()
         })
         ui.Layout(c, func() {
             ui.Header(c, func() {
                 ic := icon.MenuFold
-                if collapsed {
+                if collapsed.Get(c) {
                     ic = icon.MenuUnfold
                 }
                 if ui.Button(c, "").Text().Icon(ic).A11yLabel("切换侧栏").Clicked() {
-                    collapsed = !collapsed
+                    collapsed.Set(!collapsed.Get(c))
                 }
             }, layout.Pad(0))
             ui.Content(c, func() {
@@ -208,7 +208,7 @@ func page(c *ui.Context) {
 
 ## 注意事项
 
-- **状态放在哪**：折叠状态是调用方的 `bool`（`CollapsibleSider` 取它的指针），放在包级变量或页面状态结构里，菜单再用同一个变量设置 `Collapsed`。断点检测的“上次是否处于断点以下”由侧栏内部保留，只在跨越断点时改写折叠状态，所以用户在宽窗口里手动折叠后不会被断点改回去。
+- **状态放在哪**：折叠状态是调用方的 `*ui.Signal[bool]`，菜单通过 `Get(c)` 读取同一信号设置 `Collapsed`。断点检测的“上次是否处于断点以下”由侧栏内部保留，只在跨越断点时改写折叠状态，所以用户在宽窗口里手动折叠后不会被断点改回去。
 - **方向判断只看直接子节点**：只有 `Layout` 的直接子节点是 `Sider` 时才横排；如果 Sider 外面又包了一层 Row / Column，Layout 会按纵向排列。
 - **填满父容器**：`Layout` 会伸展占满父容器的剩余空间；嵌在可滚动页面或卡片里时，给外层一个确定的高度（例如 `layout.H(400)`），否则高度由内容决定。
 - **无障碍**：`Sider` 暴露为导航（navigation）地标；折叠触发条是带展开状态的按钮，可用 Tab 聚焦、回车切换。自己放在 Header 里的图标按钮记得加 `A11yLabel`。

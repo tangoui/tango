@@ -29,6 +29,7 @@ func page(c *ui.Context) {
 
 ### 前后缀和颜色
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func money(c *ui.Context) {
     ui.Statistic(c, "收入", 1280.5, 2).Prefix("¥").Color(c.Theme.Success.Base)
@@ -37,6 +38,7 @@ func money(c *ui.Context) {
 
 ### 倒计时
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 import "time"
 
@@ -47,6 +49,7 @@ func deadline(c *ui.Context) {
 
 ### 正向计时
 
+<!-- go-imports: github.com/tangoui/tango/ui time -->
 ```go
 func elapsed(c *ui.Context) {
     ui.StatisticTimer(c, "运行时长", ui.TimerCountup, time.Now().Add(-5*time.Minute)).Format("HH:mm:ss")

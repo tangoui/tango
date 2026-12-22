@@ -21,7 +21,7 @@ title: ModalForm 弹窗表单
 ```go
 import "github.com/tangoui/tango/ui"
 
-var open bool
+var open = ui.NewSignal[bool](false)
 var fields = []ui.ProField{
     {Key: "name", Label: "规则名称", Required: true, Placeholder: "请输入名称"},
     {Key: "owner", Label: "负责人", Required: true},
@@ -29,9 +29,9 @@ var fields = []ui.ProField{
 
 func page(c *ui.Context) {
     if ui.Button(c, "新建规则").Primary().Clicked() {
-        open = true
+        open.Set(true)
     }
-    ui.ModalForm(c, &open, "新建规则", fields).
+    ui.ModalForm(c, open, "新建规则", fields).
         OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).
         Show()
 }
@@ -49,17 +49,17 @@ func page(c *ui.Context) {
 import "github.com/tangoui/tango/ui"
 
 var (
-    editOpen bool
-    editVals = ui.ProValues{"name": "TradeCode 99"}
+    editOpen = ui.NewSignal[bool](false)
+    editVals = ui.NewSignal[ui.ProValues](ui.ProValues{"name": "TradeCode 99"})
     editFields = []ui.ProField{{Key: "name", Label: "规则名称", Required: true}}
 )
 
 func page(c *ui.Context) {
     if ui.Button(c, "编辑").Clicked() {
-        editOpen = true
+        editOpen.Set(true)
     }
-    form := ui.ModalForm(c, &editOpen, "编辑规则", editFields).
-        Values(&editVals).
+    form := ui.ModalForm(c, editOpen, "编辑规则", editFields).
+        Values(editVals).
         OnFinish(func(v ui.ProValues, done func(error)) {
             go func() {
                 // 在真实应用中完成保存后回调 done(err)。
@@ -79,7 +79,7 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var drawerOpen bool
+var drawerOpen = ui.NewSignal[bool](false)
 var drawerFields = []ui.ProField{
     {Key: "title", Label: "标题", Required: true},
     {Key: "description", Label: "说明", ValueType: ui.ValueTextArea},
@@ -87,9 +87,9 @@ var drawerFields = []ui.ProField{
 
 func page(c *ui.Context) {
     if ui.Button(c, "打开抽屉").Primary().Clicked() {
-        drawerOpen = true
+        drawerOpen.Set(true)
     }
-    ui.DrawerForm(c, &drawerOpen, "编辑内容", drawerFields).
+    ui.DrawerForm(c, drawerOpen, "编辑内容", drawerFields).
         Width(520).
         OnFinish(func(v ui.ProValues, done func(error)) { done(nil) }).
         Show()
@@ -103,7 +103,7 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var openAdvanced bool
+var openAdvanced = ui.NewSignal[bool](false)
 var advancedFields = []ui.ProField{
     {Key: "name", Label: "名称", Required: true},
     {Key: "code", Label: "编码", Required: true},
@@ -113,9 +113,9 @@ var advancedFields = []ui.ProField{
 
 func page(c *ui.Context) {
     if ui.Button(c, "高级配置").Clicked() {
-        openAdvanced = true
+        openAdvanced.Set(true)
     }
-    ui.ModalForm(c, &openAdvanced, "高级配置", advancedFields).
+    ui.ModalForm(c, openAdvanced, "高级配置", advancedFields).
         Columns(2).Show()
 }
 ```
@@ -127,19 +127,19 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var detailOpen bool
+var detailOpen = ui.NewSignal[bool](false)
 var detailFields = []ui.ProField{
     {Key: "name", Label: "名称"},
     {Key: "amount", Label: "金额", ValueType: ui.ValueMoney},
 }
-var detailValues = ui.ProValues{"name": "TradeCode 99", "amount": 12800.0}
+var detailValues = ui.NewSignal[ui.ProValues](ui.ProValues{"name": "TradeCode 99", "amount": 12800.0})
 
 func page(c *ui.Context) {
     if ui.Button(c, "查看详情").Clicked() {
-        detailOpen = true
+        detailOpen.Set(true)
     }
-    ui.ModalForm(c, &detailOpen, "规则详情", detailFields).
-        Values(&detailValues).Readonly(true).Show()
+    ui.ModalForm(c, detailOpen, "规则详情", detailFields).
+        Values(detailValues).Readonly(true).Show()
 }
 ```
 

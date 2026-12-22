@@ -34,12 +34,14 @@ func page(c *ui.Context) {
 
 ### 选择、展开和分页
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var selectedProjects []string
+var selectedProjects = ui.NewSignal[[]string](nil)
 
 func selectable(c *ui.Context, rows []project, metas ui.ProListMetas[project]) {
     ui.ProList(c, rows, metas).RowKey(func(r project) string { return r.Key }).
-        Selection(&selectedProjects).Pagination(5).Expandable(func(c *ui.Context, r project) {
+        Selection(selectedProjects).Pagination(5).Expandable(func(c *ui.Context, r project) {
             ui.Text(c, r.Desc)
         }).Show()
 }
@@ -47,6 +49,8 @@ func selectable(c *ui.Context, rows []project, metas ui.ProListMetas[project]) {
 
 ### 卡片网格
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func cards(c *ui.Context, rows []project, metas ui.ProListMetas[project]) {
     ui.ProList(c, rows, metas).Grid(3).Bordered().Show()
@@ -55,6 +59,8 @@ func cards(c *ui.Context, rows []project, metas ui.ProListMetas[project]) {
 
 ### 远程分页
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func remote(c *ui.Context, metas ui.ProListMetas[project]) {
     ui.ProList(c, nil, metas).Request(func(page, size int) ([]project, int, error) {
@@ -67,6 +73,8 @@ func remote(c *ui.Context, metas ui.ProListMetas[project]) {
 
 `Height(px)` 固定条目区高度，再加 `Virtual()` 只构建视口内的条目（同 [List](/components/list) 的虚拟形态）；工具栏、选择提示和分页器留在区外。条目高度（含展开后的高度）滚到时实测、按 `RowKey` 缓存，未测到的按 `EstimatedItemHeight(px)` 估算。选择和展开状态按键保存，与条目是否被构建无关。条目内的控件滚出视口时会失去键盘焦点。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func longProList(c *ui.Context, rows []project, metas ui.ProListMetas[project]) {
     ui.ProList(c, rows, metas).RowKey(func(r project) string { return r.Key }).

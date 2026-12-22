@@ -20,7 +20,7 @@ title: Mobile Tabs 移动端标签页
 
 ## 基本用法
 
-active 指向当前下标；`Header` 只构建标签栏，不构建内容面板。
+active 信号持有当前下标；`Header` 只构建标签栏，不构建内容面板。
 
 ```go
 import (
@@ -28,11 +28,11 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var active int
+var active = ui.NewSignal[int](0)
 
 func page(c *ui.Context) {
-    mobile.Tabs(c, []string{"推荐", "关注", "热门"}, &active).Header()
-    ui.Text(c, "当前："+[]string{"推荐", "关注", "热门"}[active])
+    mobile.Tabs(c, []string{"推荐", "关注", "热门"}, active).Header()
+    ui.Text(c, "当前："+[]string{"推荐", "关注", "热门"}[active.Get(c)])
 }
 ```
 
@@ -42,9 +42,11 @@ func page(c *ui.Context) {
 
 `Body` 的参数是当前面板下标；按下标构建内容即可。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 func panes(c *ui.Context) {
-    mobile.Tabs(c, []string{"概览", "明细"}, &active).Body(func(i int) {
+    mobile.Tabs(c, []string{"概览", "明细"}, active).Body(func(i int) {
         if i == 0 {
             ui.Text(c, "概览内容")
             return
@@ -56,11 +58,13 @@ func panes(c *ui.Context) {
 
 ### 手势切换
 
-`Swipeable` 允许在面板区域横向滑动切换，仍由 active 指针保存选择。
+`Swipeable` 允许在面板区域横向滑动切换，仍由 active 信号保存选择。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 func swipeTabs(c *ui.Context) {
-    mobile.Tabs(c, []string{"图片", "评论", "详情"}, &active).
+    mobile.Tabs(c, []string{"图片", "评论", "详情"}, active).
         Swipeable().
         Body(func(i int) { ui.Text(c, "面板 "+string(rune('A'+i))) })
 }
@@ -70,9 +74,11 @@ func swipeTabs(c *ui.Context) {
 
 `Changed` 只在本帧选中项变化时为真，适合更新筛选条件或触发数据加载。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
+<!-- go-context: 1 -->
 ```go
 func changedTabs(c *ui.Context) {
-    tabs := mobile.Tabs(c, []string{"全部", "待处理"}, &active).Header()
+    tabs := mobile.Tabs(c, []string{"全部", "待处理"}, active).Header()
     if tabs.Changed() {
         // 根据 active 加载对应数据
     }
@@ -83,16 +89,17 @@ func changedTabs(c *ui.Context) {
 
 主导航使用 `TabItem` 的稳定 Key 和标题，可选图标与 Badge。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
 import "github.com/tangoui/tango/ui/icon"
 
-var tab = "home"
+var tab = ui.NewSignal[string]("home")
 
 func bottomNav(c *ui.Context) {
     mobile.TabBar(c, []mobile.TabItem{
         {Key: "home", Title: "首页", Icon: icon.Home},
         {Key: "msg", Title: "消息", Icon: icon.Message, Badge: "5"},
-    }, &tab)
+    }, tab)
 }
 ```
 
@@ -102,7 +109,7 @@ Tabs 的下划线、激活色和间距读取移动主题；shadcn 风格使用�
 
 ## 注意事项
 
-active 指针必须稳定且范围有效；动态增删标签时同步修正下标。`Changed` 是逐帧事件，不要把它当作持久选择。标签标题应简短并可被屏幕阅读器理解，面板内容要保留足够点击和滑动空间。RTL 下标签顺序和滑动方向由 ui 方向作用域处理。
+active 信号必须稳定且下标有效；动态增删标签时同步修正下标。`Changed` 是逐帧事件，不要把它当作持久选择。标签标题应简短并可被屏幕阅读器理解，面板内容要保留足够点击和滑动空间。RTL 下标签顺序和滑动方向由 ui 方向作用域处理。
 
 ## 示例代码
 

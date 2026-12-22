@@ -94,7 +94,7 @@ func floatGroupPage(c *ui.Context) {
 
 ### 点击触发展开
 
-`Trigger("click")` 将成员收纳到触发按钮后；`Open(&open)` 把展开状态交给调用方，适合在点击成员后执行操作或与其他面板联动。
+`Trigger("click")` 将成员收纳到触发按钮后；`Open(open)` 把展开状态交给调用方，适合在点击成员后执行操作或与其他面板联动。
 
 ```go
 import (
@@ -102,12 +102,12 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var floatOpen bool
+var floatOpen = ui.NewSignal[bool](false)
 
 func floatTriggerPage(c *ui.Context) {
-    ui.FloatButtonGroup(c).Trigger("click").Open(&floatOpen).Primary().Position(200, 40).Body(func() {
+    ui.FloatButtonGroup(c).Trigger("click").Open(floatOpen).Primary().Position(200, 40).Body(func() {
         if ui.FloatButton(c).Icon(icon.Message).A11yLabel("消息").Clicked() {
-            floatOpen = false
+            floatOpen.Set(false)
         }
         ui.FloatButton(c).Icon(icon.Edit).A11yLabel("编辑")
     })
@@ -142,7 +142,7 @@ func floatDefaultsPage(c *ui.Context) {
 
 ## 注意事项
 
-- **状态放在哪**：`Open(&open)` 使用调用方持有的 bool；如果不绑定，组会在当前作用域内部保存展开状态。业务弹窗、未读数和点击结果仍应由页面状态保存。
+- **状态放在哪**：`Open(open)` 使用调用方持有的 bool；如果不绑定，组会在当前作用域内部保存展开状态。业务弹窗、未读数和点击结果仍应由页面状态保存。
 - **无障碍**：图标按钮无可见文字时必须调用 `A11yLabel` 或 `Tooltip`；组内成员也要分别命名。键盘用户可以聚焦按钮并使用 Enter 或空格激活。
 - **层级与遮挡**：悬浮按钮位于窗口浮层，不会随普通内容滚动；不要把它放在需要被滚动容器裁剪的布局假设中。
 - **RTL**：位置使用逻辑末端，徽标和提示方向也随作用域方向镜像。

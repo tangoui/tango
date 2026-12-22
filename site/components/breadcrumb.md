@@ -52,19 +52,19 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var route = "/apps/42"
+var route = ui.NewSignal[string]("/apps/42")
 
 func page(c *ui.Context) {
     b := ui.BreadcrumbItems(c, []ui.BreadcrumbItem{
         {Icon: icon.Home, Href: "/"},
         {Icon: icon.User, Label: "应用中心", Href: "/apps"},
-        {Label: "应用列表", OnClick: func() { route = "/apps" }},
+        {Label: "应用列表", OnClick: func() { route.Set("/apps") }},
         {Label: "某应用"},
     }).Show()
     if href := b.ClickedHref(); href != "" {
-        route = href
+        route.Set(href)
     }
-    ui.Text(c, "当前路由："+route)
+    ui.Text(c, "当前路由："+route.Get(c))
 }
 ```
 
@@ -77,7 +77,7 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var app = "应用列表"
+var app = ui.NewSignal[string]("应用列表")
 
 func page(c *ui.Context) {
     b := ui.BreadcrumbItems(c, []ui.BreadcrumbItem{
@@ -87,10 +87,10 @@ func page(c *ui.Context) {
             {Key: "应用分组", Label: "应用分组"},
             {Key: "应用设置", Label: "应用设置"},
         }},
-        {Label: app},
+        {Label: app.Get(c)},
     }).Show()
     if k := b.MenuClicked(); k != "" {
-        app = k
+        app.Set(k)
     }
 }
 ```
@@ -130,15 +130,15 @@ var menu = []ui.MenuItem{
     }},
 }
 
-var selected = "table-list"
+var selected = ui.NewSignal[string]("table-list")
 
 func page(c *ui.Context) {
     var items []ui.BreadcrumbItem
-    for _, it := range ui.MenuPath(menu, selected) {
+    for _, it := range ui.MenuPath(menu, selected.Get(c)) {
         items = append(items, ui.BreadcrumbItem{Label: it.Label, Href: it.Key})
     }
     if k := ui.BreadcrumbItems(c, items).Show().ClickedHref(); k != "" && k != "list" {
-        selected = k // "list" 是子菜单，没有对应页面
+        selected.Set(k) // "list" 是子菜单，没有对应页面
     }
 }
 ```

@@ -103,6 +103,8 @@ func page(c *ui.Context) {
 
 `ProRequest` 包含：`Page`、`PageSize`（`NoPagination()` 时为 0，表示要全部数据）、`Sort`（`[]ui.SortState`）、`Filters`（列 Key → 选中的值）、`Params`（查询表单的非空值，日期为 `2006-01-02` 文本）以及 `ExtParams`（见下文「外部参数」）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 // fetchRules 代表一次 HTTP 请求，会阻塞。
 func fetchRules(req ui.ProRequest) ([]rule, int, error) {
@@ -142,6 +144,8 @@ func remoteTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 `ui.ValueSelect`、`ui.ValueDateRange`、`ui.ValueDigitRange` 等与 ProForm 共用的类型也可以用，查询表单会生成对应的控件。`Render(row, i)` 完全自定义单元格（`i` 是当前页内的行号）；`Hidden` 让列默认隐藏、可在列设置里打开；`HideInTable` 只在查询表单里出现；`Sortable` 显示排序按钮，`Filterable` 用 `ValueEnum` 生成筛选下拉，两者都是**服务端**的：结果写进 `req.Sort` / `req.Filters`，由 `Request` 处理。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var opened string
 
@@ -173,15 +177,17 @@ func ruleColumns(c *ui.Context) []ui.ProColumn[rule] {
 
 页面上其他控件（页签、分段器、侧边树）也想参与查询时，用 `Params(v)` 传入外部参数：`v` 变化时（按打印结果比较）自动回到第 1 页重新请求；`v` 原样出现在 `req.ExtParams`，如果是 `map[string]string` 或 `map[string]any` 还会合并进 `req.Params`（与表单同名时表单优先）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var statusTab = ""
+var statusTab = ui.NewSignal[string]("")
 
 func tabbedTable(c *ui.Context, cols []ui.ProColumn[rule]) {
-    ui.Segmented(c, &statusTab, []ui.Option{
+    ui.Segmented(c, statusTab, []ui.Option{
         {Label: "全部", Value: ""}, {Label: "运行中", Value: "running"}, {Label: "异常", Value: "error"},
     })
     ui.ProTable(c, cols).NoSearch().
-        Params(map[string]string{"status": statusTab}).
+        Params(map[string]string{"status": statusTab.Get(c)}).
         Request(func(req ui.ProRequest, done func(ui.ProResult[rule])) {
             rows, total := queryRules(req) // req.Params["status"] 来自 Segmented
             done(ui.ProResult[rule]{Rows: rows, Total: total})
@@ -194,11 +200,13 @@ func tabbedTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 `Title` 设置工具栏标题，`ToolBar(fn)` 在右侧设置图标前放自己的按钮（如「新建」）；设置图标依次是刷新、密度、列设置、全屏，`NoOptions()` 全部隐藏。
 
-`Selection(&keys)` 开启行选择（需要 `RowKey`，跨页保留）；有选中项时表格上方出现选择提示栏，`TableAlertRender` 替换提示文字，`TableAlertOptionRender` 替换右侧操作（默认是「清空」），两者都会收到选中的键和清空函数；`NoTableAlert()` 隐藏提示栏。
+`Selection(keys)` 开启行选择（需要 `RowKey`，跨页保留）；有选中项时表格上方出现选择提示栏，`TableAlertRender` 替换提示文字，`TableAlertOptionRender` 替换右侧操作（默认是「清空」），两者都会收到选中的键和清空函数；`NoTableAlert()` 隐藏提示栏。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/icon -->
+<!-- go-context: 1 -->
 ```go
 var (
-    selectedRules []string
+    selectedRules = ui.NewSignal[[]string](nil)
     creating      bool
 )
 
@@ -207,7 +215,7 @@ func batchTable(c *ui.Context, cols []ui.ProColumn[rule]) {
     pt = ui.ProTable(c, cols).
         Title("规则列表").
         RowKey(func(r rule) string { return r.Key }).
-        Selection(&selectedRules).
+        Selection(selectedRules).
         ToolBar(func() {
             if ui.Button(c, "新建").Primary().Icon(icon.Plus).Clicked() {
                 creating = true
@@ -234,6 +242,8 @@ func batchTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 `Polling(d)` 在上一次结果到达后每隔 `d` 重新请求当前页；轮询请求不显示加载遮罩，数据静默刷新。`PausePolling()` / `ResumePolling()` 暂停和恢复（恢复后在下一个间隔到期时请求），`PollingPaused()` 读取状态。
 
+<!-- go-imports: github.com/tangoui/tango/ui time -->
+<!-- go-context: 1 -->
 ```go
 func pollingTable(c *ui.Context, cols []ui.ProColumn[rule]) {
     var pt *ui.ProTableW[rule]
@@ -264,13 +274,15 @@ func pollingTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 用户可以在列设置里调整列的顺序、显隐和固定（左 / 右 / 不固定），拖动表头边缘调整列宽。这些都记录在 `ui.TableColumnState`（`Order`、`Hidden`、`Widths`、`Fixed`）里：
 
-- `ColumnsState(&state)` 受控绑定（对应 `columnsState.value`），应用可以读取或重置它。
+- `ColumnsState(state)` 受控绑定（对应 `columnsState.value`），应用可以读取或重置它。
 - `OnColumnsStateChange(fn)` 在用户修改后回调（对应 `columnsState.onChange`）。
 - `PersistColumnsState(key, store)` 首次显示时从 `store` 读取、之后每次修改写回（对应 `columnsState.persistenceKey`）。`store` 实现 `ui.ColumnsStateStore` 接口，存在哪里（内存、配置文件、数据库）由应用决定，表格本身不读写磁盘；用两个函数时可以直接用 `ui.ColumnsStateFuncs` 适配。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var (
-    colState ui.TableColumnState
+    colState = ui.NewSignal(ui.TableColumnState{})
     saved    = map[string]ui.TableColumnState{} // 换成配置文件或数据库
 )
 
@@ -280,7 +292,7 @@ func persistentTable(c *ui.Context, cols []ui.ProColumn[rule]) {
         Save: func(k string, s ui.TableColumnState) { saved[k] = s },
     }
     ui.ProTable(c, cols).
-        ColumnsState(&colState).
+        ColumnsState(colState).
         PersistColumnsState("rules-table", store).
         Request(func(req ui.ProRequest, done func(ui.ProResult[rule])) {
             rows, total := queryRules(req)
@@ -294,6 +306,8 @@ func persistentTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 `Expandable(fn)` 为每行加详情面板，`fn` 收到该行数据；`DragSort(fn)` 加拖拽把手（即 Pro 的 DragSortTable），`fn(from, to)` 收到当前页内的行号，应用在服务端重排后 `Reload()`，或用 `MovePageRow(from, to)` 只在本页内移动；`RowClass(fn)` 按行返回 `ui.RowStyle`。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func detailTable(c *ui.Context, cols []ui.ProColumn[rule]) {
     var pt *ui.ProTableW[rule]
@@ -322,6 +336,8 @@ func detailTable(c *ui.Context, cols []ui.ProColumn[rule]) {
 
 `Virtual()` 表明虚拟化意图，并在 Element Plus 主题下采用 Table V2 的 50px 行高和表头高度。其他情况下行高跟随密度。`RowHeight(px)` 可显式覆盖行高。内层表格的滚动行为见 [Table](/components/table#虚拟滚动)。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func bigPage(c *ui.Context, cols []ui.ProColumn[rule]) {
     ui.ProTable(c, cols).RowKey(func(r rule) string { return r.Key }).PageSize(10000).
@@ -345,6 +361,8 @@ ProTable 由 Table、QueryFilter、Pagination 等组件组合而成，样式随�
 
 `ConfigProvider.Defaults("ProTable", ...)` 支持的键：`"search"`、`"bordered"`、`"options"`（bool），`"pagination"`（`false`、每页条数，或 `ui.Props{"pageSize": n}`），`"size"`（初始密度：`"small"` / `"middle"` / `"large"`），`"headerTitle"`（string），`"polling"`（`time.Duration` 或毫秒数）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func proDefaults(c *ui.Context, cols []ui.ProColumn[rule]) {
     ui.ConfigProvider(c).Defaults("ProTable", ui.Props{"size": "middle", "pagination": 20}).Body(func() {

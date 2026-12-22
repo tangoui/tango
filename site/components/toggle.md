@@ -18,19 +18,19 @@ title: Toggle 切换按钮 / ToggleGroup
 
 ## 基本用法
 
-`Toggle` 绑定一个 `*bool`；点击后值会保持，`Changed()` 报告本帧是否发生翻转。
+`Toggle` 绑定一个 `*ui.Signal[bool]`；点击后值会保持，`Changed()` 报告本帧是否发生翻转。
 
 ```go
 import "github.com/tangoui/tango/ui"
 
-var boldEnabled bool
+var boldEnabled = ui.NewSignal[bool](false)
 
 func togglePage(c *ui.Context) {
-    toggle := ui.Toggle(c, "加粗", &boldEnabled)
+    toggle := ui.Toggle(c, "加粗", boldEnabled)
     if toggle.Changed() {
         ui.Text(c, "加粗状态已更新")
     }
-    ui.Text(c, "当前状态："+map[bool]string{true: "开启", false: "关闭"}[boldEnabled])
+    ui.Text(c, "当前状态："+map[bool]string{true: "开启", false: "关闭"}[boldEnabled.Get(c)])
 }
 ```
 
@@ -47,14 +47,14 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var italicEnabled bool
+var italicEnabled = ui.NewSignal[bool](false)
 
 func styledTogglePage(c *ui.Context) {
     ui.Row(c, func() {
-        ui.Toggle(c, "斜体", &italicEnabled).Icon(icon.Edit)
-        ui.Toggle(c, "下划线", &italicEnabled).Outline()
-        ui.Toggle(c, "", &italicEnabled).IconOnly(icon.Edit).A11yLabel("切换编辑模式")
-        ui.Toggle(c, "不可用", &italicEnabled).Disabled(true)
+        ui.Toggle(c, "斜体", italicEnabled).Icon(icon.Edit)
+        ui.Toggle(c, "下划线", italicEnabled).Outline()
+        ui.Toggle(c, "", italicEnabled).IconOnly(icon.Edit).A11yLabel("切换编辑模式")
+        ui.Toggle(c, "不可用", italicEnabled).Disabled(true)
     }, layout.Gap(8))
 }
 ```
@@ -66,10 +66,10 @@ func styledTogglePage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var formatOptions = []string{"bold"}
+var formatOptions = ui.NewSignal[[]string]([]string{"bold"})
 
 func multiTogglePage(c *ui.Context) {
-    group := ui.ToggleGroup(c, &formatOptions, []ui.Option{
+    group := ui.ToggleGroup(c, formatOptions, []ui.Option{
         {Label: "加粗", Value: "bold"},
         {Label: "斜体", Value: "italic"},
         {Label: "下划线", Value: "under", Disabled: true},
@@ -90,10 +90,10 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var alignOption = []string{"left"}
+var alignOption = ui.NewSignal[[]string]([]string{"left"})
 
 func singleTogglePage(c *ui.Context) {
-    ui.ToggleGroup(c, &alignOption, []ui.Option{
+    ui.ToggleGroup(c, alignOption, []ui.Option{
         {Label: "左对齐", Value: "left"},
         {Label: "居中", Value: "center"},
         {Label: "右对齐", Value: "right"},
@@ -114,7 +114,7 @@ func singleTogglePage(c *ui.Context) {
 
 ## 注意事项
 
-- **状态**：`bool` 或 `[]string` 必须放在页面外部或 `ui.State` 中；不要在页面函数内每帧重新声明并初始化。
+- **状态**：`bool` 或 `[]string` 必须放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中；不要在页面函数内每帧重新声明并初始化。
 - **单选清空**：`Single()` 允许再次点击清空选中值，因此业务层需要处理空切换状态。
 - **键盘**：组使用一个 Tab 停靠点，方向键移动，Space / Enter 切换；不要把同一组拆成互不相关的焦点顺序。
 - **无障碍**：图标独占 Toggle 必须调用 `A11yLabel`；单选组建议给组设置有意义的可访问名称。

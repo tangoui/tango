@@ -28,17 +28,17 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var day = time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
+var day = ui.NewSignal[time.Time](time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC))
 
 func page(c *ui.Context) {
-    panel := ui.DatePickerPanel(c, &day)
+    panel := ui.DatePickerPanel(c, day)
     if panel.Changed() {
-        ui.Text(c, "已选择："+day.Format("2006-01-02"))
+        ui.Text(c, "已选择："+day.Get(c).Format("2006-01-02"))
     }
 }
 ```
 
-面板直接绑定 `*time.Time`；选中的值会规范为 UTC 零点。`PickerDate` 是默认的日视图，点击面板标题可在日期、月份和年份视图间切换。
+面板直接绑定 `*ui.Signal[time.Time]`；选中的值会规范为 UTC 零点。`PickerDate` 是默认的日视图，点击面板标题可在日期、月份和年份视图间切换。
 
 ## 常见用法
 
@@ -54,23 +54,23 @@ import (
 )
 
 var (
-    week time.Time
-    month time.Time
-    quarter time.Time
-    year time.Time
+    week = ui.NewSignal[time.Time](time.Time{})
+    month = ui.NewSignal[time.Time](time.Time{})
+    quarter = ui.NewSignal[time.Time](time.Time{})
+    year = ui.NewSignal[time.Time](time.Time{})
 )
 
 func page(c *ui.Context) {
-    ui.DatePickerPanel(c, &week).Picker(ui.PickerWeek)
-    ui.DatePickerPanel(c, &month).Picker(ui.PickerMonth)
-    ui.DatePickerPanel(c, &quarter).Picker(ui.PickerQuarter)
-    ui.DatePickerPanel(c, &year).Picker(ui.PickerYear)
+    ui.DatePickerPanel(c, week).Picker(ui.PickerWeek)
+    ui.DatePickerPanel(c, month).Picker(ui.PickerMonth)
+    ui.DatePickerPanel(c, quarter).Picker(ui.PickerQuarter)
+    ui.DatePickerPanel(c, year).Picker(ui.PickerYear)
 }
 ```
 
 ### 范围选择
 
-`Range(end)` 把面板变成范围选择器，开始值和结束值分别由两个 `*time.Time` 保存。第二次点击完成范围，面板会并排显示两个选择区域。
+`Range(end)` 把面板变成范围选择器，开始值和结束值分别由两个 `*ui.Signal[time.Time]` 保存。第二次点击完成范围，面板会并排显示两个选择区域。
 
 ```go
 import (
@@ -80,12 +80,12 @@ import (
 )
 
 var (
-    from = time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)
-    to   = time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+    from = ui.NewSignal[time.Time](time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC))
+    to = ui.NewSignal(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 )
 
 func page(c *ui.Context) {
-    ui.DatePickerPanel(c, &from).Range(&to)
+    ui.DatePickerPanel(c, from).Range(to)
 }
 ```
 
@@ -104,14 +104,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var selected time.Time
+var selected = ui.NewSignal[time.Time](time.Time{})
 
 func weekend(day time.Time) bool {
     return day.Weekday() == time.Saturday || day.Weekday() == time.Sunday
 }
 
 func page(c *ui.Context) {
-    ui.DatePickerPanel(c, &selected).DisabledDate(weekend).Border(false)
+    ui.DatePickerPanel(c, selected).DisabledDate(weekend).Border(false)
 }
 ```
 
@@ -132,11 +132,11 @@ var monday = func() ui.Locale {
     return locale
 }()
 
-var localeDay time.Time
+var localeDay = ui.NewSignal[time.Time](time.Time{})
 
 func page(c *ui.Context) {
     ui.ConfigProvider(c).Locale(&monday).Body(func() {
-        ui.DatePickerPanel(c, &localeDay).Picker(ui.PickerWeek)
+        ui.DatePickerPanel(c, localeDay).Picker(ui.PickerWeek)
     })
 }
 ```
@@ -154,16 +154,16 @@ import (
 )
 
 var (
-    panelDateValue time.Time
-    panelDateText  string
+    panelDateValue = ui.NewSignal[time.Time](time.Time{})
+    panelDateText = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
-    w := ui.DatePickerPanel(c, &panelDateValue)
+    w := ui.DatePickerPanel(c, panelDateValue)
     if w.Changed() {
-        panelDateText = fmt.Sprint(w.View())
+        panelDateText.Set(fmt.Sprint(w.View()))
     }
-    ui.Text(c, panelDateText)
+    ui.Text(c, panelDateText.Get(c))
 }
 ```
 

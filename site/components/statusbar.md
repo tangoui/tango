@@ -73,12 +73,12 @@ func statusItems(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var showProblems bool
+var showProblems = ui.NewSignal[bool](false)
 
 func statusClicks(c *ui.Context) {
     ui.StatusBar(c).Right(func() {
         if ui.StatusBarItem(c, "问题").Badge(3).Clicked() {
-            showProblems = !showProblems
+            showProblems.Set(!showProblems.Get(c))
         }
         ui.StatusBarItem(c, "UTF-8").Static()
         ui.StatusBarItem(c, "格式化").Disabled(true)

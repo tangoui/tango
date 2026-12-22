@@ -20,10 +20,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var enabled bool
+var enabled = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
-    if ui.Switch(c, &enabled).Changed() {
+    if ui.Switch(c, enabled).Changed() {
         // enabled 已经更新，可在这里处理业务逻辑。
     }
 }
@@ -33,7 +33,7 @@ func page(c *ui.Context) {
 
 | 参数 / 方法 | 说明 |
 | --- | --- |
-| `val *bool` | 应用持有的开关值 |
+| `val *ui.Signal[bool]` | 应用持有的开关值 |
 | `Texts(on, off string)` | 设置开关内的状态文字 |
 | `Small()` | 紧凑尺寸 |
 | `Loading(bool)` | 加载状态 |

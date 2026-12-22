@@ -2,10 +2,18 @@
 
 ## API
 
-| Method | Behavior |
-| --- | --- |
-| `DataVersion(v int) *MasonryW` | Enables reuse of item heights and column placement across frames. |
+Use `MasonryOf(c, view, render)` to bind a keyed collection or derived view. Its placement and height cache follow stable keys, and collection edits publish the changed items. `Virtual(height)` limits building to items near the viewport. `ColumnsAt` configures responsive columns, and `EstimatedHeight` provides initial placement before measurements.
 
-Change `v` when `ItemHeight` or `ItemColumn` results change or when `ItemKey` changes which measurements belong to which items. Masonry receives a count and callbacks, so replacing the backing data at the same count also requires changing `v` to refresh placement.
+```go
+import "github.com/tangoui/tango/ui"
 
-Placement refreshes automatically when the count, column count, vertical gutter, estimated height, callback presence or measured heights change. Rendering and keys for visible items stay live. [Full component reference](/components/masonry)
+var cards = ui.NewCollection(ui.Entry[string, string]{Key: "a", Val: "Card A"})
+
+func masonry(c *ui.Context) {
+    ui.MasonryOf(c, cards, func(key, title string) {
+        ui.Text(c, title)
+    }).Columns(2).Gutter(12).EstimatedHeight(96).Virtual(360).Show()
+}
+```
+
+[Full component reference](/components/masonry)

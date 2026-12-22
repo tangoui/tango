@@ -26,7 +26,7 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    lightValues = ui.ProValues{"status": "running"}
+    lightValues = ui.NewSignal[ui.ProValues](ui.ProValues{"status": "running"})
     lightFields = []ui.ProField{
         {Key: "status", Label: "状态", ValueType: ui.ValueSelect,
             ValueEnum: []ui.ProEnum{{Value: "running", Label: "运行中"}, {Value: "done", Label: "已完成"}}},
@@ -36,7 +36,7 @@ var (
 )
 
 func page(c *ui.Context) {
-    lf := ui.LightFilter(c, lightFields).Values(&lightValues).Show()
+    lf := ui.LightFilter(c, lightFields).Values(lightValues).Show()
     if lf.Changed() {
         reloadList(lf.Params())
     }
@@ -61,7 +61,7 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    values = ui.ProValues{"owner": "alice", "amount": 1000.0}
+    values = ui.NewSignal[ui.ProValues](ui.ProValues{"owner": "alice", "amount": 1000.0})
     fields = []ui.ProField{
         {Key: "owner", Label: "负责人"},
         {Key: "amount", Label: "金额", ValueType: ui.ValueMoney},
@@ -69,7 +69,7 @@ var (
 )
 
 func page(c *ui.Context) {
-    lf := ui.LightFilter(c, fields).Values(&values).Bordered().Show()
+    lf := ui.LightFilter(c, fields).Values(values).Bordered().Show()
     if lf.Changed() {
         fetch(lf.Params())
     }
@@ -89,10 +89,10 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var moreValues = ui.ProValues{
+var moreValues = ui.NewSignal[ui.ProValues](ui.ProValues{
     "status": "running",
     "amount": 300.0,
-}
+})
 
 var moreFields = []ui.ProField{
     {Key: "status", Label: "状态", ValueType: ui.ValueSelect,
@@ -103,7 +103,7 @@ var moreFields = []ui.ProField{
 }
 
 func page(c *ui.Context) {
-    ui.LightFilter(c, moreFields).Values(&moreValues).Collapse(2).Show()
+    ui.LightFilter(c, moreFields).Values(moreValues).Collapse(2).Show()
 }
 
 func main() {}
@@ -118,7 +118,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var filterValues ui.ProValues
+var filterValues = ui.NewSignal[ui.ProValues](nil)
 var filterFields = []ui.ProField{
     {Key: "type", Label: "类型", ValueType: ui.ValueSelect,
         ValueEnum: []ui.ProEnum{{Value: "bug", Label: "缺陷"}, {Value: "task", Label: "任务"}}},
@@ -126,7 +126,7 @@ var filterFields = []ui.ProField{
 }
 
 func page(c *ui.Context) {
-    ui.LightFilter(c, filterFields).Values(&filterValues).
+    ui.LightFilter(c, filterFields).Values(filterValues).
         Size(ui.Small).Bordered().Show()
 }
 
@@ -142,7 +142,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var values ui.ProValues
+var values = ui.NewSignal[ui.ProValues](nil)
 var fields = []ui.ProField{
     {Key: "scope", Label: "范围", ValueType: ui.ValueSelect,
         ValueEnum: []ui.ProEnum{{Value: "all", Label: "全部"}, {Value: "mine", Label: "我的"}}},
@@ -151,7 +151,7 @@ var fields = []ui.ProField{
 }
 
 func page(c *ui.Context) {
-    ui.LightFilter(c, fields).Values(&values).Show()
+    ui.LightFilter(c, fields).Values(values).Show()
 }
 
 func main() {}

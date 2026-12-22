@@ -106,13 +106,13 @@ func borderBeamLayoutPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var beamHover bool
+var beamHover = ui.NewSignal[bool](false)
 
 func borderBeamHoverPage(c *ui.Context) {
-    box := ui.BorderBeam(c).Active(beamHover).Body(func() {
+    box := ui.BorderBeam(c).Active(beamHover.Get(c)).Body(func() {
         ui.Button(c, "悬停显示光束").Primary()
     })
-    beamHover = box.Hovered()
+    beamHover.Set(box.Hovered())
 }
 ```
 
@@ -123,14 +123,14 @@ func borderBeamHoverPage(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var beamEnabled = true
+var beamEnabled = ui.NewSignal[bool](true)
 
 func borderBeamTogglePage(c *ui.Context) {
-    ui.Switch(c, &beamEnabled).A11yLabel("光束")
-    if beamEnabled {
+    ui.Switch(c, beamEnabled).A11yLabel("光束")
+    if beamEnabled.Get(c) {
         ui.Text(c, "光束已启用")
     }
-    ui.BorderBeam(c).Active(beamEnabled).Body(func() {
+    ui.BorderBeam(c).Active(beamEnabled.Get(c)).Body(func() {
         ui.Text(c, "可选的装饰效果")
     })
 }

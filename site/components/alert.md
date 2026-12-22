@@ -31,6 +31,7 @@ func alertPage(c *ui.Context) {
 
 ### 辅助说明与关闭
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func alertDescription(c *ui.Context) {
     ui.Alert(c, "warning", "请检查配置").
@@ -42,6 +43,7 @@ func alertDescription(c *ui.Context) {
 
 ### 深色效果与居中
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func alertEffects(c *ui.Context) {
     ui.Alert(c, "success", "发布成功").Effect(ui.AlertEffectDark).Center().Show()
@@ -53,6 +55,7 @@ func alertEffects(c *ui.Context) {
 
 ### 附加操作
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func alertAction(c *ui.Context) {
     ui.Alert(c, "info", "草稿已保存").Action(func() {
@@ -65,6 +68,7 @@ func alertAction(c *ui.Context) {
 
 ### Banner 模式
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func alertBanner(c *ui.Context) {
     ui.Alert(c, "warning", "系统将在今晚维护").Banner().Show()
@@ -79,7 +83,7 @@ Alert 的状态色、圆角、间距和图标由当前主题控制。`ConfigProv
 
 ## 注意事项
 
-即时模式下，把是否显示、业务文案等状态放在页面函数外或 `ui.State` 中，避免每帧重置。关闭后应由业务状态决定是否再次构建。可关闭提示必须提供明确文案；键盘用户可以聚焦关闭按钮并用 Enter 或空格操作。
+即时模式下，把是否显示、业务文案等状态放在共享的 `ui.NewSignal` 或作用域内的 `ui.UseSignal` 中，避免每帧重置。关闭后应由业务状态决定是否再次构建。可关闭提示必须提供明确文案；键盘用户可以聚焦关闭按钮并用 Enter 或空格操作。
 
 ## 示例代码
 

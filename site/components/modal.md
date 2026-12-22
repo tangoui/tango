@@ -26,30 +26,30 @@ import (
 )
 
 var (
-	open   bool
-	result string
+	open = ui.NewSignal[bool](false)
+	result = ui.NewSignal[string]("")
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "打开对话框").Primary().Clicked() {
-		open = true
+		open.Set(true)
 	}
-	m := ui.Modal(c, &open, "基础对话框").Body(func() {
+	m := ui.Modal(c, open, "基础对话框").Body(func() {
 		ui.Text(c, "对话框的内容……")
 		ui.Text(c, "支持任意组件。")
 	})
 	if m.Ok() {
-		result = "点了确定"
-		open = false // 确定不会自动关闭，由你决定何时关
+		result.Set("点了确定")
+		open.Set(false) // 确定不会自动关闭，由你决定何时关
 	}
 	if m.Cancelled() {
-		result = "取消了" // 取消 / 关闭按钮 / 遮罩 / Esc 已经把 open 置为 false
+		result.Set("取消了") // 取消 / 关闭按钮 / 遮罩 / Esc 已经把 open 置为 false
 	}
-	ui.Text(c, result).Secondary()
+	ui.Text(c, result.Get(c)).Secondary()
 }
 ```
 
-`ui.Modal(c, &open, title)` 只在 `open` 为 `true` 时显示，先链式设置选项，最后调用 `Body` 构建内容。`Body` 之后读取本帧的结果：
+`ui.Modal(c, open, title)` 只在 `open` 为 `true` 时显示，先链式设置选项，最后调用 `Body` 构建内容。`Body` 之后读取本帧的结果：
 
 - `Ok()`：本帧点击了“确定”。对话框**不会**自动关闭，校验、保存成功后把 `open` 设为 `false` 才关（对应 antd 的 `onOk` 里自己 `setOpen(false)`）。
 - `Cancelled()`：本帧点击了“取消”、右上角关闭按钮、遮罩，或按了 Esc。这些情况下组件已经把 `open` 置为 `false`。
@@ -58,7 +58,7 @@ func page(c *ui.Context) {
 
 ### 打开与关闭状态
 
-打开状态就是你传入的 `*bool`，组件只读写这一个变量：
+打开状态就是你传入的 `*ui.Signal[bool]`，组件只读写这一个变量：
 
 - 打开：在事件分支里把它设为 `true`（按钮、菜单项、表格行操作……）。
 - 关闭：取消类操作由组件自动写 `false`；确定、自定义按钮、异步完成等由你写 `false`。
@@ -70,24 +70,25 @@ import (
 )
 
 var (
-	editOpen bool
-	editing  string
+	editOpen = ui.NewSignal(false)
+	editing = ui.NewSignal("")
 )
 
 func page(c *ui.Context) {
 	for _, name := range []string{"Alice", "Bob"} {
 		ui.Key(c, name, func() {
 			if ui.Button(c, "编辑 "+name).Clicked() {
-				editing, editOpen = name, true
+				editing.Set(name)
+				editOpen.Set(true)
 			}
 		})
 	}
 	// 标题保持不变：对话框的内部状态（动画、拖动位置）按标题区分。
-	m := ui.Modal(c, &editOpen, "编辑用户").Body(func() {
-		ui.Text(c, "正在编辑："+editing)
+	m := ui.Modal(c, editOpen, "编辑用户").Body(func() {
+		ui.Text(c, "正在编辑："+editing.Get(c))
 	})
 	if m.Ok() {
-		editOpen = false
+		editOpen.Set(false)
 	}
 }
 ```
@@ -104,28 +105,28 @@ import (
 )
 
 var (
-	delOpen bool
+	delOpen = ui.NewSignal[bool](false)
 	items   = []string{"a.txt", "b.txt"}
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "清空列表").Danger().Clicked() {
-		delOpen = true
+		delOpen.Set(true)
 	}
-	m := ui.Modal(c, &delOpen, "清空列表").OkText("清空").CancelText("再想想").Danger().
+	m := ui.Modal(c, delOpen, "清空列表").OkText("清空").CancelText("再想想").Danger().
 		Body(func() {
 			ui.Text(c, "将删除全部条目，此操作不可恢复。")
 		})
 	if m.Ok() {
 		items = nil
-		delOpen = false
+		delOpen.Set(false)
 	}
 }
 ```
 
 ### 异步关闭
 
-确定后要等网络请求或磁盘写入完成再关闭时，用 `ConfirmLoading(true)` 让确定按钮显示加载状态并阻止重复点击。耗时操作放到 goroutine 里，结果通过 channel 交回 UI 线程，用 `c.Invalidator()` 返回的函数请求下一帧（它可以在任意 goroutine 调用）。
+确定后要等网络请求或磁盘写入完成再关闭时，用 `ConfirmLoading(true)` 让确定按钮显示加载状态并阻止重复点击。耗时操作放到 goroutine 里，通过 channel 交回结果，并发布完成信号。
 
 ```go
 import (
@@ -136,8 +137,9 @@ import (
 )
 
 var (
-	submitOpen bool
-	submitting bool
+	submitOpen = ui.NewSignal(false)
+	submitting = ui.NewSignal(false)
+	submitReady = ui.NewSignal(false)
 	submitDone = make(chan error, 1)
 )
 
@@ -148,32 +150,31 @@ func submit() error {
 
 func page(c *ui.Context) {
 	if ui.Button(c, "提交审核").Primary().Clicked() {
-		submitOpen = true
+		submitOpen.Set(true)
 	}
-	m := ui.Modal(c, &submitOpen, "提交审核").
-		ConfirmLoading(submitting).
-		Closable(!submitting).MaskClosable(!submitting).
+	m := ui.Modal(c, submitOpen, "提交审核").
+		ConfirmLoading(submitting.Get(c)).
+		Closable(!submitting.Get(c)).MaskClosable(!submitting.Get(c)).
 		Body(func() {
 			ui.Text(c, "提交后两秒内关闭。")
 		})
-	if m.Ok() && !submitting {
-		submitting = true
-		wake := c.Invalidator()
+	if m.Ok() && !submitting.Peek() {
+		submitting.Set(true)
 		go func() {
 			submitDone <- submit()
-			wake()
+			submitReady.Set(true)
 		}()
 	}
-	select {
-	case err := <-submitDone:
-		submitting = false
+	if submitReady.Get(c) {
+		err := <-submitDone
+		submitReady.Set(false)
+		submitting.Set(false)
 		if err != nil {
 			ui.Message(c, "error", "提交失败："+err.Error())
 		} else {
-			submitOpen = false
+			submitOpen.Set(false)
 			ui.Message(c, "success", "已提交")
 		}
-	default:
 	}
 }
 ```
@@ -190,30 +191,32 @@ import (
 )
 
 var (
-	draftOpen bool
-	status    string
+	draftOpen = ui.NewSignal(false)
+	status = ui.NewSignal("")
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "离开编辑器").Clicked() {
-		draftOpen = true
+		draftOpen.Set(true)
 	}
-	ui.Modal(c, &draftOpen, "有未保存的修改").Centered().
+	ui.Modal(c, draftOpen, "有未保存的修改").Centered().
 		Footer(func() {
 			if ui.Button(c, "不保存").Danger().Clicked() {
-				status, draftOpen = "已丢弃", false
+				status.Set("已丢弃")
+				draftOpen.Set(false)
 			}
 			if ui.Button(c, "取消").Clicked() {
-				draftOpen = false
+				draftOpen.Set(false)
 			}
 			if ui.Button(c, "保存").Primary().Clicked() {
-				status, draftOpen = "已保存", false
+				status.Set("已保存")
+				draftOpen.Set(false)
 			}
 		}).
 		Body(func() {
 			ui.Text(c, "离开前是否保存对文档的修改？")
 		})
-	ui.Text(c, status).Secondary()
+	ui.Text(c, status.Get(c)).Secondary()
 }
 ```
 
@@ -229,31 +232,33 @@ import (
 )
 
 var (
-	userOpen bool
-	user     struct{ name, email string }
+	userOpen = ui.NewSignal[bool](false)
+	userName = ui.NewSignal("")
+	userEmail = ui.NewSignal("")
 	users    []string
 )
 
 func page(c *ui.Context) {
 	var form *ui.FormW
 	if ui.Button(c, "新建用户").Primary().Clicked() {
-		user.name, user.email = "", ""
-		userOpen = true
+		userName.Set("")
+		userEmail.Set("")
+		userOpen.Set(true)
 	}
-	m := ui.Modal(c, &userOpen, "新建用户").OkText("创建").MaskClosable(false).Body(func() {
+	m := ui.Modal(c, userOpen, "新建用户").OkText("创建").MaskClosable(false).Body(func() {
 		form = ui.Form(c).Vertical()
 		form.Body(func() {
-			form.Item("用户名").Rules(&user.name, ui.Required("请输入用户名"), ui.MinLen(3, "至少 3 个字符")).Body(func() {
-				ui.Input(c, &user.name).Placeholder("请输入用户名")
+			form.Item("用户名").Rules(userName, ui.Required("请输入用户名"), ui.MinLen(3, "至少 3 个字符")).Body(func() {
+				ui.Input(c, userName).Placeholder("请输入用户名")
 			})
-			form.Item("邮箱").Rules(&user.email, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
-				ui.Input(c, &user.email).Placeholder("name@example.com")
+			form.Item("邮箱").Rules(userEmail, ui.Required("请输入邮箱"), ui.Email("邮箱格式不正确")).Body(func() {
+				ui.Input(c, userEmail).Placeholder("name@example.com")
 			})
 		})
 	})
 	if m.Ok() && form != nil && form.Validate() {
-		users = append(users, user.name)
-		userOpen = false
+		users = append(users, userName.Peek())
+		userOpen.Set(false)
 	}
 	if m.Cancelled() && form != nil {
 		form.ResetValidation()
@@ -261,14 +266,14 @@ func page(c *ui.Context) {
 }
 ```
 
-字段多、需要 `OnFinish` 回调和提交中状态时，可直接使用 Pro 组件 [ModalForm](/components/modalform)（`ui.ModalForm(c, &open, title, fields)`），它把对话框、表单、校验和提交流程打包在一起；抽屉形式用 `ui.DrawerForm`。
+字段多、需要 `OnFinish` 回调和提交中状态时，可直接使用 Pro 组件 [ModalForm](/components/modalform)（`ui.ModalForm(c, open, title, fields)`），它把对话框、表单、校验和提交流程打包在一起；抽屉形式用 `ui.DrawerForm`。
 
 ### 位置、宽度、拖动与全屏
 
 - `Width(px)`：对话框宽度（Ant Design 默认 520；Element Plus 默认窗口宽度的 50%，至少 320）。
 - `Centered()`：垂直居中；`Top(px)`：离窗口顶部的距离（Ant Design 默认 100，Element Plus 默认窗口高度的 15%）。
 - `Draggable()`：按住标题栏拖动；拖动范围限制在窗口内，重新打开时回到原位。
-- `FullscreenToggle()` 在标题栏加最大化按钮，`Fullscreen(&full)` 绑定全屏状态（也可以只用它从代码控制全屏）。
+- `FullscreenToggle()` 在标题栏加最大化按钮，`Fullscreen(full)` 绑定全屏状态（也可以只用它从代码控制全屏）。
 - `Mask(false)`：不画暗色遮罩，但页面仍被挡住、不可操作。
 
 ```go
@@ -277,16 +282,16 @@ import (
 )
 
 var (
-	logOpen bool
-	logFull bool
+	logOpen = ui.NewSignal[bool](false)
+	logFull = ui.NewSignal[bool](false)
 )
 
 func page(c *ui.Context) {
 	if ui.Button(c, "查看日志").Clicked() {
-		logOpen = true
+		logOpen.Set(true)
 	}
-	ui.Modal(c, &logOpen, "构建日志").Width(720).Draggable().
-		FullscreenToggle().Fullscreen(&logFull).NoFooter().
+	ui.Modal(c, logOpen, "构建日志").Width(720).Draggable().
+		FullscreenToggle().Fullscreen(logFull).NoFooter().
 		Body(func() {
 			ui.Text(c, "按住标题栏拖动；右上角按钮切换全屏。")
 		})
@@ -320,14 +325,14 @@ import (
 	"github.com/tangoui/tango/ui"
 )
 
-var open bool
+var open = ui.NewSignal[bool](false)
 
 func page(c *ui.Context) {
 	ui.ConfigProvider(c).Defaults("Modal", ui.Props{"width": 640, "centered": true, "okText": "好的"}).Body(func() {
 		if ui.Button(c, "打开").Clicked() {
-			open = true
+			open.Set(true)
 		}
-		ui.Modal(c, &open, "全局默认值").Body(func() { ui.Text(c, "宽 640、垂直居中。") })
+		ui.Modal(c, open, "全局默认值").Body(func() { ui.Text(c, "宽 640、垂直居中。") })
 	})
 }
 ```
@@ -338,7 +343,7 @@ func page(c *ui.Context) {
 - **读取时机**：`Ok()` / `Cancelled()` 在 `Body` 执行时才计算，必须在 `Body` 之后读取。对话框关闭（且淡出动画结束）时 `Body` 不会构建内容，两者都是 `false`。
 - **标题即身份**：对话框的内部状态（动画、拖动偏移、全屏）由“所在作用域 + 标题”标识。同一作用域里两个标题相同的对话框会共用状态，打开期间修改标题会让对话框重新播放打开动画；动态内容放进 `Body`，或用 `ui.Key(c, key, fn)` 包住对话框。
 - **命令式反馈**：在 `Ok()` 分支里调用 `ui.Message` / `ui.Notification` 只会执行一次，不要在每帧都会执行的位置调用它们。
-- **后台任务**：goroutine 里不要直接改界面状态，也不要调用 `ui.*` 函数；把结果交回 UI 线程（channel 加 `c.Invalidator()`），参见上面的异步关闭示例。
+- **后台任务**：goroutine 里不要直接改界面状态，也不要调用 `ui.*` 函数；把结果交回 UI 线程（channel 和完成信号），参见上面的异步关闭示例。
 - **RTL**：对话框内的行布局随 `ConfigProvider.Direction` 镜像（标题在右、关闭按钮在左，页脚按钮靠左）。
 
 ## 示例代码

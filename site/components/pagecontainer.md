@@ -28,7 +28,7 @@ FooterToolbar 场景：滚动内容区，可以看到吸底操作栏下方的色
 ```go
 import "github.com/tangoui/tango/ui"
 
-var activeTab = "base"
+var activeTab = ui.NewSignal[string]("base")
 
 func page(c *ui.Context) {
     ui.PageContainer(c, "高级表单").
@@ -38,13 +38,13 @@ func page(c *ui.Context) {
             ui.Button(c, "次要按钮")
             ui.Button(c, "主操作").Primary()
         }).
-        Tabs(&activeTab, []ui.TabItem{{Key: "base", Label: "基本信息"}, {Key: "log", Label: "操作日志"}}).
+        Tabs(activeTab, []ui.TabItem{{Key: "base", Label: "基本信息"}, {Key: "log", Label: "操作日志"}}).
         Footer(func() {
             ui.Button(c, "重置")
             ui.Button(c, "提交").Primary()
         }).
         Body(func() {
-            ui.ProCard(c, "页面内容").Body(func() { ui.Text(c, "当前标签：" + activeTab) })
+            ui.ProCard(c, "页面内容").Body(func() { ui.Text(c, "当前标签：" + activeTab.Get(c)) })
         })
 }
 ```
@@ -59,6 +59,7 @@ func page(c *ui.Context) {
 
 `Back()` 显示返回按钮，`BackClicked()` 报告本帧是否被点击；`Tags` 放在标题右侧，`Content` 和 `ExtraContent` 分别是页头下方左侧与右侧的区域。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func detailPage(c *ui.Context, goBack func()) {
     pc := ui.PageContainer(c, "订单 #1024").Back().
@@ -76,6 +77,7 @@ func detailPage(c *ui.Context, goBack func()) {
 
 `Fill()` 让页容器填满父容器高度，内容区单独滚动、底部操作栏固定在最下方；`Ghost()` 去掉页头背景和外边距，适合嵌在 ProLayout 内容区里；`NoHeader()` 完全不显示页头；`Loading(true)` 显示加载态。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func fillPage(c *ui.Context) {
     ui.PageContainer(c, "编辑规则").Ghost().Fill().
@@ -89,6 +91,7 @@ func fillPage(c *ui.Context) {
 
 `FooterToolbar` 也可以单独放在任何页面底部。`Body` 里是右侧的按钮，`Extra` 是左侧的提示。不吸底时，它就是普通流式布局里一条宽度跟随父容器的操作栏。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func footer(c *ui.Context) {
     ui.FooterToolbar(c).
@@ -106,6 +109,7 @@ func footer(c *ui.Context) {
 
 滚动容器的 ID 要在它构建之后才知道，即时模式下的惯用做法是把本帧的 ID 存起来，下一帧传给 `Target`：
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 var scrollID ui.ID
 
@@ -138,7 +142,7 @@ FooterToolbar 组件令牌在 `theme.Components.FooterToolbar`（`theme.FooterTo
 
 ## 注意事项
 
-- **状态**：标签页的当前键绑定在应用变量上（`Tabs(&activeTab, ...)`），`TabChanged()` 报告本帧是否切换；页容器本身不保存业务状态。
+- **状态**：标签页的当前键绑定在应用变量上（`Tabs(activeTab, ...)`），`TabChanged()` 报告本帧是否切换；页容器本身不保存业务状态。
 - **吸底目标**：`Target` 使用上一帧的滚动容器 ID，见上文示例；`PageContainer.Fill()` 自带的底部栏不需要手动设置 Target。
 - **性能**：背景模糊只覆盖操作栏自身的矩形，并按损坏区域局部重绘；内容在下方滚动时只重算这条区域。
 - **无障碍**：操作栏的无障碍角色是 toolbar；按钮按重要性从左到右排列，主操作放在最右。

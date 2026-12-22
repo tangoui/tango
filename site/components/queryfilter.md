@@ -32,11 +32,11 @@ var (
             ValueEnum: []ui.ProEnum{{Value: "running", Label: "运行中"}, {Value: "done", Label: "已完成"}}},
         {Key: "created", Label: "创建日期", ValueType: ui.ValueDate},
     }
-    queryValues ui.ProValues
+    queryValues = ui.NewSignal[ui.ProValues](nil)
 )
 
 func page(c *ui.Context) {
-    q := ui.QueryFilter(c, queryFields).Values(&queryValues).Show()
+    q := ui.QueryFilter(c, queryFields).Values(queryValues).Show()
     if q.Searched() {
         reloadList(q.Params())
     }
@@ -47,7 +47,7 @@ func reloadList(params map[string]string) {}
 func main() {}
 ```
 
-`Values(&queryValues)` 把值放在页面自己的 `ProValues` 中；点击查询或重置后，`Searched()` 在当前帧返回 `true`，`Params()` 返回非空值的文本表示（日期格式为 `2006-01-02`）。不绑定 `Values` 时，QueryFilter 会自己保存值。
+`Values(queryValues)` 把值放在页面自己的 `ProValues` 中；点击查询或重置后，`Searched()` 在当前帧返回 `true`，`Params()` 返回非空值的文本表示（日期格式为 `2006-01-02`）。不绑定 `Values` 时，QueryFilter 会自己保存值。
 
 ## 常见用法
 
@@ -61,7 +61,7 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    filterValues = ui.ProValues{"status": "running"}
+    filterValues = ui.NewSignal[ui.ProValues](ui.ProValues{"status": "running"})
     filterFields = []ui.ProField{
         {Key: "keyword", Label: "关键词"},
         {Key: "status", Label: "状态", ValueType: ui.ValueSelect,
@@ -71,7 +71,7 @@ var (
 )
 
 func page(c *ui.Context) {
-    q := ui.QueryFilter(c, filterFields).Values(&filterValues).Show()
+    q := ui.QueryFilter(c, filterFields).Values(filterValues).Show()
     if q.Searched() {
         requestRules(q.Params())
     }
@@ -92,7 +92,7 @@ package main
 import "github.com/tangoui/tango/ui"
 
 var (
-    searching bool
+    searching = ui.NewSignal[bool](false)
     expandedFields = []ui.ProField{
         {Key: "owner", Label: "负责人"},
         {Key: "department", Label: "部门"},
@@ -106,15 +106,15 @@ func page(c *ui.Context) {
         DefaultExpanded().
         SearchText("执行查询").
         ResetText("清空条件").
-        Loading(searching).
+        Loading(searching.Get(c)).
         Show()
     if q.Searched() {
-        searching = true
+        searching.Set(true)
         startSearch(q.Params())
     }
 }
 
-func startSearch(params map[string]string) { searching = false }
+func startSearch(params map[string]string) { searching.Set(false) }
 
 func main() {}
 ```
@@ -128,7 +128,7 @@ package main
 
 import "github.com/tangoui/tango/ui"
 
-var query ui.ProValues
+var query = ui.NewSignal[ui.ProValues](nil)
 
 var dependentFields = []ui.ProField{
     {Key: "kind", Label: "对象类型", ValueType: ui.ValueSelect,
@@ -141,7 +141,7 @@ var dependentFields = []ui.ProField{
 }
 
 func page(c *ui.Context) {
-    ui.QueryFilter(c, dependentFields).Values(&query).Show()
+    ui.QueryFilter(c, dependentFields).Values(query).Show()
 }
 
 func main() {}
@@ -159,11 +159,11 @@ import "github.com/tangoui/tango/ui"
 type rule struct{ ID, Name string }
 
 var rules = []rule{{ID: "r1", Name: "TanGo"}}
-var tableQuery ui.ProValues
+var tableQuery = ui.NewSignal[ui.ProValues](nil)
 
 func page(c *ui.Context) {
     fields := []ui.ProField{{Key: "name", Label: "规则名称"}}
-    q := ui.QueryFilter(c, fields).Values(&tableQuery).Show()
+    q := ui.QueryFilter(c, fields).Values(tableQuery).Show()
     if q.Searched() {
         rows, total := findRules(q.Params())
         _ = rows

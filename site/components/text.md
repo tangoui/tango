@@ -31,6 +31,7 @@ func page(c *ui.Context) {
 
 ### 层级标题
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func headings(c *ui.Context) {
     ui.Title(c, "一级标题", 1)
@@ -41,6 +42,7 @@ func headings(c *ui.Context) {
 
 ### 文本装饰
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func decoration(c *ui.Context) {
     ui.Text(c, "重点").Mark()
@@ -51,6 +53,7 @@ func decoration(c *ui.Context) {
 
 ### 链接交互
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func action(c *ui.Context, open *bool) {
     if ui.Link(c, "打开详情").Clicked() { *open = true }

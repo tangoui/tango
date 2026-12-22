@@ -20,10 +20,10 @@ title: Segmented 分段控制器
 ```go
 import "github.com/tangoui/tango/ui"
 
-var rangeName = "本周"
+var rangeName = ui.NewSignal[string]("本周")
 
 func page(c *ui.Context) {
-    ui.Segmented(c, &rangeName, ui.Opts("今日", "本周", "本月"))
+    ui.Segmented(c, rangeName, ui.Opts("今日", "本周", "本月"))
 }
 ```
 
@@ -38,10 +38,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var mode = "list"
+var mode = ui.NewSignal[string]("list")
 
 func page(c *ui.Context) {
-    if ui.Segmented(c, &mode, []ui.Option{
+    if ui.Segmented(c, mode, []ui.Option{
         {Label: "列表", Value: "list"},
         {Label: "看板", Value: "board"},
     }).Changed() {
@@ -57,11 +57,11 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var view = "a"
+var view = ui.NewSignal[string]("a")
 
 func page(c *ui.Context) {
-    ui.Segmented(c, &view, ui.Opts("概览", "详情", "日志")).Block()
-    ui.Segmented(c, &view, ui.Opts("概览", "详情", "日志")).Vertical()
+    ui.Segmented(c, view, ui.Opts("概览", "详情", "日志")).Block()
+    ui.Segmented(c, view, ui.Opts("概览", "详情", "日志")).Vertical()
 }
 ```
 
@@ -75,10 +75,10 @@ import (
     "github.com/tangoui/tango/ui/icon"
 )
 
-var layoutMode = "list"
+var layoutMode = ui.NewSignal[string]("list")
 
 func page(c *ui.Context) {
-    ui.Segmented(c, &layoutMode, []ui.Option{{Value: "list"}, {Value: "board"}}).
+    ui.Segmented(c, layoutMode, []ui.Option{{Value: "list"}, {Value: "board"}}).
         Icons(icon.Table, icon.Appstore).
         Shape(ui.SegmentedShapeRound).
         Size(ui.Small)
@@ -92,10 +92,10 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var status = "ready"
+var status = ui.NewSignal[string]("ready")
 
 func page(c *ui.Context) {
-    ui.Segmented(c, &status, []ui.Option{
+    ui.Segmented(c, status, []ui.Option{
         {Label: "就绪", Value: "ready"},
         {Label: "维护中", Value: "maintenance", Disabled: true},
     }).A11yLabel("服务状态")

@@ -24,10 +24,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var accent = theme.Hex("#1677ff")
+var accent = ui.NewSignal[theme.Color](theme.Hex("#1677ff"))
 
 func page(c *ui.Context) {
-    ui.ColorPickerPanel(c, &accent)
+    ui.ColorPickerPanel(c, accent)
 }
 ```
 
@@ -45,11 +45,11 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var brand = theme.Hex("#409eff")
+var brand = ui.NewSignal[theme.Color](theme.Hex("#409eff"))
 var presets = []theme.Color{theme.Hex("#1677ff"), theme.Hex("#67c23a"), theme.Hex("#f56c6c")}
 
 func page(c *ui.Context) {
-    ui.ColorPickerPanel(c, &brand).
+    ui.ColorPickerPanel(c, brand).
         Presets(presets...).PresetLabel("品牌色").Format("rgb").NoAlpha()
 }
 ```
@@ -64,10 +64,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var surface = theme.Hex("#ffffff")
+var surface = ui.NewSignal[theme.Color](theme.Hex("#ffffff"))
 
 func page(c *ui.Context) {
-    ui.ColorPickerPanel(c, &surface).
+    ui.ColorPickerPanel(c, surface).
         PresetGroups(
             ui.ColorPresetGroup{Label: "品牌色", Colors: []theme.Color{theme.Hex("#1677ff"), theme.Hex("#722ed1")}},
             ui.ColorPresetGroup{Label: "状态色", Colors: []theme.Color{theme.Hex("#52c41a"), theme.Hex("#f5222d")}, Closed: true},
@@ -86,13 +86,13 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var background = theme.Gradient{Angle: 90, Stops: []theme.GradientStop{
+var background = ui.NewSignal[theme.Gradient](theme.Gradient{Angle: 90, Stops: []theme.GradientStop{
     {Offset: 0, Color: theme.Hex("#1677ff")},
     {Offset: 1, Color: theme.Hex("#722ed1")},
-}}
+}})
 
 func page(c *ui.Context) {
-    ui.ColorPickerPanelGradient(c, &background).NoAlpha()
+    ui.ColorPickerPanelGradient(c, background).NoAlpha()
 }
 ```
 
@@ -106,10 +106,10 @@ import (
     "github.com/tangoui/tango/ui/theme"
 )
 
-var chartColor = theme.Hex("#13c2c2")
+var chartColor = ui.NewSignal[theme.Color](theme.Hex("#13c2c2"))
 
 func page(c *ui.Context) {
-    panel := ui.ColorPickerPanel(c, &chartColor).Border(false)
+    panel := ui.ColorPickerPanel(c, chartColor).Border(false)
     if panel.Changed() {
         ui.Message(c, "success", "图表颜色已更新")
     }

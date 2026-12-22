@@ -20,7 +20,7 @@ title: Mobile Form 移动端表单
 
 ## 基本用法
 
-Field 通过 `*string` 绑定值；FormItem 的 Body 负责放置具体控件。
+Field 通过 `*ui.Signal[string]` 绑定值；FormItem 的 Body 负责放置具体控件。
 
 ```go
 import (
@@ -28,12 +28,12 @@ import (
     "github.com/tangoui/tango/ui/mobile"
 )
 
-var name string
+var name = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     mobile.Form(c).Header("账户").Body(func() {
         mobile.FormItem(c, "姓名").Required().Body(func() {
-            mobile.Field(c, &name).Placeholder("请输入姓名")
+            mobile.Field(c, name).Placeholder("请输入姓名")
         })
     })
     _ = ui.ID(0)
@@ -46,13 +46,14 @@ func page(c *ui.Context) {
 
 默认标签在左侧，`Required` 用于表达必填语义；实际校验仍由业务代码完成。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var phone string
+var phone = ui.NewSignal[string]("")
 
 func horizontal(c *ui.Context) {
     mobile.Form(c).Header("基本资料").Body(func() {
         mobile.FormItem(c, "手机号").Required().Body(func() {
-            mobile.Field(c, &phone).Placeholder("请输入手机号").MaxLength(11)
+            mobile.Field(c, phone).Placeholder("请输入手机号").MaxLength(11)
         })
     })
 }
@@ -62,13 +63,14 @@ func horizontal(c *ui.Context) {
 
 `Vertical` 将标签放到输入上方，`Help` 适合说明格式或长度限制。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var note string
+var note = ui.NewSignal[string]("")
 
 func vertical(c *ui.Context) {
     mobile.Form(c).Vertical().Body(func() {
         mobile.FormItem(c, "备注").Help("最多 100 字").Body(func() {
-            mobile.Field(c, &note).Placeholder("选填").MaxLength(100)
+            mobile.Field(c, note).Placeholder("选填").MaxLength(100)
         })
     })
 }
@@ -78,18 +80,22 @@ func vertical(c *ui.Context) {
 
 错误文本由页面状态决定；按钮点击只触发提交动作，不会自动发送请求。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var email, errorText string
+var (
+    email = ui.NewSignal[string]("")
+    errorText = ui.NewSignal[string]("")
+)
 
 func submit(c *ui.Context) {
     mobile.Form(c).Body(func() {
-        mobile.FormItem(c, "邮箱").Error(errorText).Body(func() {
-            mobile.Field(c, &email).Placeholder("name@example.com")
+        mobile.FormItem(c, "邮箱").Error(errorText.Get(c)).Body(func() {
+            mobile.Field(c, email).Placeholder("name@example.com")
         })
     })
     if mobile.Button(c, "提交").Primary().Block().Clicked() {
-        if email == "" {
-            errorText = "请输入邮箱"
+        if email.Get(c) == "" {
+            errorText.Set("请输入邮箱")
         }
     }
 }
@@ -97,19 +103,20 @@ func submit(c *ui.Context) {
 
 ### 数字输入和密码
 
-Stepper 绑定 `*float64`，Field 可用 `Password` 切换密码输入。
+Stepper 绑定 `*ui.Signal[float64]`，Field 可用 `Password` 切换密码输入。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var quantity float64
-var password string
+var quantity = ui.NewSignal[float64](0)
+var password = ui.NewSignal[string]("")
 
 func controls(c *ui.Context) {
     mobile.Form(c).Body(func() {
         mobile.FormItem(c, "数量").Body(func() {
-            mobile.Stepper(c, &quantity).Min(1).Max(10).Step(1)
+            mobile.Stepper(c, quantity).Min(1).Max(10).Step(1)
         })
         mobile.FormItem(c, "密码").Body(func() {
-            mobile.Field(c, &password).Password().Placeholder("请输入密码")
+            mobile.Field(c, password).Password().Placeholder("请输入密码")
         })
     })
 }
@@ -119,15 +126,16 @@ func controls(c *ui.Context) {
 
 FormItem 可以用 `Arrow` 表示会打开 Picker 或下一页，并读取 `Clicked`。
 
+<!-- go-imports: github.com/tangoui/tango/ui github.com/tangoui/tango/ui/mobile -->
 ```go
-var pickerOpen bool
+var pickerOpen = ui.NewSignal[bool](false)
 
 func choice(c *ui.Context) {
     item := mobile.FormItem(c, "生日").Arrow().Body(func() { ui.Text(c, "1990-06-01") })
     if item.Clicked() {
-        pickerOpen = true
+        pickerOpen.Set(true)
     }
-    _ = pickerOpen
+    _ = pickerOpen.Get(c)
 }
 ```
 

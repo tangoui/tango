@@ -118,9 +118,19 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
+var masonryCards = newMasonryCards()
+
+func newMasonryCards() *ui.Collection[int, string] {
+    entries := make([]ui.Entry[int, string], 100000)
+    for i := range entries {
+        entries[i] = ui.Entry[int, string]{Key: i, Val: fmt.Sprintf("卡片 %d", i+1)}
+    }
+    return ui.NewCollection(entries...)
+}
+
 func virtualMasonry(c *ui.Context) {
-    m := ui.Masonry(c, 100000, func(i int) {
-        ui.Text(c, fmt.Sprintf("卡片 %d", i+1))
+    m := ui.MasonryOf(c, masonryCards, func(key int, title string) {
+        ui.Text(c, title)
     }).Columns(5).Gutter(12).EstimatedHeight(96).Virtual(360).Show()
     ui.Text(c, fmt.Sprintf("本帧构建 %d 项", m.Built())).Tertiary()
 }
@@ -132,7 +142,7 @@ Masonry 只负责分列和滚动，不替项目绘制背景。项目卡片可使
 
 ## 注意事项
 
-- **状态**：项目状态放在页面函数外或 `ui.State` 中；虚拟化会反复构建项目，不能把业务状态只放在一次回调调用的局部变量里。
+- **状态**：项目业务状态放入集合或作用域内持久的信号，虚拟化会按可见范围构建项目。
 - **稳定性**：追加项目时用 `ItemKey` 和必要的 `ItemColumn`，避免已有项目身份或列位置随数据重排。
 - **性能**：大量项目优先提供 `EstimatedHeight` 并使用 `Virtual`；已知固定高度时使用 `ItemHeight` 可减少测量和重排。
 - **无障碍**：每个项目会以列表项语义构建；项目内部的图标按钮仍需 `A11yLabel`，不要只用序号作为唯一可读名称。

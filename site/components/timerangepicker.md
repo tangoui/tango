@@ -25,13 +25,13 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var officeHours = [2]time.Time{
+var officeHours = ui.NewSignal[[2]time.Time]([2]time.Time{
     time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC),
     time.Date(2026, 1, 1, 18, 0, 0, 0, time.UTC),
-}
+})
 
 func page(c *ui.Context) {
-    ui.TimeRangePicker(c, &officeHours).Format("15:04").A11yLabel("营业时间")
+    ui.TimeRangePicker(c, officeHours).Format("15:04").A11yLabel("营业时间")
 }
 ```
 
@@ -50,10 +50,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var supportHours [2]time.Time
+var supportHours = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    ui.TimeRangePicker(c, &supportHours).
+    ui.TimeRangePicker(c, supportHours).
         Use12Hours().Format("03:04 PM").MinuteStep(15)
 }
 ```
@@ -69,10 +69,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var quietHours [2]time.Time
+var quietHours = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    ui.TimeRangePicker(c, &quietHours).
+    ui.TimeRangePicker(c, quietHours).
         Format("15:04").
         DisabledHours(func(h int) bool { return h < 8 || h >= 22 }).
         DisabledMinutes(func(h, m int) bool { return h == 21 && m > 30 }).
@@ -91,10 +91,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var deployWindow [2]time.Time
+var deployWindow = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    picker := ui.TimeRangePicker(c, &deployWindow).
+    picker := ui.TimeRangePicker(c, deployWindow).
         Placeholder("开始", "结束").
         Status("error").
         AllowClear(false)
@@ -115,10 +115,10 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var reviewWindow [2]time.Time
+var reviewWindow = ui.NewSignal([2]time.Time{})
 
 func page(c *ui.Context) {
-    picker := ui.TimeRangePicker(c, &reviewWindow).Open()
+    picker := ui.TimeRangePicker(c, reviewWindow).Open()
     ui.Text(c, "已展开："+boolText(picker.IsOpen()))
 }
 

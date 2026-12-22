@@ -60,6 +60,8 @@ func page(c *ui.Context) {
 
 `Header(fn)` / `Footer(fn)` 添加页头页脚，`Bordered()` 加外边框，`Split(false)` 去掉条目之间的分隔线；`Size(ui.Small)` / `Size(ui.Large)` 调整条目内边距。这些选项都要在 `Item` 之前设置。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func borderedList(c *ui.Context) {
     ui.List(c, len(articles)).Bordered().Size(ui.Small).
@@ -73,13 +75,15 @@ func borderedList(c *ui.Context) {
 
 ### 分页
 
-`Pagination(&page, pageSize)` 从第 1 页计数，仅在数据超过一页时显示分页器。`Item` 只构建当前页，回调里的 `i` 仍是全部数据中的下标。`PageChanged()` 报告翻页。`PaginationPosition` 可设为 `"bottom"`（默认）、`"top"` 或 `"both"`，`PaginationAlign` 可设为 `"start"`、`"center"` 或 `"end"`（默认）。
+`Pagination(page, pageSize)` 从第 1 页计数，仅在数据超过一页时显示分页器。`Item` 只构建当前页，回调里的 `i` 仍是全部数据中的下标。`PageChanged()` 报告翻页。`PaginationPosition` 可设为 `"bottom"`（默认）、`"top"` 或 `"both"`，`PaginationAlign` 可设为 `"start"`、`"center"` 或 `"end"`（默认）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
-var listPage = 1
+var listPage = ui.NewSignal[int](1)
 
 func pagedList(c *ui.Context) {
-    l := ui.List(c, len(articles)).Pagination(&listPage, 2).Item(func(i int) {
+    l := ui.List(c, len(articles)).Pagination(listPage, 2).Item(func(i int) {
         ui.ListItemMeta(c, nil, articles[i].Title, articles[i].Desc)
     })
     if l.PageChanged() {
@@ -92,18 +96,20 @@ func pagedList(c *ui.Context) {
 
 `LoadMore(label, busy)` 在有条目时于列表底部居中显示「加载更多」按钮，`busy` 为 true 时按钮显示加载状态，用 `LoadMoreClicked()` 读取点击。`Loading(true)` 在条目区显示加载遮罩，常用于首屏加载。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 var (
-    shown   = 1
+    shown = ui.NewSignal[int](1)
     loading bool
 )
 
 func loadMoreList(c *ui.Context) {
-    l := ui.List(c, shown).LoadMore("加载更多", loading).Item(func(i int) {
+    l := ui.List(c, shown.Get(c)).LoadMore("加载更多", loading).Item(func(i int) {
         ui.ListItemMeta(c, nil, articles[i].Title, articles[i].Desc)
     })
-    if l.LoadMoreClicked() && shown < len(articles) {
-        shown++ // 真实场景：在 goroutine 里请求下一批，返回后再追加
+    if l.LoadMoreClicked() && shown.Get(c) < len(articles) {
+        shown.Set(shown.Peek() + 1) // 真实场景：在 goroutine 里请求下一批，返回后再追加
     }
 }
 ```
@@ -112,6 +118,8 @@ func loadMoreList(c *ui.Context) {
 
 `Grid(columns, gap)` 把条目排成栅格，常和 `Card` 搭配；`GridAt(bp, columns)` 按窗口断点设置列数（对应 antd 按断点设置的 `grid` 对象，如 xs: 1、md: 3），只用 `GridAt` 时默认间距为 16。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func gridList(c *ui.Context) {
     ui.List(c, len(articles)).Grid(1, 16).GridAt(ui.MD, 3).Item(func(i int) {
@@ -126,6 +134,8 @@ func gridList(c *ui.Context) {
 
 `Height(px)` 给条目区一个固定高度，超出部分在区内滚动（页头、页脚、加载更多和分页器留在区外）；再加 `Virtual()`，只构建视口内的条目（上下各多建几项），上万条数据也只付出一屏的代价。没有 `Height` 时 `Virtual()` 不生效，列表照旧逐项构建。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func longList(c *ui.Context, items []article) {
     ui.List(c, len(items)).Height(480).Virtual().
@@ -145,6 +155,7 @@ func longList(c *ui.Context, items []article) {
 
 条目数为 0 时显示空状态，`EmptyText` 自定义描述文字（默认随语言包显示「暂无数据」）。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
 ```go
 func emptyList(c *ui.Context) {
     ui.List(c, 0).EmptyText("还没有文章").Item(func(i int) {})
@@ -163,6 +174,8 @@ func emptyList(c *ui.Context) {
 
 `ConfigProvider.Defaults("List", ...)` 支持 `size`、`bordered`、`split` 和 `itemLayout`。普通条目的 `ItemLayout("vertical")` 将 `ListActions` 放到主体下方。`ItemExtra(func(i int))` 在行尾添加内容，纵向布局时会为它留出独立一列。
 
+<!-- go-imports: github.com/tangoui/tango/ui -->
+<!-- go-context: 1 -->
 ```go
 func listDefaults(c *ui.Context) {
     ui.ConfigProvider(c).Defaults("List", ui.Props{"bordered": true, "size": "small"}).Body(func() {

@@ -20,15 +20,15 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var active = "overview"
+var active = ui.NewSignal[string]("overview")
 
 func page(c *ui.Context) {
-    ui.Tabs(c, &active, []ui.TabItem{
+    ui.Tabs(c, active, []ui.TabItem{
         {Key: "overview", Label: "Overview"},
         {Key: "events", Label: "Events"},
         {Key: "settings", Label: "Settings"},
     }).Show()
-    switch active {
+    switch active.Get(c) {
     case "events":
         ui.Text(c, "Calls, events and streams")
     default:
@@ -41,7 +41,7 @@ func page(c *ui.Context) {
 
 | 参数 / 方法 | 说明 |
 | --- | --- |
-| `active *string` | 当前标签的 Key |
+| `active *ui.Signal[string]` | 当前标签的 Key |
 | `items []ui.TabItem` | 标签项列表 |
 | `Card()` | 卡片式标签 |
 | `Placement(ui.Placement)` | 标签栏的位置 |

@@ -40,14 +40,14 @@ func page(c *ui.Context) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var openedURL string
+var openedURL = ui.NewSignal[string]("")
 
 func page(c *ui.Context) {
     md := ui.Markdown(c, "访问 [TanGo](https://github.com/tangoui/tango) 查看源码。")
     if u := md.ClickedLink(); u != "" {
-        openedURL = u
+        openedURL.Set(u)
     }
-    ui.Text(c, openedURL).Secondary()
+    ui.Text(c, openedURL.Get(c)).Secondary()
 }
 ```
 
@@ -80,12 +80,12 @@ func preview(c *ui.Context, src string) {
 ```go
 import "github.com/tangoui/tango/ui"
 
-var tasks = "## 发布清单\n\n- [ ] 更新版本号\n- [x] 运行测试\n"
+var tasks = ui.NewSignal[string]("## 发布清单\n\n- [ ] 更新版本号\n- [x] 运行测试\n")
 
 func page(c *ui.Context) {
-    md := ui.Markdown(c, tasks)
+    md := ui.Markdown(c, tasks.Get(c))
     if i, ok := md.TaskToggled(); ok {
-        tasks = ui.ToggleMarkdownTask(tasks, i)
+        tasks.Set(ui.ToggleMarkdownTask(tasks.Get(c), i))
     }
 }
 ```

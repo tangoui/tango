@@ -27,15 +27,14 @@ import (
     "github.com/tangoui/tango/ui"
 )
 
-var routeSelected = "home"
-var routeCollapsed bool
-
+var routeSelected = ui.NewSignal("home")
+var routeCollapsed = ui.NewSignal(false)
 func routePage(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:        "TanGo Pro",
         Menu:         []ui.MenuItem{{Key: "home", Label: "首页"}, {Key: "settings", Label: "设置"}},
-        Selected:     &routeSelected,
-        Collapsed:    &routeCollapsed,
+        Selected:     routeSelected,
+        Collapsed:    routeCollapsed,
         Layout:       "top",
         ContentWidth: "Fixed",
     }, func() {
@@ -57,13 +56,12 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var mobileSelected = "orders"
-
+var mobileSelected = ui.NewSignal("orders")
 func mobileAwarePage(c *ui.Context) {
     ui.ProLayout(c, ui.ProLayoutConfig{
         Title:      "TanGo Pro",
         Menu:       []ui.MenuItem{{Key: "orders", Label: "订单"}},
-        Selected:   &mobileSelected,
+        Selected:   mobileSelected,
         Breakpoint: ui.MD,
     }, func() {
         rc := ui.RouteContext(c)
@@ -102,12 +100,12 @@ import (
     "github.com/tangoui/tango/ui/layout"
 )
 
-var routeNote string
+var routeNote = ui.NewSignal[string]("")
 
 func fixedPage(c *ui.Context) {
     content := ui.GridContent(c).ContentWidth("Fixed").MaxWidth(720).Body(func() {
         ui.Text(c, "居中的编辑区")
-        ui.TextArea(c, &routeNote).Rows(4).Layout(layout.Grow(1))
+        ui.TextArea(c, routeNote).Rows(4).Layout(layout.Grow(1))
     })
     content.Style(layout.Pad(16))
 }
