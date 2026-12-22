@@ -43,6 +43,9 @@ func tblExpandSize(tk *theme.TableToken) float32 {
 // rotating arrow, which points toward the inline end when closed (left in
 // RTL) and down when open.
 func tblDrawExpand(tk *theme.TableToken, l *paint.List, r geom.Rect, open float32, hov, rtl bool) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	col := tk.ExpandIconColor
 	if hov {
 		col = tk.ExpandIconHoverColor

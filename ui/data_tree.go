@@ -1303,6 +1303,9 @@ func (w *TreeW) toggleExpand(nd *TreeNode, on bool) {
 }
 
 func (w *TreeW) paintSwitcher(l *paint.List, r geom.Rect, expandable, loading bool, t float32) {
+	l.Transform(geom.Translate(r.X, r.Y))
+	defer l.Pop()
+	r.X, r.Y = 0, 0
 	th, tk := w.look()
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
 	if loading {
