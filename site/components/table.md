@@ -159,7 +159,7 @@ func serverPaged(c *ui.Context) {
 
 - 不绑定状态时表格自己记住排序，`DefaultSort` 指定初始顺序。
 - `Sort(state)` 受控绑定单列排序，`SortState{Column, Order}` 里 `Order` 为 `ui.SortAsc` / `ui.SortDesc` / `ui.SortNone`。
-- 多列排序：给参与的列设置 `SortMultiple`（值越大优先级越高），用 `MultiSort([]ui.SortState)` 绑定。
+- 多列排序：给参与的列设置 `SortMultiple`（值越大优先级越高），用 `MultiSort(*ui.Signal[[]ui.SortState])` 绑定。
 - 服务端排序：只设 `Sortable: true` 不设 `Compare`，表格只显示排序按钮并更新状态，读到 `SortChanged()` 后按 `state` 重新请求数据。
 
 <!-- go-imports: fmt github.com/tangoui/tango/ui -->
@@ -185,7 +185,7 @@ func sortedTable(c *ui.Context) {
 
 ### 筛选
 
-列的 `Filters` 列出下拉中的候选值，`OnFilter(row, value)` 判断某行是否匹配某个值（多个值之间是「或」）。`FilterSearch` 在候选值上方加搜索框，`FilterSingle` 改为单选。筛选状态可以用 `Filters(map[string][]string)` 受控绑定（列 Key → 选中的值），`FilterChanged()` 报告确认或重置。
+列的 `Filters` 列出下拉中的候选值，`OnFilter(row, value)` 判断某行是否匹配某个值（多个值之间是「或」）。`FilterSearch` 在候选值上方加搜索框，`FilterSingle` 改为单选。筛选状态可以用 `Filters(*ui.Signal[map[string][]string])` 受控绑定（列 Key → 选中的值），`FilterChanged()` 报告确认或重置。
 
 需要完全自定义的筛选面板时设置 `FilterPanel`：回调收到 `*ui.TableFilterPanel`，在 `p.Context()` 上构建任意组件，把结果写进 `*p.Values`，再调用 `p.Confirm()` 应用或 `p.Reset()` 清除。
 
@@ -213,7 +213,7 @@ func filteredTable(c *ui.Context) {
 
 ### 行选择
 
-`Selection([]int)` 在首列加复选框，按数据下标绑定选择；配合 `RowKey` 时更推荐 `SelectedKeys([]string)` 按行键绑定，翻页、排序、数据刷新后选择不会错位，分页时跨页保留。
+`Selection(*ui.Signal[[]int])` 在首列加复选框，按数据下标绑定选择；配合 `RowKey` 时更推荐 `SelectedKeys(*ui.Signal[[]string])` 按行键绑定，翻页、排序、数据刷新后选择不会错位，分页时跨页保留。
 
 - `SingleSelect()` 改为单选（单选框）；`SelectDisabled(fn)` 禁用部分行；`HideSelectAll()` 隐藏表头全选框。
 - `Selections()` 在表头复选框旁加下拉菜单：不传参数时提供「全选所有 / 选择当页 / 反选当页 / 清空」，也可传入 `ui.TableSelection` 自定义项。
@@ -240,7 +240,7 @@ func selectableTable(c *ui.Context, cols []ui.TableColumn) {
 
 ### 展开行与树形数据
 
-`Expandable(render)` 增加展开列，`render(i)` 构建第 i 行的详情面板；`RowExpandable(fn)` 限制哪些行可展开，`ExpandedKeys([]string)` 受控绑定展开的行键。
+`Expandable(render)` 增加展开列，`render(i)` 构建第 i 行的详情面板；`RowExpandable(fn)` 限制哪些行可展开，`ExpandedKeys(*ui.Signal[[]string])` 受控绑定展开的行键。
 
 层级数据用 `Tree(roots, children)`：`roots` 是顶层行的下标，`children(i)` 返回第 i 行的子行下标，表格在第一列画缩进和展开按钮；`TreeOpenKeys` 绑定展开状态，`Indent` 设置每级缩进。子节点需要按需加载时加 `TreeLazy(has, load)`：`has(i)` 表示该行有尚未加载的子节点，展开时调用一次 `load(i)`，加载期间显示转圈。树形表格配合 `Selection` 时父子勾选联动，`CheckStrictly()` 取消联动。
 
@@ -327,11 +327,23 @@ func bigTable(c *ui.Context) {
 }
 ```
 
+对经常增删或更新的大表，在页面外创建带稳定行键的集合。用 `TableOf` 绑定集合，用 `CellOf` 读取当前单元格的行键和值。收到数据后调用 `rows.Update(id, text)` 更新对应行。
+
+<!-- go-imports: github.com/tangoui/tango/ui -->
+```go
+func liveTable(c *ui.Context, rows *ui.Collection[int, string]) {
+    cols := []ui.TableColumn{{Key: "name", Title: "名称"}}
+    ui.TableOf(c, cols, rows).CellOf(func(_ int, key, value any) {
+        ui.Text(c, value.(string))
+    }).ScrollY(440).Virtual().Show()
+}
+```
+
 ### 可编辑单元格与可编辑行
 
 给列设置 `Editor` 后单元格可以编辑：点击进入编辑，回车或失焦提交，Esc 取消。`TableEditor.Kind` 选择编辑控件：`"text"`（默认）、`"number"`、`"select"`（配合 `Options`）、`"date"`；`Set(row, v)` 写回数据，`Validate(v)` 返回非空字符串时阻止提交并显示错误提示。
 
-整行编辑用 `EditableRows([]string)` 绑定处于编辑状态的行键，此时该行所有带 `Editor` 的列同时显示输入框；在操作列里调用表格的 `Edit(i)`、`Save(i)`（校验失败返回 false）、`Cancel(i)`，用 `IsEditing(i)` 切换按钮。`Edited()` 报告本帧提交了编辑。
+整行编辑用 `EditableRows(*ui.Signal[[]string])` 绑定处于编辑状态的行键，此时该行所有带 `Editor` 的列同时显示输入框；在操作列里调用表格的 `Edit(i)`、`Save(i)`（校验失败返回 false）、`Cancel(i)`，用 `IsEditing(i)` 切换按钮。`Edited()` 报告本帧提交了编辑。
 
 `DragSort(fn)` 增加拖拽把手列，松手时回调 `fn(from, to)` 由应用重排数据；聚焦表格后 Alt+↑ / Alt+↓ 也能移动当前行。
 

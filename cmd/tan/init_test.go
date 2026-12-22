@@ -166,7 +166,8 @@ func TestGeneratedProjectBuilds(t *testing.T) {
 		t.Skip("compiles the generated projects")
 	}
 	root := repoRoot(t)
-	for _, name := range []string{"vanilla", "vanilla-ts", "shadcn", "ui", "hybrid"} {
+	for _, tmpl := range frontendTemplates {
+		name := tmpl.name
 		t.Run(name, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "demo")
 			if err := createProject(initOptions{Dir: dir, Template: name, Local: root}); err != nil {

@@ -49,5 +49,10 @@ func ExtractGoBlocks(md []byte) []Block {
 		}
 		mode = ""
 	}
+	// Markdown treats an open fence as extending to the end of the file.
+	if fence != "" && isGo {
+		block.Code = code.String()
+		blocks = append(blocks, block)
+	}
 	return blocks
 }

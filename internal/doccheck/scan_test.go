@@ -1,6 +1,7 @@
 package doccheck
 
 import (
+	"bytes"
 	"go/scanner"
 	"go/token"
 	"io/fs"
@@ -73,10 +74,10 @@ var bindingCalls = []struct {
 // addressArgument checks the arguments of a call beginning at its opening
 // parenthesis. Pointer expressions in callback bodies and composite literals
 // are not argument bindings.
-func addressArgument(source string) bool {
+func addressArgument(source []byte) bool {
 	var s scanner.Scanner
 	file := token.NewFileSet().AddFile("", -1, len(source))
-	s.Init(file, []byte(source), func(token.Position, string) {}, 0)
+	s.Init(file, source, func(token.Position, string) {}, 0)
 	depth := 0
 	previous := token.ILLEGAL
 	for {
@@ -101,13 +102,19 @@ func addressArgument(source string) bool {
 	}
 }
 
-func bindingAt(source string, re *regexp.Regexp) bool {
-	for _, loc := range re.FindAllStringIndex(source, -1) {
+// Match the opening call in the complete file so the argument scanner can
+// follow newlines. Keep the opening line for reports and legacy exemptions.
+func bindingLines(source []byte, re *regexp.Regexp) []int {
+	var lines []int
+	line, start := 1, 0
+	for _, loc := range re.FindAllIndex(source, -1) {
 		if addressArgument(source[loc[1]-1:]) {
-			return true
+			line += bytes.Count(source[start:loc[0]], []byte{'\n'})
+			start = loc[0]
+			lines = append(lines, line)
 		}
 	}
-	return false
+	return lines
 }
 
 var invalidation = regexp.MustCompile(`\.Invalidate\b|\bInvalidate\s*\(\s*\)`)
@@ -191,17 +198,20 @@ func TestNoRemovedAPIs(t *testing.T) {
 				}
 			}
 		}
-		for i, line := range strings.Split(string(contents), "\n") {
+		lines := strings.Split(string(contents), "\n")
+		for _, pattern := range bindingCalls {
+			for _, n := range bindingLines(contents, pattern.re) {
+				if !legacyLines[n] {
+					t.Errorf("%s:%d\t%s\t%s", path, n, pattern.name, strings.TrimSpace(lines[n-1]))
+				}
+			}
+		}
+		for i, line := range lines {
 			if legacyLines[i+1] {
 				continue
 			}
 			for _, pattern := range removedPatterns {
 				if pattern.re.MatchString(line) {
-					t.Errorf("%s:%d\t%s\t%s", path, i+1, pattern.name, strings.TrimSpace(line))
-				}
-			}
-			for _, pattern := range bindingCalls {
-				if bindingAt(line, pattern.re) {
 					t.Errorf("%s:%d\t%s\t%s", path, i+1, pattern.name, strings.TrimSpace(line))
 				}
 			}
@@ -226,6 +236,8 @@ func TestRemovedBindingPatterns(t *testing.T) {
 		line string
 		want bool
 	}{
+		{"ui.Input(c,\n &name)", true},
+		{"table.Pagination(page,\n &size)", true},
 		{`ui.Input(c, &name)`, true},
 		{`ui.Checkbox(c, "Enable", &prefs.Enabled)`, true},
 		{`ui.Match(&password, "required")`, true},
@@ -241,7 +253,7 @@ func TestRemovedBindingPatterns(t *testing.T) {
 		t.Run(tc.line, func(t *testing.T) {
 			found := false
 			for _, pattern := range bindingCalls {
-				if bindingAt(tc.line, pattern.re) {
+				if len(bindingLines([]byte(tc.line), pattern.re)) > 0 {
 					found = true
 					break
 				}

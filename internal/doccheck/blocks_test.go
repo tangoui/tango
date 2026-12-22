@@ -253,3 +253,10 @@ func blockSource(path string, block Block, imports, params, used []string) strin
 	}
 	return "package docblock\n" + declarations.String() + prefix + block.Code + epilogue.String()
 }
+
+func TestGoFenceAtEOF(t *testing.T) {
+	blocks := ExtractGoBlocks([]byte("```go\nvar x = undefined"))
+	if len(blocks) != 1 || blocks[0].Code != "var x = undefined\n" {
+		t.Fatalf("missing Go block at EOF: %v", blocks)
+	}
+}
