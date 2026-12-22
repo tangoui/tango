@@ -44,6 +44,9 @@ type rscope struct {
 	interactive      bool
 	usesState        bool
 	disposed         bool
+	// building is set while the body runs; tops still describe the previous
+	// output until the scope commits.
+	building bool
 }
 
 type scopeSlot struct {
@@ -235,6 +238,8 @@ func (c *Context) runScope(s *rscope) {
 		c.recording = recording
 		c.inlineAssembly = assembly
 	}()
+	s.building = true
+	defer func() { s.building = false }()
 	if inline {
 		c.beginScope(s)
 		s.body()
@@ -372,7 +377,9 @@ func (s *rscope) commitOutput(kids []*node, slots []*scopeSlot) {
 		}
 		host.slots = slices.Replace(slots, start, end, newSlots...)
 	}
-	for p := s.parent; p != nil && p.host == host; p = p.parent {
+	// Stop at an ancestor that is rebuilding: it recomputes its tops from the
+	// host when its own body finishes, and its previous tops must stay intact.
+	for p := s.parent; p != nil && p.host == host && !p.building; p = p.parent {
 		start := p.slot.at
 		clear(p.tops)
 		p.tops = append(p.tops[:0], host.kids[start:start+len(p.tops)+delta]...)
