@@ -1,6 +1,11 @@
 package ui
 
-import "reflect"
+import (
+	"reflect"
+
+	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/paint"
+)
 
 // Only method bodies audited for translation belong here. Method value
 // identity distinguishes the built-in label from widget and application
@@ -17,15 +22,33 @@ func scrollPaintRegistered(n *node, over, round bool) bool {
 		return true
 	}
 	if over {
-		return appendOnlyPainter(n.over, scrollPaintCode)
+		return appendOnlyPainter(n.over, scrollPaintCode) || appendOnlyPainter(n.over, registeredScrollCode)
 	}
 	if n.paint == nil {
 		return true
 	}
 	switch reflect.ValueOf(n.paint).Pointer() {
-	case boxPaintCode, buttonScrollPaintCode, checkboxScrollPaintCode:
+	case registeredScrollCode, boxPaintCode, buttonScrollPaintCode, checkboxScrollPaintCode:
 		return true
 	}
 	return n.labelWidget != nil && (!round || !n.labelWidget.code) &&
 		appendOnlyPainter(n.paint, labelScrollPaintCode)
+}
+
+// Bind registration to this exact callback. Replacing or wrapping the
+// callback with Box.Paint or PaintOver drops the method identity.
+type registeredScrollPaint PaintFunc
+
+func (fn registeredScrollPaint) draw(l *paint.List, r geom.Rect) { fn(l, r) }
+
+var registeredScrollCode = reflect.ValueOf(registeredScrollPaint(nil).draw).Pointer()
+
+func (n *node) registerScrollPainter(name string, fn PaintFunc) {
+	n.noteScrollPainter(0, name)
+	n.paint = registeredScrollPaint(fn).draw
+}
+
+func (n *node) registerScrollOver(name string, fn PaintFunc) {
+	n.noteScrollPainter(1, name)
+	n.over = registeredScrollPaint(fn).draw
 }

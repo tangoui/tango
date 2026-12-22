@@ -13,3 +13,6 @@ type translationProbe struct{}
 func (*Context) noteTranslationRectRead() {}
 
 func (*Context) verifyTranslationInvariant(*node, *paint.List, geom.Rect, bool) {}
+
+func (*node) noteScrollPainter(int, string)                    {}
+func (*Context) observeTranslationChecks(func(string, string)) {}

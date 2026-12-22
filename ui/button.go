@@ -790,7 +790,7 @@ func IconButton(c *Context, ic *icon.Icon, label string) *IconButtonW {
 	b.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: b.box, H: b.box} }
 	b.ia = c.interact(b.n, true, input.CursorPointer)
 	th := c.Theme
-	b.n.paint = func(l *paint.List, r geom.Rect) {
+	b.n.registerScrollPainter("IconButton.func2", func(l *paint.List, r geom.Rect) {
 		h := c.Anim(b.n.id, "hover", b2f(b.ia.Hovered()), th.DurationMid)
 		if !b.noBg && h > 0 {
 			l.Fill(r, geom.Rad(th.RadiusSM), theme.Fade(th.BgTextHover, float64(h)))
@@ -807,7 +807,7 @@ func IconButton(c *Context, ic *icon.Icon, label string) *IconButtonW {
 		if b.ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.FocusRing)
 		}
-	}
+	})
 	return b
 }
 

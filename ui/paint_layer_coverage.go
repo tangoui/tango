@@ -15,6 +15,7 @@ type scrollCoverageStats struct {
 }
 
 func initScrollCoverage() {
+	corehook.ObserveTranslationChecks = func(runner any, observe func(string, string)) { runner.(*Runner).c.observeTranslationChecks(observe) }
 	corehook.MeasureScrollCoverage = func(runner any) func() (int, int, int, map[string]int) {
 		r := runner.(*Runner)
 		r.scrollPaint.coverage = &scrollCoverageStats{ByPainter: make(map[string]int)}

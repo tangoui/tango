@@ -483,7 +483,7 @@ func Link(c *Context, s string) *LinkW {
 	})
 	lw.tk = tk
 	id := t.n.id
-	t.n.paint = func(l *paint.List, r geom.Rect) {
+	t.n.registerScrollPainter("Link.func2", func(l *paint.List, r geom.Rect) {
 		var col theme.Color
 		hover := float32(0)
 		switch {
@@ -520,7 +520,7 @@ func Link(c *Context, s string) *LinkW {
 				l.Stroke(r.Expand(2), geom.Rad(4), 2, th.FocusRing)
 			}
 		}
-	}
+	})
 	return lw
 }
 
@@ -640,7 +640,7 @@ func Icon(c *Context, ic *icon.Icon) *IconW {
 	w.n.measureKey = layoutMeasureKey(func() any { return math.Float32bits(w.size) })
 	w.n.paintKey = paintKeyFunc(w.paintInputs)
 	w.n.ln.AlignSelf = layout.AlignCenter
-	w.n.paint = func(l *paint.List, r geom.Rect) {
+	w.n.registerScrollPainter("Icon.func3", func(l *paint.List, r geom.Rect) {
 		col := c.Theme.Text
 		if w.colSet {
 			col = w.col
@@ -650,7 +650,7 @@ func Icon(c *Context, ic *icon.Icon) *IconW {
 			ang += spinAngle(c)
 		}
 		c.paintIcon(l, w.ic, r, col, ang) // mirrors directional icons in RTL
-	}
+	})
 	return w
 }
 

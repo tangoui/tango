@@ -223,7 +223,7 @@ func (b *BadgeW) Body(fn func()) *Box {
 	b.wrapped = true
 	b.n.ln.Dir = layout.Stack
 	c.body(b.n, fn)
-	b.n.over = func(l *paint.List, r geom.Rect) {
+	b.n.registerScrollOver("BadgeW.Body.func1", func(l *paint.List, r geom.Rect) {
 		cx, cy := r.Right()+b.offset.X, r.Y+b.offset.Y
 		if b.th.Flavor == theme.Element && !b.dot {
 			// Element anchors the bubble's left edge half its height
@@ -236,7 +236,7 @@ func (b *BadgeW) Body(fn func()) *Box {
 			cx = 2*r.X + r.W - cx // top-left corner
 		}
 		b.paintBubble(l, cx, cy)
-	}
+	})
 	// The count is announced with the content it decorates (an avatar, a
 	// bell button); without a semantic child the badge itself carries it.
 	desc := func() string {

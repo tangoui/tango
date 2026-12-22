@@ -330,7 +330,7 @@ func Tag(c *Context, label string) *TagW {
 	t.n.setRole(a11y.RoleText)
 	t.n.ln.NoStretch = true
 	t.n.ln.Measure = t.measure
-	t.n.paint = t.paint
+	t.n.registerScrollPainter("TagW.paint", t.paint)
 	t.n.paintKey = paintKeyFunc(t.paintInputs)
 	t.applyDisabled() // ConfigProvider.ComponentDisabled / Defaults "disabled"
 	return t
@@ -714,7 +714,7 @@ func (a *AvatarW) bindDrawing() {
 	c, th, label := a.c, a.theme, a.n.label
 	tk := &th.Components.Avatar
 	a.n.ln.Measure = func(_, _ float32) geom.Size { return geom.Size{W: a.size, H: a.size} }
-	a.n.paint = func(l *paint.List, r geom.Rect) {
+	a.n.registerScrollPainter("AvatarW.bindDrawing.func2", func(l *paint.List, r geom.Rect) {
 		// Sizes at or beyond the large / small container pick the large /
 		// small text, icon and corner radius.
 		fs, is, sq := tk.TextFontSize, tk.IconFontSize, tk.Radius
@@ -755,7 +755,7 @@ func (a *AvatarW) bindDrawing() {
 		}
 		lay := text.Shape(label, st, text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(r.X+(r.W-lay.Width)/2, r.Y+(r.H-lay.Height)/2), lay.Glyphs, fg)
-	}
+	})
 }
 
 // avatarSize maps a ControlSize to the container size token.

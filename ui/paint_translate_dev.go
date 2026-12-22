@@ -14,8 +14,22 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 )
 
-type translationChecks [2]uintptr
-type translationProbe struct{ absoluteRead *bool }
+type translationChecks struct {
+	code [2]uintptr
+	name [2]string
+}
+
+func (n *node) noteScrollPainter(phase int, name string) {
+	n.translationChecked.name[phase] = name
+	n.translationChecked.code[phase] = 0
+}
+
+type translationProbe struct {
+	absoluteRead *bool
+	observe      func(string, string)
+}
+
+func (c *Context) observeTranslationChecks(fn func(string, string)) { c.translationProbe.observe = fn }
 
 var translationInvariantReport func(string)
 
@@ -39,10 +53,14 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 	if (code == buttonScrollPaintCode || code == checkboxScrollPaintCode) && c.paintDeps[n] == nil {
 		return
 	}
-	if n.translationChecked[phase] == code {
+	if n.translationChecked.code[phase] == code {
 		return
 	}
-	n.translationChecked[phase] = code
+	n.translationChecked.code[phase] = code
+	var problem string
+	if name := n.translationChecked.name[phase]; name != "" && c.translationProbe.observe != nil {
+		defer func() { c.translationProbe.observe(name, problem) }()
+	}
 	absoluteRead := false
 	c.translationProbe.absoluteRead = &absoluteRead
 	defer func() { c.translationProbe.absoluteRead = nil }()
@@ -77,6 +95,7 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 			reason = "read absolute geometry through RectOf"
 		}
 		message := fmt.Sprintf("paint translation: %s (%s, %x): %s", name, n.kind, n.id, reason)
+		problem = message
 		if translationInvariantReport != nil {
 			translationInvariantReport(message)
 		} else {

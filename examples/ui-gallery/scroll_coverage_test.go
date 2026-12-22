@@ -18,13 +18,17 @@ import (
 )
 
 func TestGalleryScrollCoverage(t *testing.T) {
+	runGalleryScrollCoverage(t, nil)
+}
+
+func runGalleryScrollCoverage(t *testing.T, observe func(any)) {
 	var table strings.Builder
 	fmt.Fprintln(&table, "page\tvariant\tlayered\tfallback\tanimating\tpainters")
 	var layered, fallback, animating, scrollable int
 	for _, p := range gallery.Pages() {
 		for _, mode := range []string{"Default", "RTL", "Dark", "Zoom"} {
 			t.Run(p.Name+"/"+mode, func(t *testing.T) {
-				a, b, moving, painters, ok := measureGalleryScrollCoverage(t, p, mode)
+				a, b, moving, painters, ok := measureGalleryScrollCoverage(t, p, mode, observe)
 				if !ok {
 					t.Skip("no visible scroll range")
 				}
@@ -55,7 +59,7 @@ func TestGalleryScrollCoverage(t *testing.T) {
 	}
 }
 
-func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) (layered, fallback, animating int, painters map[string]int, moved bool) {
+func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string, observe func(any)) (layered, fallback, animating int, painters map[string]int, moved bool) {
 	t.Helper()
 	dash, ov = newDash(), newOverlayState()
 	render := page.Render
@@ -77,6 +81,9 @@ func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string) 
 	}
 	r := ui.NewRunner(render, options)
 	t.Cleanup(r.Close)
+	if observe != nil {
+		observe(r)
+	}
 	r.Attach(&hintWin{size: geom.Size{W: 1100, H: 640}})
 	frame := func() {
 		t.Helper()
