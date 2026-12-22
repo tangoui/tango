@@ -110,6 +110,9 @@ func TestScrollLayerEligibilityPreservesPreflightPixels(t *testing.T) {
 			got, layers := run(false)
 			want, _ := run(true)
 			expected := 0
+			if name == "rounded-clip" {
+				expected = 1
+			}
 			if name == "absolute" {
 				expected = 1
 				if col := got.RGBAAt(20, 20); col.B != 220 {

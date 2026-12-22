@@ -29,12 +29,13 @@ type cpuScrollLayer struct {
 
 type scrollScanState struct {
 	boundsState
-	safe bool
+	safe    bool
+	rounded PushClip
 }
 
 func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 	layers := make(map[uint64]*cpuScrollLayer)
-	state := scrollScanState{boundsState{geom.Identity(), r.img.Rect}, true}
+	state := scrollScanState{boundsState{geom.Identity(), r.img.Rect}, true, PushClip{}}
 	var stack []scrollScanState
 	var current, prior *cpuScrollLayer
 	var offset, previousOffset geom.Point
@@ -55,6 +56,18 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 			current = &cpuScrollLayer{view: view, offset: at, clear: o.Clear, logical: o.Offset,
 				usable: o.Kind == LayerScroll && o.ID != 0 && o.Opacity == 1 && o.Clear.A == 255 &&
 					state.safe && aligned && r.integralScrollRect(o.Viewport)}
+			if clip := state.rounded; !clip.Radii.IsZero() {
+				current.usable = current.usable && clip.Rect == o.Viewport && view == r.devRect(clip.Rect)
+				// The old clipped corners are contaminated source pixels and the
+				// new corners need the flat per-op mask. Replay both via unsafe.
+				rad := clip.Radii
+				n := int(math.Ceil(float64(max(rad.TL, rad.TR, rad.BL, rad.BR)*r.scale))) + 1
+				for _, x := range []int{view.Min.X, view.Max.X - n} {
+					for _, y := range []int{view.Min.Y, view.Max.Y - n} {
+						current.unsafe = addScrollRect(current.unsafe, image.Rect(x, y, x+n, y+n).Intersect(view))
+					}
+				}
+			}
 			if _, duplicate := layers[o.ID]; duplicate {
 				current.usable = false
 				layers[o.ID].usable = false
@@ -103,7 +116,9 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 			} else {
 				state.clip = state.clip.Intersect(r.devRect(o.Rect))
 			}
-			if !state.m.IsIdentity() || !o.Radii.IsZero() {
+			if current == nil && state.m.IsIdentity() && !o.Radii.IsZero() && state.rounded.Radii.IsZero() {
+				state.rounded = o
+			} else if !state.m.IsIdentity() || !o.Radii.IsZero() {
 				state.safe = false
 				if current != nil {
 					current.usable = false

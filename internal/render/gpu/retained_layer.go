@@ -38,6 +38,13 @@ func (r *Renderer) SupportsLayers() bool {
 	return ok && d.MaxRetainedBytes() > 0
 }
 
+// RoundedLayerClip is opt-in per device. All devices share Quad's
+// LayerComposite shader, but each must pass offscreen pixel checks.
+func (r *Renderer) RoundedLayerClip() bool {
+	d, ok := r.dev.(interface{ RoundedLayerClip() bool })
+	return ok && d.RoundedLayerClip() && r.SupportsLayers()
+}
+
 func isLayerCommand(op paint.Op) bool {
 	switch op.(type) {
 	case paint.PushLayer, paint.PopLayer:
@@ -156,7 +163,7 @@ func (r *Renderer) drawRetained(op paint.PushLayer, ops []paint.Op, start int) i
 		delete(s.reserved, op.ID)
 		overBudget := s.used+bytes+s.reservedBytes > s.budget
 		if overBudget || op.ID == 0 || op.Clear.A != 255 && alpha >= 1 ||
-			r.clip().xf || op.Clear.A == 255 && r.clip().rect.Z > 0 || !retainableBody(body) {
+			r.clip().xf || op.Clear.A == 255 && r.clip().rect.Z > 0 && !r.RoundedLayerClip() || !retainableBody(body) {
 			if overBudget {
 				s.demoted++
 			}
@@ -216,6 +223,31 @@ func (r *Renderer) drawRetained(op paint.PushLayer, ops []paint.Op, start int) i
 	a := alpha
 	compositeClip := r.clip()
 	compositeClip.scissor = compositeClip.scissor.Intersect(dst)
+	// Applying the mask once to preblended content differs from flat
+	// per-op coverage where primitives overlap. Replay the corner bands
+	// under the original clip, keeping the opaque interior in the ring.
+	if op.Clear.A == 255 && compositeClip.rect.Z > 0 {
+		rad := compositeClip.radii
+		n := min((dst.Dy()+1)/2, clampInt(math.Ceil(float64(max(rad.X, rad.Y, rad.Z, rad.W))))+1)
+		// Straight sides can also have partial coverage at fractional DPI.
+		middle := dst
+		middle.Min.X++
+		middle.Max.X--
+		middle.Min.Y += n
+		middle.Max.Y -= n
+		var flat paint.List
+		paint.FlattenLayers(&flat, &paint.List{Ops: ops[start:min(end+1, len(ops))]}, nil)
+		for _, band := range ringExposed(dst, middle) {
+			clip := compositeClip
+			clip.scissor = clip.scissor.Intersect(band)
+			if !clip.scissor.Empty() {
+				r.clips = append(r.clips, clip)
+				r.drawOps(flat.Ops)
+				r.clips = r.clips[:len(r.clips)-1]
+			}
+		}
+		compositeClip.scissor = compositeClip.scissor.Intersect(middle)
+	}
 	r.clips = append(r.clips, compositeClip)
 	walkRing(view.Intersect(texture.view), texture.size, func(local, texels image.Rectangle) {
 		dest := local.Add(offset)

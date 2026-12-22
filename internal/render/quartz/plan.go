@@ -294,9 +294,9 @@ func (s *scene) checkBitmapBudget(l *paint.List, size geom.Size) error {
 func (s *scene) fullFrame(l *paint.List, size geom.Size) error {
 	copyList := *l
 	copyList.Ops = s.ops
-	var flat paint.List
-	paint.FlattenLayers(&flat, &copyList, nil)
-	if err := s.cpu.Render(&flat, size, s.scale); err != nil {
+	// Keep scroll metadata on the bitmap path so CPU can shift the
+	// interior and replay the corners with its ordinary rounded mask.
+	if _, err := s.cpu.RenderDamage(&copyList, size, s.scale, []image.Rectangle{s.bounds}); err != nil {
 		return err
 	}
 	s.full = true

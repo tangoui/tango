@@ -1816,4 +1816,5 @@ func (d *Device) release() {
 
 var _ gpu.Device = (*Device)(nil)
 
+func (*Device) RoundedLayerClip() bool    { return true }
 func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }

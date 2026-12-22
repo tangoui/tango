@@ -1293,9 +1293,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	scrollLayer := c.openScrollLayer(l, n, childClip, geom.Pt(r.X-sx, r.Y-sy))
 	if scrollLayer >= 0 {
-		sx, sy = c.snapScroll(sx, sy)
-		oxLayer, oyLayer := c.snapScroll(r.X-sx, r.Y-sy)
-		c.scrollPaint.layers[scrollLayer].Offset = geom.Pt(oxLayer, oyLayer)
+		sx, sy = c.positionScrollLayer(scrollLayer, r, sx, sy)
 	}
 	if n == c.root {
 		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)

@@ -20,6 +20,7 @@ type scrollLayerInfo struct {
 type scrollLayer struct {
 	scrollLayerInfo
 	windowBase         vec64
+	radii              geom.Radii
 	content            geom.Rect
 	clear              color.NRGBA
 	begin, end         int
@@ -81,6 +82,37 @@ func (c *Context) snapScroll(x, y float32) (float32, float32) {
 		float32(math.Round(float64(y*scale))) / scale
 }
 
+func (c *Context) positionScrollLayer(index int, view geom.Rect, sx, sy float32) (float32, float32) {
+	layer := &c.scrollPaint.layers[index]
+	if layer.radii.IsZero() {
+		sx, sy = c.snapScroll(sx, sy)
+	}
+	x, y := view.X-sx, view.Y-sy
+	ox, oy := c.snapScroll(x, y)
+	// Leave fractional axes in screen coordinates. Subtracting a rounded
+	// origin and adding it back can move a half-pixel across a raster tie.
+	if !layer.radii.IsZero() {
+		if x != ox {
+			ox = 0
+		}
+		if y != oy {
+			oy = 0
+		}
+	}
+	layer.Offset = geom.Pt(ox, oy)
+	return sx, sy
+}
+
+// The enclosing PushClip carries the layer mask through flattening and
+// composition. CPU is public, so keep its capability internal here.
+func roundedLayerClip(renderer paint.Renderer) bool {
+	if _, ok := renderer.(*paint.CPU); ok {
+		return true
+	}
+	caps, ok := renderer.(interface{ RoundedLayerClip() bool })
+	return ok && caps.RoundedLayerClip()
+}
+
 func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset geom.Point) int {
 	f := c.scrollPaint
 	if f == nil || n.scroll == nil || view.Empty() || len(n.kids) == 0 ||
@@ -96,7 +128,8 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		return -1
 	}
 	for p := n; p != nil; p = p.parent {
-		if (p.scroll != nil || p.clip) && !p.radii.IsZero() {
+		if (p.scroll != nil || p.clip) && !p.radii.IsZero() &&
+			(p != n || f.current >= 0 || c.runner.noScrollLayers || !roundedLayerClip(c.runner.renderer)) {
 			f.rounded++
 			return -1
 		}
@@ -113,7 +146,7 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 	}
 	commands := c.paintCommands(l.Ops)
 	begin := commands.len()
-	backdrop, ok := solidScrollBackdrop(commands, begin, l.Background, view)
+	backdrop, ok := solidScrollBackdrop(commands, begin, l.Background, view, n.radii)
 	if !ok {
 		return -1
 	}
@@ -127,6 +160,7 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 		parent:          f.current,
 		shifts:          len(c.shifts),
 		windowBase:      scroll.base,
+		radii:           n.radii,
 	})
 	f.current = i
 	return i
@@ -134,7 +168,20 @@ func (c *Context) openScrollLayer(l *paint.List, n *node, view geom.Rect, offset
 
 // solidScrollBackdrop proves a uniform backdrop for every point in view.
 // An opaque covering fill reestablishes the proof after earlier drawing.
-func solidScrollBackdrop(commands paintCommands, end int, background color.NRGBA, view geom.Rect) (color.NRGBA, bool) {
+func solidScrollBackdrop(commands paintCommands, end int, background color.NRGBA, view geom.Rect, radii geom.Radii) (color.NRGBA, bool) {
+	// Only the interior needs a uniform backdrop. The enclosing clip is
+	// still present when the layer is composited over the actual corners.
+	if !radii.IsZero() {
+		if end == 0 {
+			return color.NRGBA{}, false
+		}
+		var clip paint.PushClip
+		commands.visit(end-1, end, func(ops []paint.Op) { clip, _ = ops[0].(paint.PushClip) })
+		if clip.Rect != view || clip.Radii != radii {
+			return color.NRGBA{}, false
+		}
+		end--
+	}
 	type clipState struct {
 		rect geom.Rect
 		safe bool
@@ -166,7 +213,7 @@ func solidScrollBackdrop(commands paintCommands, end int, background color.NRGBA
 				if top.rect.Empty() || top.safe && o.Rect.Intersect(top.rect).Empty() {
 					continue
 				}
-				ok = top.safe && top.rect == view && o.Radii.IsZero() &&
+				ok = top.safe && top.rect == view && (o.Radii.IsZero() || o.Rect == view && o.Radii == radii) &&
 					o.Color.A == 255 && o.Rect.Intersect(view) == view
 				if ok {
 					col = o.Color
@@ -228,6 +275,25 @@ func (c *Context) closeScrollLayer(l *paint.List, i int) {
 	rec.eligible = rec.eligible && depth == 0
 }
 
+// A rounded viewport contributes its position relative to a child to
+// the damage fingerprint. For local paint reuse only, compare at the
+// old child position. Keep the actual fingerprint for screen damage.
+func (c *Context) sameScrollInheritance(old, current fpNode, layer *scrollLayer) bool {
+	if old.inh == current.inh {
+		return true
+	}
+	if current.parent < 0 {
+		return false
+	}
+	parent := c.fp.currentRecord(current.parent)
+	if parent.id != layer.ID || parent.clipRadii.IsZero() {
+		return false
+	}
+	current.rect = old.rect
+	current.setInheritance(c.fp.currentRecord)
+	return current.inh == old.inh
+}
+
 func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over, inputChanged bool) bool {
 	if c.inFullLayoutFrame || c.scrollPaint == nil || c.scrollPaint.current < 0 ||
 		c.runner.noScrollLayers || c.paintXfOn || n.scroll != nil || n.xf != nil || n.paintClipped != nil ||
@@ -254,7 +320,7 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 	old := c.fp.previousRecord(current.priorIndex)
 	layer := &c.scrollPaint.layers[c.scrollPaint.current]
 	prev, ok := c.runner.scrollPaint.previous[layer.ID]
-	if !ok || old.culled || old.self || old.paintEffects || old.inh != current.inh || old.opacity != current.opacity ||
+	if !ok || old.culled || old.self || old.paintEffects || !c.sameScrollInheritance(old, current, layer) || old.opacity != current.opacity ||
 		old.clips != current.clips || old.clipRadii != current.clipRadii || old.rect.Size() != r.Size() {
 		return false
 	}
@@ -413,7 +479,7 @@ func (r *Runner) damageScrollLayers() {
 		if visible != nil {
 			visible[layer.ID] = struct{}{}
 		}
-		if !seen || !old.output || old.Viewport != layer.Viewport || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
+		if !seen || !old.output || old.Viewport != layer.Viewport || old.radii != layer.radii || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
 			s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
 		}
 		if layer.animation {
@@ -429,6 +495,12 @@ func (r *Runner) damageScrollLayers() {
 		layer.ink = make(map[ID]scrollLayerInk, layer.last-layer.first)
 		for at := layer.first; at < layer.last; at++ {
 			rec := c.fp.currentRecord(int32(at))
+			// A direct child's texture does not contain the viewport mask.
+			// Hash this copy without the screen-relative corner position.
+			if !layer.radii.IsZero() && rec.parent >= 0 && c.fp.currentRecord(rec.parent).id == layer.ID && !rec.xfOn {
+				rec.inh = 0
+				rec.hashed = false
+			}
 			state.unbounded = false
 			state.hashNode(&rec, commands)
 			if state.unbounded {

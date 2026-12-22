@@ -122,6 +122,7 @@ func (b *reuseBucket) take(epoch uint64) *node {
 	return nil
 }
 
+func (*renderer) RoundedLayerClip() bool                      { return true }
 func (*renderer) SupportsLayers() bool                        { return true }
 func (*renderer) SupportsLayerKind(kind paint.LayerKind) bool { return kind == paint.LayerScroll }
 
