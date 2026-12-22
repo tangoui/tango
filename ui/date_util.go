@@ -865,7 +865,9 @@ func dtAntNav(c *Context, b *IconButtonW, ic *icon.Icon) {
 	double := ic == icon.DoubleLeft || ic == icon.DoubleRight
 	rtl := c.IsRTL()
 	b.glyph = func(l *paint.List, r geom.Rect, col theme.Color) {
-		antdPickerArrow(l, r, next, double, rtl, col)
+		l.Transform(geom.Translate(r.X, r.Y))
+		antdPickerArrow(l, geom.Rect{W: r.W, H: r.H}, next, double, rtl, col)
+		l.Pop()
 	}
 }
 
