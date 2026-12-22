@@ -384,7 +384,7 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 		}
 		return clicked
 	}
-	cell.paint = func(l *paint.List, r geom.Rect) {
+	cell.registerScrollPainter("dtDayCell.func3", func(l *paint.List, r geom.Rect) {
 		is := tk.CellInnerSize
 		in := geom.Rect{X: r.X + (r.W-is)/2, Y: r.Y + (r.H-is)/2, W: is, H: is}
 		rad := dtRadius(tk.CellRadius, is)
@@ -463,7 +463,7 @@ func dtDayCell(c *Context, m dtMonth, day time.Time, inMonth bool, cw, ch float3
 		}
 		lay := text.Shape(label, c.style(th.FontSize, wt), text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(in.X+(in.W-lay.Width)/2, in.Y+(in.H-lay.Height)/2), lay.Glyphs, col)
-	}
+	})
 	return clicked
 }
 

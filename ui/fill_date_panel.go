@@ -332,10 +332,10 @@ func (w *DatePickerPanelW) build() {
 			rad = th.Radius
 		}
 		w.n.radii = geom.Rad(rad)
-		w.n.paint = func(l *paint.List, r geom.Rect) {
+		w.n.registerScrollPainter("DatePickerPanelW.build.func1", func(l *paint.List, r geom.Rect) {
 			l.Fill(r, w.n.radii, tk.PanelBg)
 			l.Stroke(r, w.n.radii, 1, tk.PanelBorderColor)
-		}
+		})
 	}
 	w.n.over = func(l *paint.List, r geom.Rect) {
 		if w.ia.FocusVisible() {
@@ -622,7 +622,7 @@ func (w *DatePickerPanelW) headBtn(label string, active bool) bool {
 	} else {
 		fillSem(c, n, a11y.RoleHeading, label)
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("DatePickerPanelW.headBtn.func2", func(l *paint.List, r geom.Rect) {
 		col := tk.HeaderColor
 		if ia.Hovered() && tk.HeaderHoverBg.A > 0 {
 			l.Fill(r.Inset(geom.Insets{Left: -4, Right: -4, Top: -2, Bottom: -2}), geom.Rad(th.RadiusSM), tk.HeaderHoverBg)
@@ -631,7 +631,7 @@ func (w *DatePickerPanelW) headBtn(label string, active bool) bool {
 			col = tk.HeaderHoverColor
 		}
 		entText(c, l, label, r.X+1, r, fs, wt, col, 0)
-	}
+	})
 	return ia.Clicked
 }
 
@@ -972,7 +972,7 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 	if w.ids != nil && (look.cursor || (w.st.cursor.IsZero() && look.selected)) {
 		w.ids.active = n.id
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("DatePickerPanelW.fillCell.func1", func(l *paint.List, r geom.Rect) {
 		look := look
 		if !previewStart.IsZero() {
 			hv := hover[c.hotID()]
@@ -1021,6 +1021,6 @@ func (w *DatePickerPanelW) fillCell(look fillCellLook, start time.Time, cw, ch f
 		}
 		lay := text.Shape(look.label, c.style(th.FontSize, wt), text.Options{NoWrap: true})
 		l.Glyphs(geom.Pt(in.X+(in.W-lay.Width)/2, in.Y+(in.H-lay.Height)/2), lay.Glyphs, col)
-	}
+	})
 	return ia.Clicked && !look.disabled
 }

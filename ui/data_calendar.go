@@ -657,7 +657,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 	}
 
 	fs := c.style(th.FontSize, text.Regular)
-	cell.n.paint = func(l *paint.List, r geom.Rect) {
+	cell.n.registerScrollPainter("CalendarW.dayCell.func2", func(l *paint.List, r geom.Rect) {
 		hov := c.Anim(cell.n.id, "hover", b2f(ia.Hovered() && !dis), th.DurationMid)
 
 		rtl := c.IsRTL()
@@ -758,7 +758,7 @@ func (w *CalendarW) dayCell(day time.Time, st *calViewState, cellH float32, pick
 			lay := text.Shape(strconv.Itoa(day.Day()), fs, text.Options{NoWrap: true})
 			l.Glyphs(geom.Pt(in.X+(in.W-lay.Width)/2, in.Y+(in.H-lay.Height)/2), lay.Glyphs, fg)
 		}
-	}
+	})
 	if w.cellRender != nil && (w.full || el) {
 		cell.Clip()
 		cell.inline(func() {
