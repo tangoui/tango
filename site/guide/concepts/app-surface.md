@@ -61,7 +61,7 @@ s.OnClosed(func() { r.Drop(s) })
 
 同一个 App 里也可以打开 Go 自绘的窗口，或者把自绘层叠在 WebView 窗口上：
 
-<!-- go-imports: github.com/tangoui/tango/uihost -->
+<!-- go-imports: github.com/tangoui/tango/uihost github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, page func(*ui.Context), webSurface *tango.Surface -->
 <!-- go-use: att win -->
 <!-- go-use: runner err -->

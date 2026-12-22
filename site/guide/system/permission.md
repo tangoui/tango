@@ -13,7 +13,7 @@ import "github.com/tangoui/tango/sys/permission"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/permission -->
+<!-- go-imports: github.com/tangoui/tango/sys/permission github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

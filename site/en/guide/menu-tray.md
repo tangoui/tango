@@ -4,7 +4,7 @@ Use `sys/menu` for native menus and `sys/tray` for tray icons. A single `*menu.M
 
 ## App menu
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, newDoc func(), openDoc func(), setSize func(int), setWrap func(bool) -->
 <!-- go-use: err -->
 <!-- snippet -->
@@ -48,7 +48,7 @@ Menu.bindContextMenu(document.body, () => [
 
 ## Tray icons
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, iconPNG []byte -->
 <!-- go-use: err -->
 <!-- go-params: showMain func() -->

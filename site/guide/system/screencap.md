@@ -4,7 +4,7 @@
 
 ## 截图
 
-<!-- go-imports: github.com/tangoui/tango/sys/screencap image -->
+<!-- go-imports: github.com/tangoui/tango/sys/screencap image github.com/tangoui/tango github.com/tangoui/tango/sys/screen -->
 <!-- go-imports: context -->
 <!-- go-params: app *tango.App, ctx context.Context, display screen.Display -->
 <!-- go-use: err frame -->
@@ -23,7 +23,7 @@ frame, err := screencap.Snapshot(ctx, app, opts)
 
 ## 连续采集
 
-<!-- go-imports: context github.com/tangoui/tango/sys/screencap -->
+<!-- go-imports: context github.com/tangoui/tango/sys/screencap github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: err -->
 <!-- go-imports: time -->

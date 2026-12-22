@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/screen"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/screen log -->
+<!-- go-imports: github.com/tangoui/tango/sys/screen log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: err p -->
 <!-- go-params: x, y int -->
@@ -40,7 +40,7 @@ win.SetBounds(tango.Rect{X: wa.X + 40, Y: wa.Y + 40, Width: wa.Width - 80, Heigh
 
 监听变化：
 
-<!-- go-imports: github.com/tangoui/tango/sys/screen log -->
+<!-- go-imports: github.com/tangoui/tango/sys/screen log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

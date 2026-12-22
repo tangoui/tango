@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/theme"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/theme log -->
+<!-- go-imports: github.com/tangoui/tango/sys/theme log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

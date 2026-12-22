@@ -31,7 +31,7 @@ if err != nil {
 
 其他包不拿 `Options` 也能监听：
 
-<!-- go-imports: github.com/tangoui/tango/sys/single -->
+<!-- go-imports: github.com/tangoui/tango/sys/single github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/clipboard"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/clipboard -->
+<!-- go-imports: github.com/tangoui/tango/sys/clipboard github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: err text -->
 <!-- snippet -->
@@ -20,7 +20,7 @@ text, err := clipboard.ReadText(app) // 没有文本时为 ""
 
 图片和文件：
 
-<!-- go-imports: github.com/tangoui/tango/sys/clipboard os -->
+<!-- go-imports: github.com/tangoui/tango/sys/clipboard os github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: paths -->
 <!-- go-params: pngBytes []byte -->

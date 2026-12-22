@@ -10,7 +10,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -36,22 +35,31 @@ type task struct {
 
 type timerPage struct {
 	runner   *ui.Runner
-	deadline time.Time
-	tasks    []task
+	deadline *ui.Signal[time.Time]
+	tasks    *ui.Collection[int64, *ui.Signal[task]]
 	draft    *ui.Signal[string]
 	file     string
 }
 
 func (p *timerPage) load() error {
 	data, err := os.ReadFile(p.file)
-	if errors.Is(err, os.ErrNotExist) {
-		p.tasks = []task{{ID: 1, Text: "Pick a task for this focus session"}}
-		return nil
-	}
-	if err != nil {
+	var saved []task
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		saved = []task{{ID: 1, Text: "Pick a task for this focus session"}}
+	case err != nil:
 		return err
+	default:
+		if err := json.Unmarshal(data, &saved); err != nil {
+			return err
+		}
 	}
-	return json.Unmarshal(data, &p.tasks)
+	entries := make([]ui.Entry[int64, *ui.Signal[task]], 0, len(saved))
+	for _, row := range saved {
+		entries = append(entries, ui.Entry[int64, *ui.Signal[task]]{Key: row.ID, Val: ui.NewSignal(row)})
+	}
+	p.tasks = ui.NewCollection(entries...)
+	return nil
 }
 
 func (p *timerPage) save() {
@@ -69,7 +77,12 @@ func (p *timerPage) writeTasks() error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	err = errors.Join(json.NewEncoder(f).Encode(p.tasks), f.Close())
+	entries := p.tasks.Peek()
+	saved := make([]task, 0, len(entries))
+	for _, row := range entries {
+		saved = append(saved, row.Val.Peek())
+	}
+	err = errors.Join(json.NewEncoder(f).Encode(saved), f.Close())
 	if err != nil {
 		return err
 	}
@@ -77,12 +90,12 @@ func (p *timerPage) writeTasks() error {
 }
 
 func (p *timerPage) start() {
-	p.deadline = time.Now().Add(25 * time.Minute)
-	deadline := p.deadline
+	deadline := time.Now().Add(25 * time.Minute)
+	p.deadline.Set(deadline)
 	time.AfterFunc(time.Until(deadline), func() {
 		p.runner.Post(func() {
-			if p.deadline.Equal(deadline) {
-				p.deadline = time.Time{}
+			if p.deadline.Peek().Equal(deadline) {
+				p.deadline.Set(time.Time{})
 			}
 		})
 	})
@@ -91,11 +104,12 @@ func (p *timerPage) start() {
 func (p *timerPage) draw(c *ui.Context) {
 	ui.Column(c, func() {
 		ui.Card(c, "Focus timer").Body(func() {
-			seconds := int(max(0, time.Until(p.deadline)).Seconds() + 0.999)
-			if p.deadline.IsZero() {
+			deadline := p.deadline.Get(c)
+			seconds := int(max(0, time.Until(deadline)).Seconds() + 0.999)
+			if deadline.IsZero() {
 				seconds = 25 * 60
 			} else if seconds > 0 {
-				c.WakeAt(p.deadline.Add(-time.Duration(seconds-1) * time.Second))
+				c.WakeAt(deadline.Add(-time.Duration(seconds-1) * time.Second))
 			}
 			ui.Row(c, func() {
 				ui.Text(c, fmt.Sprintf("%02d:%02d", seconds/60, seconds%60))
@@ -110,33 +124,29 @@ func (p *timerPage) draw(c *ui.Context) {
 					input := ui.Input(c, p.draft).Placeholder("New task").Layout(layout.Grow(1))
 					if ui.Button(c, "Add").Clicked() || input.Submitted() {
 						if text := strings.TrimSpace(p.draft.Peek()); text != "" {
-							p.tasks = append(p.tasks, task{ID: time.Now().UnixNano(), Text: text})
+							id := time.Now().UnixNano()
+							p.tasks.Insert(-1, id, ui.NewSignal(task{ID: id, Text: text}))
 							p.draft.Set("")
 							p.save()
 						}
 					}
 				}, layout.Gap(8))
-				remove := -1
-				for i := range p.tasks {
-					row := &p.tasks[i]
-					ui.Key(c, row.ID, func() {
+				p.tasks.Range(c, 0, p.tasks.Len(c), func(_ int, id int64, row *ui.Signal[task]) bool {
+					ui.Scope(c, id, func() {
+						done := ui.Field(row, func(t *task) *bool { return &t.Done })
 						ui.Row(c, func() {
-							done := ui.NewSignal(row.Done)
-							if ui.Checkbox(c, row.Text, done).Changed() {
-								row.Done = done.Peek()
+							if ui.Checkbox(c, row.Get(c).Text, done).Changed() {
 								p.save()
 							}
 							ui.Spacer(c)
 							if ui.Button(c, "Remove").Clicked() {
-								remove = i
+								p.tasks.Remove(id)
+								p.save()
 							}
 						}, layout.Gap(8), layout.Middle())
 					})
-				}
-				if remove >= 0 {
-					p.tasks = slices.Delete(p.tasks, remove, remove+1)
-					p.save()
-				}
+					return true
+				})
 			}, layout.Gap(8))
 		})
 	}, layout.Pad(24), layout.Gap(16))
@@ -189,7 +199,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	page := &timerPage{draft: ui.NewSignal(""), file: filepath.Join(*dir, "checklist.json")}
+	page := &timerPage{deadline: ui.NewSignal(time.Time{}), draft: ui.NewSignal(""), file: filepath.Join(*dir, "checklist.json")}
 	if err := page.load(); err != nil {
 		log.Fatal(err)
 	}

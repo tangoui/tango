@@ -15,7 +15,7 @@ import "github.com/tangoui/tango/sys/ime"
 
 在 `OnReady` 里调用一次 `Serve`。所有回调都在主线程执行。
 
-<!-- go-imports: github.com/tangoui/tango/sys/ime log -->
+<!-- go-imports: github.com/tangoui/tango/sys/ime log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

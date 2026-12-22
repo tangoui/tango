@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/shell"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/shell -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/shell github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

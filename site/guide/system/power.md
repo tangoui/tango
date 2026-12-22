@@ -15,7 +15,7 @@ import "github.com/tangoui/tango/sys/power"
 
 在不支持的平台上调用会返回 `ErrUnsupported`，建议写成可降级的样子：
 
-<!-- go-imports: github.com/tangoui/tango/sys/power -->
+<!-- go-imports: github.com/tangoui/tango/sys/power github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, pauseSync func(), resumeSync func() -->
 <!-- go-params: reduceWork func() -->
 <!-- snippet -->

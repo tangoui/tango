@@ -57,7 +57,7 @@ file.Update()
 
 **Go 描述、页面声明位置**：
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, rowMenu *menu.Menu -->
 <!-- go-params: buildFileMenu func(string) *menu.Menu -->
 <!-- snippet -->
@@ -87,7 +87,7 @@ Menu.bindContextMenu(document.body, () => [
 
 ## 托盘图标
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, iconPNG []byte -->
 <!-- go-use: err -->
 <!-- go-params: showMain func() -->

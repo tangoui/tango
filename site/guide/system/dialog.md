@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/dialog"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/dialog -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/dialog github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, win *tango.Surface -->
 <!-- snippet -->
 ```go
@@ -29,7 +29,7 @@ if errors.Is(err, dialog.ErrCanceled) || btn == 2 {
 
 打开与保存：
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/dialog -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/dialog github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, win *tango.Surface -->
 <!-- go-use: path paths -->
 <!-- snippet -->

@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/env"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/env log -->
+<!-- go-imports: github.com/tangoui/tango/sys/env log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

@@ -192,7 +192,7 @@ tan sign build/Hello-1.0.0-windows-amd64-setup.exe
 
 `service/updater` 给桌面应用做签名的自动更新：取签名的更新清单 → 拒绝比当前（或曾见过的）更旧的版本 → 下载二进制补丁或完整包并校验 → 应用退出后安装 → 新版本没有确认启动成功就回滚。
 
-<!-- go-imports: github.com/tangoui/tango/service/updater -->
+<!-- go-imports: github.com/tangoui/tango/service/updater github.com/tangoui/tango -->
 <!-- go-imports: context -->
 <!-- go-params: app *tango.App, ctx context.Context -->
 <!-- go-params: notesPubKey string, version string, showProgress func(updater.Event) -->

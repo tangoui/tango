@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/biometric"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/biometric log -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/biometric log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: unlock func() -->
 <!-- snippet -->

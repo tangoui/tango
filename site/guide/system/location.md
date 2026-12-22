@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/location"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/location log -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/location log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -30,7 +30,7 @@ go func() { // Android 上必须在 goroutine 里调用 Current
 
 持续跟踪：
 
-<!-- go-imports: github.com/tangoui/tango/sys/location log -->
+<!-- go-imports: github.com/tangoui/tango/sys/location log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: updateMap func(location.Location) -->
 <!-- snippet -->

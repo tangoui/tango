@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/securestore"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/securestore log -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/securestore log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, token string -->
 <!-- go-use: tok -->
 <!-- snippet -->
@@ -30,7 +30,7 @@ _ = securestore.Delete(app, "session") // 不存在也不算错
 
 二进制值：
 
-<!-- go-imports: github.com/tangoui/tango/sys/securestore -->
+<!-- go-imports: github.com/tangoui/tango/sys/securestore github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, key [32]byte -->
 <!-- go-use: b err -->
 <!-- snippet -->

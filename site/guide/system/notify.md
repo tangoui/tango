@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/notify"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/notify log -->
+<!-- go-imports: github.com/tangoui/tango/sys/notify log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, win *tango.Surface -->
 <!-- snippet -->
 ```go
@@ -51,7 +51,7 @@ app.OnReady(func() {
 
 把会话和分屏 id 写入 `Message.Data`，用 `Send` 返回的 id 记录通知。应用内查看该会话后，调用 `RemoveDelivered(app, id)`。应用内统一标为已读时，可调用 `RemoveAllDelivered(app)`。
 
-<!-- go-imports: github.com/tangoui/tango/sys/notify log -->
+<!-- go-imports: github.com/tangoui/tango/sys/notify log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, openSession func(string) -->
 <!-- snippet -->
 ```go

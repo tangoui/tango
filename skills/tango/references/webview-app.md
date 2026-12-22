@@ -31,6 +31,7 @@ On macOS, put the application menu first and add `menu.EditMenu` at the menu bar
 
 macOS dismisses unhandled JavaScript `alert`, `confirm`, and `prompt` dialogs. Other platforms can provide their own default UI. For consistent behavior, use a page dialog or register `Surface.SetWebDialogHandler` before the page calls these functions. For a Go handler, start blocking dialog work outside the callback and reply once. [Public Go API](https://pkg.go.dev/github.com/tangoui/tango#Surface.SetWebDialogHandler)
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/dialog -->
 ```go
 func installScriptDialogs(app *tango.App, s *tango.Surface) error {
 	return s.SetWebDialogHandler(func(req tango.WebDialogRequest, reply func(tango.WebDialogResponse)) {

@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/menu"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, newDoc func(), setWrap func(bool) -->
 <!-- snippet -->
 ```go
@@ -46,7 +46,7 @@ _ = m.Update()
 
 页面元素的右键菜单（`data-tango-menu="row"`）：
 
-<!-- go-imports: github.com/tangoui/tango/sys/menu -->
+<!-- go-imports: github.com/tangoui/tango/sys/menu github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: deleteRow func(string) -->
 <!-- snippet -->

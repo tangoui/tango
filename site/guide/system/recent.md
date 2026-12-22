@@ -13,7 +13,7 @@ import "github.com/tangoui/tango/sys/recent"
 
 记录系统要求应用打开的文件：
 
-<!-- go-imports: github.com/tangoui/tango/sys/recent -->
+<!-- go-imports: github.com/tangoui/tango/sys/recent github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, open func(string) -->
 <!-- snippet -->
 ```go

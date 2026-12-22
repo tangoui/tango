@@ -231,7 +231,7 @@ Go 也可以主动向页面开流：`r.OpenStream(s, "Import.Progress", args...)
 
 同一进程里的 Go 代码（例如[自绘界面](/guide/ui#后台数据与线程)）可以直接用已经注册给页面的服务，不经过 JSON 消息和 base64：
 
-<!-- go-imports: github.com/tangoui/tango/ipc -->
+<!-- go-imports: github.com/tangoui/tango/ipc context -->
 <!-- go-params: ctx context.Context, r *ipc.Router -->
 <!-- go-use: res -->
 <!-- go-use: err -->

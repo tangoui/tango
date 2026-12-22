@@ -26,7 +26,7 @@ s.Show()
 
 多个窗口用不同 key；指定文件路径：
 
-<!-- go-imports: github.com/tangoui/tango/sys/windowstate path/filepath -->
+<!-- go-imports: github.com/tangoui/tango/sys/windowstate path/filepath github.com/tangoui/tango -->
 <!-- go-params: dir string, editor *tango.Surface -->
 <!-- go-params: inspector *tango.Surface -->
 <!-- snippet -->

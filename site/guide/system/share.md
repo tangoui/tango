@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/share"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/share -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/share github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -26,7 +26,7 @@ go func() { // Android 上必须在 goroutine 里调用
 
 分享文件：
 
-<!-- go-imports: github.com/tangoui/tango/sys/share path/filepath -->
+<!-- go-imports: github.com/tangoui/tango/sys/share path/filepath github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, dir string -->
 <!-- go-use: err -->
 <!-- snippet -->

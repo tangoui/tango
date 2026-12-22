@@ -13,11 +13,13 @@ import (
 
 // Explanations for host-level invalidations and external wakeups.
 var invalidateAllowed = map[string]string{
-	"site/guide/ui.md":                 "Describes an explicit host-level change.",
-	"site/en/guide/ui.md":              "Describes an explicit host-level change.",
-	"site/guide/migrate-v1.md":         "Shows an explicit host-level change from Runner.Post.",
-	"site/en/guide/migrate-v1.md":      "Shows an explicit host-level change from Runner.Post.",
-	"site/tools/playground/main_js.go": "Browser host surface requests frames for native host events.",
+	"skills/tango/references/ui-native.md": "Explains the explicit host-level rebuild API.",
+	"skills/tango/references/pitfalls.md":  "Explains the explicit host-level rebuild API.",
+	"site/guide/ui.md":                     "Describes an explicit host-level change.",
+	"site/en/guide/ui.md":                  "Describes an explicit host-level change.",
+	"site/guide/migrate-v1.md":             "Shows an explicit host-level change from Runner.Post.",
+	"site/en/guide/migrate-v1.md":          "Shows an explicit host-level change from Runner.Post.",
+	"site/tools/playground/main_js.go":     "Browser host surface requests frames for native host events.",
 }
 
 var removedPatterns = []struct {

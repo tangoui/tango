@@ -6,6 +6,7 @@ Go imports use the prefix `github.com/tangoui/tango`. Run `go doc` on the listed
 
 Create a window with `app.NewSurface(tango.SurfaceOptions{Title: "Notes", Width: 800, Height: 600, Resizable: true})` in `app.OnReady`. For a native UI window, use `uihost.Open` on that same thread. Use `s.IsVisible()`, `s.Show()`, and `s.Hide()` for visibility. Read `s.Bounds()` for geometry, and register `s.OnMoved(func(x, y int) {})` or `s.OnResized(func(width, height int) {})` to observe changes.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/windowstate -->
 ```go
 func rememberWindow(s *tango.Surface) error {
 	return windowstate.Track(s, "main", nil)
@@ -16,6 +17,7 @@ Import `sys/windowstate`. Use `Hidden: true` in `SurfaceOptions`, attach the tra
 
 For an app that lives in the tray, set `tango.Options.QuitOnLastClose` to a pointer to `false`. macOS already defaults to false. Windows and Linux default to true. Intercept the close button to hide and retain the same window. Give users an explicit Quit action wired to `app.Quit()`.
 
+<!-- go-imports: github.com/tangoui/tango -->
 ```go
 func keepWindowInTray(app *tango.App, s *tango.Surface) {
 	s.OnClose(func() bool {
@@ -35,6 +37,7 @@ Show the same surface from the tray menu. `EventReopen` also brings it back when
 
 Import `sys/menu`. On macOS the first submenu occupies the application-menu slot. Use `m.Role(menu.EditMenu)` at the menu bar level for standard WebView editing shortcuts. On macOS, `menu.Quit` already binds Command-Q. Use that binding once if you add your own Quit item.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/menu -->
 ```go
 func installMenu(app *tango.App, onNew func()) error {
 	m := menu.New()
@@ -47,6 +50,7 @@ func installMenu(app *tango.App, onNew func()) error {
 
 For window-specific menus where supported, the same menu can target a single surface.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/menu -->
 ```go
 func installWindowMenu(app *tango.App, s *tango.Surface, m *menu.Menu) error {
 	return menu.SetSurfaceMenu(app, s, m)
@@ -59,6 +63,7 @@ After an installed item's `SetLabel` or `SetChecked`, call `Update()` on the ins
 
 Import `sys/tray` and `sys/menu`. Embed or load PNG bytes before creating the tray. On macOS a monochrome icon with transparency and `Template: true` adapts to the menu bar appearance. Update the text next to it using `t.SetTitle("24:59")` on macOS.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/menu github.com/tangoui/tango/sys/tray -->
 ```go
 func makeTray(app *tango.App, s *tango.Surface, pngData []byte) error {
 	t, err := tray.New(app, tray.Options{Icon: pngData, Tooltip: "Notes", Template: true})
@@ -76,6 +81,7 @@ func makeTray(app *tango.App, s *tango.Surface, pngData []byte) error {
 
 Import `sys/notify`. Start the permission request from a goroutine after startup. The request may wait for the user's response.
 
+<!-- go-imports: github.com/tangoui/tango github.com/tangoui/tango/sys/notify -->
 ```go
 func notifyFinished(app *tango.App) (bool, error) {
 	ok, err := notify.RequestPermission(app)
@@ -93,6 +99,7 @@ Test macOS notification delivery from an installed `.app`. [Troubleshooting](pit
 
 Import `sys/dialog` and the standard `errors` package. Pass the caller's window as the parent for a window-scoped dialog.
 
+<!-- go-imports: errors github.com/tangoui/tango github.com/tangoui/tango/sys/dialog -->
 ```go
 func chooseFolder(app *tango.App, parent *tango.Surface) ([]string, error) {
 	selected, err := dialog.Open(app, dialog.FileOptions{Parent: parent, PickFolders: true})
@@ -109,6 +116,7 @@ Use `dialog.Save` with `dialog.FileOptions` for a save dialog.
 
 Import `service/paths`. Resolve the app's private data directory with `paths.Data(appID)` and create it before writing. Use `paths.Config(appID)` for settings. Tango has no file-watch API. A file-watching dependency such as `github.com/fsnotify/fsnotify` can watch the directories the user selects.
 
+<!-- go-imports: github.com/tangoui/tango/service/paths os -->
 ```go
 func prepareDataDir(appID string) (string, error) {
 	dir, err := paths.Data(appID)
@@ -129,6 +137,7 @@ func prepareDataDir(appID string) (string, error) {
 
 Import `ipc`. Send a Go event with `r.Emit(surface, "notes:changed", payload)`. For several WebView windows, loop over `app.Surfaces()` and emit to each intended recipient. Drop each closed window with `r.Drop(surface)`.
 
+<!-- go-imports: context github.com/tangoui/tango github.com/tangoui/tango/ipc -->
 ```go
 func callerSurface(ctx context.Context) *tango.Surface {
 	conn, ok := ipc.ConnFrom(ctx)

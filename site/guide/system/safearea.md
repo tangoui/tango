@@ -13,7 +13,7 @@ import "github.com/tangoui/tango/sys/safearea"
 
 在创建 Surface 之前开启同步：
 
-<!-- go-imports: github.com/tangoui/tango/sys/safearea -->
+<!-- go-imports: github.com/tangoui/tango/sys/safearea github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -30,7 +30,7 @@ header {
 
 在 Go 里读取：
 
-<!-- go-imports: github.com/tangoui/tango/sys/safearea log -->
+<!-- go-imports: github.com/tangoui/tango/sys/safearea log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: relayout func(safearea.Insets) -->
 <!-- snippet -->

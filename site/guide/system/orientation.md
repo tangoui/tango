@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/orientation"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/orientation log -->
+<!-- go-imports: github.com/tangoui/tango/sys/orientation log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: layoutWide func() -->
 <!-- snippet -->
@@ -26,7 +26,7 @@ orientation.OnChange(app, func(o orientation.Orientation) {
 
 锁定与解锁：
 
-<!-- go-imports: github.com/tangoui/tango/sys/orientation -->
+<!-- go-imports: github.com/tangoui/tango/sys/orientation github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

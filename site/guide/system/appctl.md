@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/appctl"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-imports: github.com/tangoui/tango/sys/appctl github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -24,7 +24,7 @@ app.OnReady(func() {
 
 先查询再调用，避免在不支持的平台上报错：
 
-<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-imports: github.com/tangoui/tango/sys/appctl github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -37,7 +37,7 @@ if appctl.Supports(app, appctl.CtlBadgeText) {
 
 只做托盘应用（macOS）：
 
-<!-- go-imports: github.com/tangoui/tango/sys/appctl -->
+<!-- go-imports: github.com/tangoui/tango/sys/appctl github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

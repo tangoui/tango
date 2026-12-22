@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/haptics"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/haptics -->
+<!-- go-imports: github.com/tangoui/tango/sys/haptics github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go
@@ -23,7 +23,7 @@ _ = haptics.Play(app, haptics.Selection)
 
 桌面上返回 `ErrUnsupported`，跨平台代码可以忽略这个错误：
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/haptics -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/haptics github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- snippet -->
 ```go

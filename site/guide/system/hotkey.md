@@ -14,7 +14,7 @@ import "github.com/tangoui/tango/sys/hotkey"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/hotkey log -->
+<!-- go-imports: github.com/tangoui/tango/sys/hotkey log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, win *tango.Surface -->
 <!-- snippet -->
 ```go
@@ -31,7 +31,7 @@ defer hk.Unregister()
 
 页面内快捷键：
 
-<!-- go-imports: github.com/tangoui/tango/sys/hotkey -->
+<!-- go-imports: github.com/tangoui/tango/sys/hotkey github.com/tangoui/tango -->
 <!-- go-params: openPalette func(), win *tango.Surface -->
 <!-- go-use: err -->
 <!-- snippet -->

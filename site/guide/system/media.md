@@ -11,7 +11,7 @@ import "github.com/tangoui/tango/sys/media"
 
 ## 用法
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/media os -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/media os github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-params: upload func(string) -->
 <!-- snippet -->
@@ -30,7 +30,7 @@ go func() { // Android 上必须在 goroutine 里调用
 
 拍照：
 
-<!-- go-imports: errors github.com/tangoui/tango/sys/media -->
+<!-- go-imports: errors github.com/tangoui/tango/sys/media github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: path -->
 <!-- snippet -->

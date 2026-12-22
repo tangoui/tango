@@ -71,7 +71,7 @@ app.OnOpenFiles(func(paths []string) { for _, p := range paths { open(p) } })
 
 桌面上第二次启动应用时，通常希望把参数交给已经在运行的那个实例：
 
-<!-- go-imports: github.com/tangoui/tango/sys/single -->
+<!-- go-imports: github.com/tangoui/tango/sys/single github.com/tangoui/tango -->
 <!-- go-params: app *tango.App -->
 <!-- go-use: err -->
 <!-- snippet -->
@@ -88,7 +88,7 @@ if !primary {
 
 `service` 包把长期存在的 Go 值挂到应用生命周期上：实现 `Startup(ctx)` 的在应用就绪后按注册顺序启动，实现 `Shutdown()` 的在退出时逆序关闭。
 
-<!-- go-imports: github.com/tangoui/tango/service -->
+<!-- go-imports: github.com/tangoui/tango/service github.com/tangoui/tango -->
 <!-- go-imports: github.com/tangoui/tango/ipc -->
 <!-- go-params: app *tango.App, r *ipc.Router -->
 <!-- go-params: db, syncer, notes service.Service -->

@@ -9,7 +9,7 @@ import "github.com/tangoui/tango/sys/push"
 
 ## 用法
 
-<!-- go-imports: github.com/tangoui/tango/sys/push log -->
+<!-- go-imports: github.com/tangoui/tango/sys/push log github.com/tangoui/tango -->
 <!-- go-params: app *tango.App, route func(map[string]any) -->
 <!-- go-params: uploadToken func(string) -->
 <!-- snippet -->
