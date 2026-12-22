@@ -57,7 +57,6 @@ var embedFixtures = map[string][]string{
 }
 
 func TestDocGoBlocksCompile(t *testing.T) {
-	checkEnabled(t)
 	root := rootDir(t)
 	dir := t.TempDir()
 	mustWrite(t, filepath.Join(dir, "go.mod"), fmt.Sprintf("module github.com/tangoui/tango/doccheck\n\ngo 1.27\n\nrequire github.com/tangoui/tango v0.0.0\nreplace github.com/tangoui/tango => %q\n", root))

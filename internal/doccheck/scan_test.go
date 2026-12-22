@@ -112,18 +112,6 @@ func bindingAt(source string, re *regexp.Regexp) bool {
 
 var invalidation = regexp.MustCompile(`\.Invalidate\b|\bInvalidate\s*\(\s*\)`)
 
-func TestNoRemovedAPIs(t *testing.T) {
-	checkEnabled(t)
-	checkRemovedAPIs(t)
-}
-
-func checkEnabled(t *testing.T) {
-	t.Helper()
-	if os.Getenv("TANGO_DOCCHECK") != "1" {
-		t.Skip("migration in progress; set TANGO_DOCCHECK=1 to audit")
-	}
-}
-
 func rootDir(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../..")
@@ -182,7 +170,8 @@ func legacyPage(path string) bool {
 	return path == "site/guide/migrate-v1.md" || path == "site/en/guide/migrate-v1.md"
 }
 
-func checkRemovedAPIs(t *testing.T) {
+func TestNoRemovedAPIs(t *testing.T) {
+	seen := map[string]bool{}
 	walkSources(t, func(path string, contents []byte) {
 		legacyLines := make(map[int]bool)
 		if filepath.Ext(path) == ".md" {
@@ -216,11 +205,20 @@ func checkRemovedAPIs(t *testing.T) {
 					t.Errorf("%s:%d\t%s\t%s", path, i+1, pattern.name, strings.TrimSpace(line))
 				}
 			}
-			if invalidation.MatchString(line) && invalidateAllowed[path] == "" {
+			if invalidation.MatchString(line) {
+				seen[path] = true
+				if strings.TrimSpace(invalidateAllowed[path]) != "" {
+					continue
+				}
 				t.Errorf("%s:%d\tInvalidate\t%s", path, i+1, strings.TrimSpace(line))
 			}
 		}
 	})
+	for path := range invalidateAllowed {
+		if !seen[path] {
+			t.Errorf("%s: unused host redraw exemption", path)
+		}
+	}
 }
 
 func TestRemovedBindingPatterns(t *testing.T) {
