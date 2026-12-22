@@ -123,7 +123,7 @@ func cmpJoin(c *Context, n *node) {
 		}
 		orig := t.paint
 		origs[i] = orig
-		t.paint = func(l *paint.List, r geom.Rect) {
+		t.registerScrollPainterIf("compact.join", scrollPaintRegistered(t, false, true) && !verticalScrollPaint(t), func(l *paint.List, r geom.Rect) {
 			// left / right are the joined inline sides (previous / next
 			// child); in RTL the previous child is on the right.
 			pl, pr := left, right
@@ -131,7 +131,7 @@ func cmpJoin(c *Context, n *node) {
 				pl, pr = right, left
 			}
 			cmpPaint(l, r, orig, pl, pr)
-		}
+		})
 	}
 	// Raise the joined edges of the hovered / focused child above its
 	// neighbours (their borders share a pixel column).

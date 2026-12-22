@@ -317,7 +317,7 @@ func (b *BadgeW) showStatus() {
 	if processing && !c.still() {
 		c.animating = true
 	}
-	n.paint = func(l *paint.List, r geom.Rect) {
+	draw := func(l *paint.List, r geom.Rect, phase float32) {
 		l.Transform(geom.Translate(r.X, r.Y))
 		defer l.Pop()
 		r.X, r.Y = 0, 0
@@ -338,8 +338,8 @@ func (b *BadgeW) showStatus() {
 		sp := c.inline(r)
 		cx, cy := sp.X(0, sz)+sz/2, r.Y+r.H/2
 		l.Path(paint.NewPath().Circle(cx, cy, sz/2), col)
-		if processing && !c.still() {
-			t := float32(c.Now().UnixMilli()%1200) / 1200
+		if phase >= 0 {
+			t := phase
 			// Ripple: a ring growing from the dot and fading out.
 			rr := sz/2 + sz/2*float32(EaseOut(float64(t)))
 			l.StrokePath(paint.NewPath().Circle(cx, cy, rr), paint.StrokeStyle{Width: 1}, theme.Fade(col, float64(1-t)))
@@ -348,6 +348,11 @@ func (b *BadgeW) showStatus() {
 			lay := text.Shape(b.label, st, c.textOpts(text.Options{NoWrap: true}))
 			l.Glyphs(geom.Pt(sp.X(sz+8, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, tk.StatusTextColor)
 		}
+	}
+	if processing && !c.still() {
+		n.paint = func(l *paint.List, r geom.Rect) { draw(l, r, float32(c.Now().UnixMilli()%1200)/1200) }
+	} else {
+		n.registerScrollPainter("BadgeW.status", func(l *paint.List, r geom.Rect) { draw(l, r, -1) })
 	}
 }
 

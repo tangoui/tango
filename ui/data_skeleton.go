@@ -227,7 +227,7 @@ func skelBlock(c *Context, active bool, w, h float32, round, circle bool, opts .
 		}
 		return geom.Size{W: 0, H: h}
 	}
-	b.n.paint = func(l *paint.List, r geom.Rect) {
+	b.n.registerScrollPainterIf("skeleton.block", !active, func(l *paint.List, r geom.Rect) {
 		if b.widthPct > 0 {
 			// Partial-width bars start at the inline start.
 			w := r.W * b.widthPct
@@ -241,7 +241,7 @@ func skelBlock(c *Context, active bool, w, h float32, round, circle bool, opts .
 			rad = geom.Rad(min(r.W, r.H) / 2)
 		}
 		skelPaint(c, l, r, rad, active)
-	}
+	})
 	return b
 }
 
@@ -323,12 +323,12 @@ func SkeletonAvatar(c *Context, size float32, square, active bool) {
 func SkeletonImage(c *Context, w, h float32, active bool) {
 	b := skelBlock(c, active, w, h, false, false)
 	prev := b.n.paint
-	b.n.paint = func(l *paint.List, r geom.Rect) {
+	b.n.registerScrollPainterIf("skeleton.image", !active, func(l *paint.List, r geom.Rect) {
 		prev(l, r)
 		s := min(r.W, r.H) * 0.4
 		col := skelToken(c).IconColor
 		icon.Draw(l, icon.Picture, geom.Rect{X: r.X + (r.W-s)/2, Y: r.Y + (r.H-s)/2, W: s, H: s}, col, 0)
-	}
+	})
 }
 
 // ---------------------------------------------------------------------------
