@@ -626,3 +626,5 @@ var (
 )
 
 func (d *Device) MaxRetainedBytes() int64 { return 256 << 20 }
+
+func (*Device) RoundedLayerClip() bool { return true }
