@@ -151,6 +151,10 @@ func selectFrameTok(th *theme.Theme) frameTok {
 	ft := inputFrameTok(th)
 	k := &th.Components.Select
 	ft.bg, ft.hoverBg, ft.activeBg = k.SelectorBg, k.SelectorBg, k.SelectorBg
+	if th.Flavor == theme.StyleArco {
+		// Filled selectors share the Arco input's hover and focus surfaces.
+		ft.hoverBg, ft.activeBg = th.FillSecondary, th.BgContainer
+	}
 	ft.hoverBorder, ft.activeBorder, ft.outline = k.HoverBorderColor, k.ActiveBorderColor, k.ActiveOutlineColor
 	return ft
 }

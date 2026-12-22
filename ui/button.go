@@ -456,6 +456,11 @@ func (b *ButtonW) look() btnLook {
 	if !ok {
 		return b.lookPalette()
 	}
+	// Arco's implicit variant is secondary. The appearance API can
+	// still explicitly request an outline.
+	if b.th.Flavor == theme.StyleArco && v == VariantDefault && b.color == "" && b.appear == "" && !b.ghost {
+		v = VariantSecondary
+	}
 	return b.lookFor(v, danger)
 }
 
@@ -479,6 +484,9 @@ func (b *ButtonW) lookFor(variant ButtonVariant, danger bool) btnLook {
 	}
 	if th.Flavor == theme.StyleShadcn {
 		return b.lookShadcn(variant, danger, pal, hover)
+	}
+	if th.Flavor == theme.StyleArco {
+		return b.lookArco(variant, danger, pal, mix)
 	}
 	if variant == VariantSecondary {
 		if b.isDisabled() {
@@ -627,9 +635,68 @@ func (b *ButtonW) lookShadcn(variant ButtonVariant, danger bool, pal theme.Palet
 	return lk
 }
 
+// lookArco handles the native button appearances. The gray secondary and
+// dashed buttons share the same interaction fills, with a dashed border
+// only on the latter. The outline and text appearances use the brand ink.
+func (b *ButtonW) lookArco(v ButtonVariant, danger bool, pal theme.Palette, mix func(theme.Color, theme.Color, theme.Color) theme.Color) btnLook {
+	th, tk := b.th, b.tk
+	lk := btnLook{fg: pal.Base}
+	switch v {
+	case VariantPrimary:
+		lk.bg, lk.fg = mix(pal.Base, pal.Hover, pal.Active), tk.PrimaryColor
+		if danger {
+			lk.bg, lk.fg = mix(tk.DangerBg, pal.Hover, pal.Active), tk.DangerColor
+		}
+		if b.isDisabled() {
+			lk.bg = pal.Border
+		}
+		if b.ghost {
+			lk.border, lk.fg, lk.bg = lk.bg, lk.bg, theme.Transparent
+		}
+	case VariantSecondary, VariantDashed:
+		lk.fg = tk.SecondaryColor
+		lk.bg = mix(tk.SecondaryBg, tk.SecondaryHoverBg, th.Fill)
+		if danger {
+			lk.fg, lk.bg = pal.Base, mix(pal.Bg, pal.BgHover, pal.Border)
+		}
+		if b.isDisabled() {
+			lk.fg, lk.bg = th.TextDisabled, th.FillQuaternary
+			if th.Dark {
+				lk.bg = tk.SecondaryBg
+			}
+		}
+		if v == VariantDashed {
+			lk.dashed = true
+			lk.border = mix(th.Border, th.BorderHover, th.TextTertiary)
+			if b.isDisabled() {
+				lk.bg = th.FillTertiary
+			}
+		}
+	case VariantText, VariantLink:
+		if b.isDisabled() {
+			lk.fg = pal.Border
+		} else if v == VariantLink {
+			lk.fg = mix(pal.Base, pal.Hover, pal.Active)
+		} else {
+			lk.bg = mix(theme.Transparent, tk.TextHoverBg, th.BgTextActive)
+		}
+	default:
+		lk.border = mix(tk.DefaultBorderColor, tk.DefaultHoverBorderColor, pal.Active)
+		lk.fg = mix(tk.DefaultColor, tk.DefaultHoverColor, pal.Active)
+		if danger {
+			lk.border = mix(pal.Base, pal.Hover, pal.Active)
+			lk.fg = lk.border
+		}
+		if b.isDisabled() {
+			lk.border, lk.fg = pal.Border, pal.Border
+		}
+	}
+	return lk
+}
+
 func (b *ButtonW) radius(r geom.Rect) geom.Radii {
 	radius := controlRadiusOf(b.th, b.size)
-	if b.size == Small && b.tk.RadiusSM > 0 {
+	if (b.size == Small || b.th.Flavor == theme.StyleArco) && b.tk.RadiusSM > 0 {
 		radius = b.tk.RadiusSM
 	}
 	if b.size == Large && b.tk.RadiusLG > 0 {

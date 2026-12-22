@@ -73,6 +73,16 @@ func (c *Context) paintFrameWith(l *paint.List, r geom.Rect, rad geom.Radii, id 
 		border, hoverC, focusC = th.Warning.Base, th.Warning.Hover, th.Warning.Base
 		outline = ft.warnOutline
 	}
+	if th.Flavor == theme.StyleArco {
+		// Arco fills validation states and draws their border on focus.
+		border, hoverC = theme.Transparent, theme.Transparent
+		switch fs.status {
+		case "error":
+			bg, ft.hoverBg = th.Error.Bg, th.Error.BgHover
+		case "warning":
+			bg, ft.hoverBg = th.Warning.Bg, th.Warning.BgHover
+		}
+	}
 	faded := false
 	if th.Flavor == theme.StyleShadcn {
 		// new-york: disabled fades the whole field to 50% (without its
