@@ -88,12 +88,14 @@ pkg github.com/tangoui/tango/ui/theme, const SpinCircular SpinIndicator = 1
 pkg github.com/tangoui/tango/ui/theme, const SpinDots SpinIndicator = 0
 pkg github.com/tangoui/tango/ui/theme, const SpinIcon SpinIndicator = 2
 pkg github.com/tangoui/tango/ui/theme, const StyleAnt Flavor = 0
+pkg github.com/tangoui/tango/ui/theme, const StyleArco Flavor = 3
 pkg github.com/tangoui/tango/ui/theme, const StyleElement Flavor = 1
 pkg github.com/tangoui/tango/ui/theme, const StyleShadcn Flavor = 2
 pkg github.com/tangoui/tango/ui/theme, func AntDesign(...Option) *Theme
 pkg github.com/tangoui/tango/ui/theme, func AntIcons() *ui/icon.Style
 pkg github.com/tangoui/tango/ui/theme, func AntPalette(Color, bool, Color) Palette
 pkg github.com/tangoui/tango/ui/theme, func AntShades(Color, bool, Color) [10]Color
+pkg github.com/tangoui/tango/ui/theme, func Arco(...Option) *Theme
 pkg github.com/tangoui/tango/ui/theme, func BuiltinThemes() []*Theme
 pkg github.com/tangoui/tango/ui/theme, func CSSRule(string, map[string]string) string
 pkg github.com/tangoui/tango/ui/theme, func CheckContrast(*Theme) []ContrastCheck

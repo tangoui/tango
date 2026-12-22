@@ -14,6 +14,7 @@ import (
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
+	"github.com/tangoui/tango/ui/theme"
 )
 
 var visualRebuildDebt = map[string]string{}
@@ -152,6 +153,28 @@ func drawingOps(list *paint.List) []paint.Op {
 }
 
 func TestVisualFramesMatchFullRebuild(t *testing.T) {
+	checkVisualFramesMatchFullRebuild(t, nil, false)
+}
+
+func TestArcoVisualFramesMatchFullRebuild(t *testing.T) {
+	for _, mode := range []struct {
+		name  string
+		theme *theme.Theme
+		rtl   bool
+	}{
+		{"light", theme.Arco(), false},
+		{"dark", theme.Arco(theme.Dark()), false},
+		{"light-compact-rtl", theme.Arco(theme.Compact()), true},
+		{"dark-compact-rtl", theme.Arco(theme.Dark(), theme.Compact()), true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			checkVisualFramesMatchFullRebuild(t, mode.theme, mode.rtl)
+		})
+	}
+}
+
+func checkVisualFramesMatchFullRebuild(t *testing.T, th *theme.Theme, rtl bool) {
+	t.Helper()
 	for _, p := range gallery.Pages() {
 		if gallery.IsVariant(p) {
 			continue
@@ -159,7 +182,11 @@ func TestVisualFramesMatchFullRebuild(t *testing.T) {
 		t.Run(p.Name, func(t *testing.T) {
 			dash, ov = newDash(), newOverlayState()
 			prepareCodeEditorHighlighting(t, p.Name)
-			d := ui.NewDriver(p.Render, ui.DriverOptions{Width: 1440, Height: 900})
+			render := p.Render
+			if rtl {
+				render = rtlPage(render)
+			}
+			d := ui.NewDriver(render, ui.DriverOptions{Width: 1440, Height: 900, Theme: th})
 			defer d.Runner().Close()
 			for range 3 {
 				d.Frame()

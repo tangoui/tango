@@ -23,7 +23,7 @@ func TestHomeThemeSwitch(t *testing.T) {
 	for _, step := range []struct {
 		label string
 		want  theme.Flavor
-	}{{"shadcn/ui", theme.StyleShadcn}, {"Element Plus", theme.Element}, {"shadcn/ui", theme.StyleShadcn}} {
+	}{{"shadcn/ui", theme.StyleShadcn}, {"Element Plus", theme.Element}, {"shadcn/ui", theme.StyleShadcn}, {"Arco Design", theme.StyleArco}} {
 		if err := d.ClickLabel(step.label); err != nil {
 			t.Fatal(err)
 		}

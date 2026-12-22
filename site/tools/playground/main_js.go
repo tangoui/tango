@@ -97,6 +97,8 @@ func selectedTheme(name string, dark bool) *theme.Theme {
 	switch name {
 	case "element":
 		return theme.ElementPlus(opts...)
+	case "arco":
+		return theme.Arco(opts...)
 	case "shadcn":
 		if dark {
 			return theme.Shadcn(theme.Dark())

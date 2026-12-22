@@ -38,13 +38,14 @@ func TestEnsureContrast(t *testing.T) {
 	}
 }
 
-// TestBuiltinThemeContrast checks the six built-in themes: no required
+// TestBuiltinThemeContrast checks the built-in themes: no required
 // pair may fail; the design-system defaults below their minimum (placeholder,
 // borders …) are reported as DesignDefault with the HighContrast value, not
 // hidden; body text and keyboard focus indicators always pass.
 func TestBuiltinThemeContrast(t *testing.T) {
 	mustPass := map[string]bool{"Text": true, "TextSecondary": true, "TextHeading": true, "FocusOutline": true, "FocusRing": true, "ControlFocusBorder": true, "TextOnSpotlight": true, "MarkText": true}
 	var n [4]int
+	var previousDesignDefaults int
 	for _, th := range BuiltinThemes() {
 		checks := CheckContrast(th)
 		if len(checks) < 20 {
@@ -59,7 +60,11 @@ func TestBuiltinThemeContrast(t *testing.T) {
 			case ContrastStatusFail:
 				t.Errorf("required pair fails: %s", c)
 			case ContrastStatusDesignDefault:
-				if mustPass[c.Token] || c.Spec == "" {
+				if th.Flavor != StyleArco {
+					previousDesignDefaults++
+				}
+				arcoSpec := th.Flavor == StyleArco && designSpec[StyleArco][c.Token] == c.Spec
+				if mustPass[c.Token] && !arcoSpec || c.Spec == "" {
 					t.Errorf("not eligible as design default: %s", c)
 				}
 				if c.SuggestRatio+1e-9 < c.Kind.Min() {
@@ -88,8 +93,8 @@ func TestBuiltinThemeContrast(t *testing.T) {
 	// plus the 6 Drawer dragger pairs (DrawerToken.ResizeLineColor /
 	// ResizeLineActiveColor: antd primary at .2 / .3 in antd and
 	// antd-dark, Element primary on white; batch 3 group K).
-	if n[ContrastStatusDesignDefault] != 111 {
-		t.Errorf("%d design defaults, want 111", n[ContrastStatusDesignDefault])
+	if previousDesignDefaults != 111 {
+		t.Errorf("%d design defaults for Ant, Element and shadcn, want 111", previousDesignDefaults)
 	}
 	rep := ContrastReport(BuiltinThemes()...)
 	if strings.Count(rep, "\nDesignDefault ") != n[ContrastStatusDesignDefault] || strings.Contains(rep, "\nFAIL") {

@@ -1,8 +1,7 @@
 // Package theme defines the design tokens of the Tango self-drawn UI.
 //
-// Three token sets are provided: AntDesign (default, Ant Design v5 / Pro),
-// ElementPlus and Shadcn (shadcn/ui, with its base colors, radius and brand
-// color options). All expose the same Theme struct so every component reads
+// Four token sets are provided: AntDesign (default), ElementPlus, Shadcn
+// and Arco. All expose the same Theme struct so every component reads
 // a single vocabulary. Visual recipes that differ between the systems (focus
 // rings, input halos, button weight and padding, switch geometry, popup
 // borders, card shadows, line heights) are tokens too; Flavor is left for
@@ -37,22 +36,26 @@ const (
 	// express (segmented tabs, Sonner toasts); colors, focus rings, heights
 	// and shadows come from tokens.
 	StyleShadcn
+	// StyleArco is the Arco Design look (Arco constructor).
+	StyleArco
 )
 
-// Style aliases name the three design systems uniformly
+// Style aliases name the design systems uniformly
 // (th.Flavor == theme.StyleShadcn reads like th.Style).
 const (
 	StyleAnt     = Ant
 	StyleElement = Element
 )
 
-// String returns "antd", "element-plus" or "shadcn".
+// String returns "antd", "element-plus", "shadcn" or "arco".
 func (f Flavor) String() string {
 	switch f {
 	case Element:
 		return "element-plus"
 	case StyleShadcn:
 		return "shadcn"
+	case StyleArco:
+		return "arco"
 	}
 	return "antd"
 }
@@ -339,6 +342,7 @@ type Theme struct {
 	Components      Components
 	comp            *compState // overrides and per-component Alias themes (For)
 	elementControls bool
+	arcoPrimary     *Color
 }
 
 // Option tweaks a theme while it is being constructed.

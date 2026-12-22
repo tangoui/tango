@@ -194,8 +194,7 @@ func (p *ConfigProviderW) Theme(th *theme.Theme) *ConfigProviderW { p.th = th; r
 // direction follows the Locale, then SetDefaultDirection.
 func (p *ConfigProviderW) Direction(d Direction) *ConfigProviderW { p.cfg.dir = d; return p }
 
-// Flavor switches the design language (theme.Ant / theme.Element /
-// theme.StyleShadcn) keeping
+// Flavor switches the design language keeping
 // dark mode and primary color settings of this provider.
 func (p *ConfigProviderW) Flavor(f theme.Flavor) *ConfigProviderW { p.flavor = &f; return p }
 
@@ -344,6 +343,8 @@ func (p *ConfigProviderW) resolveTheme(key ID) *theme.Theme {
 	switch k.flavor {
 	case theme.Element:
 		cache.th = theme.ElementPlus(opts...)
+	case theme.StyleArco:
+		cache.th = theme.Arco(opts...)
 	case theme.StyleShadcn:
 		// Keep the base color and radius of a shadcn theme being toggled.
 		sopt := theme.ShadcnOptions{}

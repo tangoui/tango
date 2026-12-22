@@ -254,6 +254,21 @@ var designSpec = map[Flavor]map[string]string{
 		"Primary":         "--primary",
 		"SwitchHandleOff": "--background thumb on --input (switch unchecked)",
 	},
+	StyleArco: {
+		"TextTertiary":    "--color-text-3",
+		"TextQuaternary":  "--color-text-4 (muted text or placeholder fallback)",
+		"TextLink":        "--link-6",
+		"TextOnPrimary":   "--color-white on --primary-6",
+		"TextOnSolid":     "--color-white on --danger-6",
+		"Error":           "--danger-6",
+		"Border":          "--color-border-2",
+		"SwitchOffBg":     "--color-fill-4 (switch-color-bg_off)",
+		"SwitchHandleOff": "--color-bg-white on --color-fill-4 (switch-color-dot-bg)",
+		"RateStar":        "--gold-6 (rate-color-bg_active)",
+		"RateStarEmpty":   "--color-fill-3 (rate-color-bg_default)",
+		"FocusOutline":    "--primary-3 (btn-primary-color-box-shadow)",
+		"FocusRing":       "--primary-3 (btn-primary-color-box-shadow)",
+	},
 }
 
 // referenceTheme is the stock theme of t's design system (same base color
@@ -272,6 +287,8 @@ func referenceTheme(t *Theme) *Theme {
 			o.Base = t.Shadcn.Options.Base
 		}
 		return Shadcn(o)
+	case StyleArco:
+		return Arco(opts...)
 	}
 	return AntDesign(opts...)
 }
@@ -441,10 +458,9 @@ func ContrastReport(themes ...*Theme) string {
 	return strings.Join(lines, "\n")
 }
 
-// BuiltinThemes returns the six built-in themes checked by the contrast
-// tests: Ant Design, Element Plus and shadcn/ui, light and dark.
+// BuiltinThemes returns the light and dark variants of every built-in theme.
 func BuiltinThemes() []*Theme {
-	return []*Theme{AntDesign(), AntDesign(Dark()), ElementPlus(), ElementPlus(Dark()), Shadcn(), Shadcn(Dark())}
+	return []*Theme{AntDesign(), AntDesign(Dark()), ElementPlus(), ElementPlus(Dark()), Shadcn(), Shadcn(Dark()), Arco(), Arco(Dark())}
 }
 
 // EnsureContrast returns fg, or the smallest step (10% increments) from fg

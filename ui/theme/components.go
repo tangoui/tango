@@ -662,6 +662,8 @@ func (t *Theme) flavorPalette(c Color) Palette {
 			bg = t.Shadcn.Background
 		}
 		return shadcnPalette(c, bg, t.Dark)
+	case StyleArco:
+		return arcoPalette(c, t.Dark)
 	}
 	return AntPalette(c, t.Dark, bgDark)
 }
@@ -692,6 +694,8 @@ func (t *Theme) stockTheme(primary *Color) *Theme {
 			o.Primary = *primary
 		}
 		return shadcnCore(o, false, Components{})
+	case StyleArco:
+		return arcoCore(collect(opts), false)
 	}
 	return antDesignCore(collect(opts), false)
 }
@@ -745,6 +749,9 @@ func (t *Theme) adoptPrimary(c Color) {
 // dark algorithm blends it onto the page (85%), so the seed is recovered
 // by inverting the blend and checking the neighbors of the estimate.
 func (t *Theme) primarySeed() *Color {
+	if t.Flavor == StyleArco {
+		return t.arcoPrimary
+	}
 	if t.Flavor == StyleShadcn {
 		if t.Shadcn != nil && t.Shadcn.Options.Primary.A > 0 {
 			p := t.Shadcn.Options.Primary

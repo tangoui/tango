@@ -32,7 +32,7 @@ var (
 	audit  = flag.Bool("audit", false, "run the accessibility audit (every page in the antd, element and shadcn styles) instead of rendering PNGs")
 	dirs   = flag.String("dir", "ltr", "direction passes: ltr, rtl (each shot under ConfigProvider.Direction(RTL), written as <name>-rtl.png), both")
 	mirror = flag.Bool("mirror-check", false, "render every page left to right and right to left and report nodes that do not mirror (ui.Driver.MirrorCheck) instead of rendering PNGs")
-	themes = flag.String("theme", "antd", "theme passes: antd (Ant Design + per-page Element/dark variants), antd-dark (every page as <Name>-antd-dark), element (every page as <Name>-element and <Name>-element-dark), shadcn (every page as <Name>-shadcn and <Name>-shadcn-dark), hc (dashboard, Form, Switch and Checkbox pages of every style, default and HighContrast, under hc/), all")
+	themes = flag.String("theme", "antd", "theme passes: antd, antd-dark, element, shadcn, arco (each page in both light and dark), hc, all")
 )
 
 // themePass is one extra rendering of every page with a whole theme.
@@ -53,6 +53,11 @@ var elementPasses = []themePass{
 
 var antDarkPasses = []themePass{
 	{"-antd-dark", func() *theme.Theme { return theme.AntDesign(theme.Dark()) }},
+}
+
+var arcoPasses = []themePass{
+	{"-arco", func() *theme.Theme { return theme.Arco() }},
+	{"-arco-dark", func() *theme.Theme { return theme.Arco(theme.Dark()) }},
 }
 
 func main() {
@@ -162,6 +167,8 @@ func run() error {
 		return runAnt()
 	case "shadcn":
 		return runPasses(shadcnPasses)
+	case "arco":
+		return runPasses(arcoPasses)
 	case "element":
 		return runPasses(elementPasses)
 	case "antd-dark":
@@ -172,14 +179,14 @@ func run() error {
 		if err := runAnt(); err != nil {
 			return err
 		}
-		for _, ps := range [][]themePass{antDarkPasses, elementPasses, shadcnPasses} {
+		for _, ps := range [][]themePass{antDarkPasses, elementPasses, shadcnPasses, arcoPasses} {
 			if err := runPasses(ps); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return fmt.Errorf("unknown -theme %q (antd, antd-dark, element, shadcn, hc, all)", *themes)
+	return fmt.Errorf("unknown -theme %q (antd, antd-dark, element, shadcn, arco, hc, all)", *themes)
 }
 
 func want(n string) bool {

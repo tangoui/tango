@@ -17,7 +17,12 @@ var (
 	homeDark  = ui.NewSignal[*bool](nil)
 )
 
-var homeStyles = []ui.Option{{Label: "Ant Design", Value: "antd"}, {Label: "Element Plus", Value: "element-plus"}, {Label: "shadcn/ui", Value: "shadcn"}}
+var homeStyles = []ui.Option{
+	{Label: "Ant Design", Value: "antd"},
+	{Label: "Element Plus", Value: "element-plus"},
+	{Label: "shadcn/ui", Value: "shadcn"},
+	{Label: "Arco Design", Value: "arco"},
+}
 
 func flavorOf(s string) theme.Flavor {
 	switch s {
@@ -25,6 +30,8 @@ func flavorOf(s string) theme.Flavor {
 		return theme.Element
 	case "shadcn":
 		return theme.StyleShadcn
+	case "arco":
+		return theme.StyleArco
 	}
 	return theme.Ant
 }
@@ -83,8 +90,7 @@ func Find(name string) (Page, bool) {
 // Home is the gallery's start page: a side menu listing every component by
 // group and, on the right, either the catalog (sel is "") or the selected
 // demo page. Clicking a component in the menu or the catalog opens it.
-// The catalog header switches the design system (Ant Design, Element Plus,
-// shadcn/ui) and dark mode for the whole gallery.
+// The catalog header switches the design system and dark mode for the whole gallery.
 func Home(c *ui.Context, sel *ui.Signal[string]) {
 	style, dark := homeStyle.Get(c), homeDark.Get(c)
 	if style == "" && dark == nil {
