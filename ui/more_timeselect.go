@@ -75,7 +75,7 @@ func TimeSelect(c *Context, val *Signal[string]) *TimeSelectW {
 	dtPlaceDefault(c, "TimeSelect", &w.place)
 	w.n.ln.NoStretch = true
 	w.n.ownKeys = true
-	w.n.paint = w.paint
+	w.n.registerScrollPainter("TimeSelectW.paint", w.paint)
 	w.st = state[moreTimeSelState](c, w.n.id, nil)
 	w.ia = c.interact(w.n, true, input.CursorPointer)
 	w.n.setRole(a11y.RoleCombobox).setState(a11y.Expandable | a11y.HasPopup).fill(w)
