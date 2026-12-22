@@ -1032,13 +1032,13 @@ func (f *tblFrame) dragHandle(r tblRow, pos int) {
 	if ia.PressedNow {
 		st.drag = tblDrag{on: true, id: n.id, from: r.data, fromPos: pos}
 	}
-	n.paint = func(l *paint.List, rr geom.Rect) {
+	n.registerScrollPainter("tblFrame.dragHandle.func1", func(l *paint.List, rr geom.Rect) {
 		col := th.TextTertiary
 		if ia.Hovered() {
 			col = th.Text
 		}
 		icon.Draw(l, icon.Holder, rr.Inset(geom.All(2)), col, 0)
-	}
+	})
 }
 
 // dragTarget is the row position under the pointer while dragging.
@@ -1265,7 +1265,7 @@ func (f *tblFrame) summaryBar() {
 					n.ln.Absolute = true
 					n.ln.Pos = flexbox.Pos{Left: f.cx(li) - f.sx, Top: 0, Right: layout.Unset, Bottom: layout.Unset}
 					n.ln.Width, n.ln.Height = lf.w, f.rh
-					n.paint = func(l *paint.List, rr geom.Rect) {
+					n.registerScrollPainter("tblFrame.summaryBar.func1.func1", func(l *paint.List, rr geom.Rect) {
 						// Opaque: fixed cells cover the scrolled ones.
 						l.Fill(rr, geom.Radii{}, f.tk.FooterBg)
 						l.Fill(geom.Rect{X: rr.X, Y: rr.Bottom() - 1, W: rr.W, H: 1}, geom.Radii{}, f.spl)
@@ -1274,7 +1274,7 @@ func (f *tblFrame) summaryBar() {
 						}
 						tc := f.tk.FooterColor
 						f.drawText(l, v, rr.X+f.ph, rr.Y, rr.W-2*f.ph, rr.H, align, f.font(themeWeight(f.tk.FooterFontWeight)), tc)
-					}
+					})
 				}
 			}
 		})

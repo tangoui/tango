@@ -52,3 +52,9 @@ func (n *node) registerScrollOver(name string, fn PaintFunc) {
 	n.noteScrollPainter(1, name)
 	n.over = registeredScrollPaint(fn).draw
 }
+
+// These table painters align glyphs to the absolute horizontal pixel grid.
+func verticalScrollPaint(n *node) bool {
+	_, cell := n.paintKey.(tableCellPaintKey)
+	return cell || n.kind == "th" || n.kind == "tf"
+}

@@ -160,7 +160,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 	// tr:not(:last-child) > th[colspan], EP th.is-leaf).
 	bottomEdge := t.bordered || hd.row+hd.rows == f.depth
 	split := tk.HeaderSplitColor.A > 0 && !t.bordered && !special && hd.first == hd.last && !f.lastInHeadRow(hd)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("tblFrame.headCell.func1", func(l *paint.List, r geom.Rect) {
 		bg := f.headerBg()
 		l.Fill(r, rad, bg)
 		sortBg := theme.Color{}
@@ -243,7 +243,7 @@ func (f *tblFrame) headCell(hd *tblHead) {
 			}
 			tblDrawSorter(th, tk, l, s.Rect(so, r.Y+(r.H-16)/2, w, 16), order, ia.Hovered())
 		}
-	}
+	})
 	c.inlineBody(n, func() {
 		switch {
 		case hd.kind == tkSelect && !t.single && !t.hideAll:
@@ -315,7 +315,7 @@ func (f *tblFrame) filterTrigger(col *TableColumn, cellW, cellH float32, active 
 		c.touch()
 	}
 	n.setRole(a11y.RoleButton).setName(c.Locale().Table.Filter).setState(a11y.Expandable|a11y.HasPopup).stateIf(open, a11y.Expanded)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("tblFrame.filterTrigger.func1", func(l *paint.List, r geom.Rect) {
 		if ia.FocusVisible() {
 			l.Stroke(r, geom.Rad(th.RadiusSM), 2, th.Primary.Base)
 		}
@@ -337,7 +337,7 @@ func (f *tblFrame) filterTrigger(col *TableColumn, cellW, cellH float32, active 
 		}
 		sz := tk.FilterIconSize
 		icon.Draw(l, ic, geom.Rect{X: r.X + (r.W-sz)/2, Y: r.Y + (r.H-sz)/2, W: sz, H: sz}, col, 0)
-	}
+	})
 	if open {
 		f.filterDropdown(col, n.id)
 	}

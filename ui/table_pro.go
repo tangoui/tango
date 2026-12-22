@@ -862,7 +862,7 @@ func (p *ProTableW[T]) toolIcon(tip string, ic *icon.Icon, on, popup bool) (bool
 	}
 	n.ln.Width, n.ln.Height = 28, 28
 	ia := c.interact(n, true, input.CursorPointer)
-	n.paint = func(l *paint.List, r geom.Rect) {
+	n.registerScrollPainter("ProTableW.toolIcon.func1", func(l *paint.List, r geom.Rect) {
 		col := th.Text
 		if ia.Hovered() || on || ia.FocusVisible() {
 			l.Fill(r, geom.Rad(th.RadiusSM), th.FillSecondary)
@@ -872,7 +872,7 @@ func (p *ProTableW[T]) toolIcon(tip string, ic *icon.Icon, on, popup bool) (bool
 		}
 		ir := geom.Rect{X: r.X + 6, Y: r.Y + 6, W: 16, H: 16}
 		icon.Draw(l, ic, ir, col, 0)
-	}
+	})
 	if !on {
 		tf := &tblFrame{c: c, th: th, el: th.Flavor == theme.Element}
 		tf.hoverTip(n, ia, tip)

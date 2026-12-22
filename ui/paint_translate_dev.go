@@ -82,7 +82,7 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 	rng := rand.New(rand.NewPCG(uint64(n.id), uint64(phase)))
 	for _, frac := range []float32{0, 0.5} {
 		dx, dy := float32(1+rng.IntN(8))+frac, float32(1+rng.IntN(8))+frac
-		if _, cell := n.paintKey.(tableCellPaintKey); cell {
+		if verticalScrollPaint(n) {
 			dx = 0 // Table glyph origins snap horizontally.
 		}
 		moved := record(origin.Offset(dx, dy))

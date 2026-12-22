@@ -259,7 +259,7 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 		return false
 	}
 	delta := layer.Offset.Sub(prev.Offset)
-	if _, cell := n.paintKey.(tableCellPaintKey); cell && delta.X != 0 {
+	if delta.X != 0 && verticalScrollPaint(n) {
 		// Table glyph origins round their absolute horizontal position.
 		return false
 	}
