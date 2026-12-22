@@ -85,8 +85,9 @@ func sameTranslatedCommands(base, moved []paint.Op, dx, dy float32) bool {
 	if len(base) != len(moved) {
 		return false
 	}
+	var shift scrollPaintTranslation
 	for i, op := range base {
-		if !paintstate.EqualOp(paintstate.TranslateOp(op, dx, dy), moved[i]) {
+		if !paintstate.EqualOp(shift.command(op, dx, dy), moved[i]) {
 			return false
 		}
 	}

@@ -287,8 +287,9 @@ func (c *Context) reuseTranslatedPaint(n *node, l *paint.List, r geom.Rect, over
 	if !registered {
 		return false
 	}
+	var shift scrollPaintTranslation
 	for _, op := range c.fp.prevOps[lo:hi] {
-		l.Add(paintstate.TranslateOp(op, delta.X, delta.Y).(paint.Op))
+		l.Add(shift.command(op, delta.X, delta.Y))
 	}
 	return true
 }
@@ -575,4 +576,29 @@ func appendExposed(dst []geom.Rect, view, previous geom.Rect) []geom.Rect {
 		}
 	}
 	return dst
+}
+
+// Icons and check marks carry their own local geometry. Move the outer
+// transform once and leave its operands in that coordinate space.
+type scrollPaintTranslation struct {
+	localDepth int
+}
+
+func (s *scrollPaintTranslation) command(op paint.Op, dx, dy float32) paint.Op {
+	if s.localDepth != 0 {
+		switch op.(type) {
+		case paint.PushClip, paint.PushTransform, paint.PushOpacity:
+			s.localDepth++
+		case paint.Pop:
+			s.localDepth--
+		}
+		return op
+	}
+	if xf, ok := op.(paint.PushTransform); ok {
+		s.localDepth = 1
+		xf.M.E += dx
+		xf.M.F += dy
+		return xf
+	}
+	return paintstate.TranslateOp(op, dx, dy).(paint.Op)
 }

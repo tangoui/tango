@@ -535,9 +535,12 @@ func drawCheckbox(c *Context, l *paint.List, box geom.Rect, s checkLook) {
 		l.Pop()
 	} else if s.checked && s.t > 0 {
 		k := bs / 16
-		p := paint.NewPath().MoveTo(box.X+4*k, box.Y+8.2*k).LineTo(box.X+6.9*k, box.Y+11*k).LineTo(box.X+12*k, box.Y+5.4*k)
+		// Expand the stroke in local coordinates so its joins are independent of scroll position.
+		p := paint.NewPath().MoveTo(4*k, 8.2*k).LineTo(6.9*k, 11*k).LineTo(12*k, 5.4*k)
+		l.Transform(geom.Translate(box.X, box.Y))
 		l.Opacity(s.t)
 		l.StrokePath(p, paint.StrokeStyle{Width: 2 * k, Cap: paint.CapSquare}, mark)
+		l.Pop()
 		l.Pop()
 	} else if s.indeterminate && !s.checked {
 		col := tk.CheckedBg
