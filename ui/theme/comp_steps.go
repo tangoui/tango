@@ -176,6 +176,12 @@ func deriveSteps(t *Theme) StepsToken {
 		k.WaitIconColor = t.TextTertiary
 		k.InlineHoverBg, k.PanelHoverBg = t.ItemHoverBg, t.ItemHoverBg
 		k.PanelActiveBg = t.Primary.BgHover
+	case StyleArco:
+		// steps-circle-size-item-tail and steps-dot-size-item-*.
+		k.TailWidth, k.DotTailWidth = 1, 1
+		k.DotSize, k.DotCurrentSize = 8, 10
+		k.TitleFontSize, k.DescriptionFontSize = 16, 12
+		k.WaitTitleColor = t.TextSecondary
 	}
 	return k
 }

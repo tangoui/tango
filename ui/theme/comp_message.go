@@ -54,6 +54,12 @@ func deriveMessage(t *Theme) MessageToken {
 		k.PaddingBlock, k.PaddingInline, k.Width, k.ContentFontSize = 16, 16, 356, 13
 		k.BorderColor, k.Shadow = t.PopupBorder, sonner
 		k.PlainBorderColor, k.PlainShadow = t.PopupBorder, sonner
+	case StyleArco:
+		// message-padding-*, message-border-radius and message-wrapper-margin-top.
+		k.Top, k.PaddingBlock, k.PaddingInline, k.Radius = 40, 10, 16, t.RadiusSM
+		k.BorderColor, k.PlainBorderColor, k.CloseColor = t.Border, t.Border, t.Text
+		k.Shadow, k.PlainShadow = t.ShadowSecondary, t.ShadowSecondary // message-box-shadow
+		k.ContentFontSize = t.FontSize
 	}
 	return k
 }

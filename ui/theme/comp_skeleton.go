@@ -36,6 +36,9 @@ func deriveSkeleton(t *Theme) SkeletonToken {
 	case StyleShadcn:
 		k.BlockRadius = t.Radius // rounded-md
 		k.Pulse = true           // skeleton.tsx: bg-accent animate-pulse
+	case StyleArco:
+		// skeleton-color-bg-base and skeleton-size-row-height.
+		k.GradientFromColor = t.FillTertiary
 	}
 	return k
 }

@@ -92,6 +92,12 @@ func deriveNotification(t *Theme) NotificationToken {
 		k.Shadow = []paint.Shadow{{Y: 4, Blur: 12, Color: RGBA(0, 0, 0, .1)}}
 		k.TitleMarginBottom, k.ActionsMarginTop = 2, 8
 		k.ProgressColorStart, k.ProgressColor, k.ProgressRail, k.ProgressInset = Fade(t.Text, .25), Fade(t.Text, .25), Color{}, 0
+	case StyleArco:
+		// notification-width plus left and right paddings, and notification-normal-color-border.
+		k.Width, k.Padding, k.PaddingInlineStart, k.PaddingBlock = 340, 20, 20, 20
+		k.Radius, k.BorderColor, k.CloseColor = t.Radius, t.Border, t.Text
+		k.Shadow = []paint.Shadow{sh(0, 4, 12, 0, RGBA(0, 0, 0, .15))} // Notification/style/index.less
+		k.Gap = 20                                                     // notification-margin-bottom
 	}
 	return k
 }

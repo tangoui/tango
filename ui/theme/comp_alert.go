@@ -102,6 +102,13 @@ func deriveAlert(t *Theme) AlertToken {
 		k.IconSize, k.WithDescriptionIconSize, k.IconMarginInlineEnd = 16, 16, 12
 		k.TitleMarginBottom = 2
 		k.CloseIconSize, k.CloseFontSize = 16, 14
+	case StyleArco:
+		// alert-padding-*, alert-border-radius and the four status light-1 fills.
+		k.DefaultPaddingBlock, k.DefaultPaddingInline = 9, 16
+		k.WithDescriptionPaddingBlock, k.WithDescriptionPaddingInline = 16, 16
+		k.Radius, k.TitleFontSize, k.TitleFontWeight = t.RadiusSM, 16, 500
+		k.DescriptionColor = t.TextSecondary
+		k.SuccessBorderColor, k.InfoBorderColor, k.WarningBorderColor, k.ErrorBorderColor = Transparent, Transparent, Transparent, Transparent
 	}
 	return k
 }

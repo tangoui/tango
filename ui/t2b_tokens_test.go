@@ -181,8 +181,8 @@ func TestT2bTokenDefaults(t *testing.T) {
 		if k.Progress.RemainingColor.A == 0 != shad {
 			t.Errorf("%s: Progress.RemainingColor follows the bar only under shadcn", t2bThemeName(th))
 		}
-		if k.Alert.InfoBorderColor.A == 0 != el {
-			t.Errorf("%s: Alert borders are none only under Element", t2bThemeName(th))
+		if k.Alert.InfoBorderColor.A == 0 != (el || arco) {
+			t.Errorf("%s: Alert border = %v", t2bThemeName(th), k.Alert.InfoBorderColor)
 		}
 	}
 	// The Mark pair stays guarded on the token: HighContrast lifts it.

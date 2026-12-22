@@ -47,6 +47,11 @@ func deriveBreadcrumb(t *Theme) BreadcrumbToken {
 		k.LinkHoverBg, k.LinkPaddingInline, k.ItemHeight = Color{}, 0, 0
 		k.ItemGap, k.SeparatorMargin, k.IconSeparatorMargin = 10, 0, 0
 		k.SeparatorColor = t.TextTertiary
+	case StyleArco:
+		// breadcrumb-size-text-height and breadcrumb-color-*.
+		k.ItemHeight, k.Radius = 24, t.RadiusSM
+		k.ItemColor, k.LinkHoverColor, k.LinkHoverBg = t.TextSecondary, t.TextSecondary, t.FillTertiary
+		k.SeparatorColor = t.TextQuaternary
 	}
 	return k
 }

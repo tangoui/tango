@@ -263,6 +263,15 @@ func deriveMenu(t *Theme) MenuToken {
 		k.HorizontalItemHoverBg, k.HorizontalItemOpenBg, k.HorizontalItemSelectedBg = t.ItemHoverBg, Fade(t.ItemHoverBg, .5), Fade(t.ItemHoverBg, .5)
 		k.HorizontalActiveBarHeight, k.HorizontalArrowSize, k.HorizontalBorderColor = 0, 12, Color{}
 		k.HorizontalArrowGap, k.HorizontalArrowTurn, k.HorizontalBg = 4, true, t.BgContainer
+	case StyleArco:
+		// menu-vertical-item-height, menu-border-radius and menu-light-color-item_default.
+		k.ItemHeight, k.ItemBorderRadius = 40, t.RadiusSM
+		k.ItemColor, k.ItemHoverColor, k.ItemSelectedBg = t.TextSecondary, t.TextSecondary, t.FillTertiary
+		k.DarkItemSelectedBg = RGBA(255, 255, 255, .04) // menu-dark-color-bg-item_selected
+		if t.Dark {
+			k.DarkItemSelectedBg = t.FillTertiary
+		}
+		k.HorizontalHeight, k.HorizontalActiveBarHeight = 30, 3
 	}
 	return k
 }

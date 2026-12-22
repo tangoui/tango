@@ -49,6 +49,11 @@ func deriveTooltip(t *Theme) TooltipToken {
 		// tooltip.tsx: delayDuration 0; Radix closes at once.
 		k.MouseEnterDelay, k.MouseLeaveDelay = 0, 0
 		k.Offset = 8 // kept from before (not yet checked against Radix sideOffset + arrow)
+	case StyleArco:
+		// tooltip-padding-*, tooltip-color-text and tooltip-border-radius.
+		k.PaddingBlock, k.PaddingInline, k.MinHeight, k.Radius = 8, 12, 0, t.RadiusSM
+		k.Color, k.Shadow = Hex("#fff"), nil
+		k.MouseEnterDelay, k.MouseLeaveDelay = 200*time.Millisecond, 200*time.Millisecond // Tooltip/index.js
 	}
 	return k
 }

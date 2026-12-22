@@ -100,6 +100,14 @@ func deriveModal(t *Theme) ModalToken {
 		k.CloseNoHoverBg, k.CloseHoverColor = true, t.Text // opacity-70 -> hover:opacity-100
 		k.ConfirmWidth = 512                               // alert-dialog.tsx sm:max-w-lg
 		k.MaskBg = RGBA(0, 0, 0, .5)                       // DialogOverlay / AlertDialogOverlay bg-black/50
+	case StyleArco:
+		// modal-default-size-width, modal-default-padding-* and modal-border-radius.
+		k.Width, k.Padding, k.PaddingBlock = 520, 20, 24
+		k.Radius, k.BorderColor, k.Shadow = t.Radius, Transparent, nil
+		k.TitleFontSize, k.TitleFontWeight = 16, 500
+		k.CloseIconSize, k.CloseIconColor = 12, t.Text
+		k.Centered, k.Top = true, 0 // Modal/modal.js alignCenter
+		k.ConfirmWidth = 464        // modal-simple-size-width
 	}
 	return k
 }

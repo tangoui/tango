@@ -124,6 +124,12 @@ func deriveDropdown(t *Theme) DropdownToken {
 		// (CheckIcon size-4, CircleIcon size-2), foreground.
 		k.SubmenuArrowSize, k.SubmenuArrowInset = 16, 8
 		k.IndicatorColor, k.IndicatorSize, k.IndicatorWidth = t.Text, 16, 24
+	case StyleArco:
+		// dropdown-option-height, dropdown-option-padding-horizontal and dropdown-padding-vertical.
+		k.ItemHeight, k.ItemPaddingInline, k.PaddingBlock, k.PaddingInline = 36, 12, 4, 0
+		k.PopupRadius, k.PopupShadow = t.Radius, t.ShadowSecondary
+		k.ItemHoverBg, k.ItemSelectedBg = t.FillTertiary, Transparent
+		k.ItemSelectedColor = t.Text
 	}
 	return k
 }

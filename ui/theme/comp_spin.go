@@ -81,6 +81,14 @@ func deriveSpin(t *Theme) SpinToken {
 		k.DotSize, k.DotSizeSM, k.DotSizeLG = 16, 12, 24
 		k.Color = t.Text
 		k.DescriptionGap = 8
+	case StyleArco:
+		// spin-font-size-icon, spin-font-size-text and color-spin-layer-bg.
+		k.Indicator = SpinCircular
+		k.DotSize, k.DescriptionFontSize = 20, 14
+		k.MaskBg = RGBA(255, 255, 255, .6)
+		if t.Dark {
+			k.MaskBg = RGBA(51, 51, 51, .6)
+		}
 	}
 	return k
 }

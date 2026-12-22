@@ -91,6 +91,14 @@ func deriveDrawer(t *Theme) DrawerToken {
 		k.CloseBtnSize, k.CloseIconSize = 16, 16
 		k.ResizeHandleSize, k.ResizeLineSize = 8, 2
 		k.ResizeLineColor, k.ResizeLineActiveColor = t.Primary.Base, t.Primary.Base
+	case StyleArco:
+		// drawer-padding-horizontal, drawer-padding-content-vertical and drawer-padding-footer-vertical.
+		k.HeaderPaddingInline, k.Padding, k.BodyPaddingTop = 16, 16, 12
+		k.FooterPaddingTop, k.FooterPaddingBlock, k.FooterPaddingInline = 16, 16, 16
+		k.TitleFontSize, k.TitleFontWeight = 16, 500
+		k.HeaderBorderColor, k.FooterBorderColor = t.Border, t.Border
+		k.CloseIconSize, k.CloseIconColor, k.CloseAtEnd = 12, t.Text, true
+		k.Size = 250 // Drawer/index.js
 	}
 	return k
 }

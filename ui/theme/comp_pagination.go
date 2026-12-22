@@ -92,6 +92,12 @@ func derivePagination(t *Theme) PaginationToken {
 		k.EllipsisColor, k.JumpHoverArrow = t.Text, false
 	default:
 		k.ItemSize, k.ItemSizeSM = 32, 24
+	case StyleArco:
+		// pagination-size-small/default/large and patination-jumper-input-width.
+		k.ItemSize, k.ItemSizeSM, k.ItemSizeLG = 32, 28, 36
+		k.QuickJumperInputWidth, k.QuickJumperInputWidthSM = 40, 40
+		k.ItemColor, k.ItemHoverColor, k.ItemHoverBg = t.TextSecondary, t.TextSecondary, t.FillQuaternary
+		k.ItemActiveBg, k.ItemActiveColor, k.ItemActiveBorderColor = t.Primary.Bg, t.Primary.Base, Transparent
 	}
 	return k
 }

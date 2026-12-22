@@ -44,6 +44,12 @@ func deriveProgress(t *Theme) ProgressToken {
 	case StyleShadcn:
 		k.RemainingColor = Color{} // follows the bar color
 		k.ShowInfo = false         // progress.tsx has no label
+	case StyleArco:
+		// progress-line-color-text and progress-line-color-line-bg.
+		k.TextColor = t.TextSecondary
+		// Progress/line-progess.js and circle-progress.js default sizes.
+		k.LineHeight, k.LineHeightSM = 4, 3
+		k.CircleSize, k.CircleSizeSM, k.CircleStrokeWidth = 64, 48, 4
 	}
 	return k
 }

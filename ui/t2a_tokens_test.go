@@ -187,6 +187,10 @@ func TestT2aTokenDefaults(t *testing.T) {
 			if st.FinishIconBg != th.Primary.Base || st.WaitIconBorderColor != th.Border || st.HoverColor != th.Text || st.ProcessDescriptionColor != th.TextTertiary {
 				t.Errorf("%s steps: %+v", name, st)
 			}
+		case th.Flavor == theme.StyleArco:
+			if st.TitleFontSize != 16 || st.DescriptionFontSize != 12 || st.WaitTitleColor != th.TextSecondary || st.TailWidth != 1 {
+				t.Errorf("%s steps: %+v", name, st)
+			}
 		default:
 			if st.IconSize != 32 || st.IconSizeSM != 24 || st.FinishIconBg != th.Primary.Bg || st.WaitIconBg != th.FillTertiary ||
 				st.TailColor != th.Split || st.HoverColor != th.Primary.Hover || st.DotWaitColor != th.TextQuaternary || st.NavBg.A != 0 {
@@ -204,6 +208,9 @@ func TestT2aTokenDefaults(t *testing.T) {
 		}
 		if shad {
 			wantSep = th.TextTertiary
+		}
+		if th.Flavor == theme.StyleArco {
+			wantItem, wantSep = th.TextSecondary, th.TextQuaternary
 		}
 		if bc.ItemColor != wantItem || bc.LastItemColor != wantLast || bc.SeparatorColor != wantSep || bc.FontSize != th.FontSize {
 			t.Errorf("%s breadcrumb: %+v", name, bc)

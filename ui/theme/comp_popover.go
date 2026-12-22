@@ -73,6 +73,11 @@ func derivePopover(t *Theme) PopoverToken {
 		// 700 / closeDelay 300 (@radix-ui/react-hover-card 1.1.15
 		// dist/index.mjs).
 		k.Width, k.MouseEnterDelay, k.MouseLeaveDelay = 288, 700*time.Millisecond, 300*time.Millisecond
+	case StyleArco:
+		// popup-color-content-text, popup-font-title-size, popup-shadow.
+		k.Color, k.TitleFontSize = t.TextSecondary, 16
+		k.Radius, k.BorderColor, k.Shadow = t.Radius, t.Border, t.ShadowSecondary
+		k.MouseEnterDelay, k.MouseLeaveDelay = 200*time.Millisecond, 200*time.Millisecond // Tooltip/index.js
 	}
 	return k
 }
