@@ -149,6 +149,10 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	}
 	defer r.scene.releaseScratch()
 	r.fallback = r.scene.full
+	if r.planUnchanged(size) {
+		r.metricsReady = true
+		return nil
+	}
 	done := nativeTransaction()
 	defer done()
 	if err := r.apply(size); err != nil {
@@ -164,6 +168,29 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	r.metricsReady = true
 	return nil
 }
+
+// The retained nodes already carry all of the planned state. In this
+// case even an empty Core Animation transaction is appreciable frame work.
+func (r *renderer) planUnchanged(size geom.Size) bool {
+	s := r.scene
+	if s.full || !r.haveGeometry || r.rootSize != size || r.rootScale != s.scale ||
+		!r.haveBackground || r.background != s.background || len(r.nodes) != len(s.items) {
+		return false
+	}
+	for i, it := range s.items {
+		n := r.nodes[i]
+		if n.kind != it.kind || n.key != it.key || n.parent != it.parent || n.frame != it.frame ||
+			n.scale != s.scale || n.dirty || it.bulkOps != nil {
+			return false
+		}
+		if it.kind == itemContainer && n.boundsOrigin != it.boundsOrigin ||
+			it.kind == itemPatch && r.images[it.key] == nil {
+			return false
+		}
+	}
+	return true
+}
+
 func (r *renderer) apply(size geom.Size) (err error) {
 	var created []*node
 	defer func() {

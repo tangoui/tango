@@ -573,12 +573,14 @@ func (c *Context) fingerprintDamage(dam []geom.Rect, ops []paint.Op, inferred bo
 func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred, incremental bool) ([]geom.Rect, bool) {
 	s := &c.fp
 	strict := inferred || c.runner != nil && c.runner.cpu != nil
+	orderedRanges := false
 	if incremental {
 		s.unbounded = false
 		if strict && (s.frameFlags|s.prevFlags)&damageUnbounded != 0 {
 			return dam, false
 		}
-		if s.ranges.active && len(s.recordRanges) == 0 {
+		orderedRanges = len(c.shifts) == 0 && len(s.recordRanges) > 0 && s.recordsInOrder()
+		if s.ranges.active && s.densePreviousMatch(orderedRanges) {
 			store := &s.ranges.store
 			store.indexPositions()
 			defer func() { store.byPosition = store.byPosition[:0] }()
@@ -614,7 +616,7 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 		}
 	}
 
-	if incremental && len(c.shifts) == 0 && len(s.recordRanges) > 0 && s.recordsInOrder() {
+	if orderedRanges {
 		oldEnd, newEnd := 0, 0
 		for _, span := range s.recordRanges {
 			var ok bool
@@ -627,6 +629,20 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 		return c.damageRecordGap(dam, ops, paintRange{oldEnd, s.previousLen()}, paintRange{newEnd, s.currentLen()}, inferred, strict, incremental)
 	}
 	return c.damageRecordGap(dam, ops, paintRange{0, s.previousLen()}, paintRange{0, s.currentLen()}, inferred, strict, incremental)
+}
+
+// Index the old tree once when a match must visit a large fraction of
+// its records. Sparse retained ranges keep their logarithmic gap lookups.
+func (s *fpState) densePreviousMatch(orderedRanges bool) bool {
+	if !orderedRanges {
+		return true
+	}
+	previous := s.previousLen()
+	changed := previous
+	for _, span := range s.recordRanges {
+		changed -= span.old.hi - span.old.lo
+	}
+	return changed >= (previous+1)/2
 }
 
 type matchedPaintRecords struct {

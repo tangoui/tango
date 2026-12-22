@@ -204,7 +204,9 @@ func (s *paintRecordStore) at(index int32) (int32, fpNode) {
 	var delta paintRecordOffsets
 	for root := s.root; root != 0; {
 		slot := s.slot(root)
-		delta = delta.plus(slot.offset)
+		if slot.offset != (paintRecordOffsets{}) {
+			delta = delta.plus(slot.offset)
+		}
 		leftCount := s.count(slot.left)
 		if index < leftCount {
 			root = slot.left
@@ -212,7 +214,9 @@ func (s *paintRecordStore) at(index int32) (int32, fpNode) {
 		}
 		if index == leftCount {
 			rec := slot.record
-			delta.apply(&rec)
+			if delta != (paintRecordOffsets{}) {
+				delta.apply(&rec)
+			}
 			return root, rec
 		}
 		index -= leftCount + 1

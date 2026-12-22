@@ -141,12 +141,14 @@ func loadNative() error {
 	})
 	return nativeErr
 }
-func nativeTransaction() func() {
+
+var nativeTransaction = func() func() {
 	ca := objc.ID(objc.GetClass("CATransaction"))
 	ca.Send(sel("begin"))
 	ca.Send(sel("setDisableActions:"), true)
 	return func() { ca.Send(sel("commit")) }
 }
+
 func nativeColor(layer objc.ID, name string, c color.NRGBA) {
 	values := [4]float64{float64(c.R) / 255, float64(c.G) / 255, float64(c.B) / 255, float64(c.A) / 255}
 	native := cgColorCreate(nativeSRGB, &values[0])

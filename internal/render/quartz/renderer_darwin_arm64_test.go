@@ -948,3 +948,32 @@ func TestNativeTranslationAroundScrollLayerMatchesFullFrame(t *testing.T) {
 		nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, full), 0)
 	}
 }
+
+func TestNativeUnchangedScrollPlanSkipsTransaction(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	original := nativeTransaction
+	t.Cleanup(func() { nativeTransaction = original })
+	calls := 0
+	nativeTransaction = func() func() { calls++; return original() }
+	list := &paint.List{}
+	list.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Viewport: geom.R(0, 0, 64, 64), Opacity: 1})
+	list.Fill(geom.R(4, 5, 16, 25), geom.Radii{}, color.NRGBA{G: 120, A: 255})
+	list.PopLayer()
+	size := geom.Size{W: 80, H: 80}
+	nativeFrame(t, r, list, size, 1)
+	before := nativeSnapshot(t, r)
+	calls = 0
+	nativeFrame(t, r, list, size, 1)
+	if calls != 0 {
+		t.Fatalf("unchanged retained plan committed %d native transactions", calls)
+	}
+	nearImage(t, nativeSnapshot(t, r), before, 0)
+	list.Ops[1] = paint.FillRect{Rect: geom.R(4, 5, 16, 25), Color: color.NRGBA{R: 255, A: 255}}
+	nativeFrame(t, r, list, size, 1)
+	if calls != 1 {
+		t.Fatalf("changed plan committed %d transactions, want one", calls)
+	}
+	if nativeSnapshot(t, r).RGBAAt(8, 8).R != 255 {
+		t.Fatal("changed plan did not update pixels")
+	}
+}

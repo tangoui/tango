@@ -735,8 +735,9 @@ func mergeDamage(rs []geom.Rect, view geom.Rect) []geom.Rect {
 	keep := out[:0]
 	for i, r := range out {
 		inside := false
+		right, bottom := r.Right(), r.Bottom()
 		for j, o := range out {
-			if i != j && o.Intersect(r) == r && (o != r || j < i) {
+			if i != j && o.X <= r.X && o.Y <= r.Y && o.Right() >= right && o.Bottom() >= bottom && (o != r || j < i) {
 				inside = true
 				break
 			}

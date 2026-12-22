@@ -492,6 +492,16 @@ func (r *Runner) damageScrollLayers() {
 			layer.Damage = append(layer.Damage, view)
 			common = geom.Rect{}
 		}
+		if seen && old.output && !old.animation && old.ink != nil && !r.layoutFull && !c.fullPaint && !c.seedPaint &&
+			c.fp.frameFlags&damageUnbounded == 0 &&
+			old.Viewport == layer.Viewport && old.Offset == layer.Offset &&
+			old.radii == layer.radii && old.clear == layer.clear && old.opacity == layer.opacity &&
+			retainedLayerRecords(c.fp.recordRanges, &old, layer) {
+			// The entire layer has identical records, inheritance and geometry.
+			// Its previous ink map is immutable and already in local coordinates.
+			layer.ink = old.ink
+			continue
+		}
 		layer.ink = make(map[ID]scrollLayerInk, layer.last-layer.first)
 		for at := layer.first; at < layer.last; at++ {
 			rec := c.fp.currentRecord(int32(at))
@@ -534,6 +544,17 @@ func (r *Runner) damageScrollLayers() {
 			}
 		}
 	}
+}
+
+func retainedLayerRecords(ranges []matchedPaintRecords, old, layer *scrollLayer) bool {
+	for _, span := range ranges {
+		if span.next.lo <= layer.first && span.next.hi >= layer.last &&
+			span.old.lo+layer.first-span.next.lo == old.first &&
+			span.old.lo+layer.last-span.next.lo == old.last {
+			return true
+		}
+	}
+	return false
 }
 
 func addLayerDamage(layer *scrollLayer, dirty geom.Rect) {

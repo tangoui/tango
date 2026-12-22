@@ -234,3 +234,90 @@ func TestPaintRecordRankAfterMove(t *testing.T) {
 		t.Fatal("rank lookup accepted a stale slot generation")
 	}
 }
+
+func TestDenseDamageIndexesMixedRetainedRecords(t *testing.T) {
+	const boxes = 128
+	revision := NewSignal(uint8(0))
+	stable := func(c *Context, _ struct{}) {
+		n := c.add("stable-damage-probe", "")
+		flexLayoutAbsolute(n, geom.R(200, 120, 12, 12))
+		n.paint = func(l *paint.List, r geom.Rect) {
+			l.Fill(r, geom.Radii{}, color.NRGBA{G: 180, A: 255})
+		}
+	}
+	h := newFPHost(t, func(c *Context) {
+		Comp(c, stable, struct{}{})
+		value := revision.Get(c)
+		for i := range boxes {
+			n := c.add("dense-damage-probe", "")
+			flexLayoutAbsolute(n, geom.R(float32(i%16*10), float32(i/16*10), 8, 8))
+			n.paint = func(l *paint.List, r geom.Rect) {
+				l.Fill(r, geom.Radii{}, color.NRGBA{R: value, A: 255})
+			}
+		}
+	}, geom.Size{W: 320, H: 220})
+	t.Cleanup(h.r.Close)
+	h.frame()
+	for _, value := range []uint8{12, 25, 37} {
+		previous := h.r.c.fp.previousSnapshot()
+		previousOps := slices.Clone(h.r.List().Ops)
+		revision.Set(value)
+		h.frame()
+		fp := &h.r.c.fp
+		if len(fp.recordRanges) == 0 || fp.matchedRecords < boxes {
+			t.Fatalf("fixture needs retained and dense changed records: ranges=%d matched=%d", len(fp.recordRanges), fp.matchedRecords)
+		}
+		store := &fp.ranges.store
+		if len(store.byPosition) != 0 || cap(store.byPosition) < len(previous) {
+			t.Fatalf("dense mixed match did not index %d previous records or retained its index after commit", len(previous))
+		}
+		reference := Context{fp: fpState{cur: fp.previousSnapshot(), prev: previous, prevOps: previousOps}}
+		want, ok := reference.fingerprintDamage(nil, h.r.List().Ops, true)
+		damage, _ := hints(h.r)
+		if !ok || len(want) == 0 {
+			t.Fatalf("reference damage is empty or unordered: %v", want)
+		}
+		for _, bounds := range want {
+			if !covered(damage, bounds) {
+				t.Fatalf("dense mixed match missed %v: %v", bounds, damage)
+			}
+		}
+	}
+}
+
+func TestSparseDamageLeavesPreviousTreeUnindexed(t *testing.T) {
+	change := NewSignal(uint8(0))
+	stable := func(c *Context, _ struct{}) {
+		for i := range 128 {
+			n := c.add("stable-damage-probe", "")
+			flexLayoutAbsolute(n, geom.R(float32(i%16*10), float32(i/16*10), 8, 8))
+			n.paint = func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, color.NRGBA{G: 120, A: 255}) }
+		}
+	}
+	h := newFPHost(t, func(c *Context) {
+		Comp(c, stable, struct{}{})
+		n := c.add("changed-damage-probe", "")
+		flexLayoutAbsolute(n, geom.R(200, 120, 12, 12))
+		n.paint = func(l *paint.List, r geom.Rect) { l.Fill(r, geom.Radii{}, color.NRGBA{R: change.Get(c), A: 255}) }
+	}, geom.Size{W: 320, H: 220})
+	t.Cleanup(h.r.Close)
+	h.frame()
+	change.Set(23)
+	h.frame()
+	if len(h.r.c.fp.recordRanges) == 0 {
+		t.Fatal("fixture needs retained records")
+	}
+	if got := cap(h.r.c.fp.ranges.store.byPosition); got != 0 {
+		t.Fatalf("sparse damage indexed %d old record slots", got)
+	}
+}
+
+func TestMergeDamageContainsAndKeepsOverlaps(t *testing.T) {
+	outer := geom.R(1.125, 2.75, 16.25, 14.5)
+	inner := geom.R(2, 3, 3, 4)
+	overlap := geom.R(15, 9, 12, 18)
+	got := mergeDamage([]geom.Rect{inner, outer, outer, overlap}, geom.R(0, 0, 30, 30))
+	if !slices.Equal(got, []geom.Rect{outer, overlap}) {
+		t.Fatalf("mergeDamage = %v", got)
+	}
+}

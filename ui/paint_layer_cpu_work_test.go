@@ -160,3 +160,30 @@ func TestCPUStickyScrollKeepsFlatReplay(t *testing.T) {
 		}
 	}
 }
+
+func TestRetainedScrollLayerReusesInk(t *testing.T) {
+	r := layerWorkRunner(t, 10000, paint.NewCPU())
+	defer r.Close()
+	// Establish a published layer and then reuse its entire retained body.
+	assertCPUScrollPixels(t, r, true)
+	layers := r.layers()
+	if len(layers) != 1 {
+		t.Fatalf("expected one scroll layer, got %d", len(layers))
+	}
+	id := layers[0].ID
+	old := r.scrollPaint.previous[id]
+	if !old.output || len(old.ink) == 0 {
+		t.Fatal("fixture lacks published ink")
+	}
+	assertCPUScrollPixels(t, r, true)
+	layer := r.scrollPaint.previous[id]
+	if len(layer.Damage) != 0 {
+		t.Fatalf("unchanged layer damaged: %v", layer.Damage)
+	}
+	if reflect.ValueOf(old.ink).UnsafePointer() != reflect.ValueOf(layer.ink).UnsafePointer() {
+		t.Fatal("unchanged retained layer rebuilt its ink map")
+	}
+	// A genuine scroll still updates content and remains pixel-equivalent.
+	r.HandleEvent(input.Scroll{Pos: geom.Pt(60, 60), DY: 40})
+	assertCPUScrollPixels(t, r, true)
+}
