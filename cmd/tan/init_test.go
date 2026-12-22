@@ -174,7 +174,7 @@ func TestGeneratedProjectBuilds(t *testing.T) {
 			}
 			build := func(dev bool) string {
 				bin := filepath.Join(t.TempDir(), "app")
-				cmd := exec.Command("go", "build", "-tags", buildTags(dev), "-o", bin, ".")
+				cmd := exec.Command("go", "build", "-p", "1", "-tags", buildTags(dev), "-o", bin, "./...")
 				cmd.Dir = dir
 				cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off", "CGO_ENABLED=0")
 				if out, err := cmd.CombinedOutput(); err != nil {

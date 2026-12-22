@@ -41,7 +41,7 @@ var (
 	app    *tango.App
 	runner *ui.Runner
 
-	st = State{
+	persisted = State{
 		Theme: "Light",
 		Role:  "Developer",
 		People: []Person{
@@ -50,8 +50,14 @@ var (
 			{"Alan Turing", "alan@example.com", "Designer"},
 		},
 	}
-	selected  []int
-	aboutOpen bool
+	st         = ui.NewSignal(persisted)
+	name       = ui.Field(st, func(s *State) *string { return &s.Name })
+	email      = ui.Field(st, func(s *State) *string { return &s.Email })
+	role       = ui.Field(st, func(s *State) *string { return &s.Role })
+	appearance = ui.Field(st, func(s *State) *string { return &s.Theme })
+	people     = ui.Field(st, func(s *State) *[]Person { return &s.People })
+	selected   = ui.NewSignal([]int(nil))
+	aboutOpen  = ui.NewSignal(false)
 )
 
 func themeFor(name string) *theme.Theme {
@@ -65,6 +71,7 @@ func themeFor(name string) *theme.Theme {
 }
 
 func page(c *ui.Context) {
+	ui.Watch(c, st, func(next, _ State) { persisted = next })
 	ui.Scroll(c, func() {
 		ui.Column(c, func() {
 			header(c)
@@ -82,10 +89,10 @@ func header(c *ui.Context) {
 		ui.Title(c, "[[.Name]]", 3)
 		ui.Spacer(c)
 		if ui.Button(c, "About").Clicked() {
-			aboutOpen = true
+			aboutOpen.Set(true)
 		}
-		if ui.Segmented(c, &st.Theme, ui.Opts("Light", "Dark", "Element")).Changed() {
-			t := themeFor(st.Theme)
+		if ui.Segmented(c, appearance, ui.Opts("Light", "Dark", "Element")).Changed() {
+			t := themeFor(appearance.Peek())
 			app.Post(func() { runner.SetTheme(t) }) // after this frame
 		}
 	}, layout.Middle(), layout.Gap(12))
@@ -94,29 +101,33 @@ func header(c *ui.Context) {
 func form(c *ui.Context) {
 	f := ui.Form(c).Vertical()
 	f.Body(func() {
-		f.Item("Name").Rules(&st.Name, ui.Required("Please enter a name")).Body(func() {
-			ui.Input(c, &st.Name).Placeholder("Jane Doe").AllowClear()
+		f.Item("Name").Rules(name, ui.Required("Please enter a name")).Body(func() {
+			ui.Input(c, name).Placeholder("Jane Doe").AllowClear()
 		})
-		f.Item("Email").Rules(&st.Email, ui.Required("Please enter an email"), ui.Email("Not an email address")).Body(func() {
-			ui.Input(c, &st.Email).Placeholder("jane@example.com")
+		f.Item("Email").Rules(email, ui.Required("Please enter an email"), ui.Email("Not an email address")).Body(func() {
+			ui.Input(c, email).Placeholder("jane@example.com")
 		})
 		f.Item("Role").Body(func() {
-			ui.Select(c, &st.Role, ui.Opts("Developer", "Designer", "Admin"))
+			ui.Select(c, role, ui.Opts("Developer", "Designer", "Admin"))
 		})
 		f.Item("").NoLabel().Body(func() {
 			ui.Row(c, func() {
 				if ui.Button(c, "Add").Primary().Clicked() {
 					if f.Validate() {
-						st.People = append(st.People, Person{st.Name, st.Email, st.Role})
-						ui.Message(c, "success", "Added "+st.Name)
-						st.Name, st.Email = "", ""
+						added := Person{name.Peek(), email.Peek(), role.Peek()}
+						st.Update(func(s State) State {
+							s.People = append(slices.Clone(s.People), added)
+							s.Name, s.Email = "", ""
+							return s
+						})
+						ui.Message(c, "success", "Added "+added.Name)
 						f.ResetValidation()
 					} else {
 						ui.Message(c, "error", "Please fix the form")
 					}
 				}
 				if ui.Button(c, "Reset").Clicked() {
-					st.Name, st.Email = "", ""
+					st.Update(func(s State) State { s.Name, s.Email = "", ""; return s })
 					f.ResetValidation()
 				}
 			}, layout.Gap(8))
@@ -125,31 +136,39 @@ func form(c *ui.Context) {
 }
 
 func table(c *ui.Context) {
+	rows := people.Get(c)
 	ui.Column(c, func() {
 		ui.Table(c, []ui.TableColumn{
 			{Key: "name", Title: "Name", Sortable: true,
-				Compare: func(a, b int) int { return strings.Compare(st.People[a].Name, st.People[b].Name) },
-				Text:    func(i int) string { return st.People[i].Name }},
-			{Key: "email", Title: "Email", Ellipsis: true, Text: func(i int) string { return st.People[i].Email }},
+				Compare: func(a, b int) int { return strings.Compare(rows[a].Name, rows[b].Name) },
+				Text:    func(i int) string { return rows[i].Name }},
+			{Key: "email", Title: "Email", Ellipsis: true, Text: func(i int) string { return rows[i].Email }},
 			{Key: "role", Title: "Role", Width: 110,
 				Filters:  ui.Opts("Developer", "Designer", "Admin"),
-				OnFilter: func(i int, v string) bool { return st.People[i].Role == v },
-				Render:   func(i int) { ui.Tag(c, st.People[i].Role).Color(roleColor(st.People[i].Role)) }},
-		}, len(st.People)).Selection(&selected).Show()
-		if ui.Button(c, "Remove selected").Danger().Disabled(len(selected) == 0).Clicked() {
-			n := len(selected)
-			slices.Sort(selected)
-			for _, i := range slices.Backward(selected) {
-				st.People = slices.Delete(st.People, i, i+1)
-			}
-			selected = nil
+				OnFilter: func(i int, v string) bool { return rows[i].Role == v },
+				Render:   func(i int) { ui.Tag(c, rows[i].Role).Color(roleColor(rows[i].Role)) }},
+		}, len(rows)).Selection(selected).Show()
+		if ui.Button(c, "Remove selected").Danger().Disabled(len(selected.Get(c)) == 0).Clicked() {
+			indices := slices.Clone(selected.Peek())
+			n := len(indices)
+			slices.Sort(indices)
+			people.Update(func(old []Person) []Person {
+				next := slices.Clone(old)
+				for _, i := range slices.Backward(indices) {
+					if i >= 0 && i < len(next) {
+						next = slices.Delete(next, i, i+1)
+					}
+				}
+				return next
+			})
+			selected.Set(nil)
 			ui.Message(c, "info", "Removed "+plural(n, "person", "people"))
 		}
 	}, layout.Gap(12))
 }
 
 func about(c *ui.Context) {
-	m := ui.Modal(c, &aboutOpen, "About [[.Name]]").OkText("Nice").Body(func() {
+	m := ui.Modal(c, aboutOpen, "About [[.Name]]").OkText("Nice").Body(func() {
 		ui.Paragraph(c, "This window is drawn by Tango's self-drawn UI (package ui), shown through package uihost. "+
 			"Edit main.go while \"tan dev\" runs: the window reloads and keeps the form and the table.")
 	})
@@ -176,7 +195,8 @@ func plural(n int, one, many string) string {
 }
 
 func main() {
-	uihost.Persist(&st) // before the first frame
+	uihost.Persist(&persisted) // before the first frame
+	st.Set(persisted)
 
 	quit := true // closing the window quits, on macOS too
 	app = tango.New(tango.Options{Name: "[[.Name]]", ID: "[[.ID]]", QuitOnLastClose: &quit})
@@ -189,7 +209,7 @@ func main() {
 			MinHeight: 480,
 			Resizable: true,
 			Centered:  true,
-		}}, page, ui.RunnerOptions{Theme: themeFor(st.Theme)})
+		}}, page, ui.RunnerOptions{Theme: themeFor(appearance.Peek())})
 		if err != nil {
 			log.Fatal(err)
 		}
