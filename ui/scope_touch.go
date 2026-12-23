@@ -65,9 +65,7 @@ func init() {
 	scopewake.TranslateY = func(box any, offset func() float32) {
 		box.(*Box).n.xf = func(geom.Rect) geom.Affine { return geom.Translate(0, offset()) }
 	}
-	scopewake.WatchPointer = func(context any, identity uint64, changed func() bool) {
-		context.(*Context).watchPointer(ID(identity), changed)
-	}
+	scopewake.WatchPointer = scopeWatchPointer
 	scopewake.PointerOver = func(context any, identity uint64) (geom.Point, bool) {
 		c := context.(*Context)
 		return c.pointerSnapshot(), c.hovered(ID(identity))
@@ -98,6 +96,12 @@ func init() {
 		defer func() { b.c.inlineAssembly = depth }()
 		b.Body(fn)
 	}
+}
+
+// scopeWatchPointer is named so that read traces identify it independently
+// of the compiler's numbering of init functions.
+func scopeWatchPointer(context any, identity uint64, changed func() bool) {
+	context.(*Context).watchPointer(ID(identity), changed)
 }
 
 func (c *Context) observeModel(id ID, model any, subscribe func(func()) func()) func() {

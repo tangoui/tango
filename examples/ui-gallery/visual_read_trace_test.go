@@ -164,7 +164,7 @@ func scopedVisualReads(scope any, sites map[string]bool) bool {
 			if owner != "(*Label).suffixTip.func1" || kind != "text" {
 				return false
 			}
-		case "init.3.func5":
+		case "scopeWatchPointer":
 			if owner != uiPackage+"/chart.(*frame).plot.func2" || kind != "div" {
 				return false
 			}
