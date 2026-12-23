@@ -3,6 +3,8 @@
 package text
 
 import (
+	"slices"
+
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/language"
 	"github.com/tangoui/tango/internal/gotext/shaping"
@@ -166,10 +168,12 @@ func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, versi
 	l := dst
 	oldRunes, oldGlyphs, oldClusters, oldRuns, oldLines := l.Runes, l.Glyphs, l.GlyphCluster, l.GlyphRun, l.Lines
 	*l = Layout{Text: s, Style: st, LineHeight: st.LineHeight}
-	l.Runes = oldRunes[:0]
-	l.Glyphs = oldGlyphs[:0]
-	l.GlyphCluster = oldClusters[:0]
-	l.GlyphRun = oldRuns[:0]
+	// Each ASCII digit or punctuation byte contributes one rune and glyph.
+	n := len(s)
+	l.Runes = slices.Grow(oldRunes[:0], n)
+	l.Glyphs = slices.Grow(oldGlyphs[:0], n)
+	l.GlyphCluster = slices.Grow(oldClusters[:0], n)
+	l.GlyphRun = slices.Grow(oldRuns[:0], n)
 	asc, desc := face.Metrics(st.Size)
 	l.Ascent, l.Height = asc, st.LineHeight
 	base := (st.LineHeight-(asc+desc))/2 + asc
@@ -177,6 +181,7 @@ func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, versi
 	if len(oldLines) > 0 {
 		carets = oldLines[0].carets[:0]
 	}
+	carets = slices.Grow(carets, n+1)
 	pen, prev := float32(0), -1
 	for _, r := range s {
 		i := numericIndex(r)
