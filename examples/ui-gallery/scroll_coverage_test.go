@@ -429,9 +429,7 @@ func measureGalleryScrollCoverage(t *testing.T, page gallery.Page, mode string, 
 	var readyText string
 	switch strings.SplitN(page.Name, "-", 2)[0] {
 	case "ProDescriptions":
-		// The trade code also appears in the static section, and edit
-		// controls exist during loading. The memo is unique to the response.
-		readyText = "按值类型渲染"
+		readyText = p3DescReadyText
 	case "ProListRequest":
 		readyText = "#01"
 	}

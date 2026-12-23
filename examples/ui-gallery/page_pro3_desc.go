@@ -9,6 +9,10 @@ import (
 
 var p3Status = []ui.ProEnum{{Value: "running", Label: "运行中", Status: "processing"}, {Value: "online", Label: "已上线", Status: "success"}, {Value: "error", Label: "异常", Status: "error"}}
 
+// Only the asynchronous description renders the memo field. The static
+// description already contains the name while the request is pending.
+const p3DescReadyText = "按值类型渲染；点击铅笔图标可行内编辑单项。"
+
 func p3DescItems() []ui.ProDescItem {
 	return []ui.ProDescItem{
 		{Key: "name", Label: "规则名称", Field: &ui.ProField{Required: true}},
@@ -27,7 +31,7 @@ func p3DescItems() []ui.ProDescItem {
 func p3DescData() map[string]any {
 	return map[string]any{"name": "TradeCode 99", "owner": "qll", "status": "running", "amount": 12800.5, "rate": 23.6,
 		"calls": 1288460.0, "created": time.Date(2026, 11, 2, 9, 30, 0, 0, time.UTC),
-		"deadline": time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), "progress": 64.0, "memo": "按值类型渲染；点击铅笔图标可行内编辑单项。"}
+		"deadline": time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), "progress": 64.0, "memo": p3DescReadyText}
 }
 
 func init() {
@@ -46,7 +50,7 @@ func init() {
 			}, func(d *ui.Driver) {
 				for i := 0; i < 50; i++ {
 					d.Settle()
-					if _, ok := d.FindText("TradeCode 99"); ok {
+					if _, ok := d.FindText(p3DescReadyText); ok {
 						break
 					}
 					time.Sleep(5 * time.Millisecond)
