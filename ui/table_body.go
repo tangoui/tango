@@ -912,6 +912,13 @@ func (f *tblFrame) canExpand(r tblRow) bool {
 	return f.t.expAllow == nil || f.t.expAllow(r.data)
 }
 
+// expandAnim eases an expand / tree toggle icon towards its state: antd
+// expand.js uses `transform ${motionDurationSlow} ease-out`.
+func (f *tblFrame) expandAnim(n *node, open bool) float32 {
+	to := b2f(open)
+	return f.c.anim(n.id, "open", to, to, f.th.DurationSlow, menuCSSEaseOut)
+}
+
 // expandCell builds the expand toggle.
 func (f *tblFrame) expandCell(r tblRow) {
 	c, t := f.c, f.t
@@ -929,7 +936,7 @@ func (f *tblFrame) expandCell(r tblRow) {
 		c.touch()
 	}
 	f.toggleSem(n, open)
-	a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
+	a := f.expandAnim(n, open)
 	n.registerScrollPainter("tblFrame.expandCell.func1", func(l *paint.List, rr geom.Rect) { tblDrawExpand(f.tk, l, rr, a, ia.Hovered(), f.rtl) })
 }
 
@@ -979,7 +986,7 @@ func (f *tblFrame) treePrefix(r tblRow) float32 {
 		} else if len(t.treeKids(r.data)) > 0 {
 			delete(st.loadReq, r.key)
 		}
-		a := c.Anim(n.id, "open", b2f(open), f.th.DurationMid)
+		a := f.expandAnim(n, open)
 
 		n.registerScrollPainterIf("table.treePrefix", !loading, func(l *paint.List, rr geom.Rect) {
 			hov := ia.Hovered()
