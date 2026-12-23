@@ -54,7 +54,7 @@ jobs:
           # The gallery is a best-effort enhancement. Some CI graphics
           # environments can leave the renderer running, so never block Pages
           # deployment on screenshot generation.
-          if timeout --foreground 180s go run ./examples/ui-gallery; then
+          if timeout --foreground 600s go run ./examples/ui-gallery; then
             echo "gallery screenshots generated"
           else
             echo "::warning::component screenshot generation timed out or failed; publishing the catalog without screenshots"
