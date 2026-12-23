@@ -42,7 +42,7 @@ test('every live gallery scene renders and takes scrolling without a native host
  assert.deepEqual(errors,[]);
 });
 test('gallery themes, resize and unknown component behavior are explicit',()=>{
- for(const theme of ['antd','element','shadcn']){
+ for(const theme of ['antd','element','shadcn','arco']){
   for(const dark of [false,true]){
    assert.equal(api.start(host,'gallery:Form',720,1,theme,dark),true);
    assert.equal(api.frame(),true);
