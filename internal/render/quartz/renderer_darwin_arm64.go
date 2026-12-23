@@ -21,19 +21,20 @@ type node struct {
 	parent       string
 	boundsOrigin image.Point
 
-	owner   *renderer
-	layer   objc.ID
-	kind    itemKind
-	key     string
-	frame   image.Rectangle
-	backing image.Point
-	scale   float32
-	color   color.NRGBA
-	runs    []nativeglyph.Run
-	texts   []textPart
-	used    uint64
-	dirty   bool
-	paints  uint64
+	owner    *renderer
+	layer    objc.ID
+	kind     itemKind
+	key      string
+	frame    image.Rectangle
+	backing  image.Point
+	scale    float32
+	color    color.NRGBA
+	runs     []nativeglyph.Run
+	texts    []textPart
+	used     uint64
+	dirty    bool
+	paints   uint64
+	resource *imageResource
 }
 type imageResource struct {
 	id   uintptr
@@ -184,7 +185,7 @@ func (r *renderer) planUnchanged(size geom.Size) bool {
 			return false
 		}
 		if it.kind == itemContainer && n.boundsOrigin != it.boundsOrigin ||
-			it.kind == itemPatch && r.images[it.key] == nil {
+			it.kind == itemPatch && (r.images[it.imageKey()] == nil || n.resource != r.images[it.imageKey()]) {
 			return false
 		}
 	}
@@ -433,22 +434,25 @@ func (r *renderer) update(n *node, it item) error {
 		if it.bulkOps != nil {
 			if id := r.bulkSurface(it); id != 0 {
 				n.layer.Send(sel("setContents:"), id)
+				n.resource = nil
 				r.layerWrites++
 				break
 			}
 		}
-		resource := r.images[it.key]
+		key := it.imageKey()
+		resource := r.images[key]
 		if resource == nil {
 			id, err := nativeImage(r.scene.pixels(it))
 			if err != nil {
 				return err
 			}
 			resource = &imageResource{id: id, refs: append([]any(nil), it.refs...)}
-			r.images[it.key] = resource
+			r.images[key] = resource
 		}
 		resource.used = r.epoch
-		if changed {
+		if n.resource != resource {
 			n.layer.Send(sel("setContents:"), resource.id)
+			n.resource = resource
 			r.layerWrites++
 		}
 	}
@@ -574,6 +578,7 @@ func (n *node) close() {
 	n.owner = nil
 	n.runs = nil
 	n.texts = nil
+	n.resource = nil
 }
 func (r *renderer) Trim() {
 	if r.closed {
@@ -589,6 +594,7 @@ func (r *renderer) Trim() {
 	// ownership preserves those pixels until the next complete frame replaces them.
 	for _, n := range r.nodes {
 		n.key = ""
+		n.resource = nil
 	}
 }
 func (r *renderer) InvalidateImage(img image.Image) {

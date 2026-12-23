@@ -36,6 +36,7 @@ type item struct {
 
 	kind      itemKind
 	key       string
+	rasterKey string // patch content identity independent of container placement
 	frame     image.Rectangle
 	color     color.NRGBA
 	runs      []nativeglyph.Run
@@ -50,6 +51,13 @@ type item struct {
 	bulkOps []bulkOp
 	parts   []bulkOp // coalesced text: each part's source op and clip
 	hash    uint64   // text identity for bulk change detection
+}
+
+func (it item) imageKey() string {
+	if it.rasterKey != "" {
+		return it.rasterKey
+	}
+	return it.key
 }
 
 type bulkOp struct {

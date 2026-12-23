@@ -162,6 +162,9 @@ func (s *scene) planLayerOps(ops []paint.Op, clip, visible image.Rectangle, pare
 				it.parent = parent
 				it.rasterFrame = it.frame
 				it.frame = it.frame.Sub(parentOffset)
+				if it.kind == itemPatch {
+					it.rasterKey = it.key
+				}
 				it.key = scrollChildKey(parent, it.key, it.frame.Min)
 			}
 		}

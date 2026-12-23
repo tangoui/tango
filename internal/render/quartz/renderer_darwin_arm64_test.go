@@ -819,6 +819,38 @@ func TestQuartzScrollLayerUpdatesOnlyContainer(t *testing.T) {
 	}
 }
 
+func TestQuartzScrollPatchRetainsImageAcrossLocalMovement(t *testing.T) {
+	r, ref := newNativeTestRenderer(t), newNativeTestRenderer(t)
+	size := geom.Size{W: 120, H: 100}
+	ink := color.NRGBA{R: 100, G: 110, B: 130, A: 255}
+	var initial *imageResource
+	for i, y := range []float32{8, 13, 21, 8} {
+		l := &paint.List{Background: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}
+		l.PushLayer(paint.PushLayer{ID: 1, Kind: paint.LayerScroll, Viewport: geom.R(0, 0, 120, 100), Opacity: 1})
+		l.Fill(geom.R(8, y, 25, 18), geom.Rad(4), ink)
+		l.Fill(geom.R(48, y+30, 25, 18), geom.Rad(4), ink)
+		l.PopLayer()
+		nativeFrame(t, r, l, size, 1)
+		if len(r.images) != 1 {
+			t.Fatalf("frame %d has %d identical patch resources, want 1", i, len(r.images))
+		}
+		for _, image := range r.images {
+			if i == 0 {
+				initial = image
+			} else if image != initial {
+				t.Fatal("movement regenerated the raster resource")
+			}
+		}
+		if i != 0 && r.layerWrites != 2 {
+			t.Fatalf("moving two patches wrote %d CALayer properties, want 2 frames", r.layerWrites)
+		}
+		var flat paint.List
+		paint.FlattenLayers(&flat, l, nil)
+		nativeFrame(t, ref, &flat, size, 1)
+		nearImage(t, nativeSnapshot(t, r), nativeSnapshot(t, ref), 0)
+	}
+}
+
 func TestQuartzScrollLayerReuseStaysInParent(t *testing.T) {
 	r := newNativeTestRenderer(t)
 	ref := newNativeTestRenderer(t)
