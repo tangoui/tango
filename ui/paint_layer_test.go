@@ -362,3 +362,35 @@ func TestScrollLayerUsesFlatOutputWhileWindowRebases(t *testing.T) {
 		t.Fatal("stationary window did not publish a fresh layer")
 	}
 }
+
+type rebasedTestLayerRenderer struct{ flattenedTestLayerRenderer }
+
+func (*rebasedTestLayerRenderer) SupportsRebasedScrollLayers() bool { return true }
+
+func TestScrollLayerPublishesRebasedWindowForReplanningRenderer(t *testing.T) {
+	renderer := &rebasedTestLayerRenderer{flattenedTestLayerRenderer{cpu: paint.NewCPU()}}
+	r := layerWorkRunner(t, 400, renderer)
+	defer r.Close()
+	if len(r.layers()) != 1 {
+		t.Fatal("missing scroll layer")
+	}
+	id := r.layers()[0].ID
+	for _, base := range []float64{40, 80, 40, 0} {
+		scroll := r.c.prevScroll[0].s
+		scroll.base.Y, scroll.off.Y = base, base+5
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		layer := r.scrollPaint.previous[id]
+		if !layer.output || len(layer.Damage) == 0 || layer.Damage[0] != layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y) {
+			t.Fatalf("rebased window must publish with full local damage: %+v", layer.scrollLayerInfo)
+		}
+		ref := paint.NewCPU()
+		if err := ref.Render(&r.list, r.renderSize, r.renderScale); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(renderer.cpu.Image().Pix, ref.Image().Pix) {
+			t.Fatal("rebased window differs from absolute drawing")
+		}
+	}
+}

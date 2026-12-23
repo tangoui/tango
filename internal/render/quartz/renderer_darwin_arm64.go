@@ -128,6 +128,10 @@ func (*renderer) RoundedLayerClip() bool                      { return true }
 func (*renderer) SupportsLayers() bool                        { return true }
 func (*renderer) SupportsLayerKind(kind paint.LayerKind) bool { return kind == paint.LayerScroll }
 
+// Quartz replans the layer's complete visible drawing each frame, so the
+// materialized window may move to a new local origin between frames.
+func (*renderer) SupportsRebasedScrollLayers() bool { return true }
+
 // MinScrollLayerDeviceArea is the smallest viewport where retained
 // containers met the flat renderer's frame budget in the scroll area sweep.
 func (*renderer) MinScrollLayerDeviceArea() float32 { return 480 * 480 }

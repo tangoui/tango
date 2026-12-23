@@ -392,12 +392,15 @@ func (r *Runner) selectRenderLayers() {
 		return
 	}
 	kinds, perKind := r.renderer.(paint.LayerKindRenderer)
+	rebaser, canRebase := r.renderer.(interface{ SupportsRebasedScrollLayers() bool })
+	rebased := canRebase && rebaser.SupportsRebasedScrollLayers()
 	for i := range layers {
 		layer := &layers[i]
 		layer.output = layer.eligible && (!perKind || kinds.SupportsLayerKind(layer.kind))
 		// The materialized content moved to a different coordinate origin.
-		// Use flat output until two consecutive windows share an origin.
-		if layer.kind == paint.LayerScroll && r.scrollPaint.previous[layer.ID].windowBase != layer.windowBase {
+		// Pixel-copy renderers need flat output until two consecutive windows
+		// share an origin. A replanning renderer can keep its container.
+		if layer.kind == paint.LayerScroll && !rebased && r.scrollPaint.previous[layer.ID].windowBase != layer.windowBase {
 			layer.output = false
 		}
 	}
@@ -476,10 +479,11 @@ func (r *Runner) damageScrollLayers() {
 			continue
 		}
 		old, seen := s.previous[layer.ID]
+		rebased := old.windowBase != layer.windowBase
 		if visible != nil {
 			visible[layer.ID] = struct{}{}
 		}
-		if !seen || !old.output || old.Viewport != layer.Viewport || old.radii != layer.radii || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
+		if !seen || !old.output || rebased || old.Viewport != layer.Viewport || old.radii != layer.radii || old.Offset != layer.Offset || old.clear != layer.clear || old.opacity != layer.opacity {
 			s.compositeDamage = append(s.compositeDamage, old.Viewport, layer.Viewport)
 		}
 		if layer.animation {
@@ -488,11 +492,11 @@ func (r *Runner) damageScrollLayers() {
 		view := layer.Viewport.Offset(-layer.Offset.X, -layer.Offset.Y)
 		oldView := old.Viewport.Offset(-old.Offset.X, -old.Offset.Y)
 		common := view.Intersect(oldView)
-		if !seen || !old.output || old.clear != layer.clear || r.layoutFull || c.fullPaint {
+		if !seen || !old.output || rebased || old.clear != layer.clear || r.layoutFull || c.fullPaint {
 			layer.Damage = append(layer.Damage, view)
 			common = geom.Rect{}
 		}
-		if seen && old.output && !old.animation && old.ink != nil && !r.layoutFull && !c.fullPaint && !c.seedPaint &&
+		if seen && old.output && !old.animation && !rebased && old.ink != nil && !r.layoutFull && !c.fullPaint && !c.seedPaint &&
 			c.fp.frameFlags&damageUnbounded == 0 &&
 			old.Viewport == layer.Viewport && old.Offset == layer.Offset &&
 			old.radii == layer.radii && old.clear == layer.clear && old.opacity == layer.opacity &&
@@ -583,7 +587,7 @@ func (r *Runner) publishScrollLayers() {
 		prev, ok := s.previous[layer.ID]
 		if layer.animation {
 			layer.Exposed = nil
-		} else if !ok || r.layoutFull || r.c.fullPaint || prev.Viewport.Size() != layer.Viewport.Size() {
+		} else if !ok || r.layoutFull || r.c.fullPaint || layer.output && prev.windowBase != layer.windowBase || prev.Viewport.Size() != layer.Viewport.Size() {
 			layer.Exposed = []geom.Rect{view}
 		} else {
 			layer.Exposed = appendExposed(layer.Exposed, view,
