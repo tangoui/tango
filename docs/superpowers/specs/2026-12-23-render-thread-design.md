@@ -139,3 +139,6 @@
   - Linux GL：GtkGLArea 的上下文属于主线程，Linux 上的「渲染线程」角色由主线程承担（主线程已不跑应用构建，不会被卡住）；若 GtkGLArea 的节奏达不到 §8.1，改为渲染线程自有 EGL 表面，作为 R1 内的子任务按实测决定。
   - Windows CPU 渲染器：GDI 提交在主线程执行，主线程不再被应用构建占用，§8.1 同样适用。
   - 这部分放在 R1 最前面，单独验收：拆线程后行为、像素、帧耗时与拆之前一致（§8 的 2、4、6、7）。
+- **更正与拆分（写 R1 计划时核对代码发现）**：macOS 的每窗口 UI 线程已实现但**默认关闭**（`uihost/uihost.go:408` `WantsUIThread` 返回 false；`2026-11-20-ui-thread-staged-rollout-design.md` 第二阶段 Task 11 验收未做）。因此 R1 拆为：
+  - **R1a**：macOS 完成 Task 11 验收后默认开启每窗口 UI 线程；Windows 实现 `platform.CanvasThreaded`（每窗口 UI 线程、主线程消息泵与输入/尺寸/焦点回调排队到 UI 线程、主线程专属调用经 `onMain`），验收后默认开启。门槛沿用 Task 11：P99 +1 ms、慢帧比例 +0.3 个百分点、内存与 CPU +5% 以内，加 §8 的 4、6、7。
+  - **R1b**：渲染线程、快照邮箱、所有权转移、呈现器搬家、出帧节奏、回退开关；Linux 的每窗口 UI 线程放在这里一起做——Linux 主线程消费快照、在 GtkGLArea 上呈现，正好就是 Linux 的渲染线程角色。
