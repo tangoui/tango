@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -599,7 +600,10 @@ func (r *Runner) Frame() error {
 	r.measurePaintWork(true)
 	r.recordAnimationLayers()
 	r.damageScrollLayers()
-	dirty := r.collectDamage(r.renderScale, inferDamage)
+	retainer, canRetain := r.renderer.(interface {
+		RetainDamageFreeFrame(geom.Size, float32, color.NRGBA) bool
+	})
+	dirty := r.collectDamage(r.renderScale, inferDamage || canRetain)
 	if c.fullPaint {
 		r.paintBuffer.ops = r.list.Ops
 	} else if c.repaintAll {
@@ -618,16 +622,20 @@ func (r *Runner) Frame() error {
 	}
 	renderAt := wintrace.Stamp()
 	var err error
+	damageFree := dirty != nil && len(dirty) == 0 && c.fp.frameReady &&
+		c.fp.prevFlags&(damageUnsafe|damageCPUReplay) == 0
 	if r.cpu != nil {
 		// A full CPU replay can still supply the pixels for a partial
 		// presentation, for example when a backdrop blur reads its source.
-		retained := dirty != nil && len(dirty) == 0 && c.fp.frameReady &&
-			c.fp.prevFlags&(damageUnsafe|damageCPUReplay) == 0 &&
+		retained := damageFree &&
 			paintstate.RetainCPUFrame(r.cpu, r.renderSize, r.renderScale, r.list.Background)
 		if !retained {
 			_, err = r.cpu.RenderDamage(r.renderList(), r.renderSize, r.renderScale, dirty)
 		}
-	} else {
+	} else if !canRetain || !damageFree || r.dmg.declared ||
+		!retainer.RetainDamageFreeFrame(r.renderSize, r.renderScale, r.list.Background) {
+		// Inferred damage matching checks paint order and parent identity.
+		// Declared damage on non-CPU backends does not require that proof.
 		err = r.renderer.Render(r.List(), r.renderSize, r.renderScale)
 	}
 	presentAt := wintrace.Stamp()

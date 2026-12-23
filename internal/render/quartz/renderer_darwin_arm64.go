@@ -60,6 +60,7 @@ type renderer struct {
 	drawErr                error
 	renderCost, lastWork   time.Duration
 	fallback, metricsReady bool
+	frameValid             bool
 	surfaces               surfaces
 }
 
@@ -142,6 +143,7 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	start := time.Now()
 	defer func() { r.renderCost = time.Since(start) }()
 	r.metricsReady = false
+	r.frameValid = false
 	r.epoch++
 	r.layerWrites = 0
 	r.drawErr = nil
@@ -152,6 +154,7 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 	r.fallback = r.scene.full
 	if r.planUnchanged(size) {
 		r.metricsReady = true
+		r.frameValid = true
 		return nil
 	}
 	done := nativeTransaction()
@@ -167,7 +170,22 @@ func (r *renderer) Render(l *paint.List, size geom.Size, scale float32) error {
 		return r.drawErr
 	}
 	r.metricsReady = true
+	r.frameValid = true
 	return nil
+}
+
+// RetainDamageFreeFrame keeps the native layers when the Runner has proved
+// that the current display list changes no pixel. Resource invalidation and
+// geometry changes must pass through Render. During bulk-text adaptation,
+// advance the planner so it can return to independent text layers.
+func (r *renderer) RetainDamageFreeFrame(size geom.Size, scale float32, background color.NRGBA) bool {
+	if r.closed || !r.frameValid || !r.haveGeometry || r.rootSize != size || r.rootScale != scale ||
+		r.scene.background != background || r.drawErr != nil || r.scene.bulk || r.scene.liftBackoff != 0 {
+		return false
+	}
+	r.layerWrites, r.renderCost = 0, 0
+	r.metricsReady = true
+	return true
 }
 
 // The retained nodes already carry all of the planned state. In this
@@ -584,6 +602,7 @@ func (r *renderer) Trim() {
 	if r.closed {
 		return
 	}
+	r.frameValid = false
 	r.scene.trim()
 	r.surfaces.release()
 	for _, resource := range r.images {
@@ -599,6 +618,7 @@ func (r *renderer) Trim() {
 }
 func (r *renderer) InvalidateImage(img image.Image) {
 	if !r.closed {
+		r.frameValid = false
 		r.scene.invalidateImage(img)
 	}
 }

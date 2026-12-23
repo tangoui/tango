@@ -1009,3 +1009,30 @@ func TestNativeUnchangedScrollPlanSkipsTransaction(t *testing.T) {
 		t.Fatal("changed plan did not update pixels")
 	}
 }
+
+func TestNativeDamageFreeFrameRetainsPixels(t *testing.T) {
+	r := newNativeTestRenderer(t)
+	l := scrollPlanFixture(0, false)
+	size := geom.Size{W: 190, H: 180}
+	nativeFrame(t, r, l, size, 1)
+	before, serial := nativeSnapshot(t, r), r.scene.serial
+	for range 4 {
+		if !r.RetainDamageFreeFrame(size, 1, l.Background) || r.scene.serial != serial || r.layerWrites != 0 {
+			t.Fatal("proved damage-free frame did not retain its native plan")
+		}
+		nearImage(t, nativeSnapshot(t, r), before, 0)
+	}
+	if r.RetainDamageFreeFrame(size, 2, l.Background) {
+		t.Fatal("retained across geometry change")
+	}
+	r.Trim()
+	if r.RetainDamageFreeFrame(size, 1, l.Background) {
+		t.Fatal("retained after resource trim")
+	}
+	nativeFrame(t, r, l, size, 1)
+	nearImage(t, nativeSnapshot(t, r), before, 0)
+	r.InvalidateImage(image.NewRGBA(image.Rect(0, 0, 1, 1)))
+	if r.RetainDamageFreeFrame(size, 1, l.Background) {
+		t.Fatal("retained after image invalidation")
+	}
+}

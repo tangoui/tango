@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"bytes"
 	"reflect"
 	"runtime"
 	"testing"
@@ -12,7 +13,51 @@ import (
 	"github.com/tangoui/tango/internal/render/quartz"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
+	"github.com/tangoui/tango/ui/paint"
 )
+
+func TestQuartzUnchangedFrameRetainsNativePlan(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib, err := purego.Dlopen("/System/Library/Frameworks/QuartzCore.framework/QuartzCore", purego.RTLD_LAZY|purego.RTLD_GLOBAL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer purego.Dlclose(lib)
+	root := objc.ID(objc.GetClass("CALayer")).Send(objc.RegisterName("new"))
+	defer root.Send(objc.RegisterName("release"))
+	renderer, _, err := quartz.NewPresenter(uintptr(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := NewSignal("before")
+	r := NewRunner(func(c *Context) { Text(c, value.Get(c)) }, RunnerOptions{Renderer: renderer, NoAnimations: true})
+	defer r.Close()
+	size := geom.Size{W: 200, H: 100}
+	r.Attach(&damageWin{size: size, scale: 1})
+	frame := func() []byte {
+		t.Helper()
+		if err := r.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		cpu := paint.NewCPU()
+		if err := cpu.Render(r.List(), size, 1); err != nil {
+			t.Fatal(err)
+		}
+		return cpu.Image().Pix
+	}
+	native := reflect.ValueOf(renderer).Elem()
+	serial := native.FieldByName("scene").Elem().FieldByName("serial")
+	before := frame()
+	old := serial.Uint()
+	if !bytes.Equal(before, frame()) || serial.Uint() != old {
+		t.Fatalf("unchanged frame planned again: %d -> %d", old, serial.Uint())
+	}
+	value.Set("after")
+	if bytes.Equal(before, frame()) || serial.Uint() == old {
+		t.Fatal("changed frame was incorrectly retained")
+	}
+}
 
 func TestQuartzScrollLayerSkipsSmallDeviceViewport(t *testing.T) {
 	runtime.LockOSThread()
