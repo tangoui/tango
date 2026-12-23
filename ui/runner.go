@@ -63,11 +63,14 @@ type RunnerOptions struct {
 // to update page state or call Runner methods from a background goroutine.
 // The thread checks cover Runner and Context state on bound runners.
 type Runner struct {
-	scrollPaint          scrollLayerState
-	noScrollLayers       bool
-	animLayers           map[ID]animationLayerState
-	animationCandidate   bool
-	observeScrollPainter func(n *node, retained bool)
+	scrollPaint             scrollLayerState
+	noScrollLayers          bool
+	animLayers              map[ID]animationLayerState
+	animationNodes          []*node
+	animationNext           []*node
+	animationIndices        []int32
+	animationRecordsVisited int
+	observeScrollPainter    func(n *node, retained bool)
 
 	tracedBuild  bool
 	traceInput   int64
@@ -1035,7 +1038,9 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.paintFrameBegun = false
 	c.frameSeq++
 	r.beginScrollLayers()
-	r.animationCandidate = false
+	clear(r.animationNext)
+	r.animationNext = r.animationNext[:0]
+	r.animationRecordsVisited = 0
 	c.fullPaint = r.chooseFullPaint()
 	c.seedPaint = !c.fullPaint && r.paintNeedsSeed
 	c.repaintAll = !c.fullPaint && !c.seedPaint && r.preferFullPaint()
@@ -1195,8 +1200,8 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		r.Y += n.paintOffsetY()
 	}
 	n.abs = r
-	if c.runner != nil && (n.xf != nil || n.opacity > 0) {
-		c.runner.animationCandidate = true
+	if r := c.runner; r != nil && (n.xf != nil || n.opacity > 0 || len(r.animLayers) != 0 && r.animLayers[n.id].frame != 0) {
+		r.animationNext = append(r.animationNext, n)
 	}
 	if n.xf != nil {
 		c.recordPaintOwner(n)

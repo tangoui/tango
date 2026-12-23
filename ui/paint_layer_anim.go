@@ -50,23 +50,44 @@ func (r *Runner) recordAnimationLayers() {
 	c := r.c
 	if c.fullPaint {
 		clear(r.animLayers)
+		clear(r.animationNodes)
+		r.animationNodes = r.animationNodes[:0]
 		return
 	}
 	if c.inFullLayoutFrame {
 		clear(r.animLayers)
 	}
-	if !r.animationCandidate && len(r.animLayers) == 0 {
+	if len(r.animationNodes) == 0 && len(r.animationNext) == 0 && len(r.animLayers) == 0 {
 		return
 	}
+	// Nodes visited by paint and candidates retained from an earlier frame
+	// both have a current record index. Sorting preserves paint order when
+	// an ancestor and its descendant are both animation candidates.
+	r.animationIndices = r.animationIndices[:0]
+	for _, nodes := range [][]*node{r.animationNodes, r.animationNext} {
+		for _, n := range nodes {
+			if at, ok := c.currentPaintIndex(n, true); ok {
+				r.animationIndices = append(r.animationIndices, at)
+			}
+		}
+	}
+	slices.Sort(r.animationIndices)
+	r.animationIndices = slices.Compact(r.animationIndices)
+	clear(r.animationNodes)
+	r.animationNodes = r.animationNodes[:0]
 	commands := c.paintCommands(r.list.Ops)
 	var scratch []paint.Op
 	last := 0
-	for i := range c.fp.currentLen() {
-		rec := c.fp.currentRecord(int32(i))
+	for _, i := range r.animationIndices {
+		r.animationRecordsVisited++
+		rec := c.fp.currentRecord(i)
 		n := rec.n
 		before, known := r.animLayers[rec.id]
-		if int(rec.a0) < last || rec.b1 <= rec.a0 || n.scroll != nil ||
-			!known && n.xf == nil && n.opacity == 0 {
+		if !known && n.xf == nil && n.opacity == 0 {
+			continue
+		}
+		r.animationNodes = append(r.animationNodes, n)
+		if int(rec.a0) < last || rec.b1 <= rec.a0 || n.scroll != nil {
 			continue
 		}
 		if rec.parent >= 0 && c.fp.currentRecord(rec.parent).xfOn || rec.xfOn && n.xf == nil {

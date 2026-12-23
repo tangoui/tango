@@ -55,6 +55,7 @@ func (r *Runner) preparePaintShadow() {
 	}
 
 	saved := *c
+	animationCount := len(r.animationNext)
 	primaryRegions := c.resolvedPointerRegions(snapshotArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges))
 	nodes := map[*node]node{}
 	drawn := map[*node]bool{}
@@ -81,6 +82,8 @@ func (r *Runner) preparePaintShadow() {
 		*s = before
 	}
 	defer func() {
+		clear(r.animationNext[animationCount:])
+		r.animationNext = r.animationNext[:animationCount]
 		candidate := c.paintShadow
 		*c = saved
 		c.paintShadow = paintShadow{list: candidate.list, records: candidate.records}
