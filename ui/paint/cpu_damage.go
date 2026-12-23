@@ -64,13 +64,30 @@ func (r *CPU) RenderDamage(l *List, size geom.Size, scale float32, dirty []image
 	r.scrollLayers = next
 	var rects [cpuDamageRectLimit]image.Rectangle
 	n, area := 0, 0
-	for _, rect := range dirty {
+	for i, rect := range dirty {
 		rect = rect.Intersect(r.img.Rect)
 		if rect.Empty() {
 			continue
 		}
 		if n == len(rects) {
-			return false, r.Render(original, size, scale)
+			// Scroll damage partitioning may stop at a prefix that already
+			// exceeds the replay budget. Only ordinary lists have the complete
+			// sequence of damage rectangles available here.
+			if hasLayers {
+				return false, r.Render(original, size, scale)
+			}
+			// A dense local region (such as a rebuilt toolbar) can have
+			// many small damage rectangles. Replay their bounding box once
+			// if it still fits the existing pixel budget.
+			bounds := rect
+			for _, prior := range rects {
+				bounds = bounds.Union(prior)
+			}
+			for _, remaining := range dirty[i+1:] {
+				bounds = bounds.Union(remaining.Intersect(r.img.Rect))
+			}
+			rects[0], n, area = bounds, 1, bounds.Dx()*bounds.Dy()
+			break
 		}
 		rects[n] = rect
 		n++

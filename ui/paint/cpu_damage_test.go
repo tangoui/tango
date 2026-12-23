@@ -79,3 +79,63 @@ func TestCPUDamageInsideRoundedClipKeepsPathCoverage(t *testing.T) {
 		t.Fatal("partial rasterization changed pixels under the rounded clip")
 	}
 }
+
+func TestCPUDamageManyAdjacentRectsKeepsLocalReplay(t *testing.T) {
+	size := geom.Size{W: 1280, H: 800}
+	dirty := make([]image.Rectangle, 0, 36)
+	build := func(ink color.NRGBA) *List {
+		l := &List{Background: color.NRGBA{R: 255, G: 255, B: 255, A: 255}}
+		for y := range 3 {
+			for x := range 12 {
+				l.Fill(geom.R(float32(x*94+6), float32(y*36+6), 92, 34), geom.Rad(4), ink)
+			}
+		}
+		l.Path(NewPath().MoveTo(20, 400).LineTo(800, 460).LineTo(600, 580).Close(), color.NRGBA{B: 180, A: 255})
+		return l
+	}
+	for y := range 3 {
+		for x := range 12 {
+			dirty = append(dirty, image.Rect(x*94+5, y*36+5, x*94+99, y*36+41))
+		}
+	}
+	r, ref := NewCPU(), NewCPU()
+	if err := r.Render(build(color.NRGBA{R: 200, A: 255}), size, 1); err != nil {
+		t.Fatal(err)
+	}
+	after := build(color.NRGBA{G: 160, A: 255})
+	partial, err := r.RenderDamage(after, size, 1, dirty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !partial || r.repaintPixels > 125000 {
+		t.Fatalf("36 adjacent damage rectangles replayed %d pixels, partial=%v", r.repaintPixels, partial)
+	}
+	if err := ref.Render(after, size, 1); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Image().Pix, ref.Image().Pix) {
+		t.Fatal("coalesced damage replay differs from full replay")
+	}
+	// Widely separated rectangles still exceed the existing pixel budget.
+	dirty = append(dirty, image.Rect(1260, 780, 1280, 800))
+	if partial, err := r.RenderDamage(after, size, 1, dirty); err != nil || partial {
+		t.Fatalf("over-budget bounding rectangle partial=%v err=%v", partial, err)
+	}
+	// The scroll-layer damage partitioner may return only a prefix when
+	// it exceeds the rectangle budget. That prefix cannot bound all damage.
+	layered := func(ink color.NRGBA) *List {
+		body := build(ink)
+		l := &List{Background: body.Background}
+		l.PushLayer(PushLayer{ID: 1, Viewport: geom.R(0, 0, size.W, size.H), Opacity: 1})
+		l.Ops = append(l.Ops, body.Ops...)
+		l.PopLayer()
+		return l
+	}
+	if err := r.Render(layered(color.NRGBA{R: 200, A: 255}), size, 1); err != nil {
+		t.Fatal(err)
+	}
+	partial, err = r.RenderDamage(layered(color.NRGBA{G: 160, A: 255}), size, 1, dirty[:36])
+	if err != nil || partial || !slices.Equal(r.Image().Pix, ref.Image().Pix) {
+		t.Fatalf("bounded scroll damage partial=%v err=%v", partial, err)
+	}
+}
