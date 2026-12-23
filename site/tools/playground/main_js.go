@@ -147,7 +147,7 @@ func main() {
 					summary = page.Status()
 				}
 			}
-			win.host.Call("state", demo.name, demo.language, demo.level, demo.clicks, demo.enabled, demo.tab, summary)
+			win.host.Call("state", demo.name.Peek(), demo.language.Peek(), demo.level.Peek(), demo.clicks, demo.enabled.Peek(), demo.tab.Peek(), summary)
 		}
 		return true
 	})
