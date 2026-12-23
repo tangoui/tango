@@ -183,7 +183,7 @@ func (h *host) openThreaded(s *tango.Surface, ct platform.CanvasThreaded, page f
 	w, ht, scale := ct.MainGeometry()
 	h.win = &window{app: h.app, cv: h.cv, id: h.id, sc: h.sc, ax: h.ax, t: t, startup: t, size: geom.Size{W: w, H: ht}, scale: scale}
 	h.win.emb, t.embeds = newThreadedEmbeds(h, t, s) // webview_threaded.go
-	h.win.watchFrame(s)
+	h.win.watchFrame(s, r)
 	r.Attach(h.win)
 	h.t, h.r = t, r
 	t.th = uithread.Start(fmt.Sprintf("tango uihost surface %d", h.id))
@@ -332,7 +332,8 @@ func (h *host) stopStarting(t *threadedHost) {
 				corehook.Guard(h.app, "event handler", fn)
 			}
 		}
-		h.invalidate()
+		// The retained tree still refers to the previous embed registry.
+		h.r.Invalidate()
 	})
 }
 

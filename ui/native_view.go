@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/tangoui/tango/internal/corehook"
 	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/input"
@@ -141,4 +142,15 @@ func (r *Runner) NativeRegions() []NativeRegion {
 		out = append(out, reg)
 	}
 	return out
+}
+
+func init() {
+	corehook.TrackNativeView = func(ctx any) func() bool {
+		c := ctx.(*Context)
+		// Track the host registration, not just the ID. A bare NativeView
+		// may replace a WebView with the same key in a later build.
+		pass := c.pass
+		c.record(logEntry{apply: func(c *Context) { pass = c.pass }})
+		return func() bool { return pass == c.pass }
+	}
 }

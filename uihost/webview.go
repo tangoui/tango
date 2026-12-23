@@ -126,7 +126,7 @@ func WebView(c *ui.Context, key string, opts WebViewOptions, lopts ...layout.Opt
 	}
 	w.v = v
 	v.opts = opts
-	v.built = e.frame
+	v.present = corehook.TrackNativeView(c)
 	v.manual = false
 	if v.webFocused && c.Focused() != id {
 		c.SetFocus(id) // the page took focus (click): the UI's focus follows
@@ -229,7 +229,7 @@ type embeds struct {
 	invalidate   func()
 	invalidateAt func(time.Time)
 	views        map[ui.ID]*embedView
-	frame        uint64 // frames synced so far; builds mark views with it
+	frame        uint64 // frames synced so far, for snapshot painting
 	closed       bool
 	main         *mainEmbeds // threaded window: the native side
 	idle         bool        // threaded: the last frame posted to main was empty (or none was)
@@ -242,10 +242,10 @@ type embeds struct {
 // embedView is one embedded WebView, on the window's UI thread. On a
 // threaded window s and err mirror the native side, ev stays nil.
 type embedView struct {
-	e     *embeds
-	id    ui.ID
-	opts  WebViewOptions
-	built uint64 // e.frame of the last build that had the box
+	e       *embeds
+	id      ui.ID
+	opts    WebViewOptions
+	present func() bool
 
 	s   *tango.Surface
 	ev  platform.EmbeddedWebView
@@ -275,7 +275,7 @@ var bySurface = map[*tango.Surface]focusLeaver{}
 type focusLeaver interface{ focusOut(back bool) }
 
 func newEmbeds(h *host, parent *tango.Surface) *embeds {
-	e := newWindowEmbeds(parent, h.r, h.invalidate, h.cv.InvalidateAt)
+	e := newWindowEmbeds(parent, h.r, func() { h.r.Invalidate() }, h.cv.InvalidateAt)
 	e.h = h
 	return e
 }
@@ -307,7 +307,7 @@ func (e *embeds) sync() {
 	regs := e.runner().NativeRegions()
 	for _, reg := range regs {
 		v := e.views[reg.ID]
-		if v == nil || v.built != e.frame {
+		if v == nil || !v.present() {
 			continue // a native view that is not a WebView
 		}
 		v.lastSeen = now
@@ -320,7 +320,7 @@ func (e *embeds) sync() {
 		v.place(reg)
 	}
 	for id, v := range e.views {
-		if v.built == e.frame {
+		if v.present() {
 			continue
 		}
 		if v.ev != nil {

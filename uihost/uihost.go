@@ -176,7 +176,7 @@ func (h *host) openMain(s *tango.Surface, page func(*ui.Context), ropts ui.Runne
 	h.ax = newA11y(h.app, h.cv, r, ropts)
 	h.win = &window{app: h.app, cv: h.cv, id: h.id, gpu: h.gpu, sc: h.sc, ax: h.ax}
 	h.win.emb = newEmbeds(h, s) // embedded WebViews (webview.go)
-	h.win.watchFrame(s)         // frame.go: ui.WindowFrame
+	h.win.watchFrame(s, r)      // frame.go: ui.WindowFrame
 	r.Attach(h.win)
 	h.watchRenderer(r)
 	h.r = r

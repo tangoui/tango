@@ -153,7 +153,7 @@ func TestNativeViewWindowCanOptOut(t *testing.T) {
 		t.Fatalf("page ran on %d before the native view, UI thread %d", g, tc.gid)
 	}
 	show.Store(true)
-	r.Post(func() {})
+	r.Post(r.Invalidate)
 	tc.flush(t) // the first frame with a native view
 	var mu sync.Mutex
 	var postGID uint64
@@ -220,10 +220,14 @@ func TestShortcutFiresOnceAcrossSwitchBack(t *testing.T) {
 		tc.sink.CanvasInput(input.KeyEvent{Key: input.KeyK, Mods: cmd()})
 	})
 	show.Store(true)
-	r.Post(func() {})
+	r.Post(r.Invalidate)
 	tc.flush(t) // the switch frame posts the handover behind the gate
 	close(gate)
-	<-tc.th.Done()
+	select {
+	case <-tc.th.Done():
+	case <-time.After(faketest.Timeout):
+		t.Fatal("UI thread did not exit after the shortcut handover")
+	}
 	cv := fb.Canvas(s.ID())
 	for deadline := time.Now().Add(faketest.Timeout); !uihost.MainFallback(r) && time.Now().Before(deadline); {
 		fb.Do(func() {})
@@ -291,5 +295,23 @@ func TestWebViewCoalescedFrameKeepsFocus(t *testing.T) {
 	syncAppPosts(a)
 	if f, _ := e.FocusCalls(); f != 1 {
 		t.Fatalf("FocusWeb calls = %d after coalesced frames, want 1", f)
+	}
+}
+
+func TestThreadedWebViewSurvivesRepaint(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	top := float32(10)
+	var w *uihost.WebViewW
+	r, _, tc, _ := openThreaded(t, a, fb, webPage(&top, &w))
+	tc.flush(t)
+	syncAppPosts(a)
+	tc.sync(t)
+	e := threadedEmbed(t, fb, tc, &w)
+	tc.flush(t) // consume the notification of surface creation
+	syncAppPosts(a)
+	tc.tick(t)
+	syncAppPosts(a)
+	if p, want := e.Placement(), frameRegion(t, tc, r); e.Closed() || p != want || p.Clip.Empty() {
+		t.Fatalf("WebView after repaint: closed=%v placement=%+v want %+v", e.Closed(), p, want)
 	}
 }

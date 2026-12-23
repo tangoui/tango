@@ -100,7 +100,7 @@ func (e *embeds) syncThreaded() {
 	fr := &embedFrame{}
 	for _, reg := range regs {
 		v := e.views[reg.ID]
-		if v == nil || v.built != e.frame {
+		if v == nil || !v.present() {
 			continue // a native view that is not a WebView
 		}
 		v.lastSeen = now
@@ -110,7 +110,7 @@ func (e *embeds) syncThreaded() {
 		fr.views = append(fr.views, v.decide(reg))
 	}
 	for id, v := range e.views {
-		if v.built == e.frame {
+		if v.present() {
 			continue
 		}
 		v.covered, v.frozen, v.snap = false, false, nil
@@ -229,14 +229,14 @@ func (mv *mainView) create(id ui.ID, opts WebViewOptions) {
 	s, ev, err := createWebView(me.parent, nil, opts)
 	if err != nil {
 		mv.failed = true
-		me.toUI(func() { v.err = err; me.h.invalidate() })
+		me.toUI(func() { v.err = err; me.h.r.Invalidate() })
 		return
 	}
 	mv.s, mv.ev = s, ev
 	bySurface[s] = mv
 	h := me.h
-	s.OnFocused(func() { me.toUI(func() { v.webFocused = true; h.invalidate() }) })
-	s.OnBlurred(func() { me.toUI(func() { v.webFocused = false; h.invalidate() }) })
+	s.OnFocused(func() { me.toUI(func() { v.webFocused = true; h.r.Invalidate() }) })
+	s.OnBlurred(func() { me.toUI(func() { v.webFocused = false; h.r.Invalidate() }) })
 	s.OnClosed(func() {
 		delete(bySurface, s)
 		if mv.s != s || me.closed {
@@ -256,7 +256,7 @@ func (mv *mainView) create(id ui.ID, opts WebViewOptions) {
 			if cur, ok := v.e.views[id]; ok && cur == v {
 				delete(v.e.views, id)
 			}
-			h.invalidate()
+			h.r.Invalidate()
 		})
 	})
 	if fn := opts.Created; fn != nil {
@@ -266,7 +266,7 @@ func (mv *mainView) create(id ui.ID, opts WebViewOptions) {
 		me.toUI(func() {
 			if v.s == nil && v.err == nil {
 				v.s = s // WebViewW.Surface
-				h.invalidate()
+				h.r.Invalidate()
 			}
 		})
 	}
@@ -287,7 +287,7 @@ func (mv *mainView) focusOut(back bool) {
 	mv.me.toUI(func() {
 		h.r.HandleEvent(input.KeyEvent{Key: input.KeyTab, Down: true, Mods: mods})
 		h.r.HandleEvent(input.KeyEvent{Key: input.KeyTab, Mods: mods})
-		h.invalidate()
+		h.r.Invalidate()
 	})
 }
 

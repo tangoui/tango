@@ -42,7 +42,7 @@ func TestA11yPlatformBridge(t *testing.T) {
 	clicks := 0
 	label := "Count 0"
 	announce := ""
-	_, _, cv := open(t, a, fb, 300, 200, func(c *ui.Context) {
+	r, _, cv := open(t, a, fb, 300, 200, func(c *ui.Context) {
 		if ui.Button(c, "OK").Clicked() {
 			clicks++
 		}
@@ -86,7 +86,7 @@ func TestA11yPlatformBridge(t *testing.T) {
 	// A change arrives as an incremental update.
 	cv.ResetA11yCalls()
 	tango.Await(a, func() bool { label = "Count 1"; return true })
-	cv.Invalidate()
+	r.Invalidate()
 	settle(cv)
 	var upd *fake.A11yCall
 	for _, c := range cv.A11yCalls() {
@@ -109,7 +109,7 @@ func TestA11yPlatformBridge(t *testing.T) {
 	// Announcements follow the update.
 	cv.ResetA11yCalls()
 	tango.Await(a, func() bool { announce = "Saved"; return true })
-	cv.Invalidate()
+	r.Invalidate()
 	settle(cv)
 	if got := cv.A11yAnnouncements(); !slices.Equal(got, []string{"Saved"}) {
 		t.Fatalf("announcements %v (%v)", got, ops(cv.A11yCalls()))

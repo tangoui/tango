@@ -713,6 +713,7 @@ func TestThreadedNativeAnimationExcludesInputAndResize(t *testing.T) {
 					return struct{}{}
 				})
 			}
+			r.Invalidate() // Run the page hook that resizes during this frame.
 			h.frame()
 		})
 		if *calls != 0 {

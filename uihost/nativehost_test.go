@@ -67,7 +67,7 @@ func TestNativeHostFollowsBox(t *testing.T) {
 	top := float32(50)
 	opts := app.opts()
 	opts.PassInput = true
-	_, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
+	r, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
 		ui.Column(c, func() {
 			ui.Div(c, layout.H(top))
 			w = uihost.NativeHost(c, "video", opts, layout.W(200), layout.H(100))
@@ -85,7 +85,7 @@ func TestNativeHostFollowsBox(t *testing.T) {
 	if p := n.Placement(); p.Frame != want || p.Clip != want {
 		t.Fatalf("placement %+v, want %v", p, want)
 	}
-	tango.Await(a, func() struct{} { top = 80; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { top = 80; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	want.Y = 90
 	if p := n.Placement(); p.Frame != want || p.Clip != want {
@@ -103,7 +103,7 @@ func TestNativeHostClippedAndRemoved(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	var app nativeApp
 	show, scroll := true, -1.0
-	_, win, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
+	r, win, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
 		sb := ui.Scroll(c, func() {
 			ui.Div(c, layout.H(100))
 			if show {
@@ -121,12 +121,12 @@ func TestNativeHostClippedAndRemoved(t *testing.T) {
 	if p := n.Placement(); p.Frame.H != 150 || p.Clip.H != 100 {
 		t.Fatalf("placement %+v: want the bottom half clipped", p)
 	}
-	tango.Await(a, func() struct{} { scroll = 400; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { scroll = 400; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if p := n.Placement(); !p.Clip.Empty() {
 		t.Fatalf("scrolled out: placement %+v", p)
 	}
-	tango.Await(a, func() struct{} { show = false; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = false; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if !n.Removed() {
 		t.Fatal("native view not removed after its box went away")
@@ -142,19 +142,19 @@ func TestNativeHostKeepAlive(t *testing.T) {
 	show := true
 	opts := app.opts()
 	opts.KeepAlive = time.Hour
-	_, win, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
+	r, win, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
 		if show {
 			uihost.NativeHost(c, "video", opts, layout.W(100), layout.H(100))
 		}
 	})
 	settle(cv)
 	n := onlyNative(t, fb, win)
-	tango.Await(a, func() struct{} { show = false; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = false; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if n.Removed() || !n.Placement().Clip.Empty() {
 		t.Fatalf("kept alive: removed %v, placement %+v; want hidden, not removed", n.Removed(), n.Placement())
 	}
-	tango.Await(a, func() struct{} { show = true; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = true; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if n.Placement().Clip.Empty() || len(fb.NativeViews(win.ID())) != 1 {
 		t.Fatal("the kept view did not come back")
@@ -171,7 +171,7 @@ func TestNativeHostHiddenUnderOverlay(t *testing.T) {
 		opts := app.opts()
 		opts.Covered = mode
 		overlay := false
-		_, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
+		r, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
 			ui.Column(c, func() {
 				b := ui.Div(c, layout.W(100), layout.H(30))
 				uihost.NativeHost(c, "video", opts, layout.W(300), layout.H(200))
@@ -184,14 +184,14 @@ func TestNativeHostHiddenUnderOverlay(t *testing.T) {
 		})
 		settle(cv)
 		n := onlyNative(t, fb, win)
-		tango.Await(a, func() struct{} { overlay = true; cv.Invalidate(); return struct{}{} })
+		tango.Await(a, func() struct{} { overlay = true; r.Invalidate(); return struct{}{} })
 		settle(cv)
 		settle(cv)
 		hidden := n.Placement().Clip.Empty()
 		if want := mode != uihost.CoverIgnore; hidden != want {
 			t.Fatalf("mode %d: hidden = %v, want %v", mode, hidden, want)
 		}
-		tango.Await(a, func() struct{} { overlay = false; cv.Invalidate(); return struct{}{} })
+		tango.Await(a, func() struct{} { overlay = false; r.Invalidate(); return struct{}{} })
 		settle(cv)
 		if n.Placement().Clip.Empty() {
 			t.Fatalf("mode %d: not shown again after the overlay closed", mode)
@@ -286,5 +286,45 @@ func TestNativeHostThreaded(t *testing.T) {
 	}
 	if c, rel := app.counts(); c != 1 || rel != 0 {
 		t.Fatalf("created %d, released %d; want 1, 0", c, rel)
+	}
+}
+
+// A platform repaint can reuse the entire page. Both native views must
+// survive it, but replacing a WebView with a bare box of the same key
+// must release the old surface.
+func TestRetainedNativeViews(t *testing.T) {
+	a, fb := faketest.Run(t, tango.Options{})
+	var app nativeApp
+	var web *uihost.WebViewW
+	bare := false
+	builds := 0
+	r, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
+		builds++
+		ui.Column(c, func() {
+			uihost.NativeHost(c, "video", app.opts(), layout.W(100), layout.H(80))
+			if bare {
+				ui.NativeView(c, "web", layout.W(100), layout.H(80))
+			} else {
+				web = uihost.WebView(c, "web", uihost.WebViewOptions{}, layout.W(100), layout.H(80))
+			}
+		})
+	})
+	settle(cv)
+	n, e := onlyNative(t, fb, win), embedOf(t, a, fb, &web)
+	np, ep, before := n.Placement(), e.Placement(), builds
+	cv.Frame()
+	if builds != before {
+		t.Fatalf("repaint rebuilt page %d times", builds-before)
+	}
+	if n.Removed() || n.Placement() != np {
+		t.Errorf("repaint lost native host: %+v", n.Placement())
+	}
+	if e.Closed() || e.Placement() != ep {
+		t.Errorf("repaint lost WebView: %+v", e.Placement())
+	}
+	fb.Do(func() { bare = true; r.Invalidate() })
+	settle(cv)
+	if !e.Closed() || n.Removed() {
+		t.Fatal("replacing the WebView should release only its surface")
 	}
 }

@@ -14,10 +14,11 @@ import (
 // watchFrame keeps the runner's view of the window state current: a state
 // change (by the title bar, the system or the user) redraws the page, so
 // the maximize / restore button follows.
-func (w *window) watchFrame(s *tango.Surface) {
+func (w *window) watchFrame(s *tango.Surface, r *ui.Runner) {
 	w.s = s
 	if w.t == nil {
-		s.OnStateChanged(func(tango.WindowState) { w.Invalidate() })
+		s.OnStateChanged(func(tango.WindowState) { r.Invalidate() })
+		corehook.WatchAppearance(s, r.Invalidate)
 		return
 	}
 	t := w.t
@@ -27,7 +28,7 @@ func (w *window) watchFrame(s *tango.Surface) {
 	}
 	changed := func() {
 		refresh()
-		w.Invalidate()
+		r.Invalidate()
 	}
 	refresh() // before handing the window to its UI thread
 	s.OnStateChanged(func(tango.WindowState) { changed() })

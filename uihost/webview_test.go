@@ -89,7 +89,7 @@ func TestWebViewClippedAndRemoved(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	var w *uihost.WebViewW
 	show, scroll := true, -1.0
-	_, _, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
+	r, _, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
 		sb := ui.Scroll(c, func() {
 			ui.Div(c, layout.H(100))
 			if show {
@@ -108,12 +108,12 @@ func TestWebViewClippedAndRemoved(t *testing.T) {
 	if p.Frame.Y != 100 || p.Frame.H != 150 || p.Clip.Y != 100 || p.Clip.H != 100 {
 		t.Fatalf("placement %+v: want the bottom half clipped by the scroll box", p)
 	}
-	tango.Await(a, func() struct{} { scroll = 400; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { scroll = 400; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if p := e.Placement(); !p.Clip.Empty() || p.Frame.Y != -300 {
 		t.Fatalf("scrolled out: placement %+v", p)
 	}
-	tango.Await(a, func() struct{} { show = false; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = false; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if !e.Closed() {
 		t.Fatal("WebView not closed after its box went away")
@@ -124,19 +124,19 @@ func TestWebViewKeepAlive(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	var w *uihost.WebViewW
 	show := true
-	_, _, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
+	r, _, cv := open(t, a, fb, 300, 300, func(c *ui.Context) {
 		if show {
 			w = uihost.WebView(c, "web", uihost.WebViewOptions{KeepAlive: time.Hour}, layout.H(100))
 		}
 	})
 	settle(cv)
 	e := embedOf(t, a, fb, &w)
-	tango.Await(a, func() struct{} { show = false; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = false; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if e.Closed() || !e.Placement().Clip.Empty() {
 		t.Fatalf("kept WebView: closed %v placement %+v", e.Closed(), e.Placement())
 	}
-	tango.Await(a, func() struct{} { show = true; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { show = true; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if e2 := embedOf(t, a, fb, &w); e2 != e || e.Placement().Clip.Empty() {
 		t.Fatal("WebView not reused when its box came back")
@@ -147,7 +147,7 @@ func TestWebViewFreezesUnderOverlay(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	var w *uihost.WebViewW
 	open1 := false
-	_, _, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
+	r, _, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
 		ui.Column(c, func() {
 			b := ui.Div(c, layout.W(100), layout.H(30))
 			w = uihost.WebView(c, "web", uihost.WebViewOptions{}, layout.W(300), layout.H(200))
@@ -160,13 +160,13 @@ func TestWebViewFreezesUnderOverlay(t *testing.T) {
 	})
 	settle(cv)
 	e := embedOf(t, a, fb, &w)
-	tango.Await(a, func() struct{} { open1 = true; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { open1 = true; r.Invalidate(); return struct{}{} })
 	frozen := func() bool { return tango.Await(a, func() bool { return w.Frozen() }) }
 	wait(t, cv, "frozen", frozen)
 	if !e.Placement().Clip.Empty() {
 		t.Fatalf("frozen but native view visible: %+v", e.Placement())
 	}
-	tango.Await(a, func() struct{} { open1 = false; cv.Invalidate(); return struct{}{} })
+	tango.Await(a, func() struct{} { open1 = false; r.Invalidate(); return struct{}{} })
 	settle(cv)
 	if frozen() || e.Placement().Clip.Empty() {
 		t.Fatal("native view not back after the overlay closed")
@@ -277,7 +277,7 @@ func TestWebViewAdoptsNativePopup(t *testing.T) {
 	a, fb := faketest.Run(t, tango.Options{})
 	var opener, popup *uihost.WebViewW
 	var adopt *tango.Surface
-	_, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
+	r, win, cv := open(t, a, fb, 400, 300, func(c *ui.Context) {
 		opener = uihost.WebView(c, "opener", uihost.WebViewOptions{}, layout.W(130), layout.H(80))
 		if adopt != nil {
 			popup = uihost.WebView(c, "popup", uihost.WebViewOptions{Adopt: adopt}, layout.W(100), layout.H(50))
@@ -288,7 +288,7 @@ func TestWebViewAdoptsNativePopup(t *testing.T) {
 		opener.Surface().SetWebPopupHandler(func(tango.NewWindowRequest) func(*tango.Surface) {
 			return func(s *tango.Surface) {
 				adopt = s
-				cv.Invalidate()
+				r.Invalidate()
 			}
 		})
 		if !fb.NativeWebPopup(original.ID(), platform.NewWindowRequest{}) {

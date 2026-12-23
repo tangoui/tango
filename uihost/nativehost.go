@@ -101,7 +101,7 @@ func NativeHost(c *ui.Context, key string, opts NativeHostOptions, lopts ...layo
 		e.natives[id] = h
 	}
 	h.opts = opts
-	h.built = e.frame
+	h.present = corehook.TrackNativeView(c)
 	w.h = h
 	return w
 }
@@ -120,7 +120,7 @@ func (w *NativeHostW) Err() error {
 type nativeHost struct {
 	id       ui.ID
 	opts     NativeHostOptions
-	built    uint64 // embeds.frame of the last build that had the box
+	present  func() bool
 	lastSeen time.Time
 	err      error
 	failed   bool // Create or embedding failed: never retried
@@ -153,14 +153,14 @@ func (e *embeds) syncNatives() {
 	var list []nativePlace
 	for _, reg := range e.runner().NativeRegions() {
 		h := e.natives[reg.ID]
-		if h == nil || h.built != e.frame || h.failed {
+		if h == nil || !h.present() || h.failed {
 			continue
 		}
 		h.lastSeen = now
 		list = append(list, nativePlace{id: reg.ID, h: h, opts: h.opts, place: h.decide(reg)})
 	}
 	for id, h := range e.natives {
-		if h.built == e.frame {
+		if h.present() {
 			continue
 		}
 		if keep := h.opts.KeepAlive; keep > 0 && !h.failed && now.Sub(h.lastSeen) < keep {
