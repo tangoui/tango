@@ -647,12 +647,12 @@ func (w *SelectW) paintValue(l *paint.List, r geom.Rect) {
 		if ph == "" {
 			ph = w.placeholder
 		}
-		c.entPaintEdit(l, r, w.edID, &w.st.edit, w.st.query, st, col, th.TextQuaternary, ph, false)
+		c.entPaintEdit(l, r, w.edID, &w.st.edit, w.st.query, st, col, entryPlaceholderColor(th, dis), ph, false)
 		return
 	}
 	s, ccol := w.label(), col
 	if s == "" {
-		s, ccol = w.placeholder, th.TextQuaternary
+		s, ccol = w.placeholder, entryPlaceholderColor(th, dis)
 	}
 	lay := text.Shape(s, st, text.Options{NoWrap: true, Ellipsis: true, MaxWidth: r.W})
 	l.Glyphs(geom.Pt(c.inline(r).X(0, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, ccol)

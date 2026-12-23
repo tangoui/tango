@@ -114,7 +114,6 @@ func deriveButton(t *Theme) ButtonToken {
 		k.SecondaryColor = t.TextSecondary                                // btn-secondary-color-text
 		k.RadiusSM, k.RadiusLG = t.RadiusSM, t.RadiusSM                   // btn-border-radius
 		k.ContentFontSizeSM, k.ContentFontSizeLG = t.FontSize, t.FontSize // btn-size-small/large-font-size
-		k.PresetTextContrast = 0
 	default:
 		k.DefaultHoverColor, k.DefaultHoverBorderColor = t.Primary.Hover, t.Primary.Hover
 	}

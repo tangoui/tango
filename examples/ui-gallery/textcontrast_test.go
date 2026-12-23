@@ -2,7 +2,7 @@ package main
 
 // TestGalleryTextContrast finds text whose rendered contrast against the
 // pixels actually behind it is too low to read (below 1.6:1), on every
-// gallery page in the Ant Design, Element Plus and shadcn/ui themes, light
+// gallery page in the Ant Design, Element Plus, shadcn/ui and Arco themes, light
 // and dark: the bugs token-level contrast checks cannot see, such as white
 // text on shadcn's near-white dark-mode primary. Each page is rendered
 // without text (the background) and with every Text op in a unique tag
@@ -22,6 +22,7 @@ import (
 
 	"github.com/tangoui/tango/examples/ui-gallery/gallery"
 	"github.com/tangoui/tango/ui"
+	"github.com/tangoui/tango/ui/a11y"
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/theme"
@@ -66,7 +67,7 @@ var textContrastAllowed = map[string]string{
 
 func TestGalleryTextContrast(t *testing.T) {
 	if testing.Short() {
-		t.Skip("renders every gallery page in six themes three times")
+		t.Skip("renders every gallery page in eight themes three times")
 	}
 	variants := []struct {
 		name string
@@ -78,9 +79,12 @@ func TestGalleryTextContrast(t *testing.T) {
 		{"element-dark", func() *theme.Theme { return theme.ElementPlus(theme.Dark()) }},
 		{"shadcn", func() *theme.Theme { return theme.Shadcn() }},
 		{"shadcn-dark", func() *theme.Theme { return theme.Shadcn(theme.Dark()) }},
+		{"arco", func() *theme.Theme { return theme.Arco() }},
+		{"arco-dark", func() *theme.Theme { return theme.Arco(theme.Dark()) }},
 	}
 	const scale = 2
 	var report []string
+	designDefaults := map[arcoContrastKey]int{}
 	pages, ops, checked := 0, 0, 0
 	for _, v := range variants {
 		for _, p := range gallery.Pages() {
@@ -97,10 +101,9 @@ func TestGalleryTextContrast(t *testing.T) {
 				page = p.Render
 			}
 			dash, ov = newDash(), newOverlayState()
-			d := ui.NewDriver(page, ui.DriverOptions{Width: w, Height: 1400, Scale: scale, Theme: v.th()})
+			d := ui.NewDriver(page, ui.DriverOptions{Width: w, Height: 1400, Scale: scale, Theme: v.th(), Accessibility: v.name == "arco-dark"})
 			d.Settle()
 			l := d.Runner().List()
-			d.Runner().Close()
 			size := geom.Size{W: w, H: 1400}
 			pages++
 			noText := &paint.List{Background: l.Background}
@@ -164,8 +167,10 @@ func TestGalleryTextContrast(t *testing.T) {
 				}
 			}
 			if _, ok := textContrastAllowed[p.Name]; ok {
+				d.Runner().Close()
 				continue
 			}
+			var low []renderedContrastRun
 			for i, a := range accs {
 				if a.n < 6 || texts[i].Color.A < 80 {
 					continue
@@ -175,12 +180,39 @@ func TestGalleryTextContrast(t *testing.T) {
 				fg := over(texts[i].Color, bgc)
 				cr := contrast(fg, bgc)
 				if cr < 1.6 {
-					report = append(report, fmt.Sprintf("%-13s %-26s contrast %.2f text %02x%02x%02x(a%d) on %02x%02x%02x at %d,%d-%d,%d (logical %d,%d)",
+					message := fmt.Sprintf("%-13s %-26s contrast %.2f text %02x%02x%02x(a%d) on %02x%02x%02x at %d,%d-%d,%d (logical %d,%d)",
 						v.name, p.Name, cr, texts[i].Color.R, texts[i].Color.G, texts[i].Color.B, texts[i].Color.A, bgc.R, bgc.G, bgc.B,
-						a.minX, a.minY, a.maxX, a.maxY, a.minX/scale, a.minY/scale))
+						a.minX, a.minY, a.maxX, a.maxY, a.minX/scale, a.minY/scale)
+					run := renderedContrastRun{key: contrastGlyphKey(texts[i]), color: texts[i].Color, bg: bgc, message: message}
+					if tree := d.AccessibilityTree(); tree != nil {
+						x, y := float32(a.minX+a.maxX)/(2*scale), float32(a.minY+a.maxY)/(2*scale)
+						tree.Walk(func(n *a11y.Node, _ int) bool {
+							r := n.Bounds
+							if n.Role == a11y.RoleImage && x >= r.X && x <= r.X+r.W && y >= r.Y && y <= r.Y+r.H {
+								run.avatar = true
+							}
+							return true
+						})
+					}
+					low = append(low, run)
 				}
 			}
+			if v.name == "arco" || v.name == "arco-dark" {
+				low = checkArcoContrastDefaults(d, v.th(), v.name, p.Name, low, designDefaults)
+			}
+			for _, run := range low {
+				report = append(report, run.message)
+			}
+			d.Runner().Close()
 		}
+	}
+	var registered []string
+	for key, count := range designDefaults {
+		registered = append(registered, fmt.Sprintf("%s %s %s: %d", key.theme, key.token, key.purpose, count))
+	}
+	sort.Strings(registered)
+	for _, line := range registered {
+		t.Logf("%s %s", theme.ContrastStatusDesignDefault, line)
 	}
 	sort.Strings(report)
 	t.Logf("%d page renders, %d text runs, %d measured", pages, ops, checked)

@@ -301,6 +301,17 @@ func (c *Context) entPaintEdit(l *paint.List, r geom.Rect, id ID, e *editState, 
 	c.paintEditor(l, er, id, e, val, st, col, "", password, false)
 }
 
+// entryPlaceholderColor uses Arco's input/select placeholder tokens.
+func entryPlaceholderColor(th *theme.Theme, disabled bool) theme.Color {
+	if th.Flavor == theme.StyleArco {
+		if disabled {
+			return th.TextDisabled
+		}
+		return th.TextTertiary
+	}
+	return th.TextQuaternary
+}
+
 // entTextIn is entText placed off from the inline start of r: left-aligned
 // in LTR, right-aligned in RTL. It returns the width.
 func entTextIn(c *Context, l *paint.List, s string, off float32, r geom.Rect, size float32, w text.Weight, col theme.Color, maxW float32) float32 {

@@ -49,3 +49,4 @@
 - 反馈与导航包括弹层内距、通知堆叠和菜单结构。 [批 C](specs/align/arco-c.md)
 - 其余对应件包括选择器组合、可见节点和水印布局。 [批 B2](specs/align/arco-b2.md)
 - 日期表单、Pro 结构、特有组件、图标集合及描边差异。 [批 D](specs/align/arco-d.md)
+- Task 9 渲染文字对比度的官方原值例外及错误映射修正。 [对比度复核](specs/align/arco-contrast.md)

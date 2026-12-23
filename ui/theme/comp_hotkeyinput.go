@@ -22,6 +22,9 @@ func deriveHotkeyInput(t *Theme) HotkeyInputToken {
 		ClearIconSize: 12, ClearColor: t.TextTertiary,
 		MessageFontSize: t.FontSizeSM, MessageColor: t.Warning.Text,
 	}
+	if t.Flavor == StyleArco {
+		k.PlaceholderColor = t.TextTertiary // input-color-placeholder-text
+	}
 	if t.Flavor == StyleShadcn {
 		k.PlaceholderColor, k.RecordingColor = t.TextTertiary, t.Text
 	}

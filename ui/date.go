@@ -470,7 +470,7 @@ func (w *DatePickerW) paint(l *paint.List, r geom.Rect) {
 	}
 	c.paintFrame(l, r, rad, w.n.id, frameState{hover: w.ia.Hovered(), focus: w.st.open || w.ia.Focused(), disabled: dis, status: w.status, variant: w.variant})
 	st := c.style(c.controlFont(w.size), text.Regular)
-	s, col := w.ph(), th.TextQuaternary
+	s, col := w.ph(), entryPlaceholderColor(th, dis)
 	if !w.shown().IsZero() {
 		s, col = w.display(), th.Text
 	}

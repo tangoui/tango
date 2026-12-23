@@ -371,7 +371,7 @@ func (b *selector) paintEditor(l *paint.List, r geom.Rect) {
 	}
 	editing := b.search && b.focused() && (b.open || b.st.query != "")
 	if !editing {
-		s, scol := ph, th.TextQuaternary
+		s, scol := ph, entryPlaceholderColor(th, b.disabled)
 		if b.single != "" {
 			s, scol = b.single, col
 		}
@@ -382,7 +382,7 @@ func (b *selector) paintEditor(l *paint.List, r geom.Rect) {
 		ph = b.single
 	}
 	l.Clip(r.Expand(1), geom.Radii{})
-	c.entPaintEdit(l, r, b.ed.id, &b.st.edit, b.st.query, b.font(), col, th.TextQuaternary, ph, false)
+	c.entPaintEdit(l, r, b.ed.id, &b.st.edit, b.st.query, b.font(), col, entryPlaceholderColor(th, b.disabled), ph, false)
 	l.Pop()
 }
 

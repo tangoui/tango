@@ -372,7 +372,7 @@ func p2aPaintRangeField(c *Context, l *paint.List, r geom.Rect, f p2aRangeField)
 	for i := 0; i < 2; i++ {
 		s, col := f.text[i], th.Text
 		if s == "" {
-			s, col = f.ph[i], th.TextQuaternary
+			s, col = f.ph[i], entryPlaceholderColor(th, f.dis)
 		}
 		if f.dis {
 			col = th.TextDisabled

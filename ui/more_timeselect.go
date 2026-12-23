@@ -522,7 +522,7 @@ func (w *TimeSelectW) paint(l *paint.List, r geom.Rect) {
 		col = th.TextDisabled
 	}
 	if s == "" {
-		s, col = w.placeholder, th.TextQuaternary
+		s, col = w.placeholder, entryPlaceholderColor(th, dis)
 		if el {
 			col = th.TextTertiary
 		}

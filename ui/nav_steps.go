@@ -356,6 +356,10 @@ func (s *StepsW) colors(st string, hover bool) stepColors {
 			col = tk.SuccessIconColor
 		}
 		k.iconBg, k.iconFg, k.iconBorder = tk.OutlinedIconBg, col, col
+		if s.th.Flavor == theme.StyleArco && st == "wait" {
+			// steps-circle-color-item-icon-text_wait; the dot retains its fill token.
+			k.iconFg = s.th.TextSecondary
+		}
 		if st == "process" {
 			k.iconBg = tk.OutlinedActiveIconBg
 		}

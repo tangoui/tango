@@ -270,7 +270,7 @@ func (f *dtField) paintText(l *paint.List, r geom.Rect) {
 	}
 	s, tc := f.display(), col
 	if s == "" {
-		s, tc = f.ph, th.TextQuaternary
+		s, tc = f.ph, entryPlaceholderColor(th, f.disabled || f.n.disabled)
 	}
 	lay := text.Shape(s, st, text.Options{NoWrap: true, Ellipsis: true, MaxWidth: r.W})
 	l.Glyphs(geom.Pt(dtTextX(c.IsRTL(), r, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, tc)

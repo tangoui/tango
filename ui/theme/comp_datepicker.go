@@ -150,7 +150,7 @@ func deriveDatePicker(t *Theme) DatePickerToken {
 		k.CellHoverBg = t.FillSecondary
 		k.CellHoverWithRangeBg = t.Primary.BgHover
 		k.CellDisabledBg = t.FillQuaternary
-		k.WeekColor = t.TextSecondary
+		k.WeekColor, k.WeekNumberColor = t.TextSecondary, t.TextSecondary
 		k.PanelRadius, k.PanelBorderColor = t.Radius, t.Border
 		// timepicker-column-width, timepicker-cell-height and timepicker-color-bg-cell_active.
 		k.TimeColumnWidth, k.TimeCellHeight = 64, 24

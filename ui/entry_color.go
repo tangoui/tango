@@ -1105,7 +1105,7 @@ func (w *ColorPickerW) paint(l *paint.List, r geom.Rect) {
 		s := w.text()
 		col := th.Text
 		if s == "" {
-			s, col = w.loc.ColorPicker.None, th.TextQuaternary
+			s, col = w.loc.ColorPicker.None, entryPlaceholderColor(th, false)
 		}
 		if dis {
 			col = th.TextDisabled
