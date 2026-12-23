@@ -614,6 +614,8 @@ func (r *Runner) publishScrollLayers() {
 	next := 0
 	var appendRange func(int, int, geom.Point)
 	appendRange = func(begin, end int, offset geom.Point) {
+		var shift scrollPaintTranslation
+		wrapped := false
 		for begin < end {
 			for next < len(s.frame.layers) && !s.frame.layers[next].output {
 				next++
@@ -646,7 +648,27 @@ func (r *Runner) publishScrollLayers() {
 					continue
 				}
 			}
-			list = append(list, paintstate.TranslateOp(ops[begin], -offset.X, -offset.Y).(paint.Op))
+			op := ops[begin]
+			if offset != (geom.Point{}) {
+				local := shift.command(op, -offset.X, -offset.Y)
+				if xf, ok := op.(paint.PushTransform); ok && shift.localDepth == 1 {
+					moved := local.(paint.PushTransform).M
+					if math.Float32bits(moved.E+offset.X) != math.Float32bits(xf.M.E) ||
+						math.Float32bits(moved.F+offset.Y) != math.Float32bits(xf.M.F) {
+						// A large scroll origin can erase fractional bits of the
+						// outer transform. Keep it intact under a separate rebase.
+						// Flattening cancels the rebase before composing the matrix.
+						list = append(list, paint.PushTransform{M: geom.Translate(-offset.X, -offset.Y)})
+						local, wrapped = xf, true
+					}
+				}
+				op = local
+			}
+			list = append(list, op)
+			if wrapped && shift.localDepth == 0 {
+				list = append(list, paint.Pop{})
+				wrapped = false
+			}
 			begin++
 		}
 	}

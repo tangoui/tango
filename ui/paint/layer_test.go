@@ -150,3 +150,65 @@ func TestFlattenLayersExceptNested(t *testing.T) {
 		t.Fatal("partial flatten changes pixels")
 	}
 }
+
+func TestFlattenCacheTracksTransformScope(t *testing.T) {
+	path := NewPath().MoveTo(1.3431457, 9.343145).LineTo(4, 8).Close()
+	offset := geom.Pt(16, 37)
+	build := func(op Op) *List {
+		l := new(List)
+		l.PushLayer(PushLayer{ID: 1, Viewport: geom.R(0, 0, 60, 60), Offset: offset, Opacity: 1})
+		l.Add(op)
+		l.Path(path, red)
+		l.Pop()
+		l.PopLayer()
+		return l
+	}
+	var cache FlattenCache
+	var got, want List
+	for _, op := range []Op{PushTransform{M: geom.Translate(2, 3)}, PushClip{Rect: geom.R(0, 0, 20, 20)}, PushTransform{M: geom.Translate(2, 3)}} {
+		l := build(op)
+		FlattenLayers(&got, l, &cache)
+		FlattenLayers(&want, l, nil)
+		if !reflect.DeepEqual(got.Ops, want.Ops) {
+			t.Fatalf("cached commands differ after switching to %T", op)
+		}
+		fill := got.Ops[2].(FillPath)
+		if _, local := op.(PushTransform); local && fill.Path != path {
+			t.Fatal("translated a local path")
+		}
+	}
+}
+
+func TestFlattenNestedLayerInTransform(t *testing.T) {
+	var src, partial, flat, want List
+	src.Background, want.Background = white, white
+	outer := PushLayer{ID: 1, Kind: LayerScroll, Viewport: geom.R(2, 2, 80, 80), Offset: geom.Pt(10, 20), Opacity: 1}
+	inner := PushLayer{ID: 2, Kind: LayerOpacity, Viewport: geom.R(0, 0, 25, 25), Offset: geom.Pt(2, 4), Opacity: .5}
+	path := NewPath().MoveTo(1.3431457, 9.343145).LineTo(4, 12).LineTo(10, 5).Close()
+	src.PushLayer(outer)
+	src.Transform(geom.Translate(4, 5))
+	src.PushLayer(inner)
+	src.Transform(geom.Translate(3, 6))
+	src.Path(path, red)
+	src.Pop()
+	src.PopLayer()
+	src.Pop()
+	src.PopLayer()
+	want.Clip(outer.Viewport, geom.Radii{})
+	want.Transform(geom.Translate(14, 25))
+	want.Clip(inner.Viewport, geom.Radii{})
+	want.Opacity(.5)
+	want.Transform(geom.Translate(5, 10))
+	want.Path(path, red)
+	for range 5 {
+		want.Pop()
+	}
+	var cache FlattenCache
+	for _, keep := range []func(LayerKind) bool{nil, func(k LayerKind) bool { return k == LayerOpacity }, func(k LayerKind) bool { return k == LayerScroll }} {
+		FlattenLayersExcept(&partial, &src, &cache, keep)
+		FlattenLayers(&flat, &partial, &cache)
+		if !reflect.DeepEqual(flat.Ops, want.Ops) {
+			t.Fatalf("nested layer expansion changed its local transform or path: %v", flat.Ops)
+		}
+	}
+}

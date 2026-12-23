@@ -173,8 +173,9 @@ func translatedAnimationOps(ops []Op, offset geom.Point) []Op {
 		return ops
 	}
 	out := make([]Op, len(ops))
+	var depth int
 	for i, op := range ops {
-		out[i] = translateLayerOp(op, offset)
+		out[i] = translateScopedOp(op, offset, inLocalSpace(op, &depth))
 	}
 	return out
 }

@@ -40,7 +40,7 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 	var current, prior *cpuScrollLayer
 	var offset, previousOffset geom.Point
 	var delta image.Point
-	var depth, layerStack int
+	var depth, layerStack, localDepth int
 	for _, op := range l.Ops {
 		switch o := op.(type) {
 		case PushLayer:
@@ -75,6 +75,7 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 				layers[o.ID] = current
 			}
 			offset = o.Offset
+			localDepth = 0
 			previousOffset, delta = offset, image.Point{}
 			prior = r.scrollLayers[o.ID]
 			if prior != nil {
@@ -107,7 +108,8 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 			continue
 		}
 		localOp := op
-		op = translateLayerOp(op, offset)
+		local := inLocalSpace(op, &localDepth)
+		op = translateScopedOp(op, offset, local)
 		switch o := op.(type) {
 		case PushClip:
 			stack = append(stack, state)
@@ -157,7 +159,7 @@ func (r *CPU) scanScrollLayers(l *List) map[uint64]*cpuScrollLayer {
 			}
 		default:
 			if current != nil {
-				before := translateLayerOp(localOp, previousOffset)
+				before := translateScopedOp(localOp, previousOffset, local)
 				if r.scrollInvariantOp(before, op, delta) {
 					continue
 				}

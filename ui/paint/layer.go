@@ -87,6 +87,7 @@ type flattenedLayer struct {
 
 type flattenedOp struct {
 	source, translated Op
+	local              bool
 }
 
 // FlattenLayers expands src into an ordinary display list. dst and src must
@@ -141,30 +142,31 @@ func (c *FlattenCache) begin(id uint64, offset geom.Point) *flattenedLayer {
 	return layer
 }
 
-func (c *flattenedLayer) translate(op Op, index int) Op {
+func (c *flattenedLayer) translate(op Op, index int, local bool) Op {
 	if index < len(c.ops) {
 		entry := &c.ops[index]
-		if !equalOp(op, entry.source) {
-			*entry = flattenedOp{op, translateLayerOp(op, c.offset)}
+		if local != entry.local || !equalOp(op, entry.source) {
+			*entry = flattenedOp{op, translateScopedOp(op, c.offset, local), local}
 		}
 		return entry.translated
 	}
-	translated := translateLayerOp(op, c.offset)
-	c.ops = append(c.ops, flattenedOp{op, translated})
+	translated := translateScopedOp(op, c.offset, local)
+	c.ops = append(c.ops, flattenedOp{op, translated, local})
 	return translated
 }
 
 func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, cache *FlattenCache, keep func(LayerKind) bool) ([]Op, []Op) {
 	n := 0
+	var localDepth int
 	for len(ops) != 0 {
 		op := ops[0]
 		ops = ops[1:]
 		switch o := op.(type) {
 		case PushLayer:
-			out, ops = flattenChildLayer(out, ops, offset, o, cache, keep)
+			out, ops = flattenChildLayer(out, ops, scopedOffset(offset, localDepth != 0), o, cache, keep)
 		case *PushLayer:
 			if o != nil {
-				out, ops = flattenChildLayer(out, ops, offset, *o, cache, keep)
+				out, ops = flattenChildLayer(out, ops, scopedOffset(offset, localDepth != 0), *o, cache, keep)
 			}
 		case PopLayer, *PopLayer:
 			if layer != nil {
@@ -173,11 +175,12 @@ func flattenLayerOps(out, ops []Op, offset geom.Point, layer *flattenedLayer, ca
 			}
 			return out, ops
 		default:
+			local := offset != (geom.Point{}) && inLocalSpace(op, &localDepth)
 			if layer != nil {
-				out = append(out, layer.translate(op, n))
+				out = append(out, layer.translate(op, n, local))
 				n++
 			} else {
-				out = append(out, translateLayerOp(op, offset))
+				out = append(out, translateScopedOp(op, offset, local))
 			}
 		}
 	}
@@ -206,6 +209,42 @@ func flattenChildLayer(out, ops []Op, offset geom.Point, child PushLayer, cache 
 		out = append(out, Pop{})
 	}
 	return append(out, Pop{}), ops
+}
+
+// inLocalSpace tracks the transform stack. A clip or opacity pushed below
+// a transform also uses its local coordinate space, until the matching Pop.
+func inLocalSpace(op Op, depth *int) bool {
+	local := *depth != 0
+	if local {
+		switch op.(type) {
+		case PushClip, PushTransform, PushOpacity:
+			*depth++
+		case Pop:
+			*depth--
+		}
+	} else if _, ok := op.(PushTransform); ok {
+		*depth = 1
+	}
+	return local
+}
+
+func scopedOffset(offset geom.Point, local bool) geom.Point {
+	if local {
+		return geom.Point{}
+	}
+	return offset
+}
+
+func translateScopedOp(op Op, d geom.Point, local bool) Op {
+	if local || d == (geom.Point{}) {
+		return op
+	}
+	if o, ok := op.(PushTransform); ok {
+		o.M.E += d.X
+		o.M.F += d.Y
+		return o
+	}
+	return translateLayerOp(op, d)
 }
 
 func translateLayerOp(op Op, d geom.Point) Op {
