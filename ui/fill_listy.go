@@ -301,7 +301,7 @@ func (w *ListyW) heightOf(r fillListyRow) float32 {
 func (w *ListyW) Show() *ListyW {
 	w.c.didShow(w)
 	c, st := w.c, w.st
-	viewOrder := w.rowsOf != nil && w.groupKey == nil
+	viewOrder := w.directRows()
 	var heights *viewHeights
 	refreshGroups := !viewOrder
 	if w.rowsOf != nil && !viewOrder {
@@ -322,25 +322,31 @@ func (w *ListyW) Show() *ListyW {
 			}
 		}
 		w.rows, w.groups, w.counts = st.rows, st.groups, st.counts
-	} else if w.itemH <= 0 {
-		id := hashID(w.stateID, "positions")
-		heights = state[viewHeights](c, id, nil)
-		heights.sync(c, id, w.rowsOf, w.count, w.est)
+	} else {
+		st.rows, st.groups, st.counts, st.groupPositions = nil, nil, nil, nil
+		st.index = heightIndex{}
+		if w.itemH <= 0 {
+			id := hashID(w.stateID, "positions")
+			heights = state[viewHeights](c, id, nil)
+			heights.sync(c, id, w.rowsOf, w.count, w.est)
+		}
 	}
 	n := w.rowCount()
-	for key, id := range st.ids {
-		if r, ok := c.RectOf(id); ok && r.H > 0 && w.itemH <= 0 {
-			switch {
-			case heights != nil:
-				heights.measure(c, w.rowsOf, key, r.H)
-			case w.key == nil && w.rowsOf == nil:
-				st.hIdx[int32(key.(int))] = r.H
-			default:
-				if st.heights[key] != r.H {
-					st.heights[key] = r.H
-					if w.rowsOf != nil && !viewOrder && !refreshGroups {
-						if i := w.rowsOf.indexOf(c, key); i >= 0 {
-							st.index.set(key, int(st.groupPositions[i]), r.H)
+	if w.itemH <= 0 {
+		for key, id := range st.ids {
+			if r, ok := c.RectOf(id); ok && r.H > 0 {
+				switch {
+				case heights != nil:
+					heights.measure(c, w.rowsOf, key, r.H)
+				case w.key == nil && w.rowsOf == nil:
+					st.hIdx[int32(key.(int))] = r.H
+				default:
+					if st.heights[key] != r.H {
+						st.heights[key] = r.H
+						if w.rowsOf != nil && !viewOrder && !refreshGroups {
+							if i := w.rowsOf.indexOf(c, key); i >= 0 {
+								st.index.set(key, int(st.groupPositions[i]), r.H)
+							}
 						}
 					}
 				}
@@ -457,18 +463,25 @@ func (w *ListyW) applyScroll(offset func(int) float64, total, view float64) {
 				top, h = offset(i), offset(i+1)-offset(i)
 				target = 0
 			}
-		}
-		for i, r := range w.rows {
-			hit := false
-			if q.byKey {
-				hit = r.item >= 0 && w.keyOf(int(r.item)) == q.key
-			} else {
-				hit = r.item < 0 && w.groups[r.group] == q.group
-			}
-			if hit {
+		} else if q.byKey && w.directRows() && w.key == nil {
+			if i, ok := q.key.(int); ok && i >= 0 && i < w.count {
 				top, h = offset(i), offset(i+1)-offset(i)
 				target = 0
-				break
+			}
+		} else if q.byKey || w.groupKey != nil {
+			for i := range w.rowCount() {
+				r := w.rowAt(i)
+				hit := false
+				if q.byKey {
+					hit = r.item >= 0 && w.keyOf(int(r.item)) == q.key
+				} else {
+					hit = r.item < 0 && w.groups[r.group] == q.group
+				}
+				if hit {
+					top, h = offset(i), offset(i+1)-offset(i)
+					target = 0
+					break
+				}
 			}
 		}
 		if target < 0 {
@@ -493,20 +506,29 @@ func (w *ListyW) applyScroll(offset func(int) float64, total, view float64) {
 	w.c.touch()
 }
 
+// Direct rows need neither a materialized row order nor, with fixed
+// heights, a height index. The virtual window addresses them by index.
+func (w *ListyW) directRows() bool {
+	return w.groupKey == nil && (w.rowsOf != nil || w.itemH > 0)
+}
+
 func (w *ListyW) rowCount() int {
-	if w.rowsOf != nil && w.groupKey == nil {
+	if w.directRows() {
 		return w.count
 	}
 	return len(w.rows)
 }
 
+func (w *ListyW) rowAt(i int) fillListyRow {
+	if w.directRows() {
+		return fillListyRow{item: int32(i), group: -1}
+	}
+	return w.rows[i]
+}
+
 func (w *ListyW) buildRows(first, end int) {
 	for i := first; i < end; i++ {
-		if w.rowsOf != nil && w.groupKey == nil {
-			w.buildRow(fillListyRow{item: int32(i), group: -1})
-		} else {
-			w.buildRow(w.rows[i])
-		}
+		w.buildRow(w.rowAt(i))
 	}
 	if w.more && end == w.rowCount() {
 		w.footer()
