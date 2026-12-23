@@ -78,6 +78,7 @@ func navScrollStep(c *Context, id ID) {
 		s.off.Y = tw.to
 		c.dirtyReaders(readScroll)
 		c.dirtyOwners(id)
+		c.dirtySubtreeInput(id, false)
 		tw.active = false
 		tw.settledAt = c.frameSeq
 		c.transitioning = true

@@ -7,6 +7,7 @@ import (
 	"github.com/tangoui/tango/examples/ui-gallery/gallery"
 	"github.com/tangoui/tango/ui"
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/input"
 )
 
 type retainedNode struct {
@@ -14,6 +15,47 @@ type retainedNode struct {
 	kind       string
 	label      string
 	rect       geom.Rect
+}
+
+func TestTreeVirtualScrollScope(t *testing.T) {
+	for _, p := range gallery.Pages() {
+		if p.Name != "TreeVirtual" {
+			continue
+		}
+		r, _ := newGalleryRunner(p)
+		defer r.Close()
+		before := scopeRuns(r)
+		// The timing fixture sends this event outside the tree.
+		galleryInteract(r, 0)
+		if n := scopeRuns(r) - before; n != 0 {
+			t.Errorf("unrelated scroll ran %d scopes, want 0", n)
+		}
+		var viewport geom.Rect
+		for _, n := range galleryNodes(r) {
+			if n.kind == "tree" {
+				viewport = n.rect
+				break
+			}
+		}
+		if viewport.Empty() {
+			t.Fatal("tree viewport missing")
+		}
+		root := reflect.ValueOf(r.Context()).Elem().FieldByName("rootScope").Elem()
+		before = root.FieldByName("runs").Uint()
+		r.HandleEvent(input.Scroll{Pos: viewport.Center(), DY: 120})
+		settleGalleryScopes(t, r)
+		if n := root.FieldByName("runs").Uint() - before; n != 0 {
+			t.Errorf("tree scroll ran page scope %d times, want 0", n)
+		}
+		nodes, ops := galleryNodes(r), drawingOps(r.List())
+		r.Invalidate()
+		settleGalleryScopes(t, r)
+		if !reflect.DeepEqual(nodes, galleryNodes(r)) || !reflect.DeepEqual(ops, drawingOps(r.List())) {
+			t.Error("scrolled tree or row count differs from full rebuild")
+		}
+		return
+	}
+	t.Fatal("TreeVirtual page missing")
 }
 
 func galleryNodes(r *ui.Runner) []retainedNode {

@@ -63,6 +63,8 @@ type treeState struct {
 	rootEnds   []int         // end row of each expanded root's group
 	spanExp    []string
 	spanExpIdx map[string]bool
+
+	checkRefreshes uint64
 }
 
 // TreeW is a hierarchical list with expand, select, check, drag and search.
@@ -105,6 +107,7 @@ type TreeW struct {
 	filter     bool
 
 	full, half map[string]bool
+	checkKeys  []string
 	visible    map[string]bool
 	parents    map[string]string
 	targets    map[ID]string
@@ -190,7 +193,6 @@ func (w *TreeW) Height(px float32) *TreeW { w.height = max(0, px); return w }
 // it counts the viewport rows and overscan.
 func (w *TreeW) Built() int {
 	w.observeInput()
-	w.c.readInput(readScroll)
 	return w.built
 }
 
@@ -776,7 +778,12 @@ func (w *TreeW) show() *TreeW {
 	}
 	w.dragBegin()
 	if w.checkable {
-		w.refreshChecks()
+		// A retained viewport rebuilds on scroll without recreating TreeW.
+		// The caller supplies fresh nodes on its own rebuild. Live view
+		// snapshots and lazy loaders may also change within this scope.
+		if w.full == nil || w.view != nil || w.loadData != nil || !slices.Equal(w.checkKeys, w.checked.Get(c)) {
+			w.refreshChecks()
+		}
 	}
 	// Dragging already consumed the previous build's row locations.
 	w.targets, w.rows = st.targets, st.rows
@@ -1026,6 +1033,8 @@ func (w *TreeW) handleKeys(keys []input.KeyEvent) {
 
 // refreshChecks recomputes the drawn check states from *w.checked.
 func (w *TreeW) refreshChecks() {
+	w.st.checkRefreshes++
+	w.checkKeys = append(w.checkKeys[:0], w.checked.Get(w.c)...)
 	if w.cached() {
 		w.full, w.half = w.cachedChecks(w.syncData())
 		return
