@@ -125,7 +125,7 @@ func ratioInfo(c *ui.Context) {
 
 ## 主题与样式
 
-AspectRatio 本身不绘制任何东西，也没有组件令牌和 `ConfigProvider.Defaults` 键；背景、圆角取值请从内容和 `c.Theme`（例如 `RadiusLG`）取。三套风格下表现一致。
+AspectRatio 本身不绘制任何东西，也没有组件令牌和 `ConfigProvider.Defaults` 键；背景、圆角取值请从内容和 `c.Theme`（例如 `RadiusLG`）取。四套风格下表现一致。
 
 ## 注意事项
 

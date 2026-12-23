@@ -163,7 +163,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- 输入框外观沿用输入类组件的令牌；下拉面板的列宽、单元格高度和选中色与日期面板共用 `theme.Components.DatePicker`（`DatePickerToken`）中的 `TimeColumnWidth`、`TimeColumnHeight`、`TimeCellHeight`、`TimeCellHoverBg`、`TimeCellActiveBg` 等，三套风格切换无需改代码。
+- 输入框外观沿用输入类组件的令牌；下拉面板的列宽、单元格高度和选中色与日期面板共用 `theme.Components.DatePicker`（`DatePickerToken`）中的 `TimeColumnWidth`、`TimeColumnHeight`、`TimeCellHeight`、`TimeCellHoverBg`、`TimeCellActiveBg` 等，四套风格切换无需改代码。
 - `ConfigProvider.Defaults("TimePicker", ui.Props{...})` 支持 `format`、`placeholder`、`use12Hours`、`hourStep`、`minuteStep`、`secondStep`、`allowClear`、`width`、`size`、`variant`、`hideDisabledOptions`；其中格式、12 小时制、步长和 `hideDisabledOptions` 对 `TimePanel` 同样生效。`TimeRangePicker` 使用 `"TimeRangePicker"` 键。
 
 ## 注意事项

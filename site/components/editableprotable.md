@@ -273,7 +273,7 @@ func bigTable(c *ui.Context, cols []ui.ProColumn[row], rows *[]row) {
 
 ## 主题与样式
 
-EditableProTable 的单元格、编辑控件和操作链接复用 `ProTable`、`Table`、`ProField` 的主题令牌。可通过 `ConfigProvider.Defaults("EditableProTable", ui.Props{...})` 设置 `size`、`bordered`、`pagination`、`maxLength` 默认值；`Bordered`、`Size`、`Pagination` 等实例方法优先。三套主题会调整表格边框、编辑态控件和操作按钮，不改变 `Set` 或校验流程。
+EditableProTable 的单元格、编辑控件和操作链接复用 `ProTable`、`Table`、`ProField` 的主题令牌。可通过 `ConfigProvider.Defaults("EditableProTable", ui.Props{...})` 设置 `size`、`bordered`、`pagination`、`maxLength` 默认值；`Bordered`、`Size`、`Pagination` 等实例方法优先。四套主题会调整表格边框、编辑态控件和操作按钮，不改变 `Set` 或校验流程。
 
 ## 注意事项
 

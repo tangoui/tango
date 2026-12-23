@@ -172,7 +172,7 @@ func main() {}
 
 ## 主题与样式
 
-ProFormGroup 使用表单和布局的主题令牌绘制标题、描述、焦点环和间距。`ConfigProvider.Defaults("ProFormGroup", ui.Props{...})` 支持 `collapsible`、`columns`、`gutter`、`size`；实例上的 `Columns`、`Gutter`、`Size` 等链式方法优先。三套主题会分别应用自己的标题字重、边框和折叠图标风格。
+ProFormGroup 使用表单和布局的主题令牌绘制标题、描述、焦点环和间距。`ConfigProvider.Defaults("ProFormGroup", ui.Props{...})` 支持 `collapsible`、`columns`、`gutter`、`size`；实例上的 `Columns`、`Gutter`、`Size` 等链式方法优先。四套主题会分别应用自己的标题字重、边框和折叠图标风格。
 
 ## 注意事项
 

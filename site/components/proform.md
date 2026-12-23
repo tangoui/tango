@@ -298,7 +298,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- ProForm 内部使用 Form 与各输入组件，样式完全跟随 `theme.Components.Form` 与对应控件的令牌，三套风格切换无需改代码。
+- ProForm 内部使用 Form 与各输入组件，样式完全跟随 `theme.Components.Form` 与对应控件的令牌，四套风格切换无需改代码。
 - `ConfigProvider.Defaults("ProForm", ui.Props{...})` 支持 `layout`（`"vertical"`、`"horizontal"`）、`labelWidth`、`columns`、`gutter`、`submitter`（`false` 隐藏按钮区）；`"ProFormList"` 支持 `min`、`max`、`addText`。
 
 ## 注意事项

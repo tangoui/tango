@@ -211,7 +211,7 @@ func page(c *ui.Context) {
 ## 主题与样式
 
 - 输入框外观与 Select 一致，支持 `Variant(ui.FieldFilled)` 等外观、`Size`、`Status("error" | "warning")`。
-- 下拉面板中的树节点使用 `theme.Components.Tree`（`TreeToken`）的令牌，与 Tree 组件保持一致；三套风格切换无需改代码。
+- 下拉面板中的树节点使用 `theme.Components.Tree`（`TreeToken`）的令牌，与 Tree 组件保持一致；四套风格切换无需改代码。
 - `ConfigProvider.Defaults("TreeSelect", ui.Props{...})` 支持 `size`、`status`、`allowClear`、`showSearch`、`placeholder`、`treeDefaultExpandAll`、`maxTagCount`、`virtual`、`listHeight`、`showCheckedStrategy`、`strategyValue`。
 
 ## 注意事项

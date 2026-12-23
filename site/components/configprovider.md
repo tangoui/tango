@@ -131,7 +131,7 @@ func configThemePage(c *ui.Context) {
 
 ## 主题与样式
 
-- Ant Design、Element Plus 和 shadcn 主题由当前 `theme.Flavor` 决定基础令牌和组件外观；`ConfigProvider` 只改变它包裹的子树。
+- Ant Design、Element Plus、shadcn 和 Arco 主题由当前 `theme.Flavor` 决定基础令牌和组件外观；`ConfigProvider` 只改变它包裹的子树。
 - `PrimaryColor` 改变主题主色，`Dark` 选择暗色算法，`Compact` 选择紧凑尺寸，`HighContrast` 开启高对比变体。
 - `Defaults` 使用组件公开的默认属性键，例如 `Space` 的 `size`、`FloatButton` 的 `shape` / `type`；具体键以组件 API 注释和生成 API 表为准。
 - 需要精确覆盖组件令牌时，用 `Components(theme.Components{...})` 传入组件令牌；不要在文档或业务代码中估算 token 数值。

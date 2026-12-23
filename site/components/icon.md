@@ -117,7 +117,7 @@ func iconA11yPage(c *ui.Context) {
 
 ## 主题与样式
 
-- Ant Design 主题使用 Ant Design 图标语义；Element Plus 主题使用 Element 图标；shadcn 主题使用 Lucide 图标。组件仍通过同一个 `*icon.Icon` API 绘制。
+- Ant Design 主题使用 Ant Design 图标语义；Element Plus 主题使用 Element 图标；shadcn 主题使用 Lucide 图标，Arco 主题使用 Arco Design 图标映射。组件仍通过同一个 `*icon.Icon` API 绘制。
 - `Color` 可接 `c.Theme.Primary.Base`、`c.Theme.TextSecondary` 等当前主题颜色；尺寸由 `Size(px)` 明确指定。
 - gallery 的图标库场景还展示 `ui/icon/antd`、`ui/icon/element`、`ui/icon/lucide` 中的完整集合；这些库的具体变量属于图标数据包，不改变 `ui.Icon` 的调用方式。
 
@@ -141,3 +141,5 @@ func iconA11yPage(c *ui.Context) {
 - 源码：[ui/text.go](https://github.com/tangoui/tango/blob/main/ui/text.go)、[ui/icon/icon.go](https://github.com/tangoui/tango/blob/main/ui/icon/icon.go)
 - [ui Go API](/reference/api/ui)
 - 相关组件：[Button 按钮](/components/button)、[FloatButton 悬浮按钮](/components/floatbutton)、[Text 排版](/components/text)
+
+Arco 图标库使用 `github.com/tangoui/tango/ui/icon/arco`，含 273 个官方 outline、fill 图标。通过 `arco.Register()` 注册命名图标，或直接使用 `arco.Search` 等图标变量。Arco 的描边在生成时转换为填充轮廓，图标外形采用原始描边宽度。语义映射及保留原图形的名单见 [Arco 对照记录](https://github.com/tangoui/tango/blob/main/docs/specs/align/arco-d.md)。

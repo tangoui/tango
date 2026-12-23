@@ -7,9 +7,11 @@ title: Input 输入框
 
 ## 在线体验
 
-点击输入框并输入文字，试试 Backspace、方向键、全选和清空按钮。 工具栏支持 Ant Design、Element Plus、shadcn 以及深浅色切换；重置会恢复初始状态。
+点击输入框并输入文字，试试 Backspace、方向键、全选和清空按钮。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="input" title="Input 输入框" />
+
+Arco 输入框默认有灰色底，聚焦时使用容器底色和主色边框。错误态失焦时使用浅红底，聚焦时显示红色边框。亮暗静态图位于 Input 条目的主题变体内。 [组件截图目录](/components/screenshots)
 
 ## 基本用法
 

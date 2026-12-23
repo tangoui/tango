@@ -63,7 +63,7 @@ for (const extra of ["overview.png", "index.png", "dashboard-antd.png", "dashboa
 // ---- Write the page ------------------------------------------------------------
 const label = (v) => {
   const s = v.split("-").slice(1).join("-").toLowerCase();
-  return { dark: "深色", element: "Element 主题", "element-dark": "Element 深色" }[s] || s;
+  return { dark: "深色", element: "Element 主题", "element-dark": "Element 深色", arco: "Arco Design", "arco-dark": "Arco Design 深色" }[s] || s;
 };
 const esc = (s) => s.replace(/\{\{/g, "{ {");
 let md = `---
@@ -74,11 +74,11 @@ editLink: false
 
 # 组件截图目录
 
-每个组件在默认主题下的静态截图，另有深色与 Element 风格变体。想直接点击、输入、拖动组件，从左侧选择组件，或打开 [在线演练场](/components/playground)。
+每个组件在默认主题下的静态截图，包含已生成的深色、Element 和 Arco 变体。想直接点击、输入、拖动组件，从左侧选择组件，或打开 [在线演练场](/components/playground)。
 
 <!-- 本页由 site/tools/gallery.mjs 生成，请勿手改；改 ui/AUTHORING.md 第 14 节的组件总表。 -->
 
-自绘 UI（\`github.com/tangoui/tango/ui\`）的组件按 [ui/AUTHORING.md](https://github.com/tangoui/tango/blob/main/ui/AUTHORING.md) 第 14 节的总表列出，共 ${rows.length} 行。截图由 \`go run ./examples/ui-gallery\` 在本机渲染（无头、确定性时间），每个组件默认主题一张，另有深色与 Element 风格变体。
+自绘 UI（\`github.com/tangoui/tango/ui\`）的组件按 [ui/AUTHORING.md](https://github.com/tangoui/tango/blob/main/ui/AUTHORING.md) 第 14 节的总表列出，共 ${rows.length} 行。截图由 \`go run ./examples/ui-gallery\` 在本机渲染（无头、确定性时间），每个组件默认主题一张，包含已生成的深色、Element 和 Arco 变体。
 
 ::: warning 实验性
 自绘 UI 目前只在 macOS 上实机验证；Windows、Linux 的 canvas 上屏和移动端还在推进中，见 [自绘 UI](/guide/ui)。
@@ -87,7 +87,7 @@ editLink: false
 if (!shots.length) {
   md += `
 ::: info 没有截图
-构建本页时没找到 \`build/ui-gallery/components/*.png\`。在仓库根目录运行 \`go run ./examples/ui-gallery\` 生成截图，再执行 \`npm run docs:gallery\`。
+构建本页时没找到 \`build/ui-gallery/components/*.png\`。在仓库根目录运行 \`go run ./examples/ui-gallery\` 生成截图。追加 Arco 亮暗静态图时运行 \`go run ./examples/ui-gallery -theme arco\`。在 site 目录执行 \`npm run docs:gallery\` 更新目录。
 :::
 `;
 } else if (fs.existsSync(path.join(outImg, "overview.png"))) {
@@ -108,7 +108,9 @@ for (const row of rows) {
   if (s) {
     copy(s.base);
     md += `\n![${s.base}](/gallery/${s.base}.png)\n`;
-    const vs = s.variants.slice(0, 3);
+    const arcoVariants = s.variants.filter((v) => /^arco(-dark)?$/.test(v.slice(s.base.length + 1)));
+    const otherVariants = s.variants.filter((v) => !arcoVariants.includes(v)).slice(0, 3);
+    const vs = [...otherVariants, ...arcoVariants];
     if (vs.length) {
       md += `\n<details><summary>主题变体（${vs.map(label).join("、")}）</summary>\n\n`;
       for (const v of vs) {

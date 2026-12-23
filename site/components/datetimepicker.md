@@ -133,7 +133,7 @@ func page(c *ui.Context) {
 ## 主题与样式
 
 - `Size(ui.Small)`、默认尺寸和 `Size(ui.Large)` 控制输入框尺寸；`Variant("outlined" | "filled" | "borderless" | "underlined")` 控制外框。
-- `DateTimePicker` 使用日期、时间输入组件的主题令牌；Ant Design、Element Plus、shadcn 会分别调整面板、输入列和确认区的密度。
+- `DateTimePicker` 使用日期、时间输入组件的主题令牌；Ant Design、Element Plus、shadcn 和 Arco Design 会分别调整面板、输入列和确认区的密度。
 - `ConfigProvider.Defaults("DateTimePicker", ...)` 支持 `format`、`placeholder`、`allowClear`、`width`、`size`、`variant`。
 
 ## 注意事项

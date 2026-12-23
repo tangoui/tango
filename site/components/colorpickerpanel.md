@@ -119,7 +119,7 @@ func page(c *ui.Context) {
 ## 主题与样式
 
 - 面板使用 `theme.Components.ColorPicker` 的 `ColorPickerToken`，包括 `PanelWidth`、`PaletteHeight`、`BarHeight`、`HandleSize` 和 `SwatchSize`。
-- Ant Design、Element Plus、shadcn 会分别调整面板圆角、输入区、预设色分组和边框；`Border` 只控制外层边框。
+- Ant Design、Element Plus、shadcn 和 Arco Design 会分别调整面板圆角、输入区、预设色分组和边框；`Border` 只控制外层边框。
 - `ConfigProvider.Defaults("ColorPicker", ...)` 的 `size`、`allowClear`、`disabledAlpha`、`format` 默认值也会作用于面板。
 
 ## 注意事项

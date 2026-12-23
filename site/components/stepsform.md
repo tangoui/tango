@@ -139,7 +139,7 @@ func itoa(n int) string {
 
 ## 主题与样式
 
-- 顶部步骤条使用 Steps 的令牌，表单内容使用 ProForm/Form 和字段控件的令牌；三套主题会同步切换。
+- 顶部步骤条使用 Steps 的令牌，表单内容使用 ProForm/Form 和字段控件的令牌；四套主题会同步切换。
 - 默认宽度为 600，可通过 `Width` 或 `ConfigProvider.Defaults("StepsForm", ...)` 的 `width` 调整。
 - 每个步骤的 `Columns` 控制当前步骤表单的栅格列数；不设置时使用单列。
 

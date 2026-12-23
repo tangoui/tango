@@ -61,7 +61,7 @@ func pending(c *ui.Context) {
 
 ## 主题与样式
 
-`Mode` 支持 `left`、`right`、`alternate`、`start`、`end`；默认键为 `mode` 和 `reverse`。颜色状态和空心节点由 Timeline 令牌统一适配三套主题。
+`Mode` 支持 `left`、`right`、`alternate`、`start`、`end`；默认键为 `mode` 和 `reverse`。颜色状态和空心节点由 Timeline 令牌统一适配四套主题。
 
 ## 注意事项
 

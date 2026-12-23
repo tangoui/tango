@@ -87,7 +87,7 @@ func emptyLayout(c *ui.Context) {
 
 ## 主题与样式
 
-Empty 的插画、颜色、间距和字体随主题切换。`Simple` 是跨 Ant Design、Element Plus、shadcn 的紧凑语义；如需自定义插画优先使用 `Image`，不要把主题颜色硬编码到页面。
+Empty 的插画、颜色、间距和字体随主题切换。`Simple` 是跨 Ant Design、Element Plus、shadcn 和 Arco Design 的紧凑语义；如需自定义插画优先使用 `Image`，不要把主题颜色硬编码到页面。
 
 ## 注意事项
 

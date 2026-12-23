@@ -151,7 +151,7 @@ func updatedTree(c *ui.Context) {
 
 ## 主题与样式
 
-VirtualTree 复用 Tree 的节点令牌（行高、缩进、选中和过滤高亮），三套主题分别对齐 Ant Design、Element Plus 和 shadcn 的树视觉。`ConfigProvider.Defaults("VirtualTree", ...)` 支持 `"checkStrictly"`、`"expandOnClickNode"` 和 `"checkOnClickNode"`；实例方法 `CheckStrictly`、`ExpandOnClick`、`CheckOnClick` 可覆盖默认值。
+VirtualTree 复用 Tree 的节点令牌（行高、缩进、选中和过滤高亮），四套主题共享树的结构及虚拟化逻辑，并分别应用对应令牌。`ConfigProvider.Defaults("VirtualTree", ...)` 支持 `"checkStrictly"`、`"expandOnClickNode"` 和 `"checkOnClickNode"`；实例方法 `CheckStrictly`、`ExpandOnClick`、`CheckOnClick` 可覆盖默认值。
 
 ## 注意事项
 

@@ -191,7 +191,7 @@ MessageBox 和 Prompt 各自也有生成的示例页：[MessageBox 信息提示]
 
 ## 主题与样式
 
-Confirm / MessageBox / Prompt 与 [Modal](/components/modal#主题与样式) 共用 `theme.Components.Modal` 令牌（背景、圆角、内边距、遮罩色、阴影等）。三种风格的差异：Ant Design 距窗口顶部 100、左侧状态图标 + 标题 + 内容、按钮在末端；Element Plus 按 `ElMessageBox` 布局并垂直居中；shadcn 按 AlertDialog 布局并垂直居中。
+Confirm / MessageBox / Prompt 与 [Modal](/components/modal#主题与样式) 共用 `theme.Components.Modal` 令牌（背景、圆角、内边距、遮罩色、阴影等）。各主题的差异：Ant Design 距窗口顶部 100、左侧状态图标 + 标题 + 内容、按钮在末端；Element Plus 按 `ElMessageBox` 布局并垂直居中；shadcn 按 AlertDialog 布局并垂直居中。Arco 的对话框采用独立宽度和居中令牌。
 
 `ConfigProvider.Defaults("Confirm", ui.Props{...})` 支持 `width`、`okText`、`cancelText`；未设置的 `okText` / `cancelText` 会再读 `Defaults("Modal", ...)` 的同名键。`ConfirmOptions` 里写明的值优先。
 

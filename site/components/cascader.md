@@ -198,7 +198,7 @@ func page(c *ui.Context) {
 ## 主题与样式
 
 - 输入框外观与 Select 一致，支持 `Variant(ui.FieldFilled)` 等外观、`Size`、`Status("error" | "warning")`。
-- 组件令牌：`theme.Components.Cascader`（`CascaderToken`），包括 `OptionHeight`、`ColumnWidth`、`DropdownHeight`、`OptionHoverBg`、`OptionSelectedBg`、`ColumnDividerColor` 等；三套风格的选中背景、列分隔线不同，切换风格无需改代码。
+- 组件令牌：`theme.Components.Cascader`（`CascaderToken`），包括 `OptionHeight`、`ColumnWidth`、`DropdownHeight`、`OptionHoverBg`、`OptionSelectedBg`、`ColumnDividerColor` 等；四套风格的选中背景、列分隔线不同，切换风格无需改代码。
 - `ConfigProvider.Defaults("Cascader", ui.Props{...})` 支持 `size`、`status`、`allowClear`、`showSearch`、`placeholder`、`expandTrigger`（`"hover"`）、`changeOnSelect`、`maxTagCount`、`showCheckedStrategy`、`strategyValue`、`variant` 和 `placement`。
 
 ## 注意事项

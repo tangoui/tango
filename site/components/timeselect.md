@@ -111,7 +111,7 @@ func page(c *ui.Context) {
 ## 主题与样式
 
 - `Size(ui.Small)`、默认尺寸和 `Size(ui.Large)` 控制控件尺寸；`Variant("outlined" | "filled" | "borderless" | "underlined")` 控制外框。
-- 下拉列表沿用 Select 的选项高度、焦点和禁用项令牌；三套主题会分别调整输入框和列表的密度。
+- 下拉列表沿用 Select 的选项高度、焦点和禁用项令牌；四套主题会分别调整输入框和列表的密度。
 - `ConfigProvider.Defaults("TimeSelect", ...)` 支持 `start`、`end`、`step`、`placeholder`、`clearable`/`allowClear`、`size`、`width`、`variant`。
 
 ## 注意事项

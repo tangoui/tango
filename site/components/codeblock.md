@@ -192,7 +192,7 @@ CodeBlock 的外框、字号、行号列和语法颜色都来自组件令牌 `th
 - 标题栏与行号：`HeaderColor`、`HeaderBorder`、`GutterColor`、`GutterBorder`、`LineHighlightBg`（`HighlightLines` 的底色）、`SelectionBg`。
 - 语法颜色：`Text`（纯文本）以及 `Keyword`、`String`、`Number`、`Comment`、`Type`、`Function`、`Variable`、`Constant`、`Operator`、`Punctuation`、`Tag`、`Attribute`、`Property`、`Regexp`、`Invalid`，分别对应 `ui.CodeKeyword` 等 `CodeTokenKind`。
 
-三套风格（Ant Design / Element Plus / shadcn）各自从自己的色板派生这些颜色，并分别适配浅色、深色和高对比主题，不需要为明暗各写一份。需要整体调整时在创建主题时覆盖：
+四套风格（Ant Design / Element Plus / shadcn / Arco Design）各自从自己的色板派生这些颜色，并分别适配浅色、深色和高对比主题，不需要为明暗各写一份。需要整体调整时在创建主题时覆盖：
 
 ```go
 import "github.com/tangoui/tango/ui/theme"

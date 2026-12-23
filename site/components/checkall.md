@@ -120,7 +120,7 @@ func page(c *ui.Context) {
 
 - 全选框和组内复选框都使用 `theme.Components.Checkbox`（`CheckboxToken`）；半选状态由 Checkbox 的 `Indeterminate` 视觉令牌呈现。
 - `ConfigProvider.Defaults("Checkbox", ui.Props{"size": ...})` 可统一调整组内复选框尺寸；具体标签布局仍由 `CheckAll` 自己管理。
-- 三套风格都保留相同的全选、半选和禁用语义，颜色和焦点环随主题令牌变化。
+- 四套风格都保留相同的全选、半选和禁用语义，颜色和焦点环随主题令牌变化。
 
 ## 注意事项
 

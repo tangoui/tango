@@ -163,7 +163,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- VirtualSelect 的触发器、标签、下拉面板和选项行沿用 `theme.Components.Select`（`SelectToken`）；三套风格只改变令牌和外观，不改变虚拟化行为。
+- VirtualSelect 的触发器、标签、下拉面板和选项行沿用 `theme.Components.Select`（`SelectToken`）；四套风格只改变令牌和外观，不改变虚拟化行为。
 - 可关注 `OptionHeight`、`OptionPadding`、`OptionActiveBg`、`OptionSelectedBg`、`PopupBg`、`PopupRadius` 和 `PopupShadow` 等令牌。
 - 选择器默认值使用 `ConfigProvider.Defaults("Select", ui.Props{...})`，支持 `size`、`allowClear`、`showSearch`、`placeholder`、`maxTagCount`、`listHeight` 和 `debounce`；组件上的显式方法优先。
 

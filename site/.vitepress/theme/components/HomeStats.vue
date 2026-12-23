@@ -22,9 +22,9 @@ const componentsLink = withBase("/components/");
       <span class="home-stat-note" v-if="catalog.names">{{ zh ? `组件总表 ${catalog.entries} 项，${catalog.names} 个公开入口` : `${catalog.entries} catalog rows, ${catalog.names} public entry points` }}</span>
     </a>
     <div class="home-stat">
-      <span class="home-stat-value">3</span>
+      <span class="home-stat-value">4</span>
       <span class="home-stat-label">{{ zh ? "套设计语言" : "Design languages" }}</span>
-      <span class="home-stat-note">Ant Design · Element Plus · shadcn{{ zh ? "，各有深浅色" : ", light and dark" }}</span>
+      <span class="home-stat-note">Ant Design · Element Plus · shadcn · Arco Design{{ zh ? "，各有深浅色" : ", light and dark" }}</span>
     </div>
     <a class="home-stat" :href="platformLink">
       <span class="home-stat-value">5</span>

@@ -135,7 +135,7 @@ Call `Watch` in the same hook order on every build. It accepts signals and compu
 
 ## Component library
 
-Components use Ant Design 6.7 with Ant Design Pro v6, with variants based on Element Plus 2.14.8 and shadcn/ui v4. [Design baseline](https://github.com/tangoui/tango/blob/main/docs/design-baseline.md) · [Component guide](/components/)
+Components use Ant Design 6.7 with Ant Design Pro v6, with variants based on Element Plus 2.14.8, shadcn/ui v4 and Arco Design React 2.66.20. [Design baseline](https://github.com/tangoui/tango/blob/main/docs/design-baseline.md) · [Component guide](/components/)
 
 ### Ending a builder chain
 
@@ -199,7 +199,7 @@ func messageList(c *ui.Context) {
 
 ## Themes
 
-`theme.AntDesign()` is the default. `theme.ElementPlus()` and `theme.Shadcn()` are alternatives. All support `theme.Dark()`, `theme.WithPrimary(...)` and `theme.Compact()`.
+`theme.AntDesign()` is the default. Select `theme.ElementPlus()`, `theme.Shadcn()` or `theme.Arco()` for another theme. Each supports `theme.Dark()`, `theme.WithPrimary(...)` and `theme.Compact()`. This window selects dark Arco with a custom primary color.
 
 ```go
 import (
@@ -210,10 +210,12 @@ import (
 )
 
 func themedWindow(app *tango.App, opts uihost.Options, page func(*ui.Context)) (*ui.Runner, *tango.Surface, error) {
-    t := theme.AntDesign(theme.Dark(), theme.WithPrimary(theme.Hex("#13c2c2")))
+    t := theme.Arco(theme.Dark(), theme.WithPrimary(theme.Hex("#13c2c2")))
     return uihost.Open(app, opts, page, ui.RunnerOptions{Theme: t})
 }
 ```
+
+Arco uses control heights of 28, 32 and 36 px. With `theme.Compact()`, the same sizes are 24, 28 and 32 px. Choose Arco Design in the preview toolbar to try its light and dark modes. [Component screenshots](/components/screenshots)
 
 `theme.ShadcnOptions` can change the base palette, radius, color theme or primary color. The default base is `neutral`, with a 10 px radius. `Primary` overrides the primary color from `Color` when both are set. `t.Shadcn` retains the original shadcn values, which `t.CSSVars()` exports.
 

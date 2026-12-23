@@ -154,7 +154,7 @@ func controlled(c *ui.Context) {
 
 ## 主题与样式
 
-三套风格共用同一结构，差别在细节：Element Plus 在条目之间画分隔线，面板头的下边线用次级边框色；shadcn 的标题字重为 500，面板头下边线使用边框色，次要文字使用 muted 前景色。组件令牌是 `theme.Components.NotificationCenter`（`NotificationCenterToken`），包括 `PanelWidth`（默认 360）、`PanelMaxHeight`（默认 420，超出后列表滚动）、`TriggerSize`、`ItemHoverBg`、`ItemUnreadBg`、`UnreadDot`、`UnreadDotSize` 等，可通过 `ui.ConfigProvider(c).Components(...)` 局部覆盖。
+四套风格共用同一结构，差别在细节：Element Plus 在条目之间画分隔线，面板头的下边线用次级边框色；shadcn 的标题字重为 500，面板头下边线使用边框色，次要文字使用 muted 前景色。组件令牌是 `theme.Components.NotificationCenter`（`NotificationCenterToken`），包括 `PanelWidth`（默认 360）、`PanelMaxHeight`（默认 420，超出后列表滚动）、`TriggerSize`、`ItemHoverBg`、`ItemUnreadBg`、`UnreadDot`、`UnreadDotSize` 等，可通过 `ui.ConfigProvider(c).Components(...)` 局部覆盖。
 
 `Level` 的图标取自主题的成功、警告、错误、信息色：`"info"`、`"success"`、`"warning"`、`"error"`，留空则不显示图标。未读条目标题加粗并在行首显示小圆点。
 

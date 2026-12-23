@@ -199,7 +199,7 @@ func main() {}
 
 ## 主题与样式
 
-LoginForm 使用表单、输入框、按钮和 Tabs 的主题令牌；`Width` 默认 328，shadcn 主题使用更宽的登录块。可通过 `ConfigProvider.Defaults("LoginForm", ui.Props{"title": "...", "subTitle": "...", "submitText": "登录", "width": 360})` 设置默认标题、按钮和宽度；`LoginFormPage` 另有 `placement` 默认值。三套主题会调整卡片、标签、输入框和按钮的视觉，不改变回调数据结构。
+LoginForm 使用表单、输入框、按钮和 Tabs 的主题令牌；`Width` 默认 328，shadcn 主题使用更宽的登录块。可通过 `ConfigProvider.Defaults("LoginForm", ui.Props{"title": "...", "subTitle": "...", "submitText": "登录", "width": 360})` 设置默认标题、按钮和宽度；`LoginFormPage` 另有 `placement` 默认值。四套主题会调整卡片、标签、输入框和按钮的视觉，不改变回调数据结构。
 
 ## 注意事项
 

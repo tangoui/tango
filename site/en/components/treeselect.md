@@ -18,3 +18,5 @@ func treeSelect(c *ui.Context) {
 ```
 
 [Full component reference](/components/treeselect)
+
+Choose Arco Design and switch light or dark mode in the component playground. The screenshot catalog lists the available Arco variants. [Playground](/components/playground) · [Component screenshots](/components/screenshots)

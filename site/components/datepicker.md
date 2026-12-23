@@ -213,7 +213,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- 三套风格共用同一套面板结构，单元格尺寸、圆角、选中色和范围高亮色来自各自的设计令牌；切换风格无需改代码。
+- 四套风格共用同一套面板结构，单元格尺寸、圆角、选中色和范围高亮色来自各自的设计令牌；切换风格无需改代码。
 - 组件令牌：`theme.Components.DatePicker`（`DatePickerToken`），包含单元格尺寸（`CellWidth`、`CellHeight`）、圆角（`CellRadius`）以及悬停、选中、范围、今天、禁用等状态颜色（`CellActiveBg`、`CellRangeBg`、`CellTodayBorder`…）。
 - `ConfigProvider.Defaults("DatePicker", ui.Props{...})` 支持 `format`、`placeholder`、`picker`（`ui.PickerType`）、`allowClear`、`width`、`size`、`variant`；`"RangePicker"` 另有 `format`、`separator`、`allowClear`、`showTime`、`width`、`size`、`variant`、`picker`、`placeholder`（`[2]string`）；`"DateTimePicker"`、`"TimeRangePicker"` 也各有自己的默认值键。
 

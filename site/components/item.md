@@ -148,7 +148,7 @@ func defaults(c *ui.Context) {
 
 ## 主题与样式
 
-三套风格都有对应的外观：shadcn 主题对照 shadcn/ui 的 Item（图标块带边框和 muted 底色，muted 变体为半透明底，链接行悬停为半透明 accent）；Element Plus 主题使用较小的圆角和 500 的标题字重；Ant Design 主题的圆角取 `RadiusLG`，图标块用主色浅底。组件令牌是 `theme.Components.Item`（`ItemToken`）：`Radius`、`PaddingBlock` / `PaddingInline`（及 `SM` 变体）、`Gap`、`ContentGap`、`TitleFontSize`、`TitleColor`、`DescriptionColor`、`BorderColor`、`MutedBg`、`HoverBg`、`MediaIcon*`、`ActionsGap`、`GroupSeparator`、`GroupSeparatorInset` 等，可通过 `ui.ConfigProvider(c).Components(...)` 局部覆盖。
+各套主题都有对应的外观：shadcn 主题对照 shadcn/ui 的 Item（图标块带边框和 muted 底色，muted 变体为半透明底，链接行悬停为半透明 accent）；Element Plus 主题使用较小的圆角和 500 的标题字重；Ant Design 主题的圆角取 `RadiusLG`，图标块用主色浅底。Arco 继承当前主题的全局语义色与圆角。组件令牌是 `theme.Components.Item`（`ItemToken`）：`Radius`、`PaddingBlock` / `PaddingInline`（及 `SM` 变体）、`Gap`、`ContentGap`、`TitleFontSize`、`TitleColor`、`DescriptionColor`、`BorderColor`、`MutedBg`、`HoverBg`、`MediaIcon*`、`ActionsGap`、`GroupSeparator`、`GroupSeparatorInset` 等，可通过 `ui.ConfigProvider(c).Components(...)` 局部覆盖。
 
 ## 注意事项
 

@@ -87,7 +87,7 @@ func resultNotFound(c *ui.Context) {
 
 ## 主题与样式
 
-Result 的状态图标、标题层级、间距和内容面板由主题决定。Ant Design 的 `Body` 作为灰色内容区域，Element Plus 将内容放在底部插槽，三套主题均保留同一 Go API。需要统一调整时应通过主题令牌完成，而不是在每个页面加固定颜色。
+Result 的状态图标、标题层级、间距和内容面板由主题决定。Ant Design 的 `Body` 作为灰色内容区域，Element Plus 将内容放在底部插槽，四套主题均保留同一 Go API。需要统一调整时应通过主题令牌完成，而不是在每个页面加固定颜色。
 
 ## 注意事项
 

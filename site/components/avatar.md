@@ -74,7 +74,7 @@ func team(c *ui.Context, names []string) {
 
 ## 主题与样式
 
-三套主题分别通过头像背景、文字和组重叠令牌适配 Ant Design、Element Plus、shadcn。`ConfigProvider.Defaults("Avatar", ...)` 支持 `size`、`shape` 和 `gap`，`ConfigProvider.Defaults("AvatarGroup", ...)` 支持 `maxCount`。
+四套主题分别通过头像背景、文字和组重叠令牌适配各自的视觉风格。Arco 默认头像为 40 px，头像组重叠 10 px。`ConfigProvider.Defaults("Avatar", ...)` 支持 `size`、`shape` 和 `gap`，`ConfigProvider.Defaults("AvatarGroup", ...)` 支持 `maxCount`。
 
 ## 注意事项
 

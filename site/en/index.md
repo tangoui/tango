@@ -58,9 +58,9 @@ Components keep their state and logic in Go; TanGo does layout and drawing. On A
 </div>
 <div class="home-card">
 
-### Three design languages
+### Four design languages
 
-Ant Design, Element Plus and shadcn themes share one set of semantic tokens, each in light and dark.
+Ant Design, Element Plus, shadcn and Arco Design themes share one set of semantic tokens, each in light and dark.
 
 </div>
 <div class="home-card">

@@ -60,9 +60,9 @@ hero:
 </div>
 <div class="home-card">
 
-### 三套设计语言
+### 四套设计语言
 
-内置 Ant Design、Element Plus、shadcn 三套主题，共享同一套语义令牌，都有深色和浅色。切换主题不需要改组件代码。
+内置 Ant Design、Element Plus、shadcn 和 Arco Design 四套主题，共享同一套语义令牌，都有深色和浅色。切换主题不需要改组件代码。
 
 </div>
 <div class="home-card">

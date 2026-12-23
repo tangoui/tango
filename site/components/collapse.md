@@ -116,7 +116,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-Collapse 的边框、标题背景、标题内边距和箭头颜色来自主题组件令牌，三套主题会分别采用 Ant Design 的分组边框、Element Plus 的简洁标题和 shadcn 的卡片式分隔。需要统一默认间距时优先通过主题配置覆盖，不要在每个 Body 中重复画边框。
+Collapse 的边框、标题背景、标题内边距和箭头颜色来自主题组件令牌，Ant Design 使用分组边框，Element Plus 使用简洁标题，shadcn 使用卡片式分隔，Arco 使用容器色标题和浅填充内容。需要统一默认间距时优先通过主题配置覆盖，不要在每个 Body 中重复画边框。
 
 ## 注意事项
 

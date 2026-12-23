@@ -13,9 +13,11 @@ title: Menu 导航菜单
 
 ## 在线体验
 
-下面是官方 gallery 中 Menu 的全部场景：水平菜单、内嵌手风琴与暗色、垂直弹出与折叠图标模式、分组与水平溢出折叠。可切换 Ant Design、Element Plus、shadcn 风格和深浅色，并直接用键盘操作。
+下面是官方 gallery 中 Menu 的全部场景：水平菜单、内嵌手风琴与暗色、垂直弹出与折叠图标模式、分组与水平溢出折叠。可切换 Ant Design、Element Plus、shadcn 和 Arco Design 风格和深浅色，并直接用键盘操作。
 
 <GalleryPreview component="Menu" />
+
+Arco 菜单的垂直项为 40 px，水平项为 30 px。亮暗静态图位于 Menu 条目的主题变体内。 [组件截图目录](/components/screenshots)
 
 ## 基本用法
 

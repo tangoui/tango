@@ -202,7 +202,9 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-三套风格的颜色、尺寸都来自各自的 Steps 令牌；可点击步骤的悬停反馈也按各自规范区分：
+Arco 步骤条使用 1 px 连接线和对应的主色及中性色。
+
+四套风格的颜色、尺寸都来自各自的 Steps 令牌；可点击步骤的悬停反馈也按各自规范区分：
 
 - Ant Design：悬停时标题和描述变色，等待中的步骤图标也一起变色。
 - Element Plus：只有等待中的步骤响应悬停；导航型呈现为 el-steps 的 simple 简洁步骤条，`FinishStatus` 对应 `finish-status`。

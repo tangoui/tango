@@ -89,7 +89,7 @@ func skeletonDefaults(c *ui.Context) {
 
 ## 主题与样式
 
-ProSkeleton 的卡片表面、圆角、内边距、分隔线和骨架动画颜色跟随 ProCard 与 Skeleton 的主题。列表页会根据 Ant Design、Element Plus、shadcn 的卡片和间距基线调整；`Active` 只控制 shimmer，不改变占位结构。
+ProSkeleton 的卡片表面、圆角、内边距、分隔线和骨架动画颜色跟随 ProCard 与 Skeleton 的主题。列表页会根据 Ant Design、Element Plus、shadcn 和 Arco Design 的卡片和间距基线调整；`Active` 只控制 shimmer，不改变占位结构。
 
 `ConfigProvider.Defaults("ProSkeleton", ...)` 支持 `"active"`、`"pageHeader"`、`"toolbar"`（布尔值）以及 `"statistic"`、`"list"`（数量）。实例上的同名方法优先。
 

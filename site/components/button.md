@@ -7,9 +7,11 @@ title: Button 按钮
 
 ## 在线体验
 
-点击预览按钮，观察计数变化；Disabled 按钮不会改变状态。 工具栏支持 Ant Design、Element Plus、shadcn 以及深浅色切换；重置会恢复初始状态。
+点击预览按钮，观察计数变化；Disabled 按钮不会改变状态。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="button" title="Button 按钮" />
+
+Arco 的默认按钮为灰底 secondary，主操作通过 `Primary()` 选择。亮暗静态图位于 Button 条目的主题变体内。 [组件截图目录](/components/screenshots)
 
 ## 基本用法
 

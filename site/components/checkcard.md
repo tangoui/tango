@@ -120,7 +120,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- `CheckCard` 使用 Pro 组件卡片令牌；Ant Design、Element Plus、shadcn 会分别呈现选中边框/角标或右上角选择指示器。
+- `CheckCard` 使用 Pro 组件卡片令牌；Ant Design、Element Plus、shadcn 和 Arco Design 会分别呈现选中边框/角标或右上角选择指示器。
 - `Size`、`Small`、`Large` 控制卡片尺寸；`Borderless` 只去掉普通边框，选中状态仍保留主题强调。
 - `ConfigProvider.Defaults("CheckCard", ...)` 支持 `size` 和 `bordered`；组的默认尺寸也读取这个配置。
 

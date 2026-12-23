@@ -175,7 +175,7 @@ func page(c *ui.Context) {
 
 - 行内字段沿用 `Form` 的标签、错误、间距和输入控件令牌；添加按钮使用 Button 的 Dashed 变体。
 - `ConfigProvider.Defaults("ProFormList", ...)` 支持 `min`、`max` 和 `addText`；链式方法可覆盖这些默认值。
-- 行操作图标、按钮和焦点状态会跟随 Ant Design、Element Plus、shadcn 主题。
+- 行操作图标、按钮和焦点状态会跟随 Ant Design、Element Plus、shadcn 和 Arco Design 主题。
 
 ## 注意事项
 

@@ -108,7 +108,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- 三套风格使用相同的输入格交互；shadcn 风格把格子连接为一个 InputOTP 组，Ant Design 与 Element Plus 风格默认保留格间距。
+- 四套风格使用相同的输入格交互；shadcn 风格把格子连接为一个 InputOTP 组，Ant Design 与 Element Plus 风格默认保留格间距。
 - 输入格沿用输入控件的全局尺寸、字体、边框和焦点令牌；OTP 没有独立的公开 `OTPToken`。
 - `ConfigProvider.Defaults("OTP", ui.Props{"mask": "•"})` 可设置掩码等 OTP 专属默认值；长度始终由 `OTP(c, value, n)` 的 `n` 决定。
 

@@ -138,7 +138,7 @@ func page(c *ui.Context) {
 
 ## 主题与样式
 
-- AutoComplete 复用 Input 的输入框令牌，弹出列表使用 Select 的选项令牌；三套设计风格会自动调整边框、圆角、选中背景和匹配高亮。
+- AutoComplete 复用 Input 的输入框令牌，弹出列表使用 Select 的选项令牌；四套设计风格会自动调整边框、圆角、选中背景和匹配高亮。
 - 输入框支持 `outlined`、`filled`、`borderless`、`underlined` 四种 `Variant`，尺寸可用 `ui.Small`、默认值或 `ui.Large`。
 - `ConfigProvider.Defaults("AutoComplete", ui.Props{...})` 支持 `size`、`placeholder`、`allowClear`、`variant` 和 `placement`。内部输入框同时继承 `Defaults("Input", ...)` 的 `variant`、`showCount`、`maxLength` 等键。
 

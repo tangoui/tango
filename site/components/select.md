@@ -7,7 +7,7 @@ title: Select 选择器
 
 ## 在线体验
 
-展开菜单，选择一项；也可以输入搜索词或点击清空。 工具栏支持 Ant Design、Element Plus、shadcn 以及深浅色切换；重置会恢复初始状态。
+展开菜单，选择一项；也可以输入搜索词或点击清空。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="select" title="Select 选择器" />
 

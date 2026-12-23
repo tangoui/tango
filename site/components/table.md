@@ -14,9 +14,11 @@ title: Table 表格
 
 ## 在线体验
 
-切换场景可以看到基础、选择、排序筛选、固定列、树形、合并单元格、可编辑、10 万行虚拟滚动等示例；工具栏支持 Ant Design、Element Plus、shadcn 三套风格与深浅色切换。
+切换场景可以看到基础、选择、排序筛选、固定列、树形、合并单元格、可编辑、10 万行虚拟滚动等示例；工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 四套风格与深浅色切换。
 
 <GalleryPreview component="Table" />
+
+Arco 表格使用独立的表头颜色、三档单元格内距和行状态色。亮暗静态图位于 Table 条目的主题变体内。 [组件截图目录](/components/screenshots)
 
 ## 基本用法
 
@@ -431,13 +433,14 @@ func summaryTable(c *ui.Context, cols []ui.TableColumn) {
 
 ## 主题与样式
 
-三套风格共用同一套 API，外观按各自设计规范绘制：
+四套风格共用同一套 API，外观按各自设计规范绘制：
 
 | 风格 | 差异 |
 | --- | --- |
 | Ant Design | 默认 Large 密度，Middle / Small 依次收紧；表头上角圆角；选中行用主色浅底，排序中的列表头与表体有浅色底。 |
 | Element Plus | 默认密度相当于 Middle，`Size(ui.Large)` 才用最宽松的内边距；表头无圆角；单元格文字为次要文字色；选中行不着色，`HighlightCurrentRow` 对应 `highlight-current-row`。 |
 | shadcn | Data Table 样式：只有一档密度（`Small` 仅收紧上下内边距），表头标题是带排序图标的幽灵按钮，选中行为 muted 底色。 |
+| Arco Design | 表头使用中性浅填充，单元格三档纵向内距，选中和悬停使用 Arco 语义色。 |
 
 组件令牌在 `theme.Components.Table`（`theme.TableToken`）：`HeaderBg`、`HeaderColor`、`RowHoverBg`、`RowSelectedBg`、`RowStripedBg`、`BorderColor`、`FooterBg`、`CellFontSize`，以及三档密度的 `CellPaddingBlock` / `CellPaddingInline`（`MD`、`SM` 后缀对应 Middle 和 Small）等。用 `ConfigProvider` 局部覆盖：
 

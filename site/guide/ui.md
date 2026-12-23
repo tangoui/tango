@@ -139,7 +139,7 @@ func watchProfile(c *ui.Context, onRename func(newName, oldName string)) {
 
 ## 组件库
 
-组件以 Ant Design 6.7 和 Ant Design Pro v6 为设计基线实现，Element Plus 主题对照 Element Plus 2.14.8，shadcn 主题对照 shadcn/ui v4（见 [设计基线](https://github.com/tangoui/tango/blob/main/docs/design-baseline.md)）。每个组件只有一个公开入口，按通用、布局、导航、数据录入、数据展示、反馈、AI 对话、图表和移动端分组。每个组件的文档和在线示例见 [组件](/components/)，静态截图见 [组件截图目录](/components/screenshots)。
+组件以 Ant Design 6.7 和 Ant Design Pro v6 为设计基线实现，Element Plus 主题对照 Element Plus 2.14.8，shadcn 主题对照 shadcn/ui v4，Arco 主题对照 Arco Design React 2.66.20（见 [设计基线](https://github.com/tangoui/tango/blob/main/docs/design-baseline.md)）。每个组件只有一个公开入口，按通用、布局、导航、数据录入、数据展示、反馈、AI 对话、图表和移动端分组。每个组件的文档和在线示例见 [组件](/components/)，静态截图见 [组件截图目录](/components/screenshots)。
 
 编写新组件的约定（文件命名、节点与保留状态、布局、主题令牌、绘制、焦点与输入法、浮层、测试）在仓库的 [ui/AUTHORING.md](https://github.com/tangoui/tango/blob/main/ui/AUTHORING.md)。
 
@@ -205,7 +205,7 @@ func messageList(c *ui.Context) {
 
 ## 主题
 
-`ui/theme` 提供三套设计令牌：`theme.AntDesign()`（默认）、`theme.ElementPlus()` 和 `theme.Shadcn()`。三者都接受通用选项 `theme.Dark()`（深色）、`theme.WithPrimary(...)`（主色）和 `theme.Compact()`（紧凑尺寸）：
+`ui/theme` 提供 `theme.AntDesign()`（默认）、`theme.ElementPlus()`、`theme.Shadcn()` 和 `theme.Arco()`。四套主题都支持深色、主色和紧凑尺寸。下面的窗口使用深色 Arco 主题和自定义主色。
 
 ```go
 import (
@@ -216,12 +216,12 @@ import (
 )
 
 func themedWindow(app *tango.App, opts uihost.Options, page func(*ui.Context)) (*ui.Runner, *tango.Surface, error) {
-    t := theme.AntDesign(theme.Dark(), theme.WithPrimary(theme.Hex("#13c2c2")))
+    t := theme.Arco(theme.Dark(), theme.WithPrimary(theme.Hex("#13c2c2")))
     return uihost.Open(app, opts, page, ui.RunnerOptions{Theme: t})
 }
 ```
 
-语义色由一个主色按各自设计系统的算法派生。
+语义色由一个主色按各自设计系统的算法派生。Arco 的小、中、大控件高度为 28、32、36 px，使用 `theme.Compact()` 时为 24、28、32 px。组件页的在线示例可切换到 Arco Design 并勾选深色。 [组件截图目录](/components/screenshots)
 
 `theme.Shadcn()` 另外接受 `theme.ShadcnOptions`，可以和通用选项混用：
 

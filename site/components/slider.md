@@ -7,7 +7,7 @@ title: Slider 滑块
 
 ## 在线体验
 
-拖动滑块，或聚焦画布后按左右方向键，观察当前值。 工具栏支持 Ant Design、Element Plus、shadcn 以及深浅色切换；重置会恢复初始状态。
+拖动滑块，或聚焦画布后按左右方向键，观察当前值。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="slider" title="Slider 滑块" />
 

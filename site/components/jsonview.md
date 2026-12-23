@@ -257,7 +257,7 @@ JSONView 的令牌是 `theme.Components.JSONView`（`theme.JSONViewToken`）：
 - 辅助文字：`MetaColor`（项数、类型、分组范围）、`PunctColor`（冒号和括号）。
 - 搜索高亮：`MatchBg`、`MatchCurrentBg`、`MatchCurrentBorder`。
 
-三套风格（Ant Design / Element Plus / shadcn）各自派生这些颜色，并适配浅色、深色与高对比主题。覆盖方式：
+四套风格（Ant Design / Element Plus / shadcn / Arco Design）各自派生这些颜色，并适配浅色、深色与高对比主题。覆盖方式：
 
 ```go
 import "github.com/tangoui/tango/ui/theme"
