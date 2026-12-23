@@ -36,7 +36,7 @@ TanGo 是面向 **macOS、Windows、Linux、iOS 与 Android** 的 Go 应用框�
 | 能力 | 你能获得什么 |
 | --- | --- |
 | 前端技术自由选择 | 系统 WebView 支持纯 HTML、TypeScript、React、Vue 与 shadcn/ui；默认模板不需要 npm。 |
-| 用 Go 编写界面 | 组件库提供 Ant Design、Element Plus、shadcn 三种主题及深色变体，涵盖图表、表单与表格。 |
+| 用 Go 编写界面 | 组件库提供 Arco Design、Ant Design、Element Plus、shadcn 四种主题及深色变体，涵盖图表、表单与表格。 |
 | 调用、事件与流 | Go 方法绑定、TypeScript 客户端生成、双向事件，以及支持取消和背压的流。 |
 | 原生系统集成 | 菜单、托盘、对话框、通知、剪贴板、快捷键、显示器与系统外观，每种能力由独立 Go 包提供。 |
 | 明确的页面权限 | 页面访问系统 API 由 Go 侧能力白名单控制，桥接层同时校验消息来源。 |

@@ -14,7 +14,7 @@ title: Table 表格
 
 ## 在线体验
 
-切换场景可以看到基础、选择、排序筛选、固定列、树形、合并单元格、可编辑、10 万行虚拟滚动等示例；工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 四套风格与深浅色切换。
+切换场景可以看到基础、选择、排序筛选、固定列、树形、合并单元格、可编辑、10 万行虚拟滚动等示例；工具栏支持 Arco Design、Ant Design、Element Plus 和 shadcn 四套风格与深浅色切换。
 
 <GalleryPreview component="Table" />
 

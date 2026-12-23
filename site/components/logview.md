@@ -204,7 +204,7 @@ LogView 的令牌是 `theme.Components.LogView`（`theme.LogViewToken`）：
 - 搜索高亮：`MatchBg`、`MatchCurrentBg`、`MatchCurrentBorder`。
 - 16 个 ANSI 颜色：`Black`、`Red`、`Green`、`Yellow`、`Blue`、`Magenta`、`Cyan`、`White` 及 `Bright` 前缀的八个。256 色中的 16–231 为 6×6×6 色立方，232–255 为灰阶。
 
-ANSI 颜色会按背景自动调整对比度，所以同一段输出在浅色、深色和高对比主题下都可读；四套风格（Ant Design / Element Plus / shadcn / Arco Design）各自派生边框、圆角和字号。用 `theme.WithComponents` 覆盖：
+ANSI 颜色会按背景自动调整对比度，所以同一段输出在浅色、深色和高对比主题下都可读；四套风格（Arco Design / Ant Design / Element Plus / shadcn）各自派生边框、圆角和字号。用 `theme.WithComponents` 覆盖：
 
 ```go
 import "github.com/tangoui/tango/ui/theme"

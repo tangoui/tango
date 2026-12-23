@@ -7,7 +7,7 @@ title: Tabs 标签页
 
 ## 在线体验
 
-点击不同标签查看面板变化；聚焦后可以用方向键切换。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
+点击不同标签查看面板变化；聚焦后可以用方向键切换。 工具栏支持 Arco Design、Ant Design、Element Plus 和 shadcn 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="tabs" title="Tabs 标签页" />
 

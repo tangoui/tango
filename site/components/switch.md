@@ -7,7 +7,7 @@ title: Switch 开关
 
 ## 在线体验
 
-点击开关，或聚焦画布后按空格，查看画布下方的状态反馈。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
+点击开关，或聚焦画布后按空格，查看画布下方的状态反馈。 工具栏支持 Arco Design、Ant Design、Element Plus 和 shadcn 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="switch" title="Switch 开关" />
 

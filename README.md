@@ -36,7 +36,7 @@ TanGo is a Go application framework for **macOS, Windows, Linux, iOS and Android
 | Capability | What you get |
 | --- | --- |
 | Your frontend, your choice | Plain HTML, TypeScript, React, Vue or shadcn/ui in a system WebView. The default template needs no npm. |
-| UI written in Go | A component library with Ant Design, Element Plus and shadcn themes, including dark variants, charts, forms and tables. |
+| UI written in Go | A component library with Arco Design, Ant Design, Element Plus and shadcn themes, including dark variants, charts, forms and tables. |
 | Calls, events and streams | Go method bindings, generated TypeScript clients, bidirectional events, and cancellable streams with backpressure. |
 | Native integration | Menus, tray icons, dialogs, notifications, clipboard, shortcuts, displays and system appearance through focused Go packages. |
 | Explicit page permissions | A Go-side capability allowlist controls page access to system APIs; the bridge also checks message origins. |

@@ -7,7 +7,7 @@ title: Input 输入框
 
 ## 在线体验
 
-点击输入框并输入文字，试试 Backspace、方向键、全选和清空按钮。 工具栏支持 Ant Design、Element Plus、shadcn 和 Arco Design 以及深浅色切换；重置会恢复初始状态。
+点击输入框并输入文字，试试 Backspace、方向键、全选和清空按钮。 工具栏支持 Arco Design、Ant Design、Element Plus 和 shadcn 以及深浅色切换；重置会恢复初始状态。
 
 <ComponentPreview component="input" title="Input 输入框" />
 

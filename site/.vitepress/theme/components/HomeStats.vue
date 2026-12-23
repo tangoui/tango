@@ -24,7 +24,7 @@ const componentsLink = withBase("/components/");
     <div class="home-stat">
       <span class="home-stat-value">4</span>
       <span class="home-stat-label">{{ zh ? "套设计语言" : "Design languages" }}</span>
-      <span class="home-stat-note">Ant Design · Element Plus · shadcn · Arco Design{{ zh ? "，各有深浅色" : ", light and dark" }}</span>
+      <span class="home-stat-note">Arco Design · Ant Design · Element Plus · shadcn{{ zh ? "，各有深浅色" : ", light and dark" }}</span>
     </div>
     <a class="home-stat" :href="platformLink">
       <span class="home-stat-value">5</span>
