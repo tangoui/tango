@@ -2,8 +2,11 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
 	"slices"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/tangoui/tango/ui/geom"
 
@@ -181,4 +184,80 @@ func fillMustFindB(b *testing.B, d *Driver, label string) geom.Rect {
 		b.Fatalf("no %q", label)
 	}
 	return r
+}
+
+// Scrolling unchanged input must neither pin a new collection per build nor
+// allocate in proportion to the 10,000 nodes outside the viewport.
+func TestVirtualTreeScrollBounded(t *testing.T) {
+	nodes := make([]TreeNode, 100)
+	keys := make([]string, len(nodes))
+	for g := range nodes {
+		keys[g] = strconv.Itoa(g * 100)
+		nodes[g] = TreeNode{Key: keys[g], Title: fmt.Sprintf("Group %d", g+1), Children: make([]TreeNode, 99)}
+		for j := 1; j < 100; j++ {
+			nodes[g].Children[j-1] = TreeNode{Key: strconv.Itoa(g*100 + j), Title: fmt.Sprintf("Item %d.%d", g+1, j)}
+		}
+	}
+	expanded := NewSignal(keys)
+	frame, last := 0, 0
+	var w *VirtualTreeW
+	d := NewDriver(func(c *Context) {
+		c.WakeAt(c.Now())
+		w = VirtualTree(c, nodes).Expanded(expanded).Height(600)
+		if frame != last {
+			last = frame
+			w.ScrollToKey(strconv.Itoa(50 + frame))
+		}
+		w.Show()
+	}, DriverOptions{Width: 800, Height: 600})
+	defer d.Runner().Close()
+	var before, after runtime.MemStats
+	var mirrors int
+	for frame = 0; frame <= 600; frame++ {
+		d.Advance(time.Second / 60)
+		d.Frame()
+		if frame == 10 {
+			mirrors = d.r.c.graph.MirrorCount()
+			runtime.ReadMemStats(&before)
+		}
+		if frame > 10 && frame%10 == 0 {
+			if n := d.r.c.graph.MirrorCount(); n != mirrors {
+				t.Fatalf("frame %d: source mirrors grew from %d to %d", frame, mirrors, n)
+			}
+		}
+		if frame > 0 {
+			first, end := w.Range()
+			if first > 50+frame || end <= 50+frame || end-first > 40 {
+				t.Fatalf("frame %d: unexpected viewport [%d,%d)", frame, first, end)
+			}
+		}
+	}
+	runtime.ReadMemStats(&after)
+	if avg := (after.TotalAlloc - before.TotalAlloc) / 590; avg > 512<<10 {
+		t.Fatalf("scroll allocated %d bytes/frame", avg)
+	}
+}
+
+func TestVirtualTreeScrollAfterInPlaceEdit(t *testing.T) {
+	nodes := []TreeNode{{Key: "root", Children: []TreeNode{{Key: "a", Title: "A"}}}}
+	expanded := NewSignal([]string{"root"})
+	target := NewSignal("a")
+	var w *VirtualTreeW
+	d := NewDriver(func(c *Context) {
+		w = VirtualTree(c, nodes).Expanded(expanded).ScrollToKey(target.Get(c)).Show()
+	}, DriverOptions{})
+	defer d.Runner().Close()
+	d.Frame()
+	nodes[0].Children[0] = TreeNode{Key: "b", Title: "B"}
+	target.Set("b")
+	d.Frame()
+	if w.st.cursor != "b" {
+		t.Fatalf("cursor after key change = %q", w.st.cursor)
+	}
+	nodes[0].Children = []TreeNode{{Key: "c", Title: "C"}, {Key: "d", Title: "D"}}
+	target.Set("d")
+	d.Frame()
+	if w.st.cursor != "d" || w.VisibleCount() != 3 {
+		t.Fatalf("cursor %q, visible %d", w.st.cursor, w.VisibleCount())
+	}
 }

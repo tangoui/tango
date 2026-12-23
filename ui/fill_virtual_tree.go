@@ -23,6 +23,7 @@ import (
 // fillVTItem is a node of the preorder index.
 type fillVTItem struct {
 	n      *TreeNode
+	key    string // captured for in-place edits to unversioned data
 	depth  int32
 	parent int32 // -1 for roots
 	end    int32 // preorder index after the subtree
@@ -287,7 +288,7 @@ func fillVTIndex(nodes []TreeNode) []fillVTItem {
 	rec = func(ns []TreeNode, depth, parent int32) {
 		for i := range ns {
 			me := int32(len(items))
-			items = append(items, fillVTItem{n: &ns[i], depth: depth, parent: parent})
+			items = append(items, fillVTItem{n: &ns[i], key: ns[i].Key, depth: depth, parent: parent})
 			if children := ns[i].Children; len(children) != 0 {
 				rec(children, depth+1, me)
 			}
@@ -311,11 +312,39 @@ func (st *fillVTState) itemForKey(key string) (int32, bool) {
 	return i, ok
 }
 
-func (w *VirtualTreeW) prepare() {
+// A bare slice can change in place. Validate the preorder spans without
+// rebuilding the index. Other fields (including titles) are read via item.n.
+func fillVTMatches(items []fillVTItem, nodes []TreeNode, start int32) bool {
+	for i := range nodes {
+		if int(start) >= len(items) {
+			return false
+		}
+		it := &items[start]
+		n := &nodes[i]
+		if it.n != n || it.key != n.Key {
+			return false
+		}
+		if len(n.Children) == 0 {
+			if it.end != start+1 {
+				return false
+			}
+		} else if !fillVTMatches(items[:it.end], n.Children, start+1) {
+			return false
+		}
+		start = it.end
+	}
+	return int(start) == len(items)
+}
+
+func (w *VirtualTreeW) prepare(validate bool) {
 	st := w.st
 	k := w.dataKey()
 	if k == st.data && st.items != nil {
-		return
+		if !validate || fillVTMatches(st.items, w.nodes, 0) {
+			return
+		}
+		st.gen++
+		k.gen = st.gen
 	}
 	st.data = k
 	st.items, st.index = fillVTIndex(w.nodes), nil
@@ -623,7 +652,10 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 	}
 	w.rowH, w.gap, w.indent, w.switchW = w.paint.metrics()
 	w.indent = w.paint.tk.VirtualIndentSize
-	if w.view == nil && len(w.nodes) != 0 && !w.checkable && w.query == "" && w.loadData == nil && w.render == nil {
+	// Only a versioned slice can reuse the nested collection. Converting
+	// bare nodes on each build pins a fresh snapshot in the window graph.
+	plain := w.view == nil && len(w.nodes) != 0 && !w.checkable && w.query == "" && w.loadData == nil && w.render == nil
+	if plain && w.dataVersion.source != nil {
 		w.view = st.nestedView.sync(c, w.nodes, w.dataVersion, treeNodeView, w.expanded.Get(c))
 		w.legacyView = true
 	}
@@ -632,7 +664,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 		w.expanded = draftSignal(treeExpansionKeys(c, w.view.expanded))
 	}
 	if w.view == nil || w.checkable || w.query != "" {
-		w.prepare()
+		w.prepare(plain)
 		w.syncExpanded()
 		w.applyFilter()
 	}
@@ -648,7 +680,7 @@ func (w *VirtualTreeW) Show() *VirtualTreeW {
 		if len(st.loading) > 0 {
 			c.WakeAt(c.now)
 		}
-		w.prepare()
+		w.prepare(false)
 	}
 	if w.checkable {
 		w.syncChecked()
