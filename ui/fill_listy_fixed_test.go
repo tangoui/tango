@@ -31,7 +31,7 @@ func TestListyFixedHeightProgrammaticScrollWork(t *testing.T) {
 			if len(w.st.rows) != 0 || w.st.index.len() != 0 {
 				t.Errorf("%d rows frame %d: materialized %d rows and %d heights", n, frame, len(w.st.rows), w.st.index.len())
 			}
-			if w.Offset() != px.Peek() || built < w.end-w.first || built > 3*21 {
+			if w.Offset() != px.Peek() || built != w.end-w.first || built > 21 {
 				t.Fatalf("%d rows frame %d offset=%v built=%d range=[%d,%d)", n, frame, w.Offset(), built, w.first, w.end)
 			}
 			if n == 1000 {

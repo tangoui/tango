@@ -503,7 +503,11 @@ func (w *ListyW) applyScroll(offset func(int) float64, total, view float64) {
 		target += q.offset
 	}
 	s.off.Y = max(0, min(target, total-view))
-	w.c.touch()
+	// Pixel requests are applied before the visible window is built. Key
+	// and group requests may need another pass as measured heights settle.
+	if !q.pxOnly {
+		w.c.touch()
+	}
 }
 
 // Direct rows need neither a materialized row order nor, with fixed
