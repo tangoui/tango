@@ -215,9 +215,18 @@ func init() {
 			entryCol(c, func() {
 				inxLabel(c, "默认（聚焦第一个空格）")
 				o := ui.OTP(c, inx.otp1, 6).Numeric()
-				if inx.otp1.Get(c) == "" && c.Focused() == 0 {
-					o.Focus()
-				}
+				first := o.CellID(0)
+				// Autofocus once on mount, after layout. The overview also
+				// builds this demo outside its screenshot viewport.
+				ui.UseEffect(c, func(c *ui.Context) func() {
+					if inx.otp1.Peek() == "" && c.Focused() == 0 {
+						size := c.Size()
+						if rect, ok := c.RectOf(first); ok && !rect.Intersect(geom.R(0, 0, size.W, size.H)).Empty() {
+							c.SetFocus(first)
+						}
+					}
+					return nil
+				})
 				inxLabel(c, "已输入部分")
 				ui.OTP(c, inx.otp2, 6)
 				inxLabel(c, "掩码")

@@ -422,7 +422,9 @@ func (b *selector) paint(l *paint.List, r geom.Rect) {
 // in the suffix slot) into r.
 func selSpinner(c *Context, l *paint.List, r geom.Rect) {
 	th := c.ThemeFor(theme.CompSelect)
-	p2bSpin(c, l, r, th.Components.Select.LoadingIconColor)
+	l.Transform(geom.Translate(r.X, r.Y))
+	p2bSpin(c, l, geom.R(0, 0, r.W, r.H), th.Components.Select.LoadingIconColor)
+	l.Pop()
 }
 
 // ---------------------------------------------------------------------------

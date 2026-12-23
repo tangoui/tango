@@ -196,7 +196,9 @@ func (w *SelectW) finishRich(ed *node) {
 	}
 	ed.aHidden = true // the search editor is part of the combobox
 	if es.pop.open && w.search {
-		c.SetFocus(w.edID)
+		if !w.wasOpen || c.nodeState(nodeFocus, w.n.id) {
+			c.SetFocus(w.edID)
+		}
 		ed.hit, ed.focus = true, true
 		if c.processEdit(w.edID, &st.edit, &st.query, editConfig{}, Interaction{}).changed {
 			e.queryEdited()

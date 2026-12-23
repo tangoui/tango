@@ -718,9 +718,7 @@ func (w *TreeSelectW) build() {
 	if !w.forceOpen {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
-		c.SetFocus(b.ed.id)
-	}
+	st.pop.restoreFocus(c, b.ed.id)
 	w.keys()
 	if b.edit().changed {
 		if !st.pop.open {

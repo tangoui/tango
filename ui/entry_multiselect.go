@@ -244,9 +244,7 @@ func (w *MultiSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
-		c.SetFocus(b.ed.id)
-	}
+	st.pop.restoreFocus(c, b.ed.id)
 	opts := w.filtered()
 	keys := b.takeKeys(func(k input.KeyEvent) bool {
 		switch k.Key {

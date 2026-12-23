@@ -25,6 +25,19 @@ type entPopup struct {
 	panel ID // overlay root of the last frame; look its rect up via c.rects
 }
 
+// restoreFocus keeps keyboard input on the trigger when a popup opens or
+// a press inside its panel clears focus. A clipped trigger can lose focus
+// at the end of a frame, so an idle open popup must not request it again.
+func (p *entPopup) restoreFocus(c *Context, id ID) {
+	if !p.open {
+		return
+	}
+	c.readInput(readPointers)
+	if c.nodeState(nodeFocus, 0) && (p.panel == 0 || c.pressedAny && c.oldPaintRect(p.panel).Contains(c.pressPos)) {
+		c.SetFocus(id)
+	}
+}
+
 // dismiss closes the popup on a press outside the anchor and the panel (and
 // any extra widgets) or on Escape. It reports whether it closed.
 func (p *entPopup) dismiss(c *Context, anchor ID, extra ...ID) bool {

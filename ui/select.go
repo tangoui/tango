@@ -253,7 +253,7 @@ func (w *SelectW) filtered() []Option {
 }
 
 func (w *SelectW) finish() {
-	if !w.rx.loading && appendOnlyPainter(w.n.paint, reflect.ValueOf(w.paint).Pointer()) {
+	if (!w.rx.loading || w.c.still()) && appendOnlyPainter(w.n.paint, reflect.ValueOf(w.paint).Pointer()) {
 		w.n.registerScrollPainter("SelectW.paint", w.paint)
 	}
 	c := w.c
@@ -352,7 +352,9 @@ func (w *SelectW) finish() {
 	}
 	ed.aHidden = true // the search editor is part of the combobox
 	if st.open && w.search {
-		c.SetFocus(w.edID)
+		if !w.wasOpen || c.nodeState(nodeFocus, w.n.id) {
+			c.SetFocus(w.edID)
+		}
 		ed.hit, ed.focus = true, true
 		if c.processEdit(w.edID, &st.edit, &st.query, editConfig{}, Interaction{}).changed {
 			st.active = 0

@@ -741,9 +741,7 @@ func (w *VirtualSelectW) finish() {
 	if !w.forced {
 		st.pop.dismiss(c, b.n.id)
 	}
-	if st.pop.open && c.nodeState(nodeFocus, 0) {
-		c.SetFocus(b.ed.id)
-	}
+	st.pop.restoreFocus(c, b.ed.id)
 	w.keys(b.takeKeys(w.wantKey), rows)
 	if b.edit().changed {
 		w.queryEdited()

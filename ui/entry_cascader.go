@@ -510,9 +510,7 @@ func (w *CascaderW) build() {
 	if !st.pop.open {
 		b.st.query = ""
 	}
-	if st.pop.open && c.focusedOn(0) { // presses inside the panel keep focus
-		c.SetFocus(b.ed.id)
-	}
+	st.pop.restoreFocus(c, b.ed.id)
 	searching := b.search && b.st.query != ""
 	keys := b.takeKeys(func(k input.KeyEvent) bool {
 		switch k.Key {

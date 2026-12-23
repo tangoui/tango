@@ -58,6 +58,38 @@ func TestP2BSelectOptionGroups(t *testing.T) {
 	})
 }
 
+func TestOpenSearchSelectAcceptsTypingAfterTab(t *testing.T) {
+	for _, rich := range []bool{false, true} {
+		name := "plain"
+		if rich {
+			name = "rich"
+		}
+		t.Run(name, func(t *testing.T) {
+			value := NewSignal("")
+			var w *SelectW
+			d := NewDriver(func(c *Context) {
+				w = Select(c, value, Opts("apple", "lime")).Searchable().Open()
+				if rich {
+					w.Virtual(true)
+				}
+			}, DriverOptions{})
+			defer d.Runner().Close()
+			d.Settle()
+			if got := d.r.c.focus; got != w.edID {
+				t.Fatalf("initial focus = %x, want search editor %x", got, w.edID)
+			}
+			d.Key(input.KeyTab, input.ModShift)
+			if got := d.r.c.focus; got != w.n.id {
+				t.Fatalf("Tab focus = %x, want trigger %x", got, w.n.id)
+			}
+			d.Type("lim")
+			if w.st.query != "lim" || d.r.c.focus != w.edID {
+				t.Fatalf("query = %q, focus = %x", w.st.query, d.r.c.focus)
+			}
+		})
+	}
+}
+
 func TestP2BMultiSelectGroupsLimitRender(t *testing.T) {
 	fillThemes(t, func(t *testing.T, th func() *theme.Theme) {
 		var vals = NewSignal[[]string](nil)
