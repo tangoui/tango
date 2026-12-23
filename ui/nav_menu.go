@@ -228,15 +228,11 @@ func (m *MenuW) Show() *MenuW {
 	}
 	b := c.box("menu", dir, nil)
 	m.id, m.root = b.n.id, b.n
-	if m.popupMode() || m.mode == MenuHorizontal {
-		items := m.items
-		b.Body(func() {
-			m.items = items
-			m.build(b)
-		})
-	} else {
+	items := m.items
+	b.Body(func() {
+		m.items = items
 		m.build(b)
-	}
+	})
 	return m
 }
 
@@ -338,7 +334,7 @@ func (m *MenuW) build(b *Box) {
 		if m.mode == MenuHorizontal {
 			m.horizontal()
 		} else {
-			m.list(m.items, 0, -1)
+			m.list(m.items, 0, -1, false)
 		}
 	})
 	b.Paint(func(_ *paint.List, _ geom.Rect) { m.tabStop() })
@@ -377,11 +373,11 @@ func (m *MenuW) record(n *node, e navEntry) int {
 	return i
 }
 
-func (m *MenuW) list(items []MenuItem, level, parent int) {
+func (m *MenuW) list(items []MenuItem, level, parent int, closing bool) {
 	c, th := m.c, m.th
 	tk := &th.Components.Menu
 	el := m.el()
-	_, fg, fgActive, hoverBg, selBg, selFg, subBg := m.colors()
+	_, fg, fgActive, hoverBg, selBg, selFg, _ := m.colors()
 	for _, it := range items {
 		it := it
 		if it.Divider {
@@ -393,7 +389,7 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 			continue
 		}
 		if it.Group {
-			m.group(it, level, parent)
+			m.group(it, level, parent, closing)
 			continue
 		}
 		hasKids := len(it.Children) > 0
@@ -413,7 +409,10 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		mi, mb := tk.ItemMarginInline, tk.ItemMarginBlock
 		n.ln.Margin = geom.Insets{Top: mb, Bottom: mb, Left: mi, Right: mi}
 		disabled := it.Disabled || n.disabled
-		ia := c.interact(n, true, input.CursorPointer)
+		var ia Interaction
+		if !closing {
+			ia = c.interact(n, true, input.CursorPointer)
+		}
 		if disabled {
 			n.disabled, n.focus, n.cursor = true, false, input.CursorNotAllowed
 			n.setState(a11y.Disabled)
@@ -421,7 +420,10 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		if level == 0 {
 			m.st.items = append(m.st.items, n.id)
 		}
-		idx := m.record(n, navEntry{id: n.id, key: it.Key, level: level, kids: hasKids, open: open, disabled: disabled, parent: parent})
+		idx := -1
+		if !closing {
+			idx = m.record(n, navEntry{id: n.id, key: it.Key, level: level, kids: hasKids, open: open, disabled: disabled, parent: parent})
+		}
 		popOpen := m.popupMode() && level == 0 && m.st.pop == it.Key
 		// A click trigger only stops hover from opening submenus; a
 		// collapsed leaf still shows its tooltip on hover.
@@ -450,7 +452,6 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 		}
 		icononly := m.collapsed && level == 0
 		id := n.id
-		arrow := c.Anim(id, "arrow", b2f(open), th.DurationMid)
 		n.registerScrollPainter("MenuW.list.func2", func(l *paint.List, r geom.Rect) {
 			l.Transform(geom.Translate(r.X, r.Y))
 			defer l.Pop()
@@ -549,10 +550,14 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 						antdSubmenuArrow(l, s, r, th, col, 0, chevronRight)
 					case m.popupMode():
 						c.paintIcon(l, icon.Right, ar, col, 0)
-					case th.Flavor == theme.Ant:
-						antdSubmenuArrow(l, s, r, th, col, arrow, chevronDown)
 					default:
-						icon.Draw(l, icon.Down, ar, col, float64(arrow)*math.Pi)
+						dur, ease := menuInlineTiming(th.Flavor)
+						arrow := c.anim(id, "arrow", b2f(open), b2f(open), dur, ease)
+						if th.Flavor == theme.Ant {
+							antdSubmenuArrow(l, s, r, th, col, arrow, chevronDown)
+						} else {
+							icon.Draw(l, icon.Down, ar, col, float64(arrow)*math.Pi)
+						}
 					}
 				}
 			}
@@ -560,29 +565,8 @@ func (m *MenuW) list(items []MenuItem, level, parent int) {
 				l.Stroke(r, rad, 2, th.FocusRing)
 			}
 		})
-		if gi := tk.SubMenuGuideInset; hasKids && open && gi > 0 {
-			// Children hang off a guide line on the start side (shadcn
-			// SidebarMenuSub); the column's margin takes back the items'
-			// own inline margin so they start SubMenuItemInset from the
-			// menu edge.
-			sub := inlineColumn(c, func() { m.list(it.Children, level+1, idx) })
-			m.subSem(n, sub, it.Label)
-			in := tk.SubMenuItemInset - mi
-			pb := tk.SubMenuPaddingBlock
-			sub.n.ln.Margin = geom.Insets{Left: in, Right: in}
-			sub.n.ln.Padding = geom.Insets{Top: pb, Bottom: pb}
-			guide := tk.SubMenuGuideColor
-			sub.Paint(func(l *paint.List, r geom.Rect) {
-				navVLine(l, c.inline(r).X(gi-in, 1), r.Y+pb, r.H-2*pb, guide)
-			})
-			continue
-		}
-		if hasKids && open {
-			sub := inlineColumn(c, func() { m.list(it.Children, level+1, idx) })
-			m.subSem(n, sub, it.Label)
-			if subBg.A > 0 {
-				sub.Bg(subBg)
-			}
+		if hasKids && !m.popupMode() {
+			keyString(c, it.Key, func() { m.inlineSubmenu(it, n, level, idx, open, closing) })
 		}
 	}
 }
@@ -608,7 +592,7 @@ func (m *MenuW) choose(key string) {
 
 // group builds a titled item group (Ant type="group"): the title, then
 // the children at the same level, inside a group landmark.
-func (m *MenuW) group(it MenuItem, level, parent int) {
+func (m *MenuW) group(it MenuItem, level, parent int, closing bool) {
 	c, th := m.c, m.th
 	tk := &th.Components.Menu
 	_, fg, _, _, _, _, _ := m.colors()
@@ -634,7 +618,7 @@ func (m *MenuW) group(it MenuItem, level, parent int) {
 				l.Glyphs(geom.Pt(c.inline(r).X(x, lay.Width), r.Y+(r.H-lay.Height)/2), lay.Glyphs, col)
 			})
 		}
-		m.list(it.Children, level, parent)
+		m.list(it.Children, level, parent, closing)
 	})
 	g.n.setRole(a11y.RoleGroup).setName(it.Label)
 }

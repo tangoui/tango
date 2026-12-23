@@ -32,16 +32,33 @@ func collMotion(c *Context, kind string, open bool, fn func(), opts ...layout.Op
 	var inner *Box
 	outer.inline(func() { inner = Column(c, fn, opts...) })
 	if a < 1 {
-		outer.Clip()
-		h := float32(0)
-		if r, ok := c.RectOf(inner.n.id); ok {
-			h = r.H
-		}
-		// Height 0 means "auto" for the solver, so keep a hairline minimum.
-		outer.n.ln.Height = max(0.001, h*a)
-		outer.n.ln.Shrink = 0
+		collMotionHeight(c, outer.n, inner, a)
 	}
 	return inner
+}
+
+// collMotionHeight applies the visible height of a clipped column while its
+// inner content keeps its natural height. A nil inner can occur before the
+// submenu has been built on the first expansion frame.
+func collMotionHeight(c *Context, outer *node, inner *Box, a float32) {
+	style := outer.ln.Style
+	style.Height, style.Shrink = 0, 0
+	clip := a < 1
+	if clip {
+		h := float32(0)
+		if inner != nil {
+			if r, ok := c.RectOf(inner.n.id); ok {
+				h = r.H
+			}
+		}
+		// Zero means auto height to the solver.
+		style.Height = max(0.001, h*a)
+	}
+	outer.ln.SetStyle(style)
+	if outer.clip != clip {
+		outer.clip = clip
+		c.markPaintDirty(outer)
+	}
 }
 
 // collNamedBox creates a container node whose label is visible to
