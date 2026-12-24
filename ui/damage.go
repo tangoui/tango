@@ -61,6 +61,10 @@ type damageState struct {
 	pixels   []image.Rectangle // scratch for renderers that do not use DamagePresenter
 }
 
+func (s *damageState) sameInteraction(c *Context) bool {
+	return s.focus == c.focus && s.focusVis == c.focusVisible && s.hot == c.hot && s.active == c.active
+}
+
 // Damage tells the renderer that the pixels inside r (window logical
 // pixels, the space of RectOf and Box.Rect) change this frame. Once any
 // widget declares damage (or a ScrollShift) in a frame, the renderer may

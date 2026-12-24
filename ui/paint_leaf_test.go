@@ -74,3 +74,72 @@ func TestPaintLeafOverwrite(t *testing.T) {
 		})
 	}
 }
+
+func TestPaintLeafMatchesFullFrame(t *testing.T) {
+	for _, scene := range []string{"backdrop blur", "parent opacity", "parent translation", "parent scale", "two leaf updates then ordinary frame"} {
+		t.Run(scene, func(t *testing.T) {
+			value := NewSignal("8888")
+			page := func(c *Context) {
+				parent := StackBox(c, func() {
+					TextOf(c, func() string { return value.Get(c) }).Layout(layout.Size(100, 32))
+					if scene == "backdrop blur" {
+						Div(c, layout.Size(100, 32)).Bg(theme.RGBA(225, 230, 248, 0.35)).blur = 4
+					}
+				}, layout.Size(100, 32))
+				switch scene {
+				case "parent opacity":
+					parent.Opacity(0.55)
+				case "parent translation":
+					parent.Transform(geom.Translate(20, 12))
+				case "parent scale":
+					parent.Transform(geom.Translate(20, 12).Mul(geom.Scale(1.25, 1.25)))
+				}
+			}
+			makeRig := func() *damageRig {
+				g := newDamageRig(t, page, newWin(), RunnerOptions{NoAnimations: true})
+				t.Cleanup(g.r.Close)
+				g.frame(t)
+				g.frame(t)
+				return g
+			}
+			direct, full := makeRig(), makeRig()
+			compare := func(stage string) {
+				t.Helper()
+				full.r.Invalidate()
+				full.frame(t)
+				if !bytes.Equal(full.r.cpu.Image().Pix, direct.r.cpu.Image().Pix) {
+					t.Fatalf("%s differs from a full rebuild", stage)
+				}
+			}
+			compare("initial frame")
+			initial := bytes.Clone(direct.r.cpu.Image().Pix)
+			for _, next := range []string{"7", "999"} {
+				value.Set(next)
+				direct.frame(t)
+				visited := direct.r.c.paintSubtrees.visited
+				switch scene {
+				case "backdrop blur", "parent translation", "parent scale":
+					if visited == 0 {
+						t.Fatal("expected traversal for backdrop blur or transform")
+					}
+				default:
+					if visited != 0 || direct.r.paintBuffer.overwrites != 1 {
+						t.Fatal("expected direct leaf painting")
+					}
+				}
+				compare("update to " + next)
+			}
+			if bytes.Equal(initial, direct.r.cpu.Image().Pix) {
+				t.Fatal("updates left the image unchanged")
+			}
+			if scene == "two leaf updates then ordinary frame" {
+				// Without a pending signal this frame runs the normal pipeline.
+				direct.frame(t)
+				if direct.r.c.paintSubtrees.visited == 0 {
+					t.Fatal("expected an ordinary frame after the leaf updates")
+				}
+				compare("ordinary frame")
+			}
+		})
+	}
+}

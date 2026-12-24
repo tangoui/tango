@@ -14,7 +14,7 @@ func (r *Runner) tryPaintLeaf() bool {
 	c := r.c
 	if !r.dmg.started || r.dmg.declared || r.dmg.unsafe || r.layoutFull || r.paintNeedsSeed ||
 		c.a11yOn || r.editAware != 0 || r.stateOn || r.Animating() || !c.wakeAt.IsZero() ||
-		r.dmg.focus != c.focus || r.dmg.focusVis != c.focusVisible || r.dmg.hot != c.hot || r.dmg.active != c.active ||
+		!r.dmg.sameInteraction(c) ||
 		c.declared || len(c.damage) != 0 || len(c.shifts) != 0 ||
 		len(c.overlays) != 0 || len(r.dmg.overlays) != 0 || len(c.layoutAfters) != 0 || len(c.layoutUpdates) != 0 ||
 		len(c.deferred) != 0 || c.kb.pending || r.list.IconNote != nil ||
@@ -66,6 +66,7 @@ func (r *Runner) tryPaintLeaf() bool {
 	if !okBefore || !okAfter {
 		return false
 	}
+	r.prepareLeafPaintShadow(n)
 
 	// Only this record's content changed. A later normal frame can match
 	// the same slot and hash its new commands if it needs a fingerprint.
@@ -94,6 +95,7 @@ func (r *Runner) tryPaintLeaf() bool {
 	r.dmg.now = c.now
 	n.abs, n.scr, n.drawn = n.paintGeometry().rect, old.rect, c.frameSeq
 	c.paintFrameBegun = false
+	r.checkPaintShadow(r.lastDirty)
 	return true
 }
 

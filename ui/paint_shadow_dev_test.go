@@ -38,6 +38,79 @@ func TestPaintShadowReportsMismatch(t *testing.T) {
 	t.Fatalf("expected a paint shadow mismatch for root/0 text, got %v", reports)
 }
 
+func TestPaintShadowReportsLeafMismatch(t *testing.T) {
+	t.Setenv("TANGO_PAINT_SHADOW", "1")
+	previous := purityReport
+	var reports []string
+	purityReport = func(report string) { reports = append(reports, report) }
+	t.Cleanup(func() { purityReport = previous })
+
+	value := NewSignal("8")
+	var label *Label
+	g := newDamageRig(t, func(c *Context) {
+		label = TextOf(c, func() string { return value.Get(c) }).Layout(layout.Size(80, 24))
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	g.frame(t)
+	reports = nil
+
+	// Damage and the replacement command will use this corrupted cached
+	// origin. A traversal derives the origin independently from layout.
+	g.r.c.updatePaintGeometry(label.n, label.n.abs.Offset(12, 0), geom.R(0, 0, 400, 300), 0)
+	value.Set("9")
+	g.frame(t)
+	if g.r.c.paintSubtrees.visited != 0 || g.r.paintBuffer.overwrites != 1 {
+		t.Fatal("update did not exercise direct leaf painting")
+	}
+	for _, report := range reports {
+		if strings.Contains(report, `paint shadow root/0 kind="text"`) &&
+			strings.Contains(report, "differs: incremental paint.Text, full paint.Text") {
+			return
+		}
+	}
+	t.Fatalf("expected leaf command mismatch, got %v", reports)
+}
+
+func TestPaintShadowReportsLeafDamageMismatch(t *testing.T) {
+	t.Setenv("TANGO_PAINT_SHADOW", "")
+	previous := purityReport
+	var reports []string
+	purityReport = func(report string) { reports = append(reports, report) }
+	t.Cleanup(func() { purityReport = previous })
+
+	value := NewSignal("8888")
+	var label *Label
+	g := newDamageRig(t, func(c *Context) {
+		label = TextOf(c, func() string { return value.Get(c) }).Layout(layout.Size(100, 24))
+	}, newWin(), RunnerOptions{Renderer: nopRenderer{}, NoAnimations: true})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	g.frame(t)
+	reports = nil
+
+	// The stale clip shrinks the direct frame's damage without changing
+	// its commands. The shadow traversal resolves the actual clip again.
+	c := g.r.c
+	index, ok := c.currentPaintIndex(label.n, true)
+	if !ok {
+		t.Fatal("missing retained leaf record")
+	}
+	slot, _ := c.fp.ranges.store.at(index)
+	c.fp.ranges.store.slot(slot).record.clip.W = 1
+	value.Set("7")
+	g.frame(t)
+	if c.paintSubtrees.visited != 0 || g.r.paintBuffer.overwrites != 1 {
+		t.Fatal("update did not exercise direct leaf painting")
+	}
+	for _, report := range reports {
+		if strings.Contains(report, "misses fingerprint bounds") {
+			return
+		}
+	}
+	t.Fatalf("expected leaf damage mismatch, got %v", reports)
+}
+
 func TestPaintShadowUsesScrollInputBeforeOver(t *testing.T) {
 	checkNoPaintShadowMismatch(t)
 	shift := NewSignal(false)

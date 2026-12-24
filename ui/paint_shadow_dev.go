@@ -24,6 +24,7 @@ type paintShadow struct {
 	active       bool
 	primary      []paint.Op
 	source       map[*node]fpNode
+	leaf         *node
 	list         []paint.Op
 	records      fpState
 }
@@ -49,14 +50,25 @@ func (c *Context) recordPaintScrollInput(s *scrollState) {
 }
 
 func (r *Runner) preparePaintShadow() {
-	c := r.c
-	if !c.paintShadow.capture {
-		return
+	if r.c.paintShadow.capture {
+		r.paintShadowFrame(nil)
 	}
+}
 
+func (r *Runner) prepareLeafPaintShadow(leaf *node) {
+	if os.Getenv("TANGO_PAINT_SHADOW") != "0" {
+		r.paintShadowFrame(leaf)
+	}
+}
+
+func (r *Runner) paintShadowFrame(leaf *node) {
+	c := r.c
 	saved := *c
 	animationCount := len(r.animationNext)
-	primaryRegions := c.resolvedPointerRegions(snapshotArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges))
+	var primaryRegions []ptrRegion
+	if leaf == nil {
+		primaryRegions = c.resolvedPointerRegions(snapshotArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges))
+	}
 	nodes := map[*node]node{}
 	paintStates := map[*node]nodePaintState{}
 	drawn := map[*node]bool{}
@@ -102,14 +114,26 @@ func (r *Runner) preparePaintShadow() {
 		}
 	}()
 
-	c.paintShadow = paintShadow{
-		active: true, primary: c.paintCommands(r.list.Ops).snapshot(),
-		source: make(map[*node]fpNode, saved.fp.currentLen()),
+	before := saved.fp.previousSnapshot()
+	previousOps := saved.fp.prevOps
+	source := make(map[*node]fpNode)
+	var primary []paint.Op
+	if leaf == nil {
+		primary = c.paintCommands(r.list.Ops).snapshot()
+		for i := range saved.fp.currentLen() {
+			rec := saved.fp.currentRecord(int32(i))
+			source[rec.n] = rec
+		}
+	} else {
+		// Direct painting overwrites the published list and its leaf
+		// record in place. Snapshot the old commands before the write.
+		primary = r.list.Ops[:saved.fp.paintEnd]
+		previousOps = primary
+		for _, rec := range before {
+			source[rec.n] = rec
+		}
 	}
-	for i := range saved.fp.currentLen() {
-		rec := saved.fp.currentRecord(int32(i))
-		c.paintShadow.source[rec.n] = rec
-	}
+	c.paintShadow = paintShadow{active: true, primary: primary, source: source, leaf: leaf}
 	c.inFullLayoutFrame = true
 	c.fp = fpState{parent: -1}
 	c.paintSubtrees = paintSubtrees{}
@@ -135,6 +159,13 @@ func (r *Runner) preparePaintShadow() {
 		c.paintNode(&list, o.root, 0, 0, view, i+1)
 	}
 
+	c.paintShadow.list = list.Ops
+	c.paintShadow.records = fpState{cur: c.fp.cur, prev: before, prevOps: slices.Clone(previousOps)}
+	if leaf != nil {
+		// Direct frames keep the published interaction data in place.
+		return
+	}
+
 	checkPaintOutput("hits", slices.Equal(snapshotArtifacts(saved.hits, saved.nextHits, saved.paintSubtrees.hitRanges), c.nextHits), c.root)
 	checkPaintOutput("focus order", slices.Equal(snapshotArtifacts(saved.focusList, saved.nextFocus, saved.paintSubtrees.focusRanges), c.nextFocus), c.root)
 	checkPaintOutput("semantic rects", maps.Equal(saved.nextRects, c.nextRects) && sameScrollRowViews(saved.nextScrollRows, c.nextScrollRows), c.root)
@@ -147,10 +178,6 @@ func (r *Runner) preparePaintShadow() {
 		if n.scroll != nil {
 			checkPaintOutput("keyboard padding", paintFloat(scrolls[n.scroll].kbPad) == paintFloat(n.scroll.kbPad), n)
 		}
-	}
-	c.paintShadow.list = list.Ops
-	c.paintShadow.records = fpState{
-		cur: c.fp.cur, prev: saved.fp.previousSnapshot(), prevOps: slices.Clone(saved.fp.prevOps),
 	}
 }
 
@@ -168,23 +195,22 @@ func (c *Context) shadowPainter(n *node, list *paint.List, r, vis geom.Rect, ove
 	}
 	pure := n.paintKey != nil && !record.self && !record.paintEffects && n.kind != "input" &&
 		n.kind != "" && (n.kind != "text" || n.labelWidget != nil)
-	if pure {
-		switch n.kind {
-		case "text":
-			if over {
-				break
-			}
-			label := n.labelWidget
+	if !over && (n == s.leaf || pure && n.kind == "text") {
+		if label := n.labelWidget; label != nil {
 			layout, key := label.lay, label.layKey
 			label.lay = nil
 			defer func() { label.lay, label.layKey = layout, key }()
-			if n.paint != nil {
-				n.paint(list, r)
-			}
-			if n.paintClipped != nil {
-				n.paintClipped(list, r, vis)
-			}
-			return true
+		}
+		if n.paint != nil {
+			n.paint(list, r)
+		}
+		if n.paintClipped != nil {
+			n.paintClipped(list, r, vis)
+		}
+		return true
+	}
+	if pure {
+		switch n.kind {
 		case "icon", "button", "tag", "badge", "divider", "card":
 			if over {
 				n.over(list, r)

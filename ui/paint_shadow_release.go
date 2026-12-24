@@ -15,6 +15,7 @@ func (r *Runner) beginPaintShadow()                    {}
 func (c *Context) recordPaintScrollInput(*scrollState) {}
 
 func (r *Runner) preparePaintShadow()                {}
+func (r *Runner) prepareLeafPaintShadow(*node)       {}
 func (r *Runner) checkPaintShadow([]image.Rectangle) {}
 
 func (c *Context) shadowPainter(*node, *paint.List, geom.Rect, geom.Rect, bool) bool {
