@@ -40,7 +40,7 @@ func (f *tblFrame) header() {
 	if f.t.sticky {
 		hdr.n.ln.Absolute = true
 		hdr.n.ln.Pos = flexbox.Pos{Left: 0, Top: 0, Right: 0, Bottom: layout.Unset}
-		hdr.n.paintOffsetY = func() float32 {
+		hdr.n.coldBlock().paintOffsetY = func() float32 {
 			y, _ := f.stickyOffsets()
 			return y
 		}

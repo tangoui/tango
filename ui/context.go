@@ -67,8 +67,7 @@ type node struct {
 	slots                     []*scopeSlot
 	paint                     PaintFunc
 	translationInvariantPaint bool
-	translationChecked        translationChecks
-	paintOffsetY              func() float32 // dynamic placement in the parent coordinate space
+	cold                      *nodeCold
 
 	layoutLinked       bool
 	layoutDeferredRoot bool
@@ -131,6 +130,28 @@ type node struct {
 	labelWidget *Label
 
 	env *env // configuration scope the node was built in (env.go); nil = inherit while painting
+}
+
+// nodeCold contains fields used by a small subset of widgets or only by
+// development-time paint audits. Keeping them out of node reduces the hot
+// allocation retained by every widget while preserving stable node pointers.
+type nodeCold struct {
+	translationChecked translationChecks
+	paintOffsetY       func() float32 // dynamic placement in the parent coordinate space
+}
+
+func (n *node) coldBlock() *nodeCold {
+	if n.cold == nil {
+		n.cold = new(nodeCold)
+	}
+	return n.cold
+}
+
+func (n *node) paintOffset() func() float32 {
+	if n.cold == nil {
+		return nil
+	}
+	return n.cold.paintOffsetY
 }
 
 type hit struct {

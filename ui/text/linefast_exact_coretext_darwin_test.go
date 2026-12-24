@@ -344,6 +344,7 @@ func TestCTNumericFallsBackOnContextualGSUB(t *testing.T) {
 	opt := Options{NoWrap: true}
 	mu.Lock()
 	general := shapeRunsUncached(line, runs, opt)
+	warmNumericTableForTest(st.norm(), resolveLang(st.norm()), regVersion())
 	fast := directNumericLayout(line, st, opt, regVersion())
 	mu.Unlock()
 	if len(general.Glyphs) != 5 || general.Glyphs[2].ID != uint32(three) {

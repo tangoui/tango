@@ -1286,7 +1286,7 @@ func (f *tblFrame) summaryBar() {
 		})
 		bar.Bg(th.BgContainer)
 		if t.stickySum {
-			bar.n.paintOffsetY = func() float32 {
+			bar.n.coldBlock().paintOffsetY = func() float32 {
 				_, y := f.stickyOffsets()
 				return y
 			}

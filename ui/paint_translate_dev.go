@@ -20,8 +20,8 @@ type translationChecks struct {
 }
 
 func (n *node) noteScrollPainter(phase int, name string) {
-	n.translationChecked.name[phase] = name
-	n.translationChecked.code[phase] = 0
+	n.coldBlock().translationChecked.name[phase] = name
+	n.coldBlock().translationChecked.code[phase] = 0
 }
 
 type translationProbe struct {
@@ -53,12 +53,12 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 	if (code == buttonScrollPaintCode || code == checkboxScrollPaintCode) && c.paintDeps[n] == nil {
 		return
 	}
-	if n.translationChecked.code[phase] == code {
+	if n.cold != nil && n.cold.translationChecked.code[phase] == code {
 		return
 	}
-	n.translationChecked.code[phase] = code
+	n.coldBlock().translationChecked.code[phase] = code
 	var problem string
-	if name := n.translationChecked.name[phase]; name != "" && c.translationProbe.observe != nil {
+	if name := n.coldBlock().translationChecked.name[phase]; name != "" && c.translationProbe.observe != nil {
 		defer func() { c.translationProbe.observe(name, problem) }()
 	}
 	absoluteRead := false

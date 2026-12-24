@@ -115,8 +115,8 @@ func (c *Context) paintFullNode(l *paint.List, n *node, ox, oy float32, clip geo
 	}
 	box := n.ln.Rect
 	r := geom.Rect{X: box.X + ox, Y: box.Y + oy, W: box.W, H: box.H}
-	if n.paintOffsetY != nil {
-		r.Y += n.paintOffsetY()
+	if offset := n.paintOffset(); offset != nil {
+		r.Y += offset()
 	}
 	n.abs = r
 	if n.xf != nil && c.paintTransformed(l, n, r, ox, oy, clip, layer) {

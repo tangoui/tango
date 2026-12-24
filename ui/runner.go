@@ -1196,12 +1196,12 @@ func (r *Runner) layoutStamp() int64 {
 func (c *Context) paintChild(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
 	if n.ln.Deferred() {
 		box := n.ln.Rect.Offset(ox, oy)
-		if !box.Intersect(clip).Empty() || n.xf != nil || n.paintOffsetY != nil || !c.deferredLayoutAllowed() {
+		if !box.Intersect(clip).Empty() || n.xf != nil || n.paintOffset() != nil || !c.deferredLayoutAllowed() {
 			n.ln.RealizeDeferred()
 			c.markPaintDirty(n)
 		}
 	}
-	if !c.repaintAll && !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffsetY == nil && n.opacity == 0 {
+	if !c.repaintAll && !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffset() == nil && n.opacity == 0 {
 		box := n.ln.Rect
 		r := geom.R(box.X+ox, box.Y+oy, box.W, box.H)
 		geometry := paintGeometry{r, clip, c.paintTransform(), c.paintOpacity, layer, true}
@@ -1233,8 +1233,8 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	rr := n.ln.Rect
 	r := geom.Rect{X: rr.X + ox, Y: rr.Y + oy, W: rr.W, H: rr.H}
-	if n.paintOffsetY != nil {
-		r.Y += n.paintOffsetY()
+	if offset := n.paintOffset(); offset != nil {
+		r.Y += offset()
 	}
 	n.abs = r
 	if r := c.runner; r != nil && (n.xf != nil || n.opacity > 0 || len(r.animLayers) != 0 && r.animLayers[n.id].frame != 0) {
@@ -1264,7 +1264,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.recordRects(n, r)
 		if c.keepFocusIn > 0 {
 			c.keepFocusables(n, layer)
-		} else if len(n.kids) == 0 && n.scroll == nil && n.xf == nil && n.paintOffsetY == nil {
+		} else if len(n.kids) == 0 && n.scroll == nil && n.xf == nil && n.paintOffset() == nil {
 			// A clipped leaf still has semantic geometry and an owner.
 			// Keep them as a range even though it emitted no commands.
 			at := int32(c.paintCommandCount(l))
@@ -1471,8 +1471,8 @@ func (c *Context) recordRects(n *node, r geom.Rect) {
 	for _, k := range n.kids {
 		kr := k.ln.Rect
 		kr = geom.Rect{X: kr.X + r.X - sx, Y: kr.Y + r.Y - sy, W: kr.W, H: kr.H}
-		if k.paintOffsetY != nil {
-			kr.Y += k.paintOffsetY()
+		if offset := k.paintOffset(); offset != nil {
+			kr.Y += offset()
 		}
 		k.abs = kr
 		if k.xf != nil {

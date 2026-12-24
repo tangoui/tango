@@ -14,6 +14,7 @@ type numericFaceValue struct {
 	face  *Face
 	feats []shaping.FontFeature
 	table numericGlyphTable
+	uses  uint8
 }
 
 // numericGlyphTable lays out numeric labels without shaping each one, yet
@@ -117,11 +118,30 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 		}
 	}
 	v := numericFaceValue{face: face, feats: append([]shaping.FontFeature(nil), fm.features()...)}
-	if len(v.feats) == 0 {
-		v.table = buildNumericTable(face, st, lang)
-	}
 	numericFaces[k] = v
 	return v, true
+}
+
+func numericTableFor(st Style, lang string, version int) (numericFaceValue, bool) {
+	k := numericFaceKey{st, lang, version}
+	v, ok := numericFaces[k]
+	if !ok {
+		v, ok = numericFaceFor(st, lang, version)
+	}
+	if !ok || v.face == nil || len(v.feats) != 0 {
+		return v, ok
+	}
+	if v.table.ok {
+		return v, true
+	}
+	if v.uses < numericTableWarmup {
+		v.uses++
+		numericFaces[k] = v
+		return v, false
+	}
+	v.table = buildNumericTable(v.face, st, lang)
+	numericFaces[k] = v
+	return v, v.table.ok
 }
 func directNumericLayout(s string, st Style, opt Options, version int) *Layout {
 	return directNumericLayoutInto(nil, s, st, opt, version)
@@ -132,7 +152,7 @@ func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, versi
 	if !simpleNumericText(s) || !opt.NoWrap || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
 		return nil
 	}
-	nf, ok := numericFaceFor(st, resolveLang(st), version)
+	nf, ok := numericTableFor(st, resolveLang(st), version)
 	if !ok || len(nf.feats) != 0 {
 		return nil // preserve feature-bearing shaping semantics
 	}

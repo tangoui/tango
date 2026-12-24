@@ -23,6 +23,14 @@ type numericFaceKey struct {
 	version int
 }
 
+const numericTableWarmup = 8
+
+func warmNumericTableForTest(st Style, lang string, version int) {
+	for range numericTableWarmup + 1 {
+		numericTableFor(st, lang, version)
+	}
+}
+
 // numericChars are the runes simpleNumericText accepts; numericIndex maps a
 // rune to its slot in numericGlyphTable.
 const numericChars = "0123456789.-+"

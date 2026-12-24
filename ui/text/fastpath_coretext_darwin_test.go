@@ -65,6 +65,7 @@ func numericFastMatches(t *testing.T, st Style) {
 		st.Size = size
 		st := st.norm()
 		for _, s := range []string{"12345.67", "-0.5", "+42", "100", "7474.1"} {
+			warmNumericTableForTest(st, resolveLang(st), v)
 			mu.Lock()
 			fast := simpleNumericLayout(s, st, opt, v)
 			general := shapeRunsUncached(s, []Run{{0, utf8.RuneCountInString(s), st}}, opt)
@@ -91,6 +92,7 @@ func TestCTNumericFastMatchesGeneral(t *testing.T) {
 	for _, st := range []Style{{Size: 13, Mono: true}, {Size: 13}, {Size: 13, Weight: Semibold}} {
 		st := st.norm()
 		for _, s := range []string{"100%", "+0.12%", "-1.03%", "1,234,567", "%,%"} {
+			warmNumericTableForTest(st, resolveLang(st), regVersion())
 			mu.Lock()
 			fast := simpleNumericLayout(s, st, Options{NoWrap: true}, regVersion())
 			general := shapeRunsUncached(s, []Run{{0, len(s), st}}, Options{NoWrap: true})
@@ -112,6 +114,7 @@ func TestCTNumericFastWrapping(t *testing.T) {
 	v := regVersion()
 	for _, s := range []string{"123.45", "-1.03", "+0.12%", "1,234,567"} {
 		mu.Lock()
+		warmNumericTableForTest(st, resolveLang(st), v)
 		w := simpleNumericLayout(s, st, Options{NoWrap: true}, v).Width
 		fits := simpleNumericLayout(s, st, Options{MaxWidth: 80}, v)
 		general := shapeRunsUncached(s, []Run{{0, len(s), st}}, Options{MaxWidth: 80})

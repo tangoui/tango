@@ -7,6 +7,7 @@ import "testing"
 func TestDirectNumericLayoutPreservesMetrics(t *testing.T) {
 	st := Style{Size: 11}
 	opt := Options{NoWrap: true}
+	warmNumericTableForTest(st.norm(), resolveLang(st.norm()), 0)
 	got := directNumericLayout("123.45", st, opt, 0)
 	if got == nil || len(got.Glyphs) != 6 {
 		t.Fatalf("direct numeric layout = %#v", got)
@@ -58,6 +59,7 @@ func TestDirectNumericLayoutCachesGlyphMetrics(t *testing.T) {
 func TestDirectNumericLayoutHasCarets(t *testing.T) {
 	st := Style{Size: 13}
 	opt := Options{NoWrap: true}
+	warmNumericTableForTest(st.norm(), resolveLang(st.norm()), 0)
 	got := directNumericLayout("12.5", st, opt, 0)
 	if got == nil || len(got.Lines) != 1 || len(got.Lines[0].carets) != 5 {
 		t.Fatalf("direct numeric layout carets = %+v", got)

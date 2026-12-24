@@ -61,7 +61,7 @@ func deferredScrollAncestors(parent *node) bool {
 	}
 	sc := parent.parent
 	for ancestor := parent; ancestor != nil; ancestor = ancestor.parent {
-		if ancestor.xf != nil || ancestor.paintOffsetY != nil || ancestor.keepFocus ||
+		if ancestor.xf != nil || ancestor.paintOffset() != nil || ancestor.keepFocus ||
 			ancestor.opacity != 0 || ancestor.ln.RTL || (ancestor != sc && ancestor.scroll != nil) {
 			return false
 		}
@@ -70,7 +70,7 @@ func deferredScrollAncestors(parent *node) bool {
 }
 
 func deferredPlainTree(n *node) bool {
-	if n.xf != nil || n.paintOffsetY != nil || n.scroll != nil || n.hit || n.focus ||
+	if n.xf != nil || n.paintOffset() != nil || n.scroll != nil || n.hit || n.focus ||
 		n.keepFocus || n.over != nil || n.paintClipped != nil || n.ln.Absolute || n.opacity != 0 ||
 		n.ln.ScrollX || n.ln.ScrollY {
 		return false

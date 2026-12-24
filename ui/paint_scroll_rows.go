@@ -62,7 +62,7 @@ func indexScrollRows(children []*node, pass uint64) *scrollRows {
 	for i, n := range children {
 		rect := n.ln.Rect
 		if n.kind != "div" || n.label != "" || len(n.kids) != 0 || n.hit || n.keepFocus || n.xf != nil ||
-			n.paintOffsetY != nil || n.ln.Absolute || n.scroll != nil || rect.H <= 0 || i > 0 && rect.Y < bottom {
+			n.paintOffset() != nil || n.ln.Absolute || n.scroll != nil || rect.H <= 0 || i > 0 && rect.Y < bottom {
 			return index
 		}
 		bottom = rect.Bottom()

@@ -58,6 +58,8 @@ type numericFaceValue struct {
 	face  *Face
 	fm    *fontmap // the style's font map, for ShapeInto's shaped fallback
 	table *numericGlyphTable
+	uses  uint8
+	extra bool
 }
 
 // numericGlyphTable holds, per numeric rune, the face's glyph and its
@@ -302,15 +304,11 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 		}
 		face = f
 	}
-	v := numericFaceValue{face: face, fm: fm, table: &numericGlyphTable{}}
+	v := numericFaceValue{face: face, fm: fm, table: &numericGlyphTable{}, extra: extra}
 	if face != nil {
 		tk := numericTableKey{face, st.Size, lang, extra}
 		if t := numericTables[tk]; t != nil {
 			v.table = t
-		} else {
-			t := buildNumericTable(face, fm, st, lang, extra)
-			v.table = &t
-			numericTables[tk] = v.table
 		}
 	}
 	if len(numericFaces) >= 1024 {
@@ -318,6 +316,29 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 	}
 	numericFaces[k] = v
 	return v, face != nil
+}
+
+func numericTableFor(st Style, lang string, version int) (numericFaceValue, bool) {
+	k := numericFaceKey{st, lang, version}
+	v, ok := numericFaces[k]
+	if !ok {
+		v, ok = numericFaceFor(st, lang, version)
+	}
+	if !ok || v.face == nil {
+		return v, ok
+	}
+	if v.table != nil && v.table.ok {
+		return v, true
+	}
+	if v.uses < numericTableWarmup {
+		v.uses++
+		numericFaces[k] = v
+		return v, false
+	}
+	t := buildNumericTable(v.face, v.fm, st, lang, v.extra)
+	v.table = &t
+	numericFaces[k] = v
+	return v, t.ok
 }
 
 // numericWrapMargin is how far inside the width a wrapping numeric label
@@ -364,7 +385,7 @@ func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, versi
 	if !numericOptions(s, opt) {
 		return nil
 	}
-	nf, ok := numericFaceFor(st, resolveLang(st), version)
+	nf, ok := numericTableFor(st, resolveLang(st), version)
 	if !ok || !nf.table.covers(s) || !numericFits(nf.table, s, opt) {
 		return nil
 	}

@@ -324,7 +324,7 @@ func (c *Context) closePaintSpan(span paintSubtreeSpan, n *node, record *fpNode)
 	span.rects.hi, span.owners.hi = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 	span.scrolls.hi, span.rows.hi = len(c.scrollTargets), len(c.nextScrollRows)
 	span.layers.hi, span.transforms.hi = c.scrollLayerCount(), len(s.transforms)
-	span.reusable = !record.self && !record.paintEffects && n.paintClipped == nil && n.paintOffsetY == nil
+	span.reusable = !record.self && !record.paintEffects && n.paintClipped == nil && n.paintOffset() == nil
 	span.flags = record.flags
 	if span.reusable {
 		for _, child := range n.kids {
