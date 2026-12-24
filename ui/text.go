@@ -380,7 +380,13 @@ func (t *Label) Weight(w text.Weight) *Label { t.st.Weight = w; return t }
 func (t *Label) Strong() *Label { t.st.Weight = text.Weight(t.c.Theme.FontWeightStrong); return t }
 
 // Color sets the text color.
-func (t *Label) Color(col theme.Color) *Label { t.col, t.colSet = col, true; return t }
+func (t *Label) Color(col theme.Color) *Label {
+	if t.n != nil && t.n.bindings != nil {
+		t.c.unbindProperty(t.n, propertyColor)
+	}
+	t.col, t.colSet = col, true
+	return t
+}
 
 // Secondary uses the secondary text color.
 func (t *Label) Secondary() *Label { return t.Color(t.c.Theme.TextSecondary) }

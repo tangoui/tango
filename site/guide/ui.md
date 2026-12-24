@@ -14,8 +14,6 @@
 package main
 
 import (
-    "fmt"
-
     "github.com/tangoui/tango"
     "github.com/tangoui/tango/ui"
     "github.com/tangoui/tango/ui/layout"
@@ -32,7 +30,7 @@ func page(c *ui.Context) {
         if ui.Button(c, "点我").Clicked() {
             clicks.Update(func(n int) int { return n + 1 })
         }
-        ui.Text(c, fmt.Sprintf("点了 %d 次", clicks.Get(c)))
+        ui.Textf(c, "点了 %d 次", clicks)
     }, layout.Gap(12))
 }
 
@@ -55,6 +53,10 @@ func main() {
 
 共享状态用 `ui.NewSignal` 创建，当前作用域的局部状态用 `ui.UseSignal(c, initial)` 创建。钩子在作用域内保持固定调用顺序，无条件调用。`Get(c)` 读取当前构建的值并记录依赖，`Peek()` 读取最新值而不记录依赖。`Set`、`Update` 和 `Notify` 发布变化并唤醒订阅窗口。避免在构建中无条件写信号。
 
+### 绑定已有控件的属性
+
+现有标签的内容变化可以用 `ui.TextOf(c, fn)`，格式化文字可以用 `ui.Textf(c, format, args...)`。格式化参数可传普通值、`Signal`、`Computed` 或 `Field`。用 `Label.ColorOf(fn)` 和 `Box.BgOf(fn)` 绑定前景色和背景色。绑定回调只读数据。信号变化会更新对应属性，文字尺寸改变时会申请布局。节点的增删和分支切换由作用域处理。
+
 ```go
 import "github.com/tangoui/tango/ui"
 
@@ -62,7 +64,7 @@ var title = ui.NewSignal("文档")
 var count = ui.NewSignal(0)
 
 func titleBar(c *ui.Context, label *ui.Signal[string]) {
-    ui.Text(c, label.Get(c))
+    ui.TextOf(c, func() string { return label.Get(c) })
 }
 
 func scopedPage(c *ui.Context) {

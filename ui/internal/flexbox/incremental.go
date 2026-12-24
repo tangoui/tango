@@ -76,3 +76,18 @@ func (n *Node) invalidateSubtree() {
 		child.invalidateSubtree()
 	}
 }
+
+// MeasuredSizeChanged compares a leaf's current measurement against its
+// cached constraints. Unknown or evicted constraints require a solve.
+func (n *Node) MeasuredSizeChanged() bool {
+	if !n.arranged || n.dirtySelf || n.memoOverflow || n.ScrollX || n.ScrollY || len(n.Children) != 0 {
+		return true
+	}
+	for i := 0; i < int(n.nmemo); i++ {
+		m := n.memoAt(i)
+		if !sameSize(incrementalPass.measureUncached(n, m.cw, m.ch, m.fw, m.fh), m.out) {
+			return true
+		}
+	}
+	return false
+}

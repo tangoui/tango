@@ -60,7 +60,7 @@ func (c *Context) linkTouched() {
 	for n, kids := range children {
 		old := n.ln.Children
 		n.ln.SetChildren(kids)
-		if len(c.layoutMeasures) != 0 || len(c.paintDeps) != 0 {
+		if len(c.layoutMeasures) != 0 || len(c.paintDeps) != 0 || len(c.paintObservers) != 0 {
 			for _, child := range old {
 				if child.Parent() == nil {
 					removed = append(removed, child)

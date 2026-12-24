@@ -33,6 +33,11 @@ func (g *Graph) NewObserver(depth int, run func()) *Observer {
 	return o
 }
 
+// InitObserver initializes caller-owned, zero-value observer storage.
+func (g *Graph) InitObserver(o *Observer, depth int, run func()) {
+	g.initObserver(o, depth, run)
+}
+
 // Reuse initializes a disposed observer for a new lifetime. The caller must
 // have released all references to its previous registration and dirty batch.
 func (o *Observer) Reuse(depth int, run func()) {

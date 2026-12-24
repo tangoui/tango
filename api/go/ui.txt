@@ -644,6 +644,8 @@ pkg github.com/tangoui/tango/ui, func Tabs(*Context, *Signal[string], []TabItem)
 pkg github.com/tangoui/tango/ui, func Tag(*Context, string) *TagW
 pkg github.com/tangoui/tango/ui, func Text(*Context, string) *Label
 pkg github.com/tangoui/tango/ui, func TextArea(*Context, *Signal[string]) *TextAreaW
+pkg github.com/tangoui/tango/ui, func TextOf(*Context, func() string) *Label
+pkg github.com/tangoui/tango/ui, func Textf(*Context, string, ...any) *Label
 pkg github.com/tangoui/tango/ui, func ThoughtChain(*Context, []ChainItem) *ThoughtChainW
 pkg github.com/tangoui/tango/ui, func TimePanel(*Context, *Signal[time.Time]) *TimePanelW
 pkg github.com/tangoui/tango/ui, func TimePicker(*Context, *Signal[time.Time]) *TimePickerW
@@ -827,6 +829,7 @@ pkg github.com/tangoui/tango/ui, method (*Box) A11yKeyboard() *Box
 pkg github.com/tangoui/tango/ui, method (*Box) A11yScroller() *Box
 pkg github.com/tangoui/tango/ui, method (*Box) A11yState(ui/a11y.State) *Box
 pkg github.com/tangoui/tango/ui, method (*Box) Bg(ui/theme.Color) *Box
+pkg github.com/tangoui/tango/ui, method (*Box) BgOf(func() ui/theme.Color) *Box
 pkg github.com/tangoui/tango/ui, method (*Box) Body(func()) *Box
 pkg github.com/tangoui/tango/ui, method (*Box) Border(float32, ui/theme.Color) *Box
 pkg github.com/tangoui/tango/ui, method (*Box) Clicked() bool
@@ -1878,6 +1881,7 @@ pkg github.com/tangoui/tango/ui, method (*JSONViewW) ShowTypes() *JSONViewW
 pkg github.com/tangoui/tango/ui, method (*Label) Align(TextAlign) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Code() *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Color(ui/theme.Color) *Label
+pkg github.com/tangoui/tango/ui, method (*Label) ColorOf(func() ui/theme.Color) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Copied() bool
 pkg github.com/tangoui/tango/ui, method (*Label) CopyText(string) *Label
 pkg github.com/tangoui/tango/ui, method (*Label) Copyable() *Label

@@ -38,6 +38,9 @@ func (c *Context) takeNode(id ID) *node {
 	return n
 }
 func (c *Context) resetNode(n *node) {
+	if n.bindings != nil {
+		c.retirePropertyBindings(n)
+	}
 	touch := c.touchLayout(n)
 	if !touch.rebuilt {
 		touch.rebuilt = true

@@ -190,9 +190,9 @@ func init() {
 		})
 		row(c, func() {
 			ui.SwitchValue(c, cf.mode, "manual", "auto").A11yLabel("模式")
-			ui.Text(c, "值："+cf.mode.Get(c)).Secondary()
+			ui.TextOf(c, func() string { return "值：" + cf.mode.Get(c) }).Secondary()
 			ui.SwitchValue(c, cf.level, 100, 0).A11yLabel("级别")
-			ui.Text(c, fmt.Sprintf("值：%d", cf.level.Get(c))).Secondary()
+			ui.Textf(c, "值：%d", cf.level).Secondary()
 			ui.Switch(c, cf.guard).BeforeChange(func(next bool) bool { return !next }).A11yLabel("只能关闭")
 			// The async check runs elsewhere; the switch shows loading until done.
 			ui.Switch(c, cf.async).BeforeChangeAsync(func(next bool, done func(bool)) {

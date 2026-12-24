@@ -12,8 +12,6 @@ Intel Mac, Windows, Linux, iOS and Android default to GPU rendering for full win
 package main
 
 import (
-    "fmt"
-
     "github.com/tangoui/tango"
     "github.com/tangoui/tango/ui"
     "github.com/tangoui/tango/ui/layout"
@@ -30,7 +28,7 @@ func page(c *ui.Context) {
         if ui.Button(c, "Click me").Clicked() {
             clicks.Update(func(n int) int { return n + 1 })
         }
-        ui.Text(c, fmt.Sprintf("Clicked %d times", clicks.Get(c)))
+        ui.Textf(c, "Clicked %d times", clicks)
     }, layout.Gap(12))
 }
 
@@ -51,6 +49,10 @@ The page function builds a reactive scope on the UI thread. After the first fram
 
 Create shared state with `ui.NewSignal` and state local to a scope with `ui.UseSignal(c, initial)`. Call hooks in a stable, unconditional order in their scope. `Get(c)` reads the value for the current build and records its dependency. `Peek()` reads the latest value without recording a dependency. `Set`, `Update` and `Notify` publish changes and wake subscribing windows. Avoid unconditional writes inside a build.
 
+### Bind an existing widget property
+
+Use `ui.TextOf(c, fn)` for reactive text and `ui.Textf(c, format, args...)` for formatted text. Format arguments can be ordinary values, signals, computed values, or fields. Use `Label.ColorOf(fn)` for text color and `Box.BgOf(fn)` for the background. Keep binding callbacks read-only. Updates reach the existing widget, and text requests layout when its measured size changes. Use scopes to add or remove nodes and switch branches.
+
 ```go
 import "github.com/tangoui/tango/ui"
 
@@ -58,7 +60,7 @@ var title = ui.NewSignal("Document")
 var count = ui.NewSignal(0)
 
 func titleBar(c *ui.Context, label *ui.Signal[string]) {
-    ui.Text(c, label.Get(c))
+    ui.TextOf(c, func() string { return label.Get(c) })
 }
 
 func scopedPage(c *ui.Context) {

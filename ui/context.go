@@ -128,6 +128,7 @@ type node struct {
 
 	boxWidget   *Box
 	labelWidget *Label
+	bindings    *propertyBinding
 
 	env *env // configuration scope the node was built in (env.go); nil = inherit while painting
 }
@@ -175,8 +176,9 @@ type stateEntry struct {
 // and answers interaction queries. It is only valid on the UI goroutine
 // during a frame.
 type Context struct {
-	scrollPaint *scrollLayerFrame
-	_           [0]func()
+	propertySite propertyBindingSite
+	scrollPaint  *scrollLayerFrame
+	_            [0]func()
 
 	Theme *theme.Theme
 
@@ -498,6 +500,7 @@ func keyString(c *Context, key string, fn func()) {
 
 // add creates a node under the current parent.
 func (c *Context) add(kind, label string) *node {
+	c.checkPropertyBuild()
 	id := c.newID(kind, label)
 	n := c.takeNode(id)
 	ordinal := len(c.cur.kids)
@@ -806,7 +809,13 @@ func (b *Box) inline(fn func()) *Box {
 }
 
 // Bg sets the background color.
-func (b *Box) Bg(col theme.Color) *Box { b.bg = col; return b }
+func (b *Box) Bg(col theme.Color) *Box {
+	if b.n != nil && b.n.bindings != nil {
+		b.c.unbindProperty(b.n, propertyBackground)
+	}
+	b.bg = col
+	return b
+}
 
 // Radius rounds the corners.
 func (b *Box) Radius(r float32) *Box { b.n.radii = geom.Rad(r); return b }
