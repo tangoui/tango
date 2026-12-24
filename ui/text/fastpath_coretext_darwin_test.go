@@ -3,7 +3,6 @@
 package text
 
 import (
-	"math"
 	"math/rand/v2"
 	"os"
 	"testing"
@@ -19,40 +18,6 @@ func regVersion() int {
 	reg.mu.Lock()
 	defer reg.mu.Unlock()
 	return reg.version
-}
-
-// sameLayout reports the first difference between the glyphs, carets and
-// metrics of fast and general (X within 1e-3).
-func sameLayout(t *testing.T, what string, fast, general *Layout) {
-	t.Helper()
-	near := func(a, b float32) bool { return math.Abs(float64(a-b)) <= 1e-3 }
-	if !near(fast.Width, general.Width) || fast.Height != general.Height || fast.Ascent != general.Ascent {
-		t.Errorf("%s: Width/Height/Ascent = %v/%v/%v, general %v/%v/%v", what, fast.Width, fast.Height, fast.Ascent, general.Width, general.Height, general.Ascent)
-	}
-	if len(fast.Glyphs) != len(general.Glyphs) {
-		t.Fatalf("%s: %d glyphs, general %d", what, len(fast.Glyphs), len(general.Glyphs))
-	}
-	for i, g := range fast.Glyphs {
-		w := general.Glyphs[i]
-		if g.ID != w.ID || g.Src != w.Src || g.Size != w.Size || !near(g.X, w.X) || !near(g.Y, w.Y) || g.Skew != w.Skew {
-			t.Errorf("%s: glyph %d = %+v, general %+v", what, i, g, w)
-		}
-		if fast.GlyphCluster[i] != general.GlyphCluster[i] || fast.GlyphRun[i] != general.GlyphRun[i] {
-			t.Errorf("%s: glyph %d cluster/run = %d/%d, general %d/%d", what, i, fast.GlyphCluster[i], fast.GlyphRun[i], general.GlyphCluster[i], general.GlyphRun[i])
-		}
-	}
-	if len(fast.Lines) != 1 || len(general.Lines) != 1 {
-		t.Fatalf("%s: %d lines, general %d", what, len(fast.Lines), len(general.Lines))
-	}
-	fl, gl := fast.Lines[0], general.Lines[0]
-	if fl.Start != gl.Start || fl.End != gl.End || !near(fl.Width, gl.Width) || fl.Baseline != gl.Baseline || len(fl.carets) != len(gl.carets) {
-		t.Fatalf("%s: line %+v, general %+v", what, fl, gl)
-	}
-	for i := range fl.carets {
-		if !near(fl.carets[i], gl.carets[i]) {
-			t.Errorf("%s: caret %d = %v, general %v", what, i, fl.carets[i], gl.carets[i])
-		}
-	}
 }
 
 // numericFastMatches checks that simpleNumericLayout takes the fast path

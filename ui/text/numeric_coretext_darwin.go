@@ -620,3 +620,26 @@ func numericLayoutInto(dst *Layout, s string, st Style, opt Options, version int
 	l.Width, l.Height = pen, st.LineHeight
 	return l
 }
+
+// pairAdvance is the advance of digit i before digit j.
+func (t *numericGlyphTable) pairAdvance(i, j int) float32 { return t.kadv[i][j] }
+
+// asciiGlyphs returns the character map's glyphs of the printable ASCII
+// runes, 0 for unmapped ones.
+func asciiGlyphs(face *Face, size float32) (gids [asciiAlphabetLen]uint32, ok bool) {
+	c := face.ctFont(size)
+	if c == 0 {
+		return gids, false
+	}
+	defer cfRelease(c)
+	var chars, glyphs [asciiAlphabetLen]uint16
+	for i := range chars {
+		chars[i] = uint16(asciiFirst) + uint16(i)
+	}
+	// False when some rune is unmapped (its glyph 0).
+	ctFontGetGlyphsForCharacters(c, &chars[0], &glyphs[0], int64(len(chars)))
+	for i, g := range glyphs {
+		gids[i] = uint32(g)
+	}
+	return gids, true
+}

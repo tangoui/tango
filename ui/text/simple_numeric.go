@@ -271,3 +271,21 @@ func numericLayoutInto(dst *Layout, s string, st Style, opt Options, version int
 	l.Width, l.Height = pen, st.LineHeight
 	return l
 }
+
+// pairAdvance is the advance of digit i before digit j.
+func (t *numericGlyphTable) pairAdvance(i, j int) float32 { return t.adv[i] + t.kern[i][j] }
+
+// asciiGlyphs returns the character map's glyphs of the printable ASCII
+// runes, 0 for unmapped ones.
+func asciiGlyphs(face *Face, _ float32) (gids [asciiAlphabetLen]uint32, ok bool) {
+	gt := face.gt()
+	if gt == nil {
+		return gids, false
+	}
+	for i := range gids {
+		if g, ok := gt.NominalGlyph(rune(asciiFirst) + rune(i)); ok {
+			gids[i] = uint32(g)
+		}
+	}
+	return gids, true
+}
