@@ -76,7 +76,6 @@ type fillVSState struct {
 	flat      []Option
 	grp       []int32 // group of each flat option (-1 none)
 	lower     []string
-	index     map[string]int
 	rowsData  fillVSData
 	rowsQuery string
 	rows      []fillVSRow
@@ -366,7 +365,6 @@ func (w *VirtualSelectW) prepare() {
 		return
 	}
 	st.data = k
-	st.index = nil
 	n := len(st.created) + k.nOpts
 	st.flat = make([]Option, 0, n)
 	st.grp = make([]int32, 0, n)
@@ -421,31 +419,128 @@ func (w *VirtualSelectW) groupTitle(g int32) string {
 	return w.st.glabels[g]
 }
 
-// labelOf returns the label of value v.
+// labelOf returns the label of value v. The closed trigger needs only
+// this option and never needs the flattened dropdown rows.
 func (w *VirtualSelectW) labelOf(v string) string {
 	if w.view != nil {
 		if option, ok := w.view.source.Get(w.c, v); ok {
 			return option.Label
 		}
-		if label, ok := w.st.labels[v]; ok {
-			return label
-		}
-		return v
+		return w.rememberedLabel(v)
 	}
-	st := w.st
-	if st.index == nil {
-		st.index = make(map[string]int, len(st.flat))
-		for i := len(st.flat) - 1; i >= 0; i-- {
-			st.index[st.flat[i].Value] = i
+	for _, o := range w.st.created {
+		if o.Value == v {
+			return o.Label
 		}
 	}
-	if i, ok := st.index[v]; ok {
-		return st.flat[i].Label
+	if len(w.groups) != 0 {
+		for _, group := range w.groups {
+			for _, o := range group.Options {
+				if o.Value == v {
+					return o.Label
+				}
+			}
+		}
+	} else if label, ok := groupedOptionLabel(w.opts, v); ok {
+		return label
 	}
-	if l, ok := st.labels[v]; ok {
-		return l
+	return w.rememberedLabel(v)
+}
+
+func (w *VirtualSelectW) rememberedLabel(v string) string {
+	if label, ok := w.st.labels[v]; ok {
+		return label
 	}
 	return v
+}
+
+// groupedOptionLabel matches the first option in the dropdown's group
+// order. Only duplicates across groups need the extra scan of group order.
+func groupedOptionLabel(opts []Option, v string) (string, bool) {
+	first := -1
+	var matches map[string]string
+	for i, o := range opts {
+		if o.Value != v {
+			continue
+		}
+		if o.Group == opts[0].Group {
+			return o.Label, true
+		}
+		if first < 0 {
+			first = i
+		} else if o.Group != opts[first].Group {
+			if matches == nil {
+				matches = map[string]string{opts[first].Group: opts[first].Label}
+			}
+			if _, ok := matches[o.Group]; !ok {
+				matches[o.Group] = o.Label
+			}
+		}
+	}
+	if matches != nil {
+		for _, o := range opts {
+			if label, ok := matches[o.Group]; ok {
+				return label, true
+			}
+		}
+	}
+	if first >= 0 {
+		return opts[first].Label, true
+	}
+	return "", false
+}
+
+// labelsOf uses direct lookups for the usual small selection and resolves
+// a large selection in one pass, retaining labels only for selected values.
+func (w *VirtualSelectW) labelsOf(values []string) []string {
+	labels := make([]string, len(values))
+	if w.view != nil || len(values) <= 8 {
+		for i, v := range values {
+			labels[i] = w.labelOf(v)
+		}
+		return labels
+	}
+	type match struct {
+		label string
+		rank  int
+	}
+	wanted := make(map[string]match, len(values))
+	for _, v := range values {
+		wanted[v] = match{}
+	}
+	add := func(o Option, rank int) {
+		if m, ok := wanted[o.Value]; ok && (m.rank == 0 || rank < m.rank) {
+			wanted[o.Value] = match{o.Label, rank}
+		}
+	}
+	for _, o := range w.st.created {
+		add(o, 1)
+	}
+	if len(w.groups) != 0 {
+		for i, group := range w.groups {
+			for _, o := range group.Options {
+				add(o, i+2)
+			}
+		}
+	} else {
+		order := map[string]int{}
+		for _, o := range w.opts {
+			rank, ok := order[o.Group]
+			if !ok {
+				rank = len(order) + 2
+				order[o.Group] = rank
+			}
+			add(o, rank)
+		}
+	}
+	for i, v := range values {
+		if m := wanted[v]; m.rank != 0 {
+			labels[i] = m.label
+		} else {
+			labels[i] = w.rememberedLabel(v)
+		}
+	}
+	return labels
 }
 
 // rows returns the filtered dropdown rows for the current query.
@@ -453,6 +548,7 @@ func (w *VirtualSelectW) rows() virtualSelectRows {
 	if w.view != nil {
 		return w.viewRows()
 	}
+	w.prepare()
 	rows := w.indexedRows()
 	return virtualSelectRows{legacy: rows, n: len(rows)}
 }
@@ -694,14 +790,10 @@ func (w *VirtualSelectW) finish() {
 	c, b, st := w.c, w.box, w.st
 	b.n.rs = c.rs
 	w.changed, w.isNew, w.created = false, false, ""
-	w.prepare()
 	var labels []string
 	if w.multiple {
 		if w.vals != nil {
-			labels = make([]string, len(w.vals.Get(w.c)))
-			for i, v := range w.vals.Get(w.c) {
-				labels[i] = w.labelOf(v)
-			}
+			labels = w.labelsOf(w.vals.Get(w.c))
 		}
 	} else if w.val != nil && w.val.Get(w.c) != "" {
 		b.single = w.labelOf(w.val.Get(w.c))
@@ -713,7 +805,6 @@ func (w *VirtualSelectW) finish() {
 		st.pop.open, b.open = false, false
 		return
 	}
-	rows := w.rows()
 	switch {
 	case w.multiple && b.removed >= 0 && w.vals != nil && b.removed < len(w.vals.Get(w.c)):
 		w.vals.Set(msWithout(w.vals.Get(w.c), (w.vals.Get(w.c))[b.removed]))
@@ -731,7 +822,7 @@ func (w *VirtualSelectW) finish() {
 		if !st.pop.open || !b.search {
 			st.pop.open = !st.pop.open
 			if st.pop.open {
-				w.openAt(rows)
+				w.openAt(w.rows())
 				st.listShown = false
 			}
 		}
@@ -742,7 +833,7 @@ func (w *VirtualSelectW) finish() {
 		st.pop.dismiss(c, b.n.id)
 	}
 	st.pop.restoreFocus(c, b.ed.id)
-	w.keys(b.takeKeys(w.wantKey), rows)
+	w.keys(b.takeKeys(w.wantKey))
 	if b.edit().changed {
 		w.queryEdited()
 	}
@@ -777,11 +868,20 @@ func (w *VirtualSelectW) wantKey(k input.KeyEvent) bool {
 // keys applies the trigger's navigation keys: the first one opens a closed
 // list; Up / Down / PageUp / PageDown / Home / End move the highlight over
 // selectable rows; Enter / Space pick; Backspace drops the last tag.
-func (w *VirtualSelectW) keys(keys []input.KeyEvent, rows virtualSelectRows) {
+func (w *VirtualSelectW) keys(keys []input.KeyEvent) {
+	if len(keys) == 0 {
+		return
+	}
 	st := w.st
 	sel := w.selectedSet()
 	page := max(1, int(w.listHeight()/w.rowH())-1)
+	var rows virtualSelectRows
+	haveRows := false
 	for _, k := range keys {
+		if k.Key != input.KeyBackspace && !haveRows {
+			rows = w.rows()
+			haveRows = true
+		}
 		if !st.pop.open && k.Key != input.KeyBackspace {
 			st.pop.open = true
 			w.openAt(rows)
@@ -840,9 +940,6 @@ func (w *VirtualSelectW) tickRemote() {
 func (w *VirtualSelectW) show() {
 	st := w.st
 	if st.pop.open {
-		if w.changed || w.isNew {
-			w.prepare()
-		}
 		w.dropdown(w.rows(), w.selectedSet())
 	} else {
 		st.listShown = false

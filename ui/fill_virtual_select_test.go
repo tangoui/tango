@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,6 +33,98 @@ func fillOpts(n int) []Option {
 		out[i] = Option{Label: fmt.Sprintf("Item %06d", i), Value: fmt.Sprint(i)}
 	}
 	return out
+}
+
+// Closed selectors need selected labels only. Rebuilding one over an
+// ordinary slice must not allocate an option-sized copy or row/index cache.
+func TestClosedVirtualSelectRebuildAllocation(t *testing.T) {
+	opts := fillOpts(100000)
+	val := NewSignal("99999")
+	vals := NewSignal([]string{"2", "99999"})
+	for _, tc := range []struct {
+		name string
+		page func(*Context)
+	}{
+		{"VirtualSelect", func(c *Context) { VirtualSelect(c, val, opts).Width(240) }},
+		{"VirtualSelectMultiple", func(c *Context) { VirtualSelect(c, nil, opts).Multiple(vals).Width(240) }},
+		{"Select", func(c *Context) { Select(c, val, opts).Width(240) }},
+		{"MultiSelect", func(c *Context) { MultiSelect(c, vals, opts).Width(240) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := NewDriver(tc.page, DriverOptions{Width: 320, Height: 100})
+			defer d.Runner().Close()
+			d.Settle()
+			for range 2 {
+				d.Runner().Invalidate()
+				d.Frame()
+			}
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			for range 3 {
+				d.Runner().Invalidate()
+				d.Frame()
+			}
+			runtime.ReadMemStats(&after)
+			bytes := (after.TotalAlloc - before.TotalAlloc) / 3
+			t.Logf("closed rebuild %d bytes/frame", bytes)
+			if bytes > 1<<20 {
+				t.Fatalf("closed rebuild allocated %d bytes/frame, want at most 1 MiB", bytes)
+			}
+		})
+	}
+}
+
+func TestClosedVirtualSelectRevalidatesGroupedLabels(t *testing.T) {
+	// Group A is introduced before B, so its duplicate wins even though
+	// the first matching value in the input belongs to B.
+	opts := []Option{
+		{Label: "first in A", Value: "other", Group: "A"},
+		{Label: "in B", Value: "duplicate", Group: "B"},
+		{Label: "in A", Value: "duplicate", Group: "A"},
+		{Label: "second in A", Value: "duplicate", Group: "A"},
+	}
+	val := NewSignal("duplicate")
+	var widget *VirtualSelectW
+	d := NewDriver(func(c *Context) {
+		widget = VirtualSelect(c, val, opts).Width(240)
+	}, DriverOptions{Width: 320, Height: 100})
+	defer d.Runner().Close()
+	d.Settle()
+	if got := widget.box.single; got != "in A" {
+		t.Fatalf("shown label = %q, want first matching option in group A", got)
+	}
+	opts[2].Label = "edited in A"
+	d.Runner().Invalidate()
+	d.Frame()
+	if got := widget.box.single; got != "edited in A" {
+		t.Fatalf("shown label after in-place edit = %q", got)
+	}
+	opts[0].Group = "B"
+	d.Runner().Invalidate()
+	d.Frame()
+	if got := widget.box.single; got != "in B" {
+		t.Fatalf("shown label after group reorder = %q", got)
+	}
+}
+
+func TestClosedVirtualSelectManySelectedLabels(t *testing.T) {
+	opts := []Option{
+		{Label: "group A", Value: "other", Group: "A"},
+		{Label: "later group", Value: "duplicate", Group: "B"},
+		{Label: "earlier group", Value: "duplicate", Group: "A"},
+		{Label: "", Value: "empty", Group: "A"},
+	}
+	vals := NewSignal([]string{"duplicate", "other", "empty", "missing1", "missing2", "missing3", "missing4", "missing5", "missing6", "duplicate"})
+	var widget *VirtualSelectW
+	d := NewDriver(func(c *Context) {
+		widget = VirtualSelect(c, nil, opts).Multiple(vals).Width(240)
+	}, DriverOptions{Width: 320, Height: 300})
+	defer d.Runner().Close()
+	d.Settle()
+	want := []string{"earlier group", "group A", "", "missing1", "missing2", "missing3", "missing4", "missing5", "missing6", "earlier group"}
+	if got := widget.box.labels; !slices.Equal(got, want) {
+		t.Fatalf("shown labels = %q, want %q", got, want)
+	}
 }
 
 func TestVirtualSelectSingleFilterKeyboard(t *testing.T) {

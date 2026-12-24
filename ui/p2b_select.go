@@ -161,12 +161,10 @@ func (w *SelectW) finishRich(ed *node) {
 	e.hostSrch = w.search
 	e.listName = popupName(c, w.n, w.placeholder)
 	w.eng = e
-	e.prepare()
 	es := e.st
 	es.pop.open = st.open
-	rows := e.rows()
 	if st.open && !es.listShown && !st.listShown { // opened by Open()
-		e.openAt(rows)
+		e.openAt(e.rows())
 		st.listShown = true
 	}
 	if w.ia.Clicked {
@@ -177,6 +175,7 @@ func (w *SelectW) finishRich(ed *node) {
 		} else if !es.pop.open || !w.search {
 			es.pop.open = !es.pop.open
 			if es.pop.open {
+				rows := e.rows()
 				st.query = ""
 				e.openAt(rows)
 				es.listShown = false
@@ -192,7 +191,7 @@ func (w *SelectW) finishRich(ed *node) {
 		es.pop.open = false
 	}
 	if len(c.keys) != 0 && (c.focusedOn(w.n.id) || c.focusedOn(w.edID)) {
-		e.keys(msTakeKeys(c, c.focusID(), e.wantKey), rows)
+		e.keys(msTakeKeys(c, c.focusID(), e.wantKey))
 	}
 	ed.aHidden = true // the search editor is part of the combobox
 	if es.pop.open && w.search {
