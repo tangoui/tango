@@ -74,6 +74,13 @@ func ReadKeyAt[K comparable, V any](g *Graph, input ViewInput[K, V], at int) K {
 	return k
 }
 
+// ScanKeyAt reads a key without tracking its position. Consumers that hold a
+// Cursor already track the whole order, so a full scan needs no subscription
+// per row.
+func ScanKeyAt[K comparable, V any](g *Graph, input ViewInput[K, V], at int) K {
+	return input.resolve(g).view().KeyAt(at)
+}
+
 func ReadKey[K comparable, V any](g *Graph, input ViewInput[K, V], k K) (V, bool) {
 	s := input.resolve(g)
 	v, ok := s.view().Get(k)

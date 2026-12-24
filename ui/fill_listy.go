@@ -225,6 +225,15 @@ func (w *ListyW) keyOf(i int) any {
 	return i
 }
 
+// scanKey is keyOf for passes over all items: Show's cursor or height index
+// already tracks the order.
+func (w *ListyW) scanKey(i int) any {
+	if w.rowsOf != nil {
+		return w.rowsOf.scanKeyAt(w.c, i)
+	}
+	return w.keyOf(i)
+}
+
 // fillListyGroups orders items by group (first appearance) and returns
 // the rows with headers, the group keys and their sizes.
 func fillListyGroups(n int, key func(i int) string) (rows []fillListyRow, groups []string, counts []int) {
@@ -290,8 +299,7 @@ func (w *ListyW) heightOf(r fillListyRow) float32 {
 		}
 		return w.est
 	}
-	k := w.rowKey(r)
-	if h, ok := w.st.heights[k]; ok {
+	if h, ok := w.st.heights[w.scanKey(int(r.item))]; ok {
 		return h
 	}
 	return w.est
@@ -473,7 +481,7 @@ func (w *ListyW) applyScroll(offset func(int) float64, total, view float64) {
 				r := w.rowAt(i)
 				hit := false
 				if q.byKey {
-					hit = r.item >= 0 && w.keyOf(int(r.item)) == q.key
+					hit = r.item >= 0 && w.scanKey(int(r.item)) == q.key
 				} else {
 					hit = r.item < 0 && w.groups[r.group] == q.group
 				}

@@ -177,6 +177,15 @@ func (w *MasonryW) keyOf(i int) any {
 	return i
 }
 
+// scanKey is keyOf for placement passes: the row cursor already tracks the
+// order.
+func (w *MasonryW) scanKey(i int) any {
+	if w.rows != nil {
+		return w.rows.scanKeyAt(w.c, i)
+	}
+	return w.keyOf(i)
+}
+
 // fillMasonryPlace assigns items to columns greedily: the pinned column if
 // valid, else the shortest one (leftmost on ties). It returns each item's
 // column and top, and the column heights.
@@ -323,7 +332,7 @@ func (w *MasonryW) syncIndexedPlacement(cols int) {
 	if rebuild {
 		if w.height == nil {
 			for i := range w.count {
-				height, ok := st.heights[w.keyOf(i)]
+				height, ok := st.heights[w.scanKey(i)]
 				if !ok {
 					height = w.est
 				}
@@ -422,7 +431,7 @@ func (w *MasonryW) syncViewPlacement(cols int) {
 		height := w.est
 		if w.height != nil {
 			height = w.height(i)
-		} else if measured, ok := st.heights[w.keyOf(i)]; ok {
+		} else if measured, ok := st.heights[w.scanKey(i)]; ok {
 			height = measured
 		}
 		column := 0

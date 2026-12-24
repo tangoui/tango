@@ -26,7 +26,7 @@ func (h *viewHeights) sync(c *Context, id ID, rows collectionRowSource, n int, e
 		h.measured = nil
 		h.index.reset(n, func(i int) float32 {
 			if len(previous) != 0 {
-				key := rows.keyAt(c, i)
+				key := rows.scanKeyAt(c, i)
 				if height, ok := previous[key]; ok {
 					if h.measured == nil {
 						h.measured = make(map[any]float32)

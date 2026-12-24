@@ -17,6 +17,8 @@ type rowSource interface {
 type collectionRowSource interface {
 	rowSource
 	indexOf(c *Context, key any) int
+	// scanKeyAt is keyAt for full scans by consumers that hold a cursor.
+	scanKeyAt(c *Context, i int) any
 	buildKey(c *Context, key any)
 	withValue(c *Context, key any, fn func(any))
 	input() any
@@ -35,6 +37,10 @@ func viewRows[K comparable, V any](v View[K, V], item func(K, V)) collectionRowS
 func (r *collectionRows[K, V]) len(c *Context) int { return r.view.Len(c) }
 
 func (r *collectionRows[K, V]) keyAt(c *Context, i int) any { return r.view.KeyAt(c, i) }
+
+func (r *collectionRows[K, V]) scanKeyAt(c *Context, i int) any {
+	return reactive.ScanKeyAt(c.graph, r.view.viewInput(), i)
+}
 
 type collectionRow[K comparable, V any] struct {
 	rows *collectionRows[K, V]
