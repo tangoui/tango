@@ -31,7 +31,7 @@ type Pos = flexstyle.Pos
 // Apply runs opts on s.
 func Apply(s *Style, opts ...layout.Option) {
 	for _, o := range opts {
-		flexstyle.ApplyOption(o, s)
+		flexstyle.Apply(s, flexstyle.Option(o))
 	}
 }
 

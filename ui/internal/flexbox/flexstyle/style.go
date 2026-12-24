@@ -53,9 +53,3 @@ type Style[D, A, J ~uint8] struct {
 	// parent (layout.Physical).
 	NoMirror bool
 }
-
-// ApplyOption runs opt (a layout.Option) on style (a *Style of the
-// solver's instantiation); a zero option does nothing. Package ui/layout
-// installs it in its init. It is not part of any public API: it exists so
-// that layout.Option can stay opaque.
-var ApplyOption func(opt, style any)

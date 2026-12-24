@@ -65,14 +65,8 @@ type style = flexstyle.Style[Direction, Align, Justify]
 // Option sets one aspect of a node's layout. It is opaque: build it with
 // the functions of this package and pass it to containers (ui.Row,
 // ui.Column, ui.Div ...) or Box.Style. The zero Option does nothing.
-type Option struct {
-	apply func(*style)
-}
+type Option flexstyle.Option
 
-func init() {
-	flexstyle.ApplyOption = func(opt, s any) {
-		if f := opt.(Option).apply; f != nil {
-			f(s.(*style))
-		}
-	}
+func (o Option) apply(s *style) {
+	flexstyle.Apply(s, flexstyle.Option(o))
 }

@@ -10,9 +10,7 @@ import (
 func TestOptions(t *testing.T) {
 	var s style
 	for _, o := range []Option{{}, Grow(2), W(10), H(20), PadVH(1, 2), Gap(3), Middle(), Physical(), ScrollY(), NoStretch()} {
-		if o.apply != nil {
-			o.apply(&s)
-		}
+		o.apply(&s)
 	}
 	if s.Grow != 2 || s.Width != 10 || s.Height != 20 || s.Padding != geom.VH(1, 2) || s.Gap != 3 || s.LineGap != 3 ||
 		s.Align != AlignCenter || !s.NoMirror || !s.ScrollY || s.ScrollX || !s.NoStretch {
