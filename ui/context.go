@@ -126,9 +126,10 @@ type node struct {
 
 	ptr ptrFlags // touch / pointer-takeover declarations (pointer_capture.go)
 
-	boxWidget   *Box
-	labelWidget *Label
-	bindings    *propertyBinding
+	boxWidget    *Box
+	buttonWidget *ButtonW
+	labelWidget  *Label
+	bindings     *propertyBinding
 
 	env *env // configuration scope the node was built in (env.go); nil = inherit while painting
 }

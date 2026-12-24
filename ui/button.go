@@ -132,19 +132,29 @@ type ButtonW struct {
 	loadDelay time.Duration
 	loadShown bool
 	loadZ     *lazy
+
+	measureButton func(float32, float32) geom.Size
+	paintButton   PaintFunc
 }
 
 // Button adds a button.
 func Button(c *Context, label string) *ButtonW {
-	b := &ButtonW{c: c, label: label, size: c.defaultSize()}
+	n := c.add("button", label)
+	b := n.buttonWidget
+	if b == nil {
+		b = new(ButtonW)
+		b.measureButton, b.paintButton = b.measure, b.paint
+		n.buttonWidget = b
+	}
+	*b = ButtonW{c: c, n: n, label: label, size: c.defaultSize(),
+		measureButton: b.measureButton, paintButton: b.paintButton}
 	b.th = c.ThemeFor(theme.CompButton)
 	b.tk = &b.th.Components.Button
-	b.n = c.add("button", label)
-	b.n.setRole(a11y.RoleButton)
-	b.n.ln.Measure = b.measure
-	b.n.measureKey = b
-	b.n.ln.NoStretch = true
-	b.n.paint = b.paint
+	n.setRole(a11y.RoleButton)
+	n.ln.Measure = b.measureButton
+	n.measureKey = b
+	n.ln.NoStretch = true
+	n.paint = b.paintButton
 	b.n.paintKey = b
 	b.ia = c.interact(b.n, true, input.CursorPointer)
 	// Ant inserts a space between two Chinese characters by default,
