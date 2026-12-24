@@ -27,7 +27,8 @@ func TestASCIIFastMatchesGeneral(t *testing.T) {
 			"Button 123456789",
 		} {
 			opt := Options{MaxWidth: 400}
-			fast := asciiTextLayout(s, st, opt)
+			Shape(s, st, opt)
+			fast := asciiTextLayout(regVersion(), s, st, opt)
 			general := shapeRunsUncached(s, []Run{{0, len(s), st}}, opt)
 			if fast == nil {
 				t.Fatalf("ASCII fast path rejected %q with %+v", s, st)
@@ -43,10 +44,36 @@ func TestASCIIFastMatchesGeneral(t *testing.T) {
 func TestASCIIFastPreservesContextualSubstitution(t *testing.T) {
 	needCT(t)
 	for _, s := range []string{"fi", "fl", "ffi", "->", "!="} {
-		fast := asciiTextLayout(s, Style{Size: 13}, Options{NoWrap: true})
+		st := Style{Size: 13}
+		Shape(s, st, Options{NoWrap: true})
+		fast := asciiTextLayout(regVersion(), s, st, Options{NoWrap: true})
 		if fast != nil {
 			general := shapeRunsUncached(s, []Run{{0, len(s), Style{Size: 13}}}, Options{NoWrap: true})
 			sameLayout(t, s, fast, general)
+		}
+	}
+}
+
+func TestASCIILearnsFromGeneralResult(t *testing.T) {
+	needCT(t)
+	st := Style{Size: 23}
+	opt := Options{MaxWidth: 400}
+	line := "Learning Row 731"
+	if got := asciiTextLayout(regVersion(), line, st, opt); got != nil {
+		t.Fatal("unseen ASCII line took the fast path")
+	}
+	want := Shape(line, st, opt)
+	got := asciiTextLayout(regVersion(), line, st, opt)
+	if got == nil {
+		t.Fatal("learned ASCII line did not take the fast path")
+	}
+	sameLayout(t, line, got, want)
+
+	for _, s := range []string{"1:2", "1/2", "1-2", "3x4", "--", "..."} {
+		Shape(s, st, Options{NoWrap: true})
+		if got := asciiTextLayout(regVersion(), s, st, Options{NoWrap: true}); got != nil {
+			general := shapeRunsUncached(s, []Run{{0, len(s), st}}, Options{NoWrap: true})
+			sameLayout(t, s, got, general)
 		}
 	}
 }
@@ -67,7 +94,8 @@ func TestASCIIFastRandomMatchesGeneral(t *testing.T) {
 			buf[i] = alphabet[rng.IntN(len(alphabet))]
 		}
 		for _, st := range styles {
-			fast := asciiTextLayout(string(buf), st, Options{NoWrap: true})
+			Shape(string(buf), st, Options{NoWrap: true})
+			fast := asciiTextLayout(regVersion(), string(buf), st, Options{NoWrap: true})
 			if fast == nil {
 				continue
 			}
@@ -80,14 +108,14 @@ func TestASCIIFastRandomMatchesGeneral(t *testing.T) {
 func TestASCIIFastRejectsUnsupportedShape(t *testing.T) {
 	needCT(t)
 	for _, s := range []string{"hello\nworld", "你好", "a\u0301"} {
-		if got := asciiTextLayout(s, Style{Size: 13}, Options{NoWrap: true}); got != nil {
+		if got := asciiTextLayout(regVersion(), s, Style{Size: 13}, Options{NoWrap: true}); got != nil {
 			t.Fatalf("ASCII fast path accepted %q", s)
 		}
 	}
-	if got := asciiTextLayout("Row 123", Style{Size: 13}, Options{MaxWidth: 20}); got != nil {
+	if got := asciiTextLayout(regVersion(), "Row 123", Style{Size: 13}, Options{MaxWidth: 20}); got != nil {
 		t.Fatal("ASCII fast path accepted a line that does not fit MaxWidth")
 	}
-	if got := asciiTextLayout("Row 123", Style{Size: 13}, Options{MaxWidth: 400, Ellipsis: true}); got != nil {
+	if got := asciiTextLayout(regVersion(), "Row 123", Style{Size: 13}, Options{MaxWidth: 400, Ellipsis: true}); got != nil {
 		t.Fatal("ASCII fast path accepted ellipsis")
 	}
 }
@@ -102,13 +130,14 @@ func BenchmarkASCIIFastRows(b *testing.B) {
 	}
 	st := Style{Size: 13}
 	for _, row := range rows {
-		if asciiTextLayout(row, st, Options{NoWrap: true}) == nil {
+		Shape(row, st, Options{NoWrap: true})
+		if asciiTextLayout(regVersion(), row, st, Options{NoWrap: true}) == nil {
 			b.Fatalf("ASCII fast path rejected %q", row)
 		}
 	}
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		asciiTextLayout(rows[i%len(rows)], st, Options{NoWrap: true})
+		asciiTextLayout(regVersion(), rows[i%len(rows)], st, Options{NoWrap: true})
 	}
 }

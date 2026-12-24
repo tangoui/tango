@@ -9,9 +9,9 @@ import (
 	"github.com/tangoui/tango/ui/paint"
 )
 
-// The CoreText fast paths of LineCache (see LineCache) and short ASCII
-// labels. The line-cache path qualifies when every run is Mono, while the
-// ASCII path also accepts proportional faces after its probes. Every rune is a
+// The monospace fast path of LineCache (see LineCache) on CoreText. A line
+// qualifies when every run is Mono, any named stack resolves to a
+// monospace primary face, ligatures are off, every rune is a
 // grapheme cluster of its own (simpleText) with no right-to-left or bidi
 // control character (maybeRTL), no rune is a default ignorable or control
 // character (CoreText may hide them) and every rune resolves to a face.
@@ -27,10 +27,7 @@ import (
 // applies, only lines of ASCII take this route, and only in the (size,
 // language) where a probe found CoreText setting the whole printable ASCII
 // range as the character map's glyphs at their own advances (asciiProbe),
-// and the layout tables prove the glyphs are independent of context. The
-// short-ASCII path additionally probes each input pair once per face, size
-// and language so kerning or a two-rune substitution sends the whole line to
-// the general path.
+// and the layout tables prove the glyphs are independent of context.
 // A face with only AAT ligature substitutions can also use the character
 // map for printable ASCII items that its state tables prove unchanged.
 //
@@ -56,14 +53,10 @@ type fastPath struct {
 	nglyphs int  // memoized non-ASCII glyphs, all tables
 	sgs     []sg // scratch
 
-	exact     map[exactKey]map[rune]exactGlyph // the exact path's probed runes
-	nexact    int                              // memoized runes, all of exact
-	otl       map[faceLang]*otlInfo
-	pairs     map[asciiPairKey]asciiPair
-	triples   map[asciiTripleKey]bool
-	probes    int // CTLines the exact path's probes built (tests)
-	noLiga    bool
-	asciiFast bool
+	exact  map[exactKey]map[rune]exactGlyph // the exact path's probed runes
+	nexact int                              // memoized runes, all of exact
+	otl    map[faceLang]*otlInfo
+	probes int // CTLines the exact path's probes built (tests)
 }
 
 type exactKey struct {
@@ -77,25 +70,6 @@ type faceLang struct {
 	lang string
 }
 
-type asciiPairKey struct {
-	f    *Face
-	size float32
-	lang string
-	a, b rune
-}
-
-type asciiPair struct {
-	adv float32
-	ok  bool
-}
-
-type asciiTripleKey struct {
-	f       *Face
-	size    float32
-	lang    string
-	a, b, c rune
-}
-
 // exactGlyph is what CoreText sets for a rune by itself; !ok: the rune
 // takes the general path.
 type exactGlyph struct {
@@ -106,10 +80,8 @@ type exactGlyph struct {
 
 type fastFontKey struct {
 	family string
-	mono   bool
 	w      Weight
 	italic bool
-	noLiga bool
 }
 
 // fastFont is the font map of one (family stack, weight, slant) with its
@@ -141,18 +113,18 @@ type monoGlyph struct {
 }
 
 func (fp *fastPath) font(r runStyle) *fastFont {
-	k := fastFontKey{r.st.FontFamily, r.st.Mono, r.st.Weight, r.st.Italic, fp.noLiga}
+	k := fastFontKey{r.st.FontFamily, r.st.Weight, r.st.Italic}
 	if ff := fp.fonts[k]; ff != nil {
 		return ff
 	}
-	fm := &fontmap{chain: r.chain, preferred: r.preferred, w: k.w, italic: k.italic, noLiga: fp.noLiga}
+	fm := &fontmap{chain: r.chain, preferred: r.preferred, w: k.w, italic: k.italic, noLiga: true}
 	if len(r.chain) > 0 {
 		fm.eng = reg.engineFallback()
 	}
 	ff := &fastFont{fm: fm, faces: map[langRune1]*Face{}}
 	if p := fm.primary(); p != nil {
 		ff.primary, ff.plain = p, p.plainAdvances()
-		if !ff.plain && (fp.asciiFast || r.st.FontFamily != "" && p.mono) {
+		if r.st.FontFamily != "" && p.mono && !ff.plain {
 			ff.morx = readMorxASCII(p)
 		}
 	}
@@ -211,58 +183,6 @@ func (fp *fastPath) setExact(k exactKey, r rune, g exactGlyph) {
 	}
 	t[r] = g
 	fp.nexact++
-}
-
-func (fp *fastPath) pairAdvance(ff *fastFont, st Style, lang string, a, b rune) (float32, bool) {
-	if fp.pairs == nil {
-		fp.pairs = map[asciiPairKey]asciiPair{}
-	}
-	k := asciiPairKey{ff.primary, st.Size, lang, a, b}
-	if pair, found := fp.pairs[k]; found {
-		return pair.adv, pair.ok
-	}
-	runes := []rune{a, b}
-	adv := make([]float32, len(runes)+1)
-	gl := shapeItems(runes, []item{{start: 0, end: len(runes), st: st, lang: lang}}, []*fontmap{ff.fm}, adv)
-	ok := len(gl) == len(runes)
-	for i, r := range runes {
-		mg, mapped := fp.glyph(ff.primary, st.Size, r)
-		ok = ok && mapped && gl[i].face == ff.primary && gl[i].cluster == i && gl[i].gid == mg.gid &&
-			near5(gl[i].xoff, 0) && near5(gl[i].yoff, 0) && (i == 0 || near5(adv[i], mg.adv))
-	}
-	if len(fp.pairs) >= 4096 {
-		clear(fp.pairs)
-	}
-	pair := asciiPair{ok: ok}
-	if ok {
-		pair.adv = adv[0]
-	}
-	fp.pairs[k] = pair
-	return pair.adv, pair.ok
-}
-
-func (fp *fastPath) tripleSafe(ff *fastFont, st Style, lang string, a, b, c rune) bool {
-	if fp.triples == nil {
-		fp.triples = map[asciiTripleKey]bool{}
-	}
-	k := asciiTripleKey{ff.primary, st.Size, lang, a, b, c}
-	if safe, found := fp.triples[k]; found {
-		return safe
-	}
-	runes := []rune{a, b, c}
-	adv := make([]float32, len(runes)+1)
-	gl := shapeItems(runes, []item{{start: 0, end: len(runes), st: st, lang: lang}}, []*fontmap{ff.fm}, adv)
-	safe := len(gl) == len(runes)
-	for i, r := range runes {
-		mg, mapped := fp.glyph(ff.primary, st.Size, r)
-		safe = safe && mapped && gl[i].face == ff.primary && gl[i].cluster == i && gl[i].gid == mg.gid &&
-			near5(gl[i].xoff, 0) && near5(gl[i].yoff, 0)
-	}
-	if len(fp.triples) >= 4096 {
-		clear(fp.triples)
-	}
-	fp.triples[k] = safe
-	return safe
 }
 
 // exactLang reports whether the exact route may set lines of language
@@ -349,10 +269,6 @@ func (fp *fastPath) glyph(f *Face, size float32, r rune) (monoGlyph, bool) {
 	k := ctSizedFace{f, size}
 	t := fp.tables[k]
 	if t == nil {
-		if len(fp.tables) >= 256 {
-			clear(fp.tables)
-			fp.nglyphs = 0
-		}
 		t = &monoTable{}
 		fp.tables[k] = t
 	}
@@ -410,22 +326,15 @@ func (fp *fastPath) asciiProbe(ff *fastFont, st Style, lang string) bool {
 	gl := shapeItems(runes, []item{{start: 0, end: n, st: st, lang: lang}}, []*fontmap{ff.fm}, adv)
 	ok := len(gl) == n
 	var o *otlInfo
-	if !fp.asciiFast && ff.morx == nil {
+	if ff.morx == nil {
 		o = fp.otlOf(f, lang)
 	}
 	for i := 0; ok && i < n; i++ {
 		g := gl[i]
 		mg, mapped := fp.glyph(f, st.Size, runes[i])
-		if !mapped {
-			continue // the ASCII line itself still rejects fallback faces
-		}
-		advanceOK := near5(g.adv, mg.adv) && near5(adv[i], mg.adv)
-		if !fp.noLiga {
-			advanceOK = true // ASCII pair probes record GPOS advances separately.
-		}
-		otlOK := fp.asciiFast || o == nil || o.allows(mg.gid, otlScriptOf(runes[i]))
-		ok = otlOK && g.face == f && g.cluster == i && g.gid == mg.gid &&
-			advanceOK && near5(g.xoff, 0) && near5(g.yoff, 0)
+		ok = mapped && (o == nil || o.allows(mg.gid, otlScriptOf(runes[i]))) &&
+			g.face == f && g.cluster == i && g.gid == mg.gid &&
+			near5(g.adv, mg.adv) && near5(adv[i], mg.adv) && near5(g.xoff, 0) && near5(g.yoff, 0)
 	}
 	t = fp.tables[k] // fp.glyph made it (or cleared the tables)
 	if t == nil {
@@ -455,15 +364,15 @@ func ctIgnorable(r rune) bool {
 	return false
 }
 
-// fastShape is the line-cache and short-ASCII fast path. It returns nil when
-// the line needs the general path. The caller holds mu.
+// fastShape is the monospace fast path (see LineCache); it returns nil
+// when the line needs the general path. The caller holds mu.
 func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
-	if !opt.asciiFast && !opt.noLiga || opt.Direction == DirRTL || len(runs) == 0 || line == "" {
+	if !opt.noLiga || opt.Direction == DirRTL || len(runs) == 0 || line == "" {
 		return nil
 	}
 	p := prepRuns(line, runs)
 	for _, r := range p.rs {
-		if !r.st.Mono && !opt.asciiFast {
+		if !r.st.Mono {
 			return nil
 		}
 	}
@@ -487,8 +396,6 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 		c.fp = &fastPath{fonts: map[fastFontKey]*fastFont{}, tables: map[ctSizedFace]*monoTable{}}
 	}
 	fp := c.fp
-	fp.noLiga = opt.noLiga
-	fp.asciiFast = opt.asciiFast
 	ascii := true
 	for _, r := range runes {
 		ascii = ascii && r < 0x80
@@ -497,7 +404,7 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 	hasMorx := false
 	for k, r := range p.rs {
 		ff := fp.font(r)
-		if ff.primary == nil || !opt.asciiFast && r.st.FontFamily != "" && !ff.primary.mono {
+		if ff.primary == nil || r.st.FontFamily != "" && !ff.primary.mono {
 			return nil
 		}
 		ffs[k] = ff
@@ -506,37 +413,6 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 	if hasMorx && (!ascii || tabs || !morxAllows(runes, p.shapeOf, ffs)) {
 		return nil
 	}
-	var pairAdv []float32
-	var pairSet []bool
-	if opt.asciiFast && ascii {
-		pairAdv = make([]float32, n)
-		pairSet = make([]bool, n)
-		for i := 0; i+1 < n; i++ {
-			if p.shapeOf != nil && p.shapeOf[i] != p.shapeOf[i+1] {
-				return nil
-			}
-			sr := int32(0)
-			if p.shapeOf != nil {
-				sr = p.shapeOf[i]
-			}
-			pairAdv[i], pairSet[i] = fp.pairAdvance(ffs[sr], p.rs[sr].st, p.rs[sr].lang, runes[i], runes[i+1])
-			if !pairSet[i] {
-				return nil
-			}
-		}
-		for i := 0; i+2 < n; i++ {
-			sr := int32(0)
-			if p.shapeOf != nil {
-				sr = p.shapeOf[i]
-				if p.shapeOf[i+1] != sr || p.shapeOf[i+2] != sr {
-					return nil
-				}
-			}
-			if !fp.tripleSafe(ffs[sr], p.rs[sr].st, p.rs[sr].lang, runes[i], runes[i+1], runes[i+2]) {
-				return nil
-			}
-		}
-	}
 	// A rune takes the character map route when it is set in its run's
 	// primary face with plain advances, except in a face with GSUB or trak
 	// (Face.needsProbe), where only ASCII lines in a probed (size,
@@ -544,15 +420,6 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 	probed := make([]int8, len(p.rs)) // asciiProbe per shaping run: 0 unknown, 1 ok, -1 not
 	cmapRoute := func(sr int32, f *Face) bool {
 		ff := ffs[sr]
-		if opt.asciiFast && ascii && f == ff.primary {
-			if probed[sr] == 0 {
-				probed[sr] = -1
-				if fp.asciiProbe(ff, p.rs[sr].st, p.rs[sr].lang) {
-					probed[sr] = 1
-				}
-			}
-			return probed[sr] > 0
-		}
 		if f != ff.primary || !ff.plain && ff.morx == nil {
 			return false
 		}
@@ -594,9 +461,6 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 			st, lang := p.rs[sr].st, p.rs[sr].lang
 			f := ff.faceFor(r, lang)
 			if f == nil || ff.morx != nil && f != ff.primary {
-				return nil
-			}
-			if opt.asciiFast && f != ff.primary {
 				return nil
 			}
 			if cmapRoute(sr, f) {
@@ -652,11 +516,6 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 	for i := range gl {
 		adv[i] = gl[i].adv
 	}
-	for i := range pairAdv {
-		if pairSet[i] {
-			adv[i] = pairAdv[i]
-		}
-	}
 	fp.sgs = gl[:0]
 	if tabs {
 		expandTabs(runes, 0, n, adv, gl, opt.tabStop)
@@ -684,7 +543,7 @@ func (c *LineCache) fastShape(line string, runs []Run, opt Options) *Layout {
 			}
 			l.addGlyph(paint.Glyph{Src: g.face, ID: g.gid, Size: p.rs[g.run].st.Size, X: pen, Y: ln.Baseline, Skew: skew}, int32(i), run, n)
 		}
-		pen += adv[i]
+		pen += g.adv
 	}
 	ln.carets = append(ln.carets, pen)
 	ln.Width = spanWidth(adv, 0, n, runes)

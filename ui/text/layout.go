@@ -72,9 +72,8 @@ type Options struct {
 
 	// Set by LineCache (linecache.go); the zero values keep Shape's
 	// behaviour.
-	tabStop   float32 // >0: a tab advances to the next multiple of tabStop px
-	noLiga    bool    // turn off liga, clig and calt
-	asciiFast bool    // allow the Darwin short printable-ASCII path for proportional faces
+	tabStop float32 // >0: a tab advances to the next multiple of tabStop px
+	noLiga  bool    // turn off liga, clig and calt
 }
 
 // Line is one laid-out line.
@@ -239,19 +238,21 @@ func Shape(s string, st Style, opt Options) *Layout {
 		}
 	}
 	if st.LetterSpacing == 0 {
-		if fast := asciiTextLayout(s, st, opt); fast != nil {
+		if fast := asciiTextLayout(v, s, st, opt); fast != nil {
 			putLayout(k, fast)
 			return fast
 		}
 	}
 	if st.FontFamily == "" && st.LetterSpacing == 0 {
 		if native := coreTextShape(s, st, opt); native != nil {
+			asciiLearnLayout(v, s, st, opt, native)
 			putLayout(k, native)
 			return native
 		}
 	}
 	chain, preferred := reg.chainFor(st)
 	l := layoutRuns(s, []runStyle{{st: st, chain: chain, preferred: preferred, lang: lang}}, nil, nil, opt)
+	asciiLearnLayout(v, s, st, opt, l)
 	putLayout(k, l)
 	return l
 }
