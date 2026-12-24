@@ -140,11 +140,14 @@ type ButtonW struct {
 // Button adds a button.
 func Button(c *Context, label string) *ButtonW {
 	n := c.add("button", label)
-	b := n.buttonWidget
+	var b *ButtonW
+	if n.cold != nil {
+		b = n.cold.buttonWidget
+	}
 	if b == nil {
 		b = new(ButtonW)
 		b.measureButton, b.paintButton = b.measure, b.paint
-		n.buttonWidget = b
+		n.coldBlock().buttonWidget = b
 	}
 	*b = ButtonW{c: c, n: n, label: label, size: c.defaultSize(),
 		measureButton: b.measureButton, paintButton: b.paintButton}

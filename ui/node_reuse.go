@@ -54,11 +54,18 @@ func (c *Context) resetNode(n *node) {
 	ln := n.ln
 	ln.Style, ln.Measure, ln.DirectMeasure = flexbox.Style{}, nil, false
 	clear(n.slots)
+	cold := n.cold
 	*n = node{
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,
 		layoutDeferredRoot: n.layoutDeferredRoot, layoutRequired: n.layoutRequired,
 		slots:      n.slots[:0],
 		paintDirty: n.paintDirty, paintState: n.paintState, paintBranch: n.paintBranch,
-		boxWidget: n.boxWidget, buttonWidget: n.buttonWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
+		boxWidget: n.boxWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
+	}
+	if cold != nil {
+		// Only the retained widget survives a rebuild. Everything else in
+		// the cold block describes the previous build of this node.
+		*cold = nodeCold{buttonWidget: cold.buttonWidget}
+		n.cold = cold
 	}
 }

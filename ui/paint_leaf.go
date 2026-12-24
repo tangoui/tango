@@ -21,6 +21,11 @@ func (r *Runner) tryPaintLeaf() bool {
 		r.scrollPaint.published != nil || len(c.paintSubtrees.priorTransforms) != 0 {
 		return false
 	}
+	// The direct path can only apply to one rebuilt leaf. Check the cheap
+	// cardinality before walking retained records or linking touched layout.
+	if len(c.paintMarked) > 1 {
+		return false
+	}
 	fp := &c.fp
 	ops := r.paintBuffer.ops
 	if !fp.frameReady || !fp.ranges.published || fp.prevFlags != 0 || fp.paintEnd >= cap(ops) {
