@@ -118,6 +118,8 @@ func clearNumericFaces() { numericFaces = map[numericFaceKey]numericFaceValue{} 
 // numericLabel reports text ShapeInto lays out with the numeric path.
 func numericLabel(s string) bool { return simpleNumericText(s) }
 
+const numericLabelCanWrap = false
+
 func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool) {
 	k := numericFaceKey{st, lang, version}
 	if v, ok := numericFaces[k]; ok {
@@ -158,6 +160,10 @@ func directNumericLayout(s string, st Style, opt Options, version int) *Layout {
 }
 
 func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, version int) *Layout {
+	return directNumericLayoutFor(dst, s, st, opt, version, false)
+}
+
+func directNumericLayoutFor(dst *Layout, s string, st Style, opt Options, version int, paintOnly bool) *Layout {
 	st = st.norm()
 	if !simpleNumericText(s) || !opt.NoWrap || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
 		return nil
@@ -174,39 +180,23 @@ func directNumericLayoutInto(dst *Layout, s string, st Style, opt Options, versi
 		dst = &Layout{}
 	}
 	l := dst
-	oldRunes, oldGlyphs, oldClusters, oldRuns, oldLines := l.Runes, l.Glyphs, l.GlyphCluster, l.GlyphRun, l.Lines
+	old := *l
 	*l = Layout{Text: s, Style: st, LineHeight: st.LineHeight}
-	// Each ASCII digit or punctuation byte contributes one rune and glyph.
-	n := len(s)
-	l.Runes = slices.Grow(oldRunes[:0], n)
-	l.Glyphs = slices.Grow(oldGlyphs[:0], n)
-	l.GlyphCluster = slices.Grow(oldClusters[:0], n)
-	l.GlyphRun = slices.Grow(oldRuns[:0], n)
+	l.Glyphs = slices.Grow(old.Glyphs[:0], len(s))
 	asc, desc := face.Metrics(st.Size)
 	l.Ascent, l.Height = asc, st.LineHeight
 	base := (st.LineHeight-(asc+desc))/2 + asc
-	var carets []float32
-	if len(oldLines) > 0 {
-		carets = oldLines[0].carets[:0]
-	}
-	carets = slices.Grow(carets, n+1)
 	pen, prev := float32(0), -1
 	for _, r := range s {
 		i := numericIndex(r)
 		if prev >= 0 {
 			pen += nf.table.kern[prev][i]
 		}
-		carets = append(carets, pen)
-		l.Runes = append(l.Runes, r)
 		l.Glyphs = append(l.Glyphs, paint.Glyph{Src: face, ID: nf.table.gid[i], Size: st.Size, X: pen, Y: base})
-		l.GlyphCluster = append(l.GlyphCluster, int32(len(l.Glyphs)-1))
-		l.GlyphRun = append(l.GlyphRun, 0)
 		pen += nf.table.adv[i]
 		prev = i
 	}
-	carets = append(carets, pen)
-	l.Lines = append(oldLines[:0], Line{Start: 0, End: len(l.Runes), Width: pen, Baseline: base, carets: carets})
-	l.Width = pen
+	finishDirectNumeric(l, old, s, pen, base, paintOnly)
 	return l
 }
 
@@ -214,8 +204,8 @@ func simpleNumericLayout(s string, st Style, opt Options, version int) *Layout {
 	return directNumericLayout(s, st, opt, version)
 }
 
-func simpleNumericLayoutInto(dst *Layout, s string, st Style, opt Options, version int) *Layout {
-	if fast := directNumericLayoutInto(dst, s, st, opt, version); fast != nil {
+func numericLayoutInto(dst *Layout, s string, st Style, opt Options, version int, paintOnly bool) *Layout {
+	if fast := directNumericLayoutFor(dst, s, st, opt, version, paintOnly); fast != nil {
 		return fast
 	}
 	st = st.norm()

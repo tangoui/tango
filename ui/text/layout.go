@@ -750,16 +750,21 @@ func TrimSpaceRight(s string) string { return strings.TrimRight(s, " \t") }
 
 // ShapeInto updates dst for the compact fixed numeric label path and reuses its backing slices.
 func ShapeInto(dst *Layout, s string, st Style, opt Options) *Layout {
+	return shapeInto(dst, s, st, opt, false)
+}
+
+func shapeInto(dst *Layout, s string, st Style, opt Options, paintOnly bool) *Layout {
 	st = st.norm()
 	opt = normOptions(opt)
-	if st.FontFamily != "" || st.LetterSpacing != 0 || !numericLabel(s) || !opt.NoWrap || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
+	if st.FontFamily != "" || st.LetterSpacing != 0 || !numericLabel(s) ||
+		(!opt.NoWrap && !(paintOnly && numericLabelCanWrap)) || opt.Ellipsis || opt.MaxLines != 0 || opt.Direction == DirRTL {
 		return Shape(s, st, opt)
 	}
 	reg.mu.Lock()
 	v := reg.version
 	reg.mu.Unlock()
 	mu.Lock()
-	fast := simpleNumericLayoutInto(dst, s, st, opt, v)
+	fast := numericLayoutInto(dst, s, st, opt, v, paintOnly)
 	mu.Unlock()
 	if fast != nil {
 		return fast

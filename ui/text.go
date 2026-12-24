@@ -10,6 +10,7 @@ import (
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
 	"github.com/tangoui/tango/ui/internal/fontrevision"
+	"github.com/tangoui/tango/ui/internal/textshape"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
@@ -162,6 +163,8 @@ func (t *Label) opts(maxW float32) text.Options {
 	return o
 }
 
+var shapeLabel = textshape.Label.(func(string, text.Style, text.Options) *text.Layout)
+
 func (t *Label) shape(maxW float32) *text.Layout {
 	o := t.opts(maxW)
 	if geom.IsInf(o.MaxWidth) || o.MaxWidth < 0 || o.NoWrap && !o.Ellipsis {
@@ -173,7 +176,7 @@ func (t *Label) shape(maxW float32) *text.Layout {
 	}
 	// A layout may be shared by the global cache or the previous paint
 	// list. Never change its slices in place when the key changes.
-	t.lay = text.ShapeInto(nil, t.s, t.st, o)
+	t.lay = shapeLabel(t.s, t.st, o)
 	t.layKey = key
 	return t.lay
 }
