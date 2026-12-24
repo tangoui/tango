@@ -58,6 +58,7 @@ type Node struct {
 	dirtyChild, dirtyNext  *Node
 	dirtySelf, dirtyDesc   bool
 	arranged, memoOverflow bool
+	arrangedSinceCheck     bool
 	lastSize               geom.Size
 
 	gen uint32
@@ -254,6 +255,7 @@ func (g pass) arrange(n *Node, w, h float32) {
 		n.memoOverflow = false
 	}
 	n.arranged = true
+	n.arrangedSinceCheck = true
 	n.lastSize = geom.Size{W: w, H: h}
 	n.dirtySelf, n.dirtyDesc = false, false
 	n.dirtyChild, n.dirtyNext = nil, nil

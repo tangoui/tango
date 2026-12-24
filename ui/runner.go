@@ -1316,6 +1316,9 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	}
 	if n == c.root {
 		c.paintRootChildren(l, n, r.X-sx, r.Y-sy, childClip, layer)
+	} else if n.parent != nil && n.parent.scroll != nil && n.scroll == nil && len(n.kids) > 32 && c.paintSubtrees.scrollTail.root == nil && scrollLayer < 0 {
+		s := &c.paintSubtrees
+		c.paintChildrenWithTail(l, n, r.X-sx, r.Y-sy, childClip, layer, &s.scrollTail, &s.previousScrollTail, s.scrollTailDirty, n.ln.TakeArrangement())
 	} else {
 		origin := geom.Pt(r.X-sx, r.Y-sy)
 		for _, k := range c.scrollPaintRows(n, scrollLayer, origin, childClip) {

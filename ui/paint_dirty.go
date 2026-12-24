@@ -83,6 +83,7 @@ func (c *Context) markPaintDirty(n *node) {
 func (c *Context) beginPaintFrame(clockChanged bool) {
 	c.paintEpoch++
 	c.paintSubtrees.tailDirty = false
+	c.paintSubtrees.scrollTailDirty = false
 	for _, n := range c.paintMarked {
 		n.paintDirty = false
 	}

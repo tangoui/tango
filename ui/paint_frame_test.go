@@ -199,3 +199,53 @@ func TestCulledPaintTailKeepsSemanticRectsCurrent(t *testing.T) {
 		t.Fatal("unmounted offscreen label remained in the semantic rectangle map")
 	}
 }
+
+func TestNestedScrollTailKeepsOffscreenGeometryWithoutRecording(t *testing.T) {
+	value := NewSignal("first")
+	var scroll *ScrollBox
+	var far, first ID
+	g := newDamageRig(t, func(c *Context) {
+		scroll = Scroll(c, func() {
+			Column(c, func() {
+				for i := range 1000 {
+					Row(c, func() {
+						s := "row"
+						if i == 0 {
+							s = value.Get(c)
+						}
+						label := Text(c, s).NoWrap()
+						if i == 0 {
+							first = label.ID()
+						}
+						if i == 999 {
+							far = label.ID()
+						}
+					}, layout.H(30), layout.Shrink(0))
+				}
+			}, layout.Shrink(0))
+		}, layout.Size(240, 120))
+	}, &damageWin{size: geom.Size{W: 240, H: 120}, scale: 1}, RunnerOptions{Renderer: nopRenderer{}})
+	t.Cleanup(g.r.Close)
+	g.frame(t)
+	g.frame(t)
+	prior, ok := g.r.c.RectOf(far)
+	if !ok {
+		t.Fatal("offscreen geometry missing")
+	}
+	value.Set("changed")
+	g.frame(t)
+	if got, ok := g.r.c.RectOf(far); !ok || got != prior {
+		t.Fatalf("offscreen geometry changed: %v, want %v", got, prior)
+	}
+	if got := len(g.r.c.paintSubtrees.rects); got > 100 {
+		t.Fatalf("recorded %d rectangles for a local edit", got)
+	}
+	if _, ok := g.r.c.RectOf(first); !ok {
+		t.Fatal("visible geometry missing")
+	}
+	scroll.s.off.Y = 300
+	g.frame(t)
+	if got, ok := g.r.c.RectOf(far); !ok || got.Y != prior.Y-300 {
+		t.Fatalf("scroll left stale offscreen geometry %v", got)
+	}
+}

@@ -146,6 +146,7 @@ func (c *Context) beginPaintRectMap() {
 		clear(s.priorOwners)
 		s.priorOwners, s.priorRects, s.rectChanges = s.priorOwners[:0], s.priorRects[:0], s.rectChanges[:0]
 		s.tail, s.previousTail = s.tail.empty(), s.previousTail.empty()
+		s.scrollTail, s.previousScrollTail = s.scrollTail.empty(), s.previousScrollTail.empty()
 		return
 	}
 	for _, change := range s.rectChanges {

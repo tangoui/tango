@@ -188,6 +188,8 @@ type paintSubtrees struct {
 	rectWritten, ownerWritten            map[ID]struct{}
 	preserveTail                         bool
 	tail, previousTail                   culledPaintTail
+	scrollTail, previousScrollTail       culledPaintTail
+	scrollTailDirty                      bool
 	tailDirty, rootArranged, cullSafe    bool
 	cullScrolls                          []culledScrollInput
 	kept                                 []retainedOps
@@ -210,6 +212,7 @@ func (s *paintSubtrees) begin(owned bool) {
 	s.omitted = 0
 	s.recordWholeList = false
 	s.tail, s.previousTail = s.previousTail.empty(), s.tail
+	s.scrollTail, s.previousScrollTail = s.previousScrollTail.empty(), s.scrollTail
 	clear(s.cullScrolls)
 	s.cullScrolls = s.cullScrolls[:0]
 	s.rootArranged = false
@@ -242,6 +245,12 @@ func (c *Context) notePaintBranch(n *node) {
 		}
 		if _, wasCulled := c.paintSubtrees.previousTail.members[n]; wasCulled {
 			c.paintSubtrees.tailDirty = true
+		}
+		if _, wasCulled := c.paintSubtrees.scrollTail.members[n]; wasCulled {
+			c.paintSubtrees.scrollTailDirty = true
+		}
+		if _, wasCulled := c.paintSubtrees.previousScrollTail.members[n]; wasCulled {
+			c.paintSubtrees.scrollTailDirty = true
 		}
 		n = n.parent
 	}
@@ -501,6 +510,7 @@ func (c *Context) appendRetainedPaintInputs(span paintSubtreeSpan, delta paintRe
 type culledPaintTail struct {
 	root          *node
 	geometry      paintGeometry
+	origin        geom.Point
 	first, count  int
 	rects, owners paintRange
 	members       map[*node]struct{}
@@ -526,14 +536,18 @@ func (v culledScrollInput) same() bool {
 
 func (c *Context) paintRootChildren(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
 	s := &c.paintSubtrees
-	prev := &s.previousTail
-	canReuse := c.canRetainCulledTail(n)
+	c.paintChildrenWithTail(l, n, ox, oy, clip, layer, &s.tail, &s.previousTail, s.tailDirty, s.rootArranged)
+}
+
+func (c *Context) paintChildrenWithTail(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int, tail, prev *culledPaintTail, dirty, arranged bool) {
+	s := &c.paintSubtrees
+	origin := geom.Pt(ox, oy)
+	canReuse := c.canRetainCulledTail(n, prev, origin, dirty, arranged)
 	end := len(n.kids)
 	if canReuse {
 		end = prev.first
 	}
-	tail := &s.tail
-	tail.root, tail.first, tail.count, tail.geometry = n, end, len(n.kids), n.paintGeometry
+	tail.root, tail.first, tail.count, tail.geometry, tail.origin = n, end, len(n.kids), n.paintGeometry, origin
 	for i := range end {
 		child := n.kids[i]
 		rects, owners := len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
@@ -570,13 +584,12 @@ func (c *Context) paintRootChildren(l *paint.List, n *node, ox, oy float32, clip
 	tail.rects.hi, tail.owners.hi = len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
 }
 
-func (c *Context) canRetainCulledTail(root *node) bool {
+func (c *Context) canRetainCulledTail(root *node, prev *culledPaintTail, origin geom.Point, dirty, arranged bool) bool {
 	s := &c.paintSubtrees
-	prev := &s.previousTail
-	if c.repaintAll || c.inFullLayoutFrame || s.rootArranged || s.tailDirty || c.keepFocusIn != 0 ||
+	if c.repaintAll || c.inFullLayoutFrame || arranged || dirty || c.keepFocusIn != 0 ||
 		len(c.layoutUpdates) != 0 || len(c.layoutAfters) != 0 ||
 		s.owned != s.priorOwned || prev.root != root || prev.first >= prev.count ||
-		prev.count != len(root.kids) || !prev.geometry.equal(root.paintGeometry) {
+		prev.count != len(root.kids) || !prev.geometry.equal(root.paintGeometry) || prev.origin != origin {
 		return false
 	}
 	for _, scroll := range prev.scrolls {

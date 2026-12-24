@@ -125,6 +125,14 @@ func sameOffset(a, b float32) bool { return sameFloat(a, b) || (!set(a) && !set(
 // Dirty reports changes to the node and to its descendants.
 func (n *Node) Dirty() (self, desc bool) { return n.dirtySelf, n.dirtyDesc }
 
+// TakeArrangement reports whether this node arranged its children since
+// the previous check. Descendant-only incremental solves do not set it.
+func (n *Node) TakeArrangement() bool {
+	arranged := n.arrangedSinceCheck
+	n.arrangedSinceCheck = false
+	return arranged
+}
+
 // MarkDirty invalidates the node's layout after a measurement input changes.
 func (n *Node) MarkDirty() { n.markDirty() }
 
