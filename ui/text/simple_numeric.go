@@ -14,7 +14,7 @@ type numericFaceValue struct {
 	face  *Face
 	feats []shaping.FontFeature
 	table numericGlyphTable
-	uses  uint8
+	uses  uint32
 }
 
 // numericGlyphTable lays out numeric labels without shaping each one, yet

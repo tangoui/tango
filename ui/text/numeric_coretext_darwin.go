@@ -58,7 +58,7 @@ type numericFaceValue struct {
 	face  *Face
 	fm    *fontmap // the style's font map, for ShapeInto's shaped fallback
 	table *numericGlyphTable
-	uses  uint8
+	uses  uint32
 	extra bool
 }
 
