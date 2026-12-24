@@ -470,6 +470,9 @@ func (c *Context) newID(kind, label string) ID {
 	h.WriteByte(0)
 	base := ID(h.Sum64())
 	n := c.rs.counters[base]
+	if c.rs.counters == nil {
+		c.rs.counters = make(map[ID]int)
+	}
 	c.rs.counters[base] = n + 1
 	h.Reset()
 	writeIDPart(&h, uint64(base))

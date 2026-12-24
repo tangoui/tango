@@ -20,7 +20,7 @@ type Graph struct {
 	dirtyStack        []*node
 	mirrors           map[sourceHandle]any
 	computeds         map[computedHandle]any
-	observers         map[*Observer]struct{}
+	observers         []*Observer
 	operators         map[operatorHandle]any
 	operatorWork      []func()
 	operatorCleanup   []func()
@@ -42,12 +42,18 @@ type node struct {
 	sources       []edge
 	uniqueSources map[*node]struct{}
 	observers     []observerEdge
-	onDirty       func()
+	onDirty       dirtyAction
 	onUnobserved  func()
 	confirm       func()
 	disposed      bool
 	cursor        int
 }
+
+type dirtyAction interface{ dirty() }
+
+type dirtyFunc func()
+
+func (f dirtyFunc) dirty() { f() }
 
 type edge struct {
 	source        *node
@@ -162,8 +168,8 @@ func (g *Graph) Close() {
 	g.waking.Wait()
 	g.wake = nil
 	g.batch = nil
-	for o := range g.observers {
-		o.Dispose()
+	for len(g.observers) != 0 {
+		g.observers[len(g.observers)-1].Dispose()
 	}
 	for c := range g.computeds {
 		c.release(g, false)
@@ -328,7 +334,7 @@ func (g *Graph) markChanged(n *node) {
 		target := edge.target
 		if target.onDirty != nil {
 			target.state = stateDirty
-			target.onDirty()
+			target.onDirty.dirty()
 		} else {
 			g.invalidate(target, stateDirty)
 		}
@@ -341,7 +347,7 @@ func (g *Graph) invalidate(n *node, state uint8) {
 		previous := n.state
 		n.state = max(previous, state)
 		if n.onDirty != nil {
-			n.onDirty()
+			n.onDirty.dirty()
 		} else if previous == stateClean && len(n.observers) != 0 {
 			// Descend into the first child immediately. Only siblings need
 			// scratch space, and reverse insertion preserves visit order.

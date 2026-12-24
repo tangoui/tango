@@ -200,13 +200,13 @@ func (op *operator[K, V, L, W]) create(g *Graph) *operatorInstance[K, V, L, W] {
 			g.operatorWork = append(g.operatorWork, n.refresh)
 		}
 	}
-	n.upstream.onDirty = queue
-	n.callbacks.onDirty = func() {
+	n.upstream.onDirty = dirtyFunc(queue)
+	n.callbacks.onDirty = dirtyFunc(func() {
 		if !n.building {
 			n.callbacks.state = stateDirty
 			queue()
 		}
-	}
+	})
 	if g.operators == nil {
 		g.operators = make(map[operatorHandle]any)
 	}

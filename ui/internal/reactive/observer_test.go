@@ -6,6 +6,31 @@ import (
 	"testing"
 )
 
+func TestObserverRegistrationAllocation(t *testing.T) {
+	g := NewGraph(nil)
+	defer g.Close()
+	const count = 128
+	var observers [count]*Observer
+	run := func() {
+		for i := range observers {
+			observers[i] = g.NewObserver(0, func() {})
+		}
+		if g.ObserverCount() != count {
+			t.Fatalf("live observers = %d, want %d", g.ObserverCount(), count)
+		}
+		for i := range observers {
+			observers[i].Dispose()
+			observers[i] = nil
+		}
+		if g.ObserverCount() != 0 {
+			t.Fatal("disposed observers remained registered")
+		}
+	}
+	if got := testing.AllocsPerRun(10, run); got > count+8 {
+		t.Fatalf("observer registration allocated %.0f times for %d observers", got, count)
+	}
+}
+
 func TestObserverWritesOwnDependency(t *testing.T) {
 	g := NewGraph(nil)
 	count := NewSource(0, eqInt)

@@ -13,12 +13,21 @@ var ErrCascadeLimit = errors.New("reactive: cascade did not settle")
 type Observer struct {
 	node
 	graph      *Graph
-	run        func()
+	run        ObserverTask
 	depth      int
 	seq        uint64
 	queueIndex int // -1 when absent from the dirty queue
+	liveIndex  int // index in the graph's compact registry
 	running    bool
 }
+
+// ObserverTask runs work owned by an observer. Stateful callers can pass
+// their existing object without allocating a closure per registration.
+type ObserverTask interface{ RunObserver() }
+
+type observerFunc func()
+
+func (fn observerFunc) RunObserver() { fn() }
 
 // ObserverCount returns the number of live observers on the owning goroutine.
 func (g *Graph) ObserverCount() int { return len(g.observers) }
@@ -28,6 +37,10 @@ func (g *Graph) HasDirty() bool { return len(g.dirty) != 0 }
 
 // NewObserver creates an observer. Call Run to establish its dependencies.
 func (g *Graph) NewObserver(depth int, run func()) *Observer {
+	return g.NewTaskObserver(depth, observerFunc(run))
+}
+
+func (g *Graph) NewTaskObserver(depth int, run ObserverTask) *Observer {
 	o := new(Observer)
 	g.initObserver(o, depth, run)
 	return o
@@ -35,12 +48,16 @@ func (g *Graph) NewObserver(depth int, run func()) *Observer {
 
 // InitObserver initializes caller-owned, zero-value observer storage.
 func (g *Graph) InitObserver(o *Observer, depth int, run func()) {
-	g.initObserver(o, depth, run)
+	g.initObserver(o, depth, observerFunc(run))
 }
 
 // Reuse initializes a disposed observer for a new lifetime. The caller must
 // have released all references to its previous registration and dirty batch.
 func (o *Observer) Reuse(depth int, run func()) {
+	o.ReuseTask(depth, observerFunc(run))
+}
+
+func (o *Observer) ReuseTask(depth int, run ObserverTask) {
 	o.graph.initObserver(o, depth, run)
 }
 
@@ -50,7 +67,7 @@ func DisposedObserver() *Observer { return &disposedObserver }
 
 var disposedObserver = Observer{node: node{disposed: true}}
 
-func (g *Graph) initObserver(o *Observer, depth int, run func()) {
+func (g *Graph) initObserver(o *Observer, depth int, run ObserverTask) {
 	*o = Observer{graph: g, run: run, depth: depth, seq: g.nextSeq, queueIndex: -1}
 	if g.Closed() {
 		o.disposed = true
@@ -58,12 +75,12 @@ func (g *Graph) initObserver(o *Observer, depth int, run func()) {
 		return
 	}
 	g.nextSeq++
-	o.onDirty = func() { g.enqueueObserver(o) }
-	if g.observers == nil {
-		g.observers = make(map[*Observer]struct{})
-	}
-	g.observers[o] = struct{}{}
+	o.onDirty = o
+	o.liveIndex = len(g.observers)
+	g.observers = append(g.observers, o)
 }
+
+func (o *Observer) dirty() { o.graph.enqueueObserver(o) }
 
 // Run executes the callback and refreshes its dependencies.
 func (o *Observer) Run() {
@@ -73,7 +90,9 @@ func (o *Observer) Run() {
 	o.graph.removeQueued(o)
 	o.running = true
 	defer func() { o.running = false }()
-	o.graph.withObserver(&o.node, o.run)
+	token := o.graph.beginRun(&o.node)
+	defer o.graph.endRun(&o.node, token)
+	o.run.RunObserver()
 }
 
 // TrackMore attributes deferred reads to an observer's current run.
@@ -119,7 +138,12 @@ func (o *Observer) Dispose() {
 	g := o.graph
 	g.removeQueued(o)
 	g.dispose(&o.node)
-	delete(g.observers, o)
+	last := len(g.observers) - 1
+	moved := g.observers[last]
+	g.observers[o.liveIndex] = moved
+	moved.liveIndex = o.liveIndex
+	g.observers[last] = nil
+	g.observers = g.observers[:last]
 	o.onDirty = nil
 	o.run = nil
 }

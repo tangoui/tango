@@ -7,17 +7,15 @@ import "github.com/tangoui/tango/ui/internal/flexbox"
 // each build still resets the per-build widget fields.
 func (c *Context) beginNodeReuse() {
 	s := c.rs
-	if s.nodes == nil {
-		s.nodes = map[ID]*node{}
-		s.nextNodes = map[ID]*node{}
-		return
-	}
 	clear(s.nodes)
 	s.nodes, s.nextNodes = s.nextNodes, s.nodes
 }
 func (c *Context) finishNodeReuse() {}
 func (c *Context) takeNode(id ID) *node {
 	s := c.rs
+	if s.nextNodes == nil {
+		s.nextNodes = make(map[ID]*node, len(s.nodes))
+	}
 	if n := s.nodes[id]; n != nil {
 		delete(s.nodes, id)
 		s.nextNodes[id] = n

@@ -18,7 +18,7 @@ func TestLayoutNodeMovesFromParentScopeToClosure(t *testing.T) {
 	d.Frame()
 	c := r.c
 	parent := c.rootScope
-	parent.nodes[child.id] = child
+	parent.nodes = map[ID]*node{child.id: child}
 	c.rs = &rscope{parent: parent, closure: true, nextNodes: make(map[ID]*node)}
 	got := c.takeNode(child.id)
 	c.rs = parent

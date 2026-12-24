@@ -12,6 +12,7 @@ import (
 )
 
 type rscope struct {
+	context          *Context
 	obs              *reactive.Observer
 	parent           *rscope
 	kids             []*rscope
@@ -134,21 +135,19 @@ func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
 	}
 	s := parent.kidByID[id]
 	if s == nil {
-		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1}
-		run := func() { c.runScope(s) }
+		s = &rscope{context: c, parent: parent, ns: id, depth: parent.depth + 1}
 		if n := len(c.foldedBuffers); n != 0 {
 			spare := c.foldedBuffers[n-1]
 			c.foldedBuffers[n-1] = foldedClosureBuffers{}
 			c.foldedBuffers = c.foldedBuffers[:n-1]
 			s.obs, s.slot, s.counters = spare.obs, spare.slot, spare.counters
 			s.nodes, s.nextNodes, s.tops = spare.nodes, spare.nextNodes, spare.tops
-			s.obs.Reuse(s.depth, run)
+			s.obs.ReuseTask(s.depth, s)
 		} else {
 			if stats != nil {
 				stats.newObserver++
 			}
-			s.counters = make(map[ID]int)
-			s.obs = c.graph.NewObserver(s.depth, run)
+			s.obs = c.graph.NewTaskObserver(s.depth, s)
 		}
 		if parent.kidByID == nil {
 			parent.kidByID = make(map[ID]*rscope)
@@ -157,6 +156,8 @@ func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
 	}
 	return s
 }
+
+func (s *rscope) RunObserver() { s.context.runScope(s) }
 
 func (c *Context) mountScope(s *rscope, entry scopeEntry) {
 	stats := c.scopeMountStats
@@ -458,6 +459,7 @@ func (s *rscope) dispose(c *Context) {
 	s.tops, s.scratch = nil, nil
 	s.log.entries = nil
 	s.host, s.slot, s.body = nil, nil, nil
+	s.context = nil
 }
 
 func (s *rscope) canFoldClosure() bool {
@@ -472,6 +474,9 @@ func (s *rscope) canFoldClosure() bool {
 
 func (c *Context) foldClosure(s *rscope, firstRun bool) {
 	parent := s.parent
+	if len(s.nextNodes) != 0 && parent.nextNodes == nil {
+		parent.nextNodes = make(map[ID]*node, len(s.nextNodes))
+	}
 	for id, n := range s.nextNodes {
 		n.rs = parent
 		parent.nextNodes[id] = n
