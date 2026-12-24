@@ -88,6 +88,7 @@ type Runner struct {
 	queue            []input.Event
 	list             paint.List
 	paintBuffer      paintListBuffer
+	leafPaintOps     []paint.Op
 	presentCallbacks []func(bool)
 	videoTexture     bool
 	lastCur          input.Cursor
@@ -487,7 +488,8 @@ func (r *Runner) Frame() error {
 	c.announce = c.announce[:0]
 	c.beginDamage()
 	c.updateEdges() // window_edges.go
-	inferDamage = inferDamage || len(r.queue) != 0
+	hadInput := len(r.queue) != 0
+	inferDamage = inferDamage || hadInput
 	had := r.processEvents()
 	inferDamage = inferDamage || had
 	buildAt := wintrace.Stamp()
@@ -567,7 +569,9 @@ func (r *Runner) Frame() error {
 		c.escClaim.next = c.escClaim.cur
 		c.backNext = c.backClaimed
 	}
-	c.mergeScopeSchedules()
+	if built || scheduled || animatingAtStart || !oldWake.IsZero() {
+		c.mergeScopeSchedules()
+	}
 	if oldScale != r.uiScale {
 		// Queued events target the last painted frame. Reproject the
 		// retained pointer for the new frame, even if it did not move.
@@ -584,44 +588,58 @@ func (r *Runner) Frame() error {
 	}()
 	r.videoTexture = false
 	layoutAt := wintrace.Stamp()
-	layoutNS, listNS := r.layoutAndPaintRounds(&rounds)
-	r.preparePaintShadow()
-	listDone := wintrace.Stamp()
-	if traceBuild {
-		r.tracedBuild = true
-		startuptrace.End(buildStart, "ui.first_build")
-	}
-	if r.videoTexture {
-		// Opt into paint fingerprints even when the only animation is
-		// a new video generation. An empty hint permits a no-damage frame.
-		r.list.Add(paint.Damage{})
-		c.fp.frameFlags |= damageHints
-	}
 	r.renderSize = c.size
 	if r.uiScale != 1 {
 		r.renderSize.W = renderExtent(windowSize.W*deviceScale, r.renderScale)
 		r.renderSize.H = renderExtent(windowSize.H*deviceScale, r.renderScale)
 	}
-	r.measurePaintWork(true)
-	r.recordAnimationLayers()
-	r.damageScrollLayers()
 	retainer, canRetain := r.renderer.(interface {
 		RetainDamageFreeFrame(geom.Size, float32, color.NRGBA) bool
 	})
-	dirty := r.collectDamage(r.renderScale, inferDamage || canRetain)
-	if c.fullPaint {
-		r.paintBuffer.ops = r.list.Ops
-	} else if c.repaintAll {
-		r.paintBuffer.ops, r.paintBuffer.work = r.list.Ops, r.paintBuffer.ops
+	var layoutNS, listNS int64
+	listDone := layoutAt
+	var dirty []image.Rectangle
+	if !hadInput && !scheduled && !animatingAtStart && !traceBuild && sigPending &&
+		oldSafe == c.safe.cur && oldKeyboard == c.kb.cur && oldSize == c.size &&
+		r.tryPaintLeaf() {
+		r.finishPurityFrame(rounds)
+		if built {
+			r.expireFrameState()
+		}
+		dirty = r.lastDirty
+		listDone = wintrace.Stamp()
 	} else {
-		r.paintBuffer.ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
-		r.list.Ops = r.paintBuffer.ops
+		layoutNS, listNS = r.layoutAndPaintRounds(&rounds)
+		r.preparePaintShadow()
+		listDone = wintrace.Stamp()
+		if traceBuild {
+			r.tracedBuild = true
+			startuptrace.End(buildStart, "ui.first_build")
+		}
+		if r.videoTexture {
+			// Opt into paint fingerprints even when the only animation is
+			// a new video generation. An empty hint permits a no-damage frame.
+			r.list.Add(paint.Damage{})
+			c.fp.frameFlags |= damageHints
+		}
+		r.measurePaintWork(true)
+		r.recordAnimationLayers()
+		r.damageScrollLayers()
+		dirty = r.collectDamage(r.renderScale, inferDamage || canRetain)
+		if c.fullPaint {
+			r.paintBuffer.ops = r.list.Ops
+		} else if c.repaintAll {
+			r.paintBuffer.ops, r.paintBuffer.work = r.list.Ops, r.paintBuffer.ops
+		} else {
+			r.paintBuffer.ops = r.paintBuffer.commit(r.list.Ops, c.paintSubtrees.kept)
+			r.list.Ops = r.paintBuffer.ops
+		}
+		r.measurePaintWork(false)
+		r.checkPaintShadow(dirty)
+		r.publishScrollLayers()
+		r.lastDirty = dirty
+		r.afterFrame()
 	}
-	r.measurePaintWork(false)
-	r.checkPaintShadow(dirty)
-	r.publishScrollLayers()
-	r.lastDirty = dirty
-	r.afterFrame()
 	if a11yOn {
 		r.reportA11y(host)
 	}
@@ -1580,6 +1598,18 @@ func (r *Runner) afterFrame() {
 	r.sendShortcutCapture()
 	r.sendTextInput() // textstate.go
 	r.checkKeyboard() // keyboard.go
+	r.expireFrameState()
+	if r.Animating() {
+		r.schedPending.Store(true)
+		r.win.InvalidateAt(c.now.Add(16 * time.Millisecond))
+	} else if !c.wakeAt.IsZero() {
+		r.schedPending.Store(true)
+		r.win.InvalidateAt(c.wakeAt)
+	}
+}
+
+func (r *Runner) expireFrameState() {
+	c := r.c
 	// GC retained state.
 	for k, s := range c.states {
 		if scopeStateExpired(c.pass, s.seen, s.owner, s.seenRun) {
@@ -1593,13 +1623,6 @@ func (r *Runner) afterFrame() {
 		if scopeStateExpired(c.pass, a.seen, a.owner, a.seenRun) {
 			delete(c.anims, k)
 		}
-	}
-	if r.Animating() {
-		r.schedPending.Store(true)
-		r.win.InvalidateAt(c.now.Add(16 * time.Millisecond))
-	} else if !c.wakeAt.IsZero() {
-		r.schedPending.Store(true)
-		r.win.InvalidateAt(c.wakeAt)
 	}
 }
 

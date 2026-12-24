@@ -36,7 +36,14 @@ func (c *Context) prepareMeasure(n *node, old layoutTouch) {
 			c.disposeLayoutMeasurement(n)
 		}
 		if !c.inFullLayoutFrame {
-			n.ln.MarkDirty()
+			changed := true
+			if n.labelWidget != nil && old.measured && measured && old.env == n.env &&
+				n.paint != nil && appendOnlyPainter(n.paint, labelPaintCode) {
+				c.withEnv(n.env, func() { changed = n.ln.MeasuredSizeChanged() })
+			}
+			if changed {
+				n.ln.MarkDirty()
+			}
 		}
 	}
 	if measured {
