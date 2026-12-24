@@ -300,6 +300,9 @@ func TestCTMonoASCIIFallsBackOnContextualGSUB(t *testing.T) {
 		if c.stats.fast != 0 {
 			t.Errorf("family %q: ASCII cmap route bypassed contextual GSUB", name)
 		}
+		if fast := asciiTextLayout(line, runs[0].Style, Options{NoWrap: true}); fast != nil {
+			t.Errorf("family %q: short ASCII path bypassed contextual GSUB", name)
+		}
 		sameLayout(t, line, got, general)
 	}
 }
