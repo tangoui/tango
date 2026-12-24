@@ -141,13 +141,33 @@ func (c *Context) preparePaint(n *node, touch layoutTouch) {
 	if c.fullPaint {
 		return
 	}
-	c.resolvePaintKey(n)
-	if !c.inFullLayoutFrame && touch.rebuilt && (n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
+	changed := c.resolvePaintKey(n)
+	if !c.inFullLayoutFrame && touch.rebuilt && (changed || n.paintKey == nil || !reactiveEqual(touch.paintKey, n.paintKey) || touch.paintEnv != n.env) {
 		c.markPaintDirty(n)
 	}
 }
 
-func (c *Context) resolvePaintKey(n *node) {
+func (c *Context) resolvePaintKey(n *node) bool {
+	if _, ok := n.paintKey.(retainedLabelKey); ok {
+		label := n.labelWidget
+		var inputs labelPaintKey
+		var valid bool
+		if n.env != nil && n.env != c.env {
+			prev, th := c.enterEnv(n.env)
+			inputs, valid = label.labelPaintInputs()
+			c.leaveEnv(prev, th)
+		} else {
+			inputs, valid = label.labelPaintInputs()
+		}
+		if !valid {
+			n.paintKey = nil
+			label.paintMemo = labelPaintKey{}
+			return true
+		}
+		changed := inputs != label.paintMemo
+		label.paintMemo = inputs
+		return changed
+	}
 	if key, ok := n.paintKey.(paintKeySource); ok {
 		if n.env != nil && n.env != c.env {
 			prev, th := c.enterEnv(n.env)
@@ -157,6 +177,7 @@ func (c *Context) resolvePaintKey(n *node) {
 			n.paintKey = key.paintInputs()
 		}
 	}
+	return false
 }
 
 func (c *Context) updatePaintGeometry(n *node, rect, clip geom.Rect, layer int) {
@@ -249,14 +270,12 @@ func (c *Context) runPaint(n *node, list *paint.List, r, vis geom.Rect) {
 	if c.shadowPainter(n, list, r, vis, false) {
 		return
 	}
-	if c.paintSubtrees.omitted != 0 && n.paintKey == nil && (n.paintClipped != nil || !appendOnlyPainter(n.paint, boxPaintCode)) {
+	if c.paintSubtrees.omitted != 0 && n.paintKey == nil && (n.paintClipped != nil || n.labelPainter() != nil || !appendOnlyPainter(n.paint, boxPaintCode)) {
 		c.materializePaintPrefix(list)
 	}
 	c.beginNodePaint(n)
 	c.painting = n
-	if n.paint != nil {
-		n.paint(list, r)
-	}
+	n.paintSelf(list, r)
 	if n.paintClipped != nil {
 		n.paintClipped(list, r, vis)
 	}

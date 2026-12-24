@@ -39,7 +39,7 @@ func (r *Runner) tryPaintLeaf() bool {
 		return false
 	}
 	n := c.paintMarked[0]
-	if len(n.kids) != 0 || n.paint == nil || n.paintClipped != nil || n.over != nil ||
+	if len(n.kids) != 0 || n.paintClipped != nil || n.over != nil ||
 		n.hit || n.focus || n.ptr != 0 || n.clip || n.opacity != 0 || n.scroll != nil ||
 		n.xf != nil || n.paintOffset() != nil || c.paintDeps[n] != nil ||
 		!leafPainter(n) {
@@ -55,7 +55,7 @@ func (r *Runner) tryPaintLeaf() bool {
 
 	leaf := r.list
 	leaf.Ops = r.leafPaintOps[:0]
-	c.withEnv(n.env, func() { n.paint(&leaf, n.paintGeometry().rect) })
+	c.withEnv(n.env, func() { n.paintSelf(&leaf, n.paintGeometry().rect) })
 	r.leafPaintOps = leaf.Ops
 	defer clear(leaf.Ops)
 	if len(leaf.Ops) != int(old.a1-old.a0) {
@@ -135,7 +135,7 @@ func (c *Context) linkLeafPaintTouches() bool {
 }
 
 func leafPainter(n *node) bool {
-	return n.paint != nil && (appendOnlyPainter(n.paint, labelPaintCode) || appendOnlyPainter(n.paint, boxPaintCode))
+	return n.labelPainter() != nil || n.paint != nil && appendOnlyPainter(n.paint, boxPaintCode)
 }
 
 // leafInkBounds is limited to the commands a plain label or box emits.

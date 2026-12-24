@@ -201,9 +201,7 @@ func (c *Context) shadowPainter(n *node, list *paint.List, r, vis geom.Rect, ove
 			label.lay = nil
 			defer func() { label.lay, label.layKey = layout, key }()
 		}
-		if n.paint != nil {
-			n.paint(list, r)
-		}
+		n.paintSelf(list, r)
 		if n.paintClipped != nil {
 			n.paintClipped(list, r, vis)
 		}
@@ -215,9 +213,7 @@ func (c *Context) shadowPainter(n *node, list *paint.List, r, vis geom.Rect, ove
 			if over {
 				n.over(list, r)
 			} else {
-				if n.paint != nil {
-					n.paint(list, r)
-				}
+				n.paintSelf(list, r)
 				if n.paintClipped != nil {
 					n.paintClipped(list, r, vis)
 				}

@@ -91,11 +91,13 @@ func bindText(c *Context, site propertyBindingSite, value func() string) *Label 
 		n := label.n
 		label.s, n.label = next, next
 		if !initial {
-			n.measureKey = label.layoutKey()
+			if _, ok := n.measureKey.(retainedLabelKey); ok {
+				label.measureMemo = label.measureInputs()
+			}
 			if n.ln.MeasuredSizeChanged() {
 				n.ln.MarkDirty()
 			}
-			n.paintKey = label.paintInputs()
+			c.resolvePaintKey(n)
 			c.markPaintDirty(n)
 		}
 	})
@@ -111,7 +113,7 @@ func (t *Label) ColorOf(value func() theme.Color) *Label {
 		}
 		t.col, t.colSet = next, true
 		if !initial {
-			t.n.paintKey = t.paintInputs()
+			t.c.resolvePaintKey(t.n)
 			t.c.markPaintDirty(t.n)
 		}
 	})

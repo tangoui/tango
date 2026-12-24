@@ -35,7 +35,7 @@ func (c *Context) deferScrollRow(parent *node, child *flexbox.Node) bool {
 	row, ok := child.Ref.(*node)
 	if !ok || row.layoutRequired || child.Height <= 0 || child.Rect.W <= 0 ||
 		child.Rect.H <= 0 || child.Grow != 0 || child.Dir != layout.Row || child.Absolute ||
-		child.Measure != nil || child.ScrollX || child.ScrollY {
+		child.Measured() || child.ScrollX || child.ScrollY {
 		return false
 	}
 	top := float32(sc.scroll.off.Y-sc.scroll.base.Y) - parent.ln.Rect.Y
@@ -75,11 +75,11 @@ func deferredPlainTree(n *node) bool {
 		n.ln.ScrollX || n.ln.ScrollY {
 		return false
 	}
-	if n.labelWidget != nil && n.labelWidget.n == n && n.ln.Measure != nil {
-		if len(n.kids) != 0 || !appendOnlyPainter(n.paint, labelPaintCode) {
+	if n.labelPainter() != nil && n.ln.DirectMeasure {
+		if len(n.kids) != 0 {
 			return false
 		}
-	} else if n.boxWidget == nil || n.ln.Measure != nil || !appendOnlyPainter(n.paint, boxPaintCode) {
+	} else if n.boxWidget == nil || n.ln.Measured() || !appendOnlyPainter(n.paint, boxPaintCode) {
 		return false
 	}
 	for _, k := range n.kids {

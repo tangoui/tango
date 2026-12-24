@@ -58,6 +58,7 @@ type Node struct {
 	dirtySelf, dirtyDesc   bool
 	arranged, memoOverflow bool
 	arrangedSinceCheck     bool
+	DirectMeasure          bool // use the measurement receiver in Ref
 	deferred               bool
 	lastSize               geom.Size
 
@@ -68,6 +69,19 @@ type Node struct {
 	memoMore  *[4]memoEntry
 	nmemo     int32
 	parentGen uint32
+}
+
+type layoutMeasurer interface {
+	MeasureLayout(maxW, maxH float32) geom.Size
+}
+
+func (n *Node) Measured() bool { return n.DirectMeasure || n.Measure != nil }
+
+func (n *Node) MeasureContent(maxW, maxH float32) geom.Size {
+	if n.DirectMeasure {
+		return n.Ref.(layoutMeasurer).MeasureLayout(maxW, maxH)
+	}
+	return n.Measure(maxW, maxH)
 }
 
 type memoEntry struct {
@@ -216,8 +230,8 @@ func (g pass) measureUncached(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 	innerW := max(0, availW-s.Padding.Horizontal())
 	innerH := max(0, availH-s.Padding.Vertical())
 	var content geom.Size
-	if n.Measure != nil && len(n.Children) == 0 {
-		content = n.Measure(innerW, innerH)
+	if n.Measured() && len(n.Children) == 0 {
+		content = n.MeasureContent(innerW, innerH)
 	} else {
 		if s.ScrollX {
 			innerW = geom.Inf
@@ -279,8 +293,8 @@ func (g pass) arrange(n *Node, w, h float32) {
 	var c geom.Size
 	if len(n.Children) > 0 {
 		c = g.flex(n, innerW, innerH, defW, defH, true)
-	} else if n.Measure != nil && (s.ScrollX || s.ScrollY) {
-		c = n.Measure(innerW, innerH)
+	} else if n.Measured() && (s.ScrollX || s.ScrollY) {
+		c = n.MeasureContent(innerW, innerH)
 	}
 	n.Content = geom.Size{W: c.W + s.Padding.Horizontal(), H: c.H + s.Padding.Vertical()}
 	if !s.ScrollX {

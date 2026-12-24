@@ -43,6 +43,8 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 	fn, phase := n.paint, 0
 	if over {
 		fn, phase = n.over, 1
+	} else if label := n.labelPainter(); label != nil {
+		fn = label.paint
 	}
 	if fn == nil {
 		return

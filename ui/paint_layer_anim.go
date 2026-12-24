@@ -23,7 +23,7 @@ type animationLayerState struct {
 func (c *Context) priorAnimationPaint(n *node, rect, clip geom.Rect, old paintGeometry, dirty bool) (fpNode, bool) {
 	r := c.runner
 	if r == nil || c.inFullLayoutFrame || dirty || !old.valid || n.scroll != nil ||
-		n.paintClipped != nil || !n.translationInvariantPaint && !appendOnlyPainter(n.paint, boxPaintCode) ||
+		n.paintClipped != nil || !n.translationInvariantPaint && (n.labelPainter() != nil || !appendOnlyPainter(n.paint, boxPaintCode)) ||
 		!appendOnlyPainter(n.over, scrollPaintCode) || c.paintVisualChanged(n) ||
 		old.rect != rect || old.clip.Intersect(rect) != rect || clip.Intersect(rect) != rect {
 		return fpNode{}, false

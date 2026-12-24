@@ -48,11 +48,11 @@ func (c *Context) resetNode(n *node) {
 			touch.styleIndex = len(c.layoutTouchStyles)
 		}
 		if !c.inFullLayoutFrame || len(c.layoutMeasures) != 0 {
-			touch.env, touch.key, touch.measured = n.env, n.measureKey, n.ln.Measure != nil
+			touch.env, touch.key, touch.measured = n.env, n.measureKey, n.ln.Measured()
 		}
 	}
 	ln := n.ln
-	ln.Style, ln.Measure = flexbox.Style{}, nil
+	ln.Style, ln.Measure, ln.DirectMeasure = flexbox.Style{}, nil, false
 	clear(n.slots)
 	*n = node{
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,

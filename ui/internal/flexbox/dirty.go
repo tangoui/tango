@@ -80,7 +80,7 @@ func (n *Node) InvalidateStyleChange(old *Style) {
 		}
 		// A leaf callback may read its own style, even fields that
 		// otherwise only participate in its parent's layout.
-		if n.Measure != nil && len(n.Children) == 0 {
+		if n.Measured() && len(n.Children) == 0 {
 			n.MarkDirty()
 		}
 	}

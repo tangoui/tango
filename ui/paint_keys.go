@@ -9,24 +9,26 @@ import (
 	"github.com/tangoui/tango/ui/theme"
 )
 
-func (t *Label) paintInputs() any {
+type labelPaintKey struct {
+	measure                                    labelMeasureKey
+	color                                      theme.Color
+	stroke                                     paint.TextStroke
+	shadows                                    [4]paint.TextShadow
+	shadowCount                                int
+	align                                      TextAlign
+	under, strike, mark, customColor, disabled bool
+}
+
+func (t *Label) labelPaintInputs() (labelPaintKey, bool) {
 	var shadows [4]paint.TextShadow
 	if len(t.shadows) > len(shadows) {
-		return nil
+		return labelPaintKey{}, false
 	}
 	copy(shadows[:], t.shadows)
-	return struct {
-		measure                                    labelMeasureKey
-		color                                      theme.Color
-		stroke                                     paint.TextStroke
-		shadows                                    [4]paint.TextShadow
-		shadowCount                                int
-		align                                      TextAlign
-		under, strike, mark, customColor, disabled bool
-	}{
+	return labelPaintKey{
 		t.measureInputs(), t.color(), t.stroke, shadows, len(t.shadows),
 		t.align, t.under, t.strike, t.mark, t.colSet, t.disabled || t.n.disabled,
-	}
+	}, true
 }
 
 func (w *IconW) paintInputs() any {

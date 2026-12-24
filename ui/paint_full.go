@@ -72,7 +72,7 @@ func (r *Runner) chooseFullPaint() bool {
 	for _, touch := range c.layoutTouchInputs {
 		n := touch.node
 		if touch.rebuilt && n.paintKey == nil && n.boxWidget == nil &&
-			(n.paint != nil || n.paintClipped != nil || n.over != nil) {
+			(n.paint != nil || n.labelPainter() != nil || n.paintClipped != nil || n.over != nil) {
 			dirty++
 		}
 	}
@@ -145,9 +145,7 @@ func (c *Context) paintFullNode(l *paint.List, n *node, ox, oy float32, clip geo
 	if n.opacity > 0 {
 		l.Opacity(n.opacity)
 	}
-	if n.paint != nil {
-		n.paint(l, r)
-	}
+	n.paintSelf(l, r)
 	if n.paintClipped != nil {
 		n.paintClipped(l, r, vis)
 	}

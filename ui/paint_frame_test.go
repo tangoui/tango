@@ -38,6 +38,9 @@ func buildPaintFrameBlock(c *Context, inputs paintFrameInput) {
 					}
 					count := func(n *node) {
 						painter := n.paint
+						if label := n.labelPainter(); label != nil {
+							painter = label.paint
+						}
 						n.paint = func(list *paint.List, rect geom.Rect) {
 							(*inputs.calls)++
 							painter(list, rect)

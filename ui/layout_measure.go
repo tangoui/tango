@@ -20,7 +20,20 @@ type layoutMeasureDeps struct {
 }
 
 func (c *Context) prepareMeasure(n *node, old layoutTouch) {
-	if key, ok := n.measureKey.(layoutKeySource); ok {
+	changed := false
+	if _, ok := n.measureKey.(retainedLabelKey); ok {
+		label := n.labelWidget
+		var inputs labelMeasureKey
+		if n.env != nil && n.env != c.env {
+			prev, th := c.enterEnv(n.env)
+			inputs = label.measureInputs()
+			c.leaveEnv(prev, th)
+		} else {
+			inputs = label.measureInputs()
+		}
+		changed = inputs != label.measureMemo
+		label.measureMemo = inputs
+	} else if key, ok := n.measureKey.(layoutKeySource); ok {
 		if n.env != nil && n.env != c.env {
 			prev, th := c.enterEnv(n.env)
 			n.measureKey = key.layoutKey()
@@ -29,24 +42,23 @@ func (c *Context) prepareMeasure(n *node, old layoutTouch) {
 			n.measureKey = key.layoutKey()
 		}
 	}
-	measured := n.ln.Measure != nil
+	measured := n.ln.Measured()
 	if old.rebuilt && (measured || old.measured) &&
-		(measured != old.measured || n.env != old.env || n.measureKey == nil || old.key != n.measureKey) {
+		(measured != old.measured || n.env != old.env || changed || n.measureKey == nil || old.key != n.measureKey) {
 		if len(c.layoutMeasures) != 0 {
 			c.disposeLayoutMeasurement(n)
 		}
 		if !c.inFullLayoutFrame {
-			changed := true
-			if n.labelWidget != nil && old.measured && measured && old.env == n.env &&
-				n.paint != nil && appendOnlyPainter(n.paint, labelPaintCode) {
-				c.withEnv(n.env, func() { changed = n.ln.MeasuredSizeChanged() })
+			resized := true
+			if n.labelPainter() != nil && old.measured && measured && old.env == n.env {
+				c.withEnv(n.env, func() { resized = n.ln.MeasuredSizeChanged() })
 			}
-			if changed {
+			if resized {
 				n.ln.MarkDirty()
 			}
 		}
 	}
-	if measured {
+	if n.ln.Measure != nil {
 		c.wrapNodeMeasure(n)
 	}
 }

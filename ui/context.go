@@ -66,6 +66,7 @@ type node struct {
 	rs                        *rscope
 	slots                     []*scopeSlot
 	paint                     PaintFunc
+	paintLabel                bool
 	translationInvariantPaint bool
 	cold                      *nodeCold
 
@@ -496,7 +497,14 @@ func Key(c *Context, key any, fn func()) {
 
 func keyString(c *Context, key string, fn func()) {
 	old, oldHost := c.scope, c.keyHost
-	c.scope, c.keyHost = hashID(old, "key", key), c.cur
+	var h maphash.Hash
+	h.SetSeed(seed)
+	writeIDPart(&h, uint64(old))
+	h.WriteString("key")
+	h.WriteByte(0)
+	h.WriteString(key)
+	h.WriteByte(0)
+	c.scope, c.keyHost = ID(h.Sum64()), c.cur
 	defer func() { c.scope, c.keyHost = old, oldHost }()
 	fn()
 }

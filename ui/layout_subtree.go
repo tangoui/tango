@@ -62,7 +62,7 @@ type layoutSubtree struct {
 }
 
 func cloneLayoutTree(n *flexbox.Node) *flexbox.Node {
-	copy := &flexbox.Node{Style: n.Style, Measure: n.Measure, Ref: n.Ref}
+	copy := &flexbox.Node{Style: n.Style, Measure: n.Measure, DirectMeasure: n.DirectMeasure, Ref: n.Ref}
 	if len(n.Children) != 0 {
 		copy.Children = make([]*flexbox.Node, len(n.Children))
 		for i, child := range n.Children {
@@ -91,7 +91,7 @@ func (c *Context) measureSubtree(host, root *node, w, h float32, fw, fh bool) ge
 
 func (c *Context) syncLayoutSubtrees() {
 	for host, cache := range c.layoutSubtrees {
-		if host.ln.Parent() == nil || host.ln.Measure == nil {
+		if host.ln.Parent() == nil || !host.ln.Measured() {
 			delete(c.layoutSubtrees, host)
 			continue
 		}

@@ -105,7 +105,7 @@ func (r *Runner) coverageScrollTargets() []corehook.CoverageScrollTarget {
 // a transition on this very frame, and the last sample clears the clock.
 func (c *Context) recordAnimatingPainter(n *node, round bool) {
 	deps := c.paintDeps[n]
-	if deps == nil || !deps.clock || n.paint == nil || !scrollPaintRegistered(n, false, round) {
+	if deps == nil || !deps.clock || (n.paint == nil && n.labelPainter() == nil) || !scrollPaintRegistered(n, false, round) {
 		return
 	}
 	layer := &c.scrollPaint.layers[c.scrollPaint.current]

@@ -54,25 +54,34 @@ const (
 type Label struct {
 	_ [0]func()
 
-	c        *Context
-	n        *node
-	s        string
-	st       text.Style
-	col      theme.Color
-	colSet   bool
-	stroke   paint.TextStroke
-	shadows  []paint.TextShadow
-	opt      text.Options
-	dirSet   bool // opt.Direction set by TextDir (else it follows the scope)
-	align    TextAlign
-	under    bool
-	strike   bool
-	code     bool
-	mark     bool
-	lay      *text.Layout
-	layKey   labelShapeKey
-	disabled bool
+	c *Context
+	n *node
+	labelFields
+	lay         *text.Layout
+	layKey      labelShapeKey
+	measureMemo labelMeasureKey
+	paintMemo   labelPaintKey
 }
+
+type labelFields struct {
+	s            string
+	st           text.Style
+	col          theme.Color
+	colSet       bool
+	stroke       paint.TextStroke
+	shadows      []paint.TextShadow
+	opt          text.Options
+	dirSet       bool // opt.Direction set by TextDir (else it follows the scope)
+	align        TextAlign
+	under        bool
+	strike       bool
+	code         bool
+	mark         bool
+	disabled     bool
+	headingLevel int
+}
+
+type retainedLabelKey struct{}
 
 type labelShapeKey struct {
 	style        text.Style
@@ -99,20 +108,16 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	n := c.add(kind, "")
 	n.label = s
 	t := n.labelWidget
-	var old *text.Layout
-	var oldKey labelShapeKey
-	if t != nil {
-		old, oldKey = t.lay, t.layKey
-	} else {
+	if t == nil {
 		t = c.allocLabel()
+		n.labelWidget = t
 	}
-	*t = Label{c: c, s: s, st: c.style(size, w), lay: old, layKey: oldKey}
-	t.n = n
-	n.labelWidget = t
-	n.ln.Measure = t.measure
-	n.measureKey = t
-	n.paint = t.paint
-	n.paintKey = t
+	t.c, t.n = c, n
+	t.labelFields = labelFields{s: s, st: c.style(size, w)}
+	n.ln.DirectMeasure = true
+	n.measureKey = retainedLabelKey{}
+	n.paintLabel = true
+	n.paintKey = retainedLabelKey{}
 	return t
 }
 
@@ -129,8 +134,8 @@ func Title(c *Context, s string, level int) *Label {
 	size := c.Theme.Heading[level-1]
 	t := newLabel(c, "title", s, size, text.Weight(c.Theme.FontWeightStrong))
 	t.n.setRole(a11y.RoleHeading)
-	lv := level
-	t.n.fill(semFunc(func(s *a11y.Node) { s.Level = lv }))
+	t.headingLevel = level
+	t.n.fill(t)
 	t.st.LineHeight = headingLineHeight(size)
 	t.col, t.colSet = c.Theme.TextHeading, true
 	return t
@@ -192,7 +197,32 @@ func (t *Label) measureInputs() labelMeasureKey {
 	return labelMeasureKey{text: t.s, style: t.st, options: t.opts(0), code: t.code}
 }
 
-func (t *Label) layoutKey() any { return t.measureInputs() }
+func (t *Label) semantics(s *a11y.Node) { s.Level = t.headingLevel }
+
+// MeasureLayout implements the direct leaf measurement used by flexbox.
+func (n *node) MeasureLayout(maxW, maxH float32) geom.Size {
+	c := n.labelWidget.c
+	if n.env != nil && n.env != c.env {
+		prev, th := c.enterEnv(n.env)
+		defer c.leaveEnv(prev, th)
+	}
+	return n.labelWidget.measure(maxW, maxH)
+}
+
+func (n *node) labelPainter() *Label {
+	if n.paintLabel && n.paint == nil {
+		return n.labelWidget
+	}
+	return nil
+}
+
+func (n *node) paintSelf(l *paint.List, r geom.Rect) {
+	if n.paint != nil {
+		n.paint(l, r)
+	} else if n.paintLabel {
+		n.labelWidget.paint(l, r)
+	}
+}
 
 func (t *Label) measure(maxW, maxH float32) geom.Size {
 	w := maxW
@@ -489,6 +519,7 @@ func Link(c *Context, s string) *LinkW {
 	// Ant: inherits 400; Element --el-link-font-weight 500; shadcn
 	// font-medium.
 	t.st.Weight = themeWeight(tk.LinkFontWeight)
+	t.n.ln.DirectMeasure = false
 	t.n.ln.Measure = lw.measure
 	t.n.measureKey = layoutMeasureKey(func() any {
 		key := t.measureInputs()

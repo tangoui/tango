@@ -36,8 +36,8 @@ func TestScrollLayerReusesAuditedLabelPainter(t *testing.T) {
 		}
 		var before, after paint.List
 		rect := geom.R(12, 20, 100, 20)
-		rec.n.paint(&before, rect)
-		rec.n.paint(&after, rect.Offset(0, 20))
+		rec.n.paintSelf(&before, rect)
+		rec.n.paintSelf(&after, rect.Offset(0, 20))
 		if len(before.Ops) != len(after.Ops) {
 			t.Fatal("label translation changed its command count")
 		}
@@ -87,7 +87,7 @@ func TestPaintRegistryTranslation(t *testing.T) {
 			}
 			var base paint.List
 			rect := geom.R(0, 0, 120, 32)
-			n.paint(&base, rect)
+			n.paintSelf(&base, rect)
 			if len(base.Ops) == 0 {
 				t.Fatal("empty widget")
 			}
@@ -95,7 +95,7 @@ func TestPaintRegistryTranslation(t *testing.T) {
 			for _, frac := range []float32{0, .5} {
 				dx, dy := float32(1+rng.IntN(32))+frac, float32(1+rng.IntN(32))+frac
 				var moved paint.List
-				n.paint(&moved, rect.Offset(dx, dy))
+				n.paintSelf(&moved, rect.Offset(dx, dy))
 				if len(base.Ops) != len(moved.Ops) {
 					t.Fatal("command count changed")
 				}

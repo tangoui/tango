@@ -115,6 +115,14 @@ func (t *Label) addSuffix(kind string) (*typoState, Interaction) {
 		return st, c.interact(t.n, false, input.CursorDefault)
 	}
 	measure, pnt := t.n.ln.Measure, t.n.paint
+	if t.n.ln.DirectMeasure {
+		measure = t.measure
+	}
+	if t.n.labelPainter() != nil {
+		pnt = t.paint
+	}
+	t.n.ln.DirectMeasure = false
+	t.n.paintLabel = false
 	// The suffix painter uses live pointer coordinates and stores the
 	// positions of its action buttons for the next build.
 	t.n.paintKey = nil
@@ -298,7 +306,9 @@ func (t *Label) Editable(val *Signal[string]) *Label {
 	if st.editing {
 		// Turn the label node into a container hosting the editor.
 		t.n.ln.Measure = nil
+		t.n.ln.DirectMeasure = false
 		t.n.paint = nil
+		t.n.paintLabel = false
 		st.edited = false
 		c.body(t.n, func() {
 			in := draftInput(c, &st.draft).Width(max(240, text.Width(st.draft, t.st)+48)).A11yLabel(c.Locale().Edit)
@@ -371,6 +381,7 @@ func (t *Label) Expandable(open *Signal[bool]) *Label {
 	linkSt := t.st
 	full := func(w float32) *text.Layout { return text.Shape(t.s, t.st, c.textOpts(text.Options{MaxWidth: w})) }
 	lw := text.Width(expand, linkSt) + 8
+	t.n.ln.DirectMeasure = false
 	t.n.ln.Measure = func(maxW, _ float32) geom.Size {
 		lay := full(maxW)
 		if open.Get(t.c) {

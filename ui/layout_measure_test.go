@@ -139,7 +139,7 @@ func TestWidgetMeasureKeys(t *testing.T) {
 			widths := []float32{7, 25, 100, geom.Inf}
 			want := make([]geom.Size, len(widths))
 			for i, width := range widths {
-				want[i] = n.ln.Measure(width, 33)
+				want[i] = n.ln.MeasureContent(width, 33)
 			}
 			r.build()
 			r.c.linkTouched()
@@ -147,7 +147,7 @@ func TestWidgetMeasureKeys(t *testing.T) {
 				t.Fatalf("equal rebuild changed node or key: reused=%v old=%v new=%v", n == first, key, n.measureKey)
 			}
 			for i, width := range widths {
-				if got := n.ln.Measure(width, 33); got != want[i] {
+				if got := n.ln.MeasureContent(width, 33); got != want[i] {
 					t.Errorf("width %v: equal keys gave %v and %v", width, want[i], got)
 				}
 			}
