@@ -375,15 +375,47 @@ func (p *ProgressW) fillBar(l *paint.List, r geom.Rect, rad geom.Radii, col them
 	l.Fill(r, rad, col)
 }
 
+var progressTailwindEase = cubicBezier(0.4, 0, 0.2, 1)
+
+// visualValues keeps the displayed fill independent of the reported value.
+// The paint clock advances a running transition without rebuilding widgets.
+func (p *ProgressW) visualValues() (percent, success float64) {
+	if p.indeterm || p.c.still() {
+		return p.percent, p.success
+	}
+	duration, ease := 300*time.Millisecond, easeInOutCirc
+	switch p.th.Flavor {
+	case theme.Element: // theme-chalk width and SVG dasharray.
+		duration, ease = 600*time.Millisecond, elementEase
+	case theme.StyleShadcn: // Tailwind transition-all.
+		duration, ease = 150*time.Millisecond, progressTailwindEase
+	case theme.StyleArco: // Progress/style/index.less.
+		duration, ease = 600*time.Millisecond, menuArcoEase
+		if p.kind != "line" {
+			ease = linearEase
+		}
+	default:
+		if p.kind != "line" { // @rc-component/progress Circle/util.js.
+			ease = elementEase
+		}
+	}
+	animate := func(slot string, percent float64) float64 {
+		target := float32(percent)
+		return float64(p.c.anim(p.n.id, slot, target, target, duration, ease))
+	}
+	return animate("fill", p.percent), animate("success", p.success)
+}
+
 func (p *ProgressW) paint(l *paint.List, r geom.Rect) {
 	l.Transform(geom.Translate(r.X, r.Y))
 	defer l.Pop()
 	r.X, r.Y = 0, 0
+	percent, success := p.visualValues()
 	if p.kind == "line" {
-		p.paintLine(l, r)
+		p.paintLine(l, r, percent, success)
 		return
 	}
-	p.paintCircle(l, r)
+	p.paintCircle(l, r, percent, success)
 }
 
 // paintInfo draws the percentage or status icon starting at x (in RTL x is
@@ -447,7 +479,7 @@ func (p *ProgressW) phase(period time.Duration) float32 {
 	return float32(c.now.UnixMilli()%period.Milliseconds()) / float32(period.Milliseconds())
 }
 
-func (p *ProgressW) paintLine(l *paint.List, r geom.Rect) {
+func (p *ProgressW) paintLine(l *paint.List, r geom.Rect, percent, success float64) {
 	tk := p.tk
 	// Geometry is computed left to right and mirrored inside r in RTL, so
 	// the bar fills from the inline start and the info sits at the end.
@@ -494,7 +526,7 @@ func (p *ProgressW) paintLine(l *paint.List, r geom.Rect) {
 	if p.steps > 0 {
 		gap := p.gap()
 		sw := (r.W - info + gap) / float32(p.steps)
-		done := int(math.Round(p.percent / 100 * float64(p.steps)))
+		done := int(math.Round(percent / 100 * float64(p.steps)))
 		for i := 0; i < p.steps; i++ {
 			sr := geom.Rect{X: r.X + float32(i)*sw, Y: y, W: sw - gap, H: h}
 			c := p.trailColor()
@@ -519,11 +551,11 @@ func (p *ProgressW) paintLine(l *paint.List, r geom.Rect) {
 		l.Pop()
 		return
 	}
-	fw := bar.W * float32(p.percent/100)
+	fw := bar.W * float32(percent/100)
 	fill := geom.Rect{X: bar.X, Y: y, W: fw, H: h}
 	p.fillBar(l, mr(fill), rad, col)
-	if p.success > 0 {
-		l.Fill(mr(geom.Rect{X: bar.X, Y: y, W: bar.W * float32(p.success/100), H: h}), rad, tk.SuccessColor)
+	if success > 0 {
+		l.Fill(mr(geom.Rect{X: bar.X, Y: y, W: bar.W * float32(success/100), H: h}), rad, tk.SuccessColor)
 	}
 	if p.striped && fw > 0 {
 		l.Clip(mr(fill), rad)
@@ -570,7 +602,7 @@ func (p *ProgressW) paintLine(l *paint.List, r geom.Rect) {
 	}
 }
 
-func (p *ProgressW) paintCircle(l *paint.List, r geom.Rect) {
+func (p *ProgressW) paintCircle(l *paint.List, r geom.Rect, percent, success float64) {
 	tk := p.tk
 	d := min(r.W, r.H)
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
@@ -588,7 +620,7 @@ func (p *ProgressW) paintCircle(l *paint.List, r geom.Rect) {
 		capS = paint.CapButt
 	}
 	col := p.barColor()
-	p.paintRing(l, cx, cy, rad, sw, start, total, capS, col, d)
+	p.paintRing(l, cx, cy, rad, sw, start, total, capS, col, d, percent, success)
 }
 
 // ringArc returns the start angle and sweep (radians, clockwise from the
@@ -620,7 +652,7 @@ func (p *ProgressW) ringArc() (start, total float64) {
 	return
 }
 
-func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, total float64, capS paint.Cap, col theme.Color, d float32) {
+func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, total float64, capS paint.Cap, col theme.Color, d float32, percent, success float64) {
 	tk := p.tk
 	if p.steps > 0 {
 		gap := 2 * math.Pi / 180 * 2
@@ -628,7 +660,7 @@ func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, tot
 		if p.kind == "circle" {
 			seg = (total - gap*float64(p.steps)) / float64(p.steps)
 		}
-		done := int(math.Round(p.percent / 100 * float64(p.steps)))
+		done := int(math.Round(percent / 100 * float64(p.steps)))
 		a := start + gap/2
 		for i := 0; i < p.steps; i++ {
 			c := p.trailColor()
@@ -640,8 +672,8 @@ func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, tot
 		}
 	} else {
 		l.StrokePath(paint.NewPath().Arc(cx, cy, rad, start, total), paint.StrokeStyle{Width: sw, Cap: capS}, p.trailColor())
-		if p.percent > 0 {
-			arc := paint.NewPath().Arc(cx, cy, rad, start, total*p.percent/100)
+		if percent > 0 {
+			arc := paint.NewPath().Arc(cx, cy, rad, start, total*percent/100)
 			if p.hasGrad {
 				// Conic gradient along the arc. Its seam is moved back by the
 				// cap's angular size so a round start cap keeps the first color.
@@ -650,7 +682,7 @@ func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, tot
 					capA = float64(sw/2) / float64(rad)
 				}
 				a0 := start - capA
-				sweep := total * p.percent / 100
+				sweep := total * percent / 100
 				l.Gradient(paint.Gradient{
 					Kind:  paint.GradientConic,
 					Path:  paint.StrokeToFill(arc, paint.StrokeStyle{Width: sw, Cap: capS}),
@@ -665,8 +697,8 @@ func (p *ProgressW) paintRing(l *paint.List, cx, cy, rad, sw float32, start, tot
 				l.StrokePath(arc, paint.StrokeStyle{Width: sw, Cap: capS}, col)
 			}
 		}
-		if p.success > 0 {
-			l.StrokePath(paint.NewPath().Arc(cx, cy, rad, start, total*p.success/100), paint.StrokeStyle{Width: sw, Cap: capS}, tk.SuccessColor)
+		if success > 0 {
+			l.StrokePath(paint.NewPath().Arc(cx, cy, rad, start, total*success/100), paint.StrokeStyle{Width: sw, Cap: capS}, tk.SuccessColor)
 		}
 	}
 	if !p.showInfo {
