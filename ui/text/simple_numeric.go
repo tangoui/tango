@@ -111,6 +111,10 @@ func (b *numericBuild) probe(p string) bool {
 	return x == want
 }
 
+// numericTableWarmup is how many labels of a style are shaped before its
+// table is built (see numericTableSteps).
+const numericTableWarmup = 64
+
 var numericFaces = map[numericFaceKey]numericFaceValue{}
 
 func clearNumericFaces() { numericFaces = map[numericFaceKey]numericFaceValue{} }

@@ -4,6 +4,7 @@ package text
 
 import (
 	"math"
+	"strconv"
 	"unicode/utf8"
 
 	"github.com/tangoui/tango/ui/paint"
@@ -56,7 +57,48 @@ type asciiLearn struct {
 	baseAdv   [asciiAlphabetLen]float32
 	pairs     [asciiAlphabetLen * asciiAlphabetLen]asciiPairLearn
 	triples   [asciiTripleSlots]asciiTripleLearn
+	digits    map[uint32]*asciiDigits // contexts of one or two digits, by template
+	seeded    bool                    // digits copied from the style's numeric table
 	disabled  bool
+}
+
+// asciiDigits are the contexts of one template, a triple whose one or two
+// digits are abstracted (" DD", "w D"), by the value of its digits: labels
+// that count show most of them, which would crowd out asciiLearn.triples.
+type asciiDigits struct {
+	misses uint8 // up to 2: see learnDigits
+	state  [100]uint8
+}
+
+// asciiTemplatesMax bounds the templates a slot remembers; contexts of
+// further ones stay unknown and take the general path.
+const asciiTemplatesMax = 256
+
+// asciiTemplate abstracts the digits of a triple: the template's key, how
+// many digits it has and their value.
+func asciiTemplate(a, b, c byte) (key uint32, digits, value int) {
+	t := [3]byte{a, b, c}
+	for i, x := range t {
+		if x >= '0' && x <= '9' {
+			value = value*10 + int(x-'0')
+			t[i] = '0'
+			digits++
+		}
+	}
+	return asciiTripleKey(t[0], t[1], t[2]), digits, value
+}
+
+// template returns the slot of a digit template, nil when there is no room.
+func (l *asciiLearn) template(key uint32) *asciiDigits {
+	d := l.digits[key]
+	if d == nil && len(l.digits) < asciiTemplatesMax {
+		if l.digits == nil {
+			l.digits = map[uint32]*asciiDigits{}
+		}
+		d = &asciiDigits{}
+		l.digits[key] = d
+	}
+	return d
 }
 
 var asciiPath asciiPathState
@@ -143,7 +185,14 @@ func asciiTripleSlot(key uint32) int {
 }
 
 func (l *asciiLearn) tripleState(a, b, c byte) uint8 {
-	key := asciiTripleKey(a, b, c)
+	key, digits, value := asciiTemplate(a, b, c)
+	if digits == 1 || digits == 2 {
+		if d := l.digits[key]; d != nil {
+			return d.state[value]
+		}
+		return 0
+	}
+	key = asciiTripleKey(a, b, c)
 	for n, i := 0, asciiTripleSlot(key); n < asciiTripleSlots; n, i = n+1, (i+1)&(asciiTripleSlots-1) {
 		e := &l.triples[i]
 		if e.state == 0 {
@@ -161,7 +210,14 @@ func (l *asciiLearn) setTriple(a, b, c byte) {
 }
 
 func (l *asciiLearn) setTripleState(a, b, c byte, state uint8) {
-	key := asciiTripleKey(a, b, c)
+	key, digits, value := asciiTemplate(a, b, c)
+	if digits == 1 || digits == 2 {
+		if d := l.template(key); d != nil && d.state[value] != 2 {
+			d.state[value] = state
+		}
+		return
+	}
+	key = asciiTripleKey(a, b, c)
 	for n, i := 0, asciiTripleSlot(key); n < asciiTripleSlots; n, i = n+1, (i+1)&(asciiTripleSlots-1) {
 		e := &l.triples[i]
 		if e.state == 0 {
@@ -210,7 +266,7 @@ func (l *asciiLearn) complete(s string, numericReady bool) bool {
 			return false
 		}
 		if i+2 < len(s) && l.tripleState(s[i], s[i+1], s[i+2]) != 1 {
-			if !numericReady || !asciiNumericTriple(s[i], s[i+1], s[i+2]) {
+			if !numericReady || !asciiNumericTriple(s[i], s[i+1], s[i+2]) || l.tripleState(s[i], s[i+1], s[i+2]) == 2 {
 				return false
 			}
 		}
@@ -262,6 +318,7 @@ func asciiLearnLayout(version int, s string, st Style, opt Options, l *Layout) {
 		}
 		return
 	}
+	defer learn.learnDigits(version, f, s, st, lang)
 	needMap := false
 	for i := range s {
 		if learn.glyph[asciiIndex(s[i])] == 0 {
@@ -319,6 +376,117 @@ func asciiLearnLayout(version int, s string, st Style, opt Options, l *Layout) {
 	}
 }
 
+// learnDigits learns the contexts of s that hold digits for every digit at
+// once: labels that count ("Row 41", "12 ms") would otherwise shape each new
+// digit combination. The second miss of a three-rune context whose digits
+// are abstracted (" DD", "w D") shapes one line that joins all its values,
+// 10 or 100 of them. Only contexts the line really holds are learned, those
+// across joins included, and one whose glyphs are not the character map's is
+// left to the labels that show it.
+func (l *asciiLearn) learnDigits(version int, f *asciiFont, s string, st Style, lang string) {
+	for i := 0; i+2 < len(s); i++ {
+		key, digits, _ := asciiTemplate(s[i], s[i+1], s[i+2])
+		if digits == 3 && st.FontFamily == "" && !l.seeded {
+			// Three digits come from the style's numeric table, which
+			// labels of digits alone may never have built.
+			numericTableFor(st.norm(), lang, version)
+		}
+		if digits == 0 || digits == 3 {
+			continue
+		}
+		d := l.template(key)
+		if d == nil || d.misses >= 2 {
+			continue
+		}
+		if d.misses++; d.misses == 2 {
+			l.learnTemplate(f, [3]byte{s[i], s[i+1], s[i+2]}, digits, st, lang)
+		}
+	}
+}
+
+func (l *asciiLearn) learnTemplate(f *asciiFont, t [3]byte, digits int, st Style, lang string) {
+	values := 10
+	if digits == 2 {
+		values = 100
+	}
+	rs := make([]rune, 0, 3*values)
+	for v := range values {
+		next := []byte(strconv.Itoa(values + v))[1:] // v, zero-padded
+		for _, b := range t {
+			if b >= '0' && b <= '9' {
+				b, next = next[0], next[1:]
+			}
+			rs = append(rs, rune(b))
+		}
+	}
+	for d := byte('0'); d <= '9'; d++ {
+		if l.glyph[asciiIndex(d)] == 0 {
+			gids, ok := asciiCMap(f.primary, st.Size, "0123456789")
+			if !ok {
+				return
+			}
+			for k, g := range gids {
+				if idx := asciiIndex('0' + byte(k)); l.glyph[idx] == 0 {
+					l.gid[idx], l.glyph[idx] = g, 1
+				}
+			}
+			break
+		}
+	}
+	gl := shapeItems(rs, []item{{start: 0, end: len(rs), st: st, lang: lang}}, []*fontmap{f.fm}, make([]float32, len(rs)+1))
+	if len(gl) != len(rs) {
+		return
+	}
+	good := func(k int) bool {
+		g := gl[k]
+		idx := asciiIndex(byte(rs[k]))
+		return g.cluster == k && g.face == f.primary && l.glyph[idx] == 1 && g.gid == l.gid[idx] &&
+			math.Abs(float64(g.xoff)) <= 1e-3 && math.Abs(float64(g.yoff)) <= 1e-3
+	}
+	for k := range rs[:len(rs)-2] {
+		if !good(k) || !good(k+1) || !good(k+2) {
+			continue
+		}
+		a, b, c := byte(rs[k]), byte(rs[k+1]), byte(rs[k+2])
+		l.learnPair(a, b, gl[k].adv)
+		l.learnPair(b, c, gl[k+1].adv)
+		l.setTriple(a, b, c)
+	}
+}
+
+// learnPair records the advance of a before b; one that differs from what
+// another context gave makes the pair unusable.
+func (l *asciiLearn) learnPair(a, b byte, adv float32) {
+	p := &l.pairs[asciiPairIndex(a, b)]
+	if p.state == 1 && math.Abs(float64(p.adv-adv)) > 1e-3 {
+		p.state = 2
+	} else if p.state == 0 {
+		p.state, p.adv = 1, adv
+	}
+}
+
+// seedNumeric copies the digits of the style's verified numeric table: their
+// glyphs, pair advances and unkerned advances.
+func (l *asciiLearn) seedNumeric(face *Face, nf numericFaceValue) {
+	l.seeded = true
+	if nf.face != face {
+		return
+	}
+	for i := range 10 {
+		a := '0' + byte(i)
+		idx := asciiIndex(a)
+		if l.glyph[idx] == 0 {
+			l.gid[idx], l.glyph[idx] = nf.table.gid[i], 1
+		}
+		if l.baseState[idx] == 0 {
+			l.baseAdv[idx], l.baseState[idx] = nf.table.adv[i], 1
+		}
+		for j := range 10 {
+			l.learnPair(a, '0'+byte(j), nf.table.kadv[i][j])
+		}
+	}
+}
+
 func asciiTextLayout(version int, s string, st Style, opt Options) *Layout {
 	if !asciiCandidate(s, st, opt) {
 		return nil
@@ -329,6 +497,9 @@ func asciiTextLayout(version int, s string, st Style, opt Options) *Layout {
 	numericReady := false
 	if nf, ok := numericFaces[numericFaceKey{st, lang, version}]; ok {
 		numericReady = nf.table != nil && nf.table.ok
+		if numericReady && learn != nil && !learn.seeded {
+			learn.seedNumeric(f.primary, nf)
+		}
 	}
 	if learn == nil || !learn.complete(s, numericReady) {
 		return nil

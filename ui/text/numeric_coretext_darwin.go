@@ -60,6 +60,11 @@ func numericLabel(s string) bool { return ctNumericText(s) }
 
 const numericLabelCanWrap = true
 
+// numericTableWarmup is how many labels of a style are shaped before its
+// table is built (see numericTableSteps); numericProbe.batch verifies a
+// table for about the cost of that many labels.
+const numericTableWarmup = 8
+
 type numericFaceValue struct {
 	face  *Face
 	fm    *fontmap // the style's font map, for ShapeInto's shaped fallback
@@ -135,7 +140,7 @@ func (b *numericBuild) step() bool {
 			return true
 		}
 		b.probe = newNumericProbe(&b.t, b.face, b.fm, b.st, b.lang)
-		return false
+		return b.probe.batch()
 	}
 	done, ok := b.probe.step()
 	if !done || ok {
@@ -278,6 +283,70 @@ func (p *numericProbe) shape(slots ...int) []sg {
 		}
 	}
 	return gl
+}
+
+// batch checks the whole table with two CTLines instead of one per single,
+// pair and triple: a line holding every ordered pair once (a de Bruijn
+// sequence), which gives t.kadv, and a line of numericTriples random triples
+// that places every pair it holds in other contexts and must fit those
+// advances. Each line's last glyph must have its unkerned advance. It
+// reports whether the table is verified; otherwise t is as it was, and the
+// step-by-step probe decides.
+func (p *numericProbe) batch() bool {
+	saved := *p.t
+	n := len(p.idx)
+	seq := make([]int, 0, n*n+1)
+	for i := range n {
+		seq = append(seq, p.idx[i])
+		for j := i + 1; j < n; j++ {
+			seq = append(seq, p.idx[i], p.idx[j])
+		}
+	}
+	seq = append(seq, p.idx[0])
+	if p.line(seq, true) {
+		x := p.x
+		seq = seq[:0]
+		for range 3 * numericTriples {
+			seq = append(seq, p.next())
+		}
+		p.x = x
+		if p.line(seq, false) {
+			return true
+		}
+	}
+	*p.t = saved
+	return false
+}
+
+// line shapes slots as one line and checks it against t; learn records the
+// pair advances instead of checking them.
+func (p *numericProbe) line(slots []int, learn bool) bool {
+	t := p.t
+	rs := make([]rune, len(slots))
+	for k, i := range slots {
+		rs[k] = rune(ctNumericChars[i])
+	}
+	gl := shapeItems(rs, []item{{start: 0, end: len(rs), st: p.st, lang: p.lang}}, []*fontmap{p.fm}, make([]float32, len(rs)+1))
+	if len(gl) != len(rs) {
+		return false
+	}
+	for k, g := range gl {
+		i := slots[k]
+		if g.face != p.face || g.cluster != k || g.gid != t.gid[i] || !numericNear(g.xoff, 0) || !numericNear(g.yoff, 0) {
+			return false
+		}
+		switch {
+		case k == len(slots)-1:
+			if !numericNear(g.adv, t.adv[i]) {
+				return false
+			}
+		case learn:
+			t.kadv[i][slots[k+1]] = g.adv
+		case !numericNear(g.adv, t.kadv[i][slots[k+1]]):
+			return false
+		}
+	}
+	return true
 }
 
 // next is a fixed pseudo-random sequence of slots (64-bit LCG).

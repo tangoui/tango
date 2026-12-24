@@ -29,10 +29,9 @@ type numericFaceKey struct {
 // takes the general path also runs numericTableSteps build steps. A page that
 // shows a few numbers never pays for a table, and no single label pays for all
 // of it.
-const (
-	numericTableWarmup = 64
-	numericTableSteps  = 2
-)
+// Where a whole table costs about as much as a few labels (CoreText, which
+// verifies it with a couple of long lines), numericTableWarmup is low.
+const numericTableSteps = 2
 
 // grow counts one label shaped without the table and runs the next build
 // steps once the style is warm.
