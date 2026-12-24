@@ -142,10 +142,10 @@ func Button(c *Context, label string) *ButtonW {
 	b.n = c.add("button", label)
 	b.n.setRole(a11y.RoleButton)
 	b.n.ln.Measure = b.measure
-	b.n.measureKey = layoutMeasureKey(b.layoutKey)
+	b.n.measureKey = b
 	b.n.ln.NoStretch = true
 	b.n.paint = b.paint
-	b.n.paintKey = paintKeyFunc(b.paintInputs)
+	b.n.paintKey = b
 	b.ia = c.interact(b.n, true, input.CursorPointer)
 	// Ant inserts a space between two Chinese characters by default,
 	// Element and shadcn do not (ButtonToken.AutoInsertSpace).

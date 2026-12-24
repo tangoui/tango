@@ -109,9 +109,9 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	t.n = n
 	n.labelWidget = t
 	n.ln.Measure = t.measure
-	n.measureKey = layoutMeasureKey(t.layoutKey)
+	n.measureKey = t
 	n.paint = t.paint
-	n.paintKey = paintKeyFunc(t.paintInputs)
+	n.paintKey = t
 	return t
 }
 

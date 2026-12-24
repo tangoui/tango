@@ -12,6 +12,12 @@ import (
 // paintKeyFunc captures a fluent widget's final paint settings after build.
 type paintKeyFunc func() any
 
+func (key paintKeyFunc) paintInputs() any { return key() }
+
+type paintKeySource interface {
+	paintInputs() any
+}
+
 type paintGeometry struct {
 	rect, clip geom.Rect
 	transform  geom.Affine
@@ -107,13 +113,13 @@ func (c *Context) preparePaint(n *node, touch layoutTouch) {
 }
 
 func (c *Context) resolvePaintKey(n *node) {
-	if key, ok := n.paintKey.(paintKeyFunc); ok {
+	if key, ok := n.paintKey.(paintKeySource); ok {
 		if n.env != nil && n.env != c.env {
 			prev, th := c.enterEnv(n.env)
-			n.paintKey = key()
+			n.paintKey = key.paintInputs()
 			c.leaveEnv(prev, th)
 		} else {
-			n.paintKey = key()
+			n.paintKey = key.paintInputs()
 		}
 	}
 }

@@ -8,19 +8,25 @@ import (
 // layoutMeasureKey reads the final settings of a fluent widget after build.
 type layoutMeasureKey func() any
 
+func (key layoutMeasureKey) layoutKey() any { return key() }
+
+type layoutKeySource interface {
+	layoutKey() any
+}
+
 type layoutMeasureDeps struct {
 	observer *reactive.Observer
 	sources  map[any]struct{}
 }
 
 func (c *Context) prepareMeasure(n *node, old layoutTouch) {
-	if key, ok := n.measureKey.(layoutMeasureKey); ok {
+	if key, ok := n.measureKey.(layoutKeySource); ok {
 		if n.env != nil && n.env != c.env {
 			prev, th := c.enterEnv(n.env)
-			n.measureKey = key()
+			n.measureKey = key.layoutKey()
 			c.leaveEnv(prev, th)
 		} else {
-			n.measureKey = key()
+			n.measureKey = key.layoutKey()
 		}
 	}
 	measured := n.ln.Measure != nil
