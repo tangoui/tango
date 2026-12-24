@@ -314,7 +314,7 @@ func TestRetainedSubtreeHundredFrames(t *testing.T) {
 	c := g.r.c
 	shell := c.root.kids[1]
 	last := shell.kids[count-1]
-	lastIndex := last.retainedPaint
+	lastIndex := last.retainedPaint()
 	var peak, recorded, slots int
 	g.r.observePaintWork = func(bool) { peak = max(peak, len(c.fp.ranges.slots)) }
 	for frame := range 100 {
@@ -331,7 +331,7 @@ func TestRetainedSubtreeHundredFrames(t *testing.T) {
 		if issued := int(c.fp.ranges.store.slots); peak > recorded || issued > slots {
 			t.Fatalf("frame %d grew paint record storage: freshly recorded %d/%d, slots %d/%d", frame, peak, recorded, issued, slots)
 		}
-		if last.retainedPaint != lastIndex || !c.nodeDrawn(last) {
+		if last.retainedPaint() != lastIndex || !c.nodeDrawn(last) {
 			t.Fatalf("frame %d lost direct access to the original leaf record", frame)
 		}
 	}
@@ -399,9 +399,9 @@ func TestRetainedScrollInputsInvalidate(t *testing.T) {
 			full, fullScroll := makeRig()
 			retained.frame(t)
 			full.frame(t)
-			prior := (*scroll).retainedPaint
+			prior := (*scroll).retainedPaint()
 			retained.frame(t)
-			if (*scroll).retainedPaint != prior {
+			if (*scroll).retainedPaint() != prior {
 				t.Error("unchanged scroll viewport was revisited")
 			}
 			input.change((*scroll).scroll)
@@ -411,7 +411,7 @@ func TestRetainedScrollInputsInvalidate(t *testing.T) {
 			// the scroll widget and replacing its virtual window input.
 			full.r.list.IconNote = func(string, bool, bool, geom.Rect) {}
 			full.frame(t)
-			if (*scroll).retainedPaint == prior {
+			if (*scroll).retainedPaint() == prior {
 				t.Error("scroll viewport retained its old record after input changed")
 			}
 			checkPaintFrameMatch(t, 2, retained.r, full.r)
@@ -437,16 +437,16 @@ func TestRetainedTransformInvalidate(t *testing.T) {
 	full, _ := makeRig()
 	retained.frame(t)
 	full.frame(t)
-	prior := (*box).retainedPaint
+	prior := (*box).retainedPaint()
 	retained.frame(t)
-	if (*box).retainedPaint != prior {
+	if (*box).retainedPaint() != prior {
 		t.Error("unchanged transformed subtree was revisited")
 	}
 	transform = geom.Translate(9, 5)
 	retained.frame(t)
 	full.r.Invalidate()
 	full.frame(t)
-	if (*box).retainedPaint == prior {
+	if (*box).retainedPaint() == prior {
 		t.Error("transformed subtree retained its old record after the matrix changed")
 	}
 	checkPaintFrameMatch(t, 2, retained.r, full.r)

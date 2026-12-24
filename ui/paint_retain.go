@@ -349,7 +349,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 		list.IconNote != nil || n.xf != nil {
 		return false
 	}
-	index, last, ok := c.previousPaintRecord(n, n.retainedPaint)
+	index, last, ok := c.previousPaintRecord(n, n.retainedPaint())
 	span := last.subtree
 	if !ok || !span.reusable || c.paintSubtrees.owned != c.paintSubtrees.priorOwned {
 		return false
@@ -420,7 +420,7 @@ func (c *Context) retainPaintSubtree(list *paint.List, n *node) bool {
 			rec.reusedFrom, rec.priorIndex = i, i
 			next, retained := c.fp.appendRecord(c.frameSeq, rec)
 			c.fp.noteDamageRecord(next, rec.flags)
-			rec.n.retainedPaint = retained
+			c.nodePaintState(rec.n).index = retained
 			if !rec.culled {
 				rec.n.drawn = c.frameSeq
 			}
@@ -550,7 +550,7 @@ func (c *Context) paintChildrenWithTail(l *paint.List, n *node, ox, oy float32, 
 	if canReuse {
 		end = prev.first
 	}
-	tail.root, tail.first, tail.count, tail.geometry, tail.origin = n, end, len(n.kids), n.paintGeometry, origin
+	tail.root, tail.first, tail.count, tail.geometry, tail.origin = n, end, len(n.kids), n.paintGeometry(), origin
 	for i := range end {
 		child := n.kids[i]
 		rects, owners := len(s.rects)+s.rectRanges.omitted, len(s.owners)+s.ownerRanges.omitted
@@ -592,7 +592,7 @@ func (c *Context) canRetainCulledTail(root *node, prev *culledPaintTail, origin 
 	if c.repaintAll || c.inFullLayoutFrame || arranged || dirty || c.keepFocusIn != 0 ||
 		len(c.layoutUpdates) != 0 || len(c.layoutAfters) != 0 ||
 		s.owned != s.priorOwned || prev.root != root || prev.first >= prev.count ||
-		prev.count != len(root.kids) || !prev.geometry.equal(root.paintGeometry) || prev.origin != origin {
+		prev.count != len(root.kids) || !prev.geometry.equal(root.paintGeometry()) || prev.origin != origin {
 		return false
 	}
 	for _, scroll := range prev.scrolls {

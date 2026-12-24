@@ -386,6 +386,7 @@ func (r *Runner) closeGraph() {
 	defer c.graph.Close()
 	c.rootScope.dispose(c)
 	c.deferredLayout = deferredLayoutState{}
+	c.paintStateFree = nil
 	c.foldedBuffers = nil
 	for _, s := range c.states {
 		if s.close != nil {
@@ -1205,7 +1206,7 @@ func (c *Context) paintChild(l *paint.List, n *node, ox, oy float32, clip geom.R
 		box := n.ln.Rect
 		r := geom.R(box.X+ox, box.Y+oy, box.W, box.H)
 		geometry := paintGeometry{r, clip, c.paintTransform(), c.paintOpacity, layer, true}
-		if geometry.equal(n.paintGeometry) && c.retainPaintSubtree(l, n) {
+		if geometry.equal(n.paintGeometry()) && c.retainPaintSubtree(l, n) {
 			return
 		}
 	}
@@ -1246,7 +1247,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 			return
 		}
 	}
-	paintInputChanged, oldGeometry := n.paintDirty, n.paintGeometry
+	paintInputChanged, oldGeometry := n.paintDirty, n.paintGeometry()
 	c.updatePaintGeometry(n, r, clip, layer)
 	if !c.repaintAll && c.retainPaintSubtree(l, n) {
 		return
@@ -1286,7 +1287,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 	var last fpNode
 	var retained bool
 	if !c.repaintAll {
-		last, retained = c.priorPaint(n, l, n.retainedPaint)
+		last, retained = c.priorPaint(n, l, n.retainedPaint())
 		if !retained && l.IconNote == nil {
 			last, retained = c.priorAnimationPaint(n, r, clip, oldGeometry, paintInputChanged)
 		}

@@ -59,7 +59,7 @@ func TestPaintRecordDocument(t *testing.T) {
 	indices := []int{0, 30, 31, 32, strips - 1}
 	slots := make([]retainedPaintIndex, len(indices))
 	for i, index := range indices {
-		slots[i] = stripsBefore[index].retainedPaint
+		slots[i] = stripsBefore[index].retainedPaint()
 	}
 	ink.Set(120)
 	if !h.frame() {

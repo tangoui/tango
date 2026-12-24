@@ -77,8 +77,7 @@ type node struct {
 	measureKey         any
 	paintKey           any
 	paintDirty         bool
-	paintGeometry      paintGeometry
-	retainedPaint      retainedPaintIndex
+	paintState         *nodePaintState
 	paintBranch        uint64
 	measureFunc        func(float32, float32) geom.Size
 	measureWrapper     func(float32, float32) geom.Size
@@ -336,6 +335,7 @@ type Context struct {
 	paintOpacity      float32
 	painting          *node
 	paintDeps         map[*node]*paintNodeDeps
+	paintStateFree    []nodePaintState
 	paintObservers    map[*reactive.Observer]bool
 	paintClock        map[*node]struct{}
 	paintMarked       []*node

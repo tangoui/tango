@@ -26,6 +26,41 @@ type paintGeometry struct {
 	valid      bool
 }
 
+// Only nodes visited by paint need this state. The allocation blocks contain
+// scalar data, so retaining a node cannot keep its neighbors alive through
+// the block.
+type nodePaintState struct {
+	geometry paintGeometry
+	index    retainedPaintIndex
+}
+
+func (c *Context) nodePaintState(n *node) *nodePaintState {
+	if n.paintState == nil {
+		if len(c.paintStateFree) == 0 {
+			size := min(32, max(4, 2*cap(c.paintStateFree)))
+			c.paintStateFree = make([]nodePaintState, size)
+		}
+		last := len(c.paintStateFree) - 1
+		n.paintState = &c.paintStateFree[last]
+		c.paintStateFree = c.paintStateFree[:last]
+	}
+	return n.paintState
+}
+
+func (n *node) paintGeometry() paintGeometry {
+	if n.paintState != nil {
+		return n.paintState.geometry
+	}
+	return paintGeometry{}
+}
+
+func (n *node) retainedPaint() retainedPaintIndex {
+	if n.paintState != nil {
+		return n.paintState.index
+	}
+	return retainedPaintIndex{}
+}
+
 func (g paintGeometry) equal(other paintGeometry) bool {
 	return g.valid == other.valid && g.layer == other.layer &&
 		paintRectBits(g.rect) == paintRectBits(other.rect) && paintRectBits(g.clip) == paintRectBits(other.clip) &&
@@ -127,12 +162,12 @@ func (c *Context) resolvePaintKey(n *node) {
 func (c *Context) updatePaintGeometry(n *node, rect, clip geom.Rect, layer int) {
 	g := paintGeometry{rect, clip, c.paintTransform(), c.paintOpacity, layer, true}
 	if c.inFullLayoutFrame {
-		n.paintGeometry = g
+		c.nodePaintState(n).geometry = g
 		return
 	}
-	if !g.equal(n.paintGeometry) {
+	if !g.equal(n.paintGeometry()) {
 		c.markPaintDirty(n)
-		n.paintGeometry = g
+		c.nodePaintState(n).geometry = g
 	}
 }
 

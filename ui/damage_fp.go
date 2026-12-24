@@ -254,7 +254,7 @@ func (c *Context) previousPaintIndex(n *node, index retainedPaintIndex) (int32, 
 
 func (c *Context) currentPaintIndex(n *node, descendants bool) (int32, bool) {
 	f := &c.fp.ranges
-	index := n.retainedPaint
+	index := n.retainedPaint()
 	if index.frame == c.frameSeq {
 		if !f.active {
 			return index.index, true
@@ -295,7 +295,7 @@ func (c *Context) nodeDrawn(n *node) bool {
 func (c *Context) fpOpen(n *node, r, clip geom.Rect, ops int) int32 {
 	s := &c.fp
 	previous := int32(-1)
-	old := n.retainedPaint
+	old := n.retainedPaint()
 	if index, ok := c.previousPaintIndex(n, old); ok {
 		previous = index
 	}
@@ -309,7 +309,7 @@ func (c *Context) fpOpen(n *node, r, clip geom.Rect, ops int) int32 {
 	}
 	rec.setInheritance(s.currentRecord)
 	index, retained := s.appendRecord(c.frameSeq, rec)
-	n.retainedPaint = retained
+	c.nodePaintState(n).index = retained
 	c.paintSubtrees.indexWrites++
 	return index
 }

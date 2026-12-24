@@ -58,7 +58,7 @@ func (c *Context) resetNode(n *node) {
 		ln: ln, layoutLinked: n.layoutLinked, layoutTouchIndex: n.layoutTouchIndex,
 		layoutDeferredRoot: n.layoutDeferredRoot, layoutRequired: n.layoutRequired,
 		slots:      n.slots[:0],
-		paintDirty: n.paintDirty, paintGeometry: n.paintGeometry, retainedPaint: n.retainedPaint, paintBranch: n.paintBranch,
+		paintDirty: n.paintDirty, paintState: n.paintState, paintBranch: n.paintBranch,
 		boxWidget: n.boxWidget, labelWidget: n.labelWidget, measureWrapper: n.measureWrapper,
 	}
 }

@@ -58,6 +58,7 @@ func (r *Runner) preparePaintShadow() {
 	animationCount := len(r.animationNext)
 	primaryRegions := c.resolvedPointerRegions(snapshotArtifacts(c.ptr.regions, c.ptr.next, c.paintSubtrees.regionRanges))
 	nodes := map[*node]node{}
+	paintStates := map[*node]nodePaintState{}
 	drawn := map[*node]bool{}
 	scrolls := map[*scrollState]scrollState{}
 	var snapshot func(*node)
@@ -66,6 +67,9 @@ func (r *Runner) preparePaintShadow() {
 			return
 		}
 		nodes[n] = *n
+		if n.paintState != nil {
+			paintStates[n] = *n.paintState
+		}
 		drawn[n] = c.nodeDrawn(n)
 		if n.scroll != nil {
 			scrolls[n.scroll] = *n.scroll
@@ -89,6 +93,9 @@ func (r *Runner) preparePaintShadow() {
 		c.paintShadow = paintShadow{list: candidate.list, records: candidate.records}
 		for n, state := range nodes {
 			*n = state
+			if state.paintState != nil {
+				*state.paintState = paintStates[n]
+			}
 		}
 		for s, state := range scrolls {
 			*s = state
@@ -106,6 +113,7 @@ func (r *Runner) preparePaintShadow() {
 	c.inFullLayoutFrame = true
 	c.fp = fpState{parent: -1}
 	c.paintSubtrees = paintSubtrees{}
+	c.paintStateFree = nil
 	c.scrollPaint = &scrollLayerFrame{current: -1}
 	c.nextHits, c.nextFocus, c.ptr.next, c.scrollTargets = nil, nil, nil, nil
 	c.nextRects = make(map[ID]geom.Rect, len(saved.nextRects))

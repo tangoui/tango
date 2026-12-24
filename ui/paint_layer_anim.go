@@ -33,7 +33,7 @@ func (c *Context) priorAnimationPaint(n *node, rect, clip geom.Rect, old paintGe
 		if !ok || !anim.active {
 			continue
 		}
-		index := n.retainedPaint
+		index := n.retainedPaint()
 		_, rec, ok := c.previousPaintRecord(n, index)
 		if !ok {
 			break
