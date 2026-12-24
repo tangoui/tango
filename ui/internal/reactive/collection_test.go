@@ -162,6 +162,48 @@ func TestCollectionLogCompaction(t *testing.T) {
 	}
 }
 
+func TestFlatCollectionSharesOrderUntilStructuralEdit(t *testing.T) {
+	keys, values := []int{1, 2, 3}, []string{"a", "b", "c"}
+	src := NewCollectionSource(keys, values)
+	old := src.Latest()
+	keys[0], values[0] = 42, "changed outside"
+	if k, v := old.At(0); k != 1 || v != "a" || old.flat.index != nil {
+		t.Fatalf("position read = (%d, %q), key index exists = %t", k, v, old.flat.index != nil)
+	}
+	if v, ok := old.Get(2); !ok || v != "b" || old.flat.index == nil {
+		t.Fatalf("key read = (%q, %t), key index exists = %t", v, ok, old.flat.index != nil)
+	}
+	src.Update(2, "edited")
+	edited := src.Latest()
+	if edited.flat != old.flat {
+		t.Fatal("value edit allocated a new order")
+	}
+	src.Batch(func(batch *CollectionBatch[int, string]) {
+		batch.Patch(2, func(v string) string { return v + " again" })
+		batch.Patch(2, func(v string) string { return v + " before move" })
+		batch.Move(2, 0)
+		batch.Update(3, "after move")
+	})
+	next := src.Latest()
+	if next.flat != nil {
+		t.Fatal("structural edit did not materialize the order")
+	}
+	if k, v := next.At(0); k != 2 || v != "edited again before move" {
+		t.Fatalf("moved row = (%d, %q)", k, v)
+	}
+	if v, ok := next.Get(3); !ok || v != "after move" {
+		t.Fatalf("update after move = (%q, %t)", v, ok)
+	}
+	for _, check := range []struct {
+		snapshot Snapshot[int, string]
+		value    string
+	}{{old, "b"}, {edited, "edited"}} {
+		if k, v := check.snapshot.At(1); k != 2 || v != check.value {
+			t.Fatalf("prior row = (%d, %q), want (2, %q)", k, v, check.value)
+		}
+	}
+}
+
 func TestBulkResetRejectsDuplicatesAndRetainsSnapshots(t *testing.T) {
 	const n = 1024
 	keys, values := make([]int, n), make([]int, n)

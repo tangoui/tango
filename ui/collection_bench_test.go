@@ -36,6 +36,15 @@ func benchCollection(b *testing.B, edit func(*Collection[int, int], int), undo f
 	// Rotate which size runs first. Each operation sees the same process load
 	// and GC environment; the inverse edit restores the fixture outside timing.
 	cases := [3]collectionBenchCase{newCollectionBenchCase(1000), newCollectionBenchCase(10000), newCollectionBenchCase(100000)}
+	for _, c := range cases {
+		c.collection.src.Latest().IndexOf(10)
+		if undo != nil {
+			edit(c.collection, c.size)
+			c.runner.walkRound()
+			undo(c.collection, c.size)
+			c.runner.walkRound()
+		}
+	}
 	defer func() {
 		for _, c := range cases {
 			c.runner.Close()
@@ -78,6 +87,29 @@ func BenchmarkCollectionRemove(b *testing.B) {
 }
 func BenchmarkCollectionMove(b *testing.B) {
 	benchCollection(b, func(c *Collection[int, int], _ int) { c.Move(5, 10) }, func(c *Collection[int, int], _ int) { c.Move(5, 5) })
+}
+
+func BenchmarkCollectionFirstAccess(b *testing.B) {
+	for _, size := range []int{1000, 10000, 100000} {
+		for _, operation := range []struct {
+			name string
+			run  func(*Collection[int, int])
+		}{
+			{"Lookup", func(c *Collection[int, int]) { c.src.Latest().IndexOf(size / 2) }},
+			{"Update", func(c *Collection[int, int]) { c.Update(size/2, -1) }},
+			{"Move", func(c *Collection[int, int]) { c.Move(size/2, 0) }},
+		} {
+			b.Run(operation.name+"/"+strconv.Itoa(size), func(b *testing.B) {
+				b.ReportAllocs()
+				for b.Loop() {
+					b.StopTimer()
+					c := sampleCollection(size)
+					b.StartTimer()
+					operation.run(c)
+				}
+			})
+		}
+	}
 }
 
 func TestCollectionMemoryReport(t *testing.T) {

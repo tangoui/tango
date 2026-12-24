@@ -18,6 +18,31 @@ func (m Map[K, V]) Get(k K) (V, bool)      { return m.data.get(k) }
 func (m Map[K, V]) Set(k K, v V) Map[K, V] { m.data = m.data.set(k, v, nil); return m }
 func (m Map[K, V]) Delete(k K) Map[K, V]   { m.data = m.data.delete(k, nil); return m }
 
+// MapEditor owns its changed trie nodes until Freeze.
+type MapEditor[K comparable, V any] struct {
+	data  hashMap[K, K, V, directKey[K]]
+	owner *editOwner
+}
+
+func (m Map[K, V]) Edit() MapEditor[K, V] {
+	return MapEditor[K, V]{data: m.data, owner: &editOwner{}}
+}
+
+func (e *MapEditor[K, V]) Get(k K) (V, bool) { return e.data.get(k) }
+
+func (e *MapEditor[K, V]) Set(k K, v V) {
+	if e.owner == nil {
+		panic("pcoll: inactive map editor")
+	}
+	e.data = e.data.set(k, v, e.owner)
+}
+
+func (e *MapEditor[K, V]) Freeze() Map[K, V] {
+	m := Map[K, V]{data: e.data}
+	*e = MapEditor[K, V]{}
+	return m
+}
+
 // RefMap indexes keys stored by its caller. Keys are compared by value and
 // must be immutable for as long as any version can refer to them.
 type RefMap[K comparable, V any] struct {

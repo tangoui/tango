@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/tangoui/tango/ui/internal/reactive"
+import (
+	"slices"
+
+	"github.com/tangoui/tango/ui/internal/reactive"
+)
 
 // Entry pairs a collection key with its value.
 type Entry[K comparable, V any] struct {
@@ -35,17 +39,15 @@ type Collection[K comparable, V any] struct {
 
 // NewCollection creates a collection with the given entries in order.
 func NewCollection[K comparable, V any](items ...Entry[K, V]) *Collection[K, V] {
-	keys, values := splitEntries(items)
-	return &Collection[K, V]{src: reactive.NewCollectionSource(keys, values)}
+	return newCollectionFromOwnedEntries(slices.Clone(items))
 }
 
-func splitEntries[K comparable, V any](items []Entry[K, V]) ([]K, []V) {
-	keys := make([]K, len(items))
-	values := make([]V, len(items))
-	for i, item := range items {
-		keys[i], values[i] = item.Key, item.Val
-	}
-	return keys, values
+// newCollectionFromOwnedEntries takes ownership of the entries' backing array.
+func newCollectionFromOwnedEntries[K comparable, V any](items []Entry[K, V]) *Collection[K, V] {
+	return &Collection[K, V]{src: reactive.NewCollectionFromSlice(len(items), func(i int) (K, V) {
+		item := items[i]
+		return item.Key, item.Val
+	})}
 }
 
 // Insert adds a new key at at. Use -1 to append. A duplicate key panics.
@@ -66,8 +68,11 @@ func (c *Collection[K, V]) Move(k K, to int) { c.src.Move(k, to) }
 
 // Reset replaces the whole collection with the given entries in order.
 func (c *Collection[K, V]) Reset(items []Entry[K, V]) {
-	keys, values := splitEntries(items)
-	c.src.Reset(keys, values)
+	items = slices.Clone(items)
+	c.src.ResetFromSlice(len(items), func(i int) (K, V) {
+		item := items[i]
+		return item.Key, item.Val
+	})
 }
 
 // Batch publishes the callback's edits as one version. The callback runs

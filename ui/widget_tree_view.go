@@ -218,7 +218,7 @@ func nestedTreeView[V any](nodes []V, shape func(V) (string, []V), adapt func(st
 		}
 	}
 	visit(nodes, parentKey{})
-	return childrenView(NewCollection(items...), func(k string, _ V) (string, bool) {
+	return childrenView(newCollectionFromOwnedEntries(items), func(k string, _ V) (string, bool) {
 		p := parents[k]
 		return p.key, p.ok
 	})

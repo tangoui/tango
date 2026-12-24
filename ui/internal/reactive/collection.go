@@ -32,8 +32,32 @@ type collectionItem[K comparable, V any] struct {
 	key   *K
 }
 
+// flatCollection owns an immutable order shared by snapshots with only value edits.
+type flatCollection[K comparable, V any] struct {
+	count int
+	at    func(int) (K, V)
+	once  sync.Once
+	index map[K]int
+}
+
+func (f *flatCollection[K, V]) indexOf(key K) int {
+	f.once.Do(func() {
+		f.index = make(map[K]int, f.count)
+		for i := range f.count {
+			k, _ := f.at(i)
+			f.index[k] = i
+		}
+	})
+	if at, ok := f.index[key]; ok {
+		return at
+	}
+	return -1
+}
+
 // Snapshot is an immutable version of a collection.
 type Snapshot[K comparable, V any] struct {
+	flat         *flatCollection[K, V]
+	edits        pcoll.Map[int, V]
 	seq          pcoll.Order[collectionItem[K, V]]
 	index        pcoll.RefMap[K, pcoll.LeafID]
 	version      uint64
@@ -41,16 +65,54 @@ type Snapshot[K comparable, V any] struct {
 	end          uint64 // Offset after this version's last change.
 }
 
-func (s Snapshot[K, V]) Len() int        { return s.seq.Len() }
-func (s Snapshot[K, V]) At(i int) (K, V) { item := s.seq.At(i); return *item.key, item.value }
-func (s Snapshot[K, V]) KeyAt(i int) K   { return *s.seq.At(i).key }
+func (s Snapshot[K, V]) Len() int {
+	if s.flat != nil {
+		return s.flat.count
+	}
+	return s.seq.Len()
+}
+
+func (s Snapshot[K, V]) At(i int) (K, V) {
+	if s.flat != nil {
+		k, v := s.flat.at(i)
+		if s.edits.Len() != 0 {
+			if edited, ok := s.edits.Get(i); ok {
+				v = edited
+			}
+		}
+		return k, v
+	}
+	item := s.seq.At(i)
+	return *item.key, item.value
+}
+
+func (s Snapshot[K, V]) KeyAt(i int) K {
+	if s.flat != nil {
+		k, _ := s.flat.at(i)
+		return k
+	}
+	return *s.seq.At(i).key
+}
+
 func (s Snapshot[K, V]) IndexOf(key K) int {
+	if s.flat != nil {
+		return s.flat.indexOf(key)
+	}
 	ref, leaf, ok := s.index.Lookup(key)
 	if !ok {
 		return -1
 	}
 	return rankEntry(s.seq, ref, leaf)
 }
+
+func (s Snapshot[K, V]) contains(key K) bool {
+	if s.flat != nil {
+		return s.flat.indexOf(key) >= 0
+	}
+	_, ok := s.index.Get(key)
+	return ok
+}
+
 func rankEntry[K comparable, V any](seq pcoll.Order[collectionItem[K, V]], ref *K, leaf pcoll.LeafID) int {
 	at, ok := seq.Rank(leaf, func(item collectionItem[K, V]) bool { return item.key == ref })
 	if !ok {
@@ -59,6 +121,14 @@ func rankEntry[K comparable, V any](seq pcoll.Order[collectionItem[K, V]], ref *
 	return at
 }
 func (s Snapshot[K, V]) Get(key K) (V, bool) {
+	if s.flat != nil {
+		if i := s.flat.indexOf(key); i >= 0 {
+			_, v := s.At(i)
+			return v, true
+		}
+		var zero V
+		return zero, false
+	}
 	ref, leaf, ok := s.index.Lookup(key)
 	if !ok {
 		var zero V
@@ -68,6 +138,18 @@ func (s Snapshot[K, V]) Get(key K) (V, bool) {
 	return item.value, ok
 }
 func (s Snapshot[K, V]) Range(from, to int, fn func(int, K, V) bool) {
+	if s.flat != nil {
+		if from < 0 || to < from || to > s.flat.count {
+			panic("pcoll: bad range")
+		}
+		for i := from; i < to; i++ {
+			k, v := s.At(i)
+			if !fn(i, k, v) {
+				break
+			}
+		}
+		return
+	}
 	s.seq.Range(from, to, func(i int, item collectionItem[K, V]) bool { return fn(i, *item.key, item.value) })
 }
 
@@ -83,39 +165,71 @@ type CollectionSource[K comparable, V any] struct {
 // Single-page indexes use the editor to avoid the bulk partition buffers.
 const bulkIndexThreshold = 256
 
+func sliceSnapshot[K comparable, V any](count int, at func(int) (K, V)) Snapshot[K, V] {
+	if count == 0 {
+		return Snapshot[K, V]{}
+	}
+	seen := make(map[K]struct{}, count)
+	for i := range count {
+		k, _ := at(i)
+		if k != k {
+			panic("reactive: non-reflexive collection key")
+		}
+		if _, ok := seen[k]; ok {
+			panic("reactive: duplicate collection key")
+		}
+		seen[k] = struct{}{}
+	}
+	return Snapshot[K, V]{flat: &flatCollection[K, V]{count: count, at: at}}
+}
+
 func buildSnapshot[K comparable, V any](keys []K, values []V) Snapshot[K, V] {
 	if len(keys) != len(values) {
 		panic("reactive: collection keys and values have different lengths")
 	}
-	items := make([]collectionItem[K, V], len(keys))
-	for i, k := range keys {
-		if k != k {
-			panic("reactive: non-reflexive collection key")
-		}
-		items[i] = collectionItem[K, V]{value: values[i], key: new(k)}
-	}
+	keys, values = slices.Clone(keys), slices.Clone(values)
+	return sliceSnapshot(len(keys), func(i int) (K, V) { return keys[i], values[i] })
+}
+
+func (s *Snapshot[K, V]) materialize() {
+	items := make([]collectionItem[K, V], s.Len())
+	s.Range(0, len(items), func(i int, k K, v V) bool {
+		items[i] = collectionItem[K, V]{value: v, key: new(k)}
+		return true
+	})
+	s.seq, s.index = buildCollectionOrder(items)
+	s.flat, s.edits = nil, pcoll.Map[int, V]{}
+}
+
+func buildCollectionOrder[K comparable, V any](items []collectionItem[K, V]) (pcoll.Order[collectionItem[K, V]], pcoll.RefMap[K, pcoll.LeafID]) {
 	seq := pcoll.NewOrder(items)
-	if len(keys) >= bulkIndexThreshold {
-		index, unique := pcoll.BuildRefMap(len(keys), func(add func(*K, pcoll.LeafID)) {
+	if len(items) >= bulkIndexThreshold {
+		index, unique := pcoll.BuildRefMap(len(items), func(add func(*K, pcoll.LeafID)) {
 			seq.RangeLeaves(func(item collectionItem[K, V], leaf pcoll.LeafID) { add(item.key, leaf) })
 		})
 		if !unique {
 			panic("reactive: duplicate collection key")
 		}
-		return Snapshot[K, V]{seq: seq, index: index}
+		return seq, index
 	}
 	var empty pcoll.RefMap[K, pcoll.LeafID]
 	index := empty.Edit()
 	seq.RangeLeaves(func(item collectionItem[K, V], leaf pcoll.LeafID) { index.Set(item.key, leaf) })
-	snapshot := Snapshot[K, V]{seq: seq, index: index.FreezeCompact()}
-	if snapshot.index.Len() != len(keys) {
-		panic("reactive: duplicate collection key")
-	}
-	return snapshot
+	return seq, index.FreezeCompact()
 }
 
 func NewCollectionSource[K comparable, V any](keys []K, values []V) *CollectionSource[K, V] {
 	return &CollectionSource[K, V]{latest: buildSnapshot(keys, values)}
+}
+
+// NewCollectionFromSlice takes an accessor over immutable slice storage.
+func NewCollectionFromSlice[K comparable, V any](count int, at func(int) (K, V)) *CollectionSource[K, V] {
+	return &CollectionSource[K, V]{latest: sliceSnapshot(count, at)}
+}
+
+// ResetFromSlice publishes a new immutable slice through the regular reset log.
+func (s *CollectionSource[K, V]) ResetFromSlice(count int, at func(int) (K, V)) {
+	s.reset(sliceSnapshot(count, at))
 }
 
 func (s *CollectionSource[K, V]) Latest() Snapshot[K, V] {
@@ -140,8 +254,12 @@ func (s *CollectionSource[K, V]) Move(key K, to int) {
 	s.write(func(b *CollectionBatch[K, V]) { b.Move(key, to) })
 }
 func (s *CollectionSource[K, V]) Reset(keys []K, values []V) {
+	s.reset(buildSnapshot(keys, values))
+}
+
+func (s *CollectionSource[K, V]) reset(snapshot Snapshot[K, V]) {
 	s.write(func(b *CollectionBatch[K, V]) {
-		b.snapshot = buildSnapshot(keys, values)
+		b.snapshot = snapshot
 		b.record(Change[K]{Kind: Reset, From: -1, To: -1})
 	})
 }
@@ -166,6 +284,7 @@ func (s *CollectionSource[K, V]) write(f func(*CollectionBatch[K, V])) {
 		b.snapshot.seq = b.order.Freeze()
 		b.snapshot.index = b.index.Freeze()
 	}
+	b.freezeValues()
 	b.snapshot.version = s.latest.version + 1
 	b.snapshot.orderVersion = s.latest.orderVersion
 	if b.structural {
@@ -200,6 +319,8 @@ type CollectionBatch[K comparable, V any] struct {
 	snapshot   Snapshot[K, V]
 	order      pcoll.OrderEditor[collectionItem[K, V]]
 	index      *pcoll.RefMapEditor[K, pcoll.LeafID]
+	values     pcoll.MapEditor[int, V]
+	editValues bool
 	first      Change[K]
 	more       []Change[K]
 	count      int
@@ -226,18 +347,30 @@ func (b *CollectionBatch[K, V]) edit() {
 	if b.index != nil {
 		return
 	}
+	if b.snapshot.flat != nil {
+		b.freezeValues()
+		b.snapshot.materialize()
+	}
 	b.index = b.snapshot.index.Edit()
 	b.order = b.snapshot.seq.Edit(func(item collectionItem[K, V], leaf pcoll.LeafID) { b.index.Set(item.key, leaf) })
 }
 
+func (b *CollectionBatch[K, V]) freezeValues() {
+	if b.editValues {
+		b.snapshot.edits = b.values.Freeze()
+		b.editValues = false
+	}
+}
+
 func (b *CollectionBatch[K, V]) Insert(at int, key K, v V) {
-	b.edit()
+	b.check()
 	if key != key {
 		panic("reactive: non-reflexive collection key")
 	}
-	if _, ok := b.index.Get(key); ok {
+	if b.contains(key) {
 		panic("reactive: duplicate collection key")
 	}
+	b.edit()
 	if at == -1 {
 		at = b.order.View().Len()
 	}
@@ -252,13 +385,24 @@ func InsertMissing[K comparable, V any](b *CollectionBatch[K, V], key K, value V
 
 // InsertMissingAt inserts at the requested position if the key is absent.
 func InsertMissingAt[K comparable, V any](b *CollectionBatch[K, V], at int, key K, value V) {
-	b.edit()
-	if _, exists := b.index.Get(key); !exists {
+	b.check()
+	if !b.contains(key) {
 		b.Insert(at, key, value)
 	}
 }
 
+func (b *CollectionBatch[K, V]) contains(key K) bool {
+	if b.index == nil {
+		return b.snapshot.contains(key)
+	}
+	_, ok := b.index.Get(key)
+	return ok
+}
+
 func (b *CollectionBatch[K, V]) indexOf(key K) int {
+	if b.index == nil {
+		return b.snapshot.IndexOf(key)
+	}
 	ref, leaf, ok := b.index.Lookup(key)
 	if !ok {
 		return -1
@@ -267,33 +411,48 @@ func (b *CollectionBatch[K, V]) indexOf(key K) int {
 }
 func (b *CollectionBatch[K, V]) Update(key K, v V) { b.Patch(key, func(V) V { return v }) }
 func (b *CollectionBatch[K, V]) Patch(key K, f func(V) V) {
-	b.edit()
+	b.check()
 	i := b.indexOf(key)
 	if i < 0 {
 		panic("reactive: missing collection key")
 	}
-	item := b.order.View().At(i)
-	item.value = f(item.value)
-	b.order.Set(i, item)
+	if b.snapshot.flat != nil {
+		if !b.editValues {
+			b.values = b.snapshot.edits.Edit()
+			b.editValues = true
+		}
+		value, ok := b.values.Get(i)
+		if !ok {
+			_, value = b.snapshot.flat.at(i)
+		}
+		b.values.Set(i, f(value))
+	} else {
+		b.edit()
+		item := b.order.View().At(i)
+		item.value = f(item.value)
+		b.order.Set(i, item)
+	}
 	b.record(Change[K]{Kind: Updated, Key: key, From: i, To: i})
 }
 func (b *CollectionBatch[K, V]) Remove(key K) {
-	b.edit()
+	b.check()
 	i := b.indexOf(key)
 	if i < 0 {
 		return
 	}
+	b.edit()
 	item := b.order.View().At(i)
 	b.order.Delete(i)
 	b.index.Delete(item.key)
 	b.record(Change[K]{Kind: Removed, Key: key, From: i, To: -1})
 }
 func (b *CollectionBatch[K, V]) Move(key K, to int) {
-	b.edit()
+	b.check()
 	from := b.indexOf(key)
 	if from < 0 || from == to {
 		return
 	}
+	b.edit()
 	if to < 0 || to >= b.order.View().Len() {
 		panic("reactive: invalid collection move")
 	}
@@ -522,7 +681,7 @@ func (s *CollectionSource[K, V]) refresh(m *collectionMirror[K, V]) {
 	if previous.Len() != m.snapshot.Len() {
 		m.dirty(m.length)
 	}
-	m.invalidateChanges(&m.snapshot, changes, func(k K) bool { _, _, ok := previous.index.Lookup(k); return ok })
+	m.invalidateChanges(&m.snapshot, changes, previous.contains)
 }
 
 // NewCursor starts at the graph's pinned version. The owner should build
