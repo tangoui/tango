@@ -111,3 +111,44 @@ func TestFoldedClosureCanAcquireAndReleaseSignal(t *testing.T) {
 		t.Fatalf("frame after removing the last signal read: runs=%v, surviving children=%d", runs, len(d.Runner().c.rootScope.kids))
 	}
 }
+
+func TestNestedFoldedClosureReusesObserversAndNodes(t *testing.T) {
+	keys := []string{"first", "second", "third"}
+	nodes := map[string]*node{}
+	d := NewDriver(func(c *Context) {
+		for _, key := range keys {
+			Key(c, key, func() {
+				Div(c).Body(func() {
+					Div(c).Body(func() {
+						Div(c).Body(func() { nodes[key] = Text(c, "same label").n })
+					})
+				})
+			})
+		}
+	}, DriverOptions{})
+	t.Cleanup(d.Runner().Close)
+	d.Frame()
+	prior := map[string]*node{}
+	for key, n := range nodes {
+		prior[key] = n
+	}
+	if prior["first"].id == prior["second"].id {
+		t.Fatal("keyed rows with the same text have the same ID")
+	}
+	var mounts scopeMountStats
+	d.r.c.scopeMountStats = &mounts
+	keys[0], keys[2] = keys[2], keys[0]
+	d.r.Invalidate()
+	d.Frame()
+	if mounts.newObserver != 0 || mounts.newSlots != 0 {
+		t.Errorf("nested folded rebuild allocated %d observers and %d slots", mounts.newObserver, mounts.newSlots)
+	}
+	for key, n := range nodes {
+		if n != prior[key] || n.id != prior[key].id {
+			t.Errorf("key %q lost its retained node after reorder", key)
+		}
+	}
+	if got := d.r.c.graph.ObserverCount(); got != 1 {
+		t.Fatalf("retained %d observers, want root only", got)
+	}
+}

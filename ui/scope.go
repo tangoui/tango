@@ -54,7 +54,7 @@ type scopeSlot struct {
 	s  *rscope
 }
 
-// One spare set of empty buffers covers successive short-lived siblings.
+// A stack of empty buffers covers successive nested short-lived siblings.
 // The scope itself has a distinct lifetime because retained state can refer
 // to a disposed scope after its output has folded into the parent.
 type foldedClosureBuffers struct {
@@ -64,6 +64,8 @@ type foldedClosureBuffers struct {
 	nodes, nextNodes map[ID]*node
 	tops             []*node
 }
+
+const maxFoldedClosureBuffers = 16
 
 type scopeEntry struct {
 	env            *env
@@ -134,8 +136,10 @@ func (c *Context) ensureChildScope(parent *rscope, id ID) *rscope {
 	if s == nil {
 		s = &rscope{parent: parent, ns: id, depth: parent.depth + 1}
 		run := func() { c.runScope(s) }
-		if spare := c.foldedBuffers; spare.obs != nil {
-			c.foldedBuffers = foldedClosureBuffers{}
+		if n := len(c.foldedBuffers); n != 0 {
+			spare := c.foldedBuffers[n-1]
+			c.foldedBuffers[n-1] = foldedClosureBuffers{}
+			c.foldedBuffers = c.foldedBuffers[:n-1]
 			s.obs, s.slot, s.counters = spare.obs, spare.slot, spare.counters
 			s.nodes, s.nextNodes, s.tops = spare.nodes, spare.nextNodes, spare.tops
 			s.obs.Reuse(s.depth, run)
@@ -474,13 +478,13 @@ func (c *Context) foldClosure(s *rscope, firstRun bool) {
 	delete(parent.kidByID, s.ns)
 	// A freshly mounted observer has never been in a dirty batch. In this
 	// path the scope has also been removed from the current build's logs.
-	if firstRun && c.foldedBuffers.obs == nil && len(s.counters) <= 32 && len(s.nextNodes) <= 32 {
+	if firstRun && len(c.foldedBuffers) < maxFoldedClosureBuffers && len(s.counters) <= 32 && len(s.nextNodes) <= 32 {
 		clear(s.counters)
 		clear(s.nodes)
 		clear(s.nextNodes)
 		clear(s.tops)
 		*s.slot = scopeSlot{}
-		c.foldedBuffers = foldedClosureBuffers{s.obs, s.slot, s.counters, s.nodes, s.nextNodes, s.tops[:0]}
+		c.foldedBuffers = append(c.foldedBuffers, foldedClosureBuffers{s.obs, s.slot, s.counters, s.nodes, s.nextNodes, s.tops[:0]})
 		s.dispose(c)
 		s.obs = reactive.DisposedObserver()
 		s.counters = nil

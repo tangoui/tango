@@ -385,7 +385,7 @@ func (r *Runner) closeGraph() {
 	defer removeGraphContext(weak.Make(c.graph))
 	defer c.graph.Close()
 	c.rootScope.dispose(c)
-	c.foldedBuffers = foldedClosureBuffers{}
+	c.foldedBuffers = nil
 	for _, s := range c.states {
 		if s.close != nil {
 			s.close()

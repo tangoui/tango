@@ -23,9 +23,12 @@ func (c *Context) takeNode(id ID) *node {
 		s.nextNodes[id] = n
 		return n
 	}
-	if s.closure {
-		if n := s.parent.nodes[id]; n != nil {
-			delete(s.parent.nodes, id)
+	// A nested closure may have folded through multiple enclosing closures.
+	// Its old nodes then belong to the first ancestor that survived that build.
+	for child := s; child.closure && child.parent != nil; child = child.parent {
+		parent := child.parent
+		if n := parent.nodes[id]; n != nil {
+			delete(parent.nodes, id)
 			s.nextNodes[id] = n
 			return n
 		}

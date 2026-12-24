@@ -188,7 +188,7 @@ type Context struct {
 	ranScopes             []*rscope
 	roundScopes           []*rscope
 	recording             *scopeLog
-	foldedBuffers         foldedClosureBuffers
+	foldedBuffers         []foldedClosureBuffers
 	scopeMountStats       *scopeMountStats // enabled by recomposition tests
 	renderingGlobals      bool
 	hasScopeRegistrations bool
