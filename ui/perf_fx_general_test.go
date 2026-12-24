@@ -158,6 +158,10 @@ func init() {
 			Interact: perfGeneralHover("查看文档 Documentation"),
 		},
 		perfGeneralDisplay("Text", func(c *Context, changed bool) { Text(c, perfGeneralLabel(changed)) }),
+		perfGeneralDisplay("TextOf", func(c *Context, changed bool) {
+			TextOf(c, func() string { return perfGeneralLabel(changed) })
+		}),
+		perfGeneralDisplay("Textf", func(c *Context, changed bool) { Textf(c, "%s", perfGeneralLabel(changed)) }),
 		perfGeneralDisplay("Title", func(c *Context, changed bool) { Title(c, perfGeneralLabel(changed), 2) }),
 		perfGeneralDisplay("Paragraph", func(c *Context, changed bool) {
 			Paragraph(c, perfGeneralLabel(changed)+"：这是一段中英混合的说明文字。A paragraph wraps inside a bounded width, with a second sentence to exercise typography layout.").Layout(layout.W(480))

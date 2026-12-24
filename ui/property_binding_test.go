@@ -161,6 +161,9 @@ func TestLabelColorOfRepaintsWithSameGeometry(t *testing.T) {
 }
 
 func TestTextOfSingleValueWorkIsIndependentOfTreeSize(t *testing.T) {
+	// The development checks walk the whole tree by design.
+	t.Setenv("TANGO_LAYOUT_SHADOW", "0")
+	t.Setenv("TANGO_PAINT_SHADOW", "0")
 	type frameWork struct {
 		visits, recordsCopied, indexWrites, commandsCopied int
 	}
@@ -206,8 +209,12 @@ func TestTextOfSingleValueWorkIsIndependentOfTreeSize(t *testing.T) {
 				rig.frame(t)
 			})
 			t.Logf("static nodes=%d frame work=%+v allocs/op=%.2f", size, work, allocs)
-			if allocs >= 10 {
-				t.Errorf("single value update allocated %.2f objects per frame, want fewer than 10", allocs)
+			limit := 10.0
+			if showCheck {
+				limit = 16 // the development diagnostics add a few per frame, at any size
+			}
+			if allocs >= limit {
+				t.Errorf("single value update allocated %.2f objects per frame, want fewer than %v", allocs, limit)
 			}
 			if builds != 0 {
 				t.Errorf("bound updates rebuilt their scope %d times", builds)
