@@ -98,6 +98,11 @@ const (
 	dwStyleNormal        = 0
 )
 
+// comCall calls vtable slot idx of obj with args after the interface pointer.
+// go:uintptrescapes keeps x in place for the call when an argument is written
+// uintptr(unsafe.Pointer(&x)): the call may grow, and so move, the stack.
+//
+//go:uintptrescapes
 func comCall(obj comObj, idx int, args ...uintptr) uintptr {
 	vtbl := *(*unsafe.Pointer)(obj)
 	fn := *(*uintptr)(unsafe.Add(vtbl, idx*int(unsafe.Sizeof(uintptr(0)))))

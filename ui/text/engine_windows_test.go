@@ -125,6 +125,35 @@ func TestDirectWriteSharesFontTables(t *testing.T) {
 // valid oracle on every font set. Run it on a known host, e.g. via xtest.
 var directWritePixelReference = flag.Bool("directwrite-pixel-reference", false, "compare DirectWrite pixels with the independent-parse reference")
 
+// DirectWrite writes results through pointers into the caller's frame, so a
+// call that grows the goroutine stack must not move them. Fresh goroutines
+// load a family from many stack depths to make some call do that.
+func TestDirectWriteLoadSurvivesStackGrowth(t *testing.T) {
+	e, _ := openDirectWrite().(*dwEngine)
+	if e == nil {
+		t.Skip("DirectWrite unavailable")
+	}
+	want := len(e.load("Segoe UI"))
+	if want == 0 {
+		t.Skip("requires Segoe UI")
+	}
+	for depth := range 256 {
+		done := make(chan int)
+		go func() { done <- loadAtDepth(e, depth) }()
+		if got := <-done; got != want {
+			t.Fatalf("depth %d loaded %d faces, want %d", depth, got, want)
+		}
+	}
+}
+
+//go:noinline
+func loadAtDepth(e *dwEngine, depth int) int {
+	if depth == 0 {
+		return len(e.load("Segoe UI"))
+	}
+	return loadAtDepth(e, depth-1)
+}
+
 func TestDirectWritePixels(t *testing.T) {
 	if !*directWritePixelReference {
 		t.Skip("set -directwrite-pixel-reference")
