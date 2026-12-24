@@ -1,14 +1,17 @@
 package icon
 
-import "math"
+import (
+	"math"
+	"strconv"
+)
 
 func circle(cx, cy, r float64) string {
 	return arcPath(cx, cy, r)
 }
 
 func arcPath(cx, cy, r float64) string {
-	f := func(v float64) string { return trim(v) }
-	return "M" + f(cx-r) + " " + f(cy) + "A" + f(r) + " " + f(r) + " 0 1 0 " + f(cx+r) + " " + f(cy) + "A" + f(r) + " " + f(r) + " 0 1 0 " + f(cx-r) + " " + f(cy) + "Z"
+	var buf [128]byte
+	return string(appendCircle(buf[:0], cx, cy, r, '0'))
 }
 
 func dot(cx, cy, r float64) string { return arcPath(cx, cy, r) }
@@ -21,8 +24,24 @@ type pt struct{ x, y float64 }
 
 // hole is a circular hole.
 func hole(cx, cy, r float64) string {
-	f := trim
-	return "M" + f(cx-r) + " " + f(cy) + "A" + f(r) + " " + f(r) + " 0 1 1 " + f(cx+r) + " " + f(cy) + "A" + f(r) + " " + f(r) + " 0 1 1 " + f(cx-r) + " " + f(cy) + "Z"
+	var buf [128]byte
+	return string(appendCircle(buf[:0], cx, cy, r, '1'))
+}
+
+func appendPoint(dst []byte, op byte, x, y float64) []byte {
+	dst = appendCoord(append(dst, op), x)
+	return appendCoord(append(dst, ' '), y)
+}
+
+func appendCircle(dst []byte, cx, cy, r float64, sweep byte) []byte {
+	dst = appendPoint(dst, 'M', cx-r, cy)
+	for _, x := range [2]float64{cx + r, cx - r} {
+		dst = appendPoint(dst, 'A', r, r)
+		dst = append(dst, ' ', '0', ' ', '1', ' ', sweep, ' ')
+		dst = appendCoord(dst, x)
+		dst = appendCoord(append(dst, ' '), cy)
+	}
+	return append(dst, 'Z')
 }
 
 // bar is a vertical hole from y0 to y1 with half width hw.
@@ -88,23 +107,21 @@ func poly(q []pt) string {
 			q[i], q[j] = q[j], q[i]
 		}
 	}
-	out := ""
-	for i, p := range q {
-		if i == 0 {
-			out += "M"
-		} else {
-			out += "L"
-		}
-		out += trim(p.x) + " " + trim(p.y)
+	if len(q) == 0 {
+		return "Z"
 	}
-	return out + "Z"
+	var buf [512]byte
+	out := appendPoint(buf[:0], 'M', q[0].x, q[0].y)
+	for _, p := range q[1:] {
+		out = appendPoint(out, 'L', p.x, p.y)
+	}
+	return string(append(out, 'Z'))
 }
 
-func trim(v float64) string {
+func appendCoord(dst []byte, v float64) []byte {
 	v = math.Round(v*100) / 100
-	s := ""
 	if v < 0 {
-		s = "-"
+		dst = append(dst, '-')
 		v = -v
 	}
 	i := int64(v)
@@ -113,37 +130,21 @@ func trim(v float64) string {
 		i++
 		fr = 0
 	}
-	out := s + itoa(i)
-	if fr != 0 {
-		d := itoa(fr)
-		if fr < 10 {
-			d = "0" + d
-		}
-		for len(d) > 0 && d[len(d)-1] == '0' {
-			d = d[:len(d)-1]
-		}
-		out += "." + d
+	dst = strconv.AppendInt(dst, i, 10)
+	if fr == 0 {
+		return dst
 	}
-	return out
-}
-
-func itoa(i int64) string {
-	if i == 0 {
-		return "0"
+	dst = append(dst, '.', byte('0'+fr/10))
+	if fr%10 != 0 {
+		dst = append(dst, byte('0'+fr%10))
 	}
-	var b [20]byte
-	n := len(b)
-	for i > 0 {
-		n--
-		b[n] = byte('0' + i%10)
-		i /= 10
-	}
-	return string(b[n:])
+	return dst
 }
 
 func gear() string {
 	// Eight-tooth gear outline.
-	out := ""
+	var buf [512]byte
+	out := buf[:0]
 	const teeth = 8
 	for i := 0; i < teeth*4; i++ {
 		a := float64(i) / float64(teeth*4) * 2 * math.Pi
@@ -152,17 +153,18 @@ func gear() string {
 			r = 7.0
 		}
 		x, y := 12+r*math.Cos(a-math.Pi/32*2), 12+r*math.Sin(a-math.Pi/32*2)
+		op := byte('L')
 		if i == 0 {
-			out += "M" + trim(x) + " " + trim(y)
-		} else {
-			out += "L" + trim(x) + " " + trim(y)
+			op = 'M'
 		}
+		out = appendPoint(out, op, x, y)
 	}
-	return out + "Z" + circle(12, 12, 3)
+	return string(appendCircle(append(out, 'Z'), 12, 12, 3, '0'))
 }
 
 func star() string {
-	out := ""
+	var buf [160]byte
+	out := buf[:0]
 	for i := 0; i < 10; i++ {
 		a := -math.Pi/2 + float64(i)*math.Pi/5
 		r := 9.5
@@ -170,13 +172,13 @@ func star() string {
 			r = 4.2
 		}
 		x, y := 12+r*math.Cos(a), 12.6+r*math.Sin(a)
+		op := byte('L')
 		if i == 0 {
-			out += "M" + trim(x) + " " + trim(y)
-		} else {
-			out += "L" + trim(x) + " " + trim(y)
+			op = 'M'
 		}
+		out = appendPoint(out, op, x, y)
 	}
-	return out + "Z"
+	return string(append(out, 'Z'))
 }
 
 // vueChev builds a filled, round-capped disclosure chevron on the Element
