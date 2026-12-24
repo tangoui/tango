@@ -160,15 +160,50 @@ func (w *ThoughtChainW) build() {
 			st.collapsed = !st.collapsed
 			w.toggled = true
 		}
-		if st.collapsed {
+	}
+	body := func() {
+		inlineColumn(c, func() {
+			for i := range w.items {
+				Key(c, w.key(i), func() { w.step(th, tk, i) })
+			}
+		}).n.setRole(a11y.RoleList)
+	}
+	if w.title == "" {
+		body()
+	} else {
+		chainFold(c, "thought-chain-motion", !st.collapsed, body, layout.MinW(0))
+	}
+}
+
+// chainFold keeps the content in its owning scope and updates only its
+// clipping height on transition ticks. The final closing tick unmounts it.
+func chainFold(c *Context, kind string, open bool, body func(), opts ...layout.Option) {
+	outer := c.box(kind, layout.Column, nil)
+	inner := state[*Box](c, outer.n.id, nil)
+	owner := c.rs
+	dur, ease := menuInlineTiming(c.Theme.Flavor)
+	var progress float32
+	outer.inline(func() {
+		Scope(c, "height", func() {
+			target := b2f(open)
+			progress = c.anim(outer.n.id, "open", target, target, dur, ease)
+			if open || progress > 0 {
+				collMotionHeight(c, outer.n, *inner, progress)
+			} else if *inner != nil {
+				owner.obs.MarkDirty()
+			}
+		})
+		if !open && progress <= 0 {
+			*inner = nil
 			return
 		}
-	}
-	inlineColumn(c, func() {
-		for i := range w.items {
-			Key(c, w.key(i), func() { w.step(th, tk, i) })
+		*inner = inlineColumn(c, func() {
+			Disabled(c, !open, body)
+		}, append(opts, layout.Shrink(0))...)
+		if !open {
+			(*inner).A11yHidden()
 		}
-	}).n.setRole(a11y.RoleList)
+	})
 }
 
 // step builds one chain item: status icon on a rail, title row, detail.
@@ -214,8 +249,8 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 					chev := c.add("chain-chevron", "")
 					chev.aHidden = true
 					chev.ln.Width, chev.ln.Height = 14, 14
-					rot := c.Anim(chev.id, "rot", b2f(open), th.DurationMid)
 					chev.registerScrollPainter("ThoughtChainW.step.func2.func2.1.1", func(l *paint.List, r geom.Rect) {
+						rot := c.Anim(chev.id, "rot", b2f(open), th.DurationMid)
 						c.paintIcon(l, icon.Right, r, th.TextTertiary, float64(rot)*1.5707963)
 					})
 				}
@@ -248,8 +283,8 @@ func (w *ThoughtChainW) step(th *theme.Theme, tk *theme.ChatToken, i int) {
 			if it.Description != "" {
 				Text(c, it.Description).Size(th.FontSizeSM).Color(tk.StepDescColor)
 			}
-			if open {
-				inlineColumn(c, func() {
+			if expandable {
+				chainFold(c, "thought-step-motion", open, func() {
 					if it.Content != nil {
 						it.Content()
 						return
@@ -321,8 +356,8 @@ func chatHeader(c *Context, th *theme.Theme, tk *theme.ChatToken, h chatHeaderSp
 		chev := c.add("chat-chevron", "")
 		chev.aHidden = true
 		chev.ln.Width, chev.ln.Height = 14, 14
-		rot := c.Anim(b.n.id, "rot", b2f(h.open), th.DurationMid)
 		chev.registerScrollPainter("chatHeader.func3.1", func(l *paint.List, r geom.Rect) {
+			rot := c.Anim(b.n.id, "rot", b2f(h.open), th.DurationMid)
 			c.paintIcon(l, icon.Right, r, th.TextTertiary, float64(rot)*1.5707963)
 		})
 		if h.icon != nil {
