@@ -9,6 +9,7 @@ import (
 	"github.com/tangoui/tango/ui/icon"
 	"github.com/tangoui/tango/ui/input"
 	"github.com/tangoui/tango/ui/internal/flexbox"
+	"github.com/tangoui/tango/ui/internal/fontrevision"
 	"github.com/tangoui/tango/ui/layout"
 	"github.com/tangoui/tango/ui/paint"
 	"github.com/tangoui/tango/ui/text"
@@ -52,25 +53,31 @@ const (
 type Label struct {
 	_ [0]func()
 
-	c           *Context
-	n           *node
-	s           string
-	st          text.Style
-	col         theme.Color
-	colSet      bool
-	stroke      paint.TextStroke
-	shadows     []paint.TextShadow
-	opt         text.Options
-	dirSet      bool // opt.Direction set by TextDir (else it follows the scope)
-	align       TextAlign
-	under       bool
-	strike      bool
-	code        bool
-	mark        bool
-	lay         *text.Layout
-	layText     string
-	layBorrowed bool
-	disabled    bool
+	c        *Context
+	n        *node
+	s        string
+	st       text.Style
+	col      theme.Color
+	colSet   bool
+	stroke   paint.TextStroke
+	shadows  []paint.TextShadow
+	opt      text.Options
+	dirSet   bool // opt.Direction set by TextDir (else it follows the scope)
+	align    TextAlign
+	under    bool
+	strike   bool
+	code     bool
+	mark     bool
+	lay      *text.Layout
+	layKey   labelShapeKey
+	disabled bool
+}
+
+type labelShapeKey struct {
+	style        text.Style
+	options      text.Options
+	language     string
+	fontRevision uint64
 }
 
 func (c *Context) style(size float32, w text.Weight) text.Style {
@@ -92,13 +99,13 @@ func newLabel(c *Context, kind, s string, size float32, w text.Weight) *Label {
 	n.label = s
 	t := n.labelWidget
 	var old *text.Layout
-	var borrowed bool
+	var oldKey labelShapeKey
 	if t != nil {
-		old, borrowed = t.lay, t.layBorrowed
+		old, oldKey = t.lay, t.layKey
 	} else {
 		t = c.allocLabel()
 	}
-	*t = Label{c: c, s: s, st: c.style(size, w), lay: old, layBorrowed: borrowed}
+	*t = Label{c: c, s: s, st: c.style(size, w), lay: old, layKey: oldKey}
 	t.n = n
 	n.labelWidget = t
 	n.ln.Measure = t.measure
@@ -157,18 +164,17 @@ func (t *Label) opts(maxW float32) text.Options {
 
 func (t *Label) shape(maxW float32) *text.Layout {
 	o := t.opts(maxW)
-	// A rebuilt label keeps its layout buffer and resets layText to empty.
-	if t.s != "" && t.lay != nil && t.layText == t.s && o.NoWrap && !o.Ellipsis {
+	if geom.IsInf(o.MaxWidth) || o.MaxWidth < 0 || o.NoWrap && !o.Ellipsis {
+		o.MaxWidth = 0
+	}
+	key := labelShapeKey{style: t.st, options: o, language: text.DefaultLang(), fontRevision: fontrevision.Current()}
+	if t.lay != nil && t.lay.Text == t.s && t.layKey == key {
 		return t.lay
 	}
-	dst := t.lay
-	if t.layBorrowed {
-		// Recorded paint.Text ops still reference the previous glyph slice.
-		dst = nil
-		t.layBorrowed = false
-	}
-	t.lay = text.ShapeInto(dst, t.s, t.st, o)
-	t.layText = t.s
+	// A layout may be shared by the global cache or the previous paint
+	// list. Never change its slices in place when the key changes.
+	t.lay = text.ShapeInto(nil, t.s, t.st, o)
+	t.layKey = key
 	return t.lay
 }
 
@@ -219,7 +225,6 @@ func (t *Label) paint(l *paint.List, r geom.Rect) { t.paintCol(l, r, t.color()) 
 // paintCol draws the label in col.
 func (t *Label) paintCol(l *paint.List, r geom.Rect, col theme.Color) {
 	lay := t.shape(r.W + 0.5)
-	t.layBorrowed = true
 	x := r.X
 	if t.code || t.mark {
 		tk := &t.c.ThemeFor(theme.CompTypography).Components.Typography

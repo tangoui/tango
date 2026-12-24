@@ -166,9 +166,9 @@ func (c *Context) shadowPainter(n *node, list *paint.List, r, vis geom.Rect, ove
 				break
 			}
 			label := n.labelWidget
-			layout, layoutText, borrowed := label.lay, label.layText, label.layBorrowed
-			label.lay, label.layBorrowed = nil, false
-			defer func() { label.lay, label.layText, label.layBorrowed = layout, layoutText, borrowed }()
+			layout, key := label.lay, label.layKey
+			label.lay = nil
+			defer func() { label.lay, label.layKey = layout, key }()
 			if n.paint != nil {
 				n.paint(list, r)
 			}

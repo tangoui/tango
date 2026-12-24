@@ -66,8 +66,6 @@ func (c *Context) verifyTranslationInvariant(n *node, list *paint.List, r geom.R
 	defer func() { c.translationProbe.absoluteRead = nil }()
 	if label := n.labelWidget; label != nil {
 		saved := *label
-		// The next shape must not overwrite the live layout's backing slices.
-		label.layBorrowed = true
 		defer func() { *label = saved }()
 	}
 	record := func(rect geom.Rect) []paint.Op {
