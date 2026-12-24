@@ -15,8 +15,7 @@ import (
 type numericFaceValue struct {
 	face  *Face
 	feats []shaping.FontFeature
-	table numericGlyphTable
-	uses  uint32
+	table *numericGlyphTable
 }
 
 // numericGlyphTable lays out numeric labels without shaping each one, yet
@@ -31,6 +30,10 @@ type numericGlyphTable struct {
 	gid  [len(numericChars)]uint32
 	adv  [len(numericChars)]float32                    // px, as shaped alone
 	kern [len(numericChars)][len(numericChars)]float32 // px added to the first glyph's advance
+
+	done  bool // built, or found unusable
+	uses  int
+	build *numericBuild
 }
 
 // numericProbes check a table against full shaping: kerning around the dot
@@ -44,52 +47,68 @@ func shapeNumeric(face *Face, runes []rune, st Style, lang string) []sg {
 	return advanceShaper.append(nil, in, face, 0)
 }
 
-func buildNumericTable(face *Face, st Style, lang string) numericGlyphTable {
-	var t numericGlyphTable
-	if face.gt() == nil {
-		return t
+// numericBuild builds a numericGlyphTable one shaping at a time (step).
+type numericBuild struct {
+	t    numericGlyphTable
+	face *Face
+	st   Style
+	lang string
+	k    int // the next step
+}
+
+// step runs the next shaping and reports whether the build is over; t.ok then
+// tells whether the table is usable.
+func (b *numericBuild) step() bool {
+	const n = len(numericChars)
+	t, k := &b.t, b.k
+	b.k++
+	switch {
+	case b.face.gt() == nil:
+		return true
+	case k < n: // every rune alone
+		gl := shapeNumeric(b.face, []rune{rune(numericChars[k])}, b.st, b.lang)
+		if len(gl) != 1 || gl[0].face != b.face || gl[0].xoff != 0 || gl[0].yoff != 0 {
+			return true
+		}
+		t.gid[k], t.adv[k] = gl[0].gid, gl[0].adv
+		return false
+	case k < n+n*n: // every ordered pair
+		i, j := (k-n)/n, (k-n)%n
+		gl := shapeNumeric(b.face, []rune{rune(numericChars[i]), rune(numericChars[j])}, b.st, b.lang)
+		if len(gl) != 2 || gl[0].gid != t.gid[i] || gl[1].gid != t.gid[j] || gl[1].xoff != 0 || gl[1].yoff != 0 {
+			return true
+		}
+		t.kern[i][j] = gl[0].adv - t.adv[i]
+		return false
 	}
-	chars := []rune(numericChars)
-	for i, r := range chars {
-		gl := shapeNumeric(face, []rune{r}, st, lang)
-		if len(gl) != 1 || gl[0].face != face || gl[0].xoff != 0 || gl[0].yoff != 0 {
-			return numericGlyphTable{}
-		}
-		t.gid[i], t.adv[i] = gl[0].gid, gl[0].adv
+	probe := k - n - n*n
+	if !b.probe(numericProbes[probe]) {
+		return true
 	}
-	for i, a := range chars {
-		for j, b := range chars {
-			gl := shapeNumeric(face, []rune{a, b}, st, lang)
-			if len(gl) != 2 || gl[0].gid != t.gid[i] || gl[1].gid != t.gid[j] || gl[1].xoff != 0 || gl[1].yoff != 0 {
-				return numericGlyphTable{}
-			}
-			t.kern[i][j] = gl[0].adv - t.adv[i]
-		}
+	t.ok = probe == len(numericProbes)-1
+	return t.ok
+}
+
+// probe reports whether the table lays p out as full shaping does.
+func (b *numericBuild) probe(p string) bool {
+	t, runes := &b.t, []rune(p)
+	gl := shapeNumeric(b.face, runes, b.st, b.lang)
+	if len(gl) != len(runes) {
+		return false
 	}
-	for _, p := range numericProbes {
-		runes := []rune(p)
-		gl := shapeNumeric(face, runes, st, lang)
-		if len(gl) != len(runes) {
-			return numericGlyphTable{}
+	x, want := float32(0), float32(0)
+	for k, r := range runes {
+		i := numericIndex(r)
+		if gl[k].gid != t.gid[i] || gl[k].xoff != 0 || x != want {
+			return false
 		}
-		x, want := float32(0), float32(0)
-		for k, r := range runes {
-			i := numericIndex(r)
-			if gl[k].gid != t.gid[i] || gl[k].xoff != 0 || x != want {
-				return numericGlyphTable{}
-			}
-			x += t.adv[i]
-			if k+1 < len(runes) {
-				x += t.kern[i][numericIndex(runes[k+1])]
-			}
-			want += gl[k].adv
+		x += t.adv[i]
+		if k+1 < len(runes) {
+			x += t.kern[i][numericIndex(runes[k+1])]
 		}
-		if x != want {
-			return numericGlyphTable{}
-		}
+		want += gl[k].adv
 	}
-	t.ok = true
-	return t
+	return x == want
 }
 
 var numericFaces = map[numericFaceKey]numericFaceValue{}
@@ -119,32 +138,21 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 			return numericFaceValue{}, false
 		}
 	}
-	v := numericFaceValue{face: face, feats: append([]shaping.FontFeature(nil), fm.features()...)}
+	v := numericFaceValue{face: face, feats: append([]shaping.FontFeature(nil), fm.features()...), table: &numericGlyphTable{}}
 	numericFaces[k] = v
 	return v, true
 }
 
+// numericTableFor returns the style's numeric face and its table, growing a
+// table that is not built yet; true when the face is usable.
 func numericTableFor(st Style, lang string, version int) (numericFaceValue, bool) {
-	k := numericFaceKey{st, lang, version}
-	v, ok := numericFaces[k]
-	if !ok {
-		v, ok = numericFaceFor(st, lang, version)
+	v, ok := numericFaceFor(st, lang, version)
+	if ok && len(v.feats) == 0 {
+		v.table.grow(func() *numericBuild { return &numericBuild{face: v.face, st: st, lang: lang} })
 	}
-	if !ok || v.face == nil || len(v.feats) != 0 {
-		return v, ok
-	}
-	if v.table.ok {
-		return v, true
-	}
-	if v.uses < numericTableWarmup {
-		v.uses++
-		numericFaces[k] = v
-		return v, false
-	}
-	v.table = buildNumericTable(v.face, st, lang)
-	numericFaces[k] = v
-	return v, v.table.ok
+	return v, ok
 }
+
 func directNumericLayout(s string, st Style, opt Options, version int) *Layout {
 	return directNumericLayoutInto(nil, s, st, opt, version)
 }

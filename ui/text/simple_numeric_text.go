@@ -23,20 +23,49 @@ type numericFaceKey struct {
 	version int
 }
 
-// Keep table construction out of first frames and short interactive bursts.
-// The table is an optional hot-path cache, while ordinary shaping remains
-// exact and allocation-bounded for every initial label.
-const numericTableWarmup = 1 << 20
+// A numeric table costs a few hundred shapings to build and verify, so it is
+// built only for a style that keeps shaping new numbers, and a little at a
+// time: after numericTableWarmup labels, every further label of the style that
+// takes the general path also runs numericTableSteps build steps. A page that
+// shows a few numbers never pays for a table, and no single label pays for all
+// of it.
+const (
+	numericTableWarmup = 64
+	numericTableSteps  = 2
+)
 
-func warmNumericTableForTest(st Style, lang string, version int) {
-	k := numericFaceKey{st, lang, version}
-	v, ok := numericFaceFor(st, lang, version)
-	if !ok {
+// grow counts one label shaped without the table and runs the next build
+// steps once the style is warm.
+func (t *numericGlyphTable) grow(start func() *numericBuild) {
+	if t.done {
 		return
 	}
-	v.uses = numericTableWarmup
-	numericFaces[k] = v
-	numericTableFor(st, lang, version)
+	if t.uses < numericTableWarmup {
+		t.uses++
+		return
+	}
+	if t.build == nil {
+		t.build = start()
+	}
+	for range numericTableSteps {
+		if t.build.step() {
+			*t = t.build.t
+			t.done, t.build = true, nil
+			return
+		}
+	}
+}
+
+// warmNumericTableForTest builds the table of a style now. The caller may
+// hold mu.
+func warmNumericTableForTest(st Style, lang string, version int) {
+	for range 2000 {
+		v, ok := numericTableFor(st, lang, version)
+		if v.table == nil || v.table.done || !ok && v.face == nil {
+			return
+		}
+	}
+	panic("numeric table never finished")
 }
 
 // numericChars are the runes simpleNumericText accepts; numericIndex maps a

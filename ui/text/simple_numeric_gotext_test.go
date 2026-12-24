@@ -33,6 +33,7 @@ func TestDirectNumericLayoutCachesGlyphMetrics(t *testing.T) {
 	clearNumericFaces()
 	st := Style{Size: 11}
 	opt := Options{NoWrap: true}
+	warmNumericTableForTest(st.norm(), resolveLang(st.norm()), 0)
 	var l Layout
 	directNumericLayoutInto(&l, "0123456789.-+", st, opt, 0)
 	nf, ok := numericFaceFor(st.norm(), resolveLang(st.norm()), 0)

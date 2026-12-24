@@ -1,6 +1,9 @@
 package text
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 func TestShapeIntoReusesNumericLayout(t *testing.T) {
 	var l Layout
@@ -69,5 +72,45 @@ func TestNumericFastPathGlyphsMatchShaping(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestNumericTableGrowsWithUse: a page with a few numbers shapes them without
+// building a table; a style that keeps shaping new ones gets its table a few
+// shapings per label, never all at once, and keeps it.
+func TestNumericTableGrowsWithUse(t *testing.T) {
+	mu.Lock()
+	defer mu.Unlock()
+	clearNumericFaces()
+	st, opt := Style{Size: 17}.norm(), Options{NoWrap: true}
+	lang, v := resolveLang(st), reg.version
+	table := func() *numericGlyphTable {
+		f, ok := numericFaceFor(st, lang, v)
+		if !ok {
+			t.Skip("no numeric face")
+		}
+		return f.table
+	}
+	for i := range numericTableWarmup {
+		if directNumericLayout(strconv.Itoa(1000+i), st, opt, v) != nil || table().build != nil {
+			t.Fatalf("label %d already used a table", i+1)
+		}
+	}
+	labels := 0
+	for ; !table().done; labels++ {
+		if labels > 200 {
+			t.Fatal("table still not built after 200 more labels")
+		}
+		directNumericLayout(strconv.Itoa(5000+labels), st, opt, v)
+	}
+	if labels < 50 {
+		t.Errorf("table built over %d labels, want the work spread out", labels)
+	}
+	if !table().ok {
+		t.Fatal("table unusable")
+	}
+	built := table()
+	if directNumericLayout("42.5", st, opt, v) == nil || table() != built {
+		t.Error("the built table is not used again")
 	}
 }

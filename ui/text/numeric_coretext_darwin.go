@@ -62,7 +62,6 @@ type numericFaceValue struct {
 	face  *Face
 	fm    *fontmap // the style's font map, for ShapeInto's shaped fallback
 	table *numericGlyphTable
-	uses  uint32
 	extra bool
 }
 
@@ -79,6 +78,10 @@ type numericGlyphTable struct {
 	gid  [len(ctNumericChars)]uint32
 	adv  [len(ctNumericChars)]float32                      // px at the style's size
 	kadv [len(ctNumericChars)][len(ctNumericChars)]float32 // px: adv of the first rune of a pair
+
+	done  bool // built, or found unusable
+	uses  int
+	build *numericBuild
 }
 
 // advance returns the advance of numeric rune index a followed by rune
@@ -104,18 +107,58 @@ func (t *numericGlyphTable) covers(s string) bool {
 	return true
 }
 
-// buildNumericTable reads the glyphs and advances of ctNumericChars in face
-// at st.Size and verifies them, with the pair advances, against CoreText's
-// shaping in lang (probeNumeric); not ok when the face lacks a
-// simpleNumericText rune, or if the layout guard or probe rejects it. extra
-// allows '%' and ',' (which fm resolves to face); they are dropped again
-// when the face lacks them or the probe with them fails.
-func buildNumericTable(face *Face, fm *fontmap, st Style, lang string, extra bool) numericGlyphTable {
-	o := readOTL(face, lang, true)
-	if !o.ok {
-		return numericGlyphTable{}
+// numericBuild builds a numericGlyphTable a step at a time: it reads the
+// glyphs and advances of ctNumericChars in face at st.Size, then verifies
+// them, with the pair advances, against CoreText's shaping in lang
+// (numericProbe). The table is not ok when the face lacks a simpleNumericText
+// rune, or if the layout guard or probe rejects it. extra allows '%' and ','
+// (which fm resolves to face); they are dropped again when the face lacks
+// them or the probe with them fails.
+type numericBuild struct {
+	t     numericGlyphTable
+	face  *Face
+	fm    *fontmap
+	st    Style
+	lang  string
+	extra bool
+	probe *numericProbe
+}
+
+// step runs the next piece of work and reports whether the build is over;
+// t.ok then tells whether the table is usable.
+func (b *numericBuild) step() bool {
+	if b.probe == nil {
+		if !b.read() {
+			b.t = numericGlyphTable{}
+			return true
+		}
+		b.probe = newNumericProbe(&b.t, b.face, b.fm, b.st, b.lang)
+		return false
 	}
-	t := numericTableAt(face, st.Size, extra)
+	done, ok := b.probe.step()
+	if !done || ok {
+		return done
+	}
+	if !b.t.has[13] && !b.t.has[14] {
+		b.t = numericGlyphTable{}
+		return true
+	}
+	b.t = numericTableAt(b.face, b.st.Size, false)
+	if !b.t.ok {
+		return true
+	}
+	b.probe = newNumericProbe(&b.t, b.face, b.fm, b.st, b.lang)
+	return false
+}
+
+// read fills t from the face and applies the layout guard.
+func (b *numericBuild) read() bool {
+	o := readOTL(b.face, b.lang, true)
+	if !o.ok {
+		return false
+	}
+	b.t = numericTableAt(b.face, b.st.Size, b.extra)
+	t := &b.t
 	alphabet := make(map[uint16]bool, len(t.gid))
 	for i, g := range t.gid {
 		if t.has[i] {
@@ -126,22 +169,12 @@ func buildNumericTable(face *Face, fm *fontmap, st Style, lang string, extra boo
 	for i, r := range ctNumericChars {
 		if t.has[i] && !o.allows(t.gid[i], otlScriptOf(r)) {
 			if i < ctNumericBase {
-				return numericGlyphTable{}
+				return false
 			}
 			t.has[i] = false
 		}
 	}
-	if t.ok && probeNumeric(&t, face, fm, st, lang) {
-		return t
-	}
-	if !t.ok || !t.has[13] && !t.has[14] {
-		return numericGlyphTable{}
-	}
-	t = numericTableAt(face, st.Size, false)
-	if !t.ok || !probeNumeric(&t, face, fm, st, lang) {
-		return numericGlyphTable{}
-	}
-	return t
+	return t.ok
 }
 
 // numericTableAt reads the character map's glyphs of ctNumericChars (the
@@ -190,73 +223,104 @@ const numericTriples = 50
 // glyphs of a 31-rune label may drift from the general path.
 const numericProbeEps = 1e-5
 
-// probeNumeric shapes, with the general path's CoreText shaping (shapeItems)
-// at st's size in lang, every numeric rune of t (t.has) alone, every
-// ordered pair and numericTriples triples (fixed sequence). It fills t.kadv
-// and reports whether CoreText sets them all as t's glyphs, unshifted, each
-// at the advance the pair model gives (t.adv, or t.kadv before a
-// successor). Run once per table: 15 + 225 + 50 one-to-three-rune CTLines
-// (13 + 169 + 50 without '%' and ',').
-func probeNumeric(t *numericGlyphTable, face *Face, fm *fontmap, st Style, lang string) bool {
+// numericProbe shapes, with the general path's CoreText shaping (shapeItems)
+// at st's size in lang, every numeric rune of t (t.has) alone, every ordered
+// pair and numericTriples triples (fixed sequence), one per step. It fills
+// t.kadv and checks that CoreText sets them all as t's glyphs, unshifted, each
+// at the advance the pair model gives (t.adv, or t.kadv before a successor):
+// 15 + 225 + 50 one-to-three-rune CTLines per table (13 + 169 + 50 without '%'
+// and ',').
+type numericProbe struct {
+	t    *numericGlyphTable
+	face *Face
+	fm   *fontmap
+	st   Style
+	lang string
+	idx  []int // the slots of t's runes
+	k    int   // the next step
+	x    uint64
+	buf  [3]rune
+	adv  [4]float32
+}
+
+func newNumericProbe(t *numericGlyphTable, face *Face, fm *fontmap, st Style, lang string) *numericProbe {
 	if numericProbeHook != nil {
 		numericProbeHook(face, st, lang)
 	}
-	var idx []int // the slots of t's runes
+	p := &numericProbe{t: t, face: face, fm: fm, st: st, lang: lang, x: 0x9E3779B97F4A7C15}
 	for i := range ctNumericChars {
 		if t.has[i] {
-			idx = append(idx, i)
+			p.idx = append(p.idx, i)
 		}
 	}
-	var adv [4]float32
-	near := func(a, b float32) bool { return a-b <= numericProbeEps && b-a <= numericProbeEps }
-	var buf [3]rune
-	shape := func(slots ...int) []sg {
-		rs := buf[:len(slots)]
-		for k, i := range slots {
-			rs[k] = rune(ctNumericChars[i])
-		}
-		clear(adv[:])
-		gl := shapeItems(rs, []item{{start: 0, end: len(rs), st: st, lang: lang}}, []*fontmap{fm}, adv[:len(rs)+1])
-		if len(gl) != len(rs) {
+	return p
+}
+
+func numericNear(a, b float32) bool { return a-b <= numericProbeEps && b-a <= numericProbeEps }
+
+// shape shapes the runes of slots; nil when CoreText does not set them as t's
+// glyphs, one per rune, unshifted.
+func (p *numericProbe) shape(slots ...int) []sg {
+	rs := p.buf[:len(slots)]
+	for k, i := range slots {
+		rs[k] = rune(ctNumericChars[i])
+	}
+	clear(p.adv[:])
+	gl := shapeItems(rs, []item{{start: 0, end: len(rs), st: p.st, lang: p.lang}}, []*fontmap{p.fm}, p.adv[:len(rs)+1])
+	if len(gl) != len(rs) {
+		return nil
+	}
+	for k, g := range gl {
+		if g.face != p.face || g.cluster != k || g.gid != p.t.gid[slots[k]] || !numericNear(g.xoff, 0) || !numericNear(g.yoff, 0) {
 			return nil
 		}
-		for k, g := range gl {
-			if g.face != face || g.cluster != k || g.gid != t.gid[slots[k]] || !near(g.xoff, 0) || !near(g.yoff, 0) {
-				return nil
-			}
-		}
-		return gl
 	}
-	for _, i := range idx {
-		gl := shape(i)
-		if gl == nil || !near(gl[0].adv, t.adv[i]) {
-			return false
+	return gl
+}
+
+// next is a fixed pseudo-random sequence of slots (64-bit LCG).
+func (p *numericProbe) next() int {
+	p.x = p.x*6364136223846793005 + 1442695040888963407
+	return p.idx[int(p.x>>33)%len(p.idx)]
+}
+
+// step runs the next check; done after the last one or the first failure.
+func (p *numericProbe) step() (done, ok bool) {
+	t, n, k := p.t, len(p.idx), p.k
+	p.k++
+	switch {
+	case k < n:
+		i := p.idx[k]
+		gl := p.shape(i)
+		if gl == nil || !numericNear(gl[0].adv, t.adv[i]) {
+			return true, false
 		}
 		t.adv[i] = gl[0].adv // CoreText's own value, as the general path sees it
-	}
-	for _, i := range idx {
-		for _, j := range idx {
-			gl := shape(i, j)
-			if gl == nil || !near(gl[1].adv, t.adv[j]) {
-				return false
-			}
-			t.kadv[i][j] = gl[0].adv
+	case k < n+n*n:
+		i, j := p.idx[(k-n)/n], p.idx[(k-n)%n]
+		gl := p.shape(i, j)
+		if gl == nil || !numericNear(gl[1].adv, t.adv[j]) {
+			return true, false
+		}
+		t.kadv[i][j] = gl[0].adv
+	default:
+		a, b, c := p.next(), p.next(), p.next()
+		gl := p.shape(a, b, c)
+		if gl == nil || !numericNear(gl[0].adv, t.kadv[a][b]) || !numericNear(gl[1].adv, t.kadv[b][c]) || !numericNear(gl[2].adv, t.adv[c]) {
+			return true, false
 		}
 	}
-	// A fixed pseudo-random sequence (64-bit LCG) of triples.
-	x := uint64(0x9E3779B97F4A7C15)
-	next := func() int {
-		x = x*6364136223846793005 + 1442695040888963407
-		return idx[int(x>>33)%len(idx)]
-	}
-	for range numericTriples {
-		a, b, c := next(), next(), next()
-		gl := shape(a, b, c)
-		if gl == nil || !near(gl[0].adv, t.kadv[a][b]) || !near(gl[1].adv, t.kadv[b][c]) || !near(gl[2].adv, t.adv[c]) {
-			return false
+	return p.k == n+n*n+numericTriples, true
+}
+
+// probeNumeric runs a whole probe of t.
+func probeNumeric(t *numericGlyphTable, face *Face, fm *fontmap, st Style, lang string) bool {
+	p := newNumericProbe(t, face, fm, st, lang)
+	for {
+		if done, ok := p.step(); done {
+			return ok
 		}
 	}
-	return true
 }
 
 // numericFaces is guarded by mu; dropped with the shaping caches
@@ -313,6 +377,8 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 		tk := numericTableKey{face, st.Size, lang, extra}
 		if t := numericTables[tk]; t != nil {
 			v.table = t
+		} else {
+			numericTables[tk] = v.table
 		}
 	}
 	if len(numericFaces) >= 1024 {
@@ -322,27 +388,16 @@ func numericFaceFor(st Style, lang string, version int) (numericFaceValue, bool)
 	return v, face != nil
 }
 
+// numericTableFor returns the style's numeric face and its table, growing a
+// table that is not built yet; true when the face is usable.
 func numericTableFor(st Style, lang string, version int) (numericFaceValue, bool) {
-	k := numericFaceKey{st, lang, version}
-	v, ok := numericFaces[k]
-	if !ok {
-		v, ok = numericFaceFor(st, lang, version)
+	v, ok := numericFaceFor(st, lang, version)
+	if ok {
+		v.table.grow(func() *numericBuild {
+			return &numericBuild{face: v.face, fm: v.fm, st: st, lang: lang, extra: v.extra}
+		})
 	}
-	if !ok || v.face == nil {
-		return v, ok
-	}
-	if v.table != nil && v.table.ok {
-		return v, true
-	}
-	if v.uses < numericTableWarmup {
-		v.uses++
-		numericFaces[k] = v
-		return v, false
-	}
-	t := buildNumericTable(v.face, v.fm, st, lang, v.extra)
-	v.table = &t
-	numericFaces[k] = v
-	return v, t.ok
+	return v, ok
 }
 
 // numericWrapMargin is how far inside the width a wrapping numeric label
