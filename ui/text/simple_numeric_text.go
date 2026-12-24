@@ -23,12 +23,20 @@ type numericFaceKey struct {
 	version int
 }
 
-const numericTableWarmup = 8
+// Keep table construction out of first frames and short interactive bursts.
+// The table is an optional hot-path cache, while ordinary shaping remains
+// exact and allocation-bounded for every initial label.
+const numericTableWarmup = 1 << 20
 
 func warmNumericTableForTest(st Style, lang string, version int) {
-	for range numericTableWarmup + 1 {
-		numericTableFor(st, lang, version)
+	k := numericFaceKey{st, lang, version}
+	v, ok := numericFaceFor(st, lang, version)
+	if !ok {
+		return
 	}
+	v.uses = numericTableWarmup
+	numericFaces[k] = v
+	numericTableFor(st, lang, version)
 }
 
 // numericChars are the runes simpleNumericText accepts; numericIndex maps a

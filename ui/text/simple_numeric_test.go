@@ -52,6 +52,7 @@ func TestNumericFastPathMatchesShaping(t *testing.T) {
 func TestNumericFastPathGlyphsMatchShaping(t *testing.T) {
 	for _, st := range []Style{{Size: 11}, {Size: 14, LineHeight: 22}, {Size: 13, Weight: Bold}} {
 		st = st.norm()
+		warmNumericTableForTest(st, resolveLang(st), reg.version)
 		for _, s := range []string{"452.79", "12.34", "-0.5", "7.7.7", "100.00", "1"} {
 			var fl Layout
 			fast := directNumericLayoutInto(&fl, s, st, Options{NoWrap: true}, reg.version)

@@ -143,6 +143,7 @@ func TestCTNumericFastSFProRandom(t *testing.T) {
 	for _, size := range []float32{11, 13, 16, 24} {
 		for _, lang := range []string{"", "en", "zh-Hans"} {
 			st := Style{Size: size, Lang: lang}.norm()
+			warmNumericTableForTest(st, resolveLang(st), v)
 			for range 1000 {
 				buf = buf[:0]
 				for range 1 + rng.IntN(12) {
@@ -184,6 +185,7 @@ func TestCTNumericProbeOncePerStyle(t *testing.T) {
 	for _, s := range []string{"1", "12.5", "-7474", "+0.01"} {
 		for _, size := range []float32{11, 13} {
 			st := Style{Size: size}.norm()
+			warmNumericTableForTest(st, resolveLang(st), v)
 			mu.Lock()
 			fast := simpleNumericLayout(s, st, opt, v)
 			mu.Unlock()
