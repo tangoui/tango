@@ -131,6 +131,7 @@ func (s *fpState) fpBegin(last []paint.Op) {
 // fpEnd ends a frame: its records become the baseline of the next one.
 func (s *fpState) fpEnd(hashed bool) {
 	if s.ranges.active {
+		s.ranges.store.byPosition = s.ranges.store.byPosition[:0]
 		s.ranges.commit()
 		s.ranges.begin()
 		s.ranges.published = true
@@ -582,7 +583,9 @@ func (c *Context) damageFromRecords(dam []geom.Rect, ops paintCommands, inferred
 		orderedRanges = len(c.shifts) == 0 && len(s.recordRanges) > 0 && s.recordsInOrder()
 		if s.ranges.active && s.densePreviousMatch(orderedRanges) {
 			store := &s.ranges.store
-			store.indexPositions()
+			if len(store.byPosition) == 0 {
+				store.indexPositions()
+			}
 			defer func() { store.byPosition = store.byPosition[:0] }()
 		}
 	}
@@ -726,6 +729,13 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 			if len(c.shifts) == 0 && cr.reusedFrom == j && cr.inh == pr.inh {
 				continue
 			}
+			if len(c.shifts) == 0 && s.sameSolidRecord(&pr, &cr, ops) {
+				if pr.hashed {
+					cr.sum, cr.vis, cr.hashed = pr.sum, pr.vis, true
+					s.setCurrentRecord(int32(i), cr)
+				}
+				continue
+			}
 			s.ensureNodeBounds(&cr, ops)
 			s.setCurrentRecord(int32(i), cr)
 			s.ensurePreviousBounds(int32(j), &pr)
@@ -779,6 +789,52 @@ func (c *Context) damageRecordGap(dam []geom.Rect, ops paintCommands, old, next 
 		}
 	}
 	return dam, true
+}
+
+// sameSolidRecord compares simple immutable commands directly for stationary
+// records. Other commands, including resource-dependent images and paths,
+// continue through the conservative bounds and fingerprint path.
+func (s *fpState) sameSolidRecord(pr, cr *fpNode, ops paintCommands) bool {
+	if len(ops.kept) != 0 || pr.self || cr.self || pr.culled != cr.culled ||
+		pr.flags != 0 || cr.flags != 0 || pr.rect != cr.rect || pr.clip != cr.clip ||
+		pr.org != cr.org || pr.inh != cr.inh || pr.xfOn != cr.xfOn || pr.xf != cr.xf ||
+		pr.clips != cr.clips || pr.opacity != cr.opacity || pr.clipRadii != cr.clipRadii {
+		return false
+	}
+	return sameSolidOps(s.prevOps[pr.a0:pr.a1], ops.recorded[cr.a0:cr.a1]) &&
+		sameSolidOps(s.prevOps[pr.b0:pr.b1], ops.recorded[cr.b0:cr.b1])
+}
+
+func sameSolidOps(a, b []paint.Op) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i, op := range a {
+		switch x := op.(type) {
+		case paint.FillRect:
+			y, ok := b[i].(paint.FillRect)
+			if !ok || x != y {
+				return false
+			}
+		case paint.PushClip:
+			y, ok := b[i].(paint.PushClip)
+			if !ok || x != y {
+				return false
+			}
+		case paint.PushOpacity:
+			y, ok := b[i].(paint.PushOpacity)
+			if !ok || x != y {
+				return false
+			}
+		case paint.Pop:
+			if _, ok := b[i].(paint.Pop); !ok {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (s *fpState) resetUsed(n, prefix int) []bool {

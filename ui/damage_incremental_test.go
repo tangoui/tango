@@ -149,6 +149,27 @@ func TestDenseDamageIndexesPreviousRecords(t *testing.T) {
 	}
 }
 
+func TestIdenticalSolidRecordNeedsNoFingerprintScan(t *testing.T) {
+	r := geom.R(5, 7, 20, 30)
+	ops := []paint.Op{paint.FillRect{Rect: r, Color: color.NRGBA{R: 10, A: 255}}}
+	rec := fpNode{id: 1, parent: -1, a1: 1, b0: 1, b1: 1, rect: r, clip: r, org: r.Min(), sh: -1, shKids: -1, reusedFrom: -1}
+	c := Context{fp: fpState{prev: []fpNode{rec}, cur: []fpNode{rec}, prevOps: ops}}
+	commands := paintCommands{recorded: ops, scanned: &c.fp.scannedCommands}
+	got, ok := c.damageRecordGap(nil, commands, paintRange{0, 1}, paintRange{0, 1}, true, true, true)
+	if !ok || len(got) != 0 {
+		t.Fatalf("unchanged solid record damaged %v, ordered=%v", got, ok)
+	}
+	if c.fp.scannedCommands != 0 {
+		t.Fatalf("unchanged solid record fingerprinted %d commands", c.fp.scannedCommands)
+	}
+	changed := []paint.Op{paint.FillRect{Rect: r, Color: color.NRGBA{R: 11, A: 255}}}
+	c.fp.cur[0] = rec
+	got, ok = c.damageRecordGap(nil, paintCommands{recorded: changed}, paintRange{0, 1}, paintRange{0, 1}, true, true, true)
+	if !ok || !covered(got, r) {
+		t.Fatalf("changed solid record damage=%v ordered=%v", got, ok)
+	}
+}
+
 func TestPaintRecordPositionIndexRebasesLazyOffsets(t *testing.T) {
 	var f paintRecordFrame
 	f.begin()
@@ -176,6 +197,9 @@ func TestPaintRecordPositionIndexRebasesLazyOffsets(t *testing.T) {
 		slot, rec := store.at(int32(i))
 		if slot != entry.slot || rec != entry.rec || store.slot(slot).offset != (paintRecordOffsets{}) {
 			t.Fatalf("indexed record %d differs from tree lookup", i)
+		}
+		if got := store.slot(slot).position; got != int32(i) {
+			t.Fatalf("indexed record rank = %d, want %d", got, i)
 		}
 	}
 }

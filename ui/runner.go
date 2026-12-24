@@ -1062,6 +1062,11 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 		r.list.Ops = r.paintBuffer.ops[:0]
 	} else {
 		c.fp.fpBegin(r.paintBuffer.ops)
+		if r.layoutFull && c.fp.previousLen() > 8 {
+			// A full build visits the previous records again during drawing.
+			// Resolve their ranks and offsets in one traversal.
+			c.fp.ranges.store.indexPositions()
+		}
 		clear(r.paintBuffer.work)
 		r.list.Ops = r.paintBuffer.work[:0]
 	}

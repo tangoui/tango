@@ -240,6 +240,7 @@ func (s *paintRecordStore) indexSubtree(root int32) {
 	s.push(root)
 	slot := s.slot(root)
 	s.indexSubtree(slot.left)
+	slot.position = int32(len(s.byPosition))
 	s.byPosition = append(s.byPosition, root)
 	s.indexSubtree(slot.right)
 }
@@ -266,6 +267,17 @@ func (s *paintRecordStore) lookupPosition(index retainedPaintIndex, n *node, del
 	entry := s.slot(slot)
 	if index.frame != entry.frame || entry.record.n != n {
 		return 0, false
+	}
+	if len(s.byPosition) != 0 {
+		rank := entry.position
+		if rank < 0 || int(rank) >= len(s.byPosition) || s.byPosition[rank] != slot {
+			return 0, false
+		}
+		// indexSubtree has already applied every lazy offset.
+		if delta != nil {
+			*delta = paintRecordOffsets{}
+		}
+		return rank, true
 	}
 	if delta != nil {
 		*delta = entry.offset
