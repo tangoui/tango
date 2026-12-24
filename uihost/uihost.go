@@ -586,6 +586,17 @@ func (w *window) SetTextInput(on bool, caret geom.Rect) {
 	}
 	w.onMain(func() { w.cv.SetTextInput(on, caret) })
 }
+func (w *window) SoftwareFrameTarget() func(image.Rectangle) *image.RGBA {
+	if w.t == nil && w.gpu == nil {
+		if cv, ok := w.cv.(interface {
+			SoftwareFrameTarget() func(image.Rectangle) *image.RGBA
+		}); ok {
+			return cv.SoftwareFrameTarget()
+		}
+	}
+	return nil
+}
+
 func (w *window) Present(img *image.RGBA) error {
 	trace := startuptrace.Enabled && !w.tracedPresent
 	var started time.Time

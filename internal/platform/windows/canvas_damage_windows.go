@@ -63,22 +63,25 @@ func (c *canvas) PresentDamage(img *image.RGBA, dirty []image.Rectangle) error {
 		return c.Present(img)
 	}
 	b := img.Bounds()
-	if c.dib == 0 || c.dibW != b.Dx() || c.dibH != b.Dy() {
+	if c.dib == 0 || c.dibW != b.Dx() || c.dibH != b.Dy() ||
+		(c.dibFrame != nil && img != c.dibFrame) {
 		return c.Present(img)
 	}
 	rects, full := platform.DamageRects(dirty, b, canvasDamageMaxRects)
 	if full {
 		return c.Present(img)
 	}
-	canvasGdiFlush.Call() // GDI may still read the bits from the last BitBlt
-	w := c.dibW
-	dst := unsafe.Slice((*byte)(native(c.dibBits)), w*c.dibH*4)
-	for i, r := range rects {
-		d := r.Sub(b.Min) // DIB coordinates
-		rects[i] = d
-		so := img.PixOffset(r.Min.X, r.Min.Y)
-		do := (d.Min.Y*w + d.Min.X) * 4
-		canvasRGBAToBGRA(dst[do:], w*4, img.Pix[so:], img.Stride, d.Dx(), d.Dy())
+	if img != c.dibFrame {
+		canvasGdiFlush.Call() // GDI may still read the bits from the last BitBlt
+		w := c.dibW
+		dst := unsafe.Slice((*byte)(native(c.dibBits)), w*c.dibH*4)
+		for i, r := range rects {
+			d := r.Sub(b.Min) // DIB coordinates
+			rects[i] = d
+			so := img.PixOffset(r.Min.X, r.Min.Y)
+			do := (d.Min.Y*w + d.Min.X) * 4
+			canvasRGBAToBGRA(dst[do:], w*4, img.Pix[so:], img.Stride, d.Dx(), d.Dy())
+		}
 	}
 	p := img.Pix[img.PixOffset(b.Min.X, b.Min.Y):]
 	c.bg, c.hasBG = canvasColorRef(p[0], p[1], p[2]), true

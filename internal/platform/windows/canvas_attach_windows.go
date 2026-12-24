@@ -312,6 +312,9 @@ func (a *attached) paintLayered() {
 	}
 }
 
+// SoftwareFrameTarget keeps the BGRA DIB needed by UpdateLayeredWindow.
+func (*attached) SoftwareFrameTarget() func(image.Rectangle) *image.RGBA { return nil }
+
 // Present implements platform.Canvas: the frame goes to the DIB (and the
 // screen), and its alpha to the pass-through mask.
 func (a *attached) Present(img *image.RGBA) error {

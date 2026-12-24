@@ -4,8 +4,8 @@ package windows
 
 // Canvas child window (docs/specs/canvas-surface.md, step B): a child HWND
 // of class "TangoCanvas" filling a parent's client area, whose content is
-// drawn by Tango's own UI. Frames arrive in Present as premultiplied RGBA,
-// are copied into a 32-bit DIB section (BGRA) and blitted in WM_PAINT.
+// drawn by Tango's own UI. Premultiplied frames are blitted from a 32-bit
+// DIB section in WM_PAINT.
 // Input handling is in canvas_input_windows.go, pure mappings in
 // canvas_keys.go.
 //
@@ -153,8 +153,7 @@ type canvasPaintStruct struct {
 	Reserved  [32]byte
 }
 
-// canvasBitmapInfo is BITMAPINFO with a BITMAPINFOHEADER and one (unused)
-// color entry.
+// canvasBitmapInfo holds a BITMAPINFOHEADER followed by three channel masks.
 type canvasBitmapInfo struct {
 	Size          uint32
 	Width         int32
@@ -167,7 +166,7 @@ type canvasBitmapInfo struct {
 	YPelsPerMeter int32
 	ClrUsed       uint32
 	ClrImportant  uint32
-	Colors        [1]uint32
+	Colors        [3]uint32 // red, green and blue masks for BI_BITFIELDS
 }
 
 // canvasMonitorInfoEx is MONITORINFOEXW.
@@ -204,7 +203,7 @@ var (
 	_ = [1]struct{}{}[unsafe.Sizeof(canvasDevMode{})-220]
 	_ = [1]struct{}{}[unsafe.Offsetof(canvasDevMode{}.DisplayFrequency)-184]
 	_ = [1]struct{}{}[unsafe.Sizeof(canvasMonitorInfoEx{})-104]
-	_ = [1]struct{}{}[unsafe.Sizeof(canvasBitmapInfo{})-44]
+	_ = [1]struct{}{}[unsafe.Sizeof(canvasBitmapInfo{})-52]
 )
 
 // canvas is a canvas child window; it implements platform.Canvas. Fields
@@ -228,6 +227,7 @@ type canvas struct {
 	dib         uintptr // HBITMAP (DIB section) holding the last frame
 	dibBits     uintptr
 	dibW, dibH  int
+	dibFrame    *image.RGBA // writable view of a BI_BITFIELDS section
 	memDC       uintptr
 	oldBitmap   uintptr
 	bg          uint32 // COLORREF filling what the frame does not cover
@@ -736,9 +736,10 @@ func (c *canvas) blit(hdc uintptr) {
 	}
 }
 
-// ensureDIB (re)creates the DIB section for a w×h frame.
-func (c *canvas) ensureDIB(w, h int) error {
-	if c.dib != 0 && c.dibW == w && c.dibH == h {
+// ensureDIB (re)creates the DIB section for a w×h frame. BI_BITFIELDS
+// lets BitBlt read premultiplied RGBA pixels directly for opaque canvases.
+func (c *canvas) ensureDIB(w, h int, rgba bool) error {
+	if c.dib != 0 && c.dibW == w && c.dibH == h && (c.dibFrame != nil) == rgba {
 		return nil
 	}
 	c.freeDIB()
@@ -750,6 +751,10 @@ func (c *canvas) ensureDIB(w, h int) error {
 	}
 	bi := canvasBitmapInfo{Width: int32(w), Height: -int32(h), Planes: 1, BitCount: 32} // top-down, BI_RGB
 	bi.Size = 40                                                                        // BITMAPINFOHEADER
+	if rgba {
+		bi.Compression = 3 // BI_BITFIELDS
+		bi.Colors = [3]uint32{0x000000FF, 0x0000FF00, 0x00FF0000}
+	}
 	var bits uintptr
 	hbm, _, _ := canvasCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bi)), canvasDIBRGBColors, uintptr(unsafe.Pointer(&bits)), 0, 0)
 	if hbm == 0 || bits == 0 {
@@ -758,8 +763,17 @@ func (c *canvas) ensureDIB(w, h int) error {
 		}
 		return errors.New("tango/windows: Present: CreateDIBSection failed")
 	}
-	c.dib, c.dibBits, c.dibW, c.dibH = hbm, bits, w, h
-	c.oldBitmap, _, _ = canvasSelectObject.Call(c.memDC, hbm)
+	old, _, _ := canvasSelectObject.Call(c.memDC, hbm)
+	if old == 0 || old == ^uintptr(0) {
+		canvasDeleteObject.Call(hbm)
+		return errors.New("tango/windows: Present: SelectObject failed")
+	}
+	c.dib, c.dibBits, c.dibW, c.dibH, c.oldBitmap = hbm, bits, w, h, old
+	if rgba {
+		c.dibFrame = &image.RGBA{
+			Pix: unsafe.Slice((*byte)(native(bits)), w*h*4), Stride: w * 4, Rect: image.Rect(0, 0, w, h),
+		}
+	}
 	return nil
 }
 
@@ -770,10 +784,33 @@ func (c *canvas) freeDIB() {
 	canvasSelectObject.Call(c.memDC, c.oldBitmap)
 	canvasDeleteObject.Call(c.dib)
 	c.dib, c.dibBits, c.dibW, c.dibH, c.oldBitmap = 0, 0, 0, 0, 0
+	c.dibFrame = nil
 }
 
-// Present implements platform.Canvas: it copies img into the DIB section
-// and arranges for it to be shown (by WM_PAINT, or after UseGPUWindow by
+// SoftwareFrameTarget lends the canvas DIB to the window's CPU renderer
+// until the next acquisition or canvas destruction. Both run on the
+// window thread. Layered and GPU canvases use their own present path.
+func (c *canvas) SoftwareFrameTarget() func(image.Rectangle) *image.RGBA {
+	return c.softwareFrame
+}
+
+func (c *canvas) softwareFrame(bounds image.Rectangle) *image.RGBA {
+	w, h := bounds.Dx(), bounds.Dy()
+	if c.closed || c.transparent || c.gpu.on || bounds.Min != (image.Point{}) || w <= 0 || h <= 0 ||
+		w > math.MaxInt32 || h > math.MaxInt32 || w > math.MaxInt/(4*h) {
+		return nil
+	}
+	if c.dib != 0 {
+		canvasGdiFlush.Call() // finish the last BitBlt before writing or replacing its source
+	}
+	if err := c.ensureDIB(w, h, true); err != nil {
+		return nil
+	}
+	return c.dibFrame
+}
+
+// Present implements platform.Canvas: it updates the DIB section and
+// arranges for it to be shown (by WM_PAINT, or after UseGPUWindow by
 // the sibling window). After UseGPUWindow, Present(nil) means "the GPU
 // presented" and hides the sibling.
 func (c *canvas) Present(img *image.RGBA) error {
@@ -797,13 +834,15 @@ func (c *canvas) Present(img *image.RGBA) error {
 	if off < 0 || off+n > len(img.Pix) {
 		return errors.New("tango/windows: Present: image buffer too small")
 	}
-	if err := c.ensureDIB(w, h); err != nil {
-		return err
-	}
-	canvasGdiFlush.Call() // GDI may still read the bits from the last BitBlt
-	dst := unsafe.Slice((*byte)(native(c.dibBits)), w*h*4)
 	src := img.Pix[off : off+n]
-	canvasRGBAToBGRA(dst, w*4, src, img.Stride, w, h)
+	if img != c.dibFrame {
+		if err := c.ensureDIB(w, h, false); err != nil {
+			return err
+		}
+		canvasGdiFlush.Call() // GDI may still read the bits from the last BitBlt
+		dst := unsafe.Slice((*byte)(native(c.dibBits)), w*h*4)
+		canvasRGBAToBGRA(dst, w*4, src, img.Stride, w, h)
+	}
 	c.bg, c.hasBG = canvasColorRef(src[0], src[1], src[2]), true
 	if c.gpu.on {
 		c.presentGPU(true) // never GDI on the swap chain's window

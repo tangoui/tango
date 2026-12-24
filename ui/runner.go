@@ -84,6 +84,8 @@ type Runner struct {
 	win              Window
 	renderer         paint.Renderer
 	cpu              *paint.CPU
+	ownedCPU         bool
+	softwareFrame    func(image.Rectangle) *image.RGBA
 	clock            func() time.Time
 	queue            []input.Event
 	list             paint.List
@@ -169,6 +171,7 @@ func NewRunner(page func(*Context), o RunnerOptions) *Runner {
 	}
 	if r.renderer == nil {
 		r.cpu = paint.NewCPU()
+		r.ownedCPU = true
 		r.renderer = r.cpu
 	} else if cpu, ok := r.renderer.(*paint.CPU); ok {
 		r.cpu = cpu
@@ -229,6 +232,17 @@ func (r *Runner) accessibilityOn() (AccessibilityHost, bool) {
 // Attach binds the runner to its window.
 func (r *Runner) Attach(w Window) {
 	r.dmg.started = false
+	if r.softwareFrame != nil {
+		paintstate.UseCPUFrame(r.cpu, nil, geom.Size{}, 1)
+		r.softwareFrame = nil
+	}
+	if r.ownedCPU {
+		if host, ok := w.(interface {
+			SoftwareFrameTarget() func(image.Rectangle) *image.RGBA
+		}); ok {
+			r.softwareFrame = host.SoftwareFrameTarget()
+		}
+	}
 	r.win = w
 	r.c.win = w
 	r.wakeWindow.Store(&w)
@@ -648,6 +662,9 @@ func (r *Runner) Frame() error {
 	damageFree := dirty != nil && len(dirty) == 0 && c.fp.frameReady &&
 		c.fp.prevFlags&(damageUnsafe|damageCPUReplay) == 0
 	if r.cpu != nil {
+		if r.softwareFrame != nil && paintstate.UseCPUFrame(r.cpu, r.softwareFrame, r.renderSize, r.renderScale) {
+			dirty, r.lastDirty, damageFree = nil, nil, false
+		}
 		// A full CPU replay can still supply the pixels for a partial
 		// presentation, for example when a backdrop blur reads its source.
 		retained := damageFree &&

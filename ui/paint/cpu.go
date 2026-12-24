@@ -8,12 +8,14 @@ import (
 	"slices"
 
 	"github.com/tangoui/tango/ui/geom"
+	"github.com/tangoui/tango/ui/internal/paintstate"
 	"golang.org/x/image/vector"
 )
 
 // CPU is the pure-Go reference renderer. It is not safe for concurrent use.
 type CPU struct {
 	img                                                                     *image.RGBA
+	windowFrame                                                             bool
 	scale                                                                   float32
 	size                                                                    geom.Size
 	background                                                              color.NRGBA
@@ -96,19 +98,44 @@ func NewCPU() *CPU {
 // Image returns the last rendered frame (device pixels).
 func (r *CPU) Image() *image.RGBA { return r.img }
 
+func cpuFrameBounds(size geom.Size, scale float32) image.Rectangle {
+	if scale <= 0 {
+		scale = 1
+	}
+	return image.Rect(0, 0, int(math.Ceil(float64(size.W*scale))), int(math.Ceil(float64(size.H*scale))))
+}
+
+func init() {
+	paintstate.UseCPUFrame = func(renderer any, target func(image.Rectangle) *image.RGBA, size geom.Size, scale float32) bool {
+		r := renderer.(*CPU)
+		var img *image.RGBA
+		if target != nil {
+			img = target(cpuFrameBounds(size, scale))
+		}
+		if (img == nil && !r.windowFrame) || img == r.img {
+			return false
+		}
+		r.img, r.windowFrame = img, img != nil
+		r.cur = nil
+		r.groups, r.groupBytes = nil, 0
+		r.clearAnimations()
+		return true
+	}
+}
+
 // Render rasterizes l into an internal RGBA of ceil(size*scale) pixels.
 func (r *CPU) Render(l *List, size geom.Size, scale float32) error {
 	if scale <= 0 {
 		scale = 1
 	}
-	w := int(math.Ceil(float64(size.W * scale)))
-	h := int(math.Ceil(float64(size.H * scale)))
-	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h ||
+	bounds := cpuFrameBounds(size, scale)
+	if r.img == nil || r.img.Rect != bounds ||
 		r.frameScale != scale || r.frameGamma != r.TextGamma {
 		r.clearAnimations()
 	}
-	if r.img == nil || r.img.Rect.Dx() != w || r.img.Rect.Dy() != h {
-		r.img = image.NewRGBA(image.Rect(0, 0, w, h))
+	if r.img == nil || r.img.Rect != bounds {
+		r.img = image.NewRGBA(bounds)
+		r.windowFrame = false
 		r.groups, r.groupBytes = nil, 0
 	}
 	r.prepare(scale)
