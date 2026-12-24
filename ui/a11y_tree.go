@@ -676,6 +676,13 @@ func (c *Context) applyAction(a a11yAction) {
 	}
 }
 
+// hasSetValue reports a pending SetValue request for id. Text fields that skip
+// their edit pass on idle frames check it along with keys and text.
+func (c *Context) hasSetValue(id ID) bool {
+	_, ok := c.setValues[id]
+	return ok
+}
+
 // takeSetValue returns (and consumes) a SetValue request for id.
 func (c *Context) takeSetValue(id ID) (string, bool) {
 	if c.setValues == nil {

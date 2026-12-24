@@ -1240,7 +1240,7 @@ func (w *InputNumberW) process() {
 	if w.wheel && !w.readOnly && c.nodeState(nodeFocus, w.ed.id) {
 		_, wheelY, _ = c.WheelFor(w.box.id)
 	}
-	if !w.st.editing && !w.edIA.PressedNow && wheelY == 0 && len(c.keys)+len(c.text)+len(c.ime.edits) == 0 {
+	if !w.st.editing && !w.edIA.PressedNow && wheelY == 0 && len(c.keys)+len(c.text)+len(c.ime.edits) == 0 && !c.hasSetValue(w.ed.id) {
 		return
 	}
 	focused := c.focusedOn(w.ed.id)

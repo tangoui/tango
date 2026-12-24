@@ -228,3 +228,22 @@ func TestA11yQueryFilterAndFormList(t *testing.T) {
 		t.Fatalf("move up buttons %v", ups)
 	}
 }
+
+// SetValue reaches a number field that was neither focused nor being edited.
+func TestA11yInputNumberSetValue(t *testing.T) {
+	v := NewSignal[float64](15)
+	d := driver(func(c *Context) { InputNumber(c, v).Min(0).Max(100).A11yLabel("Size") })
+	d.EnableAccessibility()
+	for _, set := range []struct {
+		text string
+		want float64
+	}{{"12", 12}, {"40", 40}} {
+		if err := d.A11yPerform(a11y.RoleSpinButton, "Size", a11y.SetValue, set.text); err != nil {
+			t.Fatal(err)
+		}
+		d.Settle()
+		if v.Peek() != set.want {
+			t.Fatalf("SetValue %q left %v", set.text, v.Peek())
+		}
+	}
+}
