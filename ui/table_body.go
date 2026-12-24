@@ -763,11 +763,10 @@ func (f *tblFrame) cell(r tblRow, pos int, ce tblCell, top float32, rv *tblRowVi
 					}
 					return
 				}
-				if t.viewRows != nil && t.viewCell != nil {
-					c.body(n, func() { render(arg) })
-				} else {
-					render(arg)
-				}
+				// A custom cell may read its own signals. Keep the body
+				// independently rebuildable even for an ordinary row source.
+				n.clip = true
+				c.body(n, func() { render(arg) })
 				return
 			}
 			if col.Text != nil {

@@ -1,6 +1,39 @@
 package ui
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
+
+func TestVirtualTableRenderSignalRebuildsOnlyItsCell(t *testing.T) {
+	value := NewSignal("before")
+	var calls int
+	d := NewDriver(func(c *Context) {
+		columns := make([]TableColumn, 3)
+		for i := range columns {
+			columns[i] = TableColumn{Key: fmt.Sprint(i), Title: fmt.Sprint(i), Width: 120, Render: func(row int) {
+				calls++
+				if row == 0 && i == 1 {
+					Text(c, value.Get(c))
+				} else {
+					Text(c, fmt.Sprintf("row %d col %d", row, i))
+				}
+			}}
+		}
+		Table(c, columns, 100000).Virtual().RowHeight(40).HeaderHeight(40).ScrollY(240).Show()
+	}, DriverOptions{Width: 500, Height: 400})
+	t.Cleanup(d.Runner().Close)
+	d.Settle()
+	if calls <= 1 {
+		t.Fatal("table did not build multiple cells")
+	}
+	calls = 0
+	value.Set("after")
+	d.Frame()
+	if _, ok := d.FindText("after"); !ok || calls != 1 {
+		t.Fatalf("signal changed cell: updated=%v, render calls=%d, want one", ok, calls)
+	}
+}
 
 func TestTableSortLeavesPageScopeClean(t *testing.T) {
 	sort := NewSignal(SortState{})
