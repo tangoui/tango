@@ -385,6 +385,7 @@ func (r *Runner) closeGraph() {
 	defer removeGraphContext(weak.Make(c.graph))
 	defer c.graph.Close()
 	c.rootScope.dispose(c)
+	c.deferredLayout = deferredLayoutState{}
 	c.foldedBuffers = nil
 	for _, s := range c.states {
 		if s.close != nil {
@@ -443,6 +444,7 @@ func (r *Runner) Frame() error {
 	inputAt := r.traceInput
 	r.traceInput = 0
 	c := r.c
+	defer func() { clear(c.deferredLayout.resolved) }()
 	c.fullPaint = false
 	sigPending := r.sigPending.Swap(false)
 	scheduled := r.schedPending.Swap(false)
@@ -548,7 +550,6 @@ func (r *Runner) Frame() error {
 		r.clearFrameInput()
 	}
 	r.buildingGraph.Store(false)
-	r.finishPurityFrame(rounds)
 	if r.measureBuild {
 		r.buildElapsed = time.Since(buildStart)
 	}
@@ -582,7 +583,7 @@ func (r *Runner) Frame() error {
 	}()
 	r.videoTexture = false
 	layoutAt := wintrace.Stamp()
-	layoutNS, listNS := r.layoutAndPaint()
+	layoutNS, listNS := r.layoutAndPaintRounds(&rounds)
 	r.preparePaintShadow()
 	listDone := wintrace.Stamp()
 	if traceBuild {
@@ -1028,6 +1029,10 @@ func link(n *node) {
 // layoutAndPaint also returns the separate layout and display-list wall times
 // when tracing. Overlay layout and paint interleave, so time each pass.
 func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
+	return r.layoutAndPaintRounds(nil)
+}
+
+func (r *Runner) layoutAndPaintRounds(rounds *int) (layoutNS, listNS int64) {
 	r.measurePaintWork(true)
 	r.paintBuffer.copiedCommands = 0
 	start := r.layoutStamp()
@@ -1077,23 +1082,43 @@ func (r *Runner) layoutAndPaint() (layoutNS, listNS int64) {
 	c.nextHits = c.nextHits[:0]
 	c.nextFocus = c.nextFocus[:0]
 	r.measurePaintWork(false)
-	c.runLayoutUpdates()
-	c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
-	c.linkTouched()
-	r.flushLayoutDirty()
-	if r.layoutFull {
-		clear(c.layoutSubtrees)
-	} else {
-		c.syncLayoutSubtrees()
-	}
 	layoutRoot := func() {
 		arranged := c.solveFrameBox(c.root, c.size.W, c.size.H)
 		if !c.checkingLayoutShadow() {
-			c.paintSubtrees.rootArranged = arranged
+			c.paintSubtrees.rootArranged = c.paintSubtrees.rootArranged || arranged
 		}
 		c.runAfterLayout(c.root)
 	}
-	layoutRoot()
+	for {
+		c.runLayoutUpdates()
+		c.root.ln.Width, c.root.ln.Height = c.size.W, c.size.H
+		c.linkTouched()
+		r.flushLayoutDirty()
+		if r.layoutFull {
+			clear(c.layoutSubtrees)
+		} else {
+			c.syncLayoutSubtrees()
+		}
+		layoutRoot()
+		if c.resolveDeferredQueries() && rounds != nil && *rounds < 3 {
+			r.buildingGraph.Store(true)
+			built := r.walkRound()
+			r.buildingGraph.Store(false)
+			if built {
+				(*rounds)++
+				c.mergeScopeSchedules()
+				continue
+			}
+		}
+		break
+	}
+	if rounds != nil {
+		r.finishPurityFrame(*rounds)
+		if c.graph.HasPendingWork() {
+			r.wakeSignals()
+		}
+	}
+	c.realizeUnsafeDeferredRows()
 	c.compareLayoutShadow(c.root, layoutRoot)
 	view := geom.Rect{W: c.size.W, H: c.size.H}
 	c.contentSize = geom.Size{}
@@ -1169,6 +1194,13 @@ func (r *Runner) layoutStamp() int64 {
 }
 
 func (c *Context) paintChild(l *paint.List, n *node, ox, oy float32, clip geom.Rect, layer int) {
+	if n.ln.Deferred() {
+		box := n.ln.Rect.Offset(ox, oy)
+		if !box.Intersect(clip).Empty() || n.xf != nil || n.paintOffsetY != nil || !c.deferredLayoutAllowed() {
+			n.ln.RealizeDeferred()
+			c.markPaintDirty(n)
+		}
+	}
 	if !c.repaintAll && !c.inFullLayoutFrame && n.paintBranch != c.paintEpoch && n.xf == nil && n.paintOffsetY == nil && n.opacity == 0 {
 		box := n.ln.Rect
 		r := geom.R(box.X+ox, box.Y+oy, box.W, box.H)
@@ -1248,6 +1280,7 @@ func (c *Context) paintNode(l *paint.List, n *node, ox, oy float32, clip geom.Re
 		c.keepFocusIn++
 		defer func() { c.keepFocusIn-- }()
 	}
+	n.layoutDeferredRoot = false
 	n.drawn, n.scr = c.frameSeq, c.screenRect(r)
 	region := c.openRegion(n, vis, layer) // touch / takeover declarations (pointer_capture.go)
 	var last fpNode
@@ -1418,6 +1451,16 @@ func (c *Context) keepFocusables(n *node, layer int) {
 // shift their children by the current offset (scrollState.shift, which
 // does not clamp or record it) and transforms map through the matrix.
 func (c *Context) recordRects(n *node, r geom.Rect) {
+	if n.ln.Deferred() || n.layoutDeferredRoot {
+		// An out-of-frame query can resolve layout while the retained
+		// culled tail is still using the deferred rectangle index.
+		if !n.layoutRequired && c.deferredLayoutAllowed() && deferredScrollAncestors(n.parent) && deferredPlainTree(n) {
+			c.indexDeferredRects(n)
+			return
+		}
+		n.ln.RealizeDeferred()
+	}
+	n.layoutDeferredRoot = false
 	var sx, sy float32
 	if s := n.scroll; s != nil {
 		if !c.fullPaint {

@@ -438,6 +438,8 @@ func (s *rscope) descendsFrom(parent *rscope) bool {
 }
 
 func (s *rscope) dispose(c *Context) {
+	c.retireDeferredNodes(s, s.nodes)
+	c.retireDeferredNodes(s, s.nextNodes)
 	s.disposed = true
 	s.wakeRetired.Store(true)
 	for _, view := range s.modelWakes {
@@ -581,6 +583,14 @@ func (r *Runner) walkRound() bool {
 		}
 		parent.kids = slices.DeleteFunc(parent.kids, func(child *rscope) bool { return child.disposed })
 		parent.log.pruneDisposedChildren()
+	}
+	if c.rootScope.runs != runs {
+		c.retireDeferredNodes(c.rootScope, c.rootScope.nodes)
+	}
+	for _, s := range c.ranScopes {
+		if !s.disposed {
+			c.retireDeferredNodes(s, s.nodes)
+		}
 	}
 	c.roundScopes = slices.DeleteFunc(c.roundScopes, func(scope *rscope) bool { return scope.disposed })
 	clear(c.ranScopes)

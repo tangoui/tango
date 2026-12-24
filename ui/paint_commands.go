@@ -89,6 +89,7 @@ func (c *Context) materializePaintPrefix(l *paint.List) {
 	c.paintSubtrees.recordWholeList = true
 }
 
+var labelPaintCode = reflect.ValueOf((*Label)(nil).paint).Pointer()
 var boxPaintCode = reflect.ValueOf((*Box)(nil).paintBox).Pointer()
 var scrollPaintCode = reflect.ValueOf(scrollBarPainter{}.paint).Pointer()
 

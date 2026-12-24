@@ -57,7 +57,11 @@ func (c *Context) compareLayoutShadow(root *node, solve func()) {
 
 	var compare func(*flexbox.Node, *flexbox.Node, string)
 	compare = func(a, b *flexbox.Node, path string) {
-		if layoutValues(a) != layoutValues(b) {
+		actual, expected := layoutValues(a), layoutValues(b)
+		if a.Deferred() {
+			actual[4], actual[5] = expected[4], expected[5]
+		}
+		if actual != expected {
 			name, id := "", ID(0)
 			if n, ok := a.Ref.(*node); ok {
 				name, id = n.kind, n.id
@@ -69,6 +73,9 @@ func (c *Context) compareLayoutShadow(root *node, solve func()) {
 			} else {
 				log.Print(message)
 			}
+		}
+		if a.Deferred() {
+			return
 		}
 		for i, child := range a.Children {
 			compare(child, b.Children[i], fmt.Sprintf("%s/%d", path, i))

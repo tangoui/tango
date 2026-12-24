@@ -286,6 +286,9 @@ func (c *Context) setPaintOwner(id ID, scope *rscope) {
 }
 
 func (c *Context) setPaintRect(id ID, rect geom.Rect) {
+	if len(c.deferredLayout.nodes) != 0 {
+		delete(c.deferredLayout.nodes, id)
+	}
 	if c.fullPaint {
 		c.nextRects[id] = rect
 		return

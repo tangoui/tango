@@ -123,8 +123,11 @@ func (c *Context) paintFullNode(l *paint.List, n *node, ox, oy float32, clip geo
 		return
 	}
 	screen := c.screenRect(r)
-	c.nextRects[n.id] = screen
+	c.setPaintRect(n.id, screen)
 	vis := r.Intersect(clip)
+	if n.ln.Deferred() && (!vis.Empty() || !c.deferredLayoutAllowed()) {
+		n.ln.RealizeDeferred()
+	}
 	if vis.Empty() && !n.ln.Absolute {
 		c.recordRects(n, r)
 		if c.keepFocusIn > 0 {
@@ -136,6 +139,7 @@ func (c *Context) paintFullNode(l *paint.List, n *node, ox, oy float32, clip geo
 		c.keepFocusIn++
 		defer func() { c.keepFocusIn-- }()
 	}
+	n.layoutDeferredRoot = false
 	n.drawn, n.scr = c.frameSeq, screen
 	region := c.openRegion(n, vis, layer)
 	if n.opacity > 0 {

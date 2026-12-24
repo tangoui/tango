@@ -50,7 +50,6 @@ type Node struct {
 	// width and height (either may be +Inf).
 	Measure func(maxW, maxH float32) geom.Size
 	Ref     any
-
 	Rect    geom.Rect // output: border box relative to parent
 	Content geom.Size // output: size of laid-out content incl. padding
 
@@ -59,6 +58,7 @@ type Node struct {
 	dirtySelf, dirtyDesc   bool
 	arranged, memoOverflow bool
 	arrangedSinceCheck     bool
+	deferred               bool
 	lastSize               geom.Size
 
 	gen uint32
@@ -238,11 +238,18 @@ func (g pass) measureUncached(n *Node, cw, ch float32, fw, fh bool) geom.Size {
 
 // arrange positions n's children for a final size w×h.
 func (g pass) arrange(n *Node, w, h float32) {
+	if n.deferred {
+		n.deferred = false
+		if g == incrementalPass {
+			g = newPass()
+		}
+	}
 	if g == incrementalPass {
 		if n.arranged && !n.dirtySelf && sameSize(n.lastSize, geom.Size{W: w, H: h}) {
+			deferrer := n.childDeferrer()
 			for child := n.dirtyChild; child != nil; {
 				next := child.dirtyNext
-				g.arrange(child, child.Rect.W, child.Rect.H)
+				g.arrangeChild(child, deferrer)
 				child = next
 			}
 			n.dirtyDesc = false
@@ -293,6 +300,45 @@ func (g pass) arrange(n *Node, w, h float32) {
 	}
 	if s.RTL {
 		mirror(n, w)
+	}
+}
+
+// ChildDeferrer may postpone arranging a child with a resolved border box.
+type ChildDeferrer interface {
+	DeferLayoutChild(*Node) bool
+}
+
+const MinDeferredChildren = 32
+
+func (n *Node) childDeferrer() ChildDeferrer {
+	if n.Dir != layout.Column || len(n.Children) < MinDeferredChildren {
+		return nil
+	}
+	deferrer, _ := n.Ref.(ChildDeferrer)
+	return deferrer
+}
+
+func (g pass) arrangeChild(child *Node, deferrer ChildDeferrer) {
+	if deferrer != nil && deferrer.DeferLayoutChild(child) {
+		if !child.arranged || child.dirtySelf || child.dirtyDesc || !sameSize(child.lastSize, child.Rect.Size()) || g != incrementalPass {
+			child.deferred = true
+			child.arranged = false
+			child.dirtySelf, child.dirtyDesc = false, false
+			child.dirtyChild, child.dirtyNext = nil, nil
+		}
+		return
+	}
+	g.arrange(child, child.Rect.W, child.Rect.H)
+}
+
+// Deferred reports whether a node's border box is known but its subtree
+// has not been arranged for the currently recorded inputs.
+func (n *Node) Deferred() bool { return n.deferred }
+
+// RealizeDeferred arranges the subtree without changing its border box.
+func (n *Node) RealizeDeferred() {
+	if n.deferred {
+		newPass().arrange(n, n.Rect.W, n.Rect.H)
 	}
 }
 
@@ -567,6 +613,7 @@ func (g pass) flex(n *Node, innerW, innerH float32, defW, defH, commit bool) geo
 	}
 	// Positions.
 	padL, padT := s.Padding.Left, s.Padding.Top
+	deferrer := n.childDeferrer()
 	crossPos := float32(0)
 	for li, ln := range lines {
 		lc := lineCross[li]
@@ -610,7 +657,7 @@ func (g pass) flex(n *Node, innerW, innerH float32, defW, defH, commit bool) geo
 			} else {
 				it.n.Rect = geom.Rect{X: padL + cp, Y: padT + mp, W: cross, H: it.main}
 			}
-			g.arrange(it.n, it.n.Rect.W, it.n.Rect.H)
+			g.arrangeChild(it.n, deferrer)
 			pos += it.main + it.mMain
 		}
 		crossPos += lc + s.LineGap

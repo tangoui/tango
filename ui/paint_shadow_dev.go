@@ -109,6 +109,7 @@ func (r *Runner) preparePaintShadow() {
 	c.scrollPaint = &scrollLayerFrame{current: -1}
 	c.nextHits, c.nextFocus, c.ptr.next, c.scrollTargets = nil, nil, nil, nil
 	c.nextRects = make(map[ID]geom.Rect, len(saved.nextRects))
+	c.deferredLayout.nodes = maps.Clone(saved.deferredLayout.nodes)
 	c.nextScrollRows = nil
 	if saved.owner != nil {
 		c.owner = make(map[ID]*rscope, len(saved.owner))

@@ -70,18 +70,20 @@ type node struct {
 	translationChecked        translationChecks
 	paintOffsetY              func() float32 // dynamic placement in the parent coordinate space
 
-	layoutLinked     bool
-	measureWrapped   bool
-	layoutTouchIndex int // one-based index into Context.layoutTouchInputs while pending
-	measureKey       any
-	paintKey         any
-	paintDirty       bool
-	paintGeometry    paintGeometry
-	retainedPaint    retainedPaintIndex
-	paintBranch      uint64
-	measureFunc      func(float32, float32) geom.Size
-	measureWrapper   func(float32, float32) geom.Size
-	measureEnv       *env
+	layoutLinked       bool
+	layoutDeferredRoot bool
+	layoutRequired     bool
+	measureWrapped     bool
+	layoutTouchIndex   int // one-based index into Context.layoutTouchInputs while pending
+	measureKey         any
+	paintKey           any
+	paintDirty         bool
+	paintGeometry      paintGeometry
+	retainedPaint      retainedPaintIndex
+	paintBranch        uint64
+	measureFunc        func(float32, float32) geom.Size
+	measureWrapper     func(float32, float32) geom.Size
+	measureEnv         *env
 	// paintClipped receives the visible part of the node in the same
 	// coordinate space as its full rect.
 	paintClipped func(*paint.List, geom.Rect, geom.Rect)
@@ -185,6 +187,7 @@ type Context struct {
 	layoutMeasures        map[*node]*layoutMeasureDeps
 	layoutMeasureNodes    map[*reactive.Observer]bool
 	layoutOverlayRoots    []*node
+	deferredLayout        deferredLayoutState
 	ranScopes             []*rscope
 	roundScopes           []*rscope
 	recording             *scopeLog
@@ -556,6 +559,9 @@ func state[T any](c *Context, id ID, init func() T) *T {
 // in UI logical pixels.
 func (c *Context) RectOf(id ID) (geom.Rect, bool) {
 	c.noteTranslationRectRead()
+	if rect, ok, handled := c.deferredRect(id); handled {
+		return rect, ok
+	}
 	if r, ok := scrollRowRect(c.scrollRows, id); ok {
 		return r, true
 	}
