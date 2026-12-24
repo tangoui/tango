@@ -157,13 +157,43 @@ func (l *asciiLearn) tripleState(a, b, c byte) uint8 {
 }
 
 func (l *asciiLearn) setTriple(a, b, c byte) {
+	l.setTripleState(a, b, c, 1)
+}
+
+func (l *asciiLearn) setTripleState(a, b, c byte, state uint8) {
 	key := asciiTripleKey(a, b, c)
 	for n, i := 0, asciiTripleSlot(key); n < asciiTripleSlots; n, i = n+1, (i+1)&(asciiTripleSlots-1) {
 		e := &l.triples[i]
-		if e.state == 0 || e.key == key {
-			e.key, e.state = key, 1
+		if e.state == 0 {
+			e.key, e.state = key, state
 			return
 		}
+		if e.key == key {
+			if e.state != 2 {
+				e.state = state
+			}
+			return
+		}
+	}
+}
+
+func (l *asciiLearn) markBad(s string, pos int) {
+	if pos < 0 || pos >= len(s) {
+		return
+	}
+	idx := asciiIndex(s[pos])
+	l.glyph[idx] = 2
+	if pos == len(s)-1 {
+		l.baseState[idx] = 2
+	}
+	if pos > 0 {
+		l.pairs[asciiPairIndex(s[pos-1], s[pos])].state = 2
+	}
+	if pos+1 < len(s) {
+		l.pairs[asciiPairIndex(s[pos], s[pos+1])].state = 2
+	}
+	for start := max(0, pos-2); start <= min(pos, len(s)-3); start++ {
+		l.setTripleState(s[start], s[start+1], s[start+2], 2)
 	}
 }
 
@@ -225,32 +255,55 @@ func asciiLearnLayout(version int, s string, st Style, opt Options, l *Layout) {
 	if learn == nil || learn.disabled {
 		return
 	}
-	cmap, ok := asciiCMap(f.primary, st.Size, s)
-	if !ok {
-		learn.disabled = true
-		return
-	}
 	line := l.Lines[0]
 	if len(line.carets) != len(s)+1 {
-		learn.disabled = true
+		for i := range s {
+			learn.markBad(s, i)
+		}
 		return
 	}
-	for i, g := range l.Glyphs {
-		if l.GlyphCluster[i] != int32(i) || l.GlyphRun[i] != 0 || g.Src != f.primary || g.ID != cmap[i] {
-			learn.disabled = true
+	needMap := false
+	for i := range s {
+		if learn.glyph[asciiIndex(s[i])] == 0 {
+			needMap = true
+			break
+		}
+	}
+	var cmap []uint32
+	if needMap {
+		var ok bool
+		cmap, ok = asciiCMap(f.primary, st.Size, s)
+		if !ok {
+			for i := range s {
+				if learn.glyph[asciiIndex(s[i])] == 0 {
+					learn.markBad(s, i)
+				}
+			}
 			return
+		}
+	}
+	for i, g := range l.Glyphs {
+		idx := asciiIndex(s[i])
+		want := learn.gid[idx]
+		if learn.glyph[idx] == 0 {
+			want = cmap[i]
+		}
+		if l.GlyphCluster[i] != int32(i) || l.GlyphRun[i] != 0 || g.Src != f.primary || g.ID != want {
+			learn.markBad(s, i)
 		}
 	}
 	for i := range s {
 		idx := asciiIndex(s[i])
-		learn.gid[idx], learn.glyph[idx] = cmap[i], 1
+		if learn.glyph[idx] == 0 {
+			learn.gid[idx], learn.glyph[idx] = cmap[i], 1
+		}
 		adv := line.carets[i+1] - line.carets[i]
 		if i == len(s)-1 {
 			if learn.baseState[idx] == 1 && math.Abs(float64(learn.baseAdv[idx]-adv)) > 1e-3 {
-				learn.disabled = true
-				return
+				learn.baseState[idx] = 2
+			} else if learn.baseState[idx] == 0 {
+				learn.baseAdv[idx], learn.baseState[idx] = adv, 1
 			}
-			learn.baseAdv[idx], learn.baseState[idx] = adv, 1
 		}
 		if i+1 < len(s) {
 			p := &learn.pairs[asciiPairIndex(s[i], s[i+1])]
