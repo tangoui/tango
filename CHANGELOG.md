@@ -4,6 +4,12 @@
 
 ## [未发布]
 
+## [0.8.5] - 2026-12-25
+
+### 修复
+
+- 自绘界面里，同一个元素的填充和边框同时改变大小时，偶尔会被判断为没有变化，屏幕上留下旧画面。随机改变宽度的测试中，约每两万次出现一次。现在每次变化都会重画。
+
 ## [0.8.4] - 2026-12-15
 
 ### 性能
@@ -688,7 +694,8 @@
 - 资源源上 GET/HEAD 以外的跨源请求回 403（`Options.AllowCrossOriginAssets` 关闭）；macOS/iOS 后端用主文档 URL 补上 WebKit 缺失的 `Origin`。
 - `tan dev` 热加载控制通道要求会话 token（`TANGO_DEV_TOKEN`），unix socket 权限 0600。
 
-[未发布]: https://github.com/tangoui/tango/compare/v0.8.4...HEAD
+[未发布]: https://github.com/tangoui/tango/compare/v0.8.5...HEAD
+[0.8.5]: https://github.com/tangoui/tango/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/tangoui/tango/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/tangoui/tango/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/tangoui/tango/compare/v0.8.1...v0.8.2

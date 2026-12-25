@@ -3,6 +3,7 @@ package ui
 import (
 	"image/color"
 	"math"
+	"math/bits"
 	"unsafe"
 
 	"github.com/tangoui/tango/ui/geom"
@@ -139,13 +140,13 @@ func (s *fpState) hash(recs []fpNode, ops []paint.Op) {
 			parent := &recs[p]
 			inh = fpRadii(fpMix(parent.inh, uint64(math.Float32bits(parent.opacity))), parent.clipRadii)
 			if !parent.clipRadii.IsZero() {
-				inh = fpMix(fpMix(inh, fpPair(parent.rect.X-rec.rect.X, parent.rect.Y-rec.rect.Y)), fpPair(parent.rect.W, parent.rect.H))
+				inh = fpMix2(inh, fpPair(parent.rect.X-rec.rect.X, parent.rect.Y-rec.rect.Y), fpPair(parent.rect.W, parent.rect.H))
 			}
 		}
 		m := geom.Identity()
 		if rec.xfOn {
 			m = rec.xf
-			inh = fpMix(fpMix(fpMix(inh, fpPair(m.A, m.B)), fpPair(m.C, m.D)), fpPair(m.E, m.F))
+			inh = fpMix2(fpMix(inh, fpPair(m.A, m.B)), fpPair(m.C, m.D), fpPair(m.E, m.F))
 		}
 		rec.inh = inh
 		h := fpMix(fpMix(fpSeed, inh), fpPair(rec.rect.W, rec.rect.H))
@@ -185,15 +186,15 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 		b = b.Union(r)
 	}
 	rel := func(h uint64, r geom.Rect) uint64 {
-		return fpMix(fpMix(h, fpPair(r.X-o.X, r.Y-o.Y)), fpPair(r.W, r.H))
+		return fpMix2(h, fpPair(r.X-o.X, r.Y-o.Y), fpPair(r.W, r.H))
 	}
 	for _, op := range ops {
 		switch v := op.(type) {
 		case paint.FillRect:
-			h = fpRadii(fpColor(rel(fpMix(h, 1), v.Rect), v.Color), v.Radii)
+			h = fpRadii(rel(fpMix(h, 1<<32|fpWord(v.Color)), v.Rect), v.Radii)
 			add(v.Rect)
 		case paint.StrokeRect:
-			h = fpRadii(fpColor(rel(fpMix(h, 2), v.Rect), v.Color), v.Radii)
+			h = fpRadii(rel(fpMix(h, 2<<32|fpWord(v.Color)), v.Rect), v.Radii)
 			h = fpMix(h, uint64(math.Float32bits(v.Width)))
 			for _, d := range v.Dash {
 				h = fpMix(h, uint64(math.Float32bits(d)))
@@ -202,7 +203,7 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 		case paint.ShadowRect:
 			sh := v.Shadow
 			h = fpRadii(fpColor(rel(fpMix(h, 3), v.Rect), sh.Color), v.Radii)
-			h = fpMix(fpMix(h, fpPair(sh.X, sh.Y)), fpPair(sh.Blur, sh.Spread))
+			h = fpMix2(h, fpPair(sh.X, sh.Y), fpPair(sh.Blur, sh.Spread))
 			add(v.Rect.Offset(sh.X, sh.Y).Expand(abs32(sh.Spread) + 1.5*abs32(sh.Blur) + 1))
 		case paint.FillPath:
 			var pb geom.Rect
@@ -210,12 +211,12 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 			add(pb)
 		case paint.LinearGradient:
 			h = fpRadii(rel(fpMix(h, 5), v.Rect), v.Radii)
-			h = fpMix(fpMix(h, fpPair(v.P0.X-o.X, v.P0.Y-o.Y)), fpPair(v.P1.X-o.X, v.P1.Y-o.Y))
+			h = fpMix2(h, fpPair(v.P0.X-o.X, v.P0.Y-o.Y), fpPair(v.P1.X-o.X, v.P1.Y-o.Y))
 			h = fpColor(fpColor(h, v.From), v.To)
 			add(v.Rect)
 		case paint.Gradient:
 			h = fpRadii(rel(fpMix(h, 6+uint64(v.Kind)<<8), v.Rect), v.Radii)
-			h = fpMix(fpMix(h, fpPair(v.Start.X-o.X, v.Start.Y-o.Y)), fpPair(v.End.X-o.X, v.End.Y-o.Y))
+			h = fpMix2(h, fpPair(v.Start.X-o.X, v.Start.Y-o.Y), fpPair(v.End.X-o.X, v.End.Y-o.Y))
 			for _, st := range v.Stops {
 				h = fpColor(fpMix(h, uint64(math.Float32bits(st.Offset))), st.Color)
 			}
@@ -231,7 +232,7 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 			h = fpColor(fpColor(fpMix(h, uint64(math.Float32bits(v.Cell))), v.A), v.B)
 			add(v.Rect)
 		case paint.Text:
-			h = fpColor(fpMix(fpMix(h, 8), fpPair(v.Origin.X-o.X, v.Origin.Y-o.Y)), v.Color)
+			h = fpMix2(h, 8<<32|fpWord(v.Color), fpPair(v.Origin.X-o.X, v.Origin.Y-o.Y))
 			var stroke float32
 			if v.Stroke.Visible() {
 				stroke = v.Stroke.Width
@@ -259,7 +260,7 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 						s.unbounded = true
 					}
 				}
-				h = fpMix(fpMix(h, uint64(g.ID)<<32|uint64(math.Float32bits(g.Size))), fpPair(g.X, g.Y))
+				h = fpMix2(h, uint64(g.ID)<<32|uint64(math.Float32bits(g.Size)), fpPair(g.X, g.Y))
 				if g.Skew != 0 {
 					h = fpMix(h, uint64(math.Float32bits(g.Skew)))
 				}
@@ -300,7 +301,7 @@ func (s *fpState) scan(rec *fpNode, ops []paint.Op, h uint64, b geom.Rect) (uint
 			m := v.M
 			e := m.A*o.X + m.C*o.Y + m.E - o.X
 			f := m.B*o.X + m.D*o.Y + m.F - o.Y
-			h = fpMix(fpMix(fpMix(fpMix(h, 12), fpPair(m.A, m.B)), fpPair(m.C, m.D)), fpPair(e, f))
+			h = fpMix2(fpMix(fpMix(h, 12), fpPair(m.A, m.B)), fpPair(m.C, m.D), fpPair(e, f))
 			s.stack = append(s.stack, s.stack[len(s.stack)-1].Mul(m))
 		case paint.Pop:
 			h = fpMix(h, 13)
@@ -484,28 +485,44 @@ func fpParent(recs []fpNode, n *fpNode) ID {
 	return recs[n.parent].id
 }
 
-// Inline 64-bit FNV-style hashing over words: every step is a bijection of
-// h, so two sequences that differ in one word never hash alike.
+// Inline 64-bit hashing over words. Every bit of a word has to reach all of
+// the hash: a node often changes the same way in two places, such as the width
+// of its fill and of its border, and with a plain multiplication the high
+// halves of the two changes could cancel out.
 const (
-	fpSeed  = 14695981039346656037
-	fpPrime = 1099511628211
+	fpSeed = 14695981039346656037
+	fpKeyH = 0x9e3779b97f4a7c15
+	fpKeyX = 0xd6e8feb86659fd93
 )
 
-func fpMix(h, x uint64) uint64 { return (h ^ x) * fpPrime }
+func fpMix(h, x uint64) uint64 {
+	hi, lo := bits.Mul64(h^fpKeyH, x^fpKeyX)
+	return hi ^ lo ^ bits.RotateLeft64(h, 23)
+}
+
+// fpMix2 mixes in two words in one step.
+func fpMix2(h, x, y uint64) uint64 {
+	hi, lo := bits.Mul64(h^x^fpKeyH, y^fpKeyX)
+	return hi ^ lo ^ bits.RotateLeft64(h, 23)
+}
 
 func fpPair(a, b float32) uint64 {
 	return uint64(math.Float32bits(a))<<32 | uint64(math.Float32bits(b))
 }
 
 func fpColor(h uint64, c color.NRGBA) uint64 {
-	return fpMix(h, uint64(c.R)<<24|uint64(c.G)<<16|uint64(c.B)<<8|uint64(c.A))
+	return fpMix(h, fpWord(c))
+}
+
+func fpWord(c color.NRGBA) uint64 {
+	return uint64(c.R)<<24 | uint64(c.G)<<16 | uint64(c.B)<<8 | uint64(c.A)
 }
 
 func fpRadii(h uint64, r geom.Radii) uint64 {
 	if r == (geom.Radii{}) {
 		return fpMix(h, 0)
 	}
-	return fpMix(fpMix(h, fpPair(r.TL, r.TR)), fpPair(r.BR, r.BL))
+	return fpMix2(h, fpPair(r.TL, r.TR), fpPair(r.BR, r.BL))
 }
 
 // fpPath hashes p's segments relative to o and returns their bounds (the
