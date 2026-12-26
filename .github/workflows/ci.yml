@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -181,7 +181,7 @@ jobs:
 
   # The gallery's full text-contrast sweep renders every page in six themes
   # three times: too slow for every pull request, so it runs on pushes to
-  # main (and on demand) with its own budget.
+  # main and next (and on demand) with its own budget.
   gallery-contrast:
     name: gallery contrast
     if: github.event_name != 'pull_request'

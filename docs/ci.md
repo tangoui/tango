@@ -50,7 +50,7 @@ pwsh scripts/smoke.ps1 desktop hello
 
 ## CI 作业
 
-触发：推送到 `main`、`v*` 标签、所有 PR、手动运行。
+触发：推送到 `main` 或 `next`、`v*` 标签、所有 PR、手动运行。
 
 | 作业 | 运行环境 | 做什么 |
 |---|---|---|
