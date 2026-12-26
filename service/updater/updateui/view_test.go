@@ -26,6 +26,7 @@ func viewDriver(t *testing.T, m *model, s func() *Strings) (*ui.Driver, *recorde
 	t.Helper()
 	rec := &recorder{}
 	d := ui.NewDriver(page(m, s, rec.actions()), ui.DriverOptions{Width: 480, Height: 360})
+	m.set(func(m *model) { m.onChange = d.Runner().Invalidate }) // as the window does
 	d.Settle()
 	return d, rec
 }
