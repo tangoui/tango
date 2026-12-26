@@ -5,6 +5,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tangoui/tango/ui/geom"
 	"github.com/tangoui/tango/ui/layout"
@@ -184,4 +185,35 @@ func checkNoPaintShadowMismatch(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() { purityReport = previous })
+}
+
+type pausingRenderer struct{ pause bool }
+
+func (r *pausingRenderer) Render(*paint.List, geom.Size, float32) error {
+	if r.pause {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return nil
+}
+
+// The check restores the whole context when it is done, so Close must not
+// read the context while a frame runs. Only the race detector sees it, and
+// only if nothing orders the two: hence the sleeps.
+func TestCloseDuringPaintShadow(t *testing.T) {
+	t.Setenv("TANGO_PAINT_SHADOW", "1")
+	value := NewSignal("8")
+	renderer := &pausingRenderer{}
+	g := newDamageRig(t, func(c *Context) { Text(c, value.Get(c)) }, newWin(), RunnerOptions{Renderer: renderer, NoAnimations: true})
+	g.frame(t)
+	g.frame(t)
+	value.Set("9")
+	renderer.pause = true
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		time.Sleep(50 * time.Millisecond)
+		g.r.Close()
+	}()
+	g.frame(t)
+	<-done
 }

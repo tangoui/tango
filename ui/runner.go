@@ -80,6 +80,7 @@ type Runner struct {
 
 	purity           purityState
 	c                *Context
+	graph            *reactive.Graph // c.graph, for goroutines that must not read c
 	page             func(*Context)
 	win              Window
 	renderer         paint.Renderer
@@ -159,7 +160,8 @@ func NewRunner(page func(*Context), o RunnerOptions) *Runner {
 	}
 	r := &Runner{page: page, c: newContext(th), clock: o.Clock, renderer: o.Renderer}
 	c := r.c
-	c.graph = reactive.NewGraph(r.wakeGraph)
+	r.graph = reactive.NewGraph(r.wakeGraph)
+	c.graph = r.graph
 	registerGraphContext(c)
 	c.rootScope.ns = hashID("root")
 	c.rootScope.obs = c.graph.NewObserver(0, r.buildRoot)
@@ -362,7 +364,7 @@ func (r *Runner) Close() {
 		r.life.Unlock()
 		return
 	}
-	r.c.graph.Stop()
+	r.graph.Stop()
 	if r.inUI != 0 {
 		r.closePending = true
 		r.life.Unlock()
