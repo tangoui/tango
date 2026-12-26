@@ -86,21 +86,20 @@ func checkArcoContrastDefaults(d *ui.Driver, th *theme.Theme, variant, page stri
 	// marker is used to compute contrast or to alter the reported ratio.
 	d.SetTheme(th)
 	d.Settle()
-	painted := map[string]color.NRGBA{}
-	ambiguous := map[string]bool{}
+	var texts []paint.Text
 	for _, op := range d.Runner().List().Ops {
 		if tx, ok := op.(paint.Text); ok {
-			key := contrastGlyphKey(tx)
-			if prev, exists := painted[key]; exists && prev != tx.Color {
-				ambiguous[key] = true
-			}
-			painted[key] = tx.Color
+			texts = append(texts, tx)
 		}
+	}
+	painted := map[string]color.NRGBA{}
+	for i, key := range contrastGlyphKeys(texts) {
+		painted[key] = texts[i].Color
 	}
 	var remaining []renderedContrastRun
 	for _, run := range low {
 		p, ok := markers[painted[run.key]]
-		if ok && !ambiguous[run.key] && run.color == p.original && (p.rule.background.A == 0 || run.bg == p.rule.background) && (p.rule.key.token != "TextOnSolid" || run.avatar) {
+		if ok && run.color == p.original && (p.rule.background.A == 0 || run.bg == p.rule.background) && (p.rule.key.token != "TextOnSolid" || run.avatar) {
 			counts[p.rule.key]++
 		} else {
 			remaining = append(remaining, run)
@@ -120,10 +119,16 @@ func TestArcoContrastDefaultsRequireToken(t *testing.T) {
 	}, ui.DriverOptions{Width: 320, Height: 240, Theme: th})
 	defer d.Runner().Close()
 	d.Settle()
-	var low []renderedContrastRun
+	var texts []paint.Text
 	for _, op := range d.Runner().List().Ops {
-		if tx, ok := op.(paint.Text); ok && tx.Color == th.TextDisabled {
-			low = append(low, renderedContrastRun{key: contrastGlyphKey(tx), color: tx.Color, bg: th.BgContainer})
+		if tx, ok := op.(paint.Text); ok {
+			texts = append(texts, tx)
+		}
+	}
+	var low []renderedContrastRun
+	for i, key := range contrastGlyphKeys(texts) {
+		if texts[i].Color == th.TextDisabled {
+			low = append(low, renderedContrastRun{key: key, color: texts[i].Color, bg: th.BgContainer})
 		}
 	}
 	if len(low) != 3 {
@@ -134,4 +139,46 @@ func TestArcoContrastDefaultsRequireToken(t *testing.T) {
 	if len(remaining) != 2 || counts[arcoContrastRules[0].key] != 1 {
 		t.Fatalf("remaining=%d, defaults=%v", len(remaining), counts)
 	}
+}
+
+// Without a font for them, different labels are drawn alike, and controls
+// that draw in layers of their own have the same origin.
+func TestArcoContrastDefaultsTellEqualLabelsApart(t *testing.T) {
+	d := ui.NewDriver(func(c *ui.Context) {
+		ui.Radio(c, "same", false)
+		ui.Radio(c, "same", false).Disabled(true)
+	}, ui.DriverOptions{Width: 320, Height: 240, Theme: theme.Arco()})
+	defer d.Runner().Close()
+	d.Settle()
+	var texts []paint.Text
+	for _, op := range d.Runner().List().Ops {
+		if tx, ok := op.(paint.Text); ok {
+			texts = append(texts, tx)
+		}
+	}
+	th := theme.Arco()
+	var low []renderedContrastRun
+	for i, key := range contrastGlyphKeys(texts) {
+		if texts[i].Color == th.TextDisabled {
+			low = append(low, renderedContrastRun{key: key, color: texts[i].Color, bg: th.BgContainer})
+		}
+	}
+	if len(texts) != 2 || len(low) != 1 {
+		t.Fatalf("%d labels, %d disabled", len(texts), len(low))
+	}
+	if remaining := checkArcoContrastDefaults(d, th, "arco", "Radio", low, map[arcoContrastKey]int{}); len(remaining) != 0 {
+		t.Fatal("the disabled label was not told from the other one")
+	}
+}
+
+// contrastGlyphKeys returns a key for each of the texts of a list. Those that
+// are drawn alike are told apart by their order.
+func contrastGlyphKeys(texts []paint.Text) []string {
+	keys, seen := make([]string, len(texts)), map[string]int{}
+	for i, tx := range texts {
+		key := contrastGlyphKey(tx)
+		seen[key]++
+		keys[i] = fmt.Sprint(key, "#", seen[key])
+	}
+	return keys
 }

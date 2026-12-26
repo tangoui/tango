@@ -170,6 +170,7 @@ func TestGalleryTextContrast(t *testing.T) {
 				d.Runner().Close()
 				continue
 			}
+			keys := contrastGlyphKeys(texts)
 			var low []renderedContrastRun
 			for i, a := range accs {
 				if a.n < 6 || texts[i].Color.A < 80 {
@@ -183,7 +184,7 @@ func TestGalleryTextContrast(t *testing.T) {
 					message := fmt.Sprintf("%-13s %-26s contrast %.2f text %02x%02x%02x(a%d) on %02x%02x%02x at %d,%d-%d,%d (logical %d,%d)",
 						v.name, p.Name, cr, texts[i].Color.R, texts[i].Color.G, texts[i].Color.B, texts[i].Color.A, bgc.R, bgc.G, bgc.B,
 						a.minX, a.minY, a.maxX, a.maxY, a.minX/scale, a.minY/scale)
-					run := renderedContrastRun{key: contrastGlyphKey(texts[i]), color: texts[i].Color, bg: bgc, message: message}
+					run := renderedContrastRun{key: keys[i], color: texts[i].Color, bg: bgc, message: message}
 					if tree := d.AccessibilityTree(); tree != nil {
 						x, y := float32(a.minX+a.maxX)/(2*scale), float32(a.minY+a.maxY)/(2*scale)
 						tree.Walk(func(n *a11y.Node, _ int) bool {
