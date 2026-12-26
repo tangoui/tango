@@ -259,10 +259,10 @@ func TestOnFirstPresent(t *testing.T) {
 	for range 3 {
 		cv.Frame()
 	}
-	fb.Do(func() {
+	tango.Await(a, func() struct{} { // Await follows OnFirstPresent on the app queue, Backend.Do does not
 		if len(events) != 1 {
 			t.Errorf("got %d first present events, want 1", len(events))
-			return
+			return struct{}{}
 		}
 		if events[0].ReturnedAt.Before(start) || events[0].ReturnedAt.After(time.Now()) {
 			t.Errorf("invalid present return time: %v", events[0].ReturnedAt)
@@ -270,5 +270,6 @@ func TestOnFirstPresent(t *testing.T) {
 		if events[0].DisplayedAt != nil {
 			t.Error("fake canvas unexpectedly reports display feedback")
 		}
+		return struct{}{}
 	})
 }
