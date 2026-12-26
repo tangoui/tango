@@ -68,6 +68,8 @@ func TestResizeGivesUpAfterOneRefresh(t *testing.T) {
 }
 
 func TestResizeWhileUIThreadAwaitsMain(t *testing.T) {
+	// A wait this long cannot be taken for a slow machine.
+	uihost.SetResizeWait(t, time.Second)
 	a, fb := faketest.Run(t, tango.Options{})
 	r, _, tc, cv := openThreaded(t, a, fb, func(*ui.Context) {})
 	result := make(chan struct {
@@ -87,10 +89,10 @@ func TestResizeWhileUIThreadAwaitsMain(t *testing.T) {
 	})
 	select {
 	case got := <-result:
-		if !got.wait || got.Duration >= 12*time.Millisecond {
+		if !got.wait || got.Duration >= 500*time.Millisecond {
 			t.Fatalf("resize with Await in flight: marked=%t, duration=%s", got.wait, got.Duration)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("resize deadlocked with Await")
 	}
 }

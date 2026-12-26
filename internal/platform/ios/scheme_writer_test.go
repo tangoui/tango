@@ -302,7 +302,19 @@ func TestIOSWriterStopUnblocks(t *testing.T) {
 		_, err := w.Write(make([]byte, 2*pendingLimit)) // over the limit at once
 		writeErr <- err
 	}()
-	time.Sleep(50 * time.Millisecond)
+	// Flushing blocks only once the write has queued its bytes, which a slow
+	// machine may take a while to get to.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		w.mu.Lock()
+		over := w.pending > pendingLimit
+		w.mu.Unlock()
+		if over {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("Write did not queue its bytes")
+		}
+	}
 	go func() { flushErr <- w.FlushError() }()
 	time.Sleep(150 * time.Millisecond)
 	select {
