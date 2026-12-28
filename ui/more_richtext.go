@@ -406,7 +406,7 @@ func (w *RichTextW) pieces() []moreRichPiece {
 				p = moreRichPiece{text: string(r)}
 				i++
 			default:
-				j := i
+				j := i + 1 // rs[i] may itself be a space, such as U+00A0
 				for j < len(rs) && rs[j] != '\n' && !unicode.IsSpace(rs[j]) && !moreIsCJK(rs[j]) {
 					j++
 				}

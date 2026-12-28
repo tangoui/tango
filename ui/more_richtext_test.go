@@ -186,3 +186,31 @@ func TestMoreRichTextSelectCopy(t *testing.T) {
 		t.Fatal("Tab focused selectable text")
 	}
 }
+
+// A space that is not one of ' ', '\t' and '\r' used to stop the split into
+// pieces from moving on.
+func TestMoreRichTextOtherSpaces(t *testing.T) {
+	for _, sp := range []string{"\u00a0", "\u2003", "\u2009", "\u202f", "\u2028", "\u3000", "\u0085", "\v", "\f"} {
+		for _, txt := range []string{sp, sp + sp, sp + "a", "a" + sp, "a" + sp + "b " + sp + "c", "中" + sp + "文"} {
+			done := make(chan string, 1)
+			go func() {
+				d := driver(func(c *Context) { RichText(c, Span{Text: txt}, Span{Text: txt, Code: true}).Layout(layout.W(60)) })
+				d.Frame()
+				w := &RichTextW{c: d.r.c, spans: []Span{{Text: txt}}}
+				got := ""
+				for _, p := range w.pieces() {
+					got += p.text
+				}
+				done <- got
+			}()
+			select {
+			case got := <-done:
+				if got != txt {
+					t.Errorf("%q: pieces hold %q", txt, got)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatalf("%q: the paragraph never finishes", txt)
+			}
+		}
+	}
+}
